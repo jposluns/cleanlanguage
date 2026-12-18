@@ -926,6 +926,14 @@ done
 #     reconciliation, that page and the renderings keep the version the bump
 #     replaced, and the surfaces gate of step 3 then refuses a tree that no
 #     release produces.
+#     This reconciliation runs in the working tree after the synthetic bump
+#     commit rather than inside it, and that split is faithful to a real
+#     release: every gate of step 3 reads the working tree, where this step
+#     has been applied, and the release packager archives only the
+#     cleanlanguage/ directory of HEAD (git archive HEAD cleanlanguage in
+#     tools/release-package.sh), so nothing under site/downloads/ is ever a
+#     packaging input and the split cannot make the packaged artefacts and
+#     the gated tree diverge.
 python3 -I tools/build-portable-text.py
 python3 -I - "${dry_version}" "${dry_date}" <<'PYCOND'
 import re
@@ -1062,6 +1070,24 @@ assert_contains site/_redirects "^/privacy https://posluns.ca/privacy/ 301$"
 assert_contains site/_redirects "^/privacy/ https://posluns.ca/privacy/ 301$"
 assert_contains site/_redirects "^/favicon.svg /assets/baseline/logos/cleanlanguage-favicon.svg 301$"
 assert_contains site/_redirects "^/apple-touch-icon.png /assets/baseline/logos/cleanlanguage-touch.png 301$"
+# The 8 moved and folded page addresses keep their 301 lines across the
+# flip, so no recorded move is lost when the writer rewrites the file whole.
+for line in "/standard/ /details/ 301" \
+  "/demo/ /use/ 301" \
+  "/instructions/ /for-ai/ 301" \
+  "/install/claude/ /install/ 301" \
+  "/install/chatgpt/ /install/ 301" \
+  "/install/gemini/ /install/ 301" \
+  "/install/copilot/ /install/ 301" \
+  "/install/other-ai/ /install/ 301"; do
+  moved_line_rc=0
+  grep -qxF -- "${line}" site/_redirects || moved_line_rc=$?
+  case "${moved_line_rc}" in
+    0) ;;
+    1) fail "expected site/_redirects to hold the moved-page line: ${line}" ;;
+    *) fail "could not search site/_redirects for a moved-page line (grep exit ${moved_line_rc})" ;;
+  esac
+done
 # The instructions page was rebuilt from the renderings of step 1c, so its
 # embedded text names the dry-run version and no longer the replaced one.
 assert_contains site/for-ai/index.html "Version: ${dry_version}\b"

@@ -23,10 +23,13 @@ Scope: every regular file under site/, read as text, except
     which no text reading can scan (a residual stated below).
 A file of any other name or suffix, a new or unexpected one included, is read
 and scanned, so a planted text file is inside the scope, not outside it; a
-file that is not valid UTF-8 is refused.
+file that is not valid UTF-8 is refused. A symbolic link or a folder entry
+that is not a regular file or a folder, anywhere under site/ (site/downloads/
+included), is an input this gate refuses to read (exit 3), so an aliased or
+swapped entry cannot stand in for a committed file.
 
-Readings. Each HTML page is read 4 ways, so no channel of the file sits in an
-unscanned gap:
+Readings. Each HTML page is read 4 ways, so each text channel the parser
+yields is scanned (the non-text channels are the stated residuals below):
   (a) the joined renderable reading: the page's text with character references
       decoded and comments dropped, joined across inline elements and broken
       only at the block-level tags of FLOW_BREAKS (loaded from
@@ -44,12 +47,17 @@ unscanned gap:
       reader_text, for confusable or compatibility spellings;
   (d) the sighted reading: the text a sighted reader sees, joined exactly
       where the committed stylesheets and the HTML rendering rules join it.
-      Text that is_hiding_element of tools/check-install-page.py reads as
-      hidden ([hidden], inert, popover, aria-hidden, a closed dialog, the .vh
-      and other hiding classes, the HIDING_ELEMENTS) contributes nothing: no
-      text and no flow break, because a browser renders nothing for it, so a
-      hidden decoy character cannot split a shown run. template content is
-      never rendered and contributes nothing either. A FLOW_BREAKS tag breaks
+      Text that a browser renders as nothing contributes nothing: no text
+      and no flow break ([hidden], popover, a closed dialog, the .vh and
+      other hiding classes, the HIDING_ELEMENTS of
+      tools/check-install-page.py), so a hidden decoy character cannot split
+      a shown run. aria-hidden="true" and inert are not visual hiding: a
+      browser renders such text normally (the one removes it from the
+      accessibility tree, the other only disables interaction), so this
+      reading keeps that text as shown, and a .vh decoy between aria-hidden
+      or inert chunks joins them here exactly as a sighted reader sees them
+      joined. template content is never rendered and contributes nothing
+      either. A FLOW_BREAKS tag breaks
       this reading only where it generates a box: section and article inside
       an element with the doc class do not (baseline.css, pinned by
       tools/check-baseline-pin.py, gives ".doc section, .doc article
@@ -60,6 +68,14 @@ unscanned gap:
       reading bind like reading (a)'s, so a true value replayed behind hidden
       decoys fails too.
 Every other deployed text file is 1 surface, read raw and through reader_text.
+
+The page reader parses where it matters as a browser does: a self-closing
+spelling of a non-void start tag (<span class="vh" /> or <a href=... />) is a
+start tag whose element stays open until its end tag, because HTML5 ignores
+the slash on a non-void element; the first of a repeated attribute wins, as
+browsers keep the first; and an empty attribute value is kept, never dropped.
+So neither the self-closing spelling, a duplicate attribute, nor an empty
+value can desynchronize these readings from what a browser shows or follows.
 
 Allow rules (everything else of these shapes is refused):
   1. A run of 64 or more hex digits must be a recorded value: the checksum of
@@ -72,7 +88,19 @@ Allow rules (everything else of these shapes is refused):
      channel or count fails. In site/downloads/*.sha256 and
      site/downloads/SHA256SUMS every line must name a committed download and
      carry exactly its recomputed digest. Every other file must hold no such
-     run at all.
+     run at all. Only the install and verify sources may carry a
+     hex-emitting token at all (HEX_EMITTING_PAGES): a token moved to or
+     added on any other page source is an input this gate refuses to read
+     (exit 3), so the emission accounting cannot be re-aimed by editing
+     another hand-authored source. In the readings a reader sees joined
+     ((a) and (d)) and in every non-page text file, a run of 64 or more hex
+     digits assembled from shorter runs across the shown separator
+     characters of GROUP_SEPARATORS (space, tab, hyphen, colon, and line
+     breaks, since a value grouped across source lines still renders on one
+     line) is refused whatever its value, so a grouped spelling of a forged
+     or a replayed checksum (deadbeef deadbeef ..., or the true value in
+     groups of 8) cannot read as one value to a reader while reading as
+     separate short runs here.
   2. The published-checksum sentence (CHECKSUM_PUBLISHED_PHRASE of
      tools/build-site.py), read whitespace-collapsed through reader_text: on
      each generated page, in each reading, its count must equal the count the
@@ -80,7 +108,12 @@ Allow rules (everything else of these shapes is refused):
      {{release.sum_phrase}}); every other file must not hold it. The id
      published-checksum, which {{release.sum_block}} emits in the release
      state, is held to the same per-page token count, so the id cannot be
-     planted on another page or in the placeholder state.
+     planted on another page or in the placeholder state. Only the install,
+     verify and disclosure sources may carry a sentence-emitting token
+     (SENTENCE_EMITTING_PAGES, {{release.sum_block}} and
+     {{release.sum_phrase}}), and only the install and verify sources the
+     block: a token moved to or added on any other page source is an input
+     this gate refuses to read (exit 3).
   3. A zip-shaped name must be a name the release records. A name is read as
      the maximal run of characters ending in .zip that contains none of the
      separator characters (whitespace, the quotes, backquote, angle brackets,
@@ -93,9 +126,10 @@ Allow rules (everything else of these shapes is refused):
      site/_headers, site/_redirects, site/downloads/SHA256SUMS and the
      .sha256 sidecars, additionally any committed file name under
      site/downloads/, because the hosted-pair layout legitimately names every
-     hosted artefact there (the keep-two rule hosts the previous release pair
-     beside the latest) and build-site.py --check holds that set to the
-     reviewed static_files list of site-src/site.json; in site/_redirects and
+     hosted artefact there (the layout keeps previous release pairs beside
+     the latest, at most 5 pairs in all, the MAX_HOSTED_VERSIONS of
+     tools/set-release-links.py) and build-site.py --check holds that set to
+     the reviewed static_files list of site-src/site.json; in site/_redirects and
      site/README.md, additionally the 2 stable aliases
      cleanlanguage-skill-latest.zip and cleanlanguage-plugin-latest.zip,
      which the paired-downloads design keeps as permanent addresses.
@@ -121,8 +155,10 @@ Allow rules (everything else of these shapes is refused):
          generator emission, not hand-authored page text;
        * in site/_headers, site/_redirects, site/downloads/SHA256SUMS and the
          .sha256 sidecars: any version-shaped string inside the name of a
-         committed file under site/downloads/, because the keep-two layout
-         hosts the previous release pair there and those files name it;
+         committed file under site/downloads/, because the hosted-pair
+         layout keeps previous release pairs there (at most 5, the
+         MAX_HOSTED_VERSIONS of tools/set-release-links.py) and those files
+         name them;
        * in site/README.md only: 1.0.18, 1.0.19, 1.6.0, 1.11.0, 3.13.3 and
          3.14.4, the maintainer decision record's own history (the prior
          releases whose hosted-pair policy it documents, the template and
@@ -140,7 +176,12 @@ Allow rules (everything else of these shapes is refused):
      address is percent-encoded, and percent-decoding before an allow-list
      comparison authenticates the wrong host. A scheme-relative address, a
      non-http(s) scheme, and a link value holding a control character or a
-     backslash (which URL parsing folds into a plain address) are refused.
+     backslash (which URL parsing folds into a plain address) are refused;
+     the control check runs on the raw attribute value before any
+     whitespace is trimmed, so a control character can never be trimmed
+     away before it is seen. A ping attribute is refused outright: it is a
+     multi-address list that no deployed page carries, so no list-splitting
+     semantics need modelling here.
      The rule runs over the link attributes (href, src, action, formaction,
      poster, cite, data, ping), each srcset candidate, and every URL-shaped
      token in any reading of any scanned file, the reader_text readings
@@ -153,18 +194,51 @@ Allow rules (everything else of these shapes is refused):
      uses is refused too, so the committed enumeration cannot silently grow
      stale. An internal link, after dot-segment resolution against the
      page's own path, that lands under /downloads/ must name a committed
-     file there; own-origin absolute addresses are held to the same reading.
+     file there; the bare /downloads/ folder names no committed file and is
+     refused. An own-origin absolute address is held to the same
+     dot-segment reading, and its resolved path must also exist under the
+     committed site/ (the named file, or a folder holding an index.html),
+     because tools/check-links.py and the build's link resolution skip
+     absolute addresses, so no other gate resolves them.
      A link whose shown label names a recorded artefact (a committed
      download name, a recorded zip name or a stable alias) must target that
      artefact: the last path segment of its href must be that name or its
      paired alias, so an artefact-named lure cannot point elsewhere.
-  6. The committed artefacts cross-check: in the release state the committed
-     skill zip must exist and hash to the recorded checksum. Every .sha256
-     sidecar and SHA256SUMS line must equal the recomputed digest of the
-     committed file it names; a .sha256 sidecar holds exactly 1 line and
-     names the file it stands beside; site/downloads/SHA256SUMS names no
-     file twice and, in the release state, names the recorded skill zip (an
-     empty or silent checksum file is refused, failing closed).
+  6. The committed artefacts cross-check. Every entry under site/downloads/
+     must be an enumerated artefact: a name the static_files list of
+     site-src/site.json records there, a hosted-pair name of the exact
+     shapes cleanlanguage-X.Y.Z.zip or cleanlanguage-plugin-X.Y.Z.zip (or
+     such a name plus .sha256), or SHA256SUMS; any other entry is a planted
+     file and is refused, so a planted file can never allow-list its own
+     digest, name or /downloads/ path. No committed download file may be
+     empty. Every committed .zip there must have its .sha256 sidecar
+     committed beside it, and site/downloads/SHA256SUMS must exist, in
+     every state. In the release state the committed skill zip must exist
+     and hash to the recorded checksum, the committed plugin zip must
+     exist, and SHA256SUMS must name them both. Every .sha256 sidecar and
+     SHA256SUMS line must equal the recomputed digest of the committed file
+     it names; a .sha256 sidecar holds exactly 1 line and names the file it
+     stands beside; SHA256SUMS names no file twice. Each checksum file is
+     exactly '<sha256>  <file name>' lines, each ended by a line feed, with
+     no blank line, no padding and no control or separator character, so
+     the file feeds sha256sum -c unaltered; an empty, padded or otherwise
+     decorated checksum file is refused, failing closed.
+  7. site/_redirects is held to the recorded rules alone, so no line of it
+     can shadow a deployed page or a committed file. Every non-empty line
+     is exactly '<source> <destination> <status>' with single spaces.
+     A line must be one of the fixed recorded lines (REDIRECT_FIXED_LINES:
+     the 3 page moves, the 5 install folds, the legacy instruction-file
+     names, /privacy, the icon aliases and the dropped-logo aliases), and
+     each of those fixed lines must be present; or its source is one of the
+     5 release-dependent sources (REDIRECT_RELEASE_SOURCES:
+     /claude/download, /download, /download/checksum and the 2 latest
+     aliases), its status 302 and its destination a generated
+     release-artefact address or a committed file under /downloads/. Any
+     other source, a repeated source, any other status and any other
+     destination are refused, so a line like '/verify/ /about/ 301' or
+     '/get-guide /downloads/missing.md 302' cannot take a page or a
+     download out of circulation; tools/set-release-links.py writes exactly
+     these rules, so a legitimate flip keeps passing.
 
 Anchoring. The gate loads reader_text, CONFUSABLES, FLOW_BREAKS, class_names
 and is_hiding_element from tools/check-install-page.py and the sentence, the
@@ -184,6 +258,20 @@ Residuals, stated plainly (this list is a floor, not a completeness claim):
     map's own comment states. A zip name or version split by a separator
     character (the lists in rules 3 and 4) reads as separate tokens; the
     separators are ones a reader sees as punctuation, but they are shown.
+    For hex runs that split is closed by the grouped-run reading of rule 1;
+    what stays open, each a named residual
+    with the review obligation it leaves: a value grouped with shown
+    separators outside GROUP_SEPARATORS (a period, say); a two-field
+    version-shaped string (Version 9.9, which rule 4's X.Y.Z reading does
+    not read as a version); and prose that names a host with no scheme
+    (evil.example/path, www.mirror.example), which no reading here reads
+    as an address. Each of these is prose deception carrying no recognized
+    protected shape, which no static scan decides, so reviewing prose
+    edits to the hand-authored page sources for implied addresses,
+    versions and grouped values stays a human review obligation that no
+    rule here discharges; its impact is bounded because every real link
+    stays allow-listed (a reader following links can only reach the
+    genuine artefacts).
   * The sighted reading's hiding model is the enumerated one of
     is_hiding_element: the hiding attributes, the HIDING_ELEMENTS and the
     bare hiding class names it reads. A class that hides an element only
@@ -196,7 +284,12 @@ Residuals, stated plainly (this list is a floor, not a completeness claim):
     --check holds every built page byte for byte to its source render, so a
     page bearing such a decoy cannot ship without failing those gates;
     readings (a), (b) and (c) still scan the decoy and the parts it splits
-    as text.
+    as text. The display: contents model of reading (d) names .doc section
+    and article; baseline.css also gives .hero-text display: contents below
+    600px, where the hero's pinned structure (the source grammar and
+    SOURCE_CLASSES placement pins of tools/build-site.py) keeps
+    hand-authored text out of that element, so no decoy can ride it, and
+    readings (a), (b) and (c) scan its text regardless.
   * Non-text channels: a value drawn in an image, in SVG path data or by CSS
     (a style attribute or url() value included) is invisible to every text
     reading here. The scanned pages carry only pinned tags and attributes,
@@ -205,9 +298,11 @@ Residuals, stated plainly (this list is a floor, not a completeness claim):
   * An attribute outside the link attributes and srcset that some consumer
     reads as an address (a data-* attribute, say) is scanned only as text:
     a scheme-relative or bare-path address there is not held.
-  * Internal links are resolved for existence only under /downloads/; every
-    other internal path is held by tools/build-site.py --check and
-    tools/check-links.py, not here.
+  * Site-relative links are resolved for existence only under /downloads/;
+    every other site-relative path is held by tools/build-site.py --check
+    and tools/check-links.py, not here. Own-origin absolute addresses are
+    resolved for existence here in full (rule 5), because those tools skip
+    them.
   * Pure prose deception that names no protected shape and no address is not
     decidable by a static scan.
   * A wholly forged release record (site-src/release.json and SKILL.md edited
@@ -322,6 +417,75 @@ SUMS_LINE = re.compile(r"([0-9a-f]{64})  (\S+)")
 # The generated-page source tokens that emit a hex value or the sentence, read
 # from each page's site-src source to compute the expected emission counts.
 HEX_TOKENS = ("release.checksum", "sum.full", "sum.11k", "sum.8k")
+# Allow rules 1 and 2's token-placement pin: the only page outputs whose
+# site-src sources may carry a hex-emitting token ({{release.sum_block}} and
+# HEX_TOKENS) or a sentence-emitting token ({{release.sum_block}} and
+# {{release.sum_phrase}}); a token on any other source is an unreadable
+# input, so the emission accounting cannot be re-aimed from a hand-authored
+# source edit.
+HEX_EMITTING_PAGES = frozenset({"install/index.html", "verify/index.html"})
+SENTENCE_EMITTING_PAGES = HEX_EMITTING_PAGES | frozenset({"disclosure/index.html"})
+# Allow rule 1's grouped-run reading: these shown separator characters are
+# deleted from one rendered line before a second hex scan, so a value grouped
+# as 'deadbeef deadbeef ...' is read whole on that line.
+GROUP_SEPARATORS = " \t\n\r-:"
+GROUP_DELETE = str.maketrans("", "", GROUP_SEPARATORS)
+# Allow rule 6's enumeration of what may sit under site/downloads/ beside the
+# static_files names of site-src/site.json: a hosted-pair artefact of exactly
+# these shapes (a prior release pair stays hosted), or its sidecar.
+HOSTED_NAME = re.compile(r"cleanlanguage(?:-plugin)?-[0-9]+\.[0-9]+\.[0-9]+\.zip(?:\.sha256)?")
+# Allow rule 7: the fixed redirect lines tools/set-release-links.py writes
+# (redirects_body: the legacy instruction-file names, the 3 page moves, the
+# 5 install folds, /privacy, the icon aliases and the dropped-logo aliases),
+# each of which must be present exactly once, and the 5 release-dependent
+# sources whose destinations follow the recorded release.
+REDIRECT_RELEASE_SOURCES = frozenset({
+    "/claude/download", "/download", "/download/checksum",
+    "/downloads/cleanlanguage-skill-latest.zip", "/downloads/cleanlanguage-plugin-latest.zip",
+})
+REDIRECT_FIXED_LINES = (
+    "/downloads/cleanlanguage-instructions.txt /downloads/cleanlanguage-instructions-11k.md 301",
+    "/downloads/clean-language-instructions.txt /downloads/cleanlanguage-instructions-11k.md 301",
+    "/downloads/cleanlanguage-short.md /downloads/cleanlanguage-instructions-11k.md 301",
+    "/downloads/cleanlanguage.md /downloads/cleanlanguage-instructions.md 302",
+    "/downloads/cleanlanguage-29k.md /downloads/cleanlanguage-instructions-29k.md 302",
+    "/downloads/cleanlanguage-11k.md /downloads/cleanlanguage-instructions-11k.md 302",
+    "/downloads/cleanlanguage-8k.md /downloads/cleanlanguage-instructions-8k.md 302",
+    "/standard/ /details/ 301",
+    "/demo/ /use/ 301",
+    "/instructions/ /for-ai/ 301",
+    "/install/claude/ /install/ 301",
+    "/install/chatgpt/ /install/ 301",
+    "/install/gemini/ /install/ 301",
+    "/install/copilot/ /install/ 301",
+    "/install/other-ai/ /install/ 301",
+    "/privacy https://posluns.ca/privacy/ 301",
+    "/privacy/ https://posluns.ca/privacy/ 301",
+    "/favicon.svg /assets/baseline/logos/cleanlanguage-favicon.svg 301",
+    "/apple-touch-icon.png /assets/baseline/logos/cleanlanguage-touch.png 301",
+    "/assets/baseline/logos/aiqt-card.svg /assets/baseline/logos/aiqt.svg 301",
+    "/assets/baseline/logos/aiqt-favicon.svg /assets/baseline/logos/aiqt.svg 301",
+    "/assets/baseline/logos/aiqt-mono.svg /assets/baseline/logos/aiqt.svg 301",
+    "/assets/baseline/logos/aiqt-touch.png /assets/baseline/logos/aiqt.svg 301",
+    "/assets/baseline/logos/auditthis-card.svg /assets/baseline/logos/auditthis.svg 301",
+    "/assets/baseline/logos/auditthis-favicon.svg /assets/baseline/logos/auditthis.svg 301",
+    "/assets/baseline/logos/auditthis-mono.svg /assets/baseline/logos/auditthis.svg 301",
+    "/assets/baseline/logos/auditthis-touch.png /assets/baseline/logos/auditthis.svg 301",
+    "/assets/baseline/logos/cleanlanguage-card.svg /assets/baseline/logos/cleanlanguage.svg 301",
+    "/assets/baseline/logos/cleanlanguage-mono.svg /assets/baseline/logos/cleanlanguage.svg 301",
+    "/assets/baseline/logos/grclibrary-card.svg /assets/baseline/logos/grclibrary.svg 301",
+    "/assets/baseline/logos/grclibrary-favicon.svg /assets/baseline/logos/grclibrary.svg 301",
+    "/assets/baseline/logos/grclibrary-mono.svg /assets/baseline/logos/grclibrary.svg 301",
+    "/assets/baseline/logos/grclibrary-touch.png /assets/baseline/logos/grclibrary.svg 301",
+    "/assets/baseline/logos/opfiles-card.svg /assets/baseline/logos/opfiles.svg 301",
+    "/assets/baseline/logos/opfiles-favicon.svg /assets/baseline/logos/opfiles.svg 301",
+    "/assets/baseline/logos/opfiles-mono.svg /assets/baseline/logos/opfiles.svg 301",
+    "/assets/baseline/logos/opfiles-touch.png /assets/baseline/logos/opfiles.svg 301",
+    "/assets/baseline/logos/secureconfig-card.svg /assets/baseline/logos/secureconfig.svg 301",
+    "/assets/baseline/logos/secureconfig-favicon.svg /assets/baseline/logos/secureconfig.svg 301",
+    "/assets/baseline/logos/secureconfig-mono.svg /assets/baseline/logos/secureconfig.svg 301",
+    "/assets/baseline/logos/secureconfig-touch.png /assets/baseline/logos/secureconfig.svg 301",
+)
 
 
 def collapsed(text: str) -> str:
@@ -372,8 +536,12 @@ def resolve_site_path(rel: str, value: str) -> str:
 
 
 def read_text_file(path: Path, shown: str) -> str:
+    """The file's bytes decoded as UTF-8, with no newline translation: a
+    carriage return stays visible to every rule here, so a \\r\\n-decorated
+    checksum or redirect file cannot read as clean lines while the deployed
+    bytes differ (sha256sum -c and the Pages edge read the bytes)."""
     try:
-        return path.read_text(encoding="utf-8")
+        return path.read_bytes().decode("utf-8")
     except FileNotFoundError:
         raise Unreadable(f"{shown} is missing") from None
     except UnicodeDecodeError as error:
@@ -426,15 +594,33 @@ def site_pages(root: Path) -> list[dict]:
 
 def download_digests(root: Path) -> dict[str, str]:
     """The recomputed SHA-256 of each committed regular file under
-    site/downloads/, by file name."""
+    site/downloads/, by file name. A symbolic link or an entry that is not a
+    regular file there is an input this gate refuses to read, never one it
+    silently skips."""
     downloads = root / "site" / "downloads"
     digests: dict[str, str] = {}
     if not downloads.is_dir():
         return digests
     for entry in sorted(downloads.iterdir()):
-        if entry.is_file() and not entry.is_symlink():
-            digests[entry.name] = hashlib.sha256(entry.read_bytes()).hexdigest()
+        if entry.is_symlink() or not entry.is_file():
+            raise Unreadable(f"site/downloads/{entry.name} is a symbolic link or not a regular file; "
+                             "a committed artefact is a regular file, so an aliased entry fails closed")
+        digests[entry.name] = hashlib.sha256(entry.read_bytes()).hexdigest()
     return digests
+
+
+def static_download_names(root: Path) -> frozenset[str]:
+    """The file names the reviewed static_files list of site-src/site.json
+    records under downloads/ (allow rule 6's enumeration)."""
+    shown = "site-src/site.json"
+    try:
+        config = json.loads(read_text_file(root / "site-src" / "site.json", shown))
+    except ValueError as error:
+        raise Unreadable(f"{shown} is not valid JSON: {error}") from None
+    statics = config.get("static_files")
+    if not isinstance(statics, list) or not all(isinstance(entry, str) for entry in statics):
+        raise Unreadable(f"{shown} holds no static_files list of names")
+    return frozenset(entry[len("downloads/"):] for entry in statics if entry.startswith("downloads/"))
 
 
 def expected_emissions(root: Path, pages: list[dict], version: str, checksum: str,
@@ -460,6 +646,15 @@ def expected_emissions(root: Path, pages: list[dict], version: str, checksum: st
         blocks = 0
         for match in TOKEN.finditer(source):
             name = match.group(1)
+            if name == "release.sum_block" or name in HEX_TOKENS:
+                if page["output"] not in HEX_EMITTING_PAGES:
+                    raise Unreadable(f"site-src/pages/{page['source']} uses {{{{{name}}}}}, but only the install "
+                                     "and verify sources carry a hex-emitting token (HEX_EMITTING_PAGES); "
+                                     "moving one is a reviewed change of this gate")
+            if name in ("release.sum_block", "release.sum_phrase") and page["output"] not in SENTENCE_EMITTING_PAGES:
+                raise Unreadable(f"site-src/pages/{page['source']} uses {{{{{name}}}}}, but only the install, "
+                                 "verify and disclosure sources carry a sentence-emitting token "
+                                 "(SENTENCE_EMITTING_PAGES); moving one is a reviewed change of this gate")
             if name == "release.sum_block" and release_state:
                 hexes[checksum] += 1
                 sentences += 1
@@ -474,6 +669,24 @@ def expected_emissions(root: Path, pages: list[dict], version: str, checksum: st
                 hexes[value] += 1
         expected[page["output"]] = (hexes, sentences, blocks)
     return expected
+
+
+def visually_hides(tag: str, values: dict[str, str]) -> bool:
+    """Whether a browser renders nothing for this element (reading (d)'s
+    hiding model): the [hidden] and popover attributes, a closed dialog, the
+    hiding classes and the HIDING_ELEMENTS of tools/check-install-page.py.
+    aria-hidden and inert are deliberately not read as hiding here: a browser
+    renders such text normally, so reading it as hidden would let standard
+    aria-hidden chunks around a .vh decoy show a joined forged value that no
+    reading scans joined."""
+    classes = INSTALL_GATE.class_names(values)
+    return (
+        "hidden" in values
+        or "popover" in values
+        or any(name in classes for name in INSTALL_GATE.HIDING_CLASSES)
+        or tag in INSTALL_GATE.HIDING_ELEMENTS
+        or (tag == "dialog" and "open" not in values)
+    )
 
 
 def generated_urls(version: str) -> frozenset[str]:
@@ -539,9 +752,15 @@ class SurfaceParser(HTMLParser):
         return True
 
     def handle_starttag(self, tag: str, attrs) -> None:
-        values = {name: (value or "") for name, value in attrs}
+        # The first of a repeated attribute wins and an empty value is kept,
+        # as a browser keeps them, so <span class="vh" class=""> hides here
+        # exactly as it hides in a browser.
+        values: dict[str, str] = {}
+        for name, value in attrs:
+            values.setdefault(name, value if value is not None else "")
         hiding = self.hiding() or INSTALL_GATE.is_hiding_element(tag, values)
-        sighted = self.sighted_hiding() or hiding or tag == "template"
+        visual = self.sighted_hiding() or visually_hides(tag, values)
+        sighted = visual or tag == "template"
         doc = self.in_doc() or "doc" in INSTALL_GATE.class_names(values)
         if tag in FLOW_BREAKS and not hiding:
             self.flow.append("\n")
@@ -556,8 +775,18 @@ class SurfaceParser(HTMLParser):
         if tag in ("script", "style"):
             self.raw_element = tag
         for name, value in attrs:
-            if value:
-                self.surfaces.append(("attribute", f"{tag}@{name}", value))
+            self.surfaces.append(("attribute", f"{tag}@{name}", value if value is not None else ""))
+
+    def handle_startendtag(self, tag: str, attrs) -> None:
+        """A self-closing spelling of a start tag. On a non-void element
+        HTML5 ignores the slash and the element stays open until its end
+        tag, so this reads it as a plain start tag; the default would call
+        handle_endtag too, popping the element at once and desynchronizing
+        every reading from what a browser shows (a <span class="vh" />
+        would stop hiding, and an <a ... /> would close with an empty
+        label). A void element is unaffected: handle_starttag never keeps
+        one open."""
+        self.handle_starttag(tag, attrs)
 
     def handle_endtag(self, tag: str) -> None:
         if tag in FLOW_BREAKS and not self.hiding():
@@ -621,6 +850,7 @@ class FileFacts:
         self.version, self.checksum = release_record(root)
         self.pages = site_pages(root)
         self.digests = download_digests(root)
+        self.static_downloads = static_download_names(root)
         self.expected = expected_emissions(root, self.pages, self.version, self.checksum, self.digests)
         self.skill_zip = f"cleanlanguage-{self.version}.zip"
         self.plugin_zip = f"cleanlanguage-plugin-{self.version}.zip"
@@ -650,7 +880,7 @@ class FileFacts:
     def allowed_versions(self, rel: str) -> frozenset[str]:
         allowed = {self.version}
         if rel in HOSTED_LAYOUT_FILES or (rel.startswith("downloads/") and rel.endswith(".sha256")):
-            # The keep-two allowance: these files name every committed
+            # The hosted-pair allowance: these files name every committed
             # artefact, so each version inside a committed name is theirs.
             for name in self.digests:
                 allowed.update(version_tokens(name))
@@ -661,13 +891,36 @@ class FileFacts:
         return frozenset(allowed)
 
     def site_path_problem(self, rel: str, path: str, where: str) -> str | None:
-        """A site path under /downloads/ must name a committed file there."""
-        if path.startswith("/downloads/"):
-            name_part = path[len("/downloads/"):]
-            if name_part and name_part not in self.digests:
+        """A site path under /downloads/ must name a committed file there;
+        the bare /downloads/ folder names none and is refused too."""
+        if path.startswith("/downloads/") or path == "/downloads":
+            name_part = path[len("/downloads/"):] if path.startswith("/downloads/") else ""
+            if name_part not in self.digests:
                 return (f"{rel}: {where} links /downloads/{name_part}, which is not a committed "
                         "file under site/downloads/; a download link names an enumerated artefact")
         return None
+
+    def own_path_problem(self, rel: str, path: str, where: str) -> str | None:
+        """An own-origin absolute address, held to the same reading as a
+        site-relative one: dot segments resolved, /downloads/ existence, and
+        the resolved path must exist under the committed site/ (the named
+        file, or a folder holding an index.html), because the link gates
+        that hold site-relative paths skip absolute addresses."""
+        resolved = resolve_site_path(rel, path if path.startswith("/") else "/" + path)
+        problem = self.site_path_problem(rel, resolved, where)
+        if problem is not None:
+            return problem
+        if resolved == "/":
+            return None
+        target = self.root / "site" / resolved.lstrip("/")
+        if target.is_symlink():
+            return (f"{rel}: {where} links the own-origin path {resolved}, which is a symbolic link "
+                    "under site/; a deployed entry is a regular file")
+        if target.is_file() or (target.is_dir() and (target / "index.html").is_file()):
+            return None
+        return (f"{rel}: {where} links the own-origin path {resolved}, which does not exist under the "
+                "committed site/; an own-origin address resolves to a committed file or page, because "
+                "the link gates that hold site-relative paths skip absolute addresses")
 
     def url_problem(self, rel: str, url: str, where: str, folded: bool = False) -> str | None:
         """Allow rule 5 for one address: exact equality with an allow-file
@@ -698,7 +951,7 @@ class FileFacts:
         except ValueError:
             parts = None
         if parts is not None and parts.scheme == "https" and parts.netloc == SITE_HOST:
-            return self.site_path_problem(rel, parts.path, where)
+            return self.own_path_problem(rel, parts.path, where)
         return (f"{rel}: {where} holds the external address {url!r}, which is neither the site's own origin, "
                 "a generated release-artefact address, nor an entry of site-src/external-urls.txt; every "
                 "outbound address is enumerated there, so adding one is a reviewed edit of that file")
@@ -716,12 +969,15 @@ def scan_urls(facts: FileFacts, rel: str, text: str, where: str, problems: list[
 def link_value_problems(facts: FileFacts, rel: str, where: str, value: str) -> list[str]:
     """Allow rule 5 for one link attribute value or srcset candidate."""
     problems: list[str] = []
-    value = value.strip()
-    if not value:
-        return problems
+    # The control check runs before any trimming: Python's strip() would
+    # remove \x1c-\x1f and other controls, so a trimmed-first reading would
+    # never see them while URL parsing folds them into a plain address.
     if any(ord(ch) < 0x20 or ch == "\x7f" for ch in value) or "\\" in value:
         problems.append(f"{rel}: {where} holds the address or path {value!r} with a control character or a "
                         "backslash, which URL parsing can fold into a plain address; it is refused")
+        return problems
+    value = value.strip()
+    if not value:
         return problems
     if value.startswith("//"):
         problems.append(f"{rel}: {where} holds the scheme-relative address {value!r}, which is "
@@ -756,10 +1012,13 @@ def label_problems(facts: FileFacts, rel: str, anchors: list[tuple[str, str]]) -
     artefact must target that artefact (its name or its paired alias as the
     href's last path segment)."""
     problems: list[str] = []
-    paired = {facts.skill_zip.casefold(): "cleanlanguage-skill-latest.zip",
-              facts.plugin_zip.casefold(): "cleanlanguage-plugin-latest.zip",
-              "cleanlanguage-skill-latest.zip": facts.skill_zip.casefold(),
-              "cleanlanguage-plugin-latest.zip": facts.plugin_zip.casefold()}
+    # No paired skill-alias allowance here: an alias name in a page label
+    # already trips the zip-name rule (the aliases are allowed only in
+    # site/_redirects and site/README.md), and an alias as a link target is
+    # not a committed file, so a page anchor can never legitimately pair a
+    # versioned name with an alias; the committed pages never do. The old
+    # allowance was unreachable, which left it untestable; it is removed
+    # rather than kept as dead code.
     names = set(facts.digests) | {facts.skill_zip, facts.plugin_zip} | set(ALIAS_NAMES)
     ordered = sorted(names, key=len, reverse=True)
     for href, label in anchors:
@@ -770,7 +1029,7 @@ def label_problems(facts: FileFacts, rel: str, anchors: list[tuple[str, str]]) -
             if folded not in text:
                 continue
             text = text.replace(folded, " ")
-            if segment != folded and paired.get(folded) != segment:
+            if segment != folded:
                 problems.append(f"{rel}: a link labelled with the artefact name {name} targets {href!r}, "
                                 "which does not serve that artefact; a label that names a recorded "
                                 "artefact is the link's own target's name")
@@ -807,11 +1066,36 @@ def scan_normalized(facts: FileFacts, rel: str, norm: str, where: str, problems:
 def erase_pinned_assets(facts: FileFacts, text: str) -> str:
     """The text with each exact pinned baseline asset attribute removed, so
     the pin version in a committed asset-loading href or src does not trip the
-    version rule; the pinned path in any other place, and a form whose version
+    version rule; the pinned form on any tag but an asset-loading link or
+    script, the same value in prose or a comment, and a form whose version
     differs from the pin, are kept and are refused by the rule."""
-    pinned = re.compile(r'(?:href|src)="/assets/baseline/[a-z0-9.\-]+\.(?:css|js)\?v='
+    pinned = re.compile(r'<(?:link|script)\b[^<>]*?(?:href|src)="/assets/baseline/[a-z0-9.\-]+\.(?:css|js)\?v='
                         + re.escape(facts.baseline_version) + '"')
     return pinned.sub(" ", text)
+
+
+def grouped_hex_problems(rel: str, text: str, where: str) -> list[str]:
+    """Allow rule 1's grouped-run reading: with the shown separator
+    characters of GROUP_SEPARATORS deleted from the reading (line breaks
+    included, since a value grouped across source lines still renders on one
+    line), a run of 64 or more hex digits that no contiguous run of 64 or
+    more accounts for was assembled from shorter runs across shown
+    separators, and is refused whatever its value (a forged and a replayed
+    grouped value alike)."""
+    problems: list[str] = []
+    stripped = text.translate(GROUP_DELETE)
+    plain = NORM_HEX.findall(text)
+    for joined in NORM_HEX.findall(stripped):
+        if any(len(run) >= 64 and run in joined for run in plain):
+            # A contiguous recorded value whose neighbours glue a stray hex
+            # character to it (the 'c' of 'cleanlanguage' after a checksum
+            # line, say) is not an assembled value; the contiguous run
+            # itself stays held by the count rules.
+            continue
+        problems.append(f"{rel}: {where} holds a run of {len(joined)} hex digits assembled from shorter "
+                        "runs across shown separator characters; a checksum-shaped value is written "
+                        "contiguously where the generator emits it, or not at all")
+    return problems
 
 
 def count_problems(rel: str, where: str, found_hex: list[str], sentences: int,
@@ -870,6 +1154,7 @@ def page_problems(facts: FileFacts, rel: str, raw: str) -> list[str]:
     problems += count_problems(rel, "the joined renderable reading", found, sentences,
                                expected_hex, expected_sentences, facts)
     scan_urls(facts, rel, flow, "the joined renderable reading", problems, folded=True)
+    problems += grouped_hex_problems(rel, flow, "the joined renderable reading")
 
     # Reading (d): the sighted reading, hidden and template text omitted,
     # joined only where the rendered boxes join.
@@ -878,6 +1163,7 @@ def page_problems(facts: FileFacts, rel: str, raw: str) -> list[str]:
     problems += count_problems(rel, "the sighted reading", found, sentences,
                                expected_hex, expected_sentences, facts)
     scan_urls(facts, rel, visible, "the sighted reading", problems, folded=True)
+    problems += grouped_hex_problems(rel, visible, "the sighted reading")
 
     # The label tie of allow rule 5.
     problems += label_problems(facts, rel, parser.anchors)
@@ -904,7 +1190,13 @@ def page_problems(facts: FileFacts, rel: str, raw: str) -> list[str]:
             if tag == "meta" and name == "http-equiv" and decoded.strip().casefold() == "refresh":
                 problems.append(f"{rel}: {where} declares a meta refresh, which redirects the reader; no "
                                 "deployed page carries one")
-            if name in ("href", "src"):
+            if name == "ping":
+                problems.append(f"{rel}: {where} carries a ping attribute, a multi-address list that no "
+                                "deployed page uses; it is refused outright")
+            if name in ("href", "src") and tag in ("link", "script"):
+                # Only an asset-loading tag may carry the pinned ?v= form;
+                # the same value on any other tag or in prose trips the
+                # version rule below (the docstring's rule 4 allowance).
                 match = PINNED_VALUE.fullmatch(decoded.strip())
                 if match:
                     if match.group(1) != facts.baseline_version:
@@ -931,11 +1223,58 @@ def page_problems(facts: FileFacts, rel: str, raw: str) -> list[str]:
     return problems
 
 
+def redirects_problems(facts: FileFacts, rel: str, raw: str) -> list[str]:
+    """Allow rule 7: every line of site/_redirects is a recorded rule, every
+    fixed recorded line is present, and no source repeats, so no line can
+    shadow a deployed page or a committed file and no recorded move or fold
+    can silently vanish."""
+    problems: list[str] = []
+    seen_sources: set[str] = set()
+    fixed_seen: set[str] = set()
+    lines = raw.split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
+    for number, line in enumerate(lines, start=1):
+        if not line:
+            continue
+        fields = line.split(" ")
+        if len(fields) != 3 or not all(fields):
+            problems.append(f"{rel}: line {number} is not '<source> <destination> <status>' with single "
+                            "spaces; the redirect file holds nothing else")
+            continue
+        source, destination, status = fields
+        if source in seen_sources:
+            problems.append(f"{rel}: line {number} repeats the source {source}; the first matching rule "
+                            "wins, so a repeated source is a shadowing rule and is refused")
+        seen_sources.add(source)
+        if line in REDIRECT_FIXED_LINES:
+            fixed_seen.add(line)
+            continue
+        if source in REDIRECT_RELEASE_SOURCES:
+            hosted = destination.startswith("/downloads/") and destination[len("/downloads/"):] in facts.digests
+            if status == "302" and (hosted or destination in facts.release_urls):
+                continue
+            problems.append(f"{rel}: line {number} sends {source} to {destination} with status {status}, "
+                            "which is not a generated release-artefact address or a committed file under "
+                            "/downloads/ with status 302; a release-dependent redirect follows the record")
+            continue
+        problems.append(f"{rel}: line {number} holds the source {source}, which is not a recorded redirect "
+                        "rule; only the recorded moves, folds, aliases and release-dependent sources "
+                        "redirect, so no rule can shadow a deployed page or a committed file")
+    for line in REDIRECT_FIXED_LINES:
+        if line not in fixed_seen:
+            problems.append(f"{rel}: the recorded rule '{line}' is missing; every recorded move, fold and "
+                            "alias stays served, so a dropped line is a reviewed change of this gate")
+    return problems
+
+
 def text_file_problems(facts: FileFacts, rel: str, raw: str) -> list[str]:
     """A non-page deployed text file is 1 surface: no hex run and no sentence
     copy at all (the .sha256 files and SHA256SUMS have their own line rule),
     and the zip, version and address rules with the file's stated allowances."""
     problems: list[str] = []
+    if rel == "_redirects":
+        problems += redirects_problems(facts, rel, raw)
     is_sums = rel == "downloads/SHA256SUMS" or (rel.startswith("downloads/") and rel.endswith(".sha256"))
     if is_sums:
         problems += sums_file_problems(facts, rel, raw)
@@ -955,6 +1294,10 @@ def text_file_problems(facts: FileFacts, rel: str, raw: str) -> list[str]:
         del found, sentences  # membership rules only; counts are ruled above
     scan_urls(facts, rel, raw, "the file", problems)
     scan_urls(facts, rel, reader_text(raw), "the file (reader_text)", problems, folded=True)
+    if not is_sums:
+        # The checksum files legitimately hold contiguous digests per line;
+        # every other text file gets the grouped-run reading of rule 1.
+        problems += grouped_hex_problems(rel, reader_text(raw), "the file (reader_text)")
     return problems
 
 
@@ -966,13 +1309,22 @@ def sums_file_problems(facts: FileFacts, rel: str, raw: str) -> list[str]:
     refused by those rules, failing closed."""
     problems: list[str] = []
     parsed_names: list[str] = []
-    for number, line in enumerate(raw.splitlines(), start=1):
-        if not line.strip():
-            continue
-        match = SUMS_LINE.fullmatch(line.strip())
+    # The file is exactly '<sha256>  <name>' lines, each ended by a line
+    # feed: no blank line, no padding, no \r and no separator character, so
+    # the bytes feed sha256sum -c unaltered. raw.split("\n") alone defines a
+    # line here; splitlines() would also split on \x1c-\x1e and U+2028,
+    # letting a decorated file read as clean lines.
+    if not raw.endswith("\n") or raw == "\n":
+        problems.append(f"{rel}: is empty or does not end with a line feed; a checksum file holds 1 complete "
+                        "'<sha256>  <file name>' line per artefact, failing closed when emptied")
+    lines = raw.split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
+    for number, line in enumerate(lines, start=1):
+        match = SUMS_LINE.fullmatch(line)
         if match is None:
-            problems.append(f"{rel}: line {number} is not '<sha256>  <file name>'; the checksum files hold "
-                            "nothing else")
+            problems.append(f"{rel}: line {number} is not exactly '<sha256>  <file name>'; the checksum files "
+                            "hold nothing else: no blank line, no padding and no control character")
             continue
         digest, name = match.groups()
         parsed_names.append(name)
@@ -994,13 +1346,32 @@ def sums_file_problems(facts: FileFacts, rel: str, raw: str) -> list[str]:
         if facts.checksum != PLACEHOLDER_CHECKSUM and facts.skill_zip not in parsed_names:
             problems.append(f"{rel}: does not name {facts.skill_zip}, the recorded skill zip; in the release "
                             "state the checksum file names it, so an emptied or silenced file fails closed")
+        if facts.checksum != PLACEHOLDER_CHECKSUM and facts.plugin_zip not in parsed_names:
+            problems.append(f"{rel}: does not name {facts.plugin_zip}, the recorded plugin zip; in the release "
+                            "state the checksum file names the complete pair")
     return problems
 
 
 def artefact_problems(facts: FileFacts) -> list[str]:
-    """The committed-artefact cross-check: in the release state the committed
-    skill zip exists and hashes to the recorded checksum."""
+    """Allow rule 6: the enumeration of site/downloads/, the sidecar and
+    SHA256SUMS presence rules, the non-empty rule, and the release-state
+    cross-check of the committed pair against the record."""
     problems = []
+    allowed = facts.static_downloads | {"SHA256SUMS"}
+    for name in sorted(facts.digests):
+        if name not in allowed and not HOSTED_NAME.fullmatch(name):
+            problems.append(f"site/downloads/{name} is not an enumerated artefact: not a static_files entry "
+                            "of site-src/site.json, not a hosted-pair name, and not SHA256SUMS; a planted "
+                            "file under site/downloads/ is refused, so it can never allow-list its own "
+                            "digest, name or path")
+        if (facts.root / "site" / "downloads" / name).stat().st_size == 0:
+            problems.append(f"site/downloads/{name} is empty; no committed download file is empty")
+        if name.endswith(".zip") and f"{name}.sha256" not in facts.digests:
+            problems.append(f"site/downloads/{name} has no committed {name}.sha256 sidecar beside it; every "
+                            "hosted zip carries its sidecar")
+    if "SHA256SUMS" not in facts.digests:
+        problems.append("site/downloads/SHA256SUMS is missing; the checksum file is committed in every state, "
+                        "so a removed file fails closed")
     if facts.checksum != PLACEHOLDER_CHECKSUM:
         recomputed = facts.digests.get(facts.skill_zip)
         if recomputed is None:
@@ -1010,6 +1381,9 @@ def artefact_problems(facts: FileFacts) -> list[str]:
             problems.append(f"site/downloads/{facts.skill_zip} hashes to {recomputed}, but "
                             f"site-src/release.json records {facts.checksum}; the committed artefact and the "
                             "record cannot disagree")
+        if facts.plugin_zip not in facts.digests:
+            problems.append(f"site/downloads/{facts.plugin_zip} is missing, but site-src/release.json is in "
+                            "the release state; the recorded release hosts its complete pair")
     return problems
 
 
@@ -1024,7 +1398,10 @@ def deployed_text_files(root: Path) -> tuple[list[str], list[str]]:
     pages: list[str] = []
     others: list[str] = []
     for path in sorted(site.rglob("*")):
-        if not path.is_file() or path.is_symlink():
+        if path.is_symlink():
+            raise Unreadable(f"site/{path.relative_to(site).as_posix()} is a symbolic link; a deployed "
+                             "entry is a regular file or a folder, so an aliased entry fails closed")
+        if not path.is_file():
             continue
         rel = path.relative_to(site).as_posix()
         if rel.startswith("assets/baseline/"):
