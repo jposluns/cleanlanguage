@@ -98,8 +98,11 @@
 # table, so a job forked before its pid was recorded is covered, then sends
 # each job's process group TERM and CONT, so a stopped group receives the
 # TERM, waits about 1 second through python3 as a bounded grace for TERM
-# handlers, then sends KILL and CONT again, so the closing wait can reap a
-# group that was stopped, and only then removes the work folder. Cleanup runs
+# handlers, then sends KILL and CONT again, so the closing waits can reap a
+# group that was stopped, reaps each recorded job leader with a wait of its
+# own, since after a trapped signal interrupts the pool's wait -n a bare
+# wait can loop forever and never return, and only then removes the work
+# folder. Cleanup runs
 # from a trap on EXIT, installed, with the signal traps, before the work
 # folder is made, with work empty and live declared, so no window stands
 # between the making of the work folder and the trap that removes it,
@@ -451,13 +454,16 @@ prev_bg=""
 # bash printing wait: pid N is not a child of this shell and never
 # return (seen on bash 5.3.9 under parallel churn), while a wait with an
 # explicit pid reports a leader bash already reaped once and moves on,
-# so that case costs one suppressed error line and no wait. That removal is
+# so that case costs 1 suppressed error line and no wait. That removal is
 # checked: a removal that fails is named on stderr and exits 1, so it
 # cannot pass silently, though every path that reaches it with a work
 # folder still present already exits nonzero, so unlike the checked
 # removal after the replay this check keeps a failure named rather than
 # turning a would-be pass into one; it runs from the
 # EXIT trap, so every exit path passes through it, up to that removal.
+# tools/test-run-all-checks.py fails on a bare wait in this function and on
+# a missing per-leader wait, and tools/test-run-all-checks-term-stress.py is
+# a manual tool, run by no suite, that reproduces the hang this reap removes.
 cleanup() {
   trap '' HUP INT TERM QUIT PIPE
   local pid

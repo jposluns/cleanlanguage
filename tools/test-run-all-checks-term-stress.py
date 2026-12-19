@@ -1,7 +1,7 @@
 """Stress test: tools/run_all_checks.sh must exit promptly after a TERM.
 
 Builds a stub battery from the real script: every run line is replaced by a
-stub line, one slow stub that records its call and then sleeps beside ten
+stub line, 1 slow stub that records its call and then sleeps beside 10
 quick stubs whose exits keep SIGCHLD traffic high, and the serial_class and
 longest_first arrays become empty, so no real check ever runs. The test then
 repeatedly starts the stub battery at 4 jobs with a private scratch TMPDIR,
@@ -16,18 +16,25 @@ cleanup can loop forever printing
     wait: pid N is not a child of this shell
 and never reach the removal of the work folder, so the script neither exits
 nor cleans up; seen on bash 5.3.9 under parallel churn, where it reproduced
-within tens of attempts. Cleanup therefore reaps each recorded job leader
-with a wait of its own, which reports an already-reaped pid once and moves
-on. The collision is timing-dependent, so this test is probabilistic: one
-failure is a true positive, while a pass lowers confidence in the defect
-without proving it absent.
+within tens of attempts with no added load. Cleanup therefore reaps each
+recorded job leader with a wait of its own, which reports an already-reaped
+pid once and moves on. The collision is timing-dependent, so this test is
+probabilistic: 1 failure is a true positive, while a pass lowers confidence
+in the defect without proving it absent.
 
-CPU burners equal to twice the processor count (at most 16) run during the
-attempts to widen the race window; they are children of this test and are
-killed before it exits. The attempt cap and the time budget are the first
-and second positional arguments after the script path (defaults 40 attempts
-within 90 seconds); the run ends at whichever cap is reached first, or at
-the first failure.
+This test is a manual tool: no suite or workflow runs it. The deterministic
+guard that the battery runs is in tools/test-run-all-checks.py, which fails
+on a bare wait in the script's cleanup function and on a missing per-leader
+wait. The hang reproduces with no added load, so this test starts no CPU
+burners; its only children are the stub batteries of the attempts. An
+external SIGTERM is converted to SystemExit, so the attempt in flight kills
+its stub battery's process group and the temporary tree is removed on that
+exit too, and the test leaves no process or file behind. The summary counts
+only attempts whose TERM was delivered; an attempt whose stub battery
+exited before the signal is skipped and never counted. The attempt cap and
+the time budget are the first and second positional arguments after the
+script path (defaults 40 attempts within 90 seconds); the run ends at
+whichever cap is reached first, or at the first failure.
 
 Usage: python3 -I tools/test-run-all-checks-term-stress.py \
            [script-path [attempts seconds]]
@@ -54,6 +61,12 @@ QUICK_STUB = """#!/usr/bin/env bash
 sleep "$1"
 exit 0
 """
+
+
+def raise_term(signum, frame):
+    """Turn an external TERM into SystemExit, so the finally blocks and the
+    temporary tree's removal run and no process or file outlives the test."""
+    raise SystemExit(128 + signum)
 
 
 def build_tree(script: Path, base: Path) -> Path:
@@ -90,7 +103,9 @@ def build_tree(script: Path, base: Path) -> Path:
     return tree
 
 
-def one_attempt(tree: Path, scratch: Path, failures: list, n: int) -> None:
+def one_attempt(tree: Path, scratch: Path, failures: list, n: int) -> bool:
+    """Run 1 attempt; True when a TERM was delivered, False when the attempt
+    was skipped because the stub battery exited before the signal."""
     marker = scratch / "marker"
     tmp = scratch / "t"
     tmp.mkdir()
@@ -116,9 +131,9 @@ def one_attempt(tree: Path, scratch: Path, failures: list, n: int) -> None:
         time.sleep(random.uniform(0.0, 0.2))
         if child.poll() is not None:
             # The stub battery exited before the signal; not a defect of the
-            # TERM path, so the attempt is skipped, never counted as a pass.
+            # TERM path, so the attempt is skipped, never counted at all.
             child.communicate()
-            return
+            return False
         os.kill(child.pid, signal.SIGTERM)
         try:
             _, err = child.communicate(timeout=BOUND)
@@ -135,7 +150,7 @@ def one_attempt(tree: Path, scratch: Path, failures: list, n: int) -> None:
             failures.append(
                 f"attempt {n}: the script did not exit within {BOUND} s of "
                 f"a TERM (state {state}, wchan {wchan}); stderr tail: {tail!r}")
-            return
+            return True
     finally:
         if child.poll() is None:
             os.killpg(os.getpgid(child.pid), signal.SIGKILL)
@@ -155,6 +170,7 @@ def one_attempt(tree: Path, scratch: Path, failures: list, n: int) -> None:
         failures.append(
             f"attempt {n}: the scratch TMPDIR still holds {leftover} after "
             "the exit, so cleanup never removed the work folder")
+    return True
 
 
 def main() -> int:
@@ -163,38 +179,31 @@ def main() -> int:
     attempts = int(sys.argv[2]) if len(sys.argv) > 2 else 40
     budget = float(sys.argv[3]) if len(sys.argv) > 3 else 90.0
     failures: list = []
-    burners = []
-    burn = "while True:\n    pass\n"
-    for _ in range(min((os.cpu_count() or 1) * 2, 16)):
-        burners.append(subprocess.Popen(
-            [sys.executable, "-I", "-c", burn],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+    signal.signal(signal.SIGTERM, raise_term)
     stop_at = time.monotonic() + budget
     done = 0
-    try:
-        with tempfile.TemporaryDirectory() as name:
-            base = Path(name)
-            tree = build_tree(script, base)
-            for n in range(1, attempts + 1):
-                if time.monotonic() > stop_at or failures:
-                    break
-                scratch = base / f"attempt{n}"
-                scratch.mkdir()
-                one_attempt(tree, scratch, failures, n)
-                shutil.rmtree(scratch, ignore_errors=True)
+    with tempfile.TemporaryDirectory() as name:
+        base = Path(name)
+        tree = build_tree(script, base)
+        for n in range(1, attempts + 1):
+            if time.monotonic() > stop_at or failures:
+                break
+            scratch = base / f"attempt{n}"
+            scratch.mkdir()
+            delivered = one_attempt(tree, scratch, failures, n)
+            shutil.rmtree(scratch, ignore_errors=True)
+            if delivered:
                 done += 1
-    finally:
-        for p in burners:
-            p.kill()
-        for p in burners:
-            p.wait()
     if failures:
         for failure in failures:
             print(f"FAIL: {failure}")
-        print(f"{len(failures)} failure(s) in {done} TERM attempt(s) on {script}")
+        print(f"{len(failures)} failure(s) in {done} delivered TERM attempt(s) on {script}")
         return 1
-    print(f"every one of {done} TERM attempt(s) on {script} exited promptly "
-          "and cleanly (probabilistic pass)")
+    if done == 0:
+        print(f"no attempt on {script} delivered a TERM, so the run shows nothing")
+        return 1
+    print(f"every one of {done} delivered TERM attempt(s) on {script} exited "
+          "promptly and cleanly (probabilistic pass)")
     return 0
 
 

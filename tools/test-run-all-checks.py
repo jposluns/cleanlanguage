@@ -278,7 +278,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "tools" / "run_all_checks.sh"
 # The sha256 of the committed bytes of SCRIPT; a reviewer records a new digest only after reading
 # the change to SCRIPT.
-SCRIPT_SHA256 = "b8c1507f771e81552ca2f5b59a6a81cc3e3a77432724583351c0e9bcc2472f71"
+SCRIPT_SHA256 = "a223e6ed031dc18a9b8b81d3efd35481050c87fba28561c19df4c08940d9ce90"
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 PIN_WORKFLOW = WORKFLOWS / "plugin-validate.yml"
 STAGED_RUN = "\n".join((
@@ -681,6 +681,49 @@ def serial_class_lines(path: Path = SCRIPT) -> list:
     if match is None:
         return []
     return re.findall(r'  "([^"\n]*)"', match.group(1))
+
+
+def cleanup_wait_cases(failures: list, path: Path = SCRIPT) -> int:
+    """The wait commands of the script's cleanup function: a wait there must name a pid, since a
+    bare wait, 1 with no pid operand, can loop forever after a trapped signal interrupts the
+    pool's wait -n -p, printing that a pid is not a child of this shell and never returning, and
+    the function must reap each recorded job leader with a wait of its own inside a for loop over
+    the live table. tools/test-run-all-checks-term-stress.py is the manual tool that reproduces
+    that hang; this check is the deterministic guard that the battery runs. Returns the count of
+    wait commands checked plus 1 for the per-leader requirement."""
+    lines = path.read_bytes().decode("utf-8").split("\n")
+    try:
+        start = lines.index("cleanup() {")
+        end = lines.index("}", start)
+    except ValueError:
+        failures.append("tools/run_all_checks.sh declares no cleanup function whose waits can be "
+                        "checked")
+        return 0
+    cases, loop_var, per_leader = 0, None, False
+    for line in lines[start + 1:end]:
+        head = re.fullmatch(r'\s*for (\w+) in "\$\{!live\[@\]\}"; do', line)
+        if head:
+            loop_var = head.group(1)
+            continue
+        if re.fullmatch(r"\s*done", line):
+            loop_var = None
+            continue
+        words = line.split()
+        if not words or words[0] != "wait":
+            continue
+        cases += 1
+        operands = [w for w in words[1:] if w != "--" and not w.startswith("-") and ">" not in w]
+        if not operands:
+            failures.append(f"cleanup in tools/run_all_checks.sh holds the wait {line.strip()!r} "
+                            "with no pid operand, which can loop forever after a trapped signal "
+                            "interrupts the pool's wait -n -p instead of reaping each recorded "
+                            "job leader")
+        elif loop_var is not None and operands == [f'"${loop_var}"']:
+            per_leader = True
+    if not per_leader:
+        failures.append("cleanup in tools/run_all_checks.sh reaps no recorded job leader with a "
+                        'wait of its own inside a for loop over "${!live[@]}"')
+    return cases + 1
 
 
 def coverage(failures: list) -> tuple:
@@ -2750,6 +2793,7 @@ def main() -> int:
         digest = hashlib.sha256(SCRIPT.read_bytes()).hexdigest()
         if digest != SCRIPT_SHA256:
             failures.append(f"tools/run_all_checks.sh has sha256 {digest}, not the reviewed {SCRIPT_SHA256}")
+        waits = cleanup_wait_cases(failures)
         reads = reading(failures)
         installs = install_cases(failures)
         count, steps, lines = coverage(failures)
@@ -2765,7 +2809,7 @@ def main() -> int:
         return 1
     print(f"OK: {count} workflows, {steps} run steps, {len(lines)} command lines in tools/run_all_checks.sh, "
           f"{cases} behaviour cases, {reads} reading cases, {installs} install step cases, "
-          f"{evidence} hung evidence cases")
+          f"{evidence} hung evidence cases, {waits} cleanup wait cases")
     return 0
 
 
