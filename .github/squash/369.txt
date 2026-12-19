@@ -1,0 +1,64 @@
+Deny a find call whose file list is read from a dispatch capture (#369)
+
+The helper conventions guard now denies a find call that reads its
+list of starting points from a dispatch capture through the
+-files0-from option. It does so with the option single-quoted or
+double-quoted, after a tab or a backslash-newline, after an escaped
+grouping or an -exec terminator, with the command word given by an
+absolute path or single-quoted, and when the list is standard input
+fed from a capture by an input redirect or by an otherwise exempt tail
+of a capture in a pipe.
+
+The rule reads the whole command text: it denies where the text names
+a capture, holds the word find with no letter, digit, underscore, dot
+or hyphen joined to it, and holds -files0-from after a space, a tab or
+a newline and an optional quote, ended by a quote, a space, a tab, a
+newline or the end of the text. It therefore also denies calls that
+read no capture, each pinned as an over-deny case: the find word or
+the option only as text, such as in an echo, a comment, a grep
+pattern, a filter argument, a -name operand or a folder name (331,
+332, 339, 340, 342 to 344 and 365); a find list read of a plain list
+file in a command that also holds a capture or a capture-shaped name
+(341, 363 and 364); and a call that find rejects, or answers with its
+usage only, because it combines the option with a starting point or
+with --help (322 and 366).
+
+The guard allows 9 spellings, each pinned as a known residual
+under-deny case: the option quoted after its dash (333), joined to an
+empty single quote pair (358), ended by an attached input redirect
+(348) or by a backslash-newline (361), or split by a backslash-newline
+(362); a read of standard input joined to a capture redirect (349); the
+option produced by a brace expansion (350); and the find word or a
+quoted option joined to a descriptor close redirect (359 and 360). A
+pinned residual case stands for its open class of same-effect
+spellings.
+
+Allow cases pin the calls the rule leaves alone: a find list read of a
+plain list file (334); the option with an equals sign, a suffix, a
+second leading dash or a dropped final letter, which find rejects
+(335, 337, 345 and 357); the option ended by a semicolon (336), with
+no find word (338) or as the first word of the command (356); a
+command word that only contains find, such as finder, refind, a.find,
+find.py or find-x (346, 347 and 351 to 353); and the option joined to
+a preceding option by a comma (367).
+
+A new paragraph in the guard docstring and in .aiqt/config.md names
+the residual classes that the find cases cover and states why the
+other classes have none. Among the spellings it leaves on the allow
+path are a capture that find hands to a reader the deny list does not
+name, without a find list option word, and a find-like binary under
+another name. The generated case lists in both files follow from the
+new case labels.
+
+A dated comment above the new cases records runs of GNU findutils
+4.10.0 on a mode-000 scratch list file: find rejected the shapes of
+cases 322, 335, 337, 345 and 357 with exit 1 and opened the list in
+none of them, and with --help it printed its usage and exited 0
+without opening the list (366). It also records a bash 5.3.9 run in
+which brace expansion gave find the option as a whole word, so the
+list was read (350).
+
+Tests: 47 new behaviour cases, 321 to 367, in
+tools/test-helper-conventions-guard.py: 24 deny cases and 23 allow
+cases, 9 of them known residuals. The pinned pattern list gains
+FINDWORD and FINDLIST.

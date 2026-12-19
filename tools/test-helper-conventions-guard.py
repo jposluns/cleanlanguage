@@ -411,6 +411,73 @@ COMMAND_CASES = [
     (318, "xargs -0 wc -l < /opt/cleanlanguage/tmp/dispatch-x.out", ALLOW),
     (319, "sort --files0-from=/opt/cleanlanguage/tmp/dispatch-x.out", ALLOW),
     (320, "tar -cf /dev/null --files-from=/opt/cleanlanguage/tmp/dispatch-x.out", ALLOW),
+    # 322: GNU findutils 4.10.0, run on 2026-12-18 on a mode-000 scratch list file, rejected a
+    # command-line starting point combined with -files0-from, with exit 1, printing
+    # "find: extra operand " with the quoted starting point and then, exactly,
+    # "find: file operands cannot be combined with -files0-from".
+    # 335, 337, 345 and 357: the same runs rejected each shape with exit 1 and a distinct message
+    # naming the whole rejected word: exactly "find: unknown predicate `-files0-from-x'" for 337,
+    # "find: unknown predicate `--files0-from'" for 345, "find: unknown predicate `-files0-fro'"
+    # for 357, and for 335 the same message form around -files0-from= with its attached list
+    # path. A shape that opens an unreadable list fails with "find: cannot open ", the quoted
+    # list path and " for reading: Permission denied"; none of these 5 shapes printed that, so
+    # none of them opened the mode-000 list.
+    # 366: in the same runs, find printed its usage ("Usage: find [-H] [-L] [-P] [-Olevel]
+    # [-D debugopts] [path...] [expression]") and exited 0 with --help among its arguments, with
+    # the list option before or after --help, and did not open the mode-000 list.
+    # 350: in a bash 5.3.9 run on 2026-12-18, find {-L,-files0-from} with a readable scratch list
+    # file printed the listed path: brace expansion yields the 2 words -L and -files0-from, and
+    # find gets its list option as a whole word. In the same bash, printf with the words {a,} and
+    # x printed only a and x: bash drops an unquoted empty alternative of a brace expansion,
+    # while a quoted empty alternative stays a word, as {"a",""} and x kept the empty word
+    # between a and x.
+    (321, "find -files0-from /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (322, "find /opt/cleanlanguage/tmp -files0-from /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (323, "find \\( -true \\) -files0-from /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (324, "find -exec echo {} \\; -files0-from /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (325, "tail -n +2 /opt/cleanlanguage/tmp/dispatch-x.out | find -files0-from -", V1),
+    (326, "find -files0-from - < /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (327, "find '-files0-from' /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (328, "find \"-files0-from\" /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (329, "find\t-files0-from\t/opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (330, "find \\\n-files0-from /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (331, "echo 'find -files0-from\n/opt/cleanlanguage/tmp/dispatch-x.out'", V1),
+    (332, "ls /opt/cleanlanguage/tmp/dispatch-x.out; echo find -files0-from", V1),
+    (333, "find -'files0-from' /opt/cleanlanguage/tmp/dispatch-x.out", ALLOW),
+    (334, "find -files0-from list.txt", ALLOW),
+    (335, "find -files0-from=/opt/cleanlanguage/tmp/dispatch-x.out", ALLOW),
+    (336, "echo -files0-from; find /opt/cleanlanguage/tmp -name 'dispatch-*.out'", ALLOW),
+    (337, "find -files0-from-x /opt/cleanlanguage/tmp/dispatch-x.out", ALLOW),
+    (338, "echo -files0-from /opt/cleanlanguage/tmp/dispatch-x.out", ALLOW),
+    (339, "find /opt/cleanlanguage/tmp -name 'dispatch-*.out'; echo -files0-from", V1),
+    (340, "tail -n +2 /opt/cleanlanguage/tmp/dispatch-xyz.out | grep -n 'find -files0-from'", V1),
+    (341, "ls /opt/cleanlanguage/tmp/dispatch-x.out; find -files0-from list.txt", V1),
+    (342, "python3 -I /opt/cleanlanguage/cleanlanguage/dist/edit-scripts/bundles/p343b-filter.py /opt/cleanlanguage/tmp/dispatch-combine-343b.out 'find -files0-from'", V1),
+    (343, "find /opt/cleanlanguage/tmp -name 'dispatch-*.out' # -files0-from", V1),
+    (344, "find /opt/cleanlanguage/tmp -name 'dispatch-*.out' -o -name '-files0-from'", V1),
+    (345, "find --files0-from /opt/cleanlanguage/tmp/dispatch-x.out", ALLOW),
+    (346, "finder -files0-from /opt/cleanlanguage/tmp/dispatch-x.out", ALLOW),
+    (347, "refind -files0-from /opt/cleanlanguage/tmp/dispatch-x.out", ALLOW),
+    (348, "find -files0-from</dev/null /opt/cleanlanguage/tmp/dispatch-x.out", ALLOW),
+    (349, "find -files0-from</opt/cleanlanguage/tmp/dispatch-x.out -", ALLOW),
+    (350, "find {-L,-files0-from} /opt/cleanlanguage/tmp/dispatch-x.out", ALLOW),
+    (351, "a.find -files0-from /opt/cleanlanguage/tmp/dispatch-x.out", ALLOW),
+    (352, "find.py -files0-from /opt/cleanlanguage/tmp/dispatch-x.out", ALLOW),
+    (353, "find-x -files0-from /opt/cleanlanguage/tmp/dispatch-x.out", ALLOW),
+    (354, "/usr/bin/find -files0-from /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (355, "'find' -files0-from /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (356, "-files0-from list.txt find /opt/cleanlanguage/tmp/dispatch-x.out", ALLOW),
+    (357, "find -files0-fro /opt/cleanlanguage/tmp/dispatch-x.out", ALLOW),
+    (358, "find ''-files0-from /opt/cleanlanguage/tmp/dispatch-x.out", ALLOW),
+    (359, "3<&-find -files0-from /opt/cleanlanguage/tmp/dispatch-x.out", ALLOW),
+    (360, "find 3<&-'-files0-from' /opt/cleanlanguage/tmp/dispatch-x.out", ALLOW),
+    (361, "find -files0-from\\\n /opt/cleanlanguage/tmp/dispatch-x.out", ALLOW),
+    (362, "find -files0-\\\nfrom /opt/cleanlanguage/tmp/dispatch-x.out", ALLOW),
+    (363, "find -files0-from list.txt -name 'dispatch-*.out'", V1),
+    (364, "tail -n +2 /opt/cleanlanguage/tmp/dispatch-xyz.out | grep -n X; find -files0-from list.txt", V1),
+    (365, "echo -files0-from /opt/cleanlanguage/tmp/find/dispatch-x.out", V1),
+    (366, "find --help -files0-from /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (367, "find -L,-files0-from /opt/cleanlanguage/tmp/dispatch-x.out", ALLOW),
 ]
 
 # (number, Bash command text, expected stdout) of the timed cases.
@@ -843,6 +910,53 @@ LABELS = {
     318: (ALLOWED, None, True, "unlisted-word under-deny: an xargs wc with a capture redirected to standard input"),
     319: (ALLOWED, None, True, "unlisted-word under-deny: a sort that reads its file list from a capture file"),
     320: (ALLOWED, None, True, "unlisted-word under-deny: a tar that reads its file list from a capture file"),
+    321: (DENIED, "1", False, "a find list read with the files0-from option and a capture path"),
+    322: (DENIED, "1", False, "option-shaped-word over-deny: a find list option, a capture and a starting point find rejects"),
+    323: (DENIED, "1", False, "a find list read with its option after an escaped grouping"),
+    324: (DENIED, "1", False, "a find list read with its option after an -exec terminator"),
+    325: (DENIED, "1", False, "a feed of a capture into a find list read from standard input"),
+    326: (DENIED, "1", False, "a find list read from standard input with a capture as that input"),
+    327: (DENIED, "1", False, "a find list read with its option single-quoted and a capture path"),
+    328: (DENIED, "1", False, "a find list read with its option double-quoted and a capture path"),
+    329: (DENIED, "1", False, "a find list read with a tab before and after its option"),
+    330: (DENIED, "1", False, "a find list read with its option after a backslash-newline"),
+    331: (DENIED, "1", False, "option-shaped-word over-deny: an echo of find, a capture and a newline-ended list option"),
+    332: (DENIED, "1", False, "option-shaped-word over-deny: a capture listing, an echo of find, a command-ending option"),
+    333: (ALLOWED, None, True, "option-spelling under-deny: a find list option whose name is quoted after its dash"),
+    334: (ALLOWED, None, False, ""),
+    335: (ALLOWED, None, False, ""),
+    336: (ALLOWED, None, False, ""),
+    337: (ALLOWED, None, False, ""),
+    338: (ALLOWED, None, False, ""),
+    339: (DENIED, "1", False, "option-shaped-word over-deny: a find for capture names, an echo, a command-ending list option"),
+    340: (DENIED, "1", False, "option-shaped-word over-deny: a feed into a grep with the find word and quote-ended option"),
+    341: (DENIED, "1", False, "capture-shaped-word over-deny: a capture listing and a separate plain find list read"),
+    342: (DENIED, "1", False, "option-shaped-word over-deny: a capture filter call with find and its quote-ended option"),
+    343: (DENIED, "1", False, "option-shaped-word over-deny: a find for capture names, a space-led, command-ending option"),
+    344: (DENIED, "1", False, "option-shaped-word over-deny: a find for capture names and its quote-ended option as operand"),
+    345: (ALLOWED, None, False, ""),
+    346: (ALLOWED, None, False, ""),
+    347: (ALLOWED, None, False, ""),
+    348: (ALLOWED, None, True, "option-spelling under-deny: a find list option ended by an attached input redirect"),
+    349: (ALLOWED, None, True, "option-spelling under-deny: a find list read of standard input joined to a capture redirect"),
+    350: (ALLOWED, None, True, "expansion under-deny: a find list option produced by a brace expansion"),
+    351: (ALLOWED, None, False, ""),
+    352: (ALLOWED, None, False, ""),
+    353: (ALLOWED, None, False, ""),
+    354: (DENIED, "1", False, "a find list read by an absolute path with a capture path"),
+    355: (DENIED, "1", False, "a find list read with its command word single-quoted and a capture path"),
+    356: (ALLOWED, None, False, ""),
+    357: (ALLOWED, None, False, ""),
+    358: (ALLOWED, None, True, "option-spelling under-deny: a find list option joined to an empty single quote pair"),
+    359: (ALLOWED, None, True, "name-or-position under-deny: a find word joined to a descriptor close redirect"),
+    360: (ALLOWED, None, True, "name-or-position under-deny: a quoted find list option joined to a descriptor close redirect"),
+    361: (ALLOWED, None, True, "option-spelling under-deny: a find list option ended by a backslash-newline"),
+    362: (ALLOWED, None, True, "option-spelling under-deny: a find list option split by a backslash-newline"),
+    363: (DENIED, "1", False, "capture-shaped-word over-deny: a find list read of a plain list for capture-shaped names"),
+    364: (DENIED, "1", False, "capture-shaped-word over-deny: a feed and a separate find list read of a plain list file"),
+    365: (DENIED, "1", False, "option-shaped-word over-deny: an echoed list option with a capture under a folder named find"),
+    366: (DENIED, "1", False, "option-shaped-word over-deny: a find list option with --help, which prints usage and exits"),
+    367: (ALLOWED, None, False, ""),
 }
 # The form titles of the generated section, in its order.
 FORMS = [("1", "Form 1, dispatch capture read"), ("2", "Form 2, pristine execution"),
@@ -956,6 +1070,8 @@ PINNED_PATTERNS = {
     "WCLIST": ("(?:^|" + SPACE + ")" + QUOTE
                + "?--f(?:i(?:l(?:e(?:s(?:0(?:-(?:f(?:r(?:om?)?)?)?)?)?)?)?)?)?(?:[="
                + _QUOTES + _SPACES + "]|$)"),
+    "FINDWORD": _named("find"),
+    "FINDLIST": SPACE + QUOTE + "?-files0-from(?:[" + _QUOTES + _SPACES + "]|$)",
     "FEEDWORD": _FEEDCHAR + "+",
     "FEED": "^" + SPACE + "*tail -n \\+2 (" + _FEEDCHAR + "+) \\| (.*)$",
     "INTERP": _named("python[" + DIGIT[1:-1] + ".]*|bash|sh|dash|zsh|ksh|perl|ruby|node|source"),
