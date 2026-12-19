@@ -444,8 +444,14 @@ prev_bg=""
 # its pid was recorded is covered, send the process group of every live job
 # TERM and then CONT, so a stopped group receives the TERM, give TERM
 # handlers a bounded grace of about 1 second, then send KILL and CONT again,
-# so the closing wait can reap a group that was stopped, reap the job
-# leaders, make the work folder writable and remove it. That removal is
+# so the closing waits can reap a group that was stopped, reap each
+# recorded job leader with a wait of its own, make the work folder
+# writable and remove it. The reap names each leader: after a trapped
+# signal interrupts the pool's wait -n, a bare wait can loop forever in
+# bash printing wait: pid N is not a child of this shell and never
+# return (seen on bash 5.3.9 under parallel churn), while a wait with an
+# explicit pid reports a leader bash already reaped once and moves on,
+# so that case costs one suppressed error line and no wait. That removal is
 # checked: a removal that fails is named on stderr and exits 1, so it
 # cannot pass silently, though every path that reaches it with a work
 # folder still present already exits nonzero, so unlike the checked
@@ -469,7 +475,9 @@ cleanup() {
     kill -s KILL -- "-$pid" 2>/dev/null
     kill -s CONT -- "-$pid" 2>/dev/null
   done
-  wait
+  for pid in "${!live[@]}"; do
+    wait -- "$pid" 2>/dev/null
+  done
   if [ -n "${work:-}" ]; then
     chmod -R u+rwx "$work" 2>/dev/null
     rm -rf "$work" || { echo "run_all_checks: the work folder could not be removed" >&2; exit 1; }
