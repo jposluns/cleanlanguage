@@ -294,7 +294,28 @@ def _has_display_unsafe_char(text):
     # (UAX #14 class BK), the same forged-log-line class as a raw CR, so they must not print
     # raw. The other separator category, Zs, stays verbatim: its members are visible-width
     # spaces that cannot forge a line boundary, and escaping them would quote legitimately
-    # named paths. Every character _has_unsafe_char rejects is Cc or Cs,
+    # named paths.
+    # Known residual, accepted: an invisible character OUTSIDE these five categories still
+    # prints raw. Measured against the Unicode Default_Ignorable_Code_Point set (the code
+    # points a conformant renderer may show with no visible glyph), the classes that still
+    # print raw are Mn (among them U+034F COMBINING GRAPHEME JOINER and the variation
+    # selectors, U+FE00 to U+FE0F and U+E0100 to U+E01EF), Lo (the Hangul fillers U+115F,
+    # U+1160, U+3164, and U+FFA0), and Cn (the reserved code points inside the
+    # default-ignorable ranges); beyond that set, blank-rendering visible-category
+    # characters (U+2800 BRAILLE PATTERN BLANK, So) and cross-script homoglyph letters
+    # render deceptively too. All of these are the display-spoofing class only, the same
+    # class as Zs: none is a UAX #14 class BK mandatory break, so none can forge a log
+    # line boundary, none can put a raw terminal control byte on the wire, and none
+    # crashes print. They can only make two distinct paths render alike, and no escape
+    # predicate closes that class (a homoglyph is a fully visible letter). Widening to the
+    # default-ignorable set would quote legitimately named paths, because U+FE0F is the
+    # emoji presentation selector that ordinary emoji file names carry, and would pin a
+    # hand-copied range table to one Unicode version (Python exposes no
+    # Default_Ignorable_Code_Point query), so the residual is accepted instead. Note the
+    # version dependence runs the other way for two examples often cited with this class:
+    # U+180E and the tag characters (U+E0001, U+E0020 to U+E007F) are category Cf on
+    # current Unicode data (16.0 here) and already escape.
+    # Every character _has_unsafe_char rejects is Cc or Cs,
     # so nothing the old display check escaped prints raw now.
     return any(unicodedata.category(ch) in ("Cc", "Cf", "Cs", "Zl", "Zp") for ch in text)
 
