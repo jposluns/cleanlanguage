@@ -311,8 +311,9 @@ Exit codes:
      it is byte-equal to a published ``SHA256SUMS`` that carries the same
      skill line;
      or, for a published release above ATTESTATION_BASELINE, ``gh attestation
-     verify`` on a downloaded release file gives an outcome that
-     ATTESTATION_NO_MATCH_MARKERS positively classifies as
+     verify`` on a downloaded release file (the version-named zip, its
+     ``.sha256``, the plugin zip, its ``.sha256`` or ``SHA256SUMS``) gives an
+     outcome that ATTESTATION_NO_MATCH_MARKERS positively classifies as
      no-matching-attestation, whose remedy is a corrective new version (that
      tuple is empty as shipped, so no outcome classifies as drift until a
      machine-readable no-match outcome is confirmed and added)
@@ -330,7 +331,7 @@ Exit codes:
      ``published_at`` that is malformed;
      or, for a published release above ATTESTATION_BASELINE, ``gh attestation
      verify`` on a downloaded release file (the version-named zip, its
-     ``.sha256``, the plugin ``.sha256`` or ``SHA256SUMS``) fails in any way
+     ``.sha256``, the plugin zip, its ``.sha256`` or ``SHA256SUMS``) fails in any way
      the gate cannot positively classify as no-matching-attestation: a gh that
      cannot run, an API or token error, unreadable output, and any
      unrecognized outcome, so an unusable token reads as could-not-complete,
@@ -1556,8 +1557,11 @@ def github_plugin_zip_code(tag: str, version: str, skill_digest: str | None = No
     closed), when a file cannot be downloaded or read or is not a regular file, when the ``.sha256`` is not
     '<digest>  <zip>' and 1 LF, when ``SHA256SUMS`` is not 2 lines in sha256sum form (SUMS_LINES) that both name
     ``version``, or when a digest disagrees (the release is malformed). Each file is read with
-    read_regular_nofollow. A version below FIRST_PLUGIN_RELEASE publishes no plugin zip, so nothing is downloaded
-    and 0 is returned."""
+    read_regular_nofollow. For a release above ATTESTATION_BASELINE, the attestation of the downloaded plugin zip
+    is verified while it still exists (check_attestations), its outcome recorded in ATTESTATION_CODES rather than
+    in this return; the ``.sha256`` and ``SHA256SUMS`` downloaded here are attestation-checked where
+    published_plugin_assets downloads them. A version below FIRST_PLUGIN_RELEASE publishes no plugin zip, so
+    nothing is downloaded and 0 is returned."""
 
     def stop(message: str) -> int:
         print(f"check-release-checksum-live: could not verify: {message}", file=sys.stderr)
@@ -1587,6 +1591,11 @@ def github_plugin_zip_code(tag: str, version: str, skill_digest: str | None = No
                 except (FileNotFoundError, NotADirectoryError):
                     return stop(f"release {tag} is missing the GitHub plugin zip {zip_name}, {manifest_name} or "
                                 f"SHA256SUMS")
+            # The attestation of the downloaded plugin zip, checked while it still exists (the form checks below
+            # need only its bytes, already read); the .sha256 and SHA256SUMS downloaded here are attestation-checked
+            # where published_plugin_assets downloads them, and the outcome joins the exit in check_site_checksum
+            # (check_attestations).
+            check_attestations(tag, version, {zip_name: Path(tmp) / zip_name})
     except (OSError, UnicodeError) as error:
         return stop(f"could not download or read the GitHub plugin zip {zip_name} / {manifest_name} / SHA256SUMS "
                     f"from {tag}: {type(error).__name__}: {error}")
@@ -2127,9 +2136,13 @@ def check_site_checksum(load_code: int = 0) -> int:
     there is nothing to reconcile only when the gate passes. On a published
     release above ATTESTATION_BASELINE, the attestation of each release file
     this gate downloads in that state (the version-named zip, its .sha256, the
-    plugin .sha256 and SHA256SUMS) is verified where those files are
-    downloaded, and the worst recorded outcome (ATTESTATION_CODES) joins the
-    exit here."""
+    plugin zip, its .sha256 and SHA256SUMS) is verified where those files are
+    downloaded (the plugin .sha256 and SHA256SUMS, which 2 sites download, are
+    verified once, where published_plugin_assets downloads them), and the worst
+    recorded outcome (ATTESTATION_CODES) joins the exit here. The residual: the
+    stable cleanlanguage.zip and its .sha256 are never attestation-checked
+    daily, since this gate never downloads them; the release workflow verifies
+    them at publication and on every verifying dispatch."""
     ATTESTATION_CODES.clear()
     require_regular_file(VERIFY_PAGE, str(VERIFY_PAGE.relative_to(REPO_ROOT)))
     # A required file that cannot be read or decoded exits 3, never an

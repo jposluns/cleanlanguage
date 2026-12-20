@@ -512,6 +512,9 @@ class ConditionalPassTest(unittest.TestCase):
             # failing outcomes.
             self.assertIn("--repo", args)
             self.assertEqual(args[args.index("--repo") + 1], "jposluns/cleanlanguage")
+            self.assertIn("--signer-workflow", args)
+            self.assertEqual(args[args.index("--signer-workflow") + 1],
+                             "jposluns/cleanlanguage/.github/workflows/release-skill.yml")
             return subprocess.CompletedProcess(args, 0, "", "")
         self.assertEqual(args[:2], ("release", "download"))
         self.assertIn("--repo", args)
@@ -6279,6 +6282,46 @@ class AttestationBranchTest(unittest.TestCase):
                                  ("attestation", "verify", "--repo", gate.REPO,
                                   "--signer-workflow", gate.ATTESTATION_SIGNER_WORKFLOW))
             self.assertEqual(gate.ATTESTATION_CODES, [0, 0])
+        finally:
+            gate.ATTESTATION_CODES.clear()
+
+    def test_the_daily_gate_verifies_the_plugin_zip_attestation_where_it_downloads_it(self):
+        # github_plugin_zip_code downloads the plugin zip, the one binary adopters install, on every daily run;
+        # above the baseline it verifies that zip's attestation while the download still exists and records the
+        # outcome. Exactly 1 verify call is made here, on the zip: the .sha256 and SHA256SUMS it also downloads
+        # are attestation-checked where published_plugin_assets downloads them.
+        version, tag = self.ABOVE, self.TAG
+        zip_name = f"cleanlanguage-plugin-{version}.zip"
+        zip_bytes = b"the plugin zip of the attestation case"
+        digest = hashlib.sha256(zip_bytes).hexdigest()
+        sums = (f"{digest}  cleanlanguage-{version}.zip\n{digest}  {zip_name}\n").encode("ascii")
+        calls, existed = [], []
+
+        def fake_gh(*args, check=True):
+            calls.append(args)
+            if args[:2] == ("attestation", "verify"):
+                existed.append(Path(args[2]).is_file())
+                return types.SimpleNamespace(returncode=0, stdout="", stderr="")
+            self.assertEqual(args[:2], ("release", "download"))
+            target = Path(args[args.index("--dir") + 1])
+            (target / zip_name).write_bytes(zip_bytes)
+            (target / f"{zip_name}.sha256").write_text(f"{digest}  {zip_name}\n", encoding="ascii")
+            (target / "SHA256SUMS").write_bytes(sums)
+            return types.SimpleNamespace(returncode=0, stdout="", stderr="")
+
+        gate.ATTESTATION_CODES.clear()
+        try:
+            with mock.patch.object(gate, "gh", fake_gh), contextlib.redirect_stdout(io.StringIO()):
+                code = gate.github_plugin_zip_code(tag, version)
+            self.assertEqual(code, 0)
+            verifies = [call for call in calls if call[:2] == ("attestation", "verify")]
+            self.assertEqual(len(verifies), 1, calls)
+            self.assertEqual(Path(verifies[0][2]).name, zip_name)
+            self.assertEqual(verifies[0][3:], ("--repo", gate.REPO,
+                                               "--signer-workflow", gate.ATTESTATION_SIGNER_WORKFLOW))
+            # The verify ran while the downloaded zip still existed, inside the download folder.
+            self.assertEqual(existed, [True])
+            self.assertEqual(gate.ATTESTATION_CODES, [0])
         finally:
             gate.ATTESTATION_CODES.clear()
 
