@@ -1599,7 +1599,10 @@ class CommandLineOperands(unittest.TestCase):
     # pass ".aiqt/orchestration.json" from the repository root, so a missing relative operand means
     # a wrong-directory launch). A nonexistent plain ABSOLUTE operand keeps reading as absent; a
     # nonexistent absolute operand ending with "/", "/.", or "/.." is refused, because that
-    # spelling can never name a regular file, and an operand containing a NUL is refused before
+    # spelling can never name a regular file; a nonexistent absolute operand containing a ".."
+    # component is refused, because the literal path lstat walks and the path the spelling
+    # textually resolves to differ, so a present registry at the resolved path would go
+    # unvalidated behind an "absent" verdict; and an operand containing a NUL is refused before
     # os.lstat can raise an uncaught ValueError on it.
     def _assert_cli_refused(self, operands, needle):
         r = subprocess.run([sys.executable, "-I", str(VALIDATOR)] + list(operands),
@@ -1690,6 +1693,30 @@ class CommandLineOperands(unittest.TestCase):
                     self._assert_cli_refused([str(Path(d) / "no-such-registry.json") + tail],
                                              "can never name a regular registry file")
 
+    def test_absolute_missing_dotdot_operand_refused(self):
+        # An absolute operand with a ".." component after a missing hop fails lstat ENOENT on the
+        # literal spelling while textually resolving somewhere else, so the gate used to report a
+        # PRESENT registry absent with exit 0: here <d>/no-such-dir/../orchestration.json resolves
+        # to a valid committed registry that would go unvalidated. The gate must refuse the
+        # operand, never read it as an absent optional registry.
+        with tempfile.TemporaryDirectory() as d:
+            present = _write(d, {"version": 1})
+            operand = str(Path(d) / "no-such-dir" / ".." / present.name)
+            self.assertTrue(present.is_file())
+            self._assert_cli_refused([operand], '".." component')
+
+    def test_absolute_existing_dotdot_operand_still_accepted(self):
+        # The refusal is scoped to a MISSING literal path: a valid registry named through an
+        # existing ".." hop still reaches validate() and passes, so the rule refuses only the
+        # undecidable spelling, not every ".." spelling.
+        with tempfile.TemporaryDirectory() as d:
+            present = _write(d, {"version": 1})
+            (Path(d) / "sub").mkdir()
+            operand = str(Path(d) / "sub" / ".." / present.name)
+            r = _run_full(operand)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("OK", r.stdout)
+
 
 class NulOperand(unittest.TestCase):
     # An operand containing a NUL raised an uncaught ValueError out of os.lstat (the operand
@@ -1764,6 +1791,44 @@ class ControlCharacterMessages(unittest.TestCase):
             r = self._run_and_require_escaped(good)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertIn("OK", r.stdout)
+
+    def _assert_char_escaped(self, ch):
+        # The absence message (missing path containing `ch`) and the OK message (valid registry
+        # whose filename contains `ch`) must escape the character: no raw occurrence in gate
+        # output, the repr spelling present, and the verdicts unchanged.
+        escaped = repr(ch).strip("'")
+        with tempfile.TemporaryDirectory() as d:
+            missing = Path(d) / ("no-such" + ch + "dir") / "reg.json"
+            r = subprocess.run([sys.executable, "-I", str(VALIDATOR), str(missing)],
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("nothing to validate", r.stdout)
+            self.assertNotIn(ch, r.stdout + r.stderr, "raw U+%04X in gate output" % ord(ch))
+            self.assertIn(escaped, r.stdout, "escaped spelling of U+%04X missing" % ord(ch))
+            good = Path(d) / ("good" + ch + "name.json")
+            good.write_text(json.dumps({"version": 1}), encoding="utf-8")
+            r = subprocess.run([sys.executable, "-I", str(VALIDATOR), str(good)],
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("OK", r.stdout)
+            self.assertNotIn(ch, r.stdout + r.stderr, "raw U+%04X in gate output" % ord(ch))
+            self.assertIn(escaped, r.stdout, "escaped spelling of U+%04X missing" % ord(ch))
+
+    def test_c1_control_characters_escaped(self):
+        # Controls below 0x20 were escaped but the 0x80 to 0x9f control range printed raw;
+        # U+009B is the 8-bit CSI, which some UTF-8 terminals honour as the start of a control
+        # sequence, so that range is the same escape-injection class as ESC, not a cosmetic gap.
+        for ch in ("\x85", "\x9b"):
+            with self.subTest(codepoint="U+%04X" % ord(ch)):
+                self._assert_char_escaped(ch)
+
+    def test_bidi_and_zero_width_characters_escaped(self):
+        # A bidirectional override or isolate can visually reorder a printed path and a zero-width
+        # character can hide a component, so a crafted filename could spoof which path a log line
+        # names; both are format characters (category Cf) and must print escaped.
+        for ch in ("\u202e", "\u2066", "\u200b", "\u200d", "\ufeff"):
+            with self.subTest(codepoint="U+%04X" % ord(ch)):
+                self._assert_char_escaped(ch)
 
     def test_control_free_messages_keep_verbatim_spelling(self):
         # The escape is reserved for an unsafe path: a normal absolute path must keep printing

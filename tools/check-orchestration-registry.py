@@ -62,17 +62,23 @@ than a verdict), an operand whose first character is a Unicode dash (an en dash 
 U+2212, the mangled spelling of an ASCII option), a RELATIVE operand naming a path that does not
 exist from the current directory (the in-tree callers pass ".aiqt/orchestration.json" from the
 repository root, where it exists, so a missing relative operand means the gate ran in the wrong
-directory, not that the registry is absent), and an ABSOLUTE operand that ends with "/", "/.", or
+directory, not that the registry is absent), an ABSOLUTE operand that ends with "/", "/.", or
 "/.." and names no existing path (that spelling can never name a regular file, so it is a mangled
-caller line, never a deliberately named absent registry). Exit 0 when the registry is genuinely
+caller line, never a deliberately named absent registry), and an ABSOLUTE operand that contains a
+".." component and names no existing path (the literal path lstat walks and the path the spelling
+textually resolves to differ, so "absent" is undecidable from the lstat alone: /x/missing/../y
+fails lstat on the missing hop even when /x/y is a present registry that would then go
+unvalidated). Exit 0 when the registry is genuinely
 absent (it is optional) or valid; exit 1 on a refused operand, a structural defect, or an
 unreadable present registry. A plain ABSOLUTE operand naming a path that does not exist still
 passes as absent, as does the absolute default path: absence keeps the suite inert by design,
 and the committed
 registry's continued presence is pinned by the gate tests, not here. Every message that names the
 registry path or an operand echoes it verbatim only when it is safe to print; a path carrying a
-control or surrogate character is printed repr-escaped (the spelling the operand refusals use),
-so no operand can put raw terminal control bytes into gate output.
+control (0x00 to 0x1f, or 0x7f to 0x9f), format (bidirectional or zero-width), or surrogate
+character is printed repr-escaped (the spelling the operand refusals use),
+so no operand can put raw terminal control bytes or visually reordering characters into gate
+output.
 """
 import json
 import math
@@ -266,14 +272,31 @@ def _has_unsafe_char(text):
     return any(ord(ch) < 0x20 or ord(ch) == 0x7f or 0xD800 <= ord(ch) <= 0xDFFF for ch in text)
 
 
+def _has_display_unsafe_char(text):
+    # The display-only companion to _has_unsafe_char, deliberately a SEPARATE predicate:
+    # _has_unsafe_char is the registry CONTENT rule (declared paths, enumerator argv, escape
+    # basenames at its call sites above and below), pinned to exactly the characters that crash
+    # the hook, so widening it would reject registries the hook handles. Output safety needs a
+    # wider net than crash safety: category Cc covers the whole control range, 0x00 to 0x1f AND
+    # 0x7f to 0x9f (including 0x9b, the 8-bit CSI some UTF-8 terminals honour), category Cf covers
+    # the bidirectional controls (U+202A to U+202E, U+2066 to U+2069, U+200E, U+200F, U+061C)
+    # and the zero-width characters (U+200B to U+200D, U+2060, U+FEFF) that can visually
+    # reorder or hide parts of a printed path in a log, and category Cs covers the lone
+    # surrogates that crash print itself. Every character _has_unsafe_char rejects is Cc or Cs,
+    # so nothing the old display check escaped prints raw now.
+    return any(unicodedata.category(ch) in ("Cc", "Cf", "Cs") for ch in text)
+
+
 def _display(path):
     # Name a registry path or operand in gate output. A safe path is echoed verbatim, so the
-    # caller-facing messages keep their long-standing spelling; a path carrying a control or
-    # surrogate character is repr-escaped instead, the same spelling the operand refusals in main()
-    # print with {!r}. Without this, a crafted operand put raw terminal control bytes (or a CR that
-    # can forge a log line) into gate stdout and stderr, and a lone surrogate crashed print itself.
+    # caller-facing messages keep their long-standing spelling; a path carrying a control (0x00
+    # to 0x1f, or 0x7f to 0x9f), format (bidirectional or zero-width), or surrogate character is
+    # repr-escaped instead, the same spelling the operand refusals in main() print with {!r}.
+    # Without this, a crafted
+    # operand put raw terminal control bytes (or a CR that can forge a log line) into gate stdout
+    # and stderr, and a lone surrogate crashed print itself.
     text = str(path)
-    return repr(text) if _has_unsafe_char(text) else text
+    return repr(text) if _has_display_unsafe_char(text) else text
 
 
 def _norm_pathspell(p):
@@ -1048,7 +1071,17 @@ def main(argv):
     #     caller line, such as a "$DIR/" join whose tail went missing, never a deliberately named
     #     absent registry. An EXISTING path spelled that way still reaches validate(), which
     #     classifies it (a directory is not a regular file; a regular file with a trailing slash
-    #     fails lstat with ENOTDIR), so those verdicts and messages are unchanged.
+    #     fails lstat with ENOTDIR), so those verdicts and messages are unchanged;
+    #   - an ABSOLUTE operand that contains a ".." component and names no existing path: lstat
+    #     walks the LITERAL spelling and fails ENOENT on the first missing hop, while the spelling
+    #     textually resolves somewhere else, so "absent" cannot be decided from that lstat.
+    #     <root>/no-such-dir/../.aiqt/orchestration.json resolves to the committed registry, which
+    #     would pass unvalidated while the gate reports it absent with exit 0: the same
+    #     silent-disable class as the option-shaped operands above. An EXISTING path spelled
+    #     through ".." (every hop present) still reaches validate() unchanged, and the in-tree
+    #     callers pass no ".." spelling. Refusal, not normalize-and-retarget: normpath is lexical
+    #     (it ignores symlinks), so quietly validating the normalized path could validate a
+    #     different file than the one a resolving open would read.
     # A plain ABSOLUTE operand naming a nonexistent path still passes as absent, as does the
     # absolute DEFAULT_REGISTRY: absence keeps the suite inert by design, and an absolute spelling
     # does not depend on where the caller sits.
@@ -1095,6 +1128,17 @@ def main(argv):
                   "path; that spelling can never name a regular registry file, so the operand is "
                   "refused rather than read as the path of an absent optional "
                   "registry".format(operands[0]))
+        except OSError:
+            pass  # present but faulting: validate() classifies it unreadable and fails
+    if operands and os.path.isabs(operands[0]) and ".." in operands[0].split("/"):
+        try:
+            os.lstat(operands[0])
+        except FileNotFoundError:
+            _fail("absolute operand {!r} contains a \"..\" component and names no existing path; "
+                  "the path it textually resolves to ({!r}) may name a present registry that "
+                  "would then go unvalidated, so the operand is refused rather than read as the "
+                  "path of an absent optional registry".format(
+                      operands[0], os.path.normpath(operands[0])))
         except OSError:
             pass  # present but faulting: validate() classifies it unreadable and fails
     validate(operands[0] if operands else DEFAULT_REGISTRY)
