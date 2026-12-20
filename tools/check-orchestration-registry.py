@@ -56,15 +56,23 @@ The one optional operand is the registry path, defaulting to `<repo-root>/.aiqt/
 The gate takes no options: an operand that begins with "-" (such as "-c", "--help", or "-") is
 refused with exit 1 naming the operand, never read as the path of an absent registry, and so is
 every operand beyond the first, an empty operand (the usual residue of an unset shell variable),
-an operand whose first character is a Unicode dash (an en dash or the minus sign U+2212, the
-mangled spelling of an ASCII option), and a RELATIVE operand naming a path that does not exist
-from the current directory (the in-tree callers pass ".aiqt/orchestration.json" from the
+an operand containing a NUL character (no filesystem path can contain one, and os.lstat raises
+ValueError on it, so without the refusal an in-process call ends in an uncaught traceback rather
+than a verdict), an operand whose first character is a Unicode dash (an en dash or the minus sign
+U+2212, the mangled spelling of an ASCII option), a RELATIVE operand naming a path that does not
+exist from the current directory (the in-tree callers pass ".aiqt/orchestration.json" from the
 repository root, where it exists, so a missing relative operand means the gate ran in the wrong
-directory, not that the registry is absent). Exit 0 when the registry is genuinely absent (it is
-optional) or valid; exit 1 on a refused operand, a structural defect, or an unreadable present
-registry. A plain ABSOLUTE operand naming a path that does not exist still passes as absent, as
-does the absolute default path: absence keeps the suite inert by design, and the committed
-registry's continued presence is pinned by the gate tests, not here.
+directory, not that the registry is absent), and an ABSOLUTE operand that ends with "/", "/.", or
+"/.." and names no existing path (that spelling can never name a regular file, so it is a mangled
+caller line, never a deliberately named absent registry). Exit 0 when the registry is genuinely
+absent (it is optional) or valid; exit 1 on a refused operand, a structural defect, or an
+unreadable present registry. A plain ABSOLUTE operand naming a path that does not exist still
+passes as absent, as does the absolute default path: absence keeps the suite inert by design,
+and the committed
+registry's continued presence is pinned by the gate tests, not here. Every message that names the
+registry path or an operand echoes it verbatim only when it is safe to print; a path carrying a
+control or surrogate character is printed repr-escaped (the spelling the operand refusals use),
+so no operand can put raw terminal control bytes into gate output.
 """
 import json
 import math
@@ -258,6 +266,16 @@ def _has_unsafe_char(text):
     return any(ord(ch) < 0x20 or ord(ch) == 0x7f or 0xD800 <= ord(ch) <= 0xDFFF for ch in text)
 
 
+def _display(path):
+    # Name a registry path or operand in gate output. A safe path is echoed verbatim, so the
+    # caller-facing messages keep their long-standing spelling; a path carrying a control or
+    # surrogate character is repr-escaped instead, the same spelling the operand refusals in main()
+    # print with {!r}. Without this, a crafted operand put raw terminal control bytes (or a CR that
+    # can forge a log line) into gate stdout and stderr, and a lone surrogate crashed print itself.
+    text = str(path)
+    return repr(text) if _has_unsafe_char(text) else text
+
+
 def _norm_pathspell(p):
     # Canonicalize a declared path for a containment comparison: collapse `.`, `..`, and redundant
     # separators with normpath, THEN collapse any leading run of 2+ slashes to a single slash. POSIX
@@ -334,26 +352,26 @@ def _read_regular_text(path, label):
     try:
         fd = os.open(path, flags)
     except OSError as exc:
-        _fail("{} ({}) is present but unreadable: {}".format(label, path, exc))
+        _fail("{} ({}) is present but unreadable: {}".format(label, _display(path), exc))
     chunks = []
     try:
         st = os.fstat(fd)
         if not stat.S_ISREG(st.st_mode):
             _fail("{} ({}) is not a regular file (file mode {:o}); a FIFO, a device, or a directory is "
-                  "refused rather than read".format(label, path, stat.S_IFMT(st.st_mode)))
+                  "refused rather than read".format(label, _display(path), stat.S_IFMT(st.st_mode)))
         while True:
             chunk = os.read(fd, 65536)
             if not chunk:
                 break
             chunks.append(chunk)
     except OSError as exc:
-        _fail("{} ({}) is present but unreadable: {}".format(label, path, exc))
+        _fail("{} ({}) is present but unreadable: {}".format(label, _display(path), exc))
     finally:
         os.close(fd)
     try:
         return b"".join(chunks).decode("utf-8")
     except UnicodeDecodeError as exc:
-        _fail("{} ({}) is not valid UTF-8: {}".format(label, path, exc))
+        _fail("{} ({}) is not valid UTF-8: {}".format(label, _display(path), exc))
 
 
 def _hook_matcher_tools(event, hook_name, key):
@@ -392,6 +410,15 @@ def _hook_matcher_tools(event, hook_name, key):
 
 
 def validate(path):
+    # A NUL cannot appear in any filesystem path: os.lstat raises ValueError (not OSError) on one,
+    # which the handlers below deliberately do not catch, so refuse it here as a clean FAIL. The
+    # kernel refuses a NUL inside argv at exec time, so only an in-process validate() or main()
+    # call can carry one this far; without this check that call ended in an uncaught traceback
+    # rather than a verdict.
+    if "\0" in str(path):
+        _fail("registry path {!r} contains a NUL character; no filesystem path can contain one, so "
+              "it is refused rather than raised out of os.lstat as an uncaught "
+              "ValueError".format(str(path)))
     # Presence, matching the hook: a genuine FileNotFoundError on lstat is absence (pass); any other
     # stat fault (a permission error, a symlink loop) or a read failure (a dangling symlink follows to a
     # missing target) is a present-but-unreadable registry, which the hook classifies `bad`, so fail
@@ -399,10 +426,11 @@ def validate(path):
     try:
         os.lstat(path)
     except FileNotFoundError:
-        print("check-orchestration-registry: no {} (optional); nothing to validate.".format(path))
+        print("check-orchestration-registry: no {} (optional); nothing to "
+              "validate.".format(_display(path)))
         return
     except OSError as exc:
-        _fail("cannot stat {}: {}".format(path, exc))
+        _fail("cannot stat {}: {}".format(_display(path), exc))
     # The registry is read through _read_regular_text: a non-blocking open plus an fstat
     # S_ISREG check, so a FIFO, a device, or a directory at the registry path fails promptly instead of
     # blocking the gate or reading as empty, and a non-UTF-8 registry is a clean FAIL, not a traceback.
@@ -415,9 +443,9 @@ def validate(path):
         # ValueError covers ordinary malformed JSON; RecursionError (NOT a ValueError) covers deeply
         # nested JSON (e.g. many thousands of open brackets) that overflows json's recursive scanner.
         # Catching it keeps the gate a clean FAIL rather than an uncaught traceback (still fail-closed).
-        _fail("{} is not valid JSON: {}".format(path, exc))
+        _fail("{} is not valid JSON: {}".format(_display(path), exc))
     if not isinstance(obj, dict):
-        _fail("{} top level must be a JSON object, got {}".format(path, type(obj).__name__))
+        _fail("{} top level must be a JSON object, got {}".format(_display(path), type(obj).__name__))
     # `version` must be exactly the integer 1. bool is a subclass of int, so exclude it explicitly;
     # this mirrors the hook's `type(version) is int and version == 1` classification.
     version = obj.get("version")
@@ -988,7 +1016,7 @@ def validate(path):
     arming = [k for k in ("record", "lease", "state_dir", "dispatch_tools", "enumerator", "yield_tools",
                           "mode", "attestations", "mistakes_register", "staleness", "escape") if k in obj]
     summary += ", arming keys: {}".format(", ".join(arming)) if arming else ", no arming keys"
-    print("check-orchestration-registry: OK ({}: {})".format(path, summary))
+    print("check-orchestration-registry: OK ({}: {})".format(_display(path), summary))
 
 
 def main(argv):
@@ -997,11 +1025,16 @@ def main(argv):
     # optional registry, so the gate printed "no -c (optional); nothing to validate." and exited 0:
     # one flag added to a caller's command line silently disabled the gate while reporting success,
     # and a second operand was silently ignored. Both shapes are refused, naming the operand.
-    # Three further operand shapes that no caller deliberately names as a registry are refused the
+    # Five further operand shapes that no caller deliberately names as a registry are refused the
     # same way, each one otherwise the same silent-disable route (the gate prints "no <operand>
-    # (optional); nothing to validate." and exits 0 while the committed registry goes unvalidated):
+    # (optional); nothing to validate." and exits 0 while the committed registry goes unvalidated),
+    # except the NUL shape, which otherwise ends in an uncaught traceback:
     #   - an empty operand, which cannot name a file (the kernel rejects an empty path with ENOENT)
     #     and is usually the residue of an unset or empty shell variable, as in `... "$REG"`;
+    #   - an operand containing a NUL character, which no filesystem path can contain: os.lstat
+    #     raises ValueError (not OSError) on it, so without this refusal the gate raised an
+    #     uncaught traceback rather than a verdict. The kernel refuses a NUL inside argv at exec
+    #     time, so only an in-process main() call can carry one here;
     #   - an operand whose first character is a Unicode dash (category Pd, such as an en dash, or
     #     the minus sign U+2212): the copy-paste-mangled spelling of an ASCII option, which the
     #     startswith("-") rule above cannot see;
@@ -1009,16 +1042,27 @@ def main(argv):
     #     in-tree callers (.github/workflows/orchestration-registry.yml:181 and
     #     tools/run_all_checks.sh:366) pass the relative ".aiqt/orchestration.json" from the
     #     repository root, where the committed registry exists, so a missing relative operand means
-    #     the gate was started from the wrong directory, never a deliberately named absent registry.
-    # An ABSOLUTE operand naming a nonexistent path still passes as absent, as does the absolute
-    # DEFAULT_REGISTRY: absence keeps the suite inert by design, and an absolute spelling does not
-    # depend on where the caller sits.
+    #     the gate was started from the wrong directory, never a deliberately named absent registry;
+    #   - an ABSOLUTE operand that ends with "/", "/.", or "/.." and names no existing path: that
+    #     spelling can never name a regular file (a registry is a regular file), so it is a mangled
+    #     caller line, such as a "$DIR/" join whose tail went missing, never a deliberately named
+    #     absent registry. An EXISTING path spelled that way still reaches validate(), which
+    #     classifies it (a directory is not a regular file; a regular file with a trailing slash
+    #     fails lstat with ENOTDIR), so those verdicts and messages are unchanged.
+    # A plain ABSOLUTE operand naming a nonexistent path still passes as absent, as does the
+    # absolute DEFAULT_REGISTRY: absence keeps the suite inert by design, and an absolute spelling
+    # does not depend on where the caller sits.
     operands = argv[1:]
     for operand in operands:
         if not operand:
             _fail("operand {!r} is empty; an empty operand cannot name a registry (it is usually "
                   "the residue of an unset shell variable), so it is refused rather than read as "
                   "the path of an absent optional registry".format(operand))
+        if "\0" in operand:
+            _fail("operand {!r} contains a NUL character; no filesystem path can contain one (the "
+                  "lstat below would raise an uncaught ValueError rather than reach a verdict), so "
+                  "the operand is refused rather than read as the path of an absent optional "
+                  "registry".format(operand))
         if operand.startswith("-"):
             _fail("operand {!r} begins with \"-\"; this gate takes no options, so an option-shaped "
                   "operand is refused rather than read as the path of an absent optional "
@@ -1040,6 +1084,17 @@ def main(argv):
                   "missing relative operand means the gate ran in the wrong directory, and it is "
                   "refused rather than read as the path of an absent optional "
                   "registry".format(operands[0], os.getcwd()))
+        except OSError:
+            pass  # present but faulting: validate() classifies it unreadable and fails
+    if operands and os.path.isabs(operands[0]) and (
+            operands[0].endswith("/") or operands[0].endswith("/.") or operands[0].endswith("/..")):
+        try:
+            os.lstat(operands[0])
+        except FileNotFoundError:
+            _fail("absolute operand {!r} ends with \"/\", \"/.\", or \"/..\" and names no existing "
+                  "path; that spelling can never name a regular registry file, so the operand is "
+                  "refused rather than read as the path of an absent optional "
+                  "registry".format(operands[0]))
         except OSError:
             pass  # present but faulting: validate() classifies it unreadable and fails
     validate(operands[0] if operands else DEFAULT_REGISTRY)

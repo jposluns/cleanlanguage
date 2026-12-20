@@ -1597,7 +1597,10 @@ class CommandLineOperands(unittest.TestCase):
     # an operand whose first character is a Unicode dash (category Pd, or the minus sign U+2212),
     # and a relative operand that does not exist from the current directory (the in-tree callers
     # pass ".aiqt/orchestration.json" from the repository root, so a missing relative operand means
-    # a wrong-directory launch). A nonexistent ABSOLUTE operand keeps reading as absent.
+    # a wrong-directory launch). A nonexistent plain ABSOLUTE operand keeps reading as absent; a
+    # nonexistent absolute operand ending with "/", "/.", or "/.." is refused, because that
+    # spelling can never name a regular file, and an operand containing a NUL is refused before
+    # os.lstat can raise an uncaught ValueError on it.
     def _assert_cli_refused(self, operands, needle):
         r = subprocess.run([sys.executable, "-I", str(VALIDATOR)] + list(operands),
                            capture_output=True, text=True)
@@ -1674,6 +1677,104 @@ class CommandLineOperands(unittest.TestCase):
         # The single-path caller shape (the workflow and run_all_checks.sh) must keep passing.
         with tempfile.TemporaryDirectory() as d:
             self.assertEqual(_run(_write(d, {"version": 1})), 0)
+
+    def test_absolute_missing_trailing_slash_operand_refused(self):
+        # An absolute nonexistent operand ending with "/", "/.", or "/.." can never name a regular
+        # file, so it is a mangled caller line (a "$DIR/" join whose tail went missing), never a
+        # deliberately named absent registry; the gate must refuse it rather than pass it as
+        # absent. The plain absolute spelling keeps passing as absent
+        # (test_absolute_nonexistent_operand_still_absent above).
+        with tempfile.TemporaryDirectory() as d:
+            for tail in ("/", "/.", "/.."):
+                with self.subTest(tail=tail):
+                    self._assert_cli_refused([str(Path(d) / "no-such-registry.json") + tail],
+                                             "can never name a regular registry file")
+
+
+class NulOperand(unittest.TestCase):
+    # An operand containing a NUL raised an uncaught ValueError out of os.lstat (the operand
+    # handlers catch only FileNotFoundError and OSError), so an in-process main() or validate()
+    # call ended in a traceback rather than a verdict. The kernel refuses a NUL inside argv at
+    # exec time, so the route is in-process only, and these tests call the gate module directly.
+    # Both entry points must refuse the operand cleanly: SystemExit(1), a FAIL line naming the
+    # operand repr-escaped, and no ValueError.
+    def _assert_clean_nul_refusal(self, call):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            with self.assertRaises(SystemExit) as caught:
+                call()
+        self.assertEqual(caught.exception.code, 1, err.getvalue())
+        self.assertIn("FAIL", err.getvalue())
+        self.assertIn("NUL", err.getvalue())
+        self.assertIn(repr("a\0b.json"), err.getvalue())
+        self.assertNotIn("\0", err.getvalue())
+
+    def test_nul_operand_refused_cleanly_by_main(self):
+        gate = _load_gate_module()
+        self._assert_clean_nul_refusal(lambda: gate.main(["check-orchestration-registry.py",
+                                                          "a\0b.json"]))
+
+    def test_nul_path_refused_cleanly_by_validate(self):
+        gate = _load_gate_module()
+        self._assert_clean_nul_refusal(lambda: gate.validate("a\0b.json"))
+
+
+class ControlCharacterMessages(unittest.TestCase):
+    # The absence, cannot-stat, not-valid-JSON, and OK messages formatted the path with plain {},
+    # so a control character in the operand reached stdout or stderr raw (a CR there could forge a
+    # log line, and an ESC could carry a terminal control sequence). Every message that names the
+    # path must escape it when it is unsafe to echo; a control-free path keeps its long-standing
+    # verbatim spelling (every other test in this file pins that by matching unquoted paths).
+    def _run_and_require_escaped(self, operand):
+        r = subprocess.run([sys.executable, "-I", str(VALIDATOR), str(operand)],
+                           capture_output=True, text=True)
+        self.assertNotIn("\x01", r.stdout + r.stderr, "raw control byte in gate output")
+        self.assertIn("\\x01", r.stdout + r.stderr, "escaped spelling missing from gate output")
+        self.assertNotIn("Traceback", r.stderr)
+        return r
+
+    def test_absence_message_escapes_control_character(self):
+        with tempfile.TemporaryDirectory() as d:
+            r = self._run_and_require_escaped(Path(d) / ("no-such\x01dir") / "reg.json")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("nothing to validate", r.stdout)
+
+    def test_cannot_stat_message_escapes_control_character(self):
+        # A regular file used as a directory: lstat fails with ENOTDIR, which is not absence, so
+        # the cannot-stat path names the operand.
+        with tempfile.TemporaryDirectory() as d:
+            plain = Path(d) / "plain.json"
+            plain.write_text(json.dumps({"version": 1}), encoding="utf-8")
+            r = self._run_and_require_escaped(str(plain) + "/\x01x")
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("cannot stat", r.stderr)
+
+    def test_invalid_json_message_escapes_control_character(self):
+        with tempfile.TemporaryDirectory() as d:
+            bad = Path(d) / "bad\x01name.json"
+            bad.write_text("{", encoding="utf-8")
+            r = self._run_and_require_escaped(bad)
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("is not valid JSON", r.stderr)
+
+    def test_ok_message_escapes_control_character(self):
+        with tempfile.TemporaryDirectory() as d:
+            good = Path(d) / "good\x01name.json"
+            good.write_text(json.dumps({"version": 1}), encoding="utf-8")
+            r = self._run_and_require_escaped(good)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("OK", r.stdout)
+
+    def test_control_free_messages_keep_verbatim_spelling(self):
+        # The escape is reserved for an unsafe path: a normal absolute path must keep printing
+        # unquoted, byte-identical to the long-standing message spelling.
+        with tempfile.TemporaryDirectory() as d:
+            good = _write(d, {"version": 1})
+            r = subprocess.run([sys.executable, "-I", str(VALIDATOR), str(good)],
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("OK ({}: ".format(good), r.stdout)
+            self.assertNotIn(repr(str(good)), r.stdout)
 
 
 class HookStateFileScan(unittest.TestCase):
