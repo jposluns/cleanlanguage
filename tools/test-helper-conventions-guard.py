@@ -490,6 +490,8 @@ COMMAND_CASES = [
     (377, "grep \\\\\\> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
     (378, "grep \\>\\> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
     (379, "grep x\\> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (380, "grep -n X >\n/opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (381, "grep -n X >\n\r/opt/cleanlanguage/tmp/dispatch-x.out", V1),
 ]
 
 # (number, Bash command text, expected stdout) of the timed cases.
@@ -981,6 +983,8 @@ LABELS = {
     377: (DENIED, "1", False, "a grep of a capture file after an odd run of backslashes and a redirect sign"),
     378: (DENIED, "1", False, "a grep of a capture file after an escaped double redirect"),
     379: (DENIED, "1", False, "a grep of a capture file with an escaped redirect sign joined to its pattern"),
+    380: (DENIED, "1", False, "a grep of a capture file after a redirect sign ended by a newline"),
+    381: (DENIED, "1", False, "a grep of a capture file after a redirect sign, a newline and a carriage return"),
 }
 # The form titles of the generated section, in its order.
 FORMS = [("1", "Form 1, dispatch capture read"), ("2", "Form 2, pristine execution"),
@@ -1089,7 +1093,7 @@ PINNED_PATTERNS = {
     "CAP": "dispatch-[^" + _SPACES + _QUOTES + "/;|&<>()]*(?:\\.out\\b|\\*)",
     "CAPRUN": "[^" + _SPACES + _QUOTES + "/;|&<>()]+",
     "CAPTAIL": "\\.out\\b|\\*",
-    "CAPWRITE": ("(?<![^" + _SPACES + "0-9;&|()])>{1,2}\\|?" + SPACE + "*" + QUOTE
+    "CAPWRITE": ("(?<![^" + _SPACES + "0-9;&|()])>{1,2}\\|?[ \\t]*" + QUOTE
                  + "?(" + _FEEDCHAR + "+)"),
     "READER": _named("grep|cat|head|sed|awk|less"),
     "WCWORD": _named("wc"),

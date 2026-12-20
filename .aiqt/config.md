@@ -508,6 +508,8 @@ Form 1, dispatch capture read:
 - 377: a grep of a capture file after an odd run of backslashes and a redirect sign
 - 378: a grep of a capture file after an escaped double redirect
 - 379: a grep of a capture file with an escaped redirect sign joined to its pattern
+- 380: a grep of a capture file after a redirect sign ended by a newline
+- 381: a grep of a capture file after a redirect sign, a newline and a carriage return
 
 Form 2, pristine execution:
 

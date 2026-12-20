@@ -133,6 +133,8 @@ Form 1, dispatch capture read:
 - 377: a grep of a capture file after an odd run of backslashes and a redirect sign
 - 378: a grep of a capture file after an escaped double redirect
 - 379: a grep of a capture file with an escaped redirect sign joined to its pattern
+- 380: a grep of a capture file after a redirect sign ended by a newline
+- 381: a grep of a capture file after a redirect sign, a newline and a carriage return
 
 Form 2, pristine execution:
 
@@ -373,7 +375,7 @@ DIFFOPT = re.compile(
 BUNREDIR = r">{1,2}\|?[ \t\n]*['\"]?[^ \t\n'\"]*" + BUN
 CAPRUN = re.compile(r"[^ \t\n'\"/;|&<>()]+")
 CAPTAIL = re.compile(r"\.out\b|\*")
-CAPWRITE = re.compile(r"(?<![^ \t\n0-9;&|()])>{1,2}\|?[ \t\n]*['\"]?(" + FEEDWORD + r")")
+CAPWRITE = re.compile(r"(?<![^ \t\n0-9;&|()])>{1,2}\|?[ \t]*['\"]?(" + FEEDWORD + r")")
 WORD = re.compile(r"[^ \t\n]+")
 BUNRUN = re.compile(r"[^ \t\n'\"]+")
 RUN = re.compile(r"[ \t\n'\"|>]+")
