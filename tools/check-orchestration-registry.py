@@ -205,10 +205,12 @@ RECORD_KEYS = {"findings", "pending_decisions", "handoff"}
 # declares 24.
 LEASE_KEYS = {"path", "max_age_hours"}
 # A gate-side sanity bound on `lease.max_age_hours`, STRICTER than the hook. The hook's lease-freshness
-# read (aiqt_hooks.py:22619-22630) checks only `max_age_hours > 0` and applies NO upper bound to it (the
-# freshness window is `max_age * 3600`). _ORCH_MAX_HORIZON_HOURS = 8760 (aiqt_hooks.py:23213) bounds the
-# STALENESS schema's task_hours/external_hours (aiqt_hooks.py:23246-23247), NOT the lease. Capping the
-# committed lease at one year here is stricter than the hook, which is fail-safe for a committed artefact.
+# read (aiqt_hooks.py:22619-22630) classifies the horizon through `_orch_lease_age_class` (22578-22581),
+# which refuses a boolean, zero, negative, NaN, Infinity, and any non-number as cannot-evaluate, but
+# applies NO upper bound to a valid positive horizon (the freshness window is `max_age * 3600`).
+# _ORCH_MAX_HORIZON_HOURS = 8760 (aiqt_hooks.py:23213) bounds the STALENESS schema's
+# task_hours/external_hours (aiqt_hooks.py:23246-23247), NOT the lease. Capping the committed lease at
+# one year here is stricter than the hook, which is fail-safe for a committed artefact.
 MAX_AGE_HOURS_MAX = 8760
 # POSIX filesystem length limits, applied as a pure commit-time string check to every declared path.
 # A component longer than NAME_MAX, or a whole path longer than PATH_MAX, is what the
@@ -260,15 +262,18 @@ def _is_windows_shaped(text):
 
 def _has_unsafe_char(text):
     # A control character (below 0x20 or 0x7f DEL) OR a lone surrogate code point (0xD800 to 0xDFFF) in a
-    # declared path is load-bearing to reject, not cosmetic. Both crash the same PreToolUse path.
+    # declared path is load-bearing to reject, not cosmetic. Both can crash the same PreToolUse path.
     # Control character: a NUL in a record path reaches os.path.realpath inside orch_resume_barrier
-    # (aiqt_hooks.py:33590, the allow-prefix resolution), which raises ValueError. Surrogate: a lone
-    # surrogate CANNOT be UTF-8 encoded (it is unpaired), so when the hook resolves the declared path
-    # (os.path.realpath in orch_resume_barrier, aiqt_hooks.py:33590, a PreToolUse event) the encode to
-    # the filesystem encoding raises UnicodeEncodeError. Either crash makes the PreToolUse dispatcher fail
+    # (aiqt_hooks.py:33590, the allow-prefix resolution), which raises ValueError. Surrogate: when the
+    # hook resolves the declared path (os.path.realpath in orch_resume_barrier, aiqt_hooks.py:33590, a
+    # PreToolUse event), the encode to the filesystem encoding raises UnicodeEncodeError for a lone
+    # surrogate OUTSIDE U+DC80 to U+DCFF; on a POSIX host the surrogateescape handler encodes U+DC80
+    # to U+DCFF to single bytes without raising. Either crash makes the PreToolUse dispatcher fail
     # closed exit 2 (aiqt_hooks.py:38262-38334) -- the one route by which a stage-1 key could reach a
     # blocking outcome.
-    # Rejecting surrogates here closes exactly the route the control-char rejection claims to close.
+    # The gate still refuses EVERY surrogate (the 0xD800 to 0xDFFF test below), a conservative choice:
+    # the refused set is strictly wider than the crash set, so the crash route stays closed whatever
+    # error handler the host's filesystem encoding uses.
     # The gate closes it for the committed file (matching _wrtscp/companion_stores).
     return any(ord(ch) < 0x20 or ord(ch) == 0x7f or 0xD800 <= ord(ch) <= 0xDFFF for ch in text)
 
