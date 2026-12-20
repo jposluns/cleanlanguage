@@ -1586,6 +1586,50 @@ class SpecialFileInputs(unittest.TestCase):
             self._assert_refused(self._run_bounded(gate, _write(d, payload)))
 
 
+class CommandLineOperands(unittest.TestCase):
+    # main() used to read argv[1] as the registry path unconditionally, so an option-shaped operand
+    # such as "-c" or "--help" was read as the path of an absent optional registry and the gate
+    # printed "no -c (optional); nothing to validate." and exited 0: one flag added to a caller's
+    # command line would silently disable the gate while reporting success, and a second operand was
+    # silently ignored. The gate takes no options, so every operand that begins with "-" is refused
+    # with exit 1 naming the operand, as is every operand beyond the one registry path.
+    def _assert_cli_refused(self, operands, needle):
+        r = subprocess.run([sys.executable, "-I", str(VALIDATOR)] + list(operands),
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("FAIL", r.stderr)
+        self.assertIn(needle, r.stderr)
+        self.assertIn(repr(operands[-1] if len(operands) > 1 else operands[0]), r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
+        self.assertNotIn("nothing to validate", r.stdout)
+
+    def test_option_c_operand_refused(self):
+        self._assert_cli_refused(["-c"], "takes no options")
+
+    def test_help_operand_refused(self):
+        self._assert_cli_refused(["--help"], "takes no options")
+
+    def test_bare_dash_operand_refused(self):
+        self._assert_cli_refused(["-"], "takes no options")
+
+    def test_glued_option_operand_refused(self):
+        self._assert_cli_refused(["-x.json"], "takes no options")
+
+    def test_second_operand_refused(self):
+        # Both operands are plain paths to valid registries, so only the operand-count rule can
+        # refuse the pair; the message names the extra operand.
+        with tempfile.TemporaryDirectory() as d:
+            first = str(_write(d, {"version": 1}))
+            second = str(Path(d) / "second.json")
+            Path(second).write_text(json.dumps({"version": 1}), encoding="utf-8")
+            self._assert_cli_refused([first, second], "at most one operand")
+
+    def test_one_plain_operand_still_accepted(self):
+        # The single-path caller shape (the workflow and run_all_checks.sh) must keep passing.
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(_run(_write(d, {"version": 1})), 0)
+
+
 class HookStateFileScan(unittest.TestCase):
     # The escape.path basename rule is only as complete as the gate HOOK_STATE_FILES set, so
     # the set is derived here from the hook source and must equal both the gate constant and the

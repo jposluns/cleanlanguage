@@ -52,9 +52,13 @@ be a regular file, so a FIFO, a device, or a directory at either path fails prom
 than blocking or reading as empty.
 
 Usage: check-orchestration-registry.py [registry-path]
-The path defaults to `<repo-root>/.aiqt/orchestration.json`. Exit 0 when the registry is
-genuinely absent (it is optional) or valid; exit 1 on a structural defect or an unreadable
-present registry.
+The one optional operand is the registry path, defaulting to `<repo-root>/.aiqt/orchestration.json`.
+The gate takes no options: an operand that begins with "-" (such as "-c", "--help", or "-") is
+refused with exit 1 naming the operand, never read as the path of an absent registry, and so is
+every operand beyond the first. Exit 0 when the registry is genuinely absent (it is optional) or
+valid; exit 1 on a refused operand, a structural defect, or an unreadable present registry. A plain
+operand naming a path that does not exist still passes as absent: absence keeps the suite inert by
+design, and the committed registry's continued presence is pinned by the gate tests, not here.
 """
 import json
 import math
@@ -981,7 +985,21 @@ def validate(path):
 
 
 def main(argv):
-    validate(argv[1] if len(argv) > 1 else DEFAULT_REGISTRY)
+    # The registry path is the gate's only operand and the gate takes no options. Reading argv[1]
+    # unconditionally made an option-shaped operand such as "-c" or "--help" the path of an absent
+    # optional registry, so the gate printed "no -c (optional); nothing to validate." and exited 0:
+    # one flag added to a caller's command line silently disabled the gate while reporting success,
+    # and a second operand was silently ignored. Both shapes are refused, naming the operand.
+    operands = argv[1:]
+    for operand in operands:
+        if operand.startswith("-"):
+            _fail("operand {!r} begins with \"-\"; this gate takes no options, so an option-shaped "
+                  "operand is refused rather than read as the path of an absent optional "
+                  "registry".format(operand))
+    if len(operands) > 1:
+        _fail("unexpected extra operand {!r}; this gate takes at most one operand, the registry "
+              "path".format(operands[1]))
+    validate(operands[0] if operands else DEFAULT_REGISTRY)
 
 
 if __name__ == "__main__":
