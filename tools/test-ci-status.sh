@@ -1893,15 +1893,21 @@ done
 # container class (absent, null, non-object, object), slug class (absent, null,
 # the exact github-actions slug, near forms with a case or whitespace change),
 # id class (absent, null, the github-actions app id 15368, another integer,
-# zero, a numeric string, either boolean, a float), and the position of the run
-# in the reading (first, middle, last). Earlier fixtures built the app part as
-# one fixed piece, so id classes never combined with absent, null or near slug
-# values and such gaps were found one at a time. The expected verdicts come
+# zero, an integer above 2 to the 63, a negative integer, a numeric string,
+# either boolean, a float), and the position of the run in the reading (first,
+# middle, last). Earlier fixtures built the app part as one fixed piece: an
+# id class met an absent or null slug only in the 2 cases above that put the
+# non-integer string id "9" on an extra run, and no fixture crossed an id
+# class with a near or non-string slug, or an accepted id class with an
+# absent or null slug, so such gaps were found one at a time. The expected
+# verdicts come
 # from the documented contract in the ci-status.py header, not from the tool's
 # own output: each Actions job is matched by its exact display name together
 # with the github-actions app slug, compared as whole strings; the app id is
-# not compared; an app id that is neither an integer nor null makes the whole
-# reading unreadable, and the fail-closed reading rejects an app that is
+# not compared, so null and every JSON integer, whatever its sign or size, are
+# accepted; an app id that is neither an integer nor null makes the whole
+# reading unreadable, as does a slug that is neither a string nor null, and
+# the fail-closed reading rejects an app that is
 # neither an object nor null (it must not coerce to a null slug). So, at every
 # position: a Plugin manifests run whose app is a non-object, or whose app
 # carries an id that is neither an integer nor null, under any slug class,
@@ -1949,7 +1955,7 @@ for pos in first mid last; do
   done
   for slug in - null '"github-actions"' '"GitHub-Actions"' '"GITHUB-ACTIONS"' \
     '" github-actions"' '"github-actions "'; do
-    for id in - null 15368 85455 0; do
+    for id in - null 15368 85455 0 9223372036854775809 -1; do
       if [ "$slug" = '"github-actions"' ]; then
         CASE_ABSENT="not registered" \
           run_case "app matrix: exact slug with the id [$id] on the $pos required run -> green" \
@@ -1966,7 +1972,47 @@ for pos in first mid last; do
         "$read_failed: check run app.id is not an integer"
     done
   done
+  # A non-string slug is unreadable with any id class (exit 3, per the header:
+  # a slug that is neither a string nor null is a field of the wrong type).
+  # Which error is named when the id is malformed too follows the reading
+  # order of read_checks in ci-status.py, not the header: the id is
+  # type-checked while the app object is read, the slug only when the check
+  # record is built, so the id error comes first, and the second case pins
+  # that order.
+  run_err_case "app matrix: non-string slug [7] with the id [15368] on the $pos required run -> unreadable" \
+    "$(app_matrix_runs "$(app_part 7 15368)" "$pos")" 3 \
+    "$read_failed: non-string check field app.slug"
+  run_err_case "app matrix: non-string slug [7] with the non-integer id [\"15368\"] on the $pos required run -> unreadable, the id named first" \
+    "$(app_matrix_runs "$(app_part 7 '"15368"')" "$pos")" 3 \
+    "$read_failed: check run app.id is not an integer"
 done
+# The exact-slug rule covers every required check, not only Plugin manifests:
+# each of the other 4 required runs, once with a near slug and the integer id
+# 15368, does not count, so the reading is pending and names that check.
+for k in 1 2 3 4; do
+  near_run="{\"status\":\"completed\",\"conclusion\":\"success\",\"name\":\"${req_names[k]}\",\"app\":{\"slug\":\"GitHub-Actions\",\"id\":15368}}"
+  near_reading=()
+  for j in 0 1 2 3 4; do
+    if [ "$j" -eq "$k" ]; then near_reading+=("$near_run"); else near_reading+=("${req_json[j]}"); fi
+  done
+  CASE_NEEDLE="required check(s) ${req_names[k]} not registered" \
+    run_case "app matrix: near slug [GitHub-Actions] with the id [15368] on the ${req_names[k]} run -> not green" \
+    "$(runs "${near_reading[@]}" "$CF")" "" "" 2
+done
+# The matrix reads one page; these 2 cases put its Plugin manifests run on
+# page 2 of 2. The whole paginated response is parsed, so the page changes no
+# verdict: the exact slug counts there (green) and a near slug does not
+# (pending, and the check is named).
+PM_PAGE2='{"status":"completed","conclusion":"success","name":"Plugin manifests","app":{"slug":"github-actions","id":15368}}'
+PM_PAGE2_NEAR='{"status":"completed","conclusion":"success","name":"Plugin manifests","app":{"slug":"GitHub-Actions","id":15368}}'
+CASE_ABSENT="not registered" \
+  run_case "app matrix: exact slug with the id [15368] on page 2 of 2 -> green" \
+  "$(runs "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF")
+$(runs "$PM_PAGE2")" "" "" 0
+CASE_NEEDLE="required check(s) Plugin manifests not registered" \
+  run_case "app matrix: near slug [GitHub-Actions] with the id [15368] on page 2 of 2 -> not green" \
+  "$(runs "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF")
+$(runs "$PM_PAGE2_NEAR")" "" "" 2
 # Every required check missing: the message names all 5, in their declared order,
 # then the commit read, and nothing else, so a sixth required name (such as
 # Cloudflare Pages) after Draft guard fails the case.
