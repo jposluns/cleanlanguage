@@ -122,6 +122,9 @@ Form 1, dispatch capture read:
 - 364: capture-shaped-word over-deny: a feed and a separate find list read of a plain list file
 - 365: option-shaped-word over-deny: an echoed list option with a capture under a folder named find
 - 366: option-shaped-word over-deny: a find list option with --help, which prints usage and exits
+- 369: a cat that names a capture, then a dispatch write into a second capture
+- 370: a reader of an unrelated file, then a dispatch with an input redirect from a capture
+- 371: a dispatch write into a capture, then a cat of the same capture in a later segment
 
 Form 2, pristine execution:
 
@@ -362,6 +365,7 @@ DIFFOPT = re.compile(
 BUNREDIR = r">{1,2}\|?[ \t\n]*['\"]?[^ \t\n'\"]*" + BUN
 CAPRUN = re.compile(r"[^ \t\n'\"/;|&<>()]+")
 CAPTAIL = re.compile(r"\.out\b|\*")
+CAPWRITE = re.compile(r"(?<!<)>{1,2}\|?[ \t\n]*['\"]?(" + FEEDWORD + r")")
 WORD = re.compile(r"[^ \t\n]+")
 BUNRUN = re.compile(r"[^ \t\n'\"]+")
 RUN = re.compile(r"[ \t\n'\"|>]+")
@@ -504,6 +508,19 @@ def has_cap(t):
     return False
 
 
+def cap_read(t):
+    """The capture word test of form 1: a capture word outside every write-redirect target."""
+    spans = None
+    for r in CAPRUN.finditer(t):
+        i = t.find("dispatch-", r.start(), r.end())
+        if i >= 0 and CAPTAIL.search(t, i + len("dispatch-"), r.end()):
+            if spans is None:
+                spans = [(w.start(1), w.end(1)) for w in CAPWRITE.finditer(t)]
+            if not any(a <= r.start() and r.end() <= b for a, b in spans):
+                return True
+    return False
+
+
 def wc_list(t):
     """The per-segment wc list-file test of form 1."""
     for s in segments(t):
@@ -564,7 +581,7 @@ def form(command):
     """The VERDICTS key for the command text, or None."""
     m = normalize(command)
     # Form 1, dispatch capture read.
-    if has_cap(m) and (re.search(READER, m) or wc_list(m) or find_list(m)):
+    if cap_read(m) and (re.search(READER, m) or wc_list(m) or find_list(m)):
         f = FEED.match(m)
         if not (f and f.group(1).startswith("/opt/cleanlanguage/tmp/")
                 and re.fullmatch(CAP, f.group(1).split("/")[-1])

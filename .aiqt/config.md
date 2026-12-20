@@ -497,6 +497,9 @@ Form 1, dispatch capture read:
 - 364: capture-shaped-word over-deny: a feed and a separate find list read of a plain list file
 - 365: option-shaped-word over-deny: an echoed list option with a capture under a folder named find
 - 366: option-shaped-word over-deny: a find list option with --help, which prints usage and exits
+- 369: a cat that names a capture, then a dispatch write into a second capture
+- 370: a reader of an unrelated file, then a dispatch with an input redirect from a capture
+- 371: a dispatch write into a capture, then a cat of the same capture in a later segment
 
 Form 2, pristine execution:
 

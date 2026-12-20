@@ -478,6 +478,10 @@ COMMAND_CASES = [
     (365, "echo -files0-from /opt/cleanlanguage/tmp/find/dispatch-x.out", V1),
     (366, "find --help -files0-from /opt/cleanlanguage/tmp/dispatch-x.out", V1),
     (367, "find -L,-files0-from /opt/cleanlanguage/tmp/dispatch-x.out", ALLOW),
+    (368, "cat /proc/loadavg; cd /opt/cleanlanguage && orch-verify dispatch --run w7 > /opt/cleanlanguage/tmp/dispatch-w7.out 2> /opt/cleanlanguage/tmp/w7.log", ALLOW),
+    (369, "cat /opt/cleanlanguage/tmp/dispatch-w7.out; cd /opt/cleanlanguage && orch-verify dispatch --run w8 > /opt/cleanlanguage/tmp/dispatch-w8.out 2> /opt/cleanlanguage/tmp/w8.log", V1),
+    (370, "cat /proc/loadavg; cd /opt/cleanlanguage && orch-verify dispatch --replay < /opt/cleanlanguage/tmp/dispatch-w7.out 2> /opt/cleanlanguage/tmp/w7.log", V1),
+    (371, "cd /opt/cleanlanguage && orch-verify dispatch --run w7 > /opt/cleanlanguage/tmp/dispatch-w7.out; cat /opt/cleanlanguage/tmp/dispatch-w7.out", V1),
 ]
 
 # (number, Bash command text, expected stdout) of the timed cases.
@@ -957,6 +961,10 @@ LABELS = {
     365: (DENIED, "1", False, "option-shaped-word over-deny: an echoed list option with a capture under a folder named find"),
     366: (DENIED, "1", False, "option-shaped-word over-deny: a find list option with --help, which prints usage and exits"),
     367: (ALLOWED, None, False, ""),
+    368: (ALLOWED, None, False, ""),
+    369: (DENIED, "1", False, "a cat that names a capture, then a dispatch write into a second capture"),
+    370: (DENIED, "1", False, "a reader of an unrelated file, then a dispatch with an input redirect from a capture"),
+    371: (DENIED, "1", False, "a dispatch write into a capture, then a cat of the same capture in a later segment"),
 }
 # The form titles of the generated section, in its order.
 FORMS = [("1", "Form 1, dispatch capture read"), ("2", "Form 2, pristine execution"),
@@ -1065,6 +1073,7 @@ PINNED_PATTERNS = {
     "CAP": "dispatch-[^" + _SPACES + _QUOTES + "/;|&<>()]*(?:\\.out\\b|\\*)",
     "CAPRUN": "[^" + _SPACES + _QUOTES + "/;|&<>()]+",
     "CAPTAIL": "\\.out\\b|\\*",
+    "CAPWRITE": "(?<!<)>{1,2}\\|?" + SPACE + "*" + QUOTE + "?(" + _FEEDCHAR + "+)",
     "READER": _named("grep|cat|head|sed|awk|less"),
     "WCWORD": _named("wc"),
     "WCLIST": ("(?:^|" + SPACE + ")" + QUOTE
