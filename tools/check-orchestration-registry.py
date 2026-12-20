@@ -262,11 +262,12 @@ def _has_unsafe_char(text):
     # A control character (below 0x20 or 0x7f DEL) OR a lone surrogate code point (0xD800 to 0xDFFF) in a
     # declared path is load-bearing to reject, not cosmetic. Both crash the same PreToolUse path.
     # Control character: a NUL in a record path reaches os.path.realpath inside orch_resume_barrier
-    # (aiqt_hooks.py:33588), which raises ValueError. Surrogate: a lone surrogate CANNOT be UTF-8 encoded
-    # (it is unpaired), so when the hook resolves the declared path (os.path.realpath / open in
-    # orch_resume_barrier, aiqt_hooks.py:33588-33590, a PreToolUse event) the encode to the filesystem
-    # encoding raises UnicodeEncodeError. Either crash makes the PreToolUse dispatcher fail closed exit 2
-    # (aiqt_hooks.py:38262-38334) -- the one route by which a stage-1 key could reach a blocking outcome.
+    # (aiqt_hooks.py:33590, the allow-prefix resolution), which raises ValueError. Surrogate: a lone
+    # surrogate CANNOT be UTF-8 encoded (it is unpaired), so when the hook resolves the declared path
+    # (os.path.realpath in orch_resume_barrier, aiqt_hooks.py:33590, a PreToolUse event) the encode to
+    # the filesystem encoding raises UnicodeEncodeError. Either crash makes the PreToolUse dispatcher fail
+    # closed exit 2 (aiqt_hooks.py:38262-38334) -- the one route by which a stage-1 key could reach a
+    # blocking outcome.
     # Rejecting surrogates here closes exactly the route the control-char rejection claims to close.
     # The gate closes it for the committed file (matching _wrtscp/companion_stores).
     return any(ord(ch) < 0x20 or ord(ch) == 0x7f or 0xD800 <= ord(ch) <= 0xDFFF for ch in text)
