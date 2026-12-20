@@ -1897,9 +1897,11 @@ done
 # either boolean, a float), and the position of the run in the reading (first,
 # middle, last). Earlier fixtures built the app part as one fixed piece: an
 # explicit id met an absent or null slug only in the 2 cases above that put
-# the non-integer string id "9" on an extra run, and no fixture crossed an
-# explicit id with a near or non-string slug, or an accepted explicit id
-# with an absent or null slug, so such gaps were found one at a time. The
+# the non-integer string id "9" on an extra run, a non-string slug met an
+# explicit id only where the bad_at slug mutation hit the Cloudflare run,
+# keeping its accepted id 85455 beside the slug 7, and no fixture crossed
+# an explicit id with a near slug, or an accepted explicit id with an
+# absent or null slug, so such gaps were found one at a time. The
 # expected verdicts come from the documented contract in the ci-status.py
 # header, not from the tool's own output: each Actions job is matched by its
 # exact display name together with the github-actions app slug, compared as
