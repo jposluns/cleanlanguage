@@ -956,6 +956,27 @@ class Rejects(unittest.TestCase):
                     self._assert_enum_rejected_by([argv0, "-I", "tools/x.py", "/opt/x/private/backlog.md"],
                                                   "is not a regular file")
 
+    def test_enumerator_argv0_without_execute_bit_rejected(self):
+        # A regular file named python3 with mode 0644 resolves, is a regular file, and matches the name
+        # allowlist, so only the execute-bit rule can reject it: execve of a regular file whose mode has
+        # no execute bit fails for every caller, so the hook cannot run it (`subprocess.run` at
+        # aiqt_hooks.py:22833). The accept controls pin the rule to the MODE BITS, not to os.access for
+        # the gate's own user: mode 0744 (an owner execute bit) is accepted, and so is mode 0655 (group
+        # and other execute only, which os.access(X_OK) denies to a non-root owner running this gate),
+        # because the gate and the hook can run as different users.
+        with tempfile.TemporaryDirectory() as d:
+            impostor = Path(d) / "python3"
+            impostor.write_text("#!/bin/false\n", encoding="utf-8")
+            impostor.chmod(0o644)
+            self._assert_enum_rejected_by([str(impostor), "-I", "tools/x.py", "/opt/x/private/backlog.md"],
+                                          "has no execute bit")
+            for mode in (0o744, 0o655):
+                impostor.chmod(mode)
+                with self.subTest(accepted_mode=oct(mode)):
+                    r = self._run_stage2_enum([str(impostor), "-I", "tools/x.py",
+                                               "/opt/x/private/backlog.md"])
+                    self.assertEqual(r.returncode, 0, r.stderr)
+
     def test_enumerator_unresolvable_argv0_rejected(self):
         # An argv[0] that cannot be resolved (absent, or a dangling symlink) is a
         # cannot-evaluate, so the gate rejects it rather than guess whether it is a Python interpreter.

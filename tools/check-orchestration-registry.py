@@ -637,6 +637,11 @@ def validate(path, absent_refusal=None):
         #   - the RESOLVED argv[0] must be a regular file: the hook execs it at run time (`subprocess.run`
         #     at aiqt_hooks.py:22833) and fails closed on a directory, a FIFO, or a device there, so the
         #     gate refuses a non-regular argv[0] rather than admit it on its resolved name;
+        #   - the mode of the RESOLVED argv[0] must carry at least one execute bit (user, group, or
+        #     other): execve of a regular file whose mode has no execute bit fails for EVERY caller, so
+        #     the hook cannot run it. The gate judges the MODE BITS, never os.access for its own user:
+        #     the gate (a CI runner, a host clone) and the hook can run as different users, and an
+        #     os.access verdict would depend on which of them asks;
         #   - the RESOLVED basename must fully match ENUM_PYTHON_NAME (python, python3, or python3.N with an
         #     optional one-letter build suffix); the declared spelling is not consulted, so a symlink alias
         #     is judged by its target;
@@ -646,12 +651,15 @@ def validate(path, absent_refusal=None):
         #     pinned to a canonical RELATIVE path inside the repository (see the operand rule below).
         # Disclosed residual: a Python interpreter installed under a name outside the allowlist (pypy3, for
         # example) is rejected, not admitted; a non-Python REGULAR FILE installed under an allowlisted name
-        # is admitted on that name, because the gate judges the resolved name and file type and never
-        # executes or reads argv[0] (executing it at gate time would run registry-named code in CI, and
-        # content inspection would misjudge a legitimate interpreter shim, a script, on hosts that use one);
-        # and a script that itself spawns an unisolated child process is not inspected. Resolution is judged
-        # at gate time, on the machine running the gate; the hook resolves argv[0] again when it runs it
-        # (`subprocess.run` at aiqt_hooks.py:22833).
+        # with an execute bit is admitted on that name, because the gate judges the resolved name, the file
+        # type, and the mode execute bits, and never executes or reads argv[0] (executing it at gate time
+        # would run registry-named code in CI, and content inspection would misjudge a legitimate
+        # interpreter shim, a script, on hosts that use one); a file that SOME user can execute but the
+        # hook's user cannot (an owner-only mode under another owner, for example) is admitted, because
+        # which user the hook runs as is a runtime property this gate cannot see; and a script that itself
+        # spawns an unisolated child process is not inspected. Resolution is judged at gate time, on the
+        # machine running the gate; the hook resolves argv[0] again when it runs it (`subprocess.run` at
+        # aiqt_hooks.py:22833).
         try:
             real_argv0 = os.path.realpath(argv[0], strict=True)
         except (OSError, ValueError) as exc:
@@ -669,6 +677,12 @@ def validate(path, absent_refusal=None):
                   "fails closed on a directory, a FIFO, or a device there, so the gate refuses it rather "
                   "than pass a registry the hook cannot run".format(
                       argv[0], real_argv0, stat.S_IFMT(_argv0_st.st_mode)))
+        if not _argv0_st.st_mode & 0o111:
+            _fail("`enumerator.argv[0]` ({!r}) resolves to {!r}, a regular file whose mode ({:o}) has no "
+                  "execute bit; execve of such a file fails for every caller, so the hook cannot run it "
+                  "(`subprocess.run` at aiqt_hooks.py:22833) and the gate refuses it rather than pass a "
+                  "registry the hook cannot run".format(
+                      argv[0], real_argv0, stat.S_IMODE(_argv0_st.st_mode)))
         if not ENUM_PYTHON_NAME.fullmatch(os.path.basename(real_argv0)):
             _fail("`enumerator.argv[0]` ({!r}) resolves to {!r}, which is not a Python interpreter (python, "
                   "python3, or python3.N); the gate admits only an isolated Python interpreter running a "
