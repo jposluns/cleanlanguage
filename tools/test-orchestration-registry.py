@@ -940,6 +940,22 @@ class Rejects(unittest.TestCase):
                 with self.subTest(rejected=name):
                     self._assert_enum_rejected_by([exe, "-I", "tools/x.py"], "is not a Python interpreter")
 
+    def test_enumerator_argv0_not_a_regular_file_rejected(self):
+        # A DIRECTORY under an allowlisted interpreter name resolves (realpath succeeds) and its resolved
+        # basename matches the allowlist, so only the file-type rule can reject it: the hook's exec of
+        # argv[0] (`subprocess.run` at aiqt_hooks.py:22833) fails closed on a non-regular file at run
+        # time, and the gate refuses it too instead of passing a registry the hook cannot run. A FIFO
+        # under the same name is refused by the same rule.
+        with tempfile.TemporaryDirectory() as d:
+            impostor_dir = Path(d) / "dir" / "python3"
+            impostor_dir.mkdir(parents=True)
+            fifo = Path(d) / "python3"
+            os.mkfifo(fifo)
+            for argv0 in (str(impostor_dir), str(fifo)):
+                with self.subTest(argv0=argv0):
+                    self._assert_enum_rejected_by([argv0, "-I", "tools/x.py", "/opt/x/private/backlog.md"],
+                                                  "is not a regular file")
+
     def test_enumerator_unresolvable_argv0_rejected(self):
         # An argv[0] that cannot be resolved (absent, or a dangling symlink) is a
         # cannot-evaluate, so the gate rejects it rather than guess whether it is a Python interpreter.

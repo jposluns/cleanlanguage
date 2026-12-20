@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the structural integrity of `.aiqt/orchestration.json`.
+"""Validate the structure of `.aiqt/orchestration.json`.
 
 The AIQT orchestration hooks read `.aiqt/orchestration.json` (or the machine-local
 `.aiqt/orchestration.local.json`) and classify it `ok` only when it is a JSON object
@@ -634,6 +634,9 @@ def validate(path, absent_refusal=None):
         # (env, nice, timeout, a shell, a renamed script, or any other executable) is admitted:
         #   - argv[0] is resolved with os.path.realpath(strict=True); one that cannot be resolved (absent, a
         #     dangling link, a link loop, or unreadable) is a cannot-evaluate and fails closed;
+        #   - the RESOLVED argv[0] must be a regular file: the hook execs it at run time (`subprocess.run`
+        #     at aiqt_hooks.py:22833) and fails closed on a directory, a FIFO, or a device there, so the
+        #     gate refuses a non-regular argv[0] rather than admit it on its resolved name;
         #   - the RESOLVED basename must fully match ENUM_PYTHON_NAME (python, python3, or python3.N with an
         #     optional one-letter build suffix); the declared spelling is not consulted, so a symlink alias
         #     is judged by its target;
@@ -642,16 +645,30 @@ def validate(path, absent_refusal=None):
         #     nor "-m", nor any further interpreter option can take the place of the script, and it is
         #     pinned to a canonical RELATIVE path inside the repository (see the operand rule below).
         # Disclosed residual: a Python interpreter installed under a name outside the allowlist (pypy3, for
-        # example) is rejected, not admitted; a non-Python executable installed under an allowlisted name is
-        # admitted on that name, because the gate judges the resolved name and never executes argv[0]; and a
-        # script that itself spawns an unisolated child process is not inspected. Resolution is judged at
-        # gate time, on the machine running the gate; the hook resolves argv[0] again when it runs it
+        # example) is rejected, not admitted; a non-Python REGULAR FILE installed under an allowlisted name
+        # is admitted on that name, because the gate judges the resolved name and file type and never
+        # executes or reads argv[0] (executing it at gate time would run registry-named code in CI, and
+        # content inspection would misjudge a legitimate interpreter shim, a script, on hosts that use one);
+        # and a script that itself spawns an unisolated child process is not inspected. Resolution is judged
+        # at gate time, on the machine running the gate; the hook resolves argv[0] again when it runs it
         # (`subprocess.run` at aiqt_hooks.py:22833).
         try:
             real_argv0 = os.path.realpath(argv[0], strict=True)
         except (OSError, ValueError) as exc:
             _fail("`enumerator.argv[0]` ({!r}) cannot be resolved at gate time ({}); whether it is a Python "
                   "interpreter that needs \"-I\" cannot be evaluated, so it is rejected".format(argv[0], exc))
+        try:
+            _argv0_st = os.stat(real_argv0)
+        except OSError as exc:
+            _fail("`enumerator.argv[0]` ({!r}) resolves to {!r} but cannot be inspected at gate time ({}); "
+                  "whether it is a regular file cannot be evaluated, so it is rejected".format(
+                      argv[0], real_argv0, exc))
+        if not stat.S_ISREG(_argv0_st.st_mode):
+            _fail("`enumerator.argv[0]` ({!r}) resolves to {!r}, which is not a regular file (file mode "
+                  "{:o}); the hook execs argv[0] at run time (`subprocess.run` at aiqt_hooks.py:22833) and "
+                  "fails closed on a directory, a FIFO, or a device there, so the gate refuses it rather "
+                  "than pass a registry the hook cannot run".format(
+                      argv[0], real_argv0, stat.S_IFMT(_argv0_st.st_mode)))
         if not ENUM_PYTHON_NAME.fullmatch(os.path.basename(real_argv0)):
             _fail("`enumerator.argv[0]` ({!r}) resolves to {!r}, which is not a Python interpreter (python, "
                   "python3, or python3.N); the gate admits only an isolated Python interpreter running a "
