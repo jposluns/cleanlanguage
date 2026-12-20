@@ -309,7 +309,13 @@ Exit codes:
      ``SHA256SUMS``, or its skill line differs from the skill digest verified
      above (the published skill zip hashing to its own manifest), also when
      it is byte-equal to a published ``SHA256SUMS`` that carries the same
-     skill line
+     skill line;
+     or, for a published release above ATTESTATION_BASELINE, ``gh attestation
+     verify`` on a downloaded release file gives an outcome that
+     ATTESTATION_NO_MATCH_MARKERS positively classifies as
+     no-matching-attestation, whose remedy is a corrective new version (that
+     tuple is empty as shipped, so no outcome classifies as drift until a
+     machine-readable no-match outcome is confirmed and added)
   2  could not verify: a gh call that cannot be run or whose status or value
      the gate cannot read; a status other than 200 or 404 for a release or a
      tag the gate reads; a tag the gate reads that exists with no published
@@ -321,7 +327,15 @@ Exit codes:
      or, for the release SKILL.md names, when it is published and SKILL.md has
      a Released line or names a version above the undated baseline, an
      ``immutable`` field that is not exactly true, or, with a Released line, a
-     ``published_at`` that is malformed
+     ``published_at`` that is malformed;
+     or, for a published release above ATTESTATION_BASELINE, ``gh attestation
+     verify`` on a downloaded release file (the version-named zip, its
+     ``.sha256``, the plugin ``.sha256`` or ``SHA256SUMS``) fails in any way
+     the gate cannot positively classify as no-matching-attestation: a gh that
+     cannot run, an API or token error, unreadable output, and any
+     unrecognized outcome, so an unusable token reads as could-not-complete,
+     never as drift and never as a pass (with ATTESTATION_NO_MATCH_MARKERS
+     empty, its shipped value, every verify failure lands here)
   3  a required file is missing, is not a regular file or could not be read,
      among them, outside the unhosted state, ``site/downloads/SHA256SUMS``,
      the hosted plugin zip it names and, when hosted, the hosted version's
@@ -611,6 +625,21 @@ EXTRACTOR_INTERNAL_ERROR = 6
 
 DAY_FORM = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 BASELINE_FORM = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
+
+# The last release that publishes no provenance attestation. The release workflow's attest step starts with the
+# release after this version, so, following the undated-baseline pattern of tools/skill-release-date.py, no
+# attestation call is made for a release at or below this baseline (attestation_due) and a release from before the
+# attest step is never failed for carrying no attestation. Above it, the attestation branch is red for the landing
+# version from the day its release is published until it carries a verifiable record.
+ATTESTATION_BASELINE = "1.0.19"
+# The release workflow whose runs sign the attestation; --signer-workflow restricts verification to it rather than
+# to any workflow of the repository.
+ATTESTATION_SIGNER_WORKFLOW = f"{REPO}/.github/workflows/release-skill.yml"
+# How gh attestation verify reports a no-matching-attestation outcome machine-readably is not stated by the facts
+# this branch rests on. Until such an outcome is confirmed and a marker added here, this tuple is empty: the
+# classifier recognizes nothing, every verify failure routes to could-not-complete (exit 2), never to drift and
+# never to a pass, and the ruled drift classification is not yet deliverable as specified (verify_attestation).
+ATTESTATION_NO_MATCH_MARKERS: tuple[str, ...] = ()
 
 
 def _is_day(value) -> bool:
@@ -1161,6 +1190,69 @@ def release_immutable(tag: str) -> str:
     return proc.stdout.removesuffix("\n")
 
 
+# The attestation outcomes of this run (0 pass, 1 drift, 2 could-not-complete), recorded where the downloaded
+# release files still exist (published_digest and published_plugin_assets download into folders they remove) and
+# combined into the exit of the published state in check_site_checksum, so an attestation failure hides no other
+# report and no other failure hides it.
+ATTESTATION_CODES: list[int] = []
+
+
+def attestation_due(version: str) -> bool:
+    """Whether the attestation of release ``v<version>`` is checked: only for a comparable X.Y.Z ``version``
+    (version_key) above ATTESTATION_BASELINE, so a release from before the attest step, and a version the gate
+    cannot compare, make no attestation call."""
+    key, base = version_key(version), version_key(ATTESTATION_BASELINE)
+    return key is not None and base is not None and key > base
+
+
+def verify_attestation(tag: str, path: Path, name: str) -> int:
+    """Run ``gh attestation verify`` on the downloaded release file ``path`` (the asset ``name`` of release
+    ``tag``), bound to the release workflow with --signer-workflow, and classify the outcome fail-closed: 0 on a
+    pass; 1 (drift, after reporting) only for an outcome that ATTESTATION_NO_MATCH_MARKERS positively classifies
+    as no-matching-attestation; 2 (after reporting) for every other failure, a gh that cannot run, an API or token
+    error, unreadable output, and any outcome the classifier does not recognize among them, so an unusable token
+    reads as could-not-complete, never as drift and never as a pass. With ATTESTATION_NO_MATCH_MARKERS empty, its
+    shipped value, every failure is 2."""
+    try:
+        proc = gh("attestation", "verify", str(path), "--repo", REPO,
+                  "--signer-workflow", ATTESTATION_SIGNER_WORKFLOW, check=False)
+    except FileNotFoundError:
+        print("check-release-checksum-live: could not verify: the gh CLI is not available", file=sys.stderr)
+        return 2
+    except (OSError, UnicodeError) as error:
+        print(f"check-release-checksum-live: could not verify: could not run the attestation verify of {name} "
+              f"from {tag}: {type(error).__name__}: {error}", file=sys.stderr)
+        return 2
+    if proc.returncode == 0:
+        print(f"The attestation of {name} from release {tag} verifies against the release workflow.")
+        return 0
+    printed = f"{proc.stderr or ''}\n{proc.stdout or ''}"
+    if any(marker in printed for marker in ATTESTATION_NO_MATCH_MARKERS):
+        print("Release attestation drift found:")
+        print(f"  - no attestation held by GitHub matches {name} of release {tag} and the release workflow")
+        print(
+            "\nAn attestation missing or mismatched on a published, immutable release cannot be repaired in "
+            "place; the remedy is a corrective new version. This finding replaces no other check of this gate."
+        )
+        return 1
+    print(f"check-release-checksum-live: could not verify: the attestation verify of {name} from {tag} failed "
+          f"(gh exit {proc.returncode}) with an outcome this gate cannot positively classify as "
+          f"no-matching-attestation, so the attestation could not be checked", file=sys.stderr)
+    return 2
+
+
+def check_attestations(tag: str, version: str, files: dict[str, Path]) -> None:
+    """Verify the attestation of each downloaded release file in ``files`` (asset name to its downloaded path)
+    when release ``v<version>`` is above ATTESTATION_BASELINE (attestation_due), recording each outcome in
+    ATTESTATION_CODES; at or below the baseline no attestation call is made. Called where the downloaded files
+    still exist; a pass adds nothing to the exit, and the worst recorded outcome joins the exit of the published
+    state in check_site_checksum."""
+    if not attestation_due(version):
+        return
+    for name, path in files.items():
+        ATTESTATION_CODES.append(verify_attestation(tag, path, name))
+
+
 def skill_released() -> str | None:
     """Return the ``Released:`` date in SKILL.md, or None when it has no line.
 
@@ -1405,6 +1497,9 @@ def published_digest(tag: str, zip_name: str, manifest_name: str) -> str:
                 f"published {zip_name} ({computed}) does not match its own "
                 f"manifest ({claimed}); the release is malformed"
             )
+        # The attestation of the 2 downloaded files, checked after the checksum logic above and while the files
+        # still exist; the outcome joins the exit in check_site_checksum (check_attestations).
+        check_attestations(tag, tag.removeprefix("v"), {zip_name: zip_path, manifest_name: manifest_path})
     return claimed
 
 
@@ -1439,6 +1534,10 @@ def published_plugin_assets(tag: str, version: str) -> tuple[str, bytes]:
                 read[name] = read_regular_nofollow(asset)
             except OSError as error:
                 cannot_verify(f"could not read {name} from {tag}: {type(error).__name__}: {error}")
+        # The attestation of the 2 downloaded files, checked while they still exist (the form checks below need
+        # only their bytes, already read); the outcome joins the exit in check_site_checksum (check_attestations).
+        check_attestations(tag, version, {manifest_name: Path(tmp) / manifest_name,
+                                          "SHA256SUMS": Path(tmp) / "SHA256SUMS"})
     manifest = re.fullmatch(rb"([0-9a-f]{64})  " + re.escape(zip_name.encode("ascii")) + rb"\n", read[manifest_name])
     if manifest is None:
         cannot_verify(f"the published {manifest_name} of {tag} is not '<digest>  {zip_name}' and 1 LF")
@@ -2025,7 +2124,13 @@ def check_site_checksum(load_code: int = 0) -> int:
     severe code of the checks that ran (0 to 3), or stopping with 2 or 3 when
     the gate cannot go on; main combines it with ``load_code``, the result of
     its extractor probe, which the pre-tag window also reads so that it says
-    there is nothing to reconcile only when the gate passes."""
+    there is nothing to reconcile only when the gate passes. On a published
+    release above ATTESTATION_BASELINE, the attestation of each release file
+    this gate downloads in that state (the version-named zip, its .sha256, the
+    plugin .sha256 and SHA256SUMS) is verified where those files are
+    downloaded, and the worst recorded outcome (ATTESTATION_CODES) joins the
+    exit here."""
+    ATTESTATION_CODES.clear()
     require_regular_file(VERIFY_PAGE, str(VERIFY_PAGE.relative_to(REPO_ROOT)))
     # A required file that cannot be read or decoded exits 3, never an
     # uncaught traceback (exit 1, drift); main still combines it with the
@@ -2270,7 +2375,9 @@ def check_site_checksum(load_code: int = 0) -> int:
     # published .sha256 and to the published SHA256SUMS in every hosting state, with the skill line of that
     # SHA256SUMS held to claimed, so a missing or wrong GitHub zip, plugin .sha256 or skill line cannot pass.
     github_code = github_plugin_zip_code(tag, version, skill_digest=claimed)
-    return max(date_code, checksum_code, plugin_code, github_code)
+    # The attestation outcomes recorded where the published files were
+    # downloaded (check_attestations); a pass adds nothing.
+    return max([date_code, checksum_code, plugin_code, github_code] + ATTESTATION_CODES)
 
 
 def main() -> int:

@@ -505,6 +505,14 @@ class ConditionalPassTest(unittest.TestCase):
         gate.SKILL.write_text(text, encoding="utf-8")
 
     def fake_download(self, *args, check=True):
+        if args[:2] == ("attestation", "verify"):
+            # A fixture version above ATTESTATION_BASELINE makes the gate
+            # verify each downloaded file; these fixtures stand for releases
+            # whose attestations pass. AttestationBranchTest covers the
+            # failing outcomes.
+            self.assertIn("--repo", args)
+            self.assertEqual(args[args.index("--repo") + 1], "jposluns/cleanlanguage")
+            return subprocess.CompletedProcess(args, 0, "", "")
         self.assertEqual(args[:2], ("release", "download"))
         self.assertIn("--repo", args)
         self.assertEqual(args[args.index("--repo") + 1], "jposluns/cleanlanguage")
@@ -3765,7 +3773,13 @@ class ConditionalPassTest(unittest.TestCase):
              ], [PROBE_FAILED])),
             ("a baseline other than today's: the missing line names it", other_baseline, ZIP_SUM, later, None,
              "2026-11-15T09:30:00Z",
+             # 1.0.21 is also above ATTESTATION_BASELINE, so the gate verifies
+             # the 2 files published_digest downloads and prints each pass.
              (1, [
+                 f"The attestation of cleanlanguage-{later}.zip from release v{later} verifies against "
+                 f"the release workflow.",
+                 f"The attestation of cleanlanguage-{later}.zip.sha256 from release v{later} verifies against "
+                 f"the release workflow.",
                  "Release date inconsistency found:",
                  f"  - release v{later} is published",
                  f"  - cleanlanguage/skills/cleanlanguage/SKILL.md names {later}, above the undated baseline "
@@ -6010,6 +6024,15 @@ class ControlConstantTest(unittest.TestCase):
         self.assertEqual(gate.STDERR_LIMIT, 4096)
         self.assertEqual(gate.EXTRACTOR_INTERNAL_ERROR, 6)
 
+    def test_the_attestation_constants_keep_their_shipped_values(self):
+        self.assertEqual(gate.ATTESTATION_BASELINE, "1.0.19")
+        self.assertEqual(gate.ATTESTATION_SIGNER_WORKFLOW,
+                         "jposluns/cleanlanguage/.github/workflows/release-skill.yml")
+        # Empty as shipped: no machine-readable no-match outcome is confirmed
+        # yet, so every verify failure routes to could-not-complete (exit 2),
+        # never to drift and never to a pass (see verify_attestation).
+        self.assertEqual(gate.ATTESTATION_NO_MATCH_MARKERS, ())
+
     def test_the_contract_tables_keep_their_shipped_values(self):
         self.assertEqual(gate.REPLY_KEYS, {
             "value": frozenset({"op", "outcome", "value"}),
@@ -6067,9 +6090,11 @@ class ContractRoutingTest(unittest.TestCase):
 
 
 class CorrectiveRemedyTest(unittest.TestCase):
-    """The gate prints exactly 1 message that names a corrective new version: the date-mismatch remedy in
-    check_release_date. The release workflow's superseded-release note does not apply to this gate, because a later
-    version never supersedes the latest release the gate checks, so no second message may name that remedy. A message is
+    """The gate prints exactly 2 messages that name a corrective new version: the attestation drift remedy in
+    verify_attestation (reachable only once ATTESTATION_NO_MATCH_MARKERS classifies an outcome; empty as shipped)
+    and the date-mismatch remedy in check_release_date, and this pinned set is extended on purpose when a remedy is
+    added. The release workflow's superseded-release note does not apply to this gate, because a later
+    version never supersedes the latest release the gate checks, so no further message may name that remedy. A message is
     a string constant or an f-string of the gate that is not a statement of its own, after implicit concatenation, so a
     docstring or a comment is not a message. Each string part of a template string is a message of its own, even when
     the template string is a statement of its own. Each replacement field of an f-string is read as a brace pair, except
@@ -6078,20 +6103,21 @@ class CorrectiveRemedyTest(unittest.TestCase):
     each ASCII hyphen (-) as a space and collapsing each run of whitespace. Every message in this sense that names
     either token, corrective or new version, is recorded with the name of the function definition, written directly in
     the module body, that holds it, or with module otherwise, as for a function defined in a class or under a
-    module-level if or try, and the record must be exactly 1 message, in check_release_date, naming the phrase once and
-    each token once, so a second message in this sense that names the phrase, even split across implicit concatenation,
+    module-level if or try, and the record must be exactly 2 messages, 1 in verify_attestation and 1 in
+    check_release_date, each naming the phrase once and
+    each token once, so a further message in this sense that names the phrase, even split across implicit concatenation,
     recased, respaced or with its words joined by hyphens, still fails. A token is matched as a substring, so a sibling
     message in this sense that names it only within longer words, such as renew versioning or a self-documenting field
     {corrective_tag=}, fails too, an over-pin. So do these honest refactors, also accepted as over-pins: any change that
-    records the 1 message under a name other than check_release_date, such as a rename of that function or the remedy
-    text moved into a module constant, and any rewrite that splits the 1 message into more than 1 message in this sense,
+    records either message under a name other than its own function, such as a rename of that function or the remedy
+    text moved into a module constant, and any rewrite that splits either message into more than 1 message in this sense,
     such as its pieces joined with an explicit + or its text passed to print as 2 arguments split between corrective and
-    new version, unless 1 of those messages holds the whole phrase and the others hold no token. A rewording of the 1
-    message that only joins its words with ASCII hyphens passes this test; the exact wording stays pinned by the REMEDY
+    new version, unless 1 of those messages holds the whole phrase and the others hold no token. A rewording of a
+    message that only joins its words with ASCII hyphens passes this test; the exact date-mismatch wording stays pinned by the REMEDY
     constant of ConditionalPassTest, which 3 tests of the mismatch path compare with the gate's output through
-    date_mismatch. Rewording the 1 message off both tokens empties the record and fails. This test does not catch, for
-    example, a second remedy worded without either token, a copy of the phrase in a bytes constant of the gate's source,
-    assembled at run time from pieces that never hold a token whole or read from another file, or the 1 message in this
+    date_mismatch. Rewording either message off both tokens empties its record and fails. This test does not catch, for
+    example, a further remedy worded without either token, a copy of the phrase in a bytes constant of the gate's source,
+    assembled at run time from pieces that never hold a token whole or read from another file, or a message in this
     sense printed more than once at run time, such as in a loop or by a repeated call."""
 
     PHRASE = "corrective new version"
@@ -6135,10 +6161,134 @@ class CorrectiveRemedyTest(unittest.TestCase):
                     recorded.append((name, counts))
         return recorded
 
-    def test_exactly_one_message_names_a_corrective_new_version(self):
-        """The messages in the sense of the class docstring that name either token are exactly 1, in check_release_date,
-        naming the phrase once and each token once."""
-        self.assertEqual(self.recorded_messages(), [("check_release_date", (1, 1, 1))])
+    def test_exactly_the_pinned_messages_name_a_corrective_new_version(self):
+        """The messages in the sense of the class docstring that name either token are exactly 2, 1 in
+        verify_attestation (the attestation drift remedy) and 1 in check_release_date (the date-mismatch remedy),
+        each naming the phrase once and each token once; the set is extended on purpose."""
+        self.assertEqual(self.recorded_messages(),
+                         [("verify_attestation", (1, 1, 1)), ("check_release_date", (1, 1, 1))])
+
+
+class AttestationBranchTest(unittest.TestCase):
+    """The attestation branch of the gate, with gh stubbed: a stubbed outcome that a marker positively classifies
+    as no-matching-attestation is drift (exit 1, with the corrective remedy); a command failure and an
+    unrecognizable output are could-not-complete (exit 2), so an unusable token never reads as drift or as a pass;
+    at or below ATTESTATION_BASELINE no attestation call is made; and a pass adds nothing to the exit. The shipped
+    classifier recognizes nothing (ATTESTATION_NO_MATCH_MARKERS is empty; ControlConstantTest pins it), so every
+    failure ships as exit 2 until a machine-readable no-match outcome is confirmed and added; the marker these
+    cases patch in shows only that a recognized outcome routes to drift."""
+
+    ABOVE = "1.0.20"
+    TAG = "v1.0.20"
+    MARKER = "no attestations found that match the subject digest"
+
+    def run_verify(self, returncode=0, stderr="", stdout="", markers=None, gh_error=None):
+        """gate.verify_attestation on a stand-in file, with gh stubbed to return ``returncode`` and the given
+        output, or to raise ``gh_error``; ``markers`` patches ATTESTATION_NO_MATCH_MARKERS when given. Returns the
+        code, the recorded gh calls, and the captured stdout and stderr."""
+        calls = []
+
+        def fake_gh(*args, check=True):
+            calls.append(args)
+            if gh_error is not None:
+                raise gh_error
+            return types.SimpleNamespace(returncode=returncode, stdout=stdout, stderr=stderr)
+
+        out, err = io.StringIO(), io.StringIO()
+        patched = gate.ATTESTATION_NO_MATCH_MARKERS if markers is None else markers
+        with mock.patch.object(gate, "gh", fake_gh), \
+                mock.patch.object(gate, "ATTESTATION_NO_MATCH_MARKERS", patched), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = gate.verify_attestation(self.TAG, Path("/stand-in/cleanlanguage-1.0.20.zip"),
+                                           "cleanlanguage-1.0.20.zip")
+        return code, calls, out.getvalue(), err.getvalue()
+
+    def test_the_verify_command_is_bound_to_the_release_workflow(self):
+        code, calls, out, _err = self.run_verify(returncode=0)
+        self.assertEqual(code, 0)
+        self.assertEqual(calls, [("attestation", "verify", "/stand-in/cleanlanguage-1.0.20.zip",
+                                  "--repo", gate.REPO, "--signer-workflow", gate.ATTESTATION_SIGNER_WORKFLOW)])
+        self.assertIn("verifies against the release workflow", out)
+
+    def test_a_classified_no_match_outcome_is_drift(self):
+        code, _calls, out, err = self.run_verify(returncode=1, stderr=f"Error: {self.MARKER}\n",
+                                                 markers=(self.MARKER,))
+        self.assertEqual(code, 1, err)
+        self.assertIn("Release attestation drift found:", out)
+        self.assertIn("corrective new version", out)
+
+    def test_a_command_failure_is_could_not_complete(self):
+        for error in (FileNotFoundError("no gh"), OSError("cannot start")):
+            with self.subTest(type(error).__name__):
+                code, _calls, out, err = self.run_verify(gh_error=error, markers=(self.MARKER,))
+                self.assertEqual(code, 2, err)
+                self.assertIn("could not verify", err)
+                self.assertNotIn("drift", out + err)
+                self.assertNotIn("corrective", out + err)
+
+    def test_an_unrecognizable_failure_is_could_not_complete(self):
+        # With a marker patched in and without one (the shipped empty tuple),
+        # an outcome the classifier does not recognize is never drift.
+        for markers in ((self.MARKER,), None):
+            with self.subTest(markers=markers):
+                code, _calls, out, err = self.run_verify(returncode=1, stderr="HTTP 403: Forbidden\n",
+                                                         markers=markers)
+                self.assertEqual(code, 2, err)
+                self.assertIn("cannot positively classify as no-matching-attestation", err)
+                self.assertNotIn("drift", out + err)
+                self.assertNotIn("corrective", out + err)
+
+    def test_every_failure_is_could_not_complete_with_the_shipped_classifier(self):
+        # The shipped tuple is empty, so even the no-match wording reads as
+        # could-not-complete, never as drift and never as a pass.
+        code, _calls, out, err = self.run_verify(returncode=1, stderr=f"Error: {self.MARKER}\n")
+        self.assertEqual(code, 2, err)
+        self.assertNotIn("drift", out + err)
+
+    def test_at_or_below_the_baseline_no_attestation_call_is_made(self):
+        calls = []
+
+        def fake_gh(*args, check=True):
+            calls.append(args)
+            return types.SimpleNamespace(returncode=0, stdout="", stderr="")
+
+        gate.ATTESTATION_CODES.clear()
+        with mock.patch.object(gate, "gh", fake_gh):
+            for version in (gate.ATTESTATION_BASELINE, "1.0.1", "not-a-version"):
+                with self.subTest(version=version):
+                    gate.check_attestations(f"v{version}", version, {"cleanlanguage.zip": Path("/stand-in/x")})
+                    self.assertEqual(calls, [])
+                    self.assertEqual(gate.ATTESTATION_CODES, [])
+
+    def test_above_the_baseline_each_downloaded_file_is_verified_and_recorded(self):
+        calls = []
+
+        def fake_gh(*args, check=True):
+            calls.append(args)
+            return types.SimpleNamespace(returncode=0, stdout="", stderr="")
+
+        gate.ATTESTATION_CODES.clear()
+        try:
+            files = {"cleanlanguage-1.0.20.zip": Path("/stand-in/a"), "SHA256SUMS": Path("/stand-in/b")}
+            with mock.patch.object(gate, "gh", fake_gh), contextlib.redirect_stdout(io.StringIO()):
+                gate.check_attestations(self.TAG, self.ABOVE, files)
+            self.assertEqual(len(calls), 2, calls)
+            self.assertEqual([call[2] for call in calls], ["/stand-in/a", "/stand-in/b"])
+            for call in calls:
+                self.assertEqual(call[:2] + call[3:],
+                                 ("attestation", "verify", "--repo", gate.REPO,
+                                  "--signer-workflow", gate.ATTESTATION_SIGNER_WORKFLOW))
+            self.assertEqual(gate.ATTESTATION_CODES, [0, 0])
+        finally:
+            gate.ATTESTATION_CODES.clear()
+
+    def test_the_worst_attestation_outcome_joins_the_published_state_exit(self):
+        # The published-state return combines the recorded outcomes, so a
+        # could-not-complete attestation turns an otherwise green run red.
+        source = MODULE_PATH.read_text(encoding="utf-8")
+        self.assertIn("return max([date_code, checksum_code, plugin_code, github_code] + ATTESTATION_CODES)",
+                      source)
+        self.assertIn("ATTESTATION_CODES.clear()", source)
 
 
 class SharedPlaceholderRuleTest(unittest.TestCase):
@@ -6642,6 +6792,21 @@ class WorkflowPathsTest(unittest.TestCase):
                 entries = lists[trigger]
                 self.assertEqual(len(entries), len(set(entries)), f"{trigger} names an entry more than once: {entries}")
                 self.assertEqual(set(entries), self.expected())
+
+    def test_the_workflow_permissions_are_exactly_contents_and_attestations_read(self):
+        """The workflow's top-level permissions mapping is exactly contents: read and attestations: read: the
+        gate's attestation branch reads the attestation store through gh attestation verify, and the REST
+        attestations list endpoint needs attestations read for a fine-grained token, so the grant cannot be
+        dropped silently, and no write permission may appear in this read-only workflow."""
+        lines = self.WORKFLOW.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(lines.count("permissions:"), 1)
+        start = lines.index("permissions:")
+        block = []
+        for line in lines[start + 1:]:
+            if not line.startswith("  ") or not line.strip() or line.lstrip().startswith("#"):
+                break
+            block.append(line.strip())
+        self.assertEqual(block, ["contents: read", "attestations: read"])
 
     def test_each_trigger_covers_every_file_the_render_opens(self):
         """Each trigger covers every repository file whose path the audit hook records while the gate renders the

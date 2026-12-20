@@ -57,8 +57,10 @@ silently); and no read of the repository immutable-releases setting, which the
 workflow token cannot read, so the publication readback is the only
 immutability check. Mutation tests apply defects to the real workflow text,
 among them a blank line before an ``env:`` override, an unmodelled step
-writing ``RELEASE_DATED=0``, and other forms of those defects, and require the
-structural checks to name each one. Residual: a write to the runner command
+writing ``RELEASE_DATED=0``, a dropped subject line or a changed pin commit
+on the attest step, an added ``with:`` key or step-level ``if`` there, a
+dropped or added permissions entry, and other forms of those defects, and
+require the structural checks to name each one. Residual: a write to the runner command
 files that never names ``GITHUB_ENV`` (for example a path built from pieces,
 or a write from inside an action) is not detected; the pinned step list and
 key sets are what keep such a step out.
@@ -296,12 +298,15 @@ VALIDATE = "Read and validate the version"
 PUBLISH = "Create or verify GitHub Release"
 DETERMINE = "Determine the expected release date"
 PACKAGE = "Validate, package, and verify the skill zip"
+ATTEST = "Attest the release assets"
 CHECKOUT = "Check out repository"
 MODELLED = (VALIDATE, DETERMINE, PACKAGE, PUBLISH)
 JOB = "package-and-release"
 
-# The exact steps of the release job, in order.
-EXPECTED_STEPS = [CHECKOUT, VALIDATE, DETERMINE, PACKAGE, PUBLISH]
+# The exact steps of the release job, in order. The attest step has no run:
+# block, so it is pinned by its exact keys (STEP_KEYS) and by
+# problems_attest_step, not modelled behaviourally.
+EXPECTED_STEPS = [CHECKOUT, VALIDATE, DETERMINE, PACKAGE, ATTEST, PUBLISH]
 
 # The keys of the release job, and of each of its steps. The step keys the
 # harness models are name, env, shell and run; any other key on a modelled
@@ -315,13 +320,16 @@ STEP_KEYS = {
     VALIDATE: {"name", "shell", "run"},
     DETERMINE: {"name", "env", "shell", "run"},
     PACKAGE: {"name", "shell", "run"},
+    ATTEST: {"name", "id", "uses", "with"},
     PUBLISH: {"name", "env", "shell", "run"},
 }
 
 # The env: keys the job and each modelled step declare, and the keys the
 # steps before each named step write to GITHUB_ENV.
-JOB_ENV_KEYS = {"RELEASE_TAG", "OLDER_TAG_ADVICE", "TAG_GONE_ADVICE", "SUPERSEDED_RELEASE_ADVICE"}
-STEP_ENV_KEYS = {VALIDATE: set(), DETERMINE: {"GH_TOKEN"}, PACKAGE: set(), PUBLISH: {"GH_TOKEN", "FORCE"}}
+JOB_ENV_KEYS = {"RELEASE_TAG", "OLDER_TAG_ADVICE", "TAG_GONE_ADVICE", "SUPERSEDED_RELEASE_ADVICE",
+                "ATTESTATION_UNCONFIRMED_ADVICE"}
+STEP_ENV_KEYS = {VALIDATE: set(), DETERMINE: {"GH_TOKEN"}, PACKAGE: set(),
+                 PUBLISH: {"GH_TOKEN", "FORCE", "BUNDLE_PATH"}}
 GITHUB_ENV_WRITES = {
     VALIDATE: set(),
     DETERMINE: {"VERSION"},
@@ -613,10 +621,58 @@ def problems_superseded_advice(wf: Workflow) -> list[str]:
     return problems
 
 
+# The attest step, pinned on the parsed data: its id, the exact pinned commit
+# of actions/attest with no other action and no other commit, and a with: of
+# exactly the 1 key subject-path whose value is exactly the 7-line literal of
+# the 7 release assets, expressions included, so a dropped subject, a moved
+# pin or an added input is named. The trailing version comment on the uses:
+# line is part of the workflow text, not the parsed value, and is held by the
+# action pin gate's own form.
+ATTEST_USES = "actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6"
+ATTEST_SUBJECTS = (
+    "dist/cleanlanguage.zip\n"
+    "dist/cleanlanguage.zip.sha256\n"
+    "dist/cleanlanguage-${{ env.VERSION }}.zip\n"
+    "dist/cleanlanguage-${{ env.VERSION }}.zip.sha256\n"
+    "dist/cleanlanguage-plugin-${{ env.VERSION }}.zip\n"
+    "dist/cleanlanguage-plugin-${{ env.VERSION }}.zip.sha256\n"
+    "dist/SHA256SUMS\n"
+)
+# The workflow's top-level permissions, exactly these 4 entries: contents
+# stays write for the tag push and the release creation, and the other 3 are
+# what the attest step needs, so an entry added or dropped silently is named.
+EXPECTED_PERMISSIONS = {"contents": "write", "id-token": "write",
+                        "attestations": "write", "artifact-metadata": "write"}
+
+
+def problems_attest_step(wf: Workflow) -> list[str]:
+    try:
+        step = wf.step(ATTEST)
+    except AssertionError as error:
+        return [str(error)]
+    problems = []
+    if step.get("id") != "attest":
+        problems.append(f"the attest step's id is {step.get('id')!r}, not 'attest'")
+    if step.get("uses") != ATTEST_USES:
+        problems.append(f"the attest step's uses is {step.get('uses')!r}, not the pinned {ATTEST_USES!r}")
+    if step.get("with") != {"subject-path": ATTEST_SUBJECTS}:
+        problems.append(f"the attest step's with is {step.get('with')!r}, not exactly subject-path with the "
+                        f"pinned 7-line subject list")
+    return problems
+
+
+def problems_permissions(wf: Workflow) -> list[str]:
+    permissions = wf.data.get("permissions")
+    if permissions != EXPECTED_PERMISSIONS:
+        return [f"the workflow permissions are {permissions!r}, not exactly {EXPECTED_PERMISSIONS!r}"]
+    return []
+
+
 STRUCTURAL_CHECKS = (
     problems_layout, problems_step_list, problems_step_keys, problems_env,
     problems_runner_files, problems_setting_endpoint, problems_duplicate_keys,
-    problems_republish, problems_superseded_advice,
+    problems_republish, problems_superseded_advice, problems_attest_step,
+    problems_permissions,
 )
 
 
@@ -672,8 +728,11 @@ CALL_FORMS = (
                         "--pattern", "cleanlanguage.zip", "--pattern", "cleanlanguage.zip.sha256",
                         "--pattern", "cleanlanguage-<VERSION>.zip", "--pattern", "cleanlanguage-<VERSION>.zip.sha256",
                         "--pattern", "cleanlanguage-plugin-<VERSION>.zip",
-                        "--pattern", "cleanlanguage-plugin-<VERSION>.zip.sha256", "--pattern", "SHA256SUMS"),
+                        "--pattern", "cleanlanguage-plugin-<VERSION>.zip.sha256", "--pattern", "SHA256SUMS",
+                        "--pattern", "cleanlanguage-<VERSION>.sigstore.json"),
      "read"),
+    ("attest-verify", "gh", ("attestation", "verify", "<FILE>", "--repo", "<REPO>",
+                             "--signer-workflow", "<WORKFLOW>"), "read"),
     ("tag", "git", ("tag", "<TAG>", "<COMMIT>"), "tag"),
     ("push", "git", ("push", "origin", "refs/tags/<TAG>"), "push"),
     ("tag-force", "git", ("tag", "-f", "<TAG>", "<COMMIT>"), "tag"),
@@ -682,6 +741,7 @@ CALL_FORMS = (
                       "dist/cleanlanguage.zip.sha256", "dist/cleanlanguage-<VERSION>.zip",
                       "dist/cleanlanguage-<VERSION>.zip.sha256", "dist/cleanlanguage-plugin-<VERSION>.zip",
                       "dist/cleanlanguage-plugin-<VERSION>.zip.sha256", "dist/SHA256SUMS",
+                      "dist/cleanlanguage-<VERSION>.sigstore.json",
                       "--title", "Clean Language <TAG>",
                       "--notes-file", "release-notes/<VERSION>.md"), "create"),
 )
@@ -699,6 +759,8 @@ SLOTS = {
     "<COMMIT>": r"[0-9a-f]{40}",
     "<REPO>": r"[A-Za-z0-9_.]+/[A-Za-z0-9_.]+",
     "<DIR>": r"/[^\n]*",
+    "<FILE>": r"/[^\n]*",
+    "<WORKFLOW>": r"[A-Za-z0-9_.]+/[A-Za-z0-9_.]+/\.github/workflows/release-skill\.yml",
 }
 # The kind of each row, and the programs whose calls the table covers.
 ROW_KINDS = {name: kind for name, _program, _template, kind in CALL_FORMS}
@@ -796,6 +858,22 @@ if ROW in ("published_at", "immutable"):
         sys.exit(1)
     print(value)
     sys.exit(0)
+# The attestation verify row is answered from its own state file and its own
+# log, apart from release.log, which pins only the release subcommands. The
+# state file "attest_verify" set to FAIL makes every verify fail, as a store
+# lag, token limit or outage would; by default the verify passes, but only on
+# a <FILE> argument that names an existing file, so a workflow that verifies
+# after its download folder is removed goes red rather than green.
+if ROW == "attest-verify":
+    with open(os.path.join(STATE, "attest.log"), "a", encoding="utf-8") as log:
+        log.write(json.dumps(ARGS) + "\\n")
+    if read("attest_verify") == "FAIL":
+        print("fake gh: attestation verify is set failing by the state file attest_verify", file=sys.stderr)
+        sys.exit(1)
+    if not os.path.isfile(ARGS[2]):
+        print("fake gh: attestation verify names no existing file: " + ARGS[2], file=sys.stderr)
+        sys.exit(1)
+    sys.exit(0)
 # Every release row is logged with its arguments after the subcommand, so the
 # tag each release read and the create call name is pinned by ApiPathTest.
 with open(os.path.join(STATE, "release.log"), "a", encoding="utf-8") as log:
@@ -804,7 +882,7 @@ VERSION = os.environ.get("VERSION", "")
 ASSETS = ["cleanlanguage.zip", "cleanlanguage.zip.sha256",
           "cleanlanguage-" + VERSION + ".zip", "cleanlanguage-" + VERSION + ".zip.sha256",
           "cleanlanguage-plugin-" + VERSION + ".zip", "cleanlanguage-plugin-" + VERSION + ".zip.sha256",
-          "SHA256SUMS"]
+          "SHA256SUMS", "cleanlanguage-" + VERSION + ".sigstore.json"]
 # The state file "missing" names assets the published release lacks,
 # "corrupt" names zips whose published bytes no longer match their manifest,
 # and "differ" names zips published with other bytes and a manifest that
@@ -1001,6 +1079,12 @@ class WorkflowStepTest(unittest.TestCase):
             self.write_exec(self.bin / name, body)
         self.write_exec(self.work / "tools" / "release-package.sh", FAKE_PACKAGER)
         self.env_file = root / "github-env"
+        # The harness-controlled path the attest step's bundle-path output
+        # resolves to (resolve); run_step stages a bundle file there by
+        # default, and a case opts out by setting staged_bundle to False or
+        # stages its own form first (run_step never overwrites one).
+        self.bundle_path = root / "attest-bundle.sigstore.json"
+        self.staged_bundle = True
         self.set_state(commit=COMMIT, clock="2026-11-15T12:00:00Z",
                        published_at="2026-11-15T12:00:03Z", immutable="true")
         self.skill("Version: 1.0.15  \nReleased: 2026-11-15  \n")
@@ -1083,6 +1167,7 @@ class WorkflowStepTest(unittest.TestCase):
         known = {
             "${{ github.token }}": "fake-token",
             "${{ inputs.force }}": self.inputs.get("force", "") if dispatch else "",
+            "${{ steps.attest.outputs.bundle-path }}": str(self.bundle_path),
             RELEASE_TAG_EXPRESSION: self.inputs["tag"] if dispatch else self.ref_name,
         }
         if value not in known:
@@ -1133,6 +1218,12 @@ class WorkflowStepTest(unittest.TestCase):
             raise ValueError(f"run_step: off_table must be a reason with text, not {off_table!r}")
         env = self.step_environment(name)
         self.stage_dist(self.carried.get("VERSION", ""))
+        # The attest step's output, staged by default as that step leaves it,
+        # so existing cases keep their meaning; a case removes it by setting
+        # staged_bundle to False, and one that staged its own form (an empty
+        # file or a symbolic link, say) keeps that form.
+        if self.staged_bundle and not os.path.lexists(self.bundle_path):
+            self.bundle_path.write_bytes(b'{"stand-in": "sigstore bundle"}')
         self.env_file.write_text("", encoding="utf-8")
         # The fake state as the run found it, for a later no-change assertion.
         self.state_before_run = self.fake_write_state()
@@ -1347,6 +1438,10 @@ def is_tag_operation(call):
     return is_tag(call) or is_push(call)
 
 
+def is_attest_verify(call):
+    return row_of_call(call) == "attest-verify"
+
+
 # Each predicate that reads a call through the table, by name, and the rows
 # whose calls it reads as true. The rows are written out here, not taken
 # from the kinds of CALL_FORMS, so a predicate that reads a row it should
@@ -1359,11 +1454,14 @@ PREDICATE_ROWS = (
     ("is_field_read published_at", is_field_read("published_at"), {"published_at"}),
     ("is_field_read immutable", is_field_read("immutable"), {"immutable"}),
     ("is_tag_operation", is_tag_operation, {"tag", "tag-force", "push", "push-force"}),
+    ("is_attest_verify", is_attest_verify, {"attest-verify"}),
     ("is_mutation", is_mutation, {"tag", "tag-force", "push", "push-force", "create"}),
 )
 # A value for each slot of SLOTS, from which the call of each row is built.
+SIGNER_WORKFLOW_SAMPLE = "jposluns/cleanlanguage/.github/workflows/release-skill.yml"
 SLOT_SAMPLES = {"<TAG>": "v1.0.15", "<VERSION>": "1.0.15", "<COMMIT>": COMMIT,
-                "<REPO>": "jposluns/cleanlanguage", "<DIR>": "/d"}
+                "<REPO>": "jposluns/cleanlanguage", "<DIR>": "/d", "<FILE>": "/f",
+                "<WORKFLOW>": SIGNER_WORKFLOW_SAMPLE}
 # For each slot, values that its pattern must not match, each 1 change from
 # its value in SLOT_SAMPLES, or an option, where a change is a character
 # replaced, added or dropped, or a repeated part emptied: the option -x;
@@ -1391,6 +1489,14 @@ SLOT_NEAR_MISSES = {
                "jpos luns/cleanlanguage", "jposluns/clean language", "/cleanlanguage", "jposluns/",
                "jposluns/clean/language"),
     "<DIR>": ("-x", "-/d", "Xd", "d", "/d\n"),
+    "<FILE>": ("-x", "-/f", "Xf", "f", "/f\n"),
+    "<WORKFLOW>": ("-x", "-" + SIGNER_WORKFLOW_SAMPLE, SIGNER_WORKFLOW_SAMPLE + "X",
+                   "jposlunsXcleanlanguage/.github/workflows/release-skill.yml",
+                   "jposluns/cleanlanguage.github/workflows/release-skill.yml",
+                   "jposluns/cleanlanguage/Xgithub/workflows/release-skill.yml",
+                   "jposluns/cleanlanguage/.github/workflows/release-skillXyml",
+                   "/cleanlanguage/.github/workflows/release-skill.yml",
+                   "jposluns//.github/workflows/release-skill.yml"),
 }
 # Each slot pattern of SLOTS stated again in plain Python, written out here,
 # not derived from SLOTS: the values each slot must match, and no other.
@@ -1408,12 +1514,16 @@ def repo_rule(value):
     return len(parts) == 2 and all(part and all(char in NAME_CHARACTERS for char in part) for part in parts)
 
 
+SIGNER_WORKFLOW_PATH = "/.github/workflows/release-skill.yml"
 SLOT_RULES = {
     "<TAG>": lambda value: value[:1] == "v" and version_rule(value[1:]),
     "<VERSION>": version_rule,
     "<COMMIT>": lambda value: len(value) == 40 and all(char in "0123456789abcdef" for char in value),
     "<REPO>": repo_rule,
     "<DIR>": lambda value: value[:1] == "/" and "\n" not in value,
+    "<FILE>": lambda value: value[:1] == "/" and "\n" not in value,
+    "<WORKFLOW>": lambda value: (value.endswith(SIGNER_WORKFLOW_PATH)
+                                 and repo_rule(value[: -len(SIGNER_WORKFLOW_PATH)])),
 }
 # The characters each value 1 character from a sample is built with: every
 # printable ASCII character, the ASCII white space and line breaks, the
@@ -1565,6 +1675,16 @@ SUPERSEDED_PHRASES = ("latest release", "older release", "to the maintainer")
 # corrective new version, or the OLDER_TAG_ECHO or TAG_GONE_ECHO line) and
 # the prints of the note. Pinned so the probe cannot pass empty.
 SUPERSEDED_SITES = {DETERMINE: (4, 3), PUBLISH: (13, 12)}
+# What both attestation verification sites print when a verify command fails,
+# declared once in the job env. It is not a remedy line: it carries neither
+# the word corrective nor any republish offer, so the pinned remedy and print
+# counts above are unchanged by the attestation refusals.
+ATTESTATION_UNCONFIRMED_ADVICE = (
+    "The release and its assets passed every check above and are published, but this run could not confirm the"
+    " provenance attestation. A command that fails to run is run again and says nothing about the release. Once"
+    " the attestation store is readable, dispatch this workflow again with the force input unchecked and the tag"
+    " itself selected as the run ref, not main, to verify the published release. The daily live release checksum"
+    " check verifies the attestation independently and reports drift or could-not-complete with its own remedy.")
 # A command name, or a file name, path or archive the advice must not carry.
 ADVICE_NAMES_A_PROCEDURE = re.compile(
     r"\b(gh|git|sha256sum|cmp|unzip|zip|curl)\b|\.(zip|sha256|md|ya?ml)\b|/|--")
@@ -1636,8 +1756,11 @@ class HarnessTest(WorkflowStepTest):
         # change, fails here. No call of this case is off the table.
         target = self.root / "download"
         target.mkdir()
+        probe_file = self.root / "probe-file"
+        probe_file.write_bytes(b"probe")
         sample = {"<TAG>": "v1.0.15", "<VERSION>": "1.0.15", "<COMMIT>": COMMIT,
-                  "<REPO>": "jposluns/cleanlanguage", "<DIR>": str(target)}
+                  "<REPO>": "jposluns/cleanlanguage", "<DIR>": str(target), "<FILE>": str(probe_file),
+                  "<WORKFLOW>": SIGNER_WORKFLOW_SAMPLE}
         self.assertEqual(set(sample), set(SLOTS))
         for name, program, template, kind in CALL_FORMS:
             with self.subTest(row=name):
@@ -1819,11 +1942,12 @@ class HarnessTest(WorkflowStepTest):
                 self.step_environment(name)
 
     def test_the_declarations_the_steps_rely_on_are_in_the_workflow(self):
-        self.assertEqual(set(job_env()), {"RELEASE_TAG", "OLDER_TAG_ADVICE", "TAG_GONE_ADVICE", "SUPERSEDED_RELEASE_ADVICE"})
+        self.assertEqual(set(job_env()), {"RELEASE_TAG", "OLDER_TAG_ADVICE", "TAG_GONE_ADVICE",
+                                          "SUPERSEDED_RELEASE_ADVICE", "ATTESTATION_UNCONFIRMED_ADVICE"})
         self.assertEqual(set(step_env(VALIDATE)), set())
         self.assertEqual(set(step_env(DETERMINE)), {"GH_TOKEN"})
         self.assertEqual(set(step_env(PACKAGE)), set())
-        self.assertEqual(set(step_env(PUBLISH)), {"GH_TOKEN", "FORCE"})
+        self.assertEqual(set(step_env(PUBLISH)), {"GH_TOKEN", "FORCE", "BUNDLE_PATH"})
         self.assertEqual(github_env_writes(DETERMINE), {"VERSION"})
         self.assertEqual(github_env_writes(PACKAGE), {"VERSION", "RELEASE_DATED", "RELEASE_DATE"})
 
@@ -1874,6 +1998,26 @@ class HarnessTest(WorkflowStepTest):
     def test_every_structural_check_passes(self):
         self.assertEqual(structural_problems(WF), [])
 
+    def test_the_attest_step_and_the_permissions_are_pinned(self):
+        # A silently retargeted attest step is a provenance change, so the
+        # step's id, its uses pinned to the exact commit, its with of exactly
+        # the 7-line subject list, expressions included, and the 4-entry
+        # permissions mapping are each pinned here.
+        self.assertEqual(problems_attest_step(WF), [])
+        self.assertEqual(problems_permissions(WF), [])
+        step = WF.step(ATTEST)
+        self.assertEqual(step["id"], "attest")
+        self.assertEqual(step["uses"], ATTEST_USES)
+        self.assertEqual(step["with"], {"subject-path": ATTEST_SUBJECTS})
+        self.assertEqual(len(ATTEST_SUBJECTS.splitlines()), 7)
+        self.assertEqual(WF.data["permissions"], EXPECTED_PERMISSIONS)
+        # The advice both verification sites print has 1 source, the job env,
+        # and carries no corrective-version wording.
+        self.assertEqual(job_env()["ATTESTATION_UNCONFIRMED_ADVICE"], ATTESTATION_UNCONFIRMED_ADVICE)
+        for marker in ("corrective", "new version", "republish"):
+            self.assertNotIn(marker, ATTESTATION_UNCONFIRMED_ADVICE.lower())
+        self.assertEqual(immutability_claims(ATTESTATION_UNCONFIRMED_ADVICE), [])
+
 
 class PublishStepTest(WorkflowStepTest):
     """The publication-time checks of the publish step."""
@@ -1901,7 +2045,7 @@ class PublishStepTest(WorkflowStepTest):
         downloads = [index for index, call in enumerate(calls)
                      if call[0] == "gh" and call[1][:2] == ["release", "download"]]
         self.assertTrue(any(index > create for index in downloads), calls)
-        self.assertIn("First-publication asset readback: the 7 published assets of v1.0.15 are byte-equal", out)
+        self.assertIn("First-publication asset readback: the 8 published assets of v1.0.15 are byte-equal", out)
 
     def test_first_publication_refuses_an_asset_that_reads_back_altered_or_missing(self):
         for asset in ("cleanlanguage.zip", "cleanlanguage-1.0.15.zip.sha256", "cleanlanguage-plugin-1.0.15.zip",
@@ -2276,6 +2420,156 @@ class RerunTest(WorkflowStepTest):
                         self.assertNotIn("kept its assets", out)
 
 
+class AttestationStepTest(WorkflowStepTest):
+    """The bundle staging, the 8th asset, and the attestation verification at
+    both sites of the publish step. Every verify failure refuses the run as
+    could-not-confirm with ATTESTATION_UNCONFIRMED_ADVICE, never with a
+    corrective-new-version remedy (that classification belongs to the daily
+    live check), and a run that cannot stage its bundle refuses before any
+    tag operation or create call."""
+
+    def attest_calls(self):
+        path = self.state / "attest.log"
+        if not path.exists():
+            return []
+        return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+
+    ASSET_NAMES = ("cleanlanguage.zip", "cleanlanguage.zip.sha256", "cleanlanguage-1.0.15.zip",
+                   "cleanlanguage-1.0.15.zip.sha256", "cleanlanguage-plugin-1.0.15.zip",
+                   "cleanlanguage-plugin-1.0.15.zip.sha256", "SHA256SUMS")
+
+    def assert_verified_each_asset(self, calls):
+        """The recorded attest-verify calls name the 7 assets in order, each
+        with the --signer-workflow restriction to this release workflow."""
+        verifies = [c for c in calls if c[0] == "gh" and is_attest_verify(c)]
+        self.assertEqual([Path(c[1][2]).name for c in verifies], list(self.ASSET_NAMES), verifies)
+        for call in verifies:
+            self.assertEqual(call[1][3:], ["--repo", "jposluns/cleanlanguage", "--signer-workflow",
+                                           "jposluns/cleanlanguage/.github/workflows/release-skill.yml"], call)
+
+    def test_a_missing_symlinked_or_empty_bundle_refuses_before_any_tag_operation(self):
+        # The staging check must run before any tag operation, pinned from
+        # the recorded call order: no git tag, git push or create call is
+        # recorded before the refusal, and the fake state is unchanged. The
+        # missing, symbolic-link and empty-file prongs each refuse on their
+        # own.
+        for form in ("missing", "a symbolic link", "an empty file"):
+            with self.subTest(form=form):
+                self.reset_calls()
+                self.set_state(status="404", remote_tag=None, local_tag=None, gh_writes=None)
+                if os.path.lexists(self.bundle_path):
+                    self.bundle_path.unlink()
+                self.staged_bundle = False
+                if form == "a symbolic link":
+                    target = self.root / "elsewhere-bundle.json"
+                    target.write_bytes(b'{"stand-in": "sigstore bundle"}')
+                    self.bundle_path.symlink_to(target)
+                elif form == "an empty file":
+                    self.bundle_path.write_bytes(b"")
+                code, out, err = self.run_step(PUBLISH)
+                self.assertEqual(code, 1, err)
+                self.assertIn("the attest step gave no attestation bundle at BUNDLE_PATH", err)
+                self.assertIn("No tag was pushed or moved and no release was created", err)
+                for marker in ("corrective", "new version"):
+                    self.assertNotIn(marker, (out + err).lower())
+                calls = self.calls()
+                self.assertFalse(any(is_mutation(c) for c in calls), calls)
+                self.assertEqual(self.fake_write_state(), self.state_before_run, calls)
+                self.assertEqual(self.attest_calls(), [])
+
+    def test_first_publication_verifies_each_asset_after_the_download_and_before_the_readback(self):
+        code, out, err = self.run_step(PUBLISH)
+        self.assertEqual(code, 0, err)
+        calls = self.calls()
+        create = self.index_of(calls, is_create)
+        download = self.index_of(calls, lambda c: row_of_call(c) == "download")
+        first_verify = self.index_of(calls, is_attest_verify)
+        last_verify = self.index_of(calls, is_attest_verify, last=True)
+        immutable = self.index_of(calls, is_field_read("immutable"))
+        self.assertLess(create, download)
+        self.assertLess(download, first_verify)
+        self.assertLess(last_verify, immutable)
+        self.assert_verified_each_asset(calls)
+        self.assertIn("First-publication asset readback: the 8 published assets of v1.0.15 are byte-equal", out)
+
+    def test_first_publication_with_a_failing_verify_refuses_as_could_not_confirm(self):
+        self.set_state(status="404", remote_tag=None, attest_verify="FAIL")
+        code, out, err = self.run_step(PUBLISH)
+        self.assertEqual(code, 1, err)
+        self.assertIn("could not confirm the attestation of cleanlanguage.zip", err)
+        self.assertIn(ATTESTATION_UNCONFIRMED_ADVICE, err)
+        for marker in ("corrective", "new version"):
+            self.assertNotIn(marker, (out + err).lower())
+        calls = self.calls()
+        self.assertTrue(any(is_create(c) for c in calls), calls)
+        # The refusal stops the run before the publication readback.
+        self.assertFalse(any(is_field_read("immutable")(c) for c in calls), calls)
+
+    def test_a_bundle_asset_that_reads_back_absent_or_altered_refuses(self):
+        # The existing first-publication loop refusal holds the bundle asset
+        # too, since this run staged it.
+        bundle = "cleanlanguage-1.0.15.sigstore.json"
+        for state in ("missing", "corrupt"):
+            with self.subTest(state=state):
+                self.reset_calls()
+                self.set_state(status="404", remote_tag=None, local_tag=None, gh_writes=None,
+                               missing=None, corrupt=None)
+                shutil.rmtree(self.state / "published", ignore_errors=True)
+                self.set_state(**{state: bundle})
+                code, _out, err = self.run_step(PUBLISH)
+                self.assertEqual(code, 1, err)
+                self.assertIn(f"its asset {bundle} does not read back as a regular file byte-equal to the "
+                              f"staged dist/{bundle}", err)
+                self.assert_superseded_advice(err)
+
+    def test_a_published_release_lacking_the_bundle_asset_refuses_on_a_rerun(self):
+        self.set_state(status="200", remote_tag=COMMIT, missing="cleanlanguage-1.0.15.sigstore.json")
+        code, out, err = self.run_step(PUBLISH)
+        self.assertEqual(code, 1, err)
+        self.assertIn("is missing the asset cleanlanguage-1.0.15.sigstore.json.", err)
+        self.assertIn("cannot be completed in place; cut a corrective new version", err)
+        self.assert_superseded_advice(err)
+        self.assertNotIn("kept its assets", out)
+        self.assertFalse(any(is_mutation(c) for c in self.calls()), self.calls())
+
+    def test_a_rerun_with_a_failing_verify_refuses_as_could_not_confirm(self):
+        self.set_state(status="200", remote_tag=COMMIT, attest_verify="FAIL")
+        code, out, err = self.run_step(PUBLISH)
+        self.assertEqual(code, 1, err)
+        self.assertIn("could not confirm the attestation of cleanlanguage.zip", err)
+        self.assertIn(ATTESTATION_UNCONFIRMED_ADVICE, err)
+        for marker in ("corrective", "new version"):
+            self.assertNotIn(marker, (out + err).lower())
+        self.assertNotIn("kept its assets", out)
+        calls = self.calls()
+        self.assertFalse(any(is_mutation(c) for c in calls), calls)
+        self.assertFalse(any(is_field_read("immutable")(c) for c in calls), calls)
+
+    def test_a_passing_rerun_verifies_each_asset_after_the_byte_checks_and_before_the_cleanup(self):
+        # The order is pinned from the recorded call order, and the pin is
+        # real: the fake's attest-verify row fails on a <FILE> that names no
+        # existing file, so a verify placed after the download folder is
+        # removed goes red rather than green.
+        for event in RERUN_EVENTS:
+            with self.subTest(event=event):
+                self.reset_calls()
+                (self.state / "attest.log").unlink(missing_ok=True)
+                self.runner["GITHUB_EVENT_NAME"] = event
+                self.set_state(status="200", remote_tag=COMMIT)
+                code, out, err = self.run_step(PUBLISH)
+                self.assertEqual(code, 0, err)
+                calls = self.calls()
+                download = self.index_of(calls, lambda c: row_of_call(c) == "download")
+                first_verify = self.index_of(calls, is_attest_verify)
+                last_verify = self.index_of(calls, is_attest_verify, last=True)
+                immutable = self.index_of(calls, is_field_read("immutable"))
+                self.assertLess(download, first_verify)
+                self.assertLess(last_verify, immutable)
+                self.assert_verified_each_asset(calls)
+                self.assertFalse(any(is_mutation(c) for c in calls), calls)
+                self.assertIn("kept its assets", out)
+
+
 # The tag check of the push branch of the publish step, each line stripped of
 # its indentation, as the witness that replaces it requires it to read.
 TAG_PUSH_CHECK = (
@@ -2309,7 +2603,8 @@ RELEASES_PATH = "repos/jposluns/cleanlanguage/releases"
 DOWNLOAD_PATTERNS = ["--pattern", "cleanlanguage.zip", "--pattern", "cleanlanguage.zip.sha256",
                      "--pattern", "cleanlanguage-1.0.15.zip", "--pattern", "cleanlanguage-1.0.15.zip.sha256",
                      "--pattern", "cleanlanguage-plugin-1.0.15.zip",
-                     "--pattern", "cleanlanguage-plugin-1.0.15.zip.sha256", "--pattern", "SHA256SUMS"]
+                     "--pattern", "cleanlanguage-plugin-1.0.15.zip.sha256", "--pattern", "SHA256SUMS",
+                     "--pattern", "cleanlanguage-1.0.15.sigstore.json"]
 OFF_TABLE_CALLS = (
     ("a git option before tag", VCS, ["-c", "user.name=x", "tag", "v1.0.15", COMMIT]),
     ("git --attr-source before tag", VCS, ["--attr-source", "HEAD", "tag", "v1.0.15", COMMIT]),
@@ -2337,6 +2632,17 @@ OFF_TABLE_CALLS = (
      ["release", "download", "v1.0.15", "--dir", "/d", "--clobber", *DOWNLOAD_PATTERNS[:5],
       "cleanlanguage--x.zip", *DOWNLOAD_PATTERNS[6:]]),
     ("text after the tag slot", VCS, ["tag", "v1.0.15-x", COMMIT]),
+    ("an option in the file slot of an attestation verify", "gh",
+     ["attestation", "verify", "-x", "--repo", "jposluns/cleanlanguage",
+      "--signer-workflow", "jposluns/cleanlanguage/.github/workflows/release-skill.yml"]),
+    ("an attestation verify without the signer workflow", "gh",
+     ["attestation", "verify", "/d/cleanlanguage.zip", "--repo", "jposluns/cleanlanguage"]),
+    ("an option in the workflow slot of an attestation verify", "gh",
+     ["attestation", "verify", "/d/cleanlanguage.zip", "--repo", "jposluns/cleanlanguage",
+      "--signer-workflow", "-x"]),
+    ("an attestation verify against another workflow", "gh",
+     ["attestation", "verify", "/d/cleanlanguage.zip", "--repo", "jposluns/cleanlanguage",
+      "--signer-workflow", "jposluns/cleanlanguage/.github/workflows/release-checksum-live.yml"]),
 )
 
 
@@ -2964,7 +3270,7 @@ class ImmutableReleaseTest(WorkflowStepTest):
         # them reaches.
         script = step_script(PUBLISH)
         self.assertEqual((script.count("gh api "), script.count("gh release "), len(re.findall(r"\bgh\b", script))),
-                         (3, 5, 8))
+                         (3, 5, 9))
         self.write_exec(self.bin / "gh-text", FAKE_GH)
         renamed = re.sub(r"\bgh\b", "gh-text", script)
         for path in ("200", "404", "push"):
@@ -4159,6 +4465,11 @@ class ChainedRunTest(WorkflowStepTest):
         package = self.index_of(calls, lambda c: c[0] == "release-package.sh")
         self.assertEqual(calls[package][1], ["--tag", "v1.0.15", "--release-date", "2026-11-15"])
         self.assertLess(package, self.index_of(calls, is_create))
+        # The staged bundle is carried through the sequence: the create call
+        # names the 8th asset, and the 7 subjects are verified after it.
+        create_args = calls[self.index_of(calls, is_create)][1]
+        self.assertIn("dist/cleanlanguage-1.0.15.sigstore.json", create_args)
+        self.assertEqual(len([c for c in calls if is_attest_verify(c)]), 7, calls)
         self.assertIn("First-publication readback", results[-1][2])
         self.assertNotIn(SUPERSEDED_RELEASE_ADVICE, results[-1][2] + results[-1][3])
 
@@ -4251,7 +4562,7 @@ class ChainedRunTest(WorkflowStepTest):
 FORCE_LINE = "          FORCE: ${{ inputs.force }}\n"
 PACKAGE_LINE = "      - name: Validate, package, and verify the skill zip\n"
 PACKAGE_BODY = "          # The packager always refuses a malformed Released line, and a\n"
-PUBLISH_SHELL = "          FORCE: ${{ inputs.force }}\n        shell: bash\n"
+PUBLISH_SHELL = "          BUNDLE_PATH: ${{ steps.attest.outputs.bundle-path }}\n        shell: bash\n"
 
 
 def unmodelled_step(line: str) -> str:
@@ -4414,6 +4725,36 @@ class MutationTest(unittest.TestCase):
                   " could not be read back.\" >" + chr(38) + "2\n")
         wf = self.mutated(anchor, anchor + "              " + SUPERSEDED_ECHO + "\n")
         self.assertNamed(wf, "1 times outside a remedy block", "13 times, not the pinned 12")
+
+    def test_a_dropped_subject_line_is_caught(self):
+        wf = self.mutated("            dist/SHA256SUMS\n", "")
+        self.assertNamed(wf, "not exactly subject-path with the pinned 7-line subject list")
+
+    def test_a_changed_pin_commit_is_caught(self):
+        # The wrapper commit in place of the pinned direct one.
+        anchor = "        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2\n"
+        wf = self.mutated(anchor, "        uses: actions/attest@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2\n")
+        self.assertNamed(wf, "not the pinned " + repr(ATTEST_USES))
+
+    def test_an_added_with_key_on_the_attest_step_is_caught(self):
+        anchor = "            dist/SHA256SUMS\n"
+        wf = self.mutated(anchor, anchor + "          show-summary: false\n")
+        self.assertNamed(wf, "not exactly subject-path with the pinned 7-line subject list")
+
+    def test_a_step_level_if_on_the_attest_step_is_caught(self):
+        anchor = "        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2\n"
+        wf = self.mutated(anchor, anchor + "        if: false\n")
+        self.assertNamed(wf, "step " + repr(ATTEST) + " carries the keys")
+
+    def test_a_dropped_or_added_permissions_entry_is_caught(self):
+        for label, old, new in (
+            ("dropped", "  artifact-metadata: write\n", ""),
+            ("added", "  artifact-metadata: write\n", "  artifact-metadata: write\n  pull-requests: read\n"),
+            ("widened", "  attestations: write\n", "  attestations: write\n  checks: write\n"),
+        ):
+            with self.subTest(label):
+                wf = self.mutated(old, new)
+                self.assertNamed(wf, "the workflow permissions are")
 
     def test_a_changed_or_dropped_note_declaration_is_caught(self):
         env_line = "      SUPERSEDED_RELEASE_ADVICE: \"" + SUPERSEDED_RELEASE_ADVICE + "\"\n"

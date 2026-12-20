@@ -17,11 +17,19 @@ on:
         type: boolean
 
 permissions:
-  # The workflow builds, checksums, and publishes the release only. It never
-  # opens a pull request: matching the rest of the fleet, the orchestrator
-  # performs the post-release site checksum flip out of band under a user
-  # token, so no pull-requests or checks permission is needed here.
+  # The workflow builds, checksums, attests, and publishes the release only.
+  # contents: write pushes the release tag and creates the release;
+  # id-token: write gives the attest step the OIDC token that identifies this
+  # workflow in the attestation; attestations: write stores the attestation
+  # record; artifact-metadata: write is the storage grant the actions/attest
+  # README names. It never opens a pull request: matching the rest of the
+  # fleet, the orchestrator performs the post-release site checksum flip out
+  # of band under a user token, so no pull-requests or checks permission is
+  # added here.
   contents: write
+  id-token: write
+  attestations: write
+  artifact-metadata: write
 
 concurrency:
   # Serialize releases for a tag so 2 runs cannot interleave the tag and the
@@ -55,6 +63,13 @@ jobs:
       # description ends with it verbatim. It is conditional in its own
       # words, so the readback prints it at a first publication too.
       SUPERSEDED_RELEASE_ADVICE: "A corrective new version repairs only the latest release. If a later version supersedes the release that failed, report the failure of that older release to the maintainer."
+      # What both attestation verification sites print when a verify command
+      # fails, from 1 source. It is not a remedy line: the run cannot tell
+      # store lag, a token limit, or an outage from real drift, so it refuses
+      # as could-not-confirm and says nothing about the release; the daily
+      # live release checksum check classifies a real drift with its own
+      # remedy.
+      ATTESTATION_UNCONFIRMED_ADVICE: "The release and its assets passed every check above and are published, but this run could not confirm the provenance attestation. A command that fails to run is run again and says nothing about the release. Once the attestation store is readable, dispatch this workflow again with the force input unchecked and the tag itself selected as the run ref, not main, to verify the published release. The daily live release checksum check verifies the attestation independently and reports drift or could-not-complete with its own remedy."
 
     steps:
       - name: Check out repository
@@ -277,10 +292,38 @@ jobs:
             tools/release-package.sh --tag "${RELEASE_TAG}"
           fi
 
+      # Attest before the release exists, per the maintainer's ruling: the
+      # attestation is generated over the staged dist/ files, and the publish
+      # step stages its bundle as the 8th release asset before any tag
+      # operation. The step runs unconditionally, on a verifying dispatch and
+      # a re-run included: both are workflow_dispatch, and whether the release
+      # exists is learned only by the API probe inside the publish step, so no
+      # workflow-level condition can skip it. On such a run the rebuild can
+      # differ byte for byte from the published assets (see the step below:
+      # the published checksum, not a fresh local build, is authoritative), so
+      # those runs mint additional attestation records over rebuilt digests
+      # that may match nothing published; records accumulate in the
+      # attestation store and this workflow removes or replaces none. A
+      # transient failure of this step fails a verifying dispatch that needs
+      # nothing from it; such a run is run again.
+      - name: Attest the release assets
+        id: attest
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            dist/cleanlanguage.zip
+            dist/cleanlanguage.zip.sha256
+            dist/cleanlanguage-${{ env.VERSION }}.zip
+            dist/cleanlanguage-${{ env.VERSION }}.zip.sha256
+            dist/cleanlanguage-plugin-${{ env.VERSION }}.zip
+            dist/cleanlanguage-plugin-${{ env.VERSION }}.zip.sha256
+            dist/SHA256SUMS
+
       - name: Create or verify GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           FORCE: ${{ inputs.force }}
+          BUNDLE_PATH: ${{ steps.attest.outputs.bundle-path }}
         shell: bash
         run: |
           set -euo pipefail
@@ -376,6 +419,26 @@ jobs:
               *) release_date_tool_failed "${rc}" "confirming the publication day of ${RELEASE_TAG}" ;;
             esac
           }
+          # Verify the provenance attestation of each of the 7 downloaded
+          # release assets against the attestation store, bound to this
+          # release workflow by --signer-workflow, at both verification sites
+          # (the first publication and a re-run), on the downloaded files and
+          # before their folder is removed. Any failure refuses the run as
+          # could-not-confirm, never with another remedy: the store may lag,
+          # the token may be limited, or the API may be down, and this run
+          # cannot tell those from real drift, so it says nothing about the
+          # release; the daily live release checksum check classifies a real
+          # drift.
+          verify_attestations() { # dir
+            local asset
+            for asset in cleanlanguage.zip cleanlanguage.zip.sha256 "cleanlanguage-${VERSION}.zip" "cleanlanguage-${VERSION}.zip.sha256" "cleanlanguage-plugin-${VERSION}.zip" "cleanlanguage-plugin-${VERSION}.zip.sha256" SHA256SUMS; do
+              if ! gh attestation verify "$1/${asset}" --repo "${GITHUB_REPOSITORY}" --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/release-skill.yml"; then
+                echo "::error::Release ${RELEASE_TAG} is published, but this run could not confirm the attestation of ${asset} (see the error above)." >&2
+                echo "${ATTESTATION_UNCONFIRMED_ADVICE}" >&2
+                exit 1
+              fi
+            done
+          }
           # For a dated release, probe the extractor first, as every
           # other caller does, so a missing or broken extractor is reported as
           # that, never read as a verdict on the clock or the release record.
@@ -464,7 +527,7 @@ jobs:
               # grep -q exits on its first match, so a here-string (not a printf
               # pipe) avoids a SIGPIPE that set -o pipefail would turn into a
               # present asset reported as missing on a long asset list.
-              for asset in cleanlanguage.zip cleanlanguage.zip.sha256 "cleanlanguage-${VERSION}.zip" "cleanlanguage-${VERSION}.zip.sha256" "cleanlanguage-plugin-${VERSION}.zip" "cleanlanguage-plugin-${VERSION}.zip.sha256" SHA256SUMS; do
+              for asset in cleanlanguage.zip cleanlanguage.zip.sha256 "cleanlanguage-${VERSION}.zip" "cleanlanguage-${VERSION}.zip.sha256" "cleanlanguage-plugin-${VERSION}.zip" "cleanlanguage-plugin-${VERSION}.zip.sha256" SHA256SUMS "cleanlanguage-${VERSION}.sigstore.json"; do
                 grep -qxF -- "${asset}" <<< "${published_assets}" || {
                   echo "Published release ${RELEASE_TAG} is missing the asset ${asset}." >&2
                   echo "This workflow never changes a published release, so it cannot be completed in place; cut a corrective new version." >&2
@@ -481,7 +544,22 @@ jobs:
                 --pattern "cleanlanguage-${VERSION}.zip.sha256" \
                 --pattern "cleanlanguage-plugin-${VERSION}.zip" \
                 --pattern "cleanlanguage-plugin-${VERSION}.zip.sha256" \
-                --pattern "SHA256SUMS"
+                --pattern "SHA256SUMS" \
+                --pattern "cleanlanguage-${VERSION}.sigstore.json"
+              # The bundle is this release's attestation record, not a
+              # subject: this run's attest step produced a fresh bundle over
+              # rebuilt digests, so byte-equality against dist/ would compare
+              # 2 different records, and the published bundle bytes stay
+              # guarded by the first-publication readback. The downloaded
+              # copy need only read back as a non-empty regular file; one
+              # this run cannot read back that way is a download it could
+              # not confirm, not a verdict on the release.
+              bundle="cleanlanguage-${VERSION}.sigstore.json"
+              if [ -L "${verify_dir}/${bundle}" ] || [ ! -f "${verify_dir}/${bundle}" ] || [ ! -s "${verify_dir}/${bundle}" ]; then
+                echo "::error::Release ${RELEASE_TAG} is published and lists ${bundle}, but this run could not read it back as a non-empty regular file, so it could not confirm the attestation." >&2
+                echo "${ATTESTATION_UNCONFIRMED_ADVICE}" >&2
+                exit 1
+              fi
               verify_published_asset() {
                 zip="$1"; manifest="$2"
                 # The manifest must be EXACTLY the bytes sha256sum writes: a
@@ -522,6 +600,12 @@ jobs:
                 || { echo "The published SHA256SUMS of ${RELEASE_TAG} is not exactly the 2 versioned published checksums. This workflow never republishes a published release; cut a corrective new version." >&2; echo "${SUPERSEDED_RELEASE_ADVICE}" >&2; exit 1; }
               cmp -s "${verify_dir}/cleanlanguage.zip" "${verify_dir}/cleanlanguage-${VERSION}.zip" \
                 || { echo "The published stable and version-named zips of ${RELEASE_TAG} differ. This workflow never republishes a published release; cut a corrective new version." >&2; echo "${SUPERSEDED_RELEASE_ADVICE}" >&2; exit 1; }
+              # After the byte and alias checks and before the folder is
+              # removed, since once it is removed the downloaded assets exist
+              # nowhere this step can still read. A re-run therefore cannot
+              # end green on a release whose attestation is missing or no
+              # longer matches.
+              verify_attestations "${verify_dir}"
               rm -rf "${verify_dir}"; trap - EXIT
               # A re-run ends green only on the same
               # readback as the first publication, dated or not.
@@ -536,6 +620,21 @@ jobs:
               exit 1
             fi
           fi
+          # Only a release that is not yet published reaches this point, and
+          # this run has touched no tag here. Stage the attestation bundle as
+          # the 8th release asset now, before the notes check below and so
+          # before every tag operation and the create call: a run that cannot
+          # stage its bundle never pushes or moves a tag, the same goal as the
+          # early window check below. The refusal is retry-and-fix for this
+          # run only, since nothing is published and no tag was touched. The
+          # staged name is version-stamped and lands in dist/ after the
+          # packager has run, so the packager's 7-output contract and removal
+          # rules never touch it.
+          if [ -z "${BUNDLE_PATH}" ] || [ -L "${BUNDLE_PATH}" ] || [ ! -f "${BUNDLE_PATH}" ] || [ ! -s "${BUNDLE_PATH}" ]; then
+            echo "Refusing to publish ${RELEASE_TAG}: the attest step gave no attestation bundle at BUNDLE_PATH (${BUNDLE_PATH:-empty}) that is a non-empty regular file and not a symbolic link. No tag was pushed or moved and no release was created; fix the attest step and run this workflow again." >&2
+            exit 1
+          fi
+          cp -- "${BUNDLE_PATH}" "dist/cleanlanguage-${VERSION}.sigstore.json"
           # Only a release that is not yet published reaches this point, so
           # the notes are required only where this run would publish: a
           # dispatch at the tag that verifies a published release needs no
@@ -647,6 +746,7 @@ jobs:
             "dist/cleanlanguage-plugin-${VERSION}.zip" \
             "dist/cleanlanguage-plugin-${VERSION}.zip.sha256" \
             dist/SHA256SUMS \
+            "dist/cleanlanguage-${VERSION}.sigstore.json" \
             --title "Clean Language ${RELEASE_TAG}" \
             --notes-file "release-notes/${VERSION}.md"
           # The first-publication asset readback: every asset the create call
@@ -666,8 +766,9 @@ jobs:
             --pattern "cleanlanguage-${VERSION}.zip.sha256" \
             --pattern "cleanlanguage-plugin-${VERSION}.zip" \
             --pattern "cleanlanguage-plugin-${VERSION}.zip.sha256" \
-            --pattern "SHA256SUMS"
-          for asset in cleanlanguage.zip cleanlanguage.zip.sha256 "cleanlanguage-${VERSION}.zip" "cleanlanguage-${VERSION}.zip.sha256" "cleanlanguage-plugin-${VERSION}.zip" "cleanlanguage-plugin-${VERSION}.zip.sha256" SHA256SUMS; do
+            --pattern "SHA256SUMS" \
+            --pattern "cleanlanguage-${VERSION}.sigstore.json"
+          for asset in cleanlanguage.zip cleanlanguage.zip.sha256 "cleanlanguage-${VERSION}.zip" "cleanlanguage-${VERSION}.zip.sha256" "cleanlanguage-plugin-${VERSION}.zip" "cleanlanguage-plugin-${VERSION}.zip.sha256" SHA256SUMS "cleanlanguage-${VERSION}.sigstore.json"; do
             if ! grep -qxF -- "${asset}" <<< "${published_assets}" \
               || [ -L "${first_dir}/${asset}" ] || [ ! -f "${first_dir}/${asset}" ] \
               || [ -L "dist/${asset}" ] || [ ! -f "dist/${asset}" ] \
@@ -685,8 +786,15 @@ jobs:
             echo "${SUPERSEDED_RELEASE_ADVICE}" >&2
             exit 1
           }
+          # The byte-equality above holds the bundle too, since this run
+          # staged it. The attestation itself is then verified on the
+          # downloaded files, after the per-asset loop and the alias
+          # comparison and before the folder is removed, since once it is
+          # removed the downloaded assets exist nowhere this step can still
+          # read. The bundle is the attestation record, not a subject.
+          verify_attestations "${first_dir}"
           rm -rf "${first_dir}"; trap - EXIT
-          echo "First-publication asset readback: the 7 published assets of ${RELEASE_TAG} are byte-equal to the staged dist/ files."
+          echo "First-publication asset readback: the 8 published assets of ${RELEASE_TAG} are byte-equal to the staged dist/ files."
           # The first-publication readback, dated or not.
           confirm_published_release "First-publication readback"
 
