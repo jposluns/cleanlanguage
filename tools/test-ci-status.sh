@@ -1896,19 +1896,21 @@ done
 # zero, an integer above 2 to the 63, a negative integer, a numeric string,
 # either boolean, a float), and the position of the run in the reading (first,
 # middle, last). Earlier fixtures built the app part as one fixed piece: an
-# id class met an absent or null slug only in the 2 cases above that put the
-# non-integer string id "9" on an extra run, and no fixture crossed an id
-# class with a near or non-string slug, or an accepted id class with an
-# absent or null slug, so such gaps were found one at a time. The expected
-# verdicts come
-# from the documented contract in the ci-status.py header, not from the tool's
-# own output: each Actions job is matched by its exact display name together
-# with the github-actions app slug, compared as whole strings; the app id is
-# not compared, so null and every JSON integer, whatever its sign or size, are
-# accepted; an app id that is neither an integer nor null makes the whole
-# reading unreadable, as does a slug that is neither a string nor null, and
-# the fail-closed reading rejects an app that is
-# neither an object nor null (it must not coerce to a null slug). So, at every
+# explicit id met an absent or null slug only in the 2 cases above that put
+# the non-integer string id "9" on an extra run, and no fixture crossed an
+# explicit id with a near or non-string slug, or an accepted explicit id
+# with an absent or null slug, so such gaps were found one at a time. The
+# expected verdicts come from the documented contract in the ci-status.py
+# header, not from the tool's own output: each Actions job is matched by its
+# exact display name together with the github-actions app slug, compared as
+# whole strings; the app id is not compared, so null and every JSON integer,
+# whatever its sign or size, are accepted; an app id that is neither an
+# integer nor null makes the whole reading unreadable, as does a slug that
+# is neither a string nor null; and the fail-closed reading in read_checks
+# rejects an app that is neither an object nor null (it must not coerce to
+# a null slug), a rule the header carries only in its general phrase "any
+# field of the wrong type", whose parenthetical list does not name the app
+# member. So, at every
 # position: a Plugin manifests run whose app is a non-object, or whose app
 # carries an id that is neither an integer nor null, under any slug class,
 # makes the reading unreadable (exit 3); one whose app is a well-formed object
