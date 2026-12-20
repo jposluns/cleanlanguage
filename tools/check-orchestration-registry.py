@@ -55,10 +55,16 @@ Usage: check-orchestration-registry.py [registry-path]
 The one optional operand is the registry path, defaulting to `<repo-root>/.aiqt/orchestration.json`.
 The gate takes no options: an operand that begins with "-" (such as "-c", "--help", or "-") is
 refused with exit 1 naming the operand, never read as the path of an absent registry, and so is
-every operand beyond the first. Exit 0 when the registry is genuinely absent (it is optional) or
-valid; exit 1 on a refused operand, a structural defect, or an unreadable present registry. A plain
-operand naming a path that does not exist still passes as absent: absence keeps the suite inert by
-design, and the committed registry's continued presence is pinned by the gate tests, not here.
+every operand beyond the first, an empty operand (the usual residue of an unset shell variable),
+an operand whose first character is a Unicode dash (an en dash or the minus sign U+2212, the
+mangled spelling of an ASCII option), and a RELATIVE operand naming a path that does not exist
+from the current directory (the in-tree callers pass ".aiqt/orchestration.json" from the
+repository root, where it exists, so a missing relative operand means the gate ran in the wrong
+directory, not that the registry is absent). Exit 0 when the registry is genuinely absent (it is
+optional) or valid; exit 1 on a refused operand, a structural defect, or an unreadable present
+registry. A plain ABSOLUTE operand naming a path that does not exist still passes as absent, as
+does the absolute default path: absence keeps the suite inert by design, and the committed
+registry's continued presence is pinned by the gate tests, not here.
 """
 import json
 import math
@@ -68,6 +74,7 @@ import posixpath
 import re
 import stat
 import sys
+import unicodedata
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_REGISTRY = os.path.join(ROOT, ".aiqt", "orchestration.json")
@@ -990,15 +997,51 @@ def main(argv):
     # optional registry, so the gate printed "no -c (optional); nothing to validate." and exited 0:
     # one flag added to a caller's command line silently disabled the gate while reporting success,
     # and a second operand was silently ignored. Both shapes are refused, naming the operand.
+    # Three further operand shapes that no caller deliberately names as a registry are refused the
+    # same way, each one otherwise the same silent-disable route (the gate prints "no <operand>
+    # (optional); nothing to validate." and exits 0 while the committed registry goes unvalidated):
+    #   - an empty operand, which cannot name a file (the kernel rejects an empty path with ENOENT)
+    #     and is usually the residue of an unset or empty shell variable, as in `... "$REG"`;
+    #   - an operand whose first character is a Unicode dash (category Pd, such as an en dash, or
+    #     the minus sign U+2212): the copy-paste-mangled spelling of an ASCII option, which the
+    #     startswith("-") rule above cannot see;
+    #   - a RELATIVE operand naming a path that does not exist from the current directory. The
+    #     in-tree callers (.github/workflows/orchestration-registry.yml:181 and
+    #     tools/run_all_checks.sh:366) pass the relative ".aiqt/orchestration.json" from the
+    #     repository root, where the committed registry exists, so a missing relative operand means
+    #     the gate was started from the wrong directory, never a deliberately named absent registry.
+    # An ABSOLUTE operand naming a nonexistent path still passes as absent, as does the absolute
+    # DEFAULT_REGISTRY: absence keeps the suite inert by design, and an absolute spelling does not
+    # depend on where the caller sits.
     operands = argv[1:]
     for operand in operands:
+        if not operand:
+            _fail("operand {!r} is empty; an empty operand cannot name a registry (it is usually "
+                  "the residue of an unset shell variable), so it is refused rather than read as "
+                  "the path of an absent optional registry".format(operand))
         if operand.startswith("-"):
             _fail("operand {!r} begins with \"-\"; this gate takes no options, so an option-shaped "
                   "operand is refused rather than read as the path of an absent optional "
                   "registry".format(operand))
+        if unicodedata.category(operand[0]) == "Pd" or operand[0] == "\u2212":
+            _fail("operand {!r} begins with the Unicode dash {!r} (U+{:04X}); this gate takes no "
+                  "options, and a dash-like first character is the mangled spelling of an option, "
+                  "so the operand is refused rather than read as the path of an absent optional "
+                  "registry".format(operand, operand[0], ord(operand[0])))
     if len(operands) > 1:
         _fail("unexpected extra operand {!r}; this gate takes at most one operand, the registry "
               "path".format(operands[1]))
+    if operands and not os.path.isabs(operands[0]):
+        try:
+            os.lstat(operands[0])
+        except FileNotFoundError:
+            _fail("relative operand {!r} does not exist from the current directory ({!r}); the "
+                  "in-tree callers pass a relative registry path from the repository root, so a "
+                  "missing relative operand means the gate ran in the wrong directory, and it is "
+                  "refused rather than read as the path of an absent optional "
+                  "registry".format(operands[0], os.getcwd()))
+        except OSError:
+            pass  # present but faulting: validate() classifies it unreadable and fails
     validate(operands[0] if operands else DEFAULT_REGISTRY)
 
 

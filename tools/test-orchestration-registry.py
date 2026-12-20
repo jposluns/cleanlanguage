@@ -1592,7 +1592,12 @@ class CommandLineOperands(unittest.TestCase):
     # printed "no -c (optional); nothing to validate." and exited 0: one flag added to a caller's
     # command line would silently disable the gate while reporting success, and a second operand was
     # silently ignored. The gate takes no options, so every operand that begins with "-" is refused
-    # with exit 1 naming the operand, as is every operand beyond the one registry path.
+    # with exit 1 naming the operand, as is every operand beyond the one registry path. The same
+    # silent-disable route is closed for an empty operand (the residue of an unset shell variable),
+    # an operand whose first character is a Unicode dash (category Pd, or the minus sign U+2212),
+    # and a relative operand that does not exist from the current directory (the in-tree callers
+    # pass ".aiqt/orchestration.json" from the repository root, so a missing relative operand means
+    # a wrong-directory launch). A nonexistent ABSOLUTE operand keeps reading as absent.
     def _assert_cli_refused(self, operands, needle):
         r = subprocess.run([sys.executable, "-I", str(VALIDATOR)] + list(operands),
                            capture_output=True, text=True)
@@ -1614,6 +1619,47 @@ class CommandLineOperands(unittest.TestCase):
 
     def test_glued_option_operand_refused(self):
         self._assert_cli_refused(["-x.json"], "takes no options")
+
+    def test_empty_operand_refused(self):
+        self._assert_cli_refused([""], "is empty")
+
+    def test_en_dash_operand_refused(self):
+        self._assert_cli_refused(["\u2013c"], "Unicode dash")
+
+    def test_minus_sign_operand_refused(self):
+        self._assert_cli_refused(["\u2212c"], "Unicode dash")
+
+    def test_relative_operand_missing_from_cwd_refused(self):
+        # Launched from a directory where the relative operand does not exist, the gate must refuse
+        # the operand as a wrong-directory launch, never read it as an absent optional registry.
+        with tempfile.TemporaryDirectory() as d:
+            r = subprocess.run([sys.executable, "-I", str(VALIDATOR), ".aiqt/orchestration.json"],
+                               capture_output=True, text=True, cwd=d)
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("FAIL", r.stderr)
+            self.assertIn("wrong directory", r.stderr)
+            self.assertIn(repr(".aiqt/orchestration.json"), r.stderr)
+            self.assertNotIn("Traceback", r.stderr)
+            self.assertNotIn("nothing to validate", r.stdout)
+
+    def test_relative_operand_existing_still_accepted(self):
+        # The relative caller shape (the workflow's explicit step and run_all_checks.sh, both run
+        # from the repository root) must keep passing when the operand exists from the current
+        # directory.
+        with tempfile.TemporaryDirectory() as d:
+            _write(d, {"version": 1})
+            r = subprocess.run([sys.executable, "-I", str(VALIDATOR), "orchestration.json"],
+                               capture_output=True, text=True, cwd=d)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_absolute_nonexistent_operand_still_absent(self):
+        # A plain ABSOLUTE operand naming a nonexistent path keeps passing as an absent optional
+        # registry: absence keeps the suite inert by design, and the absolute default path relies
+        # on exactly this reading.
+        with tempfile.TemporaryDirectory() as d:
+            r = _run_full(Path(d) / "no-such-registry.json")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("nothing to validate", r.stdout)
 
     def test_second_operand_refused(self):
         # Both operands are plain paths to valid registries, so only the operand-count rule can
