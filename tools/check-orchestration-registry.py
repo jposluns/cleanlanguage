@@ -282,15 +282,22 @@ def _has_display_unsafe_char(text):
     # the bidirectional controls (U+202A to U+202E, U+2066 to U+2069, U+200E, U+200F, U+061C)
     # and the zero-width characters (U+200B to U+200D, U+2060, U+FEFF) that can visually
     # reorder or hide parts of a printed path in a log, and category Cs covers the lone
-    # surrogates that crash print itself. Every character _has_unsafe_char rejects is Cc or Cs,
+    # surrogates that crash print itself. Categories Zl and Zp are their single members
+    # U+2028 (line separator) and U+2029 (paragraph separator): a terminal does not break on
+    # them, but a Unicode-conformant log viewer renders either as a mandatory line break
+    # (UAX #14 class BK), the same forged-log-line class as a raw CR, so they must not print
+    # raw. The other separator category, Zs, stays verbatim: its members are visible-width
+    # spaces that cannot forge a line boundary, and escaping them would quote legitimately
+    # named paths. Every character _has_unsafe_char rejects is Cc or Cs,
     # so nothing the old display check escaped prints raw now.
-    return any(unicodedata.category(ch) in ("Cc", "Cf", "Cs") for ch in text)
+    return any(unicodedata.category(ch) in ("Cc", "Cf", "Cs", "Zl", "Zp") for ch in text)
 
 
 def _display(path):
     # Name a registry path or operand in gate output. A safe path is echoed verbatim, so the
     # caller-facing messages keep their long-standing spelling; a path carrying a control (0x00
-    # to 0x1f, or 0x7f to 0x9f), format (bidirectional or zero-width), or surrogate character is
+    # to 0x1f, or 0x7f to 0x9f), format (bidirectional or zero-width), line or paragraph
+    # separator (U+2028, U+2029), or surrogate character is
     # repr-escaped instead, the same spelling the operand refusals in main() print with {!r}.
     # Without this, a crafted
     # operand put raw terminal control bytes (or a CR that can forge a log line) into gate stdout
@@ -432,7 +439,11 @@ def _hook_matcher_tools(event, hook_name, key):
     return names
 
 
-def validate(path):
+def validate(path, absent_refusal=None):
+    # `absent_refusal`, when given, is the refusal text an operand-shape rule in main() prepared
+    # for the case that `path` does not exist: main() no longer lstats the operand itself, so the
+    # lstat below is the ONE presence decision (no check-then-use window between a shape rule's
+    # lstat and this one), and a missing path fails with that text instead of passing as absent.
     # A NUL cannot appear in any filesystem path: os.lstat raises ValueError (not OSError) on one,
     # which the handlers below deliberately do not catch, so refuse it here as a clean FAIL. The
     # kernel refuses a NUL inside argv at exec time, so only an in-process validate() or main()
@@ -449,6 +460,8 @@ def validate(path):
     try:
         os.lstat(path)
     except FileNotFoundError:
+        if absent_refusal is not None:
+            _fail(absent_refusal)
         print("check-orchestration-registry: no {} (optional); nothing to "
               "validate.".format(_display(path)))
         return
@@ -1108,40 +1121,34 @@ def main(argv):
     if len(operands) > 1:
         _fail("unexpected extra operand {!r}; this gate takes at most one operand, the registry "
               "path".format(operands[1]))
+    # The three absence-refusing shape rules below are purely TEXTUAL here: each used to lstat
+    # the operand itself and let validate() lstat it again, so an operand present at the rule's
+    # lstat but removed before validate()'s read as an absent optional registry with exit 0
+    # (check-then-use). Presence is now decided by validate()'s single lstat, which receives the
+    # shape-specific refusal text and fails with it on FileNotFoundError instead of passing the
+    # operand as absent; a present operand, and a present-but-faulting one (any other OSError),
+    # reach exactly the verdicts and messages they always did. Rule precedence is unchanged:
+    # relative beats trailing beats "..", matching the order the old lstat rules fired in.
+    absent_refusal = None
     if operands and not os.path.isabs(operands[0]):
-        try:
-            os.lstat(operands[0])
-        except FileNotFoundError:
-            _fail("relative operand {!r} does not exist from the current directory ({!r}); the "
-                  "in-tree callers pass a relative registry path from the repository root, so a "
-                  "missing relative operand means the gate ran in the wrong directory, and it is "
-                  "refused rather than read as the path of an absent optional "
-                  "registry".format(operands[0], os.getcwd()))
-        except OSError:
-            pass  # present but faulting: validate() classifies it unreadable and fails
-    if operands and os.path.isabs(operands[0]) and (
+        absent_refusal = ("relative operand {!r} does not exist from the current directory ({!r}); the "
+                          "in-tree callers pass a relative registry path from the repository root, so a "
+                          "missing relative operand means the gate ran in the wrong directory, and it is "
+                          "refused rather than read as the path of an absent optional "
+                          "registry".format(operands[0], os.getcwd()))
+    elif operands and (
             operands[0].endswith("/") or operands[0].endswith("/.") or operands[0].endswith("/..")):
-        try:
-            os.lstat(operands[0])
-        except FileNotFoundError:
-            _fail("absolute operand {!r} ends with \"/\", \"/.\", or \"/..\" and names no existing "
-                  "path; that spelling can never name a regular registry file, so the operand is "
-                  "refused rather than read as the path of an absent optional "
-                  "registry".format(operands[0]))
-        except OSError:
-            pass  # present but faulting: validate() classifies it unreadable and fails
-    if operands and os.path.isabs(operands[0]) and ".." in operands[0].split("/"):
-        try:
-            os.lstat(operands[0])
-        except FileNotFoundError:
-            _fail("absolute operand {!r} contains a \"..\" component and names no existing path; "
-                  "the path it textually resolves to ({!r}) may name a present registry that "
-                  "would then go unvalidated, so the operand is refused rather than read as the "
-                  "path of an absent optional registry".format(
-                      operands[0], os.path.normpath(operands[0])))
-        except OSError:
-            pass  # present but faulting: validate() classifies it unreadable and fails
-    validate(operands[0] if operands else DEFAULT_REGISTRY)
+        absent_refusal = ("absolute operand {!r} ends with \"/\", \"/.\", or \"/..\" and names no existing "
+                          "path; that spelling can never name a regular registry file, so the operand is "
+                          "refused rather than read as the path of an absent optional "
+                          "registry".format(operands[0]))
+    elif operands and ".." in operands[0].split("/"):
+        absent_refusal = ("absolute operand {!r} contains a \"..\" component and names no existing path; "
+                          "the path it textually resolves to ({!r}) may name a present registry that "
+                          "would then go unvalidated, so the operand is refused rather than read as the "
+                          "path of an absent optional registry".format(
+                              operands[0], os.path.normpath(operands[0])))
+    validate(operands[0] if operands else DEFAULT_REGISTRY, absent_refusal)
 
 
 if __name__ == "__main__":

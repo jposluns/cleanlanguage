@@ -1830,6 +1830,16 @@ class ControlCharacterMessages(unittest.TestCase):
             with self.subTest(codepoint="U+%04X" % ord(ch)):
                 self._assert_char_escaped(ch)
 
+    def test_line_and_paragraph_separators_escaped(self):
+        # U+2028 (line separator, the only Zl character) and U+2029 (paragraph separator, the only
+        # Zp character) are not C-category, so the display predicate printed them raw; a terminal
+        # does not break on them, but a Unicode-conformant log viewer renders either as a mandatory
+        # line break (UAX #14 class BK), so a crafted path could forge a log line boundary, the same
+        # class as a raw CR. Both must print escaped.
+        for ch in ("\u2028", "\u2029"):
+            with self.subTest(codepoint="U+%04X" % ord(ch)):
+                self._assert_char_escaped(ch)
+
     def test_control_free_messages_keep_verbatim_spelling(self):
         # The escape is reserved for an unsafe path: a normal absolute path must keep printing
         # unquoted, byte-identical to the long-standing message spelling.
@@ -1840,6 +1850,67 @@ class ControlCharacterMessages(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertIn("OK ({}: ".format(good), r.stdout)
             self.assertNotIn(repr(str(good)), r.stdout)
+
+
+class OperandPresenceRace(unittest.TestCase):
+    # The relative, trailing, and ".." operand rules used to lstat the operand themselves and let
+    # validate() lstat it again (check-then-use): an operand present at the rule's lstat but removed
+    # before validate()'s read as an absent optional registry with exit 0, the silent-disable
+    # outcome those rules exist to refuse. Presence must be decided by ONE lstat, so a vanishing
+    # operand can fail, but can never pass as absent. The race is simulated deterministically
+    # in-process: os.lstat succeeds once for the operand and raises FileNotFoundError after,
+    # standing in for a removal between two system calls; the call count also pins the single-lstat
+    # shape itself.
+    def _run_racing(self, operand):
+        gate = _load_gate_module()
+        real_lstat = os.lstat
+        calls = []
+
+        def racing_lstat(path, *args, **kwargs):
+            if str(path) == operand:
+                calls.append(str(path))
+                if len(calls) > 1:
+                    raise FileNotFoundError(2, "No such file or directory", str(path))
+            return real_lstat(path, *args, **kwargs)
+
+        out, err = io.StringIO(), io.StringIO()
+        gate.os.lstat = racing_lstat
+        try:
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                try:
+                    gate.main(["check-orchestration-registry.py", operand])
+                    code = 0
+                except SystemExit as exc:
+                    code = exc.code if exc.code is not None else 0
+        finally:
+            gate.os.lstat = real_lstat
+        self.assertEqual(len(calls), 1,
+                         "the operand must be lstat'ed exactly once, or the rules race validate()")
+        self.assertNotIn("nothing to validate", out.getvalue(),
+                         "operand vanishing between checks read as an absent optional registry")
+        return code, out.getvalue(), err.getvalue()
+
+    def test_dotdot_operand_vanishing_after_presence_check_still_validated(self):
+        # A valid registry named through an EXISTING ".." hop: with one lstat there is no second
+        # look to race, so the still-present registry is read and validated, never reported absent.
+        with tempfile.TemporaryDirectory() as d:
+            present = _write(d, {"version": 1})
+            (Path(d) / "sub").mkdir()
+            operand = str(Path(d) / "sub" / ".." / present.name)
+            code, out, err = self._run_racing(operand)
+            self.assertEqual(code, 0, out + err)
+            self.assertIn("OK", out)
+
+    def test_trailing_slash_operand_vanishing_after_presence_check_not_read_as_absent(self):
+        # The older trailing rule shares the pattern: an existing directory operand spelled with a
+        # trailing slash that vanishes after the presence check must end in a refusal (here the
+        # regular-file check), never in "nothing to validate" with exit 0.
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "sub").mkdir()
+            operand = str(Path(d) / "sub") + "/"
+            code, out, err = self._run_racing(operand)
+            self.assertEqual(code, 1, out + err)
+            self.assertIn("FAIL", err)
 
 
 class HookStateFileScan(unittest.TestCase):
