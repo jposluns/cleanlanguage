@@ -482,6 +482,14 @@ COMMAND_CASES = [
     (369, "cat /opt/cleanlanguage/tmp/dispatch-w7.out; cd /opt/cleanlanguage && orch-verify dispatch --run w8 > /opt/cleanlanguage/tmp/dispatch-w8.out 2> /opt/cleanlanguage/tmp/w8.log", V1),
     (370, "cat /proc/loadavg; cd /opt/cleanlanguage && orch-verify dispatch --replay < /opt/cleanlanguage/tmp/dispatch-w7.out 2> /opt/cleanlanguage/tmp/w7.log", V1),
     (371, "cd /opt/cleanlanguage && orch-verify dispatch --run w7 > /opt/cleanlanguage/tmp/dispatch-w7.out; cat /opt/cleanlanguage/tmp/dispatch-w7.out", V1),
+    (372, "grep \\> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (373, "cat \\> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (374, "grep \\> '/opt/cleanlanguage/tmp/dispatch-x.out'", V1),
+    (375, "wc \\> --files0-from=/opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (376, "head -n 5 \\> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (377, "grep \\\\\\> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (378, "grep \\>\\> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (379, "grep x\\> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
 ]
 
 # (number, Bash command text, expected stdout) of the timed cases.
@@ -965,6 +973,14 @@ LABELS = {
     369: (DENIED, "1", False, "a cat that names a capture, then a dispatch write into a second capture"),
     370: (DENIED, "1", False, "a reader of an unrelated file, then a dispatch with an input redirect from a capture"),
     371: (DENIED, "1", False, "a dispatch write into a capture, then a cat of the same capture in a later segment"),
+    372: (DENIED, "1", False, "a grep of a capture file after an escaped redirect sign"),
+    373: (DENIED, "1", False, "a cat of a capture file after an escaped redirect sign"),
+    374: (DENIED, "1", False, "a grep of a quoted capture file after an escaped redirect sign"),
+    375: (DENIED, "1", False, "a wc list read with an escaped redirect sign before its option and a capture path"),
+    376: (DENIED, "1", False, "a head with a line count of a capture file after an escaped redirect sign"),
+    377: (DENIED, "1", False, "a grep of a capture file after an odd run of backslashes and a redirect sign"),
+    378: (DENIED, "1", False, "a grep of a capture file after an escaped double redirect"),
+    379: (DENIED, "1", False, "a grep of a capture file with an escaped redirect sign joined to its pattern"),
 }
 # The form titles of the generated section, in its order.
 FORMS = [("1", "Form 1, dispatch capture read"), ("2", "Form 2, pristine execution"),
@@ -1073,7 +1089,8 @@ PINNED_PATTERNS = {
     "CAP": "dispatch-[^" + _SPACES + _QUOTES + "/;|&<>()]*(?:\\.out\\b|\\*)",
     "CAPRUN": "[^" + _SPACES + _QUOTES + "/;|&<>()]+",
     "CAPTAIL": "\\.out\\b|\\*",
-    "CAPWRITE": "(?<!<)>{1,2}\\|?" + SPACE + "*" + QUOTE + "?(" + _FEEDCHAR + "+)",
+    "CAPWRITE": ("(?<![^" + _SPACES + "0-9;&|()])>{1,2}\\|?" + SPACE + "*" + QUOTE
+                 + "?(" + _FEEDCHAR + "+)"),
     "READER": _named("grep|cat|head|sed|awk|less"),
     "WCWORD": _named("wc"),
     "WCLIST": ("(?:^|" + SPACE + ")" + QUOTE

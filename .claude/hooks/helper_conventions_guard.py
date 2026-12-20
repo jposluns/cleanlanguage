@@ -125,6 +125,14 @@ Form 1, dispatch capture read:
 - 369: a cat that names a capture, then a dispatch write into a second capture
 - 370: a reader of an unrelated file, then a dispatch with an input redirect from a capture
 - 371: a dispatch write into a capture, then a cat of the same capture in a later segment
+- 372: a grep of a capture file after an escaped redirect sign
+- 373: a cat of a capture file after an escaped redirect sign
+- 374: a grep of a quoted capture file after an escaped redirect sign
+- 375: a wc list read with an escaped redirect sign before its option and a capture path
+- 376: a head with a line count of a capture file after an escaped redirect sign
+- 377: a grep of a capture file after an odd run of backslashes and a redirect sign
+- 378: a grep of a capture file after an escaped double redirect
+- 379: a grep of a capture file with an escaped redirect sign joined to its pattern
 
 Form 2, pristine execution:
 
@@ -365,7 +373,7 @@ DIFFOPT = re.compile(
 BUNREDIR = r">{1,2}\|?[ \t\n]*['\"]?[^ \t\n'\"]*" + BUN
 CAPRUN = re.compile(r"[^ \t\n'\"/;|&<>()]+")
 CAPTAIL = re.compile(r"\.out\b|\*")
-CAPWRITE = re.compile(r"(?<!<)>{1,2}\|?[ \t\n]*['\"]?(" + FEEDWORD + r")")
+CAPWRITE = re.compile(r"(?<![^ \t\n0-9;&|()])>{1,2}\|?[ \t\n]*['\"]?(" + FEEDWORD + r")")
 WORD = re.compile(r"[^ \t\n]+")
 BUNRUN = re.compile(r"[^ \t\n'\"]+")
 RUN = re.compile(r"[ \t\n'\"|>]+")
