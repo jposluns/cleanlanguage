@@ -307,7 +307,7 @@ def _has_display_unsafe_char(text):
     # class as Zs: none is a UAX #14 class BK mandatory break, so none can forge a log
     # line boundary, none can put a raw terminal control byte on the wire for a reader
     # that decodes the gate's UTF-8 output as UTF-8 (the UTF-8 form of many of these
-    # characters holds bytes in the C1 range 0x80 to 0x9F, U+115F encodes as e1 85 9f,
+    # characters holds bytes in the C1 range 0x80 to 0x9F; U+115F encodes as e1 85 9f,
     # so a reader that mis-decodes the stream as a single-byte set such as Latin-1
     # reads those bytes as C1 controls; that mis-decoding reader is outside this
     # claim), and none crashes print. They can only make two distinct paths render
