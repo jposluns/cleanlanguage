@@ -305,8 +305,13 @@ def _has_display_unsafe_char(text):
     # characters (U+2800 BRAILLE PATTERN BLANK, So) and cross-script homoglyph letters
     # render deceptively too. All of these are the display-spoofing class only, the same
     # class as Zs: none is a UAX #14 class BK mandatory break, so none can forge a log
-    # line boundary, none can put a raw terminal control byte on the wire, and none
-    # crashes print. They can only make two distinct paths render alike, and no escape
+    # line boundary, none can put a raw terminal control byte on the wire for a reader
+    # that decodes the gate's UTF-8 output as UTF-8 (the UTF-8 form of many of these
+    # characters holds bytes in the C1 range 0x80 to 0x9F, U+115F encodes as e1 85 9f,
+    # so a reader that mis-decodes the stream as a single-byte set such as Latin-1
+    # reads those bytes as C1 controls; that mis-decoding reader is outside this
+    # claim), and none crashes print. They can only make two distinct paths render
+    # alike, and no escape
     # predicate closes that class (a homoglyph is a fully visible letter). Widening to the
     # default-ignorable set would quote legitimately named paths, because U+FE0F is the
     # emoji presentation selector that ordinary emoji file names carry, and would pin a
