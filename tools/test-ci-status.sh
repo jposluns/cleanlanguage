@@ -1889,6 +1889,84 @@ for app_id in '"85455"' true false 85455.0 85455e0 '[]' '{}' '[85455]'; do
     "$(runs "$REQ_GA" "{\"status\":\"completed\",\"conclusion\":\"success\",\"name\":\"Cloudflare Pages\",\"app\":{\"slug\":\"cloudflare-workers-and-pages\",\"id\":${app_id}}}")" 3 \
     "check read failed for 0000000000000000000000000000000000000000: check run app.id is not an integer"
 done
+# The app part of a required run, crossed as a matrix rather than case by case:
+# container class (absent, null, non-object, object), slug class (absent, null,
+# the exact github-actions slug, near forms with a case or whitespace change),
+# id class (absent, null, the github-actions app id 15368, another integer,
+# zero, a numeric string, either boolean, a float), and the position of the run
+# in the reading (first, middle, last). Earlier fixtures built the app part as
+# one fixed piece, so id classes never combined with absent, null or near slug
+# values and such gaps were found one at a time. The expected verdicts come
+# from the documented contract in the ci-status.py header, not from the tool's
+# own output: each Actions job is matched by its exact display name together
+# with the github-actions app slug, compared as whole strings; the app id is
+# not compared; an app id that is neither an integer nor null makes the whole
+# reading unreadable, and the fail-closed reading rejects an app that is
+# neither an object nor null (it must not coerce to a null slug). So, at every
+# position: a Plugin manifests run whose app is a non-object, or whose app
+# carries an id that is neither an integer nor null, under any slug class,
+# makes the reading unreadable (exit 3); one whose app is a well-formed object
+# with the exact slug counts under every accepted id class, and the reading is
+# green (exit 0); and one whose app is absent, null, or a well-formed object
+# with an absent, null or near slug does not count, so the reading is pending
+# (exit 2) and names Plugin manifests as not registered, never green.
+# app_matrix_runs APP POS: the 5 required checks and CF, green, with the Plugin
+# manifests run carrying the raw JSON app part APP ("-" for no app member) at
+# position POS (first, mid or last) in the reading.
+app_matrix_runs() {
+  local pm
+  if [ "$1" = "-" ]; then
+    pm='{"status":"completed","conclusion":"success","name":"Plugin manifests"}'
+  else
+    pm="{\"status\":\"completed\",\"conclusion\":\"success\",\"name\":\"Plugin manifests\",\"app\":$1}"
+  fi
+  case "$2" in
+    first) runs "$pm" "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF" ;;
+    mid) runs "$SD_OK" "$APM_OK" "$pm" "$CST_OK" "$DG_OK" "$CF" ;;
+    last) runs "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF" "$pm" ;;
+  esac
+}
+# app_part SLUG ID: the raw JSON app object whose slug member is the raw JSON
+# SLUG and whose id member is the raw JSON ID, "-" meaning no such member, so
+# "-" "-" gives the empty object.
+app_part() {
+  local members=()
+  if [ "$1" != "-" ]; then members+=("\"slug\":$1"); fi
+  if [ "$2" != "-" ]; then members+=("\"id\":$2"); fi
+  local IFS=,
+  printf '{%s}' "${members[*]-}"
+}
+for pos in first mid last; do
+  CASE_NEEDLE="required check(s) Plugin manifests not registered" \
+    run_case "app matrix: no app on the $pos required run -> not green" \
+    "$(app_matrix_runs - "$pos")" "" "" 2
+  CASE_NEEDLE="required check(s) Plugin manifests not registered" \
+    run_case "app matrix: null app on the $pos required run -> not green" \
+    "$(app_matrix_runs null "$pos")" "" "" 2
+  for app in '[]' '"github-actions"' 7 true; do
+    run_err_case "app matrix: non-object app [$app] on the $pos required run -> unreadable" \
+      "$(app_matrix_runs "$app" "$pos")" 3 "$read_failed: check run app is not an object"
+  done
+  for slug in - null '"github-actions"' '"GitHub-Actions"' '"GITHUB-ACTIONS"' \
+    '" github-actions"' '"github-actions "'; do
+    for id in - null 15368 85455 0; do
+      if [ "$slug" = '"github-actions"' ]; then
+        CASE_ABSENT="not registered" \
+          run_case "app matrix: exact slug with the id [$id] on the $pos required run -> green" \
+          "$(app_matrix_runs "$(app_part "$slug" "$id")" "$pos")" "" "" 0
+      else
+        CASE_NEEDLE="required check(s) Plugin manifests not registered" \
+          run_case "app matrix: slug [$slug] with the id [$id] on the $pos required run -> not green" \
+          "$(app_matrix_runs "$(app_part "$slug" "$id")" "$pos")" "" "" 2
+      fi
+    done
+    for id in '"15368"' true false 15368.0; do
+      run_err_case "app matrix: slug [$slug] with the non-integer id [$id] on the $pos required run -> unreadable" \
+        "$(app_matrix_runs "$(app_part "$slug" "$id")" "$pos")" 3 \
+        "$read_failed: check run app.id is not an integer"
+    done
+  done
+done
 # Every required check missing: the message names all 5, in their declared order,
 # then the commit read, and nothing else, so a sixth required name (such as
 # Cloudflare Pages) after Draft guard fails the case.
