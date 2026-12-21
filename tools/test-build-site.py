@@ -1165,6 +1165,11 @@ SOURCE_REFUSALS = [
     ("a percent-encoded userinfo address in a page source",
         inject('<p><a href="https://cleanlanguage.ai%2f@evil.example/skill">mirror</a></p>'),
         "percent-encoding"),
+    # An own-origin address is left to the link resolution, but its path
+    # stays in the scanned text, so a release literal inside it is refused.
+    ("a release literal inside an own-origin address in a page source",
+        inject('<p>See https://cleanlanguage.ai/' + "deadbeef" * 8 + "/cleanlanguage-9.9.9.zip for details.</p>"),
+        "a checksum is written only through a generator token, never as a source literal"),
     ("a four-part version-shaped string in a page source", inject("<p>Version 1.0.19.2 is out.</p>"),
         "a version is written only through a generator token"),
     ("a punctuation-bounded zip name in a page source", inject("<p>cleanlanguage(1).zip</p>"),

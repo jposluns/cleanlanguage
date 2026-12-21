@@ -1641,7 +1641,10 @@ def source_allow_problem(fragment: str, where: str, allowed_urls: frozenset[str]
     only exactly, never percent-decoded and never by a prefix; an address whose
     parsed authority (urllib.parse.urlsplit, so userinfo and port tricks cannot
     pass as the host) is exactly the site's own host over https is left to the
-    link resolution and the site gate. The URL rule also runs on a second
+    link resolution and the site gate, but its path, query and fragment stay in
+    the scanned text, so a release literal inside an own-origin address (a hex
+    run, a zip name, a version) is refused like any other source literal. The
+    URL rule also runs on a second
     rendering with every {{token}} read as "/" (the value the structural
     {{base}} token can take), so an address assembled across tokens, such as
     https:{{base}}{{base}}host, is read whole and refused."""
@@ -1659,7 +1662,11 @@ def source_allow_problem(fragment: str, where: str, allowed_urls: frozenset[str]
         except ValueError:
             parts = None
         if parts is not None and parts.scheme == "https" and parts.netloc == SITE_HOST:
-            return " "
+            # Only the scheme and authority leave the scanned text: the
+            # path, query and fragment stay, so the literal scans below
+            # refuse a release-sensitive value inside an own-origin address.
+            kept = " ".join(part for part in (parts.path, parts.query, parts.fragment) if part)
+            return f" {kept} "
         raise BuildError(f"{where}: the source links the external address {url}, "
                          "which site-src/external-urls.txt does not list; every outbound address is enumerated "
                          "there, so adding one is a reviewed edit of that file")

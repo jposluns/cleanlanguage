@@ -247,7 +247,8 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # The files scanned with every pattern, repository-relative: the files the orchestration work owns,
 # every workflow, the 2 launch scans, and tools/check-release-checksum-live.py,
-# tools/test-release-checksum-live.py and tools/test-skill-release-date.py, and the public
+# tools/test-release-checksum-live.py and tools/test-skill-release-date.py, the site surfaces gate
+# tools/check-site-surfaces.py with its suite tools/test-site-surfaces.py, and the public
 # summary CHANGELOG.md with tools/build-changelog.py and its test, and
 # tools/test-no-private-references.py. CHANGELOG.md holds every bullet line of release-notes/, so the
 # scan reads the release notes through it.
@@ -283,6 +284,7 @@ SCANNED = (
     "tools/check-flow-mode.py",
     "tools/check-orchestration-registry.py",
     "tools/check-release-checksum-live.py",
+    "tools/check-site-surfaces.py",
     "tools/migrate-todo-aei.py",
     "tools/orch-enumerate-backlog.py",
     "tools/orch_doctor.py",
@@ -298,6 +300,7 @@ SCANNED = (
     "tools/test-orchestration-registry.py",
     "tools/test-release-checksum-live.py",
     "tools/test-shell-launch-isolation.py",
+    "tools/test-site-surfaces.py",
     "tools/test-skill-release-date.py",
     "tools/test-workflow-launch-isolation.py",
 )

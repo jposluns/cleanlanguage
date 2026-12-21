@@ -76,6 +76,31 @@ the slash on a non-void element; the first of a repeated attribute wins, as
 browsers keep the first; and an empty attribute value is kept, never dropped.
 So neither the self-closing spelling, a duplicate attribute, nor an empty
 value can desynchronize these readings from what a browser shows or follows.
+Where this tokenizer and a browser would read a page differently, the
+construct is refused outright instead of modelled, because no deployed page
+writes it:
+  * an end tag whose matching open element lies beyond an HTML5 scope
+    boundary (an open table, td, th, caption or template element), which a
+    browser ignores while a plain pop would honour it;
+  * a self-closing spelling of a raw-text or RCDATA element (title,
+    textarea, script, style, xmp, iframe, noembed, noframes, noscript,
+    plaintext), which HTML5 reads as an open element whose content is text
+    until its end tag while this tokenizer would parse that content as
+    markup;
+  * inside a noscript element, any tag attribute, any raw-text or nested
+    noscript element, and any comment, declaration, processing instruction
+    or marked section: a JavaScript-enabled browser reads noscript content
+    as raw text up to the first </noscript spelling, so any channel that
+    could carry that spelling early would desynchronize this reading from
+    the live tree (the deployed pages write only plain tags and text
+    there);
+  * an a element nested inside an open a element, which HTML5 closes at
+    the nested start tag while this reading keeps it open, moving the
+    shown label between links;
+  * a meta charset declaring anything but UTF-8, and a meta http-equiv
+    content-type: every deployed page is UTF-8 and is read here as UTF-8,
+    so a page a browser would decode under another charset is refused
+    before any comparison can diverge.
 
 Channels no reading here can model are refused outright, because the
 committed pages never use them, so refusing the channel closes it without
@@ -86,9 +111,14 @@ value split by tags there would render joined while reading split), and any
 non-whitespace text inside an svg or math element (foreign content whose
 rendering rules differ from HTML's; the pages' own svg icons hold only
 elements and whitespace, so this refusal never fires on the committed
-site). The whole foreign fragment is held by 2 independent layers,
-either of which alone refuses a foreign-content payload the other was
-weakened against:
+site). The whole foreign fragment is held by 2 layers that cross-bind
+the payload classes both can read (foreign text, a mismatched foreign
+end tag, a disallowed element standing in the browser tree): for those,
+either layer alone still refuses the payload when the other is weakened,
+and tools/test-site-surfaces.py binds that both ways. The spellings only
+the token stream shows (a self-closing foreign start tag, and a breakout
+start tag HTML5 pops out of the tree before it can stand in it) are
+layer 1's own refusals, bound by their behavioural cases alone:
   * Layer 1 reads the token stream as a strict grammar over a stack of
     the open foreign element names (the svg or math container and the
     allowlisted children), compared case-insensitively (the tokenizer
@@ -96,7 +126,7 @@ weakened against:
     FOREIGN_ALLOWED_ELEMENTS (path and circle, the names a scan of
     every built page under site/ finds inside the pages' svg icons; no
     page carries a math element) may start while the stack is raised,
-    and any other start tag is refused outright, naming the tag —
+    and any other start tag is refused outright, naming the tag:
     every HTML5 breakout tag (img, p, div and the rest of the spec's
     list) and foreignObject included. An end tag met while the stack
     is raised must name the element on top of the stack, or it is
@@ -145,8 +175,9 @@ Allow rules (everything else of these shapes is refused):
      attributes of FOREIGN_READABLE_ATTRS (aria-label and title, which
      assistive technology speaks), the hex runs whose gaps hold only the
      shown separator characters of GROUP_SEPARATORS (space, tab, hyphen,
-     colon, and line breaks, since a value grouped across source lines
-     still renders on one line) are read as one chain, and the runs of a
+     colon, line breaks, and the other whitespace a browser renders like a
+     space: form feed, vertical tab, and the line and paragraph
+     separators U+2028 and U+2029) are read as one chain, and the runs of a
      chain that are not themselves contiguous runs of 64 or more must
      assemble to fewer than 64 hex digits, whatever their value; in a
      chain that holds a contiguous run of 64 or more they must assemble
@@ -241,7 +272,10 @@ Allow rules (everything else of these shapes is refused):
      multi-address list that no deployed page carries, so no list-splitting
      semantics need modelling here.
      The rule runs over the link attributes (href, src, action, formaction,
-     poster, cite, data, ping), each srcset candidate, and every URL-shaped
+     poster, cite, data, ping), each srcset candidate (split from its
+     descriptors on the ASCII whitespace HTML5 splits srcset on, never on
+     any other character, so a candidate holding a no-break space or a
+     control character keeps it and is refused), and every URL-shaped
      token in any reading of any scanned file, the reader_text readings
      included, so an uppercase, fullwidth, invisible-split or tag-split
      spelling is read in normalized form (and compared case-folded there;
@@ -263,8 +297,11 @@ Allow rules (everything else of these shapes is refused):
      an edge serves, and no committed link writes one.
      A link whose shown label names a recorded artefact (a committed
      download name, a recorded zip name or a stable alias) must target that
-     artefact: the last path segment of its href must be that name or its
-     paired alias, so an artefact-named lure cannot point elsewhere.
+     artefact: its href must be a generated release-artefact address whose
+     last path segment is that name, or must resolve under the committed
+     site to exactly /downloads/ followed by that name, so an
+     artefact-named lure cannot point elsewhere, not even at a same-named
+     file in another folder.
   6. The committed artefacts cross-check. Every entry under site/downloads/
      must be an enumerated artefact: a name the static_files list of
      site-src/site.json records there, or SHA256SUMS; any other entry is a
@@ -375,8 +412,13 @@ Residuals, stated plainly (this list is a floor, not a completeness claim):
     CDATA section is refused anywhere on a page. Layer 2 reads the
     browser tree the vendored HTML5 parser builds, in which every svg
     and math element may hold only FOREIGN_ALLOWED_ELEMENTS descendants
-    and no non-whitespace text. Either layer alone refuses the foreign
-    payloads the other was weakened against, and the committed pages'
+    and no non-whitespace text. For the payload classes both layers can
+    read (foreign text, a mismatched end tag, a disallowed element
+    standing in the tree), either layer alone refuses the payload when
+    the other is weakened; the spellings only the token stream shows (a
+    self-closing foreign start tag, a breakout start tag the browser
+    tree never holds inside the foreign element) are layer 1's own
+    refusals. The committed pages'
     icons write only the allowlisted names. A foreign element's
     human-readable aria-label and title attributes are inside the
     grouped-run reading (FOREIGN_READABLE_ATTRS); its other attribute
@@ -403,6 +445,13 @@ Residuals, stated plainly (this list is a floor, not a completeness claim):
 
 Usage: python3 -I tools/check-site-surfaces.py [--root PATH]
 
+The readings rest on how html.parser tokenizes markup on Python 3.14 (the
+loaded tools/check-install-page.py states the same bound), so main() refuses
+every other (major, minor) version with exit 3 before it reads a file
+(SUPPORTED_PYTHONS), and every workflow that runs this gate or its suite
+runs python3 -I tools/check-python-version.py first, which
+tools/test-pages-build.py holds (GATE_RUNNERS).
+
 Exit codes:
   0  every deployed text surface holds only recorded values
   1  a surface holds a run, sentence copy, name, version or address outside
@@ -410,7 +459,7 @@ Exit codes:
   3  an input cannot be read (a missing or malformed record, allow file, pin
      or page, a file that is not UTF-8, a tool this gate loads, or the
      vendored HTML5 parser, whose pin or parser child failing closes the
-     gate)
+     gate), or the running Python is outside SUPPORTED_PYTHONS
 """
 
 from __future__ import annotations
@@ -450,8 +499,13 @@ def load_tool(name: str):
     return module
 
 
-INSTALL_GATE = load_tool("check-install-page.py")
-GENERATOR = load_tool("build-site.py")
+try:
+    INSTALL_GATE = load_tool("check-install-page.py")
+    GENERATOR = load_tool("build-site.py")
+except Unreadable as error:
+    # The loads run before main(), so the documented exit 3 is made here.
+    print(f"could not read an input: {error}", file=sys.stderr)
+    sys.exit(3)
 
 reader_text = INSTALL_GATE.reader_text
 FLOW_BREAKS = INSTALL_GATE.FLOW_BREAKS
@@ -490,6 +544,25 @@ LINK_ATTRS = frozenset({"href", "src", "action", "formaction", "poster", "cite",
 # The table-part tags whose sighted flow break exists only inside an open
 # table; outside one the HTML parser drops the tag and the text joins.
 TABLE_PARTS = frozenset({"caption", "td", "th", "tr", "tbody", "thead", "tfoot"})
+# The (major, minor) Python versions the gate's readings are tested on;
+# main() refuses every other version with exit 3 before it reads a file,
+# because html.parser's raw-text and comment tokenization changes between
+# versions (tools/check-install-page.py states the same bound).
+SUPPORTED_PYTHONS = ((3, 14),)
+# The elements that bound an HTML5 scope. A browser ignores an end tag whose
+# matching open element lies beyond one of these (a </div> inside an open td
+# closes nothing there), while a plain pop would honour it and desynchronize
+# every reading from the live tree, so such an end tag is refused outright.
+SCOPE_BOUNDARIES = frozenset({"applet", "caption", "marquee", "object", "table", "td", "template", "th"})
+# The elements whose content HTML5 reads as raw text or RCDATA. A
+# self-closing spelling of one (<title/>) is a plain start tag to HTML5,
+# which then reads text where this tokenizer would read markup, so it is
+# refused outright; and inside a noscript element these elements, any tag
+# attribute and any non-tag markup are refused outright, because a
+# JavaScript-enabled browser reads noscript content as raw text up to the
+# first </noscript spelling, which any of those channels could carry early.
+RAWTEXT_ELEMENTS = frozenset({"iframe", "noembed", "noframes", "noscript", "plaintext",
+                              "script", "style", "textarea", "title", "xmp"})
 # Suffixes of the deployed binary artefacts, which no text reading can scan.
 BINARY_SUFFIXES = frozenset({".zip", ".png", ".ico"})
 # The deployed files the hosted-pair layout legitimately names artefacts in
@@ -519,15 +592,18 @@ SENTENCE_EMITTING_PAGES = HEX_EMITTING_PAGES | frozenset({"disclosure/index.html
 # Allow rule 1's grouped-run reading: hex runs whose gaps hold only these
 # shown separator characters chain into one value a reader reads whole, so a
 # value grouped as 'deadbeef deadbeef ...' is read as its chain's assembly.
-GROUP_SEPARATORS = " \t\n\r-:"
+# Every whitespace a browser renders like a space is here: the HTML ASCII
+# whitespace (space, tab, line feed, form feed, carriage return), the
+# vertical tab, and the Unicode line and paragraph separators.
+GROUP_SEPARATORS = " \t\n\r\f\x0b-:\u2028\u2029"
 # A hex run of any length, for the chain reading (NORM_HEX reads only runs
 # of checksum length).
 NORM_HEX_RUN = re.compile(r"[0-9a-f]+")
 # Allow rule 1's exact tolerance beside a digest: in a chain holding a
 # contiguous run of 64 or more, the shorter runs may assemble to at most
-# this many hex digits — the incidental characters neighbouring words and
+# this many hex digits, the incidental characters neighbouring words and
 # labels contribute (the a and 256 of a SHA-256 label), below even one
-# 8-digit group — so no forged group can be glued through separators onto a
+# 8-digit group, so no forged group can be glued through separators onto a
 # recorded digest.
 DIGEST_CHAIN_GLUE_LIMIT = 7
 # The foreign-content containers whose rendering rules differ from HTML's;
@@ -848,8 +924,28 @@ class SurfaceParser(HTMLParser):
         # Each closed link's (href, shown label text).
         self.anchors: list[tuple[str, str]] = []
         self.open_anchors: list[dict] = []
+        # Each a start tag met while an a element is open, refused outright:
+        # HTML5 closes the open link at the nested start tag while this
+        # reading keeps it open, which would move the shown label between
+        # links; no deployed page nests links.
+        self.nested_anchors: list[str] = []
         self.base_tags = 0
         self.raw_element: str | None = None
+        # The end tags whose matching open element lies beyond an HTML5
+        # scope boundary, each (end tag, boundary), refused outright: a
+        # browser ignores such an end tag while a plain pop would honour
+        # it (SCOPE_BOUNDARIES).
+        self.scope_crossed_end_tags: list[tuple[str, str]] = []
+        # The self-closing spellings of raw-text and RCDATA elements
+        # (RAWTEXT_ELEMENTS), each refused outright: HTML5 ignores the
+        # slash and reads the content as text until the end tag, while
+        # this tokenizer would parse it as markup.
+        self.selfclosing_rawtext: list[str] = []
+        # The channels met inside an open noscript element that could
+        # carry an early </noscript spelling, each (what, detail),
+        # refused outright (RAWTEXT_ELEMENTS comment).
+        self.noscript_depth = 0
+        self.noscript_channels: list[tuple[str, str]] = []
         # The open elements: (tag, hiding, sighted-hiding, inside-doc).
         self.stack: list[tuple[str, bool, bool, bool]] = []
         # Layer 1's foreign element stack: the open foreign element names
@@ -927,7 +1023,16 @@ class SurfaceParser(HTMLParser):
         if tag == "base":
             self.base_tags += 1
         if tag == "a":
+            if self.open_anchors:
+                self.nested_anchors.append(tag)
             self.open_anchors.append({"href": values.get("href", ""), "text": []})
+        if self.noscript_depth:
+            if attrs:
+                self.noscript_channels.append(("a start tag with an attribute", tag))
+            if tag in RAWTEXT_ELEMENTS:
+                self.noscript_channels.append(("a raw-text or nested noscript element", tag))
+        if tag == "noscript":
+            self.noscript_depth += 1
         if tag not in INSTALL_GATE.VOID:
             self.stack.append((tag, hiding, sighted, doc))
         if tag in ("script", "style"):
@@ -962,9 +1067,15 @@ class SurfaceParser(HTMLParser):
         writes one), while a self-closing allowlisted child inside
         foreign content (<path/>, <circle/>, the exact forms the built
         pages' icons use) closes at once, popping the name this spelling
-        of handle_starttag pushed."""
+        of handle_starttag pushed. A raw-text or RCDATA element is the
+        other exception: HTML5 ignores the slash on <title/> too, but
+        then reads text until the end tag where this tokenizer would
+        read markup, so that spelling is recorded and refused outright
+        (RAWTEXT_ELEMENTS); no deployed page writes one."""
         if tag in FOREIGN_ELEMENTS:
             self.selfclosing_foreign.append(tag)
+        if tag in RAWTEXT_ELEMENTS:
+            self.selfclosing_rawtext.append(tag)
         in_foreign = bool(self.foreign_stack)
         self.handle_starttag(tag, attrs)
         if (in_foreign and tag in FOREIGN_ALLOWED_ELEMENTS
@@ -979,9 +1090,20 @@ class SurfaceParser(HTMLParser):
         if tag == "a" and self.open_anchors:
             anchor = self.open_anchors.pop()
             self.anchors.append((anchor["href"], "".join(anchor["text"])))
+        if tag == "noscript" and self.noscript_depth:
+            self.noscript_depth -= 1
         if any(open_tag == tag for open_tag, _, _, _ in self.stack):
-            while self.stack and self.stack.pop()[0] != tag:
-                pass
+            # The pop honours the end tag only inside its HTML5 scope: a
+            # browser ignores an end tag whose matching element lies beyond
+            # an open scope boundary (SCOPE_BOUNDARIES), so popping across
+            # one would desynchronize every reading; such an end tag is
+            # recorded and refused outright, and pops nothing.
+            index = max(number for number, entry in enumerate(self.stack) if entry[0] == tag)
+            crossed = [entry[0] for entry in self.stack[index + 1:] if entry[0] in SCOPE_BOUNDARIES]
+            if crossed:
+                self.scope_crossed_end_tags.append((tag, crossed[-1]))
+            else:
+                del self.stack[index:]
         # Layer 1's end tag rule: while the foreign element stack is raised,
         # an end tag must name the element on top of it (the tokenizer
         # lowers both sides, so the comparison is case-insensitive); any
@@ -1020,11 +1142,15 @@ class SurfaceParser(HTMLParser):
         self.surfaces.append(("comment", "a comment", data))
         if self.foreign_stack:
             self.foreign_markup.append(("a comment", data))
+        if self.noscript_depth:
+            self.noscript_channels.append(("a comment", data.strip()[:40]))
 
     def handle_decl(self, decl: str) -> None:
         self.surfaces.append(("declaration", "a declaration", decl))
         if self.foreign_stack:
             self.foreign_markup.append(("a declaration", decl))
+        if self.noscript_depth:
+            self.noscript_channels.append(("a declaration", decl.strip()[:40]))
 
     def unknown_decl(self, data: str) -> None:
         self.surfaces.append(("declaration", "a declaration", data))
@@ -1032,11 +1158,15 @@ class SurfaceParser(HTMLParser):
             self.cdata_sections.append(data)
         elif self.foreign_stack:
             self.foreign_markup.append(("a marked section", data))
+        if self.noscript_depth:
+            self.noscript_channels.append(("a marked section", data.strip()[:40]))
 
     def handle_pi(self, data: str) -> None:
         self.surfaces.append(("declaration", "a processing instruction", data))
         if self.foreign_stack:
             self.foreign_markup.append(("a processing instruction", data))
+        if self.noscript_depth:
+            self.noscript_channels.append(("a processing instruction", data.strip()[:40]))
 
 
 def decoded_surface(kind: str, text: str) -> str:
@@ -1074,7 +1204,10 @@ class FileFacts:
         # already folded; a folded hit marks the exact entry as used.
         self.static_urls_folded = {entry.casefold(): entry for entry in sorted(self.static_urls)}
         self.release_urls_folded = frozenset(entry.casefold() for entry in self.release_urls)
-        baseline_version, _ = GENERATOR.load_pin(root)
+        try:
+            baseline_version, _ = GENERATOR.load_pin(root)
+        except GENERATOR.Unreadable as error:
+            raise Unreadable(str(error)) from None
         self.baseline_version = baseline_version
         self.allowed_hex = frozenset(self.digests.values()) | (
             frozenset() if self.checksum == PLACEHOLDER_CHECKSUM else frozenset({self.checksum}))
@@ -1223,10 +1356,38 @@ def link_value_problems(facts: FileFacts, rel: str, where: str, value: str) -> l
     return problems
 
 
+def serves_artefact(facts: FileFacts, rel: str, href: str, folded: str) -> bool:
+    """Allow rule 5's tie target reading: the href serves the named artefact
+    only when it is a generated release-artefact address whose last path
+    segment is that name, or when it resolves under the committed site to
+    exactly /downloads/ followed by that name; a matching file name in any
+    other folder or on any other host is not that artefact."""
+    value = href.strip()
+    low = value.lower()
+    if low.startswith(("https://", "http://")):
+        candidate = normalized_url(value)
+        bare = candidate.partition("#")[0].partition("?")[0]
+        if candidate in facts.release_urls or bare in facts.release_urls:
+            return bare.rpartition("/")[2].casefold() == folded
+        try:
+            parts = urlsplit(candidate)
+        except ValueError:
+            return False
+        if parts.scheme != "https" or parts.netloc != SITE_HOST or "//" in parts.path:
+            return False
+        path = parts.path
+    elif low.startswith("//") or re.match(r"[a-zA-Z][a-zA-Z0-9+.\-]*:", value):
+        return False
+    else:
+        path = value
+    return resolve_site_path(rel, path).casefold() == "/downloads/" + folded
+
+
 def label_problems(facts: FileFacts, rel: str, anchors: list[tuple[str, str]]) -> list[str]:
     """Allow rule 5's label tie: a link whose shown label names a recorded
-    artefact must target that artefact (its name or its paired alias as the
-    href's last path segment)."""
+    artefact must target that artefact (a generated release-artefact address
+    ending in that name, or a link resolving to exactly /downloads/ followed
+    by that name under the committed site; serves_artefact)."""
     problems: list[str] = []
     # No paired skill-alias allowance here: an alias name in a page label
     # already trips the zip-name rule (the aliases are allowed only in
@@ -1239,16 +1400,17 @@ def label_problems(facts: FileFacts, rel: str, anchors: list[tuple[str, str]]) -
     ordered = sorted(names, key=len, reverse=True)
     for href, label in anchors:
         text = reader_text(label)
-        segment = href.partition("#")[0].partition("?")[0].rpartition("/")[2].casefold()
         for name in ordered:
             folded = name.casefold()
             if folded not in text:
                 continue
             text = text.replace(folded, " ")
-            if segment != folded:
-                problems.append(f"{rel}: a link labelled with the artefact name {name} targets {href!r}, "
-                                "which does not serve that artefact; a label that names a recorded "
-                                "artefact is the link's own target's name")
+            if serves_artefact(facts, rel, href, folded):
+                continue
+            problems.append(f"{rel}: a link labelled with the artefact name {name} targets {href!r}, "
+                            "which does not serve that artefact; a label that names a recorded "
+                            "artefact targets the generated release address or /downloads/ file "
+                            "of that exact name")
     return problems
 
 
@@ -1318,9 +1480,9 @@ def grouped_hex_problems(rel: str, text: str, where: str) -> list[str]:
     the count rules) must assemble to fewer than 64 hex digits, whatever
     their value; in a chain that holds such a contiguous run they must
     assemble to at most DIGEST_CHAIN_GLUE_LIMIT (7) hex digits. That is the
-    exact tolerance beside a recorded digest — the incidental hex characters
+    exact tolerance beside a recorded digest, the incidental hex characters
     neighbouring words and labels contribute (the a and 256 of a SHA-256
-    label), below even one 8-digit group — so neither a grouped checksum nor
+    label), below even one 8-digit group, so neither a grouped checksum nor
     any shorter forged group can be glued through separators onto a recorded
     emission."""
     problems: list[str] = []
@@ -1445,8 +1607,8 @@ def foreign_tree_problems(facts: FileFacts, texts: dict[str, str]) -> list[str]:
     the vendored HTML5 parser (FOREIGN_TREE_CHILD), in whose tree every svg
     and math element may hold only descendant elements named in
     FOREIGN_ALLOWED_ELEMENTS and no non-whitespace text; anything else is
-    refused, naming the page and the element. Raises Unreadable — the gate
-    fails closed and says so — when the vendored parser's pin does not hold
+    refused, naming the page and the element. Raises Unreadable (the gate
+    fails closed and says so) when the vendored parser's pin does not hold
     or the child cannot run or answers out of shape."""
     if not texts:
         return []
@@ -1515,6 +1677,47 @@ def page_problems(facts: FileFacts, rel: str, raw: str) -> list[str]:
     if parser.base_tags:
         problems.append(f"{rel}: the page carries a base element, which rebases every relative address on "
                         "the page; no deployed page carries one")
+
+    # An end tag a browser ignores because its element is outside the
+    # current HTML5 scope is refused outright rather than popped: honouring
+    # it would desynchronize every reading from the live tree (a </div>
+    # inside an open td leaves a browser's hidden div open while this
+    # reading would close it).
+    for tag, boundary in parser.scope_crossed_end_tags:
+        problems.append(f"{rel}: the end tag {tag} would close across an open {boundary} element; a browser "
+                        "ignores an end tag whose element lies outside the current HTML5 scope, so honouring "
+                        "it would desynchronize every reading from what a browser shows; no deployed page "
+                        "writes one, so it is refused outright")
+
+    # A self-closing spelling of a raw-text or RCDATA element is refused
+    # outright: HTML5 ignores the slash and reads the element's content as
+    # raw text or RCDATA until its end tag, while this tokenizer parses
+    # that content as markup, so every reading would diverge.
+    for tag in parser.selfclosing_rawtext:
+        problems.append(f"{rel}: the page writes a self-closing {tag} start tag; HTML5 ignores the slash and "
+                        "reads the element's content as raw text or RCDATA until its end tag, while this "
+                        "reading parses that content as markup; no deployed page writes one, so it is "
+                        "refused outright")
+
+    # A channel inside a noscript element that could carry an early
+    # </noscript spelling is refused outright: a JavaScript-enabled browser
+    # reads noscript content as raw text up to the first </noscript, so a
+    # value hidden in an attribute or comment there would close the element
+    # early in the live tree while this reading keeps it open.
+    for what, detail in parser.noscript_channels:
+        problems.append(f"{rel}: a noscript element holds {what} ({detail!r}); a JavaScript-enabled browser "
+                        "reads noscript content as raw text up to the first </noscript spelling, which such "
+                        "a channel could carry early; the deployed pages write only plain tags and text "
+                        "there, so it is refused outright")
+
+    # A nested link is refused outright: HTML5 closes the open a element at
+    # the nested start tag while this reading keeps it open, which would
+    # move the shown label between links and untie the label rule.
+    for tag in parser.nested_anchors:
+        problems.append(f"{rel}: the page nests an {tag} element inside an open a element; HTML5 closes the "
+                        "open link at the nested start tag while this reading keeps it open, so the shown "
+                        "label would attach to a different link in a browser; no deployed page nests links, "
+                        "so it is refused outright")
 
     # Foreign content (svg, math) renders by rules no reading here models, so
     # any non-whitespace text inside it is refused outright; the pages' own
@@ -1633,6 +1836,14 @@ def page_problems(facts: FileFacts, rel: str, raw: str) -> list[str]:
             if tag == "meta" and name == "http-equiv" and decoded.strip().casefold() == "refresh":
                 problems.append(f"{rel}: {where} declares a meta refresh, which redirects the reader; no "
                                 "deployed page carries one")
+            if tag == "meta" and name == "charset" and decoded.strip().casefold() != "utf-8":
+                problems.append(f"{rel}: {where} declares the charset {decoded.strip()!r}; every deployed "
+                                "page is UTF-8 and this gate reads it as UTF-8, so a page a browser would "
+                                "decode under another charset is refused outright")
+            if tag == "meta" and name == "http-equiv" and decoded.strip().casefold() == "content-type":
+                problems.append(f"{rel}: {where} declares a content-type meta, which can carry a charset "
+                                "other than the UTF-8 this gate reads; no deployed page carries one, so it "
+                                "is refused outright")
             if name == "ping":
                 problems.append(f"{rel}: {where} carries a ping attribute, a multi-address list that no "
                                 "deployed page uses; it is refused outright")
@@ -1661,7 +1872,13 @@ def page_problems(facts: FileFacts, rel: str, raw: str) -> list[str]:
                 problems += link_value_problems(facts, rel, where, decoded)
             elif name == "srcset":
                 for candidate in decoded.split(","):
-                    target = candidate.split()[0] if candidate.split() else ""
+                    # HTML5 splits a srcset URL from its descriptors on
+                    # ASCII whitespace alone, so only those characters are
+                    # trimmed or split here; any other character (a
+                    # no-break space, an information separator) stays in
+                    # the candidate, which the link rules then refuse.
+                    body = candidate.strip(" \t\n\f\r")
+                    target = re.split(r"[ \t\n\f\r]", body, maxsplit=1)[0]
                     if target:
                         problems += link_value_problems(facts, rel, where, target)
         norm = reader_text(decoded)
@@ -1909,6 +2126,11 @@ def deployed_text_files(root: Path) -> tuple[list[str], list[str]]:
 
 
 def main(argv: list[str]) -> int:
+    if sys.version_info[:2] not in SUPPORTED_PYTHONS:
+        supported = ", ".join(f"{major}.{minor}" for major, minor in SUPPORTED_PYTHONS)
+        print(f"check-site-surfaces: runs only on Python {supported}, the version its readings are "
+              f"tested on; this is Python {sys.version_info[0]}.{sys.version_info[1]}", file=sys.stderr)
+        return 3
     root = REPO_ROOT
     args = list(argv)
     if args and args[0] == "--root":

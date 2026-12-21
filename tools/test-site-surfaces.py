@@ -11,8 +11,8 @@ The suite holds the site-wide allow gate 3 ways:
    tools/check-install-page.py; tools/test-build-site.py and
    tools/test-gensrc-regenerate.py hold tools/build-site.py).
 
-2. The payload corpus: every executed payload from the discovery history of
-   the old deny scans and of this gate's own hardening history is a permanent
+2. The payload corpus: every payload that ever executed a bypass, of the old
+   deny scans or of a weaker reading of this gate, is a permanent
    refusal case. Each case copies a pristine
    fixture of the committed tree, injects the payload into a built page or a
    deployed file, runs the gate whole in a subprocess, and requires exit 1
@@ -25,10 +25,15 @@ The suite holds the site-wide allow gate 3 ways:
 
 3. The mutation matrix: for each named weakening of an allow rule, the suite
    writes a mutated copy of the gate beside copies of the tools it loads and
-   requires the weakening to flip a named behavioural case (a payload the
-   real gate refuses passes the mutated gate, the pristine fixture that
-   the real gate accepts fails it, or an unreadable input the real gate
-   exits 3 on passes it), so a named rule is not held only by the byte pin.
+   requires one of 4 directions. In 3 of them the weakening must flip a
+   named behavioural case: a payload the real gate refuses passes the
+   mutated gate (payload-passes), the pristine fixture that the real gate
+   accepts fails it (pristine-fails), or an unreadable input the real gate
+   exits 3 on passes it (unreadable-passes). The 4th direction, payload-held,
+   binds the gate's 2 foreign-content layers to each other: the weakened
+   gate must still refuse the named payload, and its report must hold the
+   surviving layer's own fragment, so exit 1 must not flip there. Either
+   way, a named rule is not held only by the byte pin.
    The matrix is an enumeration, not a completeness claim: a branch outside
    it is held only by the byte pin until a mutation is added here.
 
@@ -54,7 +59,7 @@ LOADED_TOOLS = ("check-install-page.py", "build-site.py")
 # The byte pin of the gate. A reviewer records the new digest here in the same
 # reviewed change as any change to tools/check-site-surfaces.py; until then,
 # every case below refuses to run.
-GATE_SHA256 = "e65930614ebc8407fb6e69ff2983f2deab86a926e9445e98658782d5a7456887"
+GATE_SHA256 = "cdb32532aab0e4f26f46aa051977bb2b7ef567e578c843ab5004b4b5e2a6b432"
 
 RECORDED_CHECKSUM = "5fd540f8033c867d2c602bd964acc3dd81178125b9004c119f15c03fbe70c5a8"
 FORGED_HEX = "deadbeef" * 8
@@ -260,8 +265,9 @@ for plain, lookalikes in sorted(SENTENCE_CONFUSABLES.items()):
 # an element with the doc class (where baseline.css gives section and article
 # display: contents).
 DOC_ANCHOR = "</div></div>\n</main>"
-# The hardening corpus: each executed bypass of the gate's first version is
-# a permanent refusal case, and the hosted-pair layout a permanent acceptance.
+# The hidden-decoy, address, zip, version and artefact-layout corpus: each
+# entry is an executed bypass kept as a permanent refusal case, and the
+# hosted-pair layout is a permanent acceptance.
 REFUSALS += [
     ("a hex run split by a hidden inline decoy",
      "site/use/index.html", "</main>",
@@ -395,8 +401,8 @@ REFUSALS += [
 ]
 
 # The parser-divergence, redirect, artefact-layout and grouped-run corpus:
-# each executed bypass of the gate's second version is a permanent refusal
-# case. GROUPED_TRUE is the recorded checksum in shown groups of 8.
+# each entry is an executed bypass kept as a permanent refusal case.
+# GROUPED_TRUE is the recorded checksum in shown groups of 8.
 GROUPED_TRUE = " ".join(RECORDED_CHECKSUM[i:i + 8] for i in range(0, 64, 8))
 REFUSALS += [
     ("a self-closing anchor spelling that would close with an empty label",
@@ -430,8 +436,11 @@ REFUSALS += [
      "site/use/index.html", "</main>",
      '<a href="https://posluns.ca/" href="/downloads/cleanlanguage-1.0.19.zip">cleanlanguage-1.0.19.zip</a>'
      "</main>", "does not serve that artefact"),
+    # The anchor opens after every other link on the page, so the nested-
+    # anchor refusal stays quiet and only the unclosed-anchor record can
+    # tie the label.
     ("a link labelled with the zip name left unclosed at the page end",
-     "site/use/index.html", "</main>", '<a href="/use/">cleanlanguage-1.0.19.zip</main>',
+     "site/use/index.html", "</html>", '<a href="/use/">cleanlanguage-1.0.19.zip</html>',
      "does not serve that artefact"),
     ("an own-origin dot-segment download link naming no committed file",
      "site/use/index.html", "</main>",
@@ -520,7 +529,7 @@ REFUSALS += [
 ]
 
 # The chain-accounting, refused-channel and redirect-record corpus: each
-# executed bypass of the gate's third version is a permanent refusal case.
+# entry is an executed bypass kept as a permanent refusal case.
 REFUSALS += [
     # The grouped-run chain accounting: a forged grouped value glued through
     # separators onto the page's own generated digest is refused, never
@@ -580,8 +589,8 @@ REFUSALS += [
      "in eights.</p><p>The compact instructions file", "tolerated beside a recorded digest"),
     # The tolerance's exact boundary: with the page's own incidental label
     # digits in the chain (the a and 256 of its SHA-256 label, 4 digits),
-    # a glued 4-digit forged group assembles the chain to exactly 8 — one
-    # over the limit of 7 — so this case fails a gate whose limit is 8 or
+    # a glued 4-digit forged group assembles the chain to exactly 8, one
+    # over the limit of 7, so this case fails a gate whose limit is 8 or
     # more, binding DIGEST_CHAIN_GLUE_LIMIT at its exact value.
     ("a four-digit forged group glued onto a generated digest at the chain boundary",
      "site/install/index.html", "</code><p>The compact instructions file",
@@ -603,7 +612,7 @@ REFUSALS += [
     # pops the foreign element in a browser while the gate's counter
     # stays raised, which would take the grouped alt out of the
     # grouped-run reading, so any other start tag is refused outright,
-    # naming the tag — foreignObject and an uppercase spelling included.
+    # naming the tag, foreignObject and an uppercase spelling included.
     ("a breakout img inside svg with a grouped alt attribute",
      "site/use/index.html", "</body>",
      '<svg width="0" height="0"><img src="/assets/baseline/logos/cleanlanguage.svg" alt="SHA-256: '
@@ -627,7 +636,7 @@ REFUSALS += [
     ("a grouped forged checksum in a foreign aria-label",
      "site/use/index.html", "</main>",
      '<svg role="img" aria-label="SHA-256: deadbeef deadbeef deadbeef deadbeef deadbeef deadbeef '
-     'deadbeef deadbeef"><path d="M0 0h8"/></svg></main>', "svg@aria-label"),
+     'deadbeef deadbeef"><path d="m0 0h8"/></svg></main>', "svg@aria-label"),
     # The skill sources pinned to the generated zip address exactly, never
     # to any other generated release address.
     ("/download re-aimed at the generated checksum address",
@@ -681,6 +690,58 @@ REFUSALS += [
      "site/use/index.html", "</main>", '<svg width="0" height="0"/></svg></main>', "self-closing"),
 ]
 
+# The tokenizer-divergence corpus: each payload executes a reading divergence
+# between this tokenizer and a browser (table scope on end tags, self-closing
+# raw-text spellings, noscript channels, a declared charset, HTML whitespace
+# in grouped separators, srcset splitting, nested anchors, the label tie),
+# each a permanent refusal case; the gate refuses the construct outright
+# rather than modelling the browser.
+REFUSALS += [
+    ("an end tag that would close across an open table cell",
+     "site/about/index.html", "</main>",
+     '<div hidden><table><tr><td></div></td></tr></table><p>z</p></div></main>',
+     "would close across an open"),
+    ("a self-closing title spelling that opens RCDATA in a browser",
+     "site/about/index.html", "</main>",
+     '<title/>About <script>x</title><base href="//evil.example/"></script><p>z</p></main>',
+     "raw text or RCDATA"),
+    ("a noscript attribute that could carry an early noscript end tag",
+     "site/use/index.html", "</main>",
+     '<noscript><span data-x="</noscript><p>z</p>"></span></noscript></main>',
+     "a noscript element holds"),
+    ("a declared charset other than UTF-8",
+     "site/about/index.html", '<meta charset="utf-8">', '<meta charset="iso-2022-jp">',
+     "declares the charset"),
+    ("a content-type meta that could declare another charset",
+     "site/use/index.html", "</main>",
+     '<meta http-equiv="content-type" content="text/html; charset=iso-2022-jp"></main>',
+     "content-type meta"),
+    ("a form-feed grouped forged checksum",
+     "site/about/index.html", "</main>",
+     "<p>" + "deadbeef&#12;" * 7 + "deadbeef</p></main>", "assembled"),
+    ("a line-separator grouped forged checksum",
+     "site/use/index.html", "</main>",
+     "<p>" + "deadbeef\u2028" * 7 + "deadbeef</p></main>", "assembled"),
+    ("a srcset candidate whose no-break space hides another host",
+     "site/use/index.html", "</main>",
+     '<img src="/assets/baseline/logos/cleanlanguage.svg" '
+     'srcset="https://cleanlanguage.ai\u00a0@evil.example/payload 1x" alt="x"></main>',
+     "external address"),
+    ("a control separator ahead of a srcset candidate",
+     "site/use/index.html", "</main>",
+     '<img src="/assets/baseline/logos/cleanlanguage.svg" srcset="\x1fhttps://posluns.ca/ 1x" alt="x"></main>',
+     "control character"),
+    ("a nested anchor whose label a browser attaches to the outer link",
+     "site/use/index.html", "</main>",
+     '<p><a href="https://vendorreplies.ai/"><table hidden><tr><td>'
+     '<a href="/downloads/cleanlanguage-1.0.19.zip"></td></tr></table>cleanlanguage-1.0.19.zip</a></p></main>',
+     "nests an a element"),
+    ("an artefact label on a same-named file outside /downloads/",
+     "site/use/index.html", "</main>",
+     '<a href="/about/cleanlanguage-1.0.19.zip">cleanlanguage-1.0.19.zip</a></main>',
+     "does not serve that artefact"),
+]
+
 # The layouts the gate must keep accepting: (name, keyword or edit) applied to
 # a pristine copy; the gate must exit 0. PRIOR_PAIR is the hosted-pair layout:
 # the previous release pair hosted, each zip with its own correct sidecar,
@@ -694,7 +755,7 @@ ACCEPTANCES = [
     ("an allowlisted child closed by its own end tag inside svg",
      "site/use/index.html", "</main>",
      '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">'
-     '<circle cx="12" cy="12" r="4"></circle><path d="M12 2.5v2.2"/></svg></main>'),
+     '<circle cx="12" cy="12" r="4"></circle><path d="m12 2.5v2.2"/></svg></main>'),
 ]
 
 # The inputs the gate must exit 3 on (an input that cannot be read), each an
@@ -714,6 +775,14 @@ UNREADABLE = [
     ("a symbolic link planted under site/", "SYMLINK", "", ""),
     ("a hex-emitting token moved to another page source", "TOKEN_MOVE", "", ""),
     ("a sentence-emitting token moved to another page source", "SENTENCE_TOKEN_MOVE", "", ""),
+    # The baseline pin wrap: load_pin's failure is an unreadable input of
+    # this gate (exit 3), never an uncaught crash.
+    ("a malformed baseline pin", ".baseline/pin.toml", 'version = "1.18.0"', 'version = "not a version"'),
+    # The vendored-parser pin: a vendored file off its recorded digest fails
+    # the browser-tree layer closed (exit 3), even while the parser still
+    # imports and works.
+    ("the vendored HTML5 parser off its pin", "tools/vendor/html5lib/filters/base.py",
+     "class Filter(object):", "class Filter(object):  # touched\n"),
 ]
 
 # The mutation matrix: (name, old gate text, new gate text, flipped case).
@@ -920,7 +989,7 @@ MUTATIONS = [
      "    except Unreadable as error:\n        del error\n        return 0",
      "a malformed release record", "unreadable-passes"),
     # The parser-divergence rules: each weakening restores a browser
-    # mismatch the second hardening pass closed.
+    # mismatch that a refusal case above holds closed.
     ("the self-closing spelling closes the element again",
      "        self.handle_starttag(tag, attrs)",
      "        self.handle_starttag(tag, attrs)\n        self.handle_endtag(tag)",
@@ -1119,6 +1188,72 @@ MUTATIONS = [
     # dropping that rule still fails the case on its fragment. The
     # near-placeholder branch of release_record is bound the same way: its
     # UNREADABLE case requires exit 3, which only that branch produces.
+    # The tokenizer-divergence refusals: each weakening restores a reading
+    # that diverges from a browser's, and its payload case must pass again.
+    ("the table-scope end tag refusal dropped",
+     "            if crossed:\n"
+     "                self.scope_crossed_end_tags.append((tag, crossed[-1]))\n"
+     "            else:\n"
+     "                del self.stack[index:]",
+     "            del self.stack[index:]",
+     "an end tag that would close across an open table cell", "payload-passes"),
+    ("the self-closing raw-text refusal dropped",
+     "        if tag in RAWTEXT_ELEMENTS:\n            self.selfclosing_rawtext.append(tag)",
+     "        if False:\n            self.selfclosing_rawtext.append(tag)",
+     "a self-closing title spelling that opens RCDATA in a browser", "payload-passes"),
+    ("the noscript tag-channel refusal dropped",
+     "        if self.noscript_depth:\n"
+     "            if attrs:\n"
+     '                self.noscript_channels.append(("a start tag with an attribute", tag))\n'
+     "            if tag in RAWTEXT_ELEMENTS:\n"
+     '                self.noscript_channels.append(("a raw-text or nested noscript element", tag))',
+     "        if False:\n"
+     "            if attrs:\n"
+     '                self.noscript_channels.append(("a start tag with an attribute", tag))\n'
+     "            if tag in RAWTEXT_ELEMENTS:\n"
+     '                self.noscript_channels.append(("a raw-text or nested noscript element", tag))',
+     "a noscript attribute that could carry an early noscript end tag", "payload-passes"),
+    ("the charset refusal dropped",
+     '            if tag == "meta" and name == "charset" and decoded.strip().casefold() != "utf-8":',
+     "            if False:",
+     "a declared charset other than UTF-8", "payload-passes"),
+    ("the grouped separators narrowed to the old set without HTML whitespace",
+     'GROUP_SEPARATORS = " \\t\\n\\r\\f\\x0b-:\\u2028\\u2029"',
+     'GROUP_SEPARATORS = " \\t\\n\\r-:"',
+     "a form-feed grouped forged checksum", "payload-passes"),
+    ("the srcset reading split on every Unicode space again",
+     '                    body = candidate.strip(" \\t\\n\\f\\r")\n'
+     '                    target = re.split(r"[ \\t\\n\\f\\r]", body, maxsplit=1)[0]',
+     '                    target = candidate.split()[0] if candidate.split() else ""',
+     "a srcset candidate whose no-break space hides another host", "payload-passes"),
+    ("the nested-anchor refusal dropped",
+     '        if tag == "a":\n'
+     "            if self.open_anchors:\n"
+     "                self.nested_anchors.append(tag)\n"
+     '            self.open_anchors.append({"href": values.get("href", ""), "text": []})',
+     '        if tag == "a":\n'
+     '            self.open_anchors.append({"href": values.get("href", ""), "text": []})',
+     "a nested anchor whose label a browser attaches to the outer link", "payload-passes"),
+    ("the label tie reads only the last path segment again",
+     "            if serves_artefact(facts, rel, href, folded):",
+     '            if href.partition("#")[0].partition("?")[0].rpartition("/")[2].casefold() == folded:',
+     "an artefact label on a same-named file outside /downloads/", "payload-passes"),
+    # The fail-closed wraps: dropping the vendored-parser pin check must
+    # make the off-pin tree pass, binding the exit 3 path.
+    ("the vendored-parser pin check dropped",
+     "    pinned = GENERATOR.vendor_problems(vendor)\n    if pinned:",
+     "    pinned = GENERATOR.vendor_problems(vendor)\n    if False:",
+     "the vendored HTML5 parser off its pin", "unreadable-passes"),
+    # The browser-tree layer's own disallowed-element reading, cross-bound
+    # to layer 1: with it dropped, the token grammar still refuses the
+    # breakout payload with its own message.
+    ("the browser-tree disallowed-element reading dropped",
+     "            if name not in ALLOWED:\n"
+     '                found.add((page, container, "element", name))',
+     "            if False:\n"
+     '                found.add((page, container, "element", name))',
+     "a breakout img inside svg with a grouped alt attribute", "payload-held",
+     "the start tag img inside an svg or math element"),
 ]
 
 
@@ -1303,6 +1438,29 @@ def main() -> int:
                             "boundary that site/README.md states after later releases ship")
         cases += 1
 
+    # The Python version guard: the gate's readings rest on Python 3.14's
+    # html.parser, so main() must refuse every other version with exit 3
+    # before reading a file, and the workflows that run the gate check the
+    # pinned release first (GATE_RUNNERS of tools/test-pages-build.py).
+    source = gate_bytes().decode("utf-8")
+    for needed in ("SUPPORTED_PYTHONS = ((3, 14),)", "sys.version_info[:2] not in SUPPORTED_PYTHONS"):
+        if needed not in source:
+            failures.append(f"the gate does not hold the Python version guard text {needed!r}")
+        cases += 1
+
+    # The mutation-direction enumeration of this suite's own docstring
+    # stays complete: payload-held is a direction too.
+    if "payload-held" not in (__doc__ or ""):
+        failures.append("this suite's docstring does not name the payload-held mutation direction")
+    cases += 1
+
+    # The label tie allows no paired alias, so the docstring may not claim
+    # one (the allowance was removed as unreachable).
+    if "or its paired alias" in docstring:
+        failures.append("the gate's docstring claims an artefact label may target a paired alias, "
+                        "which the label tie does not allow")
+    cases += 1
+
     with tempfile.TemporaryDirectory() as scratch:
         base = Path(scratch)
         pristine = build_fixture(base)
@@ -1314,6 +1472,20 @@ def main() -> int:
         if result.returncode != 0 or "Every deployed text surface" not in result.stdout:
             failures.append(f"the pristine tree does not pass: exit {result.returncode}: "
                             f"{result.stdout}{result.stderr}")
+        cases += 1
+
+        # The loaded-tools exit: a copy of the gate beside build-site.py but
+        # without check-install-page.py must exit 3 with the documented
+        # unreadable-input message, never crash, even though the loads run
+        # before main().
+        lonely = base / "lonely-tools"
+        lonely.mkdir()
+        shutil.copyfile(GATE, lonely / GATE.name)
+        shutil.copyfile(TOOLS / "build-site.py", lonely / "build-site.py")
+        result = run_gate(pristine, lonely / GATE.name)
+        if result.returncode != 3 or "could not read an input" not in result.stderr:
+            failures.append(f"a gate copy without its loaded tools exits {result.returncode}, not 3 with "
+                            f"the unreadable-input message: {result.stdout}{result.stderr}")
         cases += 1
 
         for number, (name, relative, old, new, fragment) in enumerate(REFUSALS, start=1):
