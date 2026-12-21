@@ -34,8 +34,12 @@ What it verifies, per page
    the date is read at HEAD.
 4. ``article:published_time`` matches the date the file was added to the
    repository, so a publish date cannot be invented. ``PUBLISHED_OVERRIDES``
-   records the deliberate exceptions: currently the 3 pages that moved on
-   2026-12-14 and keep their first publication dates.
+   records the deliberate exceptions, each with the first publication date
+   that the page's stamp must equal in place of the date from git: the 3
+   pages that moved from another path and keep their first publication
+   dates, and the about page, which the change that holds this entry adds.
+   A recorded date is data that a reviewer reads; the gate does not compare
+   it with git history.
 5. ``article:modified_time`` is not in the future.
 6. Every page's primary content entity (an Article and its siblings, a
    CreativeWork, or a WebPage) carries an ``author`` in which every author is a
@@ -161,16 +165,25 @@ engine = _load_sibling("sitemap_engine", ("EngineError", "load_config", "enumera
 
 SITEMAP_CONFIG = REPO_ROOT / "tools" / "sitemap-config.json"
 
-# Pages whose publish date cannot come from git history, with the reason. A page
-# that was deleted and re-added, or moved in from elsewhere, belongs here rather
-# than being handled by weakening the check.
-# These 3 pages moved on 2026-12-14 (/standard/ to /details/, /demo/ to /use/ and
-# /instructions/ to /for-ai/, template 1.2) and keep their first publication
-# dates, which git log --diff-filter=A without --follow cannot see past a rename.
-PUBLISHED_OVERRIDES: dict[str, str] = {
-    "site/details/index.html": "moved from site/standard/index.html on 2026-12-14; first published 2026-07-28",
-    "site/use/index.html": "moved from site/demo/index.html on 2026-12-14; first published 2026-07-28",
-    "site/for-ai/index.html": "moved from site/instructions/index.html on 2026-12-14; first published 2026-08-15",
+# Pages whose publish date cannot come from git history, each as (the expected
+# first publication date, the reason). A page that was deleted and re-added, or
+# moved in from elsewhere, belongs here rather than being handled by weakening
+# the check: check_page() requires the page's article:published_time to equal
+# the recorded date, in place of the date that git shows the file was added.
+# The first 3 pages moved from another path (/standard/ to /details/, /demo/ to
+# /use/ and /instructions/ to /for-ai/, template 1.2); the added date that
+# added_date() reads for the new path is that of the move, not of the first
+# publication. The about page is added by the change that holds its entry, in
+# a branch that is merged as 1 commit: the added date is that of the branch's
+# commit before the merge and that of the merge commit after it, so 1 stamp
+# cannot equal both unless they share a day. Its entry records the stamp that
+# the page carries; to publish it under another date, change the stamp in
+# site-src/site.json and this entry together.
+PUBLISHED_OVERRIDES: dict[str, tuple[str, str]] = {
+    "site/details/index.html": ("2026-07-28", "moved from site/standard/index.html"),
+    "site/use/index.html": ("2026-07-28", "moved from site/demo/index.html"),
+    "site/for-ai/index.html": ("2026-08-15", "moved from site/instructions/index.html"),
+    "site/about/index.html": ("2026-12-17", "added by a branch that is merged as 1 commit"),
 }
 
 
@@ -666,7 +679,30 @@ def check_page(path: Path, today: str) -> tuple[list[str], str | None]:
 
     if published and ISO_DATE.match(published):
         override = PUBLISHED_OVERRIDES.get(relative)
-        if override is None and added and published != added:
+        if override is not None:
+            # The recorded date stands in for the added date, and the stamp
+            # must equal it. A recorded date that is not a calendar date in
+            # the form that git prints one is a problem of its own, so an
+            # entry cannot admit a stamp that names no day.
+            expected, reason = override
+            if not isinstance(expected, str) or COMMIT_DATE.fullmatch(expected) is None:
+                recorded = None
+            else:
+                try:
+                    recorded = dt.date.fromisoformat(expected)
+                except ValueError:
+                    recorded = None
+            if recorded is None:
+                problems.append(
+                    f"PUBLISHED_OVERRIDES records {expected!r} as the first publication date of this page "
+                    f"({reason}), which is not a calendar date YYYY-MM-DD; correct the entry"
+                )
+            elif published != expected:
+                problems.append(
+                    f"article:published_time is {published} but PUBLISHED_OVERRIDES records {expected} as the "
+                    f"first publication date of this page ({reason}); correct the stamp, or the recorded date"
+                )
+        elif added and published != added:
             problems.append(
                 f"article:published_time is {published} but git shows the file was added "
                 f"{added}; correct the stamp, or record the exception in PUBLISHED_OVERRIDES"

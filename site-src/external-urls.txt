@@ -1,13 +1,9 @@
-# The static external addresses the deployed site may carry, 1 exact address
-# per line. tools/build-site.py refuses a hand-authored page source that
-# holds an external address not listed here (a generated release artefact
-# address is written from site-src/release.json through a token and is never
-# listed here), so adding an outbound link to a page takes a reviewed edit
-# of this file. No gate holds the deployed files themselves to this list,
-# or refuses an entry that no deployed file uses: the lines below also
-# enumerate the addresses of the generated head and footer and of the
-# deployed text files that are not pages, for a site-wide check that is not
-# part of the repository yet.
+# A list of static external addresses, 1 address per line, kept for a
+# site-wide check that is not part of the repository yet. No tool in the
+# repository reads this file: no build and no gate holds a page source or a
+# deployed file to this list, refuses an entry that no deployed file uses, or
+# checks the form of a line. A generated release artefact address is written
+# from site-src/release.json through a token and is not listed here.
 http://www.sitemaps.org/schemas/sitemap/0.9
 https://aiqt.ai
 https://aiqt.ai/

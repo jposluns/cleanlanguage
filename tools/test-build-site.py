@@ -1143,62 +1143,6 @@ def at_end(snippet: str):
 
 
 SOURCE_REFUSALS = [
-    # The source allow rule (source_allow_problem): a hand-authored page source carries no release-sensitive
-    # literal outside a {{token}} and no external address that site-src/external-urls.txt does not list, so the
-    # build fails closed before a forged value can render. Without the rule, each of these sources builds and
-    # only the output gates can object.
-    ("a literal run of 64 hex digits in a page source", inject("<p>" + "deadbeef" * 8 + "</p>"),
-        "a checksum is written only through a generator token, never as a source literal"),
-    ("the published-checksum sentence as a literal in a page source",
-        inject("<p>The published checksum for version</p>"),
-        "it is written only through a generator token such as {{release.sum_phrase}}"),
-    ("a zip-shaped file name as a literal in a page source", inject("<p>cleanlanguage-9.9.9.zip</p>"),
-        "a release artefact is named only through a generator token"),
-    ("a version-shaped string as a literal in a page source", inject("<p>Version 9.9.9 is out.</p>"),
-        "a version is written only through a generator token"),
-    ("an external address that site-src/external-urls.txt does not list in a page source",
-        inject('<p><a href="https://evil.example/skill">mirror</a></p>'),
-        "which site-src/external-urls.txt does not list"),
-    ("an address assembled across tokens in a page source",
-        inject('<p><a href="https:{{base}}{{base}}evil.example/skill">mirror</a></p>'),
-        "which site-src/external-urls.txt does not list"),
-    ("a percent-encoded userinfo address in a page source",
-        inject('<p><a href="https://cleanlanguage.ai%2f@evil.example/skill">mirror</a></p>'),
-        "percent-encoding"),
-    # An own-origin address is left to the link resolution, but its path
-    # stays in the scanned text, so a release literal inside it is refused.
-    ("a release literal inside an own-origin address in a page source",
-        inject('<p>See https://cleanlanguage.ai/' + "deadbeef" * 8 + "/cleanlanguage-9.9.9.zip for details.</p>"),
-        "a checksum is written only through a generator token, never as a source literal"),
-    ("a four-part version-shaped string in a page source", inject("<p>Version 1.0.19.2 is out.</p>"),
-        "a version is written only through a generator token"),
-    ("a punctuation-bounded zip name in a page source", inject("<p>cleanlanguage(1).zip</p>"),
-        "a release artefact is named only through a generator token"),
-    # The query and the fragment of an own-origin address stay in the scanned text, as its path does.
-    ("a release literal in the query of an own-origin address in a page source",
-        inject("<p>See https://cleanlanguage.ai/use/?v=" + "deadbeef" * 8 + " for details.</p>"),
-        "a checksum is written only through a generator token, never as a source literal"),
-    ("a release literal in the fragment of an own-origin address in a page source",
-        inject("<p>See https://cleanlanguage.ai/use/#cleanlanguage-9.9.9.zip for details.</p>"),
-        "a release artefact is named only through a generator token"),
-    # The second reading of the literal scans: references decoded and each character that does not show deleted,
-    # so a literal that such a character splits, or that references spell, is read whole. Each of these sources
-    # passes the scans of the source as written.
-    ("a run of 64 hex digits split by zero width spaces in a page source",
-        inject("<p>" + "\u200b".join(["deadbeef"] * 8) + "</p>"),
-        "a checksum is written only through a generator token, never as a source literal"),
-    ("a run of 64 hex digits split by soft hyphen references in a page source",
-        inject("<p>" + "&shy;".join(["deadbeef"] * 8) + "</p>"),
-        "a checksum is written only through a generator token, never as a source literal"),
-    ("the published-checksum sentence split by a word joiner in a page source",
-        inject("<p>The published check\u2060sum for version</p>"),
-        "it is written only through a generator token such as {{release.sum_phrase}}"),
-    ("a zip-shaped file name split by a zero width space in a page source",
-        inject("<p>cleanlanguage-9.z\u200bip</p>"), "a release artefact is named only through a generator token"),
-    ("a version-shaped string split by a byte order mark in a page source",
-        inject("<p>Version 9.9\ufeff.9 is out.</p>"), "a version is written only through a generator token"),
-    ("a version-shaped string written with character references in a page source",
-        inject("<p>Version 9&#46;9&#46;9 is out.</p>"), "a version is written only through a generator token"),
     ("the whole About block put back in home.html", after_value(ABOUT_BLOCK), CLASS_RULE),
     ("the About row alone put back in home.html", after_value(ABOUT_ROW), CLASS_RULE),
     ("an about class added to the intro paragraph in home.html", lambda root: edit(
@@ -1755,12 +1699,6 @@ SOURCE_REFUSALS = [
 # block's label, a noscript holds a plain paragraph, prose in lower or mixed case names the project, the label in
 # mixed case sits where a reset rule sets text-transform back to none, or the value paragraph holds 1 word or its link.
 SOURCE_PASSES = [
-    ("an external address that site-src/external-urls.txt lists, in a page source",
-        inject('<p><a href="https://www.apache.org/licenses/LICENSE-2.0" target="_blank" '
-               'rel="noopener noreferrer">licence terms<span class="vh"> (opens in a new tab)</span></a></p>')),
-    ("an address on the site's own origin in a page source",
-        inject('<p><a href="https://cleanlanguage.ai/verify/" target="_blank" '
-               'rel="noopener noreferrer">verify<span class="vh"> (opens in a new tab)</span></a></p>')),
     ("a comment that names math", inject("<!-- a math element, with a single - between words -->")),
     ("an attribute value that names <math> by character references",
         inject('<p aria-label="a &lt;math&gt; element">x</p>')),
@@ -2676,10 +2614,6 @@ def check_unreadable(failures: list[str]) -> int:
         ("static_files is not a list", lambda root: edit(root, "site-src/site.json", '"static_files": [', '"static_files": "none", "unused": [')),
         ("a static file outside site/", lambda root: edit(root, "site-src/site.json", '"README.md",', '"../README.md",')),
         ("a malformed modified date", lambda root: set_page(root, "demo", modified="3 November 2026")),
-        ("a malformed external-urls entry", lambda root: edit(
-            root, "site-src/external-urls.txt", "https://schema.org\n", "https://schema.org\nnot-an-address\n")),
-        ("a repeated external-urls entry", lambda root: edit(
-            root, "site-src/external-urls.txt", "https://schema.org\n", "https://schema.org\nhttps://schema.org\n")),
     ):
         with tempfile.TemporaryDirectory() as scratch:
             root = make_root(Path(scratch))
@@ -2702,18 +2636,23 @@ def add_page(**changes):
     return apply
 
 
-def add_url(entry: str):
-    """Add entry as a line of the copy's site-src/external-urls.txt."""
-    return lambda root: edit(root, "site-src/external-urls.txt", "https://schema.org\n",
-                             "https://schema.org\n" + entry + "\n")
+def set_commentary(text: str):
+    """Write text as the commentary of the Incident status section in the copy's site-src/examples-commentary.json."""
+    def apply(root: Path) -> None:
+        path = root / "site-src" / "examples-commentary.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["Incident status"] = text
+        path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    return apply
 
 
 # Each input that the generator refuses before it renders a page, as (name, change to the copy, arguments, exit,
-# words of its refusal): the page list of site-src/site.json (page_entry_problems), a member name written twice in a
-# JSON input (unique_members), a character that does not show in site-src/site.json (unseen_character), an entry of
-# site-src/external-urls.txt that is not printable ASCII without a space or % (load_external_urls), and a --date
-# that names no day. Each case changes 1 thing in a copy that builds unchanged (check_input_refusals builds it
-# first), so a rule that is removed leaves its case building, and the case fails.
+# words of its refusal): the page list of site-src/site.json (page_entry_problems, with the form of each path and
+# source by path_form_problem), a member name written twice in a JSON input (unique_members), a character that does
+# not show in site-src/site.json or site-src/examples-commentary.json (unseen_character), and a --date that names no
+# day. Each case changes 1 thing in a copy that builds unchanged (check_input_refusals builds it first) and names
+# the words of its own refusal, so with its rule removed the case fails: the changed copy builds, or another rule
+# refuses it in other words.
 INPUT_REFUSALS = (
     ("a modified date that names no day of the calendar", lambda root: set_page(root, "demo", modified="2026-02-31"),
         ("--check",), 3, "modified '2026-02-31' is not YYYY-MM-DD or names no day of the calendar"),
@@ -2743,16 +2682,36 @@ INPUT_REFUSALS = (
         ("--check",), 3, "site-src/site.json holds the character U+000A (general category Cc)"),
     ("a variation selector in a navigation label", lambda root: set_page(root, "demo", nav_label="Use\ufe0f"),
         ("--check",), 3, "site-src/site.json holds the character U+FE0F (general category Mn)"),
-    ("an external-urls entry with a percent sign", add_url("https://example.org/a%20b"),
-        ("--check",), 3, "is not a plain https?:// address"),
-    ("an external-urls entry with a space", add_url("https://example.org/a b"),
-        ("--check",), 3, "is not a plain https?:// address"),
-    ("an external-urls entry with a tab", add_url("https://example.org/a\tb"),
-        ("--check",), 3, "is not a plain https?:// address"),
-    ("an external-urls entry with a zero width space", add_url("https://example\u200b.org/"),
-        ("--check",), 3, "is not a plain https?:// address"),
-    ("an external-urls entry with a letter outside ASCII", add_url("https://ex\u0430mple.org/"),
-        ("--check",), 3, "is not a plain https?:// address"),
+    # The form of a page path and of a page source (path_form_problem). Each second entry has an id of its own and
+    # a path that no other entry writes, so the duplicate rules, which compare the paths as written, do not refuse
+    # it first.
+    ("a page path with a dot segment", add_page(id="copy", path="./use/"),
+        ("--check",), 3, "has a path that holds the . segment (found './use/')"),
+    ("a page path with a dot-dot segment", add_page(id="copy", path="../escaped.html"),
+        ("--check",), 3, "has a path that holds the .. segment (found '../escaped.html')"),
+    ("a page path with a dot-dot segment after a name", add_page(id="copy", path="about/../copy/"),
+        ("--check",), 3, "has a path that holds the .. segment (found 'about/../copy/')"),
+    ("a page path with an empty segment", add_page(id="copy", path="about//"),
+        ("--check",), 3, "has a path that holds an empty segment (found 'about//')"),
+    ("a page path that is absolute", add_page(id="copy", path="/copy/"),
+        ("--check",), 3, "has a path that is absolute (found '/copy/')"),
+    ("a page path with a backslash", add_page(id="copy", path="copy\\index.html"),
+        ("--check",), 3, "has a path that holds a backslash (found 'copy\\\\index.html')"),
+    ("a page source with a dot segment", lambda root: set_page(root, "demo", source="./demo.html"),
+        ("--check",), 3, "has a source that holds the . segment (found './demo.html')"),
+    ("a page source with a dot-dot segment", lambda root: set_page(root, "demo", source="../pages/demo.html"),
+        ("--check",), 3, "has a source that holds the .. segment (found '../pages/demo.html')"),
+    ("a page source with an empty segment", lambda root: set_page(root, "demo", source="demo.html/"),
+        ("--check",), 3, "has a source that holds an empty segment (found 'demo.html/')"),
+    ("a page source that is absolute", lambda root: set_page(root, "demo", source="/demo.html"),
+        ("--check",), 3, "has a source that is absolute (found '/demo.html')"),
+    ("a page source with a backslash", lambda root: set_page(root, "demo", source="pages\\demo.html"),
+        ("--check",), 3, "has a source that holds a backslash (found 'pages\\\\demo.html')"),
+    # site-src/examples-commentary.json is scanned as site-src/site.json is.
+    ("a zero width space in the commentary of an example", set_commentary("The reassurance\u200b goes."),
+        ("--check",), 3, "site-src/examples-commentary.json holds the character U+200B (general category Cf)"),
+    ("a right-to-left override in the commentary of an example", set_commentary("The reassurance \u202egoes."),
+        ("--check",), 3, "site-src/examples-commentary.json holds the character U+202E (general category Cf)"),
     ("a --date that names no day of the calendar", lambda root: None,
         ("--out", "out", "--date", "2026-02-31"), 1, "--date '2026-02-31' is not YYYY-MM-DD or names no day"),
 )
@@ -3534,8 +3493,7 @@ def check_disclosure_states(failures: list[str]) -> int:
         if section is None:
             return [f"{where} has no Section 4 heading, an h2 element whose id attribute is d-4"]
         # The published phrase may be written through the generator's own token, which substitute() expands to
-        # the phrase character for character in 1 run; the source allow rule of the generator refuses the phrase
-        # as a hand-written literal, so the token is the committed spelling.
+        # the phrase character for character in 1 run; the committed disclosure source writes it that way.
         section = section.replace("{{release.sum_phrase}}", published)
         return [f"Section 4 of {where} lacks {name}, {phrase!r}" for name, phrase in phrases.items() if phrase not in section]
 

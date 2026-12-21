@@ -540,7 +540,8 @@ What it verifies
    checksum, written at the release flip by ``tools/set-release-links.py``
    and in the dry run of ``tools/release-dry-run.sh``. The gate reads
    ``site-src/release.json`` itself (``release_record``: exit 3 unless the
-   record is a JSON object whose version is X.Y.Z with no leading zero,
+   record is a JSON object, with no member name written twice in 1 object
+   of the file, whose version is X.Y.Z with no leading zero,
    whose tag is ``v`` then that version, and whose checksum is 64 lower-case
    hex digits, the all-zero placeholder or a value not near it) and binds
    the page to it (``sum_block_problems``): the first
@@ -567,11 +568,11 @@ What it verifies
    (``rendered_problems``). This gate runs no scan of the page's other text
    or links for a checksum-shaped run, a copy of the checksum sentence, a
    zip name, a version string or a download-shaped link, in the raw markup
-   or in the page as a reader sees it: ``tools/build-site.py`` refuses such
-   a literal in a page source (its source allow rule), check 6 of
+   or in the page as a reader sees it: check 6 of
    ``tools/check-release-links.py`` holds every bare zip name on a page to
-   the release, and no gate scans the built pages site-wide for the others,
-   a residual; this gate keeps the byte pin and the
+   the release, and neither ``tools/build-site.py``, on the page sources,
+   nor any gate, on the built pages site-wide, scans for the others, a
+   residual; this gate keeps the byte pin and the
    structural pins above. Before every
    other check reads the page, ``sum_block_text`` writes the placeholder
    state of the recorded version in place of the release state, only where
@@ -2732,10 +2733,22 @@ def release_record() -> tuple[str, str]:
     from, held to its exact shape (exit 3 otherwise): a JSON object whose version is RELEASE_VERSION, whose tag is v
     then that version, and whose checksum is 64 lower-case hex digits, either the all-zero placeholder or a value
     that is not near it (NEAR_PLACEHOLDER_ZEROS), as load_release() of tools/build-site.py holds the record it
-    reads. The record decides the one state in which the page may hold the {{release.sum_block}} token
-    (sum_block_problems), so the page can show no checksum and no version other than the recorded ones."""
+    reads. A member name written twice in 1 object of the file is refused as not valid JSON (exit 3), as
+    unique_members() of tools/build-site.py refuses it: json.loads() alone keeps the last of 2 members with 1 name
+    and reports nothing of the first. The record decides the one state in which the page may hold the
+    {{release.sum_block}} token (sum_block_problems), so the page can show no checksum and no version other than the
+    recorded ones."""
+
+    def unique(pairs: list[tuple[str, object]]) -> dict:
+        found: dict = {}
+        for name, value in pairs:
+            if name in found:
+                raise ValueError(f"the member name {name!r} appears twice in 1 object")
+            found[name] = value
+        return found
+
     try:
-        record = json.loads(RELEASE.read_text(encoding="utf-8"))
+        record = json.loads(RELEASE.read_text(encoding="utf-8"), object_pairs_hook=unique)
     except (OSError, UnicodeError) as error:
         die(f"site-src/release.json could not be read: {error}")
     except ValueError as error:

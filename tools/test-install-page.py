@@ -594,7 +594,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "b481c63c846c00d59f47c7dd7c997cb6dc1c9d00a536d831c1e391fb702dc487"
+GATE_SHA256 = "59a287a04f3bc11fd4f176578cad022739cbff6bf4f67cef82af909f11a6cdf0"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -2897,6 +2897,11 @@ CASES = [
         (3, "site-src/release.json is not valid JSON")),
     ("site-src/release.json that is not a JSON object", write(RELEASE_JSON, '"1.0.99"'),
         (3, "site-src/release.json is not a JSON object")),
+    # The first of the 2 members is the added one, so json.loads() alone would keep the committed version after it
+    # and the gate would read the committed record.
+    ("site-src/release.json with a member name written twice",
+        edit(RELEASE_JSON, "{", '{"version": "9.9.9", '),
+        (3, "site-src/release.json is not valid JSON: the member name 'version' appears twice in 1 object")),
     ("site-src/release.json with a version with a leading zero",
         set_release("01.0.99", "0" * 64), (3, "is not X.Y.Z with no leading zero")),
     ("site-src/release.json with a tag that does not match its version",

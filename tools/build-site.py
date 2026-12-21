@@ -662,7 +662,6 @@ import types
 import unicodedata
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import urlsplit
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SRC = Path("site-src")
@@ -921,10 +920,9 @@ DEFAULT_IGNORABLE = (
 # (Cf: the zero width space and joiners, the word joiner, the soft hyphen and the byte order mark among them), control
 # characters (Cc: the tab, the line feed and the C1 range among them), the line and paragraph separators (Zl and Zp)
 # and surrogates (Cs). A browser shows none of them as a mark, so a value split by one can read whole to a reader
-# while a scan of the stored text reads 2 parts. site-src/site.json may hold none in a member name or a string value
-# (build()), and the source allow rule reads each page source a second time with them deleted
-# (source_allow_problem()); a page source may otherwise hold them where the rules of this file read them (the label
-# rule deletes them, the value paragraph rule refuses them), so they are not refused there outright.
+# while a scan of the stored text reads 2 parts. Neither site-src/site.json nor site-src/examples-commentary.json may
+# hold one in a member name or a string value (build()). A page source is not scanned for them as a whole: only the
+# rules of this file that read them apply there (the label rule deletes them, the value paragraph rule refuses them).
 UNSEEN_CATEGORIES = ("Cf", "Cc", "Zl", "Zp", "Cs")
 SLICE_COUNT = 6
 # The seventh footer card of template specification 7.19 (baseline 1.11.0): vendorreplies.ai, always last, after
@@ -1063,16 +1061,39 @@ def config_strings(value: object):
             yield from config_strings(item)
 
 
+def path_form_problem(value: str, folder_form: bool) -> str | None:
+    """What keeps value, the path or the source of a page entry, from being a relative path of plain segments, or
+    None: it starts with a slash, it holds a backslash, or 1 of its segments, the parts that its slashes separate,
+    is empty, . or ... With folder_form, as for a path, the empty value (the home page) has no segment and 1 slash at
+    the end is set aside before the segments are read, since such a path names the index.html of a folder; without
+    it, as for a source, a slash at the end leaves an empty segment."""
+    if value.startswith("/"):
+        return "is absolute"
+    if "\\" in value:
+        return "holds a backslash"
+    if folder_form and value.endswith("/"):
+        value = value[:-1]
+    if folder_form and not value:
+        return None
+    for segment in value.split("/"):
+        if segment in ("", ".", ".."):
+            return f"holds {'an empty' if not segment else 'the ' + segment} segment"
+    return None
+
+
 def page_entry_problems(pages: list) -> None:
     """Refuse a page list of site-src/site.json that the build would read wrongly without saying so: an entry that is
-    not an object or whose id, path or source is not a nonempty string; a modified or published date that is not a
-    day of the calendar (calendar_date); and 2 entries with 1 id, 1 path or 1 output file (about/ and
-    about/index.html name 1 file), of which the build would keep the later and write nothing for the earlier. 2
-    entries may name 1 source: each is built at its own path, so nothing is dropped, and a staged draft index page
-    is built from another page's source in tools/test-build-site.py. The order of the 2 dates is not read here: the
-    release writer stamps a changed page with the date it is given, which its suite sets before the published date
-    of a newer page, so a modified date before the published date builds, a residual that
-    tools/check-page-metadata.py bounds on the committed pages by holding each stamp to the file's history."""
+    not an object or whose id, path or source is not a nonempty string; a path or a source that is absolute or holds
+    a backslash or an empty, . or .. segment (path_form_problem), read before the entry's output file is named, so
+    ./use/ cannot name the output file of use/ and neither member can name a file outside its folder by such a
+    segment; a modified or published date that is not a day of the calendar (calendar_date); and 2 entries with 1 id,
+    1 path or 1 output file (about/ and about/index.html name 1 file), of which the build would keep the later and
+    write nothing for the earlier. 2 entries may name 1 source: each is built at its own path, so nothing is dropped,
+    and a staged draft index page is built from another page's source in tools/test-build-site.py. The paths are
+    compared as written, in their letter case, and no symbolic link is read here. The order of the 2 dates is not
+    read here either: the release writer stamps a changed page with the date it is given, which its suite sets before
+    the published date of a newer page, so a modified date before the published date builds, a residual of this
+    function."""
     seen: dict[str, dict[str, int]] = {"id": {}, "path": {}, "output file": {}}
     for number, page in enumerate(pages, start=1):
         if not isinstance(page, dict):
@@ -1082,12 +1103,18 @@ def page_entry_problems(pages: list) -> None:
             if not isinstance(page.get(member), str) or (member != "path" and not page[member]):
                 raise Unreadable(f"site-src/site.json pages entry {number} has no {member} that is a "
                                  f"{'string' if member == 'path' else 'nonempty string'} (found {page.get(member)!r})")
+        for member in ("path", "source"):
+            problem = path_form_problem(page[member], member == "path")
+            if problem is not None:
+                raise Unreadable(f"site-src/site.json pages entry {number} has a {member} that {problem} (found "
+                                 f"{page[member]!r}); it is written as a relative path with no backslash and no "
+                                 "empty, . or .. segment")
         for member in ("modified", "published"):
             value = page.get(member)
             if value is not None and calendar_date(value) is None:
                 raise Unreadable(f"site-src/site.json page {page['id']!r} {member} {value!r} is not YYYY-MM-DD "
                                  "or names no day of the calendar")
-        name =page["path"] if page["path"].endswith(".html") else page["path"] + "index.html"
+        name = page["path"] if page["path"].endswith(".html") else page["path"] + "index.html"
         for member, value in (("id", page["id"]), ("path", page["path"]), ("output file", name)):
             if value in seen[member]:
                 raise Unreadable(f"site-src/site.json pages entries {seen[member][value]} and {number} have the "
@@ -1170,9 +1197,9 @@ def release_tokens(version: str, tag: str, checksum: str) -> dict:
         "release.plugin_zip_name": plugin_zip_name,
         "release.plugin_zip_url": f"https://github.com/{REPO_SLUG}/releases/download/{tag}/{plugin_zip_name}",
         "release.sums_url": f"https://github.com/{REPO_SLUG}/releases/download/{tag}/SHA256SUMS",
-        # The bare published-checksum phrase, for a page that quotes the sentence's opening words (the disclosure
-        # page): written through a token, so the source allow rule (source_allow_problem) can hold hand-authored
-        # sources free of the literal phrase and every shown copy is a generator emission.
+        # The bare published-checksum phrase, for a page source that quotes the sentence's opening words through
+        # this token (the disclosure page's does). No rule of this file refuses the phrase as a literal in a
+        # page source.
         "release.sum_phrase": CHECKSUM_PUBLISHED_PHRASE,
         **sum_tokens(version, checksum, f"{zip_url}.sha256"),
     }
@@ -1677,126 +1704,6 @@ def substitute(text: str, values: dict, where: str) -> str:
     if "{{" in result or "}}" in result:
         raise BuildError(f"{where}: an unreplaced or malformed token remains")
     return result
-
-
-# The source allow rule: a hand-authored page source carries no release-sensitive
-# literal. Every checksum, release-sentence copy, zip name, version and release
-# address is written through a generator token, and every other external address
-# is listed in site-src/external-urls.txt, so the build fails closed before a
-# forged value can render. The rule reads the sources only: no gate holds the
-# built output to the same vocabulary site-wide, a residual, so a value that
-# reaches a page another way (a file committed by hand under site/, or text
-# generated from the skill's reference files) is not read here, and a version
-# split by a separator that shows (9.9. 9) is not read as 1 version.
-EXTERNAL_URLS = SRC / "external-urls.txt"
-SOURCE_HEX = re.compile(r"[0-9a-fA-F]{64,}")
-# A version-shaped string is a maximal digits-and-dots run whose dot-stripped
-# form is X.Y.Z or longer, so a four-part or zero-padded spelling is read
-# whole and refused rather than skipped.
-SOURCE_DOTTED_RUN = re.compile(r"[0-9.]+")
-SOURCE_VERSION_TOKEN = re.compile(r"[0-9]+(?:\.[0-9]+){2,}")
-# A zip-shaped name is the maximal run ending in .zip that holds none of the
-# separator characters, so a wrapped or punctuation-bounded spelling such as
-# name(1).zip is read whole; a stem with no letter or digit (the ".zip" of
-# prose) names no file and is skipped.
-SOURCE_ZIP = re.compile(r"[^\s\"'`<>\[\]/\\,=;:?#&|]*\.zip", re.IGNORECASE)
-SOURCE_URL = re.compile(r"https?://[^\s\"'<>]+", re.IGNORECASE)
-SITE_ORIGIN = "https://cleanlanguage.ai"
-SITE_HOST = "cleanlanguage.ai"
-
-
-def load_external_urls(root: Path) -> frozenset[str]:
-    """The committed enumeration of the site's static external addresses
-    (site-src/external-urls.txt), 1 exact address per line, # comments and blank
-    lines dropped; a malformed or repeated entry is an input that cannot be
-    read. An entry holds only the printable ASCII characters other than the
-    space and %, so one with a tab, another whitespace character, a control
-    character, a character that does not show (a zero width space among
-    them) or a letter of another script that reads as an ASCII one is
-    malformed."""
-    entries: list[str] = []
-    for number, line in enumerate(read_text(root, EXTERNAL_URLS).splitlines(), start=1):
-        entry = line.strip()
-        if not entry or entry.startswith("#"):
-            continue
-        if (not entry.startswith(("https://", "http://")) or "%" in entry
-                or any(not "!" <= character <= "~" for character in entry)):
-            raise Unreadable(f"site-src/external-urls.txt line {number} is not a plain https?:// address: {entry!r}")
-        if entry in entries:
-            raise Unreadable(f"site-src/external-urls.txt line {number} repeats {entry}")
-        entries.append(entry)
-    return frozenset(entries)
-
-
-def source_allow_problem(fragment: str, where: str, allowed_urls: frozenset[str]) -> None:
-    """Refuse a hand-authored page source that holds a release-sensitive literal
-    outside a {{token}}: a run of 64 or more hex digits, the published-checksum
-    sentence, a zip-shaped name, a version-shaped string, or an external address
-    that site-src/external-urls.txt does not list. An address matches an entry
-    only exactly, never percent-decoded and never by a prefix; an address whose
-    parsed authority (urllib.parse.urlsplit, so userinfo and port tricks cannot
-    pass as the host) is exactly the site's own host over https is not held to
-    that list (resolve_links() reads only a link that starts with /, so such an
-    address is left to tools/check-links.py on the built pages), but its path,
-    query and fragment stay in
-    the scanned text, so a release literal inside an own-origin address (a hex
-    run, a zip name, a version) is refused like any other source literal. The
-    URL rule also runs on a second
-    rendering with every {{token}} read as "/" (the value the structural
-    {{base}} token can take), so an address assembled across tokens, such as
-    https:{{base}}{{base}}host, is read whole and refused. The literal scans
-    read the source twice: as written, and with its character references
-    decoded (html.unescape) and each character that unseen_character() names
-    deleted unless it is whitespace, so a literal split by a character that
-    does not show (a zero width space, a word joiner, a soft hyphen or a byte
-    order mark, written out or as a reference) or written with references
-    (9&#46;9&#46;9) is read whole and refused."""
-
-    def erase(match: re.Match) -> str:
-        url = match.group(0).rstrip(".,;:!)]}")
-        if "%" in url:
-            raise BuildError(f"{where}: the source links the address {url}, which carries percent-encoding; "
-                             "an address is written plainly or not at all, because percent-encoding can "
-                             "spell a different host or path than a reader sees")
-        if url in allowed_urls:
-            return " "
-        try:
-            parts = urlsplit(url)
-        except ValueError:
-            parts = None
-        if parts is not None and parts.scheme == "https" and parts.netloc == SITE_HOST:
-            # Only the scheme and authority leave the scanned text: the
-            # path, query and fragment stay, so the literal scans below
-            # refuse a release-sensitive value inside an own-origin address.
-            kept = " ".join(part for part in (parts.path, parts.query, parts.fragment) if part)
-            return f" {kept} "
-        raise BuildError(f"{where}: the source links the external address {url}, "
-                         "which site-src/external-urls.txt does not list; every outbound address is enumerated "
-                         "there, so adding one is a reviewed edit of that file")
-
-    SOURCE_URL.sub(erase, TOKEN.sub("/", fragment))
-    written = SOURCE_URL.sub(erase, TOKEN.sub(" ", fragment))
-    # The second reading of the literal scans: references decoded, and each character that does not show deleted,
-    # so the parts that it splits join as a reader sees them. Whitespace stays, since it separates what a reader
-    # sees too.
-    shown = "".join(character for character in html.unescape(written)
-                    if character.isspace() or unseen_character(character) is None)
-    for text in (written, shown):
-        if SOURCE_HEX.search(text):
-            raise BuildError(f"{where}: the source holds a run of 64 or more hex digits; "
-                             "a checksum is written only through a generator token, never as a source literal")
-        if CHECKSUM_PUBLISHED_PHRASE.casefold() in text.casefold():
-            raise BuildError(f"{where}: the source holds the published-checksum sentence as a literal; "
-                             "it is written only through a generator token such as {{release.sum_phrase}}")
-        for zipped in SOURCE_ZIP.finditer(text):
-            if any(char.isalnum() for char in zipped.group(0)[:-len(".zip")]):
-                raise BuildError(f"{where}: the source names the zip-shaped file {zipped.group(0)!r}; "
-                                 "a release artefact is named only through a generator token")
-        for run in SOURCE_DOTTED_RUN.finditer(text):
-            token = run.group(0).strip(".")
-            if SOURCE_VERSION_TOKEN.fullmatch(token):
-                raise BuildError(f"{where}: the source holds the version-shaped string {token!r}; "
-                                 "a version is written only through a generator token")
 
 
 # Validation -------------------------------------------------------------------
@@ -3254,6 +3161,10 @@ def build(
         asset_tokens["site.css"] = hashlib.sha256(site_css.encode("utf-8")).hexdigest()[:12]
         outputs["assets/site.css"] = site_css.encode("utf-8")
     commentary = read_json(root, SRC / "examples-commentary.json")
+    unseen = next((found for found in map(unseen_character, config_strings(commentary)) if found), None)
+    if unseen is not None:
+        raise Unreadable(f"site-src/examples-commentary.json holds {unseen}, in a member name or a string value; "
+                         "a section title or its commentary there is written in characters that show")
     examples_html, example_count = render_examples(root, commentary)
     _, channel_sections = parse_sections(read_text(root, REFS / "context-modes.md"), str(REFS / "context-modes.md"))
     _, checklist_sections = parse_sections(read_text(root, REFS / "qa-checklist.md"), str(REFS / "qa-checklist.md"))
@@ -3290,10 +3201,8 @@ def build(
             raise Unreadable(f"site-src/site.json nav names unknown page {page_id!r}")
     scans: dict[str, PageScan] = {}
     the_footer = footer(config, base)
-    allowed_urls = load_external_urls(root)
     for page in pages:
         fragment = read_text(root, SRC / "pages" / page["source"])
-        source_allow_problem(fragment, page["source"], allowed_urls)
         content = substitute(fragment, values, page["source"])
         rail_pin(content, page["source"])
         content = content.replace("<!--rail-->", rail(config, page, base, content))

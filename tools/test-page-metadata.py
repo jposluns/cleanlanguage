@@ -445,15 +445,75 @@ class ModifiedStampToleranceTest(unittest.TestCase):
 
     def test_published_override_excuses_the_published_stamp(self):
         # A page listed in PUBLISHED_OVERRIDES is not asked to match the date
-        # that git shows it was added.
+        # that git shows it was added, when its stamp equals the date that
+        # its entry records.
         gate.added_date = lambda relative: "2025-12-01"
         gate.last_change_date = lambda relative: "2026-01-02"
         page = Path(self._tmp.name) / "index.html"
         page.write_text(PAGE.format(json_ld=article('{"@type": "Person", "name": "Jeff Posluns"}')),
                         encoding="utf-8")
         self.assertTrue([p for p in gate.check_page(page, TODAY)[0] if p.startswith("article:published_time")])
-        with mock.patch.dict(gate.PUBLISHED_OVERRIDES, {"index.html": "moved in"}):
+        with mock.patch.dict(gate.PUBLISHED_OVERRIDES, {"index.html": ("2026-01-01", "moved in")}):
             self.assertEqual(gate.check_page(page, TODAY)[0], [])
+
+    def stamped(self, relative: str, published: str) -> Path:
+        # The fixture page, written at relative under the temporary root with
+        # published as its article:published_time.
+        page = Path(self._tmp.name) / relative
+        page.parent.mkdir(parents=True, exist_ok=True)
+        html = PAGE.format(json_ld=article('{"@type": "Person", "name": "Jeff Posluns"}'))
+        old = '<meta property="article:published_time" content="2026-01-01">'
+        self.assertIn(old, html)
+        page.write_text(html.replace(old, old.replace("2026-01-01", published)), encoding="utf-8")
+        return page
+
+    def test_each_published_override_holds_its_page_to_its_recorded_date(self):
+        # 1 case for each entry of PUBLISHED_OVERRIDES, at the entry's own
+        # path, with an added date from git that equals neither stamp: a
+        # stamp that equals the recorded date gives no problem, and a stamp 1
+        # day later gives the 1 problem that names both dates. With the
+        # comparison removed from check_page(), the second half of each case
+        # fails.
+        gate.added_date = lambda relative: "1999-09-29"
+        gate.last_change_date = lambda relative: "2026-01-02"
+        self.assertEqual(sorted(gate.PUBLISHED_OVERRIDES),
+                         ["site/about/index.html", "site/details/index.html", "site/for-ai/index.html",
+                          "site/use/index.html"])
+        for relative, (expected, reason) in gate.PUBLISHED_OVERRIDES.items():
+            with self.subTest(relative=relative):
+                self.assertEqual(gate.check_page(self.stamped(relative, expected), TODAY)[0], [])
+                other = (dt.date.fromisoformat(expected) + dt.timedelta(days=1)).isoformat()
+                self.assertEqual(
+                    gate.check_page(self.stamped(relative, other), TODAY)[0],
+                    [f"article:published_time is {other} but PUBLISHED_OVERRIDES records {expected} as the first "
+                     f"publication date of this page ({reason}); correct the stamp, or the recorded date"])
+
+    def test_each_published_override_records_the_stamp_of_its_committed_page(self):
+        # Each entry's recorded date is the article:published_time of the
+        # committed page at its path, read here without git, so an entry and
+        # its page that differ fail in this suite as well as in the gate.
+        for relative, (expected, _) in gate.PUBLISHED_OVERRIDES.items():
+            with self.subTest(relative=relative):
+                text = (self._saved[0] / relative).read_text(encoding="utf-8")
+                stamps = [tag.get("content") for tag in gate.web_metadata.meta_tags(text)
+                          if tag.get("property") == "article:published_time"]
+                self.assertEqual(stamps, [expected])
+
+    def test_published_override_that_names_no_calendar_date_is_a_problem(self):
+        # A recorded date that is not a calendar date in ASCII digits is a
+        # problem even when the stamp equals it: 2026-13-40 has the form and
+        # names no day, and a date in Arabic-Indic digits has the form that
+        # ISO_DATE reads for a stamp.
+        gate.added_date = lambda relative: "2026-01-01"
+        gate.last_change_date = lambda relative: "2026-01-02"
+        for recorded in ("2026-13-40", "\u0662\u0660\u0662\u0666-\u0660\u0661-\u0660\u0661"):
+            with self.subTest(recorded=recorded):
+                page = self.stamped("index.html", recorded)
+                with mock.patch.dict(gate.PUBLISHED_OVERRIDES, {"index.html": (recorded, "moved in")}):
+                    self.assertEqual(
+                        gate.check_page(page, TODAY)[0],
+                        [f"PUBLISHED_OVERRIDES records {recorded!r} as the first publication date of this page "
+                         "(moved in), which is not a calendar date YYYY-MM-DD; correct the entry"])
 
     def test_stamp_equal_to_today_passes(self):
         # A modified stamp of today is not in the future.
