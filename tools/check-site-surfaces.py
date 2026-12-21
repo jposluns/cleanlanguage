@@ -171,6 +171,25 @@ full scan of every code point with unicodedata, never hand-listed;
 Default_Ignorable, which unicodedata does not expose, comes from the
 recorded ranges.
 
+Numeric character references are read on the raw markup of each page
+before parsing (dropped_reference_problems): a reference to zero, to a C0
+control other than tab, line feed and carriage return, to DEL, to a C1
+control, to a surrogate, to a noncharacter or to a code point above
+0x10FFFF, with or without its closing semicolon, is refused outright,
+naming the page and the reference. The parser does not decode every such
+spelling to the referenced character: html.unescape drops a reference to
+a C0 control other than form feed, to DEL or to a noncharacter, where a
+browser keeps the character in the DOM; it turns zero, a surrogate and an
+out-of-range reference into U+FFFD; it rewrites most C1 references to the
+windows-1252 characters a browser also shows; and a form-feed reference
+decodes to a control the allowlist refuses. So an entity spelling of a
+refused character could otherwise vanish from every decoded reading; no
+deployed page writes any numeric reference to these code points, so
+refusing the spelling itself closes the channel without modelling it,
+failing closed. A reference the parser decodes faithfully needs no rule
+here: the decoded surfaces carry the character itself, which the
+allowlist above judges.
+
 Allow rules (everything else of these shapes is refused):
   1. A run of 64 or more hex digits must be a recorded value: the checksum of
      site-src/release.json or the recomputed SHA-256 of a committed file under
@@ -233,8 +252,11 @@ Allow rules (everything else of these shapes is refused):
      in .zip whose stem holds a letter or digit is itself read and refused
      by this rule, and a .zip suffix whose own four characters are
      interleaved with group separator characters (every character that is
-     not a letter or a digit; SPLIT_ZIP) is refused outright, so a split
-     inside the suffix cannot hide the name either. Allowed: on the pages and in the
+     not a letter or a digit; SPLIT_ZIP) is refused outright, read both on
+     the case-folded text as written and on the reader_text normalization
+     (split_zip_readings), so a split inside the suffix cannot hide the
+     name, not even behind a combining mark that NFKC would compose into a
+     suffix letter before a normalized-only reading could see it. Allowed: on the pages and in the
      instruction downloads, the recorded skill and plugin zip names; in
      site/_headers, site/_redirects, site/downloads/SHA256SUMS and the
      .sha256 sidecars, additionally any committed file name under
@@ -400,8 +422,10 @@ Residuals, stated plainly (this list is a floor, not a completeness claim):
     itself a reading; a value written with a look-alike character that
     reader_text's CONFUSABLES map does not hold is not recognized, as that
     map's own comment states. A separator that survives the character
-    allowlist is a shown character or a blank, so a reader sees a split
-    value's gap; the grouped readings still read the assembly across every
+    allowlist is a shown character, a blank, or a combining mark behind a
+    letter base, whose ink lands on the neighbouring glyph, so a reader
+    sees a split value's gap or a marked letter beside it; the grouped
+    readings still read the assembly across every
     such separator: hex runs chain under rule 1, a .zip suffix assembled
     across separators is refused outright under rule 3, and a version
     assembled from runs that are not themselves version-shaped tokens is
@@ -678,6 +702,14 @@ def in_character_ranges(code: int, starts: tuple[int, ...], ranges: tuple[tuple[
     return index >= 0 and code <= ranges[index][1]
 
 
+# The ASCII characters the allowlist refuses: the C0 controls other than
+# tab, line feed and carriage return, and DEL. Every other refused class
+# (Default_Ignorable, Cf, Co, Cn, Cs, Zl, Zp and the combining marks) lies
+# outside ASCII, so ASCII text without one of these characters holds
+# nothing for forbidden_text_problems to report and skips its walk.
+ASCII_FORBIDDEN = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
 def forbidden_text_problems(rel: str, text: str, where: str) -> list[str]:
     """The character allowlist: every character of a deployed text surface
     that is a Default_Ignorable_Code_Point, of general category Cf, Co, Cn,
@@ -689,6 +721,8 @@ def forbidden_text_problems(rel: str, text: str, where: str) -> list[str]:
     carries any, so refusing the character closes the channel without
     modelling it, failing closed. Each refused code point of the text is
     named once per call."""
+    if text.isascii() and ASCII_FORBIDDEN.search(text) is None:
+        return []
     problems: list[str] = []
     combining_found = False
     for character in sorted(set(text)):
@@ -722,6 +756,71 @@ def forbidden_text_problems(rel: str, text: str, where: str) -> list[str]:
                             "letter; a mark whose base is not a letter can draw over a neighbouring "
                             "glyph, and no deployed text surface carries one, so it is refused outright")
     return problems
+
+# The numeric character references read on the raw markup of each page
+# before parsing (dropped_reference_problems). CPython's html parser and
+# html.unescape, which every decoded reading here rests on, do not decode
+# every numeric reference to its code point, with or without the closing
+# semicolon: a reference to a C0 control other than tab, line feed, form
+# feed and carriage return, to DEL or to a noncharacter is dropped (the
+# reference vanishes from the decoded text, while a browser keeps the
+# character in the DOM), and a reference to zero, to a surrogate or to a
+# code point above 0x10FFFF becomes U+FFFD. A reference to any other C1
+# control or to a form feed does decode as a browser does, but only to a
+# windows-1252 rewrite or to a control the character allowlist refuses.
+# No deployed page writes a numeric reference to any of these code
+# points, so each such spelling is refused outright on the raw markup,
+# naming the file and the reference, before any decoding can drop it.
+NUMERIC_REFERENCE = re.compile(r"&#(?:[0-9]+|[xX][0-9a-fA-F]+);?")
+
+
+def reference_refusal(code: int) -> str | None:
+    """Why a numeric character reference to this code point is refused, or
+    None when the parser decodes the reference to the code point itself and
+    the character allowlist can judge the decoded character."""
+    if code == 0 or code > 0x10FFFF or 0xD800 <= code <= 0xDFFF:
+        return "the parser decodes it to U+FFFD, not to the referenced code point"
+    if code == 0x0C:
+        return "it decodes to a form feed, a Cc control the character allowlist refuses"
+    if (code < 0x20 and code not in (0x09, 0x0A, 0x0D)) or code == 0x7F:
+        return ("html.unescape drops the reference to this control character while a browser "
+                "keeps the character in the DOM")
+    if 0x80 <= code <= 0x9F:
+        return ("the parser decodes this C1 reference to a windows-1252 character or to the "
+                "control itself, neither of which a deployed page writes")
+    if 0xFDD0 <= code <= 0xFDEF or (code & 0xFFFF) in (0xFFFE, 0xFFFF):
+        return ("html.unescape drops the reference to this noncharacter while a browser keeps "
+                "the character in the DOM")
+    return None
+
+
+def dropped_reference_problems(rel: str, raw: str) -> list[str]:
+    """The numeric character references the decoded readings cannot be
+    trusted with (NUMERIC_REFERENCE, reference_refusal), read on the raw
+    markup before parsing and refused outright, naming the file and the
+    reference, so an entity spelling of a refused character cannot vanish
+    from the decoded surfaces. Each refused spelling is named once."""
+    problems: list[str] = []
+    for reference in dict.fromkeys(NUMERIC_REFERENCE.findall(raw)):
+        body = reference[2:].rstrip(";")
+        is_hex = body[0] in "xX"
+        digits = (body[1:] if is_hex else body).lstrip("0")
+        if not digits:
+            code = 0
+        elif len(digits) > 7:
+            # 8 or more significant digits name a code point above 0x10FFFF
+            # in either base; the exact value does not matter to the rule.
+            code = 0x110000
+        else:
+            code = int(digits, 16 if is_hex else 10)
+        why = reference_refusal(code)
+        if why is not None:
+            problems.append(f"{rel}: the raw markup holds the numeric character reference {reference}; "
+                            f"{why}, so no decoded reading here can be trusted to see what a browser "
+                            "shows for it; no deployed page writes such a reference, so it is refused "
+                            "outright before parsing")
+    return problems
+
 
 # The contiguous literal forms (reading (c)) and the normalized forms the
 # other readings are scanned with. reader_text folds the case, so the
@@ -812,13 +911,26 @@ def is_group_separator(character: str) -> bool:
     return not character.isalnum()
 
 
+# A group separator is never a letter or a digit (is_group_separator is the
+# complement of str.isalnum), so a gap holding an alphanumeric character
+# never chains. In a str pattern [^\W_] is exactly the alphanumeric
+# characters (\w is those plus the underscore, and the underscore is a
+# separator), so this search is a pre-check at regex speed, and
+# is_group_separator still decides every gap the pre-check admits.
+ALNUM_CHARACTER = re.compile(r"[^\W_]")
+
+
 # Allow rule 3's split-suffix reading: a .zip suffix whose four characters
 # are interleaved with group separator characters. In a str pattern [\W_] is
 # exactly the characters is_group_separator reads as separators, because \w
 # matches the alphanumeric characters of str.isalnum() plus the underscore.
 # A contiguous .zip is the zip-name token reading's to judge; an interleaved
 # spelling is written on no deployed surface, so split_zip_problems refuses
-# it outright, and a split inside the suffix cannot hide a name.
+# it outright, on the case-folded text as written and on the reader_text
+# normalization together (split_zip_readings), and a split inside the
+# suffix cannot hide a name, not even behind a combining mark that NFKC
+# composes into a suffix letter (z plus U+0301 reads as a single accented
+# letter after NFKC, so only the as-written reading sees that split).
 SPLIT_ZIP = re.compile(r"\.[\W_]*z[\W_]*i[\W_]*p(?![0-9a-z])")
 # A hex run of any length, for the chain reading (NORM_HEX reads only runs
 # of checksum length).
@@ -1684,7 +1796,8 @@ def separator_chains(pattern: re.Pattern, text: str) -> list[list[str]]:
     current: list[str] = []
     last_end = 0
     for match in pattern.finditer(text):
-        if current and all(is_group_separator(ch) for ch in text[last_end:match.start()]):
+        gap = text[last_end:match.start()]
+        if current and ALNUM_CHARACTER.search(gap) is None and all(map(is_group_separator, gap)):
             current.append(match.group(0))
         else:
             if current:
@@ -1731,13 +1844,26 @@ def grouped_version_problems(facts: FileFacts, rel: str, text: str, where: str) 
     return problems
 
 
+def split_zip_readings(text: str) -> tuple[str, str]:
+    """The 2 readings the split-suffix rule scans: the case-folded text as
+    written, in which a combining mark still sits between the suffix
+    letters NFKC would compose it into, and the reader_text normalization,
+    in which a confusable or compatibility spelling reads in ASCII form."""
+    return (text.casefold(), reader_text(text))
+
+
 def split_zip_problems(rel: str, text: str, where: str) -> list[str]:
     """Allow rule 3's split-suffix reading: a .zip suffix whose characters
     are interleaved with group separator characters (SPLIT_ZIP) is written
     on no deployed surface, so it is refused outright, naming the spelling;
-    the contiguous spelling is left to the zip-name token reading."""
+    the contiguous spelling is left to the zip-name token reading. The rule
+    scans both readings of split_zip_readings, so neither NFKC composition
+    nor a confusable spelling hides the split."""
+    found_spellings: dict[str, None] = {}
+    for reading in split_zip_readings(text):
+        found_spellings.update(dict.fromkeys(SPLIT_ZIP.findall(reading)))
     problems: list[str] = []
-    for found in dict.fromkeys(SPLIT_ZIP.findall(text)):
+    for found in found_spellings:
         if found != ".zip":
             problems.append(f"{rel}: {where} holds the .zip suffix {found!r} assembled across group "
                             "separator characters; a zip name and its suffix are written contiguously "
@@ -1806,7 +1932,12 @@ def count_problems(rel: str, where: str, found_hex: list[str], sentences: int,
 # and bytecode writing off), so this reading loads the vendored html5lib as
 # the generator's own robots guard loads it. The child reads one JSON object
 # of page texts by repository-relative name from stdin, parses each page with
-# scripting off and with scripting on, and writes its foreign findings as one
+# scripting off and, when the page holds the noscript spelling anywhere in
+# its markup, with scripting on as well (the vendored parser consults the
+# scripting flag only to decide how a noscript start tag parses, and a
+# noscript element cannot open without that spelling in the markup, which a
+# tag name carries literally, so both trees are equal on a page without it),
+# and writes its foreign findings as one
 # JSON list of [page, container, kind, detail] entries: every element
 # descendant of an svg or math element whose local name is outside
 # FOREIGN_ALLOWED_ELEMENTS (a nested svg or math included), and every
@@ -1869,7 +2000,8 @@ def walk(element, page):
 
 
 for page in sorted(pages):
-    for scripting in (False, True):
+    modes = (False, True) if "noscript" in pages[page].lower() else (False,)
+    for scripting in modes:
         parser = html5lib.HTMLParser(tree=html5lib.getTreeBuilder("etree"), namespaceHTMLElements=True)
         walk(parser.parse(pages[page], scripting=scripting), page)
 sys.stdout.write(json.dumps(sorted(list(entry) for entry in found)))
@@ -1951,8 +2083,12 @@ def page_problems(facts: FileFacts, rel: str, raw: str) -> list[str]:
     # The character allowlist runs on the raw text here and on every decoded
     # surface below, so a forbidden character written literally anywhere in
     # the markup, or spelled as a character reference in any channel the
-    # parser decodes, is refused outright before any value comparison.
+    # parser decodes, is refused outright before any value comparison; and
+    # a numeric reference the parser would drop or rewrite instead of
+    # decoding is refused on the raw markup itself, before parsing, so the
+    # entity spelling of a refused character cannot vanish unseen.
     problems += forbidden_text_problems(rel, raw, "the raw markup")
+    problems += dropped_reference_problems(rel, raw)
 
     if parser.base_tags:
         problems.append(f"{rel}: the page carries a base element, which rebases every relative address on "
@@ -2075,25 +2211,27 @@ def page_problems(facts: FileFacts, rel: str, raw: str) -> list[str]:
     scan_urls(facts, rel, norm_raw, "the raw markup (reader_text)", problems, folded=True)
 
     # Reading (a): the joined renderable reading, folds open, hidden included.
-    flow = reader_text("".join(parser.flow))
+    flow_text = "".join(parser.flow)
+    flow = reader_text(flow_text)
     found, sentences = scan_normalized(facts, rel, flow, "the joined renderable reading", problems)
     problems += count_problems(rel, "the joined renderable reading", found, sentences,
                                expected_hex, expected_sentences, facts)
     scan_urls(facts, rel, flow, "the joined renderable reading", problems, folded=True)
     problems += grouped_hex_problems(rel, flow, "the joined renderable reading")
     problems += grouped_version_problems(facts, rel, flow, "the joined renderable reading")
-    problems += split_zip_problems(rel, flow, "the joined renderable reading")
+    problems += split_zip_problems(rel, flow_text, "the joined renderable reading")
 
     # Reading (d): the sighted reading, hidden and template text omitted,
     # joined only where the rendered boxes join.
-    visible = reader_text("".join(parser.visible))
+    visible_text = "".join(parser.visible)
+    visible = reader_text(visible_text)
     found, sentences = scan_normalized(facts, rel, visible, "the sighted reading", problems)
     problems += count_problems(rel, "the sighted reading", found, sentences,
                                expected_hex, expected_sentences, facts)
     scan_urls(facts, rel, visible, "the sighted reading", problems, folded=True)
     problems += grouped_hex_problems(rel, visible, "the sighted reading")
     problems += grouped_version_problems(facts, rel, visible, "the sighted reading")
-    problems += split_zip_problems(rel, visible, "the sighted reading")
+    problems += split_zip_problems(rel, visible_text, "the sighted reading")
 
     # The label tie of allow rule 5.
     problems += label_problems(facts, rel, parser.anchors)
@@ -2188,7 +2326,7 @@ def page_problems(facts: FileFacts, rel: str, raw: str) -> list[str]:
         norm = reader_text(text)
         problems += grouped_hex_problems(rel, norm, where)
         problems += grouped_version_problems(facts, rel, norm, where)
-        problems += split_zip_problems(rel, norm, where)
+        problems += split_zip_problems(rel, text, where)
     return problems
 
 
@@ -2301,7 +2439,7 @@ def text_file_problems(facts: FileFacts, rel: str, raw: str) -> list[str]:
     # every text file, the checksum files included: those files hold only
     # contiguous names and digests, so the readings stay silent there.
     problems += grouped_version_problems(facts, rel, reader_text(raw), "the file (reader_text)")
-    problems += split_zip_problems(rel, reader_text(raw), "the file (reader_text)")
+    problems += split_zip_problems(rel, raw, "the file")
     return problems
 
 

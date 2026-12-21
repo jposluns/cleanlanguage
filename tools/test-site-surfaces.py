@@ -11,9 +11,9 @@ The suite holds the site-wide allow gate 4 ways:
    tools/check-install-page.py; tools/test-build-site.py and
    tools/test-gensrc-regenerate.py hold tools/build-site.py).
 
-2. The payload corpus: every payload that ever executed a bypass, of the old
-   deny scans or of a weaker reading of this gate, is a permanent
-   refusal case. Each case copies a pristine
+2. The payload corpus: a permanent refusal case for each payload class the
+   gate must refuse (forged and replayed values, split, grouped, confusable
+   and entity spellings, refused channels and layouts). Each case copies a pristine
    fixture of the committed tree, injects the payload into a built page or a
    deployed file, runs the gate whole in a subprocess, and requires exit 1
    with the expected report. The pristine fixture itself must pass (the
@@ -43,12 +43,17 @@ The suite holds the site-wide allow gate 4 ways:
    that is not a letter or a digit, every one of which must be refused,
    and (b) its character allowlist is called on each code point of every
    refused class (Default_Ignorable_Code_Point from this suite's own copy
-   of the standard's ranges, the categories Cf, Co, Cn, Cs, Zl and Zp, the
-   Cc controls other than tab, line feed and carriage return, and each
-   combining mark behind a digit base), every one of which must be
-   refused, while each combining mark behind a letter base must pass. The
-   walks derive those sets on their own, from str.isalnum, unicodedata and
-   the recorded ranges, so a gate whose derivation reverts to a hand list
+   of the standard's ranges, the categories Cf, Co, Cn, Cs, Zl and Zp, and
+   the Cc controls other than tab, line feed and carriage return), probed
+   bare and behind a letter base, every probe of which must be refused: a
+   gate that loses a default-ignorable combining range still refuses the
+   bare mark through its combining-mark anchor, so only the letter-base
+   probe can see that loss. Each combining mark outside the refused
+   classes must be refused behind a digit base and must pass behind a
+   letter base. The walks derive those sets on their own, from
+   str.isalnum, unicodedata and the recorded ranges, and probe the gate in
+   batches, one reading call for many code points, with every refusal read
+   back per code point, so a gate whose derivation reverts to a hand list
    or loses a recorded range fails here on every code point it misses,
    even if the byte pin is re-recorded.
 
@@ -59,6 +64,7 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
+import re
 import shutil
 import subprocess
 import sys
@@ -76,7 +82,7 @@ LOADED_TOOLS = ("check-install-page.py", "build-site.py")
 # The byte pin of the gate. A reviewer records the new digest here in the same
 # reviewed change as any change to tools/check-site-surfaces.py; until then,
 # every case below refuses to run.
-GATE_SHA256 = "0d8652c15d3f4dad11b3e0f567013de9f9f97a93d1f1eb2cc6d741e8412bd44c"
+GATE_SHA256 = "be43c3ae7d3fce2b0fa3f90f15d8725c91114b0a711d60ed28046e019bc2db1f"
 
 RECORDED_CHECKSUM = "5fd540f8033c867d2c602bd964acc3dd81178125b9004c119f15c03fbe70c5a8"
 FORGED_HEX = "deadbeef" * 8
@@ -148,6 +154,15 @@ def load_gate_module():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def named_codes(problems: list[str]) -> frozenset[int]:
+    """The code points a batched character-allowlist call names in its
+    report lines, each as U+XXXX; the walks read each refusal back from
+    these names, so a batch probes many code points in one call while every
+    code point keeps its own verdict."""
+    return frozenset(int(found, 16) for problem in problems
+                     for found in re.findall(r"U\+([0-9A-Fa-f]{4,6})", problem))
 
 
 def md_digest() -> str:
@@ -304,8 +319,8 @@ for plain, lookalikes in sorted(SENTENCE_CONFUSABLES.items()):
 # display: contents).
 DOC_ANCHOR = "</div></div>\n</main>"
 # The hidden-decoy, address, zip, version and artefact-layout corpus: each
-# entry is an executed bypass kept as a permanent refusal case, and the
-# hosted-pair layout is a permanent acceptance.
+# entry is a permanent refusal case of one spelling or layout the gate must
+# refuse, and the hosted-pair layout is a permanent acceptance.
 REFUSALS += [
     ("a hex run split by a hidden inline decoy",
      "site/use/index.html", "</main>",
@@ -439,8 +454,8 @@ REFUSALS += [
 ]
 
 # The parser-divergence, redirect, artefact-layout and grouped-run corpus:
-# each entry is an executed bypass kept as a permanent refusal case.
-# GROUPED_TRUE is the recorded checksum in shown groups of 8.
+# each entry is a permanent refusal case of one spelling or layout the gate
+# must refuse. GROUPED_TRUE is the recorded checksum in shown groups of 8.
 GROUPED_TRUE = " ".join(RECORDED_CHECKSUM[i:i + 8] for i in range(0, 64, 8))
 REFUSALS += [
     ("a self-closing anchor spelling that would close with an empty label",
@@ -567,7 +582,8 @@ REFUSALS += [
 ]
 
 # The chain-accounting, refused-channel and redirect-record corpus: each
-# entry is an executed bypass kept as a permanent refusal case.
+# entry is a permanent refusal case of one spelling or layout the gate must
+# refuse.
 REFUSALS += [
     # The grouped-run chain accounting: a forged grouped value glued through
     # separators onto the page's own generated digest is refused, never
@@ -686,10 +702,11 @@ REFUSALS += [
      "cleanlanguage-1.0.19.zip.sha256 302\n", "follows the record"),
 ]
 
-# The foreign-content corpus: each executed divergence between a hand-written
-# foreign-boundary model and the tree a browser builds is a permanent refusal
-# case, held by the gate's 2 independent layers (the token grammar over the
-# foreign element stack, and the browser tree of the vendored HTML5 parser).
+# The foreign-content corpus: each case writes a payload on which a
+# hand-written foreign-boundary model and the tree a browser builds can
+# diverge, held by the gate's 2 independent layers (the token grammar over
+# the foreign element stack, and the browser tree of the vendored HTML5
+# parser).
 GROUPED_FORGED = ("SHA-256: deadbeef deadbeef deadbeef deadbeef deadbeef deadbeef deadbeef deadbeef")
 REFUSALS += [
     # A stray mismatched foreign end tag: HTML5 ignores </math> inside an
@@ -794,15 +811,15 @@ REFUSALS += [
      "does not serve that artefact"),
 ]
 
-# The character-allowlist and assembled-value corpus: each payload executed a
-# bypass of readings that drew their separator or invisible-character sets as
-# lists, so each is a permanent refusal case of the derived readings: the
-# default-ignorable Khitan small script filler (U+16FE4, a combining mark
-# outside Cf), the interlinear annotation characters (U+FFF9 to U+FFFB, Cf
-# outside Default_Ignorable), the Egyptian hieroglyph format characters
-# (U+13430 to U+1343F, Cf outside Default_Ignorable), a combining mark with
-# no base letter, a shown punctuation separator, a split version and a split
-# .zip suffix.
+# The character-allowlist and assembled-value corpus: separators and
+# invisible characters that a reading drawn as a hand list can miss, each a
+# permanent refusal case of the derived readings: the default-ignorable
+# Khitan small script filler (U+16FE4, a combining mark outside Cf), the
+# interlinear annotation characters (U+FFF9 to U+FFFB, Cf outside
+# Default_Ignorable), the Egyptian hieroglyph format characters (U+13430 to
+# U+1343F, Cf outside Default_Ignorable), a combining mark with no base
+# letter, a default-ignorable combining mark behind a letter base, a shown
+# punctuation separator, a split version and a split .zip suffix.
 REFUSALS += [
     ("a period-grouped forged checksum",
      "site/use/index.html", "</main>",
@@ -839,12 +856,49 @@ REFUSALS += [
     ("an entity-coded hex run in style content spelled with hex-digit references",
      "site/use/index.html", "</main>",
      "<style>/* " + "deadbee&#x66;" * 8 + " */</style></main>", "decoded surfaces"),
+    # The split-suffix reading on the text as written: NFKC composes z plus
+    # U+0301 into one accented letter, so only the case-folded as-written
+    # reading of split_zip_readings can see this split.
+    ("a zip name whose suffix holds a combining acute that NFKC composes into the z",
+     "site/use/index.html", "</main>", "<p>evilname.z\u0301ip</p></main>", ".zip suffix"),
+    # A default-ignorable combining mark behind a letter base: the combining
+    # anchor accepts the mark there, so only the recorded default-ignorable
+    # range refuses it, and the paired range-drop mutation below binds the
+    # range through this case.
+    ("a variation selector behind a letter base",
+     "site/use/index.html", "</main>", "<p>ab\ufe0fcd</p></main>", "U+FE0F"),
 ]
-# The invisible separators the verifier's payloads used: the Khitan small
-# script filler, the interlinear annotation characters and the Egyptian
-# hieroglyph format controls. One combined fixture in main() plants a forged
-# checksum grouped by each of them on one page; the gate must refuse the page
-# and name every one of these code points.
+
+# The dropped-reference corpus: numeric character references the parser
+# drops or rewrites instead of decoding to the referenced code point, each
+# spelling family a permanent refusal case of dropped_reference_problems
+# (decimal and hexadecimal, with and without the closing semicolon, dropped
+# C0 and DEL, a dropped noncharacter, replaced zero, surrogate and
+# out-of-range references, and a rewritten C1 reference).
+REFUSALS += [
+    ("a backspace reference the parser drops",
+     "site/use/index.html", "</main>", "<p>ab&#8;cd</p></main>", "&#8;"),
+    ("a DEL reference the parser drops",
+     "site/use/index.html", "</main>", "<p>ab&#x7F;cd</p></main>", "&#x7F;"),
+    ("a vertical-tab reference without its semicolon",
+     "site/use/index.html", "</main>", "<p>ab&#11cd</p></main>", "numeric character reference &#11"),
+    ("a noncharacter reference the parser drops",
+     "site/use/index.html", "</main>", "<p>ab&#xFDD0;cd</p></main>", "&#xFDD0;"),
+    ("a surrogate reference the parser replaces",
+     "site/use/index.html", "</main>", "<p>ab&#xD800;cd</p></main>", "&#xD800;"),
+    ("a zero reference the parser replaces",
+     "site/use/index.html", "</main>", "<p>ab&#0;cd</p></main>", "&#0;"),
+    ("an out-of-range reference the parser replaces",
+     "site/use/index.html", "</main>", "<p>ab&#x110000;cd</p></main>", "&#x110000;"),
+    ("a C1 control reference the parser rewrites",
+     "site/use/index.html", "</main>", "<p>ab&#x85;cd</p></main>", "&#x85;"),
+]
+# The invisible format characters that can group a forged checksum while a
+# renderer shows no gap: the Khitan small script filler, the interlinear
+# annotation characters and the Egyptian hieroglyph format controls. One
+# combined fixture in main() plants a forged checksum grouped by each of
+# them on one page; the gate must refuse the page and name every one of
+# these code points.
 GROUPED_FORGED_CODES = (0x16FE4, 0xFFF9, 0xFFFA, 0xFFFB, *range(0x13430, 0x13440))
 
 # The layouts the gate must keep accepting: (name, keyword or edit) applied to
@@ -1392,9 +1446,21 @@ MUTATIONS = [
      '    for chain in separator_chains(DOTTED_RUN, ""):',
      "a split version with a shown separator", "payload-passes"),
     ("the split-suffix reading dropped",
-     "    for found in dict.fromkeys(SPLIT_ZIP.findall(text)):",
-     '    for found in dict.fromkeys(SPLIT_ZIP.findall("")):',
+     "    for reading in split_zip_readings(text):",
+     '    for reading in split_zip_readings(""):',
      "a zip name whose suffix is split by a space", "payload-passes"),
+    ("the split-suffix reading narrowed to the normalized text alone",
+     "    return (text.casefold(), reader_text(text))",
+     "    return (reader_text(text),)",
+     "a zip name whose suffix holds a combining acute that NFKC composes into the z", "payload-passes"),
+    ("the variation-selector range dropped from the recorded default-ignorable ranges",
+     "(0x3164, 0x3164), (0xFE00, 0xFE0F), (0xFEFF, 0xFEFF),",
+     "(0x3164, 0x3164), (0xFEFF, 0xFEFF),",
+     "a variation selector behind a letter base", "payload-passes"),
+    ("the dropped-reference scan dropped",
+     "    problems += dropped_reference_problems(rel, raw)",
+     "    problems += []",
+     "a backspace reference the parser drops", "payload-passes"),
 ]
 
 
@@ -1609,20 +1675,35 @@ def main() -> int:
     # own, never taken from the gate's is_group_separator, so a gate whose
     # separator reading reverts to a drawn list fails this walk on every
     # code point the list misses (U+1680 OGHAM SPACE MARK, U+0085 NEL and
-    # the period among them), even with the byte pin re-recorded. A broken
-    # gate names the first 20 missed code points and the count of the rest.
+    # the period among them), even with the byte pin re-recorded. The
+    # probes run in batches joined by the letter Q, which is alphanumeric
+    # and so never chains, so each probe stays its own chain and one
+    # grouped-run call must refuse every probe of its batch, one report
+    # line each; a batch whose refusal count differs is split and retried
+    # down to single probes, where the single-probe verdict decides, so
+    # every missed code point is found and named exactly. A broken gate
+    # names the first 20 missed code points and the count of the rest.
     gate_module = load_gate_module()
     separator_misses: list[int] = []
-    separators_walked = 0
-    for code_point in range(0x110000):
-        separator = chr(code_point)
-        if separator.isalnum():
-            continue
-        separators_walked += 1
-        grouped = separator.join(["deadbeef"] * 8)
-        if gate_module.grouped_hex_problems("site/use/index.html", grouped, "page text") == []:
-            separator_misses.append(code_point)
-        cases += 1
+    separators = [code_point for code_point in range(0x110000) if not chr(code_point).isalnum()]
+
+    def probe_separators(codes: list[int]) -> None:
+        text = "Q".join(chr(code).join(["deadbeef"] * 8) for code in codes)
+        problems = gate_module.grouped_hex_problems("site/use/index.html", text, "page text")
+        if len(problems) == len(codes):
+            return
+        if len(codes) == 1:
+            if not problems:
+                separator_misses.append(codes[0])
+            return
+        middle = len(codes) // 2
+        probe_separators(codes[:middle])
+        probe_separators(codes[middle:])
+
+    for start in range(0, len(separators), 65536):
+        probe_separators(separators[start:start + 65536])
+    separators_walked = len(separators)
+    cases += separators_walked
     for code_point in separator_misses[:20]:
         failures.append("the grouped-run reading accepts 8 forged hex groups separated by "
                         f"U+{code_point:04X} "
@@ -1639,41 +1720,55 @@ def main() -> int:
 
     # The character-allowlist walk (way 4b of the docstring): every code
     # point of each refused class must be refused by the gate's
-    # forbidden_text_problems, and every combining mark outside the other
-    # refused classes must be refused behind a digit base and accepted
-    # behind a letter base, binding the anchor in both directions. The
-    # classes are derived here from unicodedata and from this suite's own
+    # forbidden_text_problems, probed bare and behind the letter base x, so
+    # a recorded default-ignorable range stays bound even for its combining
+    # marks: a gate that loses such a range still refuses the bare mark
+    # through its combining-mark anchor (the neighbouring probe character
+    # is no letter), and only the letter-base probe fails on exactly the
+    # lost code points. Every combining mark outside the refused classes
+    # must be refused behind a digit base and accepted behind a letter
+    # base, binding the anchor in both directions. The classes are derived
+    # here from unicodedata and from this suite's own
     # SUITE_DEFAULT_IGNORABLE ranges, never from the gate's constants, so a
     # gate whose derivation or recorded ranges lose a member fails here on
-    # that code point. A broken gate names the first 20 missed code points
-    # of each walk and the count of the rest.
-    forbidden_misses: list[int] = []
-    anchor_misses: list[int] = []
-    forbidden_walked = 0
-    marks_walked = 0
+    # that code point. The probes run in batches, one allowlist call for
+    # many code points, and each refusal is read back per code point from
+    # the U+XXXX name in its report line (named_codes), so no code point's
+    # verdict rests on another's. A broken gate names the first 20 missed
+    # code points of each walk and the count of the rest.
+    forbidden_codes: list[int] = []
+    mark_codes: list[int] = []
     for code_point in range(0x110000):
         character = chr(code_point)
         category = unicodedata.category(character)
         if (character in SUITE_DEFAULT_IGNORABLE
                 or category in ("Cf", "Co", "Cn", "Cs", "Zl", "Zp")
                 or (category == "Cc" and character not in "\t\n\r")):
-            forbidden_walked += 1
-            if gate_module.forbidden_text_problems("site/use/index.html", character, "page text") == []:
-                forbidden_misses.append(code_point)
-            cases += 1
+            forbidden_codes.append(code_point)
         elif category in ("Mn", "Me"):
-            marks_walked += 1
-            if (gate_module.forbidden_text_problems("site/use/index.html", "2" + character,
-                                                    "page text") == []
-                    or gate_module.forbidden_text_problems("site/use/index.html", "x" + character,
-                                                           "page text") != []):
-                anchor_misses.append(code_point)
-            cases += 1
+            mark_codes.append(code_point)
+    forbidden_misses: list[int] = []
+    for start in range(0, len(forbidden_codes), 65536):
+        batch = forbidden_codes[start:start + 65536]
+        bare = named_codes(gate_module.forbidden_text_problems(
+            "site/use/index.html", "".join(map(chr, batch)), "page text"))
+        lettered = named_codes(gate_module.forbidden_text_problems(
+            "site/use/index.html", "".join("x" + chr(code) for code in batch), "page text"))
+        forbidden_misses += [code for code in batch if code not in bare or code not in lettered]
+    behind_digit = named_codes(gate_module.forbidden_text_problems(
+        "site/use/index.html", "".join("2" + chr(code) for code in mark_codes), "page text"))
+    behind_letter = named_codes(gate_module.forbidden_text_problems(
+        "site/use/index.html", "".join("x" + chr(code) for code in mark_codes), "page text"))
+    anchor_misses = [code for code in mark_codes
+                     if code not in behind_digit or code in behind_letter]
+    forbidden_walked = len(forbidden_codes)
+    marks_walked = len(mark_codes)
+    cases += forbidden_walked + marks_walked
     for code_point in forbidden_misses[:20]:
         failures.append(f"the character allowlist accepts U+{code_point:04X} "
-                        f"({unicodedata.name(chr(code_point), 'an unnamed code point')}), a code point "
-                        "of a refused class (Default_Ignorable, Cf, Co, Cn, Cs, Zl, Zp, or Cc outside "
-                        "tab, line feed and carriage return)")
+                        f"({unicodedata.name(chr(code_point), 'an unnamed code point')}), bare or "
+                        "behind a letter base, a code point of a refused class (Default_Ignorable, "
+                        "Cf, Co, Cn, Cs, Zl, Zp, or Cc outside tab, line feed and carriage return)")
     if len(forbidden_misses) > 20:
         failures.append(f"the character allowlist accepts {len(forbidden_misses) - 20} further code "
                         "points of the refused classes beyond the 20 named above")
@@ -1737,10 +1832,18 @@ def main() -> int:
                             f"the unreadable-input message: {result.stdout}{result.stderr}")
         cases += 1
 
+        # The corpus loops record each case's real-gate result by name; the
+        # mutation matrix reads the recorded result instead of running the
+        # real gate again on an identically prepared copy, so each direction
+        # still binds the real gate's verdict while the suite runs each
+        # corpus case once.
+        refusal_results: dict[str, subprocess.CompletedProcess] = {}
+        unreadable_results: dict[str, subprocess.CompletedProcess] = {}
         for number, (name, relative, old, new, fragment) in enumerate(REFUSALS, start=1):
             root = case_root(base, pristine, number)
             apply_case(root, relative, old, new)
             result = run_gate(root)
+            refusal_results[name] = result
             report = result.stdout + result.stderr
             if result.returncode != 1:
                 failures.append(f"refusal case {name!r}: exit {result.returncode}, not 1: {report}")
@@ -1748,13 +1851,13 @@ def main() -> int:
                 failures.append(f"refusal case {name!r}: the report does not hold {fragment!r}: {report}")
             cases += 1
 
-        # The grouped forged-checksum payloads of the findings, combined in
-        # one fixture: each code point of GROUPED_FORGED_CODES groups its own
-        # forged 64-digit checksum on one page (the letter x between payloads
-        # keeps the runs from chaining into each other). One run reads every
-        # refusal because each payload binds the same two readings, the
-        # character allowlist and the grouped-run reading; the gate must exit
-        # 1 and name every one of the code points.
+        # The grouped forged-checksum fixture: each code point of
+        # GROUPED_FORGED_CODES groups its own forged 64-digit checksum on
+        # one page (the letter x between payloads keeps the runs from
+        # chaining into each other). One run reads every refusal because
+        # each payload binds the same two readings, the character allowlist
+        # and the grouped-run reading; the gate must exit 1 and name every
+        # one of the code points.
         root = case_root(base, pristine, "grouped-forged")
         combined = "x".join(("deadbeef" + chr(code)) * 7 + "deadbeef"
                             for code in GROUPED_FORGED_CODES)
@@ -1785,6 +1888,7 @@ def main() -> int:
             shutil.copytree(pristine, root)
             apply_case(root, relative, old, new)
             result = run_gate(root)
+            unreadable_results[name] = result
             if result.returncode != 3:
                 failures.append(f"unreadable case {name!r}: exit {result.returncode}, not 3: "
                                 f"{result.stdout}{result.stderr}")
@@ -1799,7 +1903,7 @@ def main() -> int:
                 root = base / f"mutation-{number}" / "repo"
                 shutil.copytree(pristine, root)
                 apply_case(root, case[1], case[2], case[3])
-                real = run_gate(root)
+                real = refusal_results[flipped]
                 mutated = run_gate(root, gate)
                 if real.returncode != 1:
                     failures.append(f"mutation {name!r}: the real gate does not refuse {flipped!r}")
@@ -1820,7 +1924,7 @@ def main() -> int:
                 root = base / f"mutation-{number}" / "repo"
                 shutil.copytree(pristine, root)
                 apply_case(root, case[1], case[2], case[3])
-                real = run_gate(root)
+                real = unreadable_results[flipped]
                 mutated = run_gate(root, gate)
                 if real.returncode != 3:
                     failures.append(f"mutation {name!r}: the real gate does not exit 3 on {flipped!r}")
@@ -1833,7 +1937,7 @@ def main() -> int:
                 root = base / f"mutation-{number}" / "repo"
                 shutil.copytree(pristine, root)
                 apply_case(root, case[1], case[2], case[3])
-                real = run_gate(root)
+                real = refusal_results[flipped]
                 mutated = run_gate(root, gate)
                 if real.returncode != 1:
                     failures.append(f"mutation {name!r}: the real gate does not refuse {flipped!r}")
