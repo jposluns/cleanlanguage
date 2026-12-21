@@ -354,15 +354,19 @@ What it verifies
    Pages reads each. A rule whose source ``reaches_install`` reads as able
    to match an install page fails, unless the whole rule, fields and all, is
    the 301 of a folded family page, exactly
-   ``/install/<family>/ /install/ 301`` (``INSTALL_REDIRECTS``) and each
-   exactly once, so of the rules that reach an install page exactly the 5
+   ``/install/<family> /install/ 301`` or
+   ``/install/<family>/ /install/ 301`` (``INSTALL_REDIRECTS``, each family
+   in both spellings, since a rule is read as matching only its exact
+   source and no folder is left at the folded address for Pages to add the
+   slash for) and each
+   exactly once, so of the rules that reach an install page exactly the 10
    committed 301s pass, and a rewrite (status 200) of 1 of them, another
-   status, another destination, a 6th rule into ``/install/``, a splat or
-   placeholder form and a duplicate all fail; the file must hold all 5, so a
+   status, another destination, an 11th rule into ``/install/``, a splat or
+   placeholder form and a duplicate all fail; the file must hold all 10, so a
    file missing 1 of them fails (every moved page path gets a 301 kept
    indefinitely); any other rule whose destination ``reaches_install``
    reads, failing closed, as able to reach the install page or a path under
-   it fails, whatever its source and status, so a 6th rule into
+   it fails, whatever its source and status, so an 11th rule into
    ``/install/`` fails from any source and in any spelling: without the
    trailing slash, with a fragment or a query, a subpath such as
    ``/install/claude/``, ``/install/index.html`` as a 200 rewrite, a full
@@ -560,13 +564,14 @@ What it verifies
    allow list (each Markdown one holds exactly its own file's SHA-256, by
    ``download_problems``, and the skill download is held byte for byte) and
    no forged element can pass itself off as a checksum's place
-   (``rendered_problems``). The anti-forgery scans of page text and links
-   that this gate once ran (checksum-shaped runs, sentence copies, zip
-   names, version strings and download-shaped links, in the raw markup and
-   in the page as a reader sees it) moved to the site-wide allow gate
-   ``tools/check-site-surfaces.py``, which holds every deployed text surface
-   of every page, this one included, to the generator's recorded emissions
-   and allow-lists every link; this gate keeps the byte pin and the
+   (``rendered_problems``). This gate runs no scan of the page's other text
+   or links for a checksum-shaped run, a copy of the checksum sentence, a
+   zip name, a version string or a download-shaped link, in the raw markup
+   or in the page as a reader sees it: ``tools/build-site.py`` refuses such
+   a literal in a page source (its source allow rule), check 6 of
+   ``tools/check-release-links.py`` holds every bare zip name on a page to
+   the release, and no gate scans the built pages site-wide for the others,
+   a residual; this gate keeps the byte pin and the
    structural pins above. Before every
    other check reads the page, ``sum_block_text`` writes the placeholder
    state of the recorded version in place of the release state, only where
@@ -1030,12 +1035,15 @@ FAMILY_NAMES = {"claude": "Claude", "chatgpt": "ChatGPT", "gemini": "Gemini", "c
 FAMILY_TARGETS = {f"#{fam}": fam for fam in FAMILIES}
 # Check 7: the only rules of site/_redirects whose source can match an install page, and the only rules whose
 # destination reaches_install reads, failing closed, as able to reach the install page or a path under it: the 301 of
-# each folded family page, exactly "/install/<family>/ /install/ 301", each
+# each folded family page in each of its 2 spellings, exactly "/install/<family> /install/ 301" and
+# "/install/<family>/ /install/ 301", each
 # required exactly once (the CleanLanguage row of the site table; migration rule: every moved page path gets a 301
-# kept indefinitely). Any other such rule fails, a rewrite (status 200) of 1 of the 5, a 6th redirect into /install/
-# from any source and in any spelling of the destination, and a duplicate of 1 of the 5 included, and so does a file
-# without all 5.
-INSTALL_REDIRECTS = tuple((f"/install/{fam}/", "/install/", "301") for fam in FAMILIES)
+# kept indefinitely). The spelling without the trailing slash is required too: once the folded page's folder is gone,
+# Pages has no asset there to add the slash for, and a rule of site/_redirects is read as matching only its exact
+# source, as the file's /privacy and /privacy/ pair shows. Any other such rule fails, a rewrite (status 200) of 1 of
+# the 10, an 11th redirect into /install/ from any source and in any spelling of the destination, and a duplicate of
+# 1 of the 10 included, and so does a file without all 10.
+INSTALL_REDIRECTS = tuple((f"/install/{fam}{slash}", "/install/", "301") for fam in FAMILIES for slash in ("", "/"))
 # Check 8: the checksum that a version bump writes into site-src/release.json until the post-release flip records
 # the published one, and the count of 0 digits at or above which release_record() refuses any other checksum as near
 # the placeholder, such as a mistyped one, as load_release() of tools/build-site.py refuses it.
@@ -1539,8 +1547,8 @@ READER_UNSEEN = dict.fromkeys(map(ord, ZERO_WIDTH.replace("\u00a0", "") + INVISI
 
 
 def reader_text(data: str) -> str:
-    """Text as a reader can read it, the shared normalization of this gate's allow rules and of
-    tools/check-site-surfaces.py, which loads it from here: U+0000 and the characters of ZERO_WIDTH and INVISIBLE deleted
+    """Text as a reader can read it, the normalization that a scan of the reader's text uses (no check of this gate
+    calls it today): U+0000 and the characters of ZERO_WIDTH and INVISIBLE deleted
     (READER_UNSEEN, the no-break space aside, which shows as a space), compatibility forms folded to the plain forms
     a reader can take them for (NFKC: the fullwidth letters, digits and hyphen and the one-dot leader among them),
     the case folded, and each character of CONFUSABLES read as the ASCII character it resembles. CONFUSABLES holds
@@ -1584,8 +1592,8 @@ class PageParser(HTMLParser):
         # The reader's text of the page: each run of text that no element hides, character
         # references decoded and comments dropped as the parser reads them, joined across inline elements, with a
         # line feed where a shown element of FLOW_BREAKS starts or ends; text inside an element carrying the class
-        # "sum" is left out, because rendered_problems() holds those elements one by one instead. The site-wide
-        # reader's-text scans live in tools/check-site-surfaces.py; this flow stays for the parser's own rules.
+        # "sum" is left out, because rendered_problems() holds those elements one by one instead. No check of this
+        # gate scans this text today; this flow stays for the parser's own rules.
         self.flow: list[str] = []
         self.texts: list[tuple[int, int]] = []
         self.page_hidden = False
@@ -2259,9 +2267,10 @@ def target_problem(fields: list[str]) -> str | None:
 def redirect_problems(redirects: str) -> list[str]:
     """Check 7: each line of site/_redirects that holds a character that redirect_break() refuses; each rule whose
     source fails, whatever its destination and status, when reaches_install reads it as able to match an install page,
-    unless the whole rule, fields and all, is 1 of INSTALL_REDIRECTS, the 301 of a folded family page, not yet seen
-    (so a rewrite of 1 of the 5, a 6th rule into /install/ and a duplicate fail); each rule of INSTALL_REDIRECTS that
-    the file does not hold, so each of the 5 is required exactly once (every moved page path gets a 301 kept
+    unless the whole rule, fields and all, is 1 of INSTALL_REDIRECTS, the 301 of a folded family page in 1 of its 2
+    spellings, not yet seen (so a rewrite of 1 of the 10, an 11th rule into /install/ and a duplicate fail); each rule
+    of INSTALL_REDIRECTS that the file does not hold, so each of the 10 is required exactly once (every moved page
+    path gets a 301 kept
     indefinitely); each other rule whose destination reaches_install reads, failing closed, as able to reach the
     install page or a path under it, in any spelling (no trailing slash, a fragment or a query, a subpath, a 200
     rewrite of a path under it, a full URL on a host, another letter case and a double slash among them), so no
@@ -2295,7 +2304,8 @@ def redirect_problems(redirects: str) -> list[str]:
                 seen.append(rule)
                 continue
             problems.append(head + reach + " Only the 301 of each folded family page passes, exactly "
-                            '"/install/<family>/ /install/ 301" and each exactly once (INSTALL_REDIRECTS).')
+                            '"/install/<family> /install/ 301" or "/install/<family>/ /install/ 301" and each exactly '
+                            "once (INSTALL_REDIRECTS).")
             continue
         requested = fold(path_segment(source))
         if requested in REQUESTED_FILES:
@@ -2311,9 +2321,9 @@ def redirect_problems(redirects: str) -> list[str]:
                 # REQUESTED_FILES or LOADED_SEGMENTS, whatever its destination.
                 problems.append(head + f"and the destination {fields[1]}, which this gate reads, failing closed, as "
                                 "able to reach the install page or a path under it; only the 301 of each folded "
-                                'family page may send a source there, exactly "/install/<family>/ /install/ 301" '
-                                "(INSTALL_REDIRECTS), so that no other rule sends any source into /install/ in any "
-                                "spelling.")
+                                'family page may send a source there, exactly "/install/<family> /install/ 301" or '
+                                '"/install/<family>/ /install/ 301" (INSTALL_REDIRECTS), so that no other rule sends '
+                                "any source into /install/ in any spelling.")
             continue
         inexact = exact_path_problem(source)
         if inexact:
@@ -2520,9 +2530,9 @@ def rendered_problems(where: str, parser: PageParser) -> list[str]:
     """Check 8's structural rule for the checksum elements: every element carrying the class "sum", shown or
     hidden, is a code, is not hidden and sits in a download (div.download), where download_problems() holds each
     shown checksum to its own file's SHA-256 and check 8 holds the skill download byte for byte, so the sum
-    elements are an enumerated allow list. The reader's-text scans of checksum-shaped runs, sentence copies, zip
-    names and version strings that once ran here moved to tools/check-site-surfaces.py, which reads every deployed
-    page's surfaces, this page's included."""
+    elements are an enumerated allow list. It runs no scan of the reader's text for checksum-shaped runs, sentence
+    copies, zip names or version strings outside those elements (the module docstring, check 8, states that
+    residual)."""
     problems: list[str] = []
     by_order = {element["order"]: element for element in parser.elements}
     for element in parser.elements:
@@ -2582,9 +2592,8 @@ def download_problems(where: str, parser: PageParser) -> list[str]:
     exactly the SHA-256 of that download's committed file under site/ (markdown_checksums), the value
     tools/build-site.py writes there, so a forged or mistyped Markdown checksum fails (the skill
     download's checksum lines are the {{release.sum_block}} token, which check 8 binds, at the token's one place, to
-    the state of site-src/release.json); every link on the page, download-shaped or not, is held to the universal
-    link allow-list of tools/check-site-surfaces.py, which replaced the download-shape reading this check once ran
-    here; the check procedure's label (the element with the "check" id) is neither
+    the state of site-src/release.json); a link outside a download is not read here for a download shape (the
+    module docstring, check 8, states that residual); the check procedure's label (the element with the "check" id) is neither
     hidden nor inside any details and comes directly after the last download among the elements of that download's
     parent, with no element between; and each of the check procedure's 3 commands (a pre with an id of
     CHECK_COMMANDS, exactly once each) comes after that label and before the first "pick" id, read as shown with
@@ -2592,8 +2601,8 @@ def download_problems(where: str, parser: PageParser) -> list[str]:
     site-src/release.json records (release_record) in text that reads as visible, so the one check procedure checks
     the offered download. Only the Copilot route folds its paths (route_checked). It does not read the procedure's
     prose, the labels between the commands, or the rest of the commands' wording, which tools/build-site.py --check
-    ties to site-src/pages; the site-wide zip-name and version scans that once ran here live in
-    tools/check-site-surfaces.py, which refuses any zip name or version that names another release."""
+    ties to site-src/pages; check 6 of tools/check-release-links.py holds every bare zip name on a page to the
+    release, and no scan here reads the page for another version string."""
     by_order = {element["order"]: element for element in parser.elements}
 
     def folded(element: dict) -> bool:
@@ -2827,9 +2836,9 @@ def sum_block_problems(where: str, text: str) -> list[str]:
     read as a parsed element in document order (skill_download_at), so a comment, attribute order or spacing
     cannot move it, is, byte for byte, the whole skill download in the one state the record names
     (skill_download_div), with the skill download's label and its line feed (SKILL_LABEL) directly before it, as
-    tools/build-site.py writes the lines. The raw-markup scans of forged checksum-shaped runs, sentence copies and
-    zip names that once ran here moved to tools/check-site-surfaces.py, which reads every deployed file's raw
-    markup, comments and decoded surfaces against the generator's recorded emissions. A page without a
+    tools/build-site.py writes the lines. It runs no scan of the raw markup for a forged checksum-shaped run, a
+    sentence copy or a zip name outside that download (the module docstring, check 8, states that residual). A page
+    without a
     div.download is left to download_problems(), which names the missing downloads."""
     version, checksum = release_record()
     state = "placeholder" if checksum == PLACEHOLDER_CHECKSUM else "release"
@@ -3179,8 +3188,8 @@ def main() -> int:
         "own committed file, every element with the class sum a shown code in a download, the first "
         "download byte for byte "
         "the skill download in the state of the sum-block token that site-src/release.json records, directly after "
-        "its label (the scans of the page's text and links for forged checksums, sentence copies, zip names, "
-        "versions and download offers run site-wide in tools/check-site-surfaces.py), the "
+        "its label (this gate does not scan the page's other text and links for forged checksums, sentence copies, "
+        "zip names, versions or download offers), the "
         "check label directly "
         "after the last download, and the 3 check commands after it and before the pick label, read as shown and in "
         "no details, each naming the recorded version's zip; each route section has 1 h3 with its family's id that names its "
@@ -3213,7 +3222,8 @@ def main() -> int:
         "site/_redirects holds a control character, a line or paragraph separator, a byte order mark or whitespace "
         "but the space and the line feed, no rule of "
         "site/_redirects has a source that the gate reads, failing closed, as able to match an install page, but "
-        "the exact 301 of each folded family page exactly once, all 5 of which the file holds, or "
+        "the exact 301 of each folded family page in each of its 2 spellings exactly once, all 10 of which the file "
+        "holds, or "
         "/favicon.ico, no other rule of site/_redirects has a destination that the gate reads, failing closed, as "
         "able to reach the install page or a path under it, in any spelling, "
         "and each rule whose source is under the loaded segments sends an exact path that nothing "

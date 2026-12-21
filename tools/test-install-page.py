@@ -594,7 +594,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "fe7fd9901cfd0eace8bd59ccb61f82d912012a2cf08205a1e46875d6dee62b34"
+GATE_SHA256 = "b481c63c846c00d59f47c7dd7c997cb6dc1c9d00a536d831c1e391fb702dc487"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -730,11 +730,11 @@ HEAD_PINNED = "(HEAD_PIN)"
 REDIRECT = ("which this gate reads, failing closed, as able to match an install page or a file the install pages load; "
             "a rule that matches such a path can send the reader away")
 # The gate's words, after REDIRECT, for the only rules that pass although reaches_install reads their source as able
-# to match an install page: the exact 301 of each folded family page, each exactly once (INSTALL_REDIRECTS; the gate
-# also requires all 5 and refuses any other rule whose destination reaches_install reads as able to reach the
-# install page or a path under it).
-ONLY_FOLDED = ('Only the 301 of each folded family page passes, exactly "/install/<family>/ /install/ 301" and each '
-               "exactly once (INSTALL_REDIRECTS)")
+# to match an install page: the exact 301 of each folded family page, with and without its trailing slash, each
+# exactly once (INSTALL_REDIRECTS; the gate also requires all 10 and refuses any other rule whose destination
+# reaches_install reads as able to reach the install page or a path under it).
+ONLY_FOLDED = ('Only the 301 of each folded family page passes, exactly "/install/<family> /install/ 301" or '
+               '"/install/<family>/ /install/ 301" and each exactly once (INSTALL_REDIRECTS)')
 # The gate's words for a rule whose source does not reach an install page but whose destination reaches_install
 # reads, failing closed, as able to reach the install page or a path under it, in any spelling: no trailing slash,
 # a fragment or a query, a subpath, a 200 rewrite of a path under it, a full URL on a host, another letter case and
@@ -743,8 +743,8 @@ DEST = ("which this gate reads, failing closed, as able to reach the install pag
         "of each folded family page may send a source there")
 # The gate's words for a source of site/_redirects under LOADED_SEGMENTS that is not an exact path, that a file of the
 # tree occupies or lies beneath, and that cannot be evaluated; for a rule there that does not send its source to a
-# pinned logo with the status 301, before the reason that target_problem() gives; and the 22 release lines of the
-# committed file, the 5 folded family pages' 301 lines among them, before its logo redirects.
+# pinned logo with the status 301, before the reason that target_problem() gives; and the 30 release lines of the
+# committed file, the 10 301 lines of the 5 folded family pages among them, before its logo redirects.
 NOT_EXACT = REDIRECT + " from the page or serve other content. Under a loaded segment only an exact path passes"
 OCCUPIED = "compared in any letter case; under a loaded segment only a path that no file, folder or link"
 UNEVALUATED = "which could not be evaluated: "
@@ -797,11 +797,11 @@ def unhosted_text(relative: str) -> str:
     return text
 
 
-RELEASE_LINES = "".join(unhosted_text(REDIRECTS).splitlines(keepends=True)[:22])
+RELEASE_LINES = "".join(unhosted_text(REDIRECTS).splitlines(keepends=True)[:30])
 # The gate's words for a line of site/_redirects that holds a character other than the line feed at which a reading
 # may end a line or a field, and each such character, named: str.splitlines() ends a line at each of the first 10, and
 # str.split() a field at each but the last 3, which are other control characters and a byte order mark.
-BREAK = ("site/_redirects line 45 holds the character U+{:04X}; a line of site/_redirects may hold no control "
+BREAK = ("site/_redirects line 53 holds the character U+{:04X}; a line of site/_redirects may hold no control "
          "character, line or paragraph separator, byte order mark or whitespace but the space")
 BREAKS = (
     ("a lone carriage return", "\r"), ("a carriage return before a line feed", "\r\n"), ("a vertical tab", "\x0b"),
@@ -1366,7 +1366,8 @@ def strip_command(root: Path) -> None:
 
 
 def strip_install_redirects(root: Path) -> None:
-    """Remove the 5 folded family pages' 301 lines from site/_redirects, for the case that all 5 are required."""
+    """Remove the 10 301 lines of the 5 folded family pages from site/_redirects, for the case that all 10 are
+    required."""
     path = root / REDIRECTS
     lines = [line for line in path.read_text(encoding="utf-8").split("\n") if " /install/ 301" not in line]
     path.write_text("\n".join(lines), encoding="utf-8")
@@ -1387,8 +1388,8 @@ def sum_block(markup: str, version: str = SUM_VERSION):
 
 
 # The gate's messages for a first download that is not the recorded state of the sum block at its one place, and
-# for a Markdown checksum that is not its own file's SHA-256. The scans of forged text and links anywhere else on
-# the page moved to tools/check-site-surfaces.py, whose suite keeps those payloads.
+# for a Markdown checksum that is not its own file's SHA-256. The gate runs no scan of forged text and links
+# anywhere else on the page, so no case here plants one there.
 NOT_RECORDED = "byte for byte the skill download in the"
 FORGED_MD_SUM = "the SHA-256 of site/downloads/cleanlanguage-instructions.md"
 # The gate's messages for the kept sum-element allow rules and for a moved section's old id without its onward
@@ -2330,32 +2331,45 @@ CASES = [
         append(HEADERS, "\nhttps://cleanlanguage.ai/downloads/cleanlanguage-instructions.md\n  Refresh: 0; url=/\n"), 0),
     # No rule of site/_redirects may have a source that can match an install page, read as reaches_install reads a
     # pattern of site/_headers: a redirect sends the reader away, and a rewrite (200) serves other content there. The
-    # only exception is the exact 301 of each folded family page, "/install/<family>/ /install/ 301", each exactly
-    # once (the gate's INSTALL_REDIRECTS), which the committed site/_redirects holds in full; a 6th rule into
-    # /install/, from any source, a rewrite of 1 of the 5, a duplicate of 1, a 301 of 1 to another destination and a
-    # file without all 5 each fail.
+    # only exception is the exact 301 of each folded family page, "/install/<family> /install/ 301" and
+    # "/install/<family>/ /install/ 301", each exactly once (the gate's INSTALL_REDIRECTS), which the committed
+    # site/_redirects holds in full; an 11th rule into /install/, from any source, a rewrite of 1 of the 10, a
+    # duplicate of 1, a 301 of 1 to another destination and a file without all 10 each fail.
     ("a redirect from every install page to the home page", append(REDIRECTS, "/install/* / 302\n"),
-        (1, "site/_redirects line 45 has the source /install/*, " + REDIRECT)),
+        (1, "site/_redirects line 53 has the source /install/*, " + REDIRECT)),
     ("a rewrite of a folded family page to the home page", append(REDIRECTS, "/install/claude/ / 200\n"), (1, REDIRECT)),
-    ("a 6th redirect into /install/", append(REDIRECTS, "/install/perplexity/ /install/ 301\n"),
-        (1, "site/_redirects line 45 has the source /install/perplexity/, " + REDIRECT)),
+    ("an 11th redirect into /install/", append(REDIRECTS, "/install/perplexity/ /install/ 301\n"),
+        (1, "site/_redirects line 53 has the source /install/perplexity/, " + REDIRECT)),
+    ("an 11th redirect into /install/, its source without the trailing slash",
+        append(REDIRECTS, "/install/perplexity /install/ 301\n"),
+        (1, "site/_redirects line 53 has the source /install/perplexity, " + REDIRECT)),
+    ("a duplicate of a folded family page's 301 without the trailing slash",
+        append(REDIRECTS, "/install/claude /install/ 301\n"),
+        (1, "site/_redirects line 53 has the source /install/claude, " + REDIRECT)),
+    ("a rewrite of a folded family page without the trailing slash to /install/",
+        append(REDIRECTS, "/install/claude /install/ 200\n"), (1, ONLY_FOLDED)),
     ("a rewrite of a folded family page to /install/", append(REDIRECTS, "/install/claude/ /install/ 200\n"),
         (1, ONLY_FOLDED)),
     ("a duplicate of a folded family page's 301", append(REDIRECTS, "/install/claude/ /install/ 301\n"),
-        (1, "site/_redirects line 45 has the source /install/claude/, " + REDIRECT)),
+        (1, "site/_redirects line 53 has the source /install/claude/, " + REDIRECT)),
     ("a folded family page's 301 to another destination", append(REDIRECTS, "/install/claude/ / 301\n"),
         (1, ONLY_FOLDED)),
     ("a folded family page's 301 with a 4th field", append(REDIRECTS, "/install/claude/ /install/ 301 x\n"),
         (1, ONLY_FOLDED)),
     # Every moved page path gets a 301 kept indefinitely, so each of the 5 folded family pages' 301s is required
-    # exactly once, and no other rule may have a destination that reaches_install reads, failing closed, as able to
+    # exactly once in each of its 2 spellings, and no other rule may have a destination that reaches_install reads, failing closed, as able to
     # reach the install page or a path under it, whatever its source and status and in any spelling: no trailing
     # slash, a fragment or a query, a subpath, a 200 rewrite of a path under it, a full URL on a host, another
     # letter case and a double slash among them.
     ("a folded family page's 301 removed", edit(REDIRECTS, "/install/claude/ /install/ 301\n", ""),
         (1, 'site/_redirects does not hold "/install/claude/ /install/ 301"')),
+    ("a folded family page's 301 without the trailing slash removed",
+        edit(REDIRECTS, "/install/claude /install/ 301\n", ""),
+        (1, 'site/_redirects does not hold "/install/claude /install/ 301"')),
     ("the 5 folded family pages' 301s removed", strip_install_redirects,
         (1, 'site/_redirects does not hold "/install/other-ai/ /install/ 301"')),
+    ("the 5 folded family pages' 301s removed, read for a spelling without the trailing slash",
+        strip_install_redirects, (1, 'site/_redirects does not hold "/install/other-ai /install/ 301"')),
     ("a 301 into /install/ from a source outside it", append(REDIRECTS, "/setup/ /install/ 301\n"),
         (1, "and the destination /install/, " + DEST)),
     ("a rewrite into /install/ from a source outside it", append(REDIRECTS, "/setup/ /install/ 200\n"),
@@ -2389,7 +2403,7 @@ CASES = [
     # segment of LOADED_SEGMENTS (assets), in any letter case.
     ("a rewrite of baseline.css to fonts.css",
         append(REDIRECTS, "/assets/baseline/baseline.css /assets/baseline/fonts.css 200\n"),
-        (1, "site/_redirects line 45 has the source /assets/baseline/baseline.css, " + REDIRECT)),
+        (1, "site/_redirects line 53 has the source /assets/baseline/baseline.css, " + REDIRECT)),
     ("a redirect of copy.js to rail.js", append(REDIRECTS, "/assets/baseline/copy.js /assets/baseline/rail.js 302\n"),
         (1, REDIRECT)),
     ("a redirect of every asset, in capitals", append(REDIRECTS, "/ASSETS/* / 302\n"), (1, REDIRECT)),
@@ -2409,7 +2423,7 @@ CASES = [
         0),
     ("the committed redirects with all 22 logo lines, beside the whole committed site", whole_site, 0),
     ("a redirect of every asset", append(REDIRECTS, "/assets/* /assets/baseline/logos/aiqt.svg 302\n"),
-        (1, "site/_redirects line 45 has the source /assets/*, " + REDIRECT)),
+        (1, "site/_redirects line 53 has the source /assets/*, " + REDIRECT)),
     ("a redirect of every logo", append(REDIRECTS, "/assets/baseline/logos/* /assets/baseline/logos/aiqt.svg 301\n"),
         (1, NOT_EXACT)),
     ("a redirect of every logo under a placeholder",
@@ -2421,7 +2435,7 @@ CASES = [
     # A placeholder at the start of a segment that is not the last, which can match baseline.css's own folder.
     ("a redirect of baseline.css under a placeholder in a segment that is not the last",
         append(REDIRECTS, "/assets/:d/baseline.css /assets/baseline/logos/aiqt.svg 301\n"),
-        (1, "site/_redirects line 45 has the source /assets/:d/baseline.css, " + NOT_EXACT)),
+        (1, "site/_redirects line 53 has the source /assets/:d/baseline.css, " + NOT_EXACT)),
     # A placeholder as the whole of a segment after a segment of 7 or more characters, and a splat that ends a segment
     # of 21, each in place of 2 or more characters of the path of the font that the install page loads through
     # site/assets/baseline/fonts.css.
@@ -2452,7 +2466,7 @@ CASES = [
     # 1 case for each condition on what follows the source (target_problem()), each with an exact source that nothing
     # in the copy occupies, so that only that condition fails the rule.
     ("a dropped logo sent to another host", target("https://other.example/x.svg 301"),
-        (1, "site/_redirects line 45 has the source /assets/baseline/logos/aiqt-zz.svg, " + TARGET
+        (1, "site/_redirects line 53 has the source /assets/baseline/logos/aiqt-zz.svg, " + TARGET
             + "its destination https://other.example/x.svg is not a path from the site's root")),
     ("a dropped logo sent to a pinned logo under a full URL",
         target("https://cleanlanguage.ai/assets/baseline/logos/aiqt.svg 301"),
@@ -2579,14 +2593,14 @@ CASES = [
     # fails, in any letter case, whatever its destination and status. The gate reads the first segment of the source,
     # after any https:// and host, so a source below the file and a source on the site's own host fail too.
     ("a redirect of /favicon.ico to another host", append(REDIRECTS, "/favicon.ico https://other.example/x.ico 301\n"),
-        (1, "site/_redirects line 45 has the source /favicon.ico, " + REQUESTED)),
+        (1, "site/_redirects line 53 has the source /favicon.ico, " + REQUESTED)),
     ("a rewrite of /FAVICON.ICO to another file", append(REDIRECTS, "/FAVICON.ICO /x.ico 200\n"),
-        (1, "site/_redirects line 45 has the source /FAVICON.ICO, " + REQUESTED)),
+        (1, "site/_redirects line 53 has the source /FAVICON.ICO, " + REQUESTED)),
     ("a redirect of /favicon.ico/x, a path below the file", append(REDIRECTS, "/favicon.ico/x /y 301\n"),
-        (1, "site/_redirects line 45 has the source /favicon.ico/x, " + REQUESTED)),
+        (1, "site/_redirects line 53 has the source /favicon.ico/x, " + REQUESTED)),
     ("a redirect of https://cleanlanguage.ai/favicon.ico, the file on a host",
         append(REDIRECTS, "https://cleanlanguage.ai/favicon.ico /y 301\n"),
-        (1, "site/_redirects line 45 has the source https://cleanlanguage.ai/favicon.ico, " + REQUESTED)),
+        (1, "site/_redirects line 53 has the source https://cleanlanguage.ai/favicon.ico, " + REQUESTED)),
     # Every src on the page must be a path under LOADED_SEGMENTS, the first segments that check 7 reads in each
     # header and redirect rule.
     ("the rail's img loaded from another first segment",
@@ -2954,10 +2968,9 @@ CASES = [
         (1, "Only the 301 of each folded family page passes")),
     ("a header rule for /install/ through a dot segment",
         edit(HEADERS, SITE_LINE, "/about/../install/*\n  X-Robots-Tag: none\n\n" + SITE_LINE), (1, INSTALL_HEADER)),
-    # The scans of checksum-shaped runs, sentence copies, zip names, version strings and download-shaped links,
-    # in the raw markup and in the page as a reader sees it, moved to tools/check-site-surfaces.py, whose suite
-    # (tools/test-site-surfaces.py) keeps every one of those payloads as a refusal case site-wide. The cases
-    # below hold what stayed here: the flow boundaries and the sum-element allow rules.
+    # The gate runs no scan of checksum-shaped runs, sentence copies, zip names, version strings or download-shaped
+    # links in the raw markup or in the page as a reader sees it (its docstring states that residual). The cases
+    # below hold what it does read: the flow boundaries and the sum-element allow rules.
     # The boundaries of the reader's flow: text in its own shown block element does not join the text around it, so
     # a value short of checksum-shaped beside digits in another block stays short.
     ("a 61-digit hex run in its own block directly after bare text ending in 256",
@@ -3937,10 +3950,10 @@ READER_SHA256 = {
     "pinned_files": "3bd69b5a098bac275f719dff08f9a3dcc7794db1372361a76e072a653c09517f",
     "reaches_install": "be81c8b70d07bb5d0ac4db0b1d54f641558aae970eba6ab1a6d1e2f92c9cb8e7",
     "redirect_break": "775340540fd3db064acb684840f4eb493f12474e564b8e70ab788f809d1d8cac",
-    "redirect_problems": "edce8210e3020b849db65ca7a4e392da119d9b7f06281a850797d4bb2df52c58",
+    "redirect_problems": "d82ac119daffa00a1a855904db6107b8af66e243a20f3bf4060bbb8ec5765822",
     "target_problem": "9ab8d4bcd7a3c5ca07cc7aa9ec13f69d4e24e6fb087e6f5a27015101ae5a22cd",
     "EXACT_SEGMENT": "8c6c96af990441a69281d416c0b374cdf4bc9351ab4cac03c0370b9b325e619d",
-    "INSTALL_REDIRECTS": "66199985ab8f302775282addbec71421a71bfa2c6868e55f75c70d15dfe5a142",
+    "INSTALL_REDIRECTS": "50740661e318be5b14f2369fc7e5e2336e81547ff723d193f65c659bfdca0c05",
     "LITERAL_SEGMENT": "da8c981cf383c8012d57b9730ef442cf3e9af548d13489a5aef74e8a711d90fd",
     "LOADED_SEGMENTS": "f2d981503e02ea36966dbfb4b710c5e38aacc7bcc313d4b8df38349d8de5f61a",
     "Path": "bfcf7cb24e3c30ca249a994d501cee4566fcd9d61ec865d109197e5bb0639a13",
@@ -7164,7 +7177,7 @@ LOCKED_CASES = [
     ("a dropped logo that cannot be evaluated, its folder set to mode 000",
         both(append(REDIRECTS, "/assets/old/aiqt-card.svg /assets/baseline/logos/aiqt.svg 301\n"),
              lambda root: (root / LOCKED_FOLDER).mkdir()),
-        (1, "site/_redirects line 45 has the source /assets/old/aiqt-card.svg, " + UNEVALUATED
+        (1, "site/_redirects line 53 has the source /assets/old/aiqt-card.svg, " + UNEVALUATED
             + f"the folder {LOCKED_FOLDER} could not be listed")),
 ]
 # The probe that runs the gate for each case of CASE_FOLDER_CASES. It loads the copy of the gate by CHECKED_LOAD, wraps

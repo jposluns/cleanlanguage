@@ -407,8 +407,6 @@ run python3 -I tools/test-build-site.py
 run python3 -I tools/build-site.py --check
 run python3 -I tools/test-check-palette.py
 run python3 -I tools/check-palette.py
-run python3 -I tools/test-site-surfaces.py
-run python3 -I tools/check-site-surfaces.py
 # site-hardening.yml, after tools/check-python-version.py above
 run python3 -I tools/test-headers.py
 run python3 -I tools/check-headers.py

@@ -934,13 +934,21 @@ def pages(found):
                            "/privacy/ https://posluns.ca/privacy/ 301\n"
                            "/favicon.svg /assets/baseline/logos/cleanlanguage-favicon.svg 301\n"
                            "/apple-touch-icon.png /assets/baseline/logos/cleanlanguage-touch.png 301\n"
+                           "/standard /details/ 301\n"
                            "/standard/ /details/ 301\n"
+                           "/demo /use/ 301\n"
                            "/demo/ /use/ 301\n"
+                           "/instructions /for-ai/ 301\n"
                            "/instructions/ /for-ai/ 301\n"
+                           "/install/claude /install/ 301\n"
                            "/install/claude/ /install/ 301\n"
+                           "/install/chatgpt /install/ 301\n"
                            "/install/chatgpt/ /install/ 301\n"
+                           "/install/gemini /install/ 301\n"
                            "/install/gemini/ /install/ 301\n"
+                           "/install/copilot /install/ 301\n"
                            "/install/copilot/ /install/ 301\n"
+                           "/install/other-ai /install/ 301\n"
                            "/install/other-ai/ /install/ 301\n",
         "site/install/index.html": stamps + f'<a href="{url}">zip, version {version}</a>\n'
                                    f"for example <code>cleanlanguage-{version}.zip</code>\n",
@@ -1017,7 +1025,7 @@ elif NAME == "set-release-links":
 STUB_TOOLS = ("skill-version", "skill-release-date-client", "release-package", "set-release-links",
               "generate-sitemap", "check-release-links", "check-page-metadata", "check-links",
               "check-install-page", "build-site", "check-baseline-pin", "check-instructions-page", "check-headers",
-              "check-site-surfaces", "build-portable-text")
+              "build-portable-text")
 STAMPS = '<meta property="article:modified_time" content="2026-01-01">\n"dateModified": "2026-01-01"\n'
 # The files of the fixture's first commit, other than the script and the stand-ins.
 FILES = {

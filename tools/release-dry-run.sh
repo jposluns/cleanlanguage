@@ -928,8 +928,8 @@ done
 #     site/for-ai/index.html embeds the regenerated text and names the
 #     dry-run version, as the site does once a real bump lands. Without this
 #     reconciliation, that page and the renderings keep the version the bump
-#     replaced, and the surfaces gate of step 3 then refuses a tree that no
-#     release produces.
+#     replaced, so the gates of step 3 would read a tree that no release
+#     produces.
 #     This reconciliation runs in the working tree after the synthetic bump
 #     commit rather than inside it, and that split is faithful to a real
 #     release: every gate of step 3 reads the working tree, where this step
@@ -1008,8 +1008,7 @@ pretag_rc=0
     && python3 -I tools/check-install-page.py \
     && python3 -I tools/build-site.py --check \
     && python3 -I tools/check-instructions-page.py \
-    && python3 -I tools/check-headers.py \
-    && python3 -I tools/check-site-surfaces.py
+    && python3 -I tools/check-headers.py
 ) || pretag_rc=$?
 rm -rf "${pretag_dir}"
 [ "${pretag_rc}" -eq 0 ] \
@@ -1054,10 +1053,6 @@ python3 -I tools/check-instructions-page.py
 # The headers gate, on the site/_headers rules the writer owns for the
 # hosted zips, their .zip.sha256 sidecars and SHA256SUMS.
 python3 -I tools/check-headers.py
-# The site-wide surfaces gate, on the rewritten pages, the hosted layout
-# files and the hosted pair the writer leaves committed, so a release that
-# the required CI would refuse fails the dry run too.
-python3 -I tools/check-site-surfaces.py
 
 # 4. Assertions on the rewritten site. Because the dates were seeded old, a
 #    passing stamp assertion here proves the writer changed them.
@@ -1118,14 +1113,23 @@ assert_contains site/_redirects "^/privacy/ https://posluns.ca/privacy/ 301$"
 assert_contains site/_redirects "^/favicon.svg /assets/baseline/logos/cleanlanguage-favicon.svg 301$"
 assert_contains site/_redirects "^/apple-touch-icon.png /assets/baseline/logos/cleanlanguage-touch.png 301$"
 # The 8 moved and folded page addresses keep their 301 lines across the
-# flip, so no recorded move is lost when the writer rewrites the file whole.
-for line in "/standard/ /details/ 301" \
+# flip, each with and without its trailing slash, so no recorded move is
+# lost when the writer rewrites the file whole.
+for line in "/standard /details/ 301" \
+  "/standard/ /details/ 301" \
+  "/demo /use/ 301" \
   "/demo/ /use/ 301" \
+  "/instructions /for-ai/ 301" \
   "/instructions/ /for-ai/ 301" \
+  "/install/claude /install/ 301" \
   "/install/claude/ /install/ 301" \
+  "/install/chatgpt /install/ 301" \
   "/install/chatgpt/ /install/ 301" \
+  "/install/gemini /install/ 301" \
   "/install/gemini/ /install/ 301" \
+  "/install/copilot /install/ 301" \
   "/install/copilot/ /install/ 301" \
+  "/install/other-ai /install/ 301" \
   "/install/other-ai/ /install/ 301"; do
   moved_line_rc=0
   grep -qxF -- "${line}" site/_redirects || moved_line_rc=$?

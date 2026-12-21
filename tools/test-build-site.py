@@ -1174,6 +1174,31 @@ SOURCE_REFUSALS = [
         "a version is written only through a generator token"),
     ("a punctuation-bounded zip name in a page source", inject("<p>cleanlanguage(1).zip</p>"),
         "a release artefact is named only through a generator token"),
+    # The query and the fragment of an own-origin address stay in the scanned text, as its path does.
+    ("a release literal in the query of an own-origin address in a page source",
+        inject("<p>See https://cleanlanguage.ai/use/?v=" + "deadbeef" * 8 + " for details.</p>"),
+        "a checksum is written only through a generator token, never as a source literal"),
+    ("a release literal in the fragment of an own-origin address in a page source",
+        inject("<p>See https://cleanlanguage.ai/use/#cleanlanguage-9.9.9.zip for details.</p>"),
+        "a release artefact is named only through a generator token"),
+    # The second reading of the literal scans: references decoded and each character that does not show deleted,
+    # so a literal that such a character splits, or that references spell, is read whole. Each of these sources
+    # passes the scans of the source as written.
+    ("a run of 64 hex digits split by zero width spaces in a page source",
+        inject("<p>" + "\u200b".join(["deadbeef"] * 8) + "</p>"),
+        "a checksum is written only through a generator token, never as a source literal"),
+    ("a run of 64 hex digits split by soft hyphen references in a page source",
+        inject("<p>" + "&shy;".join(["deadbeef"] * 8) + "</p>"),
+        "a checksum is written only through a generator token, never as a source literal"),
+    ("the published-checksum sentence split by a word joiner in a page source",
+        inject("<p>The published check\u2060sum for version</p>"),
+        "it is written only through a generator token such as {{release.sum_phrase}}"),
+    ("a zip-shaped file name split by a zero width space in a page source",
+        inject("<p>cleanlanguage-9.z\u200bip</p>"), "a release artefact is named only through a generator token"),
+    ("a version-shaped string split by a byte order mark in a page source",
+        inject("<p>Version 9.9\ufeff.9 is out.</p>"), "a version is written only through a generator token"),
+    ("a version-shaped string written with character references in a page source",
+        inject("<p>Version 9&#46;9&#46;9 is out.</p>"), "a version is written only through a generator token"),
     ("the whole About block put back in home.html", after_value(ABOUT_BLOCK), CLASS_RULE),
     ("the About row alone put back in home.html", after_value(ABOUT_ROW), CLASS_RULE),
     ("an about class added to the intro paragraph in home.html", lambda root: edit(
@@ -2664,6 +2689,93 @@ def check_unreadable(failures: list[str]) -> int:
             if result.returncode != 3:
                 failures.append(f"unreadable '{name}': exit {result.returncode}, expected 3 ({result.stderr.strip()[:200]})")
     return ran
+
+
+def add_page(**changes):
+    """Add to the copy's site-src/site.json a second entry made from the demo page's, with ``changes`` set."""
+    def apply(root: Path) -> None:
+        path = root / "site-src" / "site.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        template = next(page for page in data["pages"] if page["id"] == "demo")
+        data["pages"].append(dict(template, **changes))
+        path.write_text(json.dumps(data), encoding="utf-8")
+    return apply
+
+
+def add_url(entry: str):
+    """Add entry as a line of the copy's site-src/external-urls.txt."""
+    return lambda root: edit(root, "site-src/external-urls.txt", "https://schema.org\n",
+                             "https://schema.org\n" + entry + "\n")
+
+
+# Each input that the generator refuses before it renders a page, as (name, change to the copy, arguments, exit,
+# words of its refusal): the page list of site-src/site.json (page_entry_problems), a member name written twice in a
+# JSON input (unique_members), a character that does not show in site-src/site.json (unseen_character), an entry of
+# site-src/external-urls.txt that is not printable ASCII without a space or % (load_external_urls), and a --date
+# that names no day. Each case changes 1 thing in a copy that builds unchanged (check_input_refusals builds it
+# first), so a rule that is removed leaves its case building, and the case fails.
+INPUT_REFUSALS = (
+    ("a modified date that names no day of the calendar", lambda root: set_page(root, "demo", modified="2026-02-31"),
+        ("--check",), 3, "modified '2026-02-31' is not YYYY-MM-DD or names no day of the calendar"),
+    ("a published date that names no day of the calendar", lambda root: set_page(root, "demo", published="2026-13-01"),
+        ("--check",), 3, "published '2026-13-01' is not YYYY-MM-DD or names no day of the calendar"),
+    ("a published date that is a number", lambda root: set_page(root, "demo", published=20260728),
+        ("--check",), 3, "published 20260728 is not YYYY-MM-DD or names no day of the calendar"),
+    ("a page entry written twice", add_page(), ("--check",), 3, "have the same id, 'demo'"),
+    ("a second entry with the path of another", add_page(id="copy"), ("--check",), 3, "have the same path, "),
+    ("a second entry whose path names the output file of another",
+        lambda root: (set_page(root, "about", path="about/index.html"), add_page(id="copy", path="about/")(root)),
+        ("--check",), 3, "have the same output file, 'about/index.html'"),
+    ("a page entry that is not an object",
+        lambda root: edit(root, "site-src/site.json", '"pages": [', '"pages": ["demo", '),
+        ("--check",), 3, "pages entry 1 is not an object"),
+    ("a page entry with no source", lambda root: set_page(root, "demo", source=None),
+        ("--check",), 3, "has no source that is a nonempty string"),
+    ("a member name written twice in site-src/site.json",
+        lambda root: edit(root, "site-src/site.json", '"base": "/",', '"base": "/draft/", "base": "/",'),
+        ("--check",), 3, "the member name 'base' appears twice in 1 object"),
+    ("a member name written twice in site-src/release.json",
+        lambda root: edit(root, "site-src/release.json", "{", '{"version": "9.9.9", '),
+        ("--check",), 3, "the member name 'version' appears twice in 1 object"),
+    ("a zero width space in a page title", lambda root: set_page(root, "demo", title="Use\u200b it"),
+        ("--check",), 3, "site-src/site.json holds the character U+200B (general category Cf)"),
+    ("a line feed in a page description", lambda root: set_page(root, "demo", description="One\ntwo"),
+        ("--check",), 3, "site-src/site.json holds the character U+000A (general category Cc)"),
+    ("a variation selector in a navigation label", lambda root: set_page(root, "demo", nav_label="Use\ufe0f"),
+        ("--check",), 3, "site-src/site.json holds the character U+FE0F (general category Mn)"),
+    ("an external-urls entry with a percent sign", add_url("https://example.org/a%20b"),
+        ("--check",), 3, "is not a plain https?:// address"),
+    ("an external-urls entry with a space", add_url("https://example.org/a b"),
+        ("--check",), 3, "is not a plain https?:// address"),
+    ("an external-urls entry with a tab", add_url("https://example.org/a\tb"),
+        ("--check",), 3, "is not a plain https?:// address"),
+    ("an external-urls entry with a zero width space", add_url("https://example\u200b.org/"),
+        ("--check",), 3, "is not a plain https?:// address"),
+    ("an external-urls entry with a letter outside ASCII", add_url("https://ex\u0430mple.org/"),
+        ("--check",), 3, "is not a plain https?:// address"),
+    ("a --date that names no day of the calendar", lambda root: None,
+        ("--out", "out", "--date", "2026-02-31"), 1, "--date '2026-02-31' is not YYYY-MM-DD or names no day"),
+)
+
+
+def check_input_refusals(failures: list[str]) -> int:
+    """Each input of INPUT_REFUSALS is refused with its exit status and its own words, and the unchanged copy
+    builds, so each refusal is that of its 1 change."""
+    with tempfile.TemporaryDirectory() as scratch:
+        result = run(make_root(Path(scratch)), "--out", str(Path(scratch) / "out"))
+        if result.returncode != 0:
+            failures.append(f"input refusals: the unchanged copy gave exit {result.returncode}, expected 0 "
+                            f"({result.stderr.strip()[:200]})")
+    for name, fault, arguments, status, words in INPUT_REFUSALS:
+        with tempfile.TemporaryDirectory() as scratch:
+            root = make_root(Path(scratch))
+            fault(root)
+            result = run(root, *(str(Path(scratch) / "out") if argument == "out" else argument
+                                 for argument in arguments))
+            if result.returncode != status or words not in result.stderr:
+                failures.append(f"input refusal '{name}': exit {result.returncode}, expected {status} with {words!r} "
+                                f"({result.stderr.strip()[:200]})")
+    return 1 + len(INPUT_REFUSALS)
 
 
 def check_unreadable_reader(failures: list[str]) -> int:
@@ -5905,6 +6017,7 @@ def main() -> int:
     ran += check_source_passes(failures)
     ran += check_rail_reader(failures)
     ran += check_unreadable(failures)
+    ran += check_input_refusals(failures)
     ran += check_unreadable_reader(failures)
     ran += check_helper_reader(failures)
     ran += check_page_rules(failures)

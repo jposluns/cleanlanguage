@@ -81,12 +81,10 @@ PYTHON_VERSION_FILE = REPO_ROOT / ".python-version"
 INLINE_GATE = REPO_ROOT / "tools" / "check-inline-code.py"
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 VERSION_TOOL = REPO_ROOT / "tools" / "check-python-version.py"
-# The tools whose page readings depend on the pinned Python release: they run tools/check-inline-code.py
-# or load the readings of tools/check-install-page.py (tools/check-site-surfaces.py and its suite do),
-# directly or through a page check. A job that runs one runs VERSION_RUN as its first step after
-# checkout, so a runner whose python3 is not the release that .python-version names fails there.
+# The tools that run tools/check-inline-code.py, directly or through a page check. A job that runs one
+# runs VERSION_RUN as its first step after checkout, so a runner whose python3 is not the release that
+# .python-version names fails there.
 GATE_RUNNERS = ("tools/check-inline-code.py", "tools/check-install-page.py", "tools/check-instructions-page.py",
-                "tools/check-site-surfaces.py", "tools/test-site-surfaces.py",
                 "tools/pages-build.sh", "tools/release-dry-run.sh")
 VERSION_RUN = "python3 -I tools/check-python-version.py"
 # Fixture workflows for WORKFLOW_CASES. GATED runs the gate after the version step and passes the check.

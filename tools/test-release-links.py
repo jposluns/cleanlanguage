@@ -224,13 +224,12 @@ class ReleaseSourceTest(unittest.TestCase):
                 else:
                     self.assertNotIn(report, output)
 
-    def test_a_bare_old_filename_is_left_to_the_site_surfaces_gate(self):
-        # A bare filename left at the old version: retired check 6 once caught it here; the site-wide zip-name
-        # allow rule of tools/check-site-surfaces.py holds it now, so this gate no longer reports it.
+    def test_install_keeps_an_old_filename(self):
+        # The known version-text issue: a bare filename left at the old version.
         self.write(gate.INSTALL_PAGE, INSTALL.format(v="1.0.14").replace("<code>cleanlanguage-1.0.14.zip", "<code>cleanlanguage-1.0.13.zip"))
         code, output = self.run_gate()
-        self.assertEqual(code, 0, output)
-        self.assertNotIn("names the file cleanlanguage-1.0.13.zip", output)
+        self.assertEqual(code, 1)
+        self.assertIn("site/install/index.html names the file cleanlanguage-1.0.13.zip", output)
 
     def test_version_label_left_behind(self):
         self.write(gate.INSTALL_PAGE, INSTALL.format(v="1.0.14").replace("zip, version 1.0.14", "zip, version 1.0.13"))
@@ -910,18 +909,21 @@ class VersionParseTest(unittest.TestCase):
             code = gate.main()
         return code, out.getvalue()
 
-    def test_a_stale_bare_file_name_is_left_to_the_site_surfaces_gate(self):
-        # A version-named file name written out bare, outside any URL, was
-        # retired check 6's; the site-wide zip-name allow rule of
-        # tools/check-site-surfaces.py holds it now, so this gate no longer
-        # reports it.
+    def test_stale_bare_file_name_fails(self):
+        # A version-named file name written out bare, outside any URL, must
+        # name the current version. This is the install page's example
+        # download name, which once kept the old version after a release.
         self._write_consistent_site(
             f'<a href="{self._valid_url("1.0.14")}">dl</a>\n'
             "<p>for example <code>cleanlanguage-1.0.13.zip</code></p>\n"
         )
         code, out = self._run_gate()
-        self.assertEqual(code, 0, out)
-        self.assertNotIn("names the file", out)
+        self.assertEqual(code, 1)
+        self.assertIn(
+            "site/install.html names the file cleanlanguage-1.0.13.zip, "
+            "but SKILL.md says 1.0.14",
+            out,
+        )
 
     def test_current_bare_file_name_passes(self):
         self._write_consistent_site(
@@ -968,10 +970,9 @@ class VersionParseTest(unittest.TestCase):
                 self.assertEqual(code, 1, out)
                 self.assertIn(expected, out)
 
-    def test_a_stale_bare_plugin_zip_name_is_left_to_the_site_surfaces_gate(self):
-        # The plugin zip's name written out bare, as in the install page's hash commands, was retired check 6's
-        # and is held site-wide by tools/check-site-surfaces.py now; a name inside a plugin zip link is still
-        # judged as a link here.
+    def test_stale_bare_plugin_zip_name_fails(self):
+        # The plugin zip's name written out bare, as in the install page's hash commands, is held to the release as
+        # the skill zip's is; a name inside a plugin zip link is judged as a link, not again as a bare name.
         base = "https://github.com/jposluns/cleanlanguage/releases/download/"
 
         def page(link_version, bare_version):
@@ -984,8 +985,8 @@ class VersionParseTest(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self._write_consistent_site(page("1.0.14", "1.0.13"))
         code, out = self._run_gate()
-        self.assertEqual(code, 0, out)
-        self.assertNotIn("names the file", out)
+        self.assertEqual(code, 1, out)
+        self.assertIn("site/install.html names the file cleanlanguage-plugin-1.0.13.zip, but SKILL.md says 1.0.14", out)
         self._write_consistent_site(page("1.0.13", "1.0.14"))
         code, out = self._run_gate()
         self.assertEqual(code, 1, out)
@@ -1356,19 +1357,28 @@ class WriterTest(unittest.TestCase):
                      "/downloads/cleanlanguage-29k.md /downloads/cleanlanguage-instructions-29k.md 302",
                      "/downloads/cleanlanguage-11k.md /downloads/cleanlanguage-instructions-11k.md 302",
                      "/downloads/cleanlanguage-8k.md /downloads/cleanlanguage-instructions-8k.md 302",
+                     "/standard /details/ 301",
                      "/standard/ /details/ 301",
+                     "/demo /use/ 301",
                      "/demo/ /use/ 301",
+                     "/instructions /for-ai/ 301",
                      "/instructions/ /for-ai/ 301",
+                     "/install/claude /install/ 301",
                      "/install/claude/ /install/ 301",
+                     "/install/chatgpt /install/ 301",
                      "/install/chatgpt/ /install/ 301",
+                     "/install/gemini /install/ 301",
                      "/install/gemini/ /install/ 301",
+                     "/install/copilot /install/ 301",
                      "/install/copilot/ /install/ 301",
+                     "/install/other-ai /install/ 301",
                      "/install/other-ai/ /install/ 301",
                      f"/download https://github.com/jposluns/cleanlanguage/releases/download/v{self.next}/cleanlanguage-{self.next}.zip 302"):
             self.assertIn(line + "\n", redirects)
-        # The 22 fixed, moved-page and release lines, the 5 folded family pages' 301s among them, and 1 line for each
-        # of the 22 logo files the site no longer serves.
-        self.assertEqual(len(redirects.splitlines()), 22 + 22)
+        # The 30 fixed, moved-page and release lines, the 3 moved pages' and the 5 folded family pages' 301s among
+        # them, each with and without its trailing slash, and 1 line for each of the 22 logo files the site no
+        # longer serves.
+        self.assertEqual(len(redirects.splitlines()), 30 + 22)
 
     def test_the_committed_redirects_match_the_writer(self):
         # The committed file is exactly what the writer writes for the current release and the plugin version the
@@ -3161,13 +3171,21 @@ FIXED_LINES = ("/claude/download {zip_url} 302\n"
                "/downloads/cleanlanguage-29k.md /downloads/cleanlanguage-instructions-29k.md 302\n"
                "/downloads/cleanlanguage-11k.md /downloads/cleanlanguage-instructions-11k.md 302\n"
                "/downloads/cleanlanguage-8k.md /downloads/cleanlanguage-instructions-8k.md 302\n"
+               "/standard /details/ 301\n"
                "/standard/ /details/ 301\n"
+               "/demo /use/ 301\n"
                "/demo/ /use/ 301\n"
+               "/instructions /for-ai/ 301\n"
                "/instructions/ /for-ai/ 301\n"
+               "/install/claude /install/ 301\n"
                "/install/claude/ /install/ 301\n"
+               "/install/chatgpt /install/ 301\n"
                "/install/chatgpt/ /install/ 301\n"
+               "/install/gemini /install/ 301\n"
                "/install/gemini/ /install/ 301\n"
+               "/install/copilot /install/ 301\n"
                "/install/copilot/ /install/ 301\n"
+               "/install/other-ai /install/ 301\n"
                "/install/other-ai/ /install/ 301\n"
                "/privacy https://posluns.ca/privacy/ 301\n"
                "/privacy/ https://posluns.ca/privacy/ 301\n"
@@ -3434,14 +3452,12 @@ class HostedPluginTest(unittest.TestCase):
         self.assert_fails("site/downloads/SHA256SUMS names the skill zip of version 1.0.14 and the plugin zip of "
                           "version 1.0.13; both lines must name the hosted version")
 
-    def test_pre_tag_state_a_skill_line_below_the_hosted_version_fails(self):
-        # A skill line naming 1.0.12 with a plugin line naming 1.0.13 is not the window state; check 9 refuses it
-        # (the zip-name scan that also caught it, retired check 6, runs site-wide in
-        # tools/check-site-surfaces.py now).
+    def test_pre_tag_state_the_exemption_needs_the_window_state(self):
+        # Outside the exact window state, check 6 scans SHA256SUMS: a skill line naming 1.0.12 with a plugin line
+        # naming 1.0.13 fails check 6 as well as check 9.
         self.pre_tag()
         self.host("1.0.13", OTHER, skill_version="1.0.12")
-        self.assert_fails("site/downloads/SHA256SUMS names the skill zip of version 1.0.12 and the plugin zip of "
-                          "version 1.0.13; both lines must name the hosted version")
+        self.assert_fails("site/downloads/SHA256SUMS names the file cleanlanguage-1.0.12.zip, but SKILL.md says 1.0.14")
 
     def test_published_state_passes(self):
         self.host("1.0.14", SUM)
@@ -3451,7 +3467,8 @@ class HostedPluginTest(unittest.TestCase):
     def test_published_state_a_previous_version_fails(self):
         self.host("1.0.13", OTHER)
         self.assert_fails("site/downloads/SHA256SUMS names the skill zip of version 1.0.13, but SKILL.md says 1.0.14 "
-                          "and site-src/release.json holds a published checksum")
+                          "and site-src/release.json holds a published checksum",
+                          "site/downloads/SHA256SUMS names the file cleanlanguage-1.0.13.zip, but SKILL.md says 1.0.14")
 
     def test_published_state_a_skill_digest_other_than_release_json_fails(self):
         self.host("1.0.14", OTHER)
@@ -4624,16 +4641,14 @@ class PreTagBoundTest(unittest.TestCase):
                 else:
                     self.assertNotIn(problem, output)
 
-    def test_pre_tag_state_a_hosted_version_above_the_bound_fails(self):
-        # A skill line naming 1.0.15, above SKILL.md's 1.0.14: check 9's bound refuses it (the zip-name scan that
-        # also caught it, retired check 6, runs site-wide in tools/check-site-surfaces.py now).
+    def test_pre_tag_state_the_exemption_needs_the_bound(self):
+        # A skill line naming 1.0.15, above SKILL.md's 1.0.14: outside the bound check 6 scans SHA256SUMS too.
         self.pre_tag()
         self.host("1.0.15", OTHER)
         found, output = self.run_gate()
         self.assertEqual(found, 1, output)
-        self.assertIn("site/downloads/SHA256SUMS names the plugin zip of version 1.0.15, but SKILL.md says 1.0.14 "
-                      "and site-src/release.json holds the zero placeholder; in the pre-tag window the hosted "
-                      "version must be below the SKILL.md version", output)
+        self.assertIn("site/downloads/SHA256SUMS names the file cleanlanguage-1.0.15.zip, but SKILL.md says 1.0.14",
+                      output)
 
 
 class WriterGuardTest(unittest.TestCase):

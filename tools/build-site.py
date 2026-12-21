@@ -648,6 +648,7 @@ Exit codes:
 from __future__ import annotations
 
 import argparse
+import datetime
 import functools
 import hashlib
 import tomllib
@@ -916,6 +917,15 @@ DEFAULT_IGNORABLE = (
     (0x200B, 0x200F), (0x202A, 0x202E), (0x2060, 0x206F), (0x3164, 0x3164), (0xFE00, 0xFE0F), (0xFEFF, 0xFEFF),
     (0xFFA0, 0xFFA0), (0xFFF0, 0xFFF8), (0x1BCA0, 0x1BCA3), (0x1D173, 0x1D17A), (0xE0000, 0xE0FFF),
 )
+# The general categories of the characters that, with DEFAULT_IGNORABLE, unseen_character() names: format characters
+# (Cf: the zero width space and joiners, the word joiner, the soft hyphen and the byte order mark among them), control
+# characters (Cc: the tab, the line feed and the C1 range among them), the line and paragraph separators (Zl and Zp)
+# and surrogates (Cs). A browser shows none of them as a mark, so a value split by one can read whole to a reader
+# while a scan of the stored text reads 2 parts. site-src/site.json may hold none in a member name or a string value
+# (build()), and the source allow rule reads each page source a second time with them deleted
+# (source_allow_problem()); a page source may otherwise hold them where the rules of this file read them (the label
+# rule deletes them, the value paragraph rule refuses them), so they are not refused there outright.
+UNSEEN_CATEGORIES = ("Cf", "Cc", "Zl", "Zp", "Cs")
 SLICE_COUNT = 6
 # The seventh footer card of template specification 7.19 (baseline 1.11.0): vendorreplies.ai, always last, after
 # the 6 rotated cards, on every site; its logo is a PNG.
@@ -996,14 +1006,93 @@ def read_text(root: Path, relative: Path | str) -> str:
         raise Unreadable(f"{relative} could not be read: {error}") from None
 
 
+def unique_members(pairs: list[tuple[str, object]]) -> dict:
+    """The object that a JSON input writes as pairs, refusing a member name written twice in it: json.loads() keeps
+    the last of 2 members with 1 name, so a second "pages" or a second "modified" would replace the first unseen."""
+    found: dict = {}
+    for name, value in pairs:
+        if name in found:
+            raise ValueError(f"the member name {name!r} appears twice in 1 object")
+        found[name] = value
+    return found
+
+
 def read_json(root: Path, relative: Path) -> dict:
     try:
-        value = json.loads(read_text(root, relative))
+        value = json.loads(read_text(root, relative), object_pairs_hook=unique_members)
     except ValueError as error:
         raise Unreadable(f"{relative} is not valid JSON: {error}") from error
     if not isinstance(value, dict):
         raise Unreadable(f"{relative} is not a JSON object")
     return value
+
+
+def calendar_date(value: object) -> datetime.date | None:
+    """The day that value names, or None: value is a string of the shape YYYY-MM-DD (DATE) that names a day of the
+    calendar, so 2026-02-31 and 2026-13-01, which have the shape, name none."""
+    if not isinstance(value, str) or not DATE.match(value):
+        return None
+    try:
+        return datetime.date.fromisoformat(value)
+    except ValueError:
+        return None
+
+
+def unseen_character(text: str) -> str | None:
+    """The first character of text that a reader cannot see, named with its code point, as a refusal; None if there
+    is none: a character of a general category of UNSEEN_CATEGORIES or a Default_Ignorable_Code_Point
+    (DEFAULT_IGNORABLE)."""
+    for character in text:
+        code = ord(character)
+        category = unicodedata.category(character)
+        if category in UNSEEN_CATEGORIES or any(first <= code <= last for first, last in DEFAULT_IGNORABLE):
+            return f"the character U+{code:04X} (general category {category}), which a reader cannot see"
+    return None
+
+
+def config_strings(value: object):
+    """Each string that a parsed JSON value holds, at any depth: each member name and each string value."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for name, member in value.items():
+            yield name
+            yield from config_strings(member)
+    elif isinstance(value, list):
+        for item in value:
+            yield from config_strings(item)
+
+
+def page_entry_problems(pages: list) -> None:
+    """Refuse a page list of site-src/site.json that the build would read wrongly without saying so: an entry that is
+    not an object or whose id, path or source is not a nonempty string; a modified or published date that is not a
+    day of the calendar (calendar_date); and 2 entries with 1 id, 1 path or 1 output file (about/ and
+    about/index.html name 1 file), of which the build would keep the later and write nothing for the earlier. 2
+    entries may name 1 source: each is built at its own path, so nothing is dropped, and a staged draft index page
+    is built from another page's source in tools/test-build-site.py. The order of the 2 dates is not read here: the
+    release writer stamps a changed page with the date it is given, which its suite sets before the published date
+    of a newer page, so a modified date before the published date builds, a residual that
+    tools/check-page-metadata.py bounds on the committed pages by holding each stamp to the file's history."""
+    seen: dict[str, dict[str, int]] = {"id": {}, "path": {}, "output file": {}}
+    for number, page in enumerate(pages, start=1):
+        if not isinstance(page, dict):
+            raise Unreadable(f"site-src/site.json pages entry {number} is not an object")
+        for member in ("id", "path", "source"):
+            # The home page's path is the empty string, so only its type is read.
+            if not isinstance(page.get(member), str) or (member != "path" and not page[member]):
+                raise Unreadable(f"site-src/site.json pages entry {number} has no {member} that is a "
+                                 f"{'string' if member == 'path' else 'nonempty string'} (found {page.get(member)!r})")
+        for member in ("modified", "published"):
+            value = page.get(member)
+            if value is not None and calendar_date(value) is None:
+                raise Unreadable(f"site-src/site.json page {page['id']!r} {member} {value!r} is not YYYY-MM-DD "
+                                 "or names no day of the calendar")
+        name =page["path"] if page["path"].endswith(".html") else page["path"] + "index.html"
+        for member, value in (("id", page["id"]), ("path", page["path"]), ("output file", name)):
+            if value in seen[member]:
+                raise Unreadable(f"site-src/site.json pages entries {seen[member][value]} and {number} have the "
+                                 f"same {member}, {value!r}; the build would keep 1 and drop the other unseen")
+            seen[member][value] = number
 
 
 def skill_version(root: Path) -> str:
@@ -1083,8 +1172,7 @@ def release_tokens(version: str, tag: str, checksum: str) -> dict:
         "release.sums_url": f"https://github.com/{REPO_SLUG}/releases/download/{tag}/SHA256SUMS",
         # The bare published-checksum phrase, for a page that quotes the sentence's opening words (the disclosure
         # page): written through a token, so the source allow rule (source_allow_problem) can hold hand-authored
-        # sources free of the literal phrase and tools/check-site-surfaces.py can count every shown copy as a
-        # generator emission.
+        # sources free of the literal phrase and every shown copy is a generator emission.
         "release.sum_phrase": CHECKSUM_PUBLISHED_PHRASE,
         **sum_tokens(version, checksum, f"{zip_url}.sha256"),
     }
@@ -1433,13 +1521,13 @@ def head(config: dict, page: dict, base: str, asset_tokens: dict, date: str | No
 
 def promotion_metadata(config: dict, page: dict, date: str | None) -> list[str]:
     """The metadata the page-metadata gate requires, emitted only at base /."""
-    if not isinstance(date, str) or not DATE.match(date):
+    if calendar_date(date) is None:
         raise BuildError(
             f"{page['source']}: the / build needs a modified date YYYY-MM-DD for article:modified_time; "
             f"set \"modified\" for page {page['id']!r} in site-src/site.json (found {date!r})"
         )
     published = page.get("published") or date
-    if not DATE.match(published):
+    if calendar_date(published) is None:
         raise BuildError(f"{page['source']}: published date {published!r} is not YYYY-MM-DD")
     url = f"{config['origin']}/{page['path']}"
     full_title = f"{page['title']} | {config['name']}{config['tld']}"
@@ -1595,14 +1683,16 @@ def substitute(text: str, values: dict, where: str) -> str:
 # literal. Every checksum, release-sentence copy, zip name, version and release
 # address is written through a generator token, and every other external address
 # is listed in site-src/external-urls.txt, so the build fails closed before a
-# forged value can render; tools/check-site-surfaces.py holds the built output
-# to the same vocabulary as defence in depth.
+# forged value can render. The rule reads the sources only: no gate holds the
+# built output to the same vocabulary site-wide, a residual, so a value that
+# reaches a page another way (a file committed by hand under site/, or text
+# generated from the skill's reference files) is not read here, and a version
+# split by a separator that shows (9.9. 9) is not read as 1 version.
 EXTERNAL_URLS = SRC / "external-urls.txt"
 SOURCE_HEX = re.compile(r"[0-9a-fA-F]{64,}")
 # A version-shaped string is a maximal digits-and-dots run whose dot-stripped
 # form is X.Y.Z or longer, so a four-part or zero-padded spelling is read
-# whole and refused rather than skipped (tools/check-site-surfaces.py reads
-# the built output the same way).
+# whole and refused rather than skipped.
 SOURCE_DOTTED_RUN = re.compile(r"[0-9.]+")
 SOURCE_VERSION_TOKEN = re.compile(r"[0-9]+(?:\.[0-9]+){2,}")
 # A zip-shaped name is the maximal run ending in .zip that holds none of the
@@ -1619,13 +1709,18 @@ def load_external_urls(root: Path) -> frozenset[str]:
     """The committed enumeration of the site's static external addresses
     (site-src/external-urls.txt), 1 exact address per line, # comments and blank
     lines dropped; a malformed or repeated entry is an input that cannot be
-    read."""
+    read. An entry holds only the printable ASCII characters other than the
+    space and %, so one with a tab, another whitespace character, a control
+    character, a character that does not show (a zero width space among
+    them) or a letter of another script that reads as an ASCII one is
+    malformed."""
     entries: list[str] = []
     for number, line in enumerate(read_text(root, EXTERNAL_URLS).splitlines(), start=1):
         entry = line.strip()
         if not entry or entry.startswith("#"):
             continue
-        if not entry.startswith(("https://", "http://")) or "%" in entry or " " in entry:
+        if (not entry.startswith(("https://", "http://")) or "%" in entry
+                or any(not "!" <= character <= "~" for character in entry)):
             raise Unreadable(f"site-src/external-urls.txt line {number} is not a plain https?:// address: {entry!r}")
         if entry in entries:
             raise Unreadable(f"site-src/external-urls.txt line {number} repeats {entry}")
@@ -1640,14 +1735,22 @@ def source_allow_problem(fragment: str, where: str, allowed_urls: frozenset[str]
     that site-src/external-urls.txt does not list. An address matches an entry
     only exactly, never percent-decoded and never by a prefix; an address whose
     parsed authority (urllib.parse.urlsplit, so userinfo and port tricks cannot
-    pass as the host) is exactly the site's own host over https is left to the
-    link resolution and the site gate, but its path, query and fragment stay in
+    pass as the host) is exactly the site's own host over https is not held to
+    that list (resolve_links() reads only a link that starts with /, so such an
+    address is left to tools/check-links.py on the built pages), but its path,
+    query and fragment stay in
     the scanned text, so a release literal inside an own-origin address (a hex
     run, a zip name, a version) is refused like any other source literal. The
     URL rule also runs on a second
     rendering with every {{token}} read as "/" (the value the structural
     {{base}} token can take), so an address assembled across tokens, such as
-    https:{{base}}{{base}}host, is read whole and refused."""
+    https:{{base}}{{base}}host, is read whole and refused. The literal scans
+    read the source twice: as written, and with its character references
+    decoded (html.unescape) and each character that unseen_character() names
+    deleted unless it is whitespace, so a literal split by a character that
+    does not show (a zero width space, a word joiner, a soft hyphen or a byte
+    order mark, written out or as a reference) or written with references
+    (9&#46;9&#46;9) is read whole and refused."""
 
     def erase(match: re.Match) -> str:
         url = match.group(0).rstrip(".,;:!)]}")
@@ -1672,22 +1775,28 @@ def source_allow_problem(fragment: str, where: str, allowed_urls: frozenset[str]
                          "there, so adding one is a reviewed edit of that file")
 
     SOURCE_URL.sub(erase, TOKEN.sub("/", fragment))
-    text = SOURCE_URL.sub(erase, TOKEN.sub(" ", fragment))
-    if SOURCE_HEX.search(text):
-        raise BuildError(f"{where}: the source holds a run of 64 or more hex digits; "
-                         "a checksum is written only through a generator token, never as a source literal")
-    if CHECKSUM_PUBLISHED_PHRASE.casefold() in text.casefold():
-        raise BuildError(f"{where}: the source holds the published-checksum sentence as a literal; "
-                         "it is written only through a generator token such as {{release.sum_phrase}}")
-    for zipped in SOURCE_ZIP.finditer(text):
-        if any(char.isalnum() for char in zipped.group(0)[:-len(".zip")]):
-            raise BuildError(f"{where}: the source names the zip-shaped file {zipped.group(0)!r}; "
-                             "a release artefact is named only through a generator token")
-    for run in SOURCE_DOTTED_RUN.finditer(text):
-        token = run.group(0).strip(".")
-        if SOURCE_VERSION_TOKEN.fullmatch(token):
-            raise BuildError(f"{where}: the source holds the version-shaped string {token!r}; "
-                             "a version is written only through a generator token")
+    written = SOURCE_URL.sub(erase, TOKEN.sub(" ", fragment))
+    # The second reading of the literal scans: references decoded, and each character that does not show deleted,
+    # so the parts that it splits join as a reader sees them. Whitespace stays, since it separates what a reader
+    # sees too.
+    shown = "".join(character for character in html.unescape(written)
+                    if character.isspace() or unseen_character(character) is None)
+    for text in (written, shown):
+        if SOURCE_HEX.search(text):
+            raise BuildError(f"{where}: the source holds a run of 64 or more hex digits; "
+                             "a checksum is written only through a generator token, never as a source literal")
+        if CHECKSUM_PUBLISHED_PHRASE.casefold() in text.casefold():
+            raise BuildError(f"{where}: the source holds the published-checksum sentence as a literal; "
+                             "it is written only through a generator token such as {{release.sum_phrase}}")
+        for zipped in SOURCE_ZIP.finditer(text):
+            if any(char.isalnum() for char in zipped.group(0)[:-len(".zip")]):
+                raise BuildError(f"{where}: the source names the zip-shaped file {zipped.group(0)!r}; "
+                                 "a release artefact is named only through a generator token")
+        for run in SOURCE_DOTTED_RUN.finditer(text):
+            token = run.group(0).strip(".")
+            if SOURCE_VERSION_TOKEN.fullmatch(token):
+                raise BuildError(f"{where}: the source holds the version-shaped string {token!r}; "
+                                 "a version is written only through a generator token")
 
 
 # Validation -------------------------------------------------------------------
@@ -3111,12 +3220,13 @@ def build(
     pages = config.get("pages")
     if not isinstance(pages, list) or not pages:
         raise Unreadable("site-src/site.json lists no pages")
-    for page in pages:
-        modified = page.get("modified")
-        if modified is not None and (not isinstance(modified, str) or not DATE.match(modified)):
-            raise Unreadable(f"site-src/site.json page {page.get('id')!r} modified {modified!r} is not YYYY-MM-DD")
-    if date is not None and not DATE.match(date):
-        raise BuildError(f"--date {date!r} is not YYYY-MM-DD")
+    unseen = next((found for found in map(unseen_character, config_strings(config)) if found), None)
+    if unseen is not None:
+        raise Unreadable(f"site-src/site.json holds {unseen}, in a member name or a string value; a title, label, "
+                         "path or date there is written in characters that show")
+    page_entry_problems(pages)
+    if date is not None and calendar_date(date) is None:
+        raise BuildError(f"--date {date!r} is not YYYY-MM-DD or names no day of the calendar")
     if "preview" in config and not isinstance(config["preview"], bool):
         raise Unreadable(f"site-src/site.json preview {config['preview']!r} is not true or false")
     held = provisional_ids(config)
