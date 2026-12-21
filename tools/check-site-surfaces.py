@@ -174,10 +174,11 @@ Allow rules (everything else of these shapes is refused):
      as title or alt as shown text) plus the human-readable foreign
      attributes of FOREIGN_READABLE_ATTRS (aria-label and title, which
      assistive technology speaks), the hex runs whose gaps hold only the
-     shown separator characters of GROUP_SEPARATORS (space, tab, hyphen,
-     colon, line breaks, and the other whitespace a browser renders like a
-     space: form feed, vertical tab, and the line and paragraph
-     separators U+2028 and U+2029) are read as one chain, and the runs of a
+     separator characters of GROUP_SEPARATORS (hyphen, colon, and every
+     blank-or-control character of the derived BLANK_OR_CONTROL set: each
+     character str.isspace() reads as whitespace, each space of general
+     category Zs, Zl or Zp, and each Cc control, whether a browser shows
+     it as a space or shows nothing) are read as one chain, and the runs of a
      chain that are not themselves contiguous runs of 64 or more must
      assemble to fewer than 64 hex digits, whatever their value; in a
      chain that holds a contiguous run of 64 or more they must assemble
@@ -205,7 +206,8 @@ Allow rules (everything else of these shapes is refused):
      this gate refuses to read (exit 3).
   3. A zip-shaped name must be a name the release records. A name is read as
      the maximal run of characters ending in .zip that contains none of the
-     separator characters (whitespace, the quotes, backquote, angle brackets,
+     separator characters (every blank-or-control character of the derived
+     BLANK_OR_CONTROL set, the quotes, backquote, angle brackets,
      square brackets, slash, backslash, comma, equals, semicolon, colon,
      question mark, hash, ampersand and vertical bar), so a wrapped or
      punctuation-bounded spelling such as unofficial~name.zip or name(1).zip
@@ -363,11 +365,19 @@ Residuals, stated plainly (this list is a floor, not a completeness claim):
     itself a reading; a value written with a look-alike character that
     reader_text's CONFUSABLES map does not hold is not recognized, as that
     map's own comment states. A zip name or version split by a separator
-    character (the lists in rules 3 and 4) reads as separate tokens; the
-    separators are ones a reader sees as punctuation, but they are shown.
-    For hex runs that split is closed by the grouped-run reading of rule 1;
-    what stays open, each a named residual
-    with the review obligation it leaves: a value grouped with shown
+    character (the sets in rules 3 and 4) reads as separate tokens; a
+    punctuation separator is shown, while a blank-or-control separator can
+    render as a plain space or as nothing at all, so a reader may see the
+    split value whole. For hex runs that split is closed by the grouped-run
+    reading of rule 1, whose GROUP_SEPARATORS holds every blank-or-control
+    character; for a split zip name, any suffix token ending in .zip whose
+    stem holds a letter or digit is still read and refused by rule 3, while
+    a split inside the .zip suffix itself, like a split version, leaves the
+    value unrecognized and stays a residual of this kind.
+    What stays open, each a named residual
+    with the review obligation it leaves: a name or version whose shown
+    spelling a hidden split takes out of rules 3 and 4's readings (the
+    split-suffix and split-version cases above); a value grouped with shown
     separators outside GROUP_SEPARATORS (a period, say); a two-field
     version-shaped string (Version 9.9, which rule 4's X.Y.Z reading does
     not read as a version); and prose that names a host with no scheme
@@ -470,6 +480,7 @@ import importlib.util
 import json
 import re
 import sys
+import unicodedata
 from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
@@ -515,6 +526,23 @@ SITE_ORIGIN = "https://cleanlanguage.ai"
 SITE_HOST = "cleanlanguage.ai"
 PLACEHOLDER_CHECKSUM = "0" * 64
 
+# The blank-or-control separator set, derived from the Unicode database by a
+# full scan over every code point at import, never hand-listed: every
+# character str.isspace() reads as whitespace, every character of general
+# category Zs, Zl or Zp (the spaces and the line and paragraph separators,
+# which a browser renders like a space), and every Cc control (the controls
+# below U+0020, DEL at U+007F and the controls from U+0080 through U+009F,
+# which a browser may render as nothing at all, so the text on either side
+# can look joined). Wherever a reading of
+# this gate treats characters as separators, it draws them from this set:
+# the grouped-hex reading (GROUP_SEPARATORS, allow rule 1) and the zip-name
+# reading (ZIP_NAME, allow rule 3). The version reading of allow rule 4
+# needs no drawn set: every character outside DOTTED_RUN's digits and dots,
+# this whole set included, already bounds a version-shaped string.
+BLANK_OR_CONTROL = frozenset(
+    ch for ch in map(chr, range(sys.maxunicode + 1))
+    if ch.isspace() or unicodedata.category(ch) in ("Zs", "Zl", "Zp", "Cc"))
+
 # The contiguous literal forms (reading (c)) and the normalized forms the
 # other readings are scanned with. reader_text folds the case, so the
 # normalized patterns are lower case; the raw pattern reads both cases, so an
@@ -522,8 +550,11 @@ PLACEHOLDER_CHECKSUM = "0" * 64
 RAW_HEX = re.compile(r"[0-9a-fA-F]{64,}")
 NORM_HEX = re.compile(r"[0-9a-f]{64,}")
 # Allow rule 3's name reading: the maximal run ending in .zip that holds none
-# of the separator characters, so a wrapped spelling is read whole.
-ZIP_NAME = re.compile(r"[^\s\"'`<>\[\]/\\,=;:?#&|]*\.zip")
+# of the separator characters, so a wrapped spelling is read whole. The
+# separator class is every blank-or-control character of BLANK_OR_CONTROL
+# plus the shown punctuation of allow rule 3's list.
+ZIP_NAME = re.compile("[^" + re.escape("".join(sorted(BLANK_OR_CONTROL)))
+                      + r'''"'`<>\[\]/\\,=;:?#&|]*\.zip''')
 # Allow rule 4's version reading: a maximal digits-and-dots run; a token of 3
 # or more dotted numeric fields (leading and trailing dots stripped) is a
 # version-shaped string, read whole.
@@ -590,12 +621,13 @@ HEX_TOKENS = ("release.checksum", "sum.full", "sum.11k", "sum.8k")
 HEX_EMITTING_PAGES = frozenset({"install/index.html", "verify/index.html"})
 SENTENCE_EMITTING_PAGES = HEX_EMITTING_PAGES | frozenset({"disclosure/index.html"})
 # Allow rule 1's grouped-run reading: hex runs whose gaps hold only these
-# shown separator characters chain into one value a reader reads whole, so a
+# separator characters chain into one value a reader reads whole, so a
 # value grouped as 'deadbeef deadbeef ...' is read as its chain's assembly.
-# Every whitespace a browser renders like a space is here: the HTML ASCII
-# whitespace (space, tab, line feed, form feed, carriage return), the
-# vertical tab, and the Unicode line and paragraph separators.
-GROUP_SEPARATORS = " \t\n\r\f\x0b-:\u2028\u2029"
+# Every blank-or-control character of the derived BLANK_OR_CONTROL set is
+# here, whether a browser shows it as a space or shows nothing between the
+# groups, plus the shown hyphen and colon a checksum is conventionally
+# grouped with.
+GROUP_SEPARATORS = BLANK_OR_CONTROL | frozenset("-:")
 # A hex run of any length, for the chain reading (NORM_HEX reads only runs
 # of checksum length).
 NORM_HEX_RUN = re.compile(r"[0-9a-f]+")
@@ -1473,7 +1505,7 @@ def hex_chains(text: str) -> list[list[str]]:
 
 def grouped_hex_problems(rel: str, text: str, where: str) -> list[str]:
     """Allow rule 1's grouped-run reading, by chain accounting: in each chain
-    of hex runs joined only by the shown separator characters of
+    of hex runs joined only by the separator characters of
     GROUP_SEPARATORS (line breaks included, since a value grouped across
     source lines still renders on one line), the runs that are not
     themselves contiguous runs of 64 or more (those are held one by one by
@@ -1491,13 +1523,13 @@ def grouped_hex_problems(rel: str, text: str, where: str) -> list[str]:
         if any(len(run) >= 64 for run in chain):
             if assembled > DIGEST_CHAIN_GLUE_LIMIT:
                 problems.append(f"{rel}: {where} chains {assembled} hex digits assembled from shorter runs "
-                                "across shown separator characters onto a checksum-length run, but at most "
+                                "across group separator characters onto a checksum-length run, but at most "
                                 f"{DIGEST_CHAIN_GLUE_LIMIT} incidental hex digits (a neighbouring word's or "
                                 "label's) are tolerated beside a recorded digest; a checksum-shaped value "
                                 "is written contiguously where the generator emits it, or not at all")
         elif assembled >= 64:
             problems.append(f"{rel}: {where} holds a run of {assembled} hex digits assembled from shorter "
-                            "runs across shown separator characters; a checksum-shaped value is written "
+                            "runs across group separator characters; a checksum-shaped value is written "
                             "contiguously where the generator emits it, or not at all")
     return problems
 

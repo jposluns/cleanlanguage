@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Behavioural cases and the byte pin for tools/check-site-surfaces.py.
 
-The suite holds the site-wide allow gate 3 ways:
+The suite holds the site-wide allow gate 4 ways:
 
 1. The byte pin: the gate file must hash to GATE_SHA256, recorded here by a
    reviewer with the change that lands it, so a 1 byte change to the gate
@@ -37,16 +37,27 @@ The suite holds the site-wide allow gate 3 ways:
    The matrix is an enumeration, not a completeness claim: a branch outside
    it is held only by the byte pin until a mutation is added here.
 
+4. The blank-or-control separator walk: the gate is imported in-process once
+   (after its byte pin has passed) and its grouped-run reading is called on
+   8 forged 8-digit hex groups joined by each code point from 0 to 0x10FFFF
+   that str.isspace() reads as whitespace, that is of Unicode general
+   category Zs, Zl or Zp, or that is a Cc control; every one must be
+   refused. The walk derives that set from unicodedata on its own, so a
+   gate whose GROUP_SEPARATORS reverts to a hand list fails here on every
+   code point the list misses, even if the byte pin is re-recorded.
+
 Run with: python3 -I tools/test-site-surfaces.py
 """
 
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import shutil
 import subprocess
 import sys
 import tempfile
+import unicodedata
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -59,7 +70,7 @@ LOADED_TOOLS = ("check-install-page.py", "build-site.py")
 # The byte pin of the gate. A reviewer records the new digest here in the same
 # reviewed change as any change to tools/check-site-surfaces.py; until then,
 # every case below refuses to run.
-GATE_SHA256 = "cdb32532aab0e4f26f46aa051977bb2b7ef567e578c843ab5004b4b5e2a6b432"
+GATE_SHA256 = "cd060630fb473db4fe94d936d5f993cbb4b0cdc0746f58a476ed5615312c6541"
 
 RECORDED_CHECKSUM = "5fd540f8033c867d2c602bd964acc3dd81178125b9004c119f15c03fbe70c5a8"
 FORGED_HEX = "deadbeef" * 8
@@ -110,6 +121,15 @@ def edit(root: Path, relative: str, old: str, new: str) -> None:
 def run_gate(root: Path, gate: Path = GATE) -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, "-I", str(gate), "--root", str(root)],
                           capture_output=True, text=True)
+
+
+def load_gate_module():
+    """The gate imported in-process, used only after its byte pin has passed,
+    so the separator walk can call a reading directly on crafted text."""
+    spec = importlib.util.spec_from_file_location("check_site_surfaces", GATE)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def md_digest() -> str:
@@ -692,8 +712,9 @@ REFUSALS += [
 
 # The tokenizer-divergence corpus: each payload executes a reading divergence
 # between this tokenizer and a browser (table scope on end tags, self-closing
-# raw-text spellings, noscript channels, a declared charset, HTML whitespace
-# in grouped separators, srcset splitting, nested anchors, the label tie),
+# raw-text spellings, noscript channels, a declared charset, blank and
+# control characters in grouped separators, srcset splitting, nested
+# anchors, the label tie),
 # each a permanent refusal case; the gate refuses the construct outright
 # rather than modelling the browser.
 REFUSALS += [
@@ -722,6 +743,16 @@ REFUSALS += [
     ("a line-separator grouped forged checksum",
      "site/use/index.html", "</main>",
      "<p>" + "deadbeef\u2028" * 7 + "deadbeef</p></main>", "assembled"),
+    # The 2 separators that once passed: U+1680 OGHAM SPACE MARK, a Zs space
+    # a browser shows as inter-word whitespace that reader_text's NFKC does
+    # not fold to a plain space, and U+0085 NEL, a Cc control a browser may
+    # show as nothing, leaving the groups looking contiguous.
+    ("an ogham-space grouped forged checksum",
+     "site/about/index.html", "</main>",
+     "<p>" + "deadbeef\u1680" * 7 + "deadbeef</p></main>", "assembled"),
+    ("a next-line-control grouped forged checksum",
+     "site/use/index.html", "</main>",
+     "<p>" + "deadbeef\u0085" * 7 + "deadbeef</p></main>", "assembled"),
     ("a srcset candidate whose no-break space hides another host",
      "site/use/index.html", "</main>",
      '<img src="/assets/baseline/logos/cleanlanguage.svg" '
@@ -905,7 +936,8 @@ MUTATIONS = [
      "        if False:",
      "another version written inside a fold", "payload-passes"),
     ("the zip name reading narrowed to the old separator-blind form",
-     'ZIP_NAME = re.compile(r"[^\\s\\"\'`<>\\[\\]/\\\\,=;:?#&|]*\\.zip")',
+     'ZIP_NAME = re.compile("[^" + re.escape("".join(sorted(BLANK_OR_CONTROL)))\n'
+     '                      + r\'\'\'"\'`<>\\[\\]/\\\\,=;:?#&|]*\\.zip\'\'\')',
      'ZIP_NAME = re.compile(r"[0-9a-z._\\-]*\\.zip")',
      "a punctuation-bounded zip name", "payload-passes"),
     # The skill-zip presence rule of artefact_problems has no mutation entry:
@@ -1217,8 +1249,12 @@ MUTATIONS = [
      '            if tag == "meta" and name == "charset" and decoded.strip().casefold() != "utf-8":',
      "            if False:",
      "a declared charset other than UTF-8", "payload-passes"),
-    ("the grouped separators narrowed to the old set without HTML whitespace",
+    ("the grouped separators reverted from the derived set to a hand list",
+     'GROUP_SEPARATORS = BLANK_OR_CONTROL | frozenset("-:")',
      'GROUP_SEPARATORS = " \\t\\n\\r\\f\\x0b-:\\u2028\\u2029"',
+     "an ogham-space grouped forged checksum", "payload-passes"),
+    ("the grouped separators narrowed to the old set without HTML whitespace",
+     'GROUP_SEPARATORS = BLANK_OR_CONTROL | frozenset("-:")',
      'GROUP_SEPARATORS = " \\t\\n\\r-:"',
      "a form-feed grouped forged checksum", "payload-passes"),
     ("the srcset reading split on every Unicode space again",
@@ -1459,6 +1495,37 @@ def main() -> int:
     if "or its paired alias" in docstring:
         failures.append("the gate's docstring claims an artefact label may target a paired alias, "
                         "which the label tie does not allow")
+    cases += 1
+
+    # The blank-or-control separator walk (way 4 of the docstring): every
+    # code point from 0 to 0x10FFFF that str.isspace() reads as whitespace,
+    # that is of Unicode general category Zs, Zl or Zp, or that is a Cc
+    # control (below U+0020, DEL at U+007F, or U+0080 through U+009F), used
+    # as the one separator between 8 forged 8-digit hex groups, must be
+    # refused by the grouped-run reading. The set is derived here from
+    # unicodedata on its
+    # own, never taken from the gate's GROUP_SEPARATORS, so a gate reverted
+    # to a hand list fails this walk on every code point the list misses
+    # (U+1680 OGHAM SPACE MARK and U+0085 NEL among them), even with the
+    # byte pin re-recorded.
+    gate_module = load_gate_module()
+    walked = 0
+    for code_point in range(0x110000):
+        separator = chr(code_point)
+        if not (separator.isspace()
+                or unicodedata.category(separator) in ("Zs", "Zl", "Zp", "Cc")):
+            continue
+        walked += 1
+        grouped = separator.join(["deadbeef"] * 8)
+        if gate_module.grouped_hex_problems("site/use/index.html", grouped, "page text") == []:
+            failures.append("the grouped-run reading accepts 8 forged hex groups separated by "
+                            f"U+{code_point:04X} "
+                            f"({unicodedata.name(separator, 'an unnamed control')}), "
+                            "a blank-or-control character")
+        cases += 1
+    if walked < 84:
+        failures.append(f"the blank-or-control walk visited {walked} code points, fewer than the 84 "
+                        "the Python 3.14 Unicode database defines")
     cases += 1
 
     with tempfile.TemporaryDirectory() as scratch:
