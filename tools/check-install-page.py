@@ -1203,18 +1203,21 @@ ASCII_WHITESPACE = re.compile(r"[ \t\n\f\r]+")
 BIDI_CONTROLS = "\u200e\u200f\u061c\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
 ZERO_WIDTH = "\u200b\u200c\u200d\ufeff\u00a0\u2060\u00ad" + BIDI_CONTROLS
 # Characters that may show nothing, which has_visible_text also reads as invisible, and name_text keeps, so a heading of
-# Chat, U+034F and GPT names no family: Unicode 18.0's Default_Ignorable_Code_Point set, other than the characters of
-# ZERO_WIDTH, and the Braille pattern blank (U+2800), which is not in that set but may show nothing. Its 12 kinds: the
+# Chat, U+034F and GPT names no family: the Default_Ignorable_Code_Point set of DerivedCoreProperties.txt in the
+# Unicode Character Database, version 16.0.0 (unicodedata.unidata_version on Python 3.14), other than the characters of
+# ZERO_WIDTH, and the Braille pattern blank (U+2800), which is not in that set but may show nothing. Its 13 kinds: the
 # combining grapheme joiner (U+034F); the Hangul fillers (U+115F, U+1160, U+3164 and U+FFA0); the Khmer inherent vowels
 # (U+17B4 and U+17B5); the Mongolian free variation selectors and vowel separator (U+180B to U+180F); the invisible
 # operators (U+2061 to U+2064); the deprecated format characters (U+206A to U+206F); the variation selectors (U+FE00
-# to U+FE0F and U+E0100 to U+E01EF); the shorthand format controls (U+1BCA0 to U+1BCA3); the musical symbol format
-# controls (U+1D173 to U+1D17A); the tag characters (U+E0000 to U+E007F); the code points that Unicode reserves as
-# default ignorable (U+2065, U+FFF0 to U+FFF8, U+E0080 to U+E00FF and U+E01F0 to U+E0FFF); and the Braille pattern blank.
+# to U+FE0F and U+E0100 to U+E01EF); the Khitan small script filler (U+16FE4); the shorthand format controls (U+1BCA0
+# to U+1BCA3); the musical symbol format controls (U+1D173 to U+1D17A); the tag characters (U+E0000 to U+E007F); the
+# code points that Unicode reserves as default ignorable (U+2065, U+FFF0 to U+FFF8, U+E0080 to U+E00FF and U+E01F0 to
+# U+E0FFF); and the Braille pattern blank.
 INVISIBLE = "".join(chr(code) for first, last in (
     (0x00AD, 0x00AD), (0x034F, 0x034F), (0x061C, 0x061C), (0x115F, 0x1160), (0x17B4, 0x17B5), (0x180B, 0x180F),
     (0x200B, 0x200F), (0x202A, 0x202E), (0x2060, 0x206F), (0x2800, 0x2800), (0x3164, 0x3164), (0xFE00, 0xFE0F),
-    (0xFEFF, 0xFEFF), (0xFFA0, 0xFFA0), (0xFFF0, 0xFFF8), (0x1BCA0, 0x1BCA3), (0x1D173, 0x1D17A), (0xE0000, 0xE0FFF),
+    (0xFEFF, 0xFEFF), (0xFFA0, 0xFFA0), (0xFFF0, 0xFFF8), (0x16FE4, 0x16FE4), (0x1BCA0, 0x1BCA3), (0x1D173, 0x1D17A),
+    (0xE0000, 0xE0FFF),
 ) for code in range(first, last + 1) if chr(code) not in ZERO_WIDTH)
 # The characters has_visible_text deletes before it looks for a visible one, as a table for str.translate.
 UNSEEN = dict.fromkeys(map(ord, ZERO_WIDTH + INVISIBLE + "\0"))

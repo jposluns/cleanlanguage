@@ -37,14 +37,20 @@ The suite holds the site-wide allow gate 4 ways:
    The matrix is an enumeration, not a completeness claim: a branch outside
    it is held only by the byte pin until a mutation is added here.
 
-4. The blank-or-control separator walk: the gate is imported in-process once
-   (after its byte pin has passed) and its grouped-run reading is called on
-   8 forged 8-digit hex groups joined by each code point from 0 to 0x10FFFF
-   that str.isspace() reads as whitespace, that is of Unicode general
-   category Zs, Zl or Zp, or that is a Cc control; every one must be
-   refused. The walk derives that set from unicodedata on its own, so a
-   gate whose GROUP_SEPARATORS reverts to a hand list fails here on every
-   code point the list misses, even if the byte pin is re-recorded.
+4. The derived-set walks: the gate is imported in-process once (after its
+   byte pin has passed) and (a) its grouped-run reading is called on 8
+   forged 8-digit hex groups joined by each code point from 0 to 0x10FFFF
+   that is not a letter or a digit, every one of which must be refused,
+   and (b) its character allowlist is called on each code point of every
+   refused class (Default_Ignorable_Code_Point from this suite's own copy
+   of the standard's ranges, the categories Cf, Co, Cn, Cs, Zl and Zp, the
+   Cc controls other than tab, line feed and carriage return, and each
+   combining mark behind a digit base), every one of which must be
+   refused, while each combining mark behind a letter base must pass. The
+   walks derive those sets on their own, from str.isalnum, unicodedata and
+   the recorded ranges, so a gate whose derivation reverts to a hand list
+   or loses a recorded range fails here on every code point it misses,
+   even if the byte pin is re-recorded.
 
 Run with: python3 -I tools/test-site-surfaces.py
 """
@@ -70,11 +76,23 @@ LOADED_TOOLS = ("check-install-page.py", "build-site.py")
 # The byte pin of the gate. A reviewer records the new digest here in the same
 # reviewed change as any change to tools/check-site-surfaces.py; until then,
 # every case below refuses to run.
-GATE_SHA256 = "cd060630fb473db4fe94d936d5f993cbb4b0cdc0746f58a476ed5615312c6541"
+GATE_SHA256 = "0d8652c15d3f4dad11b3e0f567013de9f9f97a93d1f1eb2cc6d741e8412bd44c"
 
 RECORDED_CHECKSUM = "5fd540f8033c867d2c602bd964acc3dd81178125b9004c119f15c03fbe70c5a8"
 FORGED_HEX = "deadbeef" * 8
 FULLWIDTH_HEX = "\uff44\uff45\uff41\uff44\uff42\uff45\uff45\uff46" * 8
+
+# Every Default_Ignorable_Code_Point, as (first, last) code point ranges from
+# DerivedCoreProperties.txt of the Unicode Character Database, version 16.0.0
+# (unicodedata.unidata_version on Python 3.14), recorded here independently
+# of the gate's DEFAULT_IGNORABLE_RANGES, so the character-allowlist walk
+# binds the gate's recorded ranges from outside the gate.
+SUITE_DEFAULT_IGNORABLE = frozenset(chr(code) for first, last in (
+    (0x00AD, 0x00AD), (0x034F, 0x034F), (0x061C, 0x061C), (0x115F, 0x1160), (0x17B4, 0x17B5), (0x180B, 0x180F),
+    (0x200B, 0x200F), (0x202A, 0x202E), (0x2060, 0x206F), (0x3164, 0x3164), (0xFE00, 0xFE0F), (0xFEFF, 0xFEFF),
+    (0xFFA0, 0xFFA0), (0xFFF0, 0xFFF8), (0x16FE4, 0x16FE4), (0x1BCA0, 0x1BCA3), (0x1D173, 0x1D17A),
+    (0xE0000, 0xE0FFF),
+) for code in range(first, last + 1))
 
 
 def gate_bytes() -> bytes:
@@ -104,7 +122,7 @@ def build_fixture(base: Path) -> Path:
     return root
 
 
-def case_root(base: Path, pristine: Path, number: int) -> Path:
+def case_root(base: Path, pristine: Path, number: int | str) -> Path:
     root = base / f"case-{number}"
     shutil.copytree(pristine, root)
     return root
@@ -141,8 +159,8 @@ def full_digest() -> str:
 
 
 # The refusal corpus: (name, file, old, new, a fragment the report must hold).
-# Each payload was executed against the tree the old deny scans gated and
-# deployed silently there; each is a permanent regression case of this gate.
+# Each entry is a permanent regression case of this gate: the gate must exit 1
+# on the edited fixture and name the fragment in its report.
 FOLD_SENTENCE = ("<p>The published&#32;checksum for version 1.0.19 is: <code>&#100;eadbeef"
                  + "deadbeef" * 7 + "</code></p></details>")
 REFUSALS = [
@@ -435,7 +453,7 @@ REFUSALS += [
      "the sighted reading"),
     ("a hex run split by a vh decoy between aria-hidden chunks",
      "site/use/index.html", "</main>",
-     '<p><code><span aria-hidden="true">' + "deadbeef" * 4 + '</span><span class="vh">!</span>'
+     '<p><code><span aria-hidden="true">' + "deadbeef" * 4 + '</span><span class="vh">x</span>'
      '<span aria-hidden="true">' + "deadbeef" * 4 + "</span></code></p></main>", "the sighted reading"),
     ("a hex run split by a vh decoy between inert chunks",
      "site/use/index.html", "</main>",
@@ -570,7 +588,10 @@ REFUSALS += [
      + "deadbeef" * 4 + "</code></p></main>", "foreign-content"),
     ("a forged checksum split by markup inside an iframe srcdoc",
      "site/use/index.html", "</main>",
-     '<iframe srcdoc="<p>deadbeef<b>deadbeef</b>' + "deadbeef" * 6 + '</p>"></iframe></main>', "srcdoc"),
+     # The q tag name holds no hex digit, so the splitting markup stays a
+     # chain break for the grouped-run reading and only the srcdoc refusal
+     # binds this payload.
+     '<iframe srcdoc="<p>deadbeef<q>deadbeef</q>' + "deadbeef" * 6 + '</p>"></iframe></main>', "srcdoc"),
     # The grouped-run reading over attribute channels a browser can show.
     ("a grouped forged checksum in an image alt attribute",
      "site/use/index.html", "</main>",
@@ -743,10 +764,10 @@ REFUSALS += [
     ("a line-separator grouped forged checksum",
      "site/use/index.html", "</main>",
      "<p>" + "deadbeef\u2028" * 7 + "deadbeef</p></main>", "assembled"),
-    # The 2 separators that once passed: U+1680 OGHAM SPACE MARK, a Zs space
-    # a browser shows as inter-word whitespace that reader_text's NFKC does
-    # not fold to a plain space, and U+0085 NEL, a Cc control a browser may
-    # show as nothing, leaving the groups looking contiguous.
+    # U+1680 OGHAM SPACE MARK is a Zs space a browser shows as inter-word
+    # whitespace that reader_text's NFKC does not fold to a plain space, and
+    # U+0085 NEL is a Cc control a browser may show as nothing, so each must
+    # separate hex groups exactly as a plain space does.
     ("an ogham-space grouped forged checksum",
      "site/about/index.html", "</main>",
      "<p>" + "deadbeef\u1680" * 7 + "deadbeef</p></main>", "assembled"),
@@ -772,6 +793,59 @@ REFUSALS += [
      '<a href="/about/cleanlanguage-1.0.19.zip">cleanlanguage-1.0.19.zip</a></main>',
      "does not serve that artefact"),
 ]
+
+# The character-allowlist and assembled-value corpus: each payload executed a
+# bypass of readings that drew their separator or invisible-character sets as
+# lists, so each is a permanent refusal case of the derived readings: the
+# default-ignorable Khitan small script filler (U+16FE4, a combining mark
+# outside Cf), the interlinear annotation characters (U+FFF9 to U+FFFB, Cf
+# outside Default_Ignorable), the Egyptian hieroglyph format characters
+# (U+13430 to U+1343F, Cf outside Default_Ignorable), a combining mark with
+# no base letter, a shown punctuation separator, a split version and a split
+# .zip suffix.
+REFUSALS += [
+    ("a period-grouped forged checksum",
+     "site/use/index.html", "</main>",
+     "<p><code>deadbeef.deadbeef.deadbeef.deadbeef.deadbeef.deadbeef.deadbeef.deadbeef</code></p></main>",
+     "assembled"),
+    ("a split version with a shown separator",
+     "site/use/index.html", "</main>", "<p>Version 9.9. 9 ships.</p></main>", "assembled"),
+    ("a version split by an ogham space mark",
+     "site/use/index.html", "</main>", "<p>Version 9.9.\u16809 ships.</p></main>", "assembled"),
+    ("a zip name whose suffix is split by a space",
+     "site/use/index.html", "</main>", "<p>evilname.z ip</p></main>", ".zip suffix"),
+    ("a zip name whose suffix is split by an ogham space mark",
+     "site/use/index.html", "</main>", "<p>evilname.z\u1680ip</p></main>", ".zip suffix"),
+    ("a zip name whose dot is split from its suffix letters",
+     "site/use/index.html", "</main>", "<p>evilname. zip</p></main>", ".zip suffix"),
+    ("the Khitan small script filler in page text",
+     "site/use/index.html", "</main>", "<p>ab\U00016FE4cd</p></main>", "U+16FE4"),
+    ("an interlinear annotation anchor in page text",
+     "site/use/index.html", "</main>", "<p>ab\ufff9cd</p></main>", "U+FFF9"),
+    ("a combining mark with no base letter",
+     "site/use/index.html", "</main>", "<p>2\u0301x</p></main>", "U+0301"),
+    ("a zip name wrapped by a prefix split by an inline tag inside hidden text",
+     "site/use/index.html", "</main>",
+     '<p hidden>evil<b>cleanlanguage-1.0.19.zip</b></p></main>', "joined renderable reading"),
+    ("a zip name wrapped by a prefix split by an empty section inside the doc region",
+     "site/about/index.html", DOC_ANCHOR,
+     "<p>evil<section></section>cleanlanguage-1.0.19.zip</p>" + DOC_ANCHOR, "the sighted reading"),
+    ("a zip name wrapped by a prefix split by a bare table cell outside a table",
+     "site/about/index.html", "</main>",
+     "<p>evil<td></td>cleanlanguage-1.0.19.zip</p></main>", "the sighted reading"),
+    ("a zip name wrapped by a prefix split by an empty template element",
+     "site/about/index.html", "</main>",
+     "<p>evil<template></template>cleanlanguage-1.0.19.zip</p></main>", "the sighted reading"),
+    ("an entity-coded hex run in style content spelled with hex-digit references",
+     "site/use/index.html", "</main>",
+     "<style>/* " + "deadbee&#x66;" * 8 + " */</style></main>", "decoded surfaces"),
+]
+# The invisible separators the verifier's payloads used: the Khitan small
+# script filler, the interlinear annotation characters and the Egyptian
+# hieroglyph format controls. One combined fixture in main() plants a forged
+# checksum grouped by each of them on one page; the gate must refuse the page
+# and name every one of these code points.
+GROUPED_FORGED_CODES = (0x16FE4, 0xFFF9, 0xFFFA, 0xFFFB, *range(0x13430, 0x13440))
 
 # The layouts the gate must keep accepting: (name, keyword or edit) applied to
 # a pristine copy; the gate must exit 0. PRIOR_PAIR is the hosted-pair layout:
@@ -834,7 +908,7 @@ MUTATIONS = [
     ("the joined reading no longer joins across inline elements",
      "        self.flow.append(data)\n        if not self.sighted_hiding():",
      '        self.flow.append(data + "\\n")\n        if not self.sighted_hiding():',
-     "another version split by an inline tag inside hidden text", "payload-passes"),
+     "a zip name wrapped by a prefix split by an inline tag inside hidden text", "payload-passes"),
     ("the disclosure sentence token dropped from the emission accounting",
      'elif name == "release.sum_phrase":',
      'elif name == "release.sum_phrase-never":',
@@ -882,15 +956,15 @@ MUTATIONS = [
     ("the sighted reading breaks at a boxless section again",
      '        if tag in ("section", "article") and self.in_doc():',
      "        if False:",
-     "another version split by an empty section inside the doc region", "payload-passes"),
+     "a zip name wrapped by a prefix split by an empty section inside the doc region", "payload-passes"),
     ("the sighted reading breaks at a bare table cell again",
      "        if tag in TABLE_PARTS and not self.in_table():",
      "        if False:",
-     "another version split by a bare table cell outside a table", "payload-passes"),
+     "a zip name wrapped by a prefix split by a bare table cell outside a table", "payload-passes"),
     ("the sighted reading renders template elements again",
      '        sighted = visual or tag == "template"',
      "        sighted = visual",
-     "another version split by an empty template element", "payload-passes"),
+     "a zip name wrapped by a prefix split by an empty template element", "payload-passes"),
     ("the downloads committed-name rule dropped",
      "            if name_part not in self.digests:",
      "            if False:",
@@ -906,7 +980,15 @@ MUTATIONS = [
     ("the control-character and backslash refusal dropped",
      '    if any(ord(ch) < 0x20 or ch == "\\x7f" for ch in value) or "\\\\" in value:',
      "    if False:",
-     "a control-character address in a link", "payload-passes"),
+     "a backslash address in a link", "payload-passes"),
+    # The same weakening against a control-character address is payload-held:
+    # the character allowlist still refuses the control character by its code
+    # point, so the link rule and the allowlist bind each other on that class.
+    ("the link control refusal dropped against a control-character address",
+     '    if any(ord(ch) < 0x20 or ch == "\\x7f" for ch in value) or "\\\\" in value:',
+     "    if False:",
+     "a control-character address in a link", "payload-held",
+     "U+0008"),
     ("the non-http scheme refusal dropped",
      '    if re.match(r"[a-zA-Z][a-zA-Z0-9+.\\-]*:", value):',
      "    if False:",
@@ -1001,7 +1083,7 @@ MUTATIONS = [
      '            self.surfaces.append((self.raw_element, f"{self.raw_element} content", data))\n'
      "            return",
      "        if False:\n            return",
-     "an entity-coded hex run in style content", "payload-passes"),
+     "an entity-coded hex run in style content spelled with hex-digit references", "payload-passes"),
     ("marked-section declarations no longer read as a surface",
      "    def unknown_decl(self, data: str) -> None:\n"
      '        self.surfaces.append(("declaration", "a declaration", data))',
@@ -1249,14 +1331,15 @@ MUTATIONS = [
      '            if tag == "meta" and name == "charset" and decoded.strip().casefold() != "utf-8":',
      "            if False:",
      "a declared charset other than UTF-8", "payload-passes"),
-    ("the grouped separators reverted from the derived set to a hand list",
-     'GROUP_SEPARATORS = BLANK_OR_CONTROL | frozenset("-:")',
-     'GROUP_SEPARATORS = " \\t\\n\\r\\f\\x0b-:\\u2028\\u2029"',
+    ("the grouped separators reverted from the derived complement to a hand list",
+     "    return not character.isalnum()",
+     '    return character in " \\t\\n\\r\\f\\x0b-:\\u2028\\u2029"',
      "an ogham-space grouped forged checksum", "payload-passes"),
-    ("the grouped separators narrowed to the old set without HTML whitespace",
-     'GROUP_SEPARATORS = BLANK_OR_CONTROL | frozenset("-:")',
-     'GROUP_SEPARATORS = " \\t\\n\\r-:"',
-     "a form-feed grouped forged checksum", "payload-passes"),
+    ("the grouped separators narrowed to the blank-or-control and punctuation set",
+     "    return not character.isalnum()",
+     '    return character.isspace() or unicodedata.category(character) in ("Zs", "Zl", "Zp", "Cc") '
+     'or character in "-:"',
+     "a period-grouped forged checksum", "payload-passes"),
     ("the srcset reading split on every Unicode space again",
      '                    body = candidate.strip(" \\t\\n\\f\\r")\n'
      '                    target = re.split(r"[ \\t\\n\\f\\r]", body, maxsplit=1)[0]',
@@ -1290,6 +1373,28 @@ MUTATIONS = [
      '                found.add((page, container, "element", name))',
      "a breakout img inside svg with a grouped alt attribute", "payload-held",
      "the start tag img inside an svg or math element"),
+    # The character allowlist and the readings added beside it, each bound by
+    # a payload only that rule refuses.
+    ("the character allowlist dropped",
+     "    for character in sorted(set(text)):",
+     '    for character in sorted(set("")):',
+     "an interlinear annotation anchor in page text", "payload-passes"),
+    ("the combining-mark anchor dropped",
+     "    if combining_found:",
+     "    if False:",
+     "a combining mark with no base letter", "payload-passes"),
+    ("the Khitan filler dropped from the recorded default-ignorable ranges",
+     "(0xFFF0, 0xFFF8), (0x16FE4, 0x16FE4), (0x1BCA0, 0x1BCA3)",
+     "(0xFFF0, 0xFFF8), (0x1BCA0, 0x1BCA3)",
+     "the Khitan small script filler in page text", "payload-passes"),
+    ("the grouped version reading dropped",
+     "    for chain in separator_chains(DOTTED_RUN, text):",
+     '    for chain in separator_chains(DOTTED_RUN, ""):',
+     "a split version with a shown separator", "payload-passes"),
+    ("the split-suffix reading dropped",
+     "    for found in dict.fromkeys(SPLIT_ZIP.findall(text)):",
+     '    for found in dict.fromkeys(SPLIT_ZIP.findall("")):',
+     "a zip name whose suffix is split by a space", "payload-passes"),
 ]
 
 
@@ -1497,35 +1602,112 @@ def main() -> int:
                         "which the label tie does not allow")
     cases += 1
 
-    # The blank-or-control separator walk (way 4 of the docstring): every
-    # code point from 0 to 0x10FFFF that str.isspace() reads as whitespace,
-    # that is of Unicode general category Zs, Zl or Zp, or that is a Cc
-    # control (below U+0020, DEL at U+007F, or U+0080 through U+009F), used
-    # as the one separator between 8 forged 8-digit hex groups, must be
-    # refused by the grouped-run reading. The set is derived here from
-    # unicodedata on its
-    # own, never taken from the gate's GROUP_SEPARATORS, so a gate reverted
-    # to a hand list fails this walk on every code point the list misses
-    # (U+1680 OGHAM SPACE MARK and U+0085 NEL among them), even with the
-    # byte pin re-recorded.
+    # The separator walk (way 4a of the docstring): every code point from 0
+    # to 0x10FFFF that is not a letter or a digit, used as the one separator
+    # between 8 forged 8-digit hex groups, must be refused by the
+    # grouped-run reading. The set is derived here from str.isalnum on its
+    # own, never taken from the gate's is_group_separator, so a gate whose
+    # separator reading reverts to a drawn list fails this walk on every
+    # code point the list misses (U+1680 OGHAM SPACE MARK, U+0085 NEL and
+    # the period among them), even with the byte pin re-recorded. A broken
+    # gate names the first 20 missed code points and the count of the rest.
     gate_module = load_gate_module()
-    walked = 0
+    separator_misses: list[int] = []
+    separators_walked = 0
     for code_point in range(0x110000):
         separator = chr(code_point)
-        if not (separator.isspace()
-                or unicodedata.category(separator) in ("Zs", "Zl", "Zp", "Cc")):
+        if separator.isalnum():
             continue
-        walked += 1
+        separators_walked += 1
         grouped = separator.join(["deadbeef"] * 8)
         if gate_module.grouped_hex_problems("site/use/index.html", grouped, "page text") == []:
-            failures.append("the grouped-run reading accepts 8 forged hex groups separated by "
-                            f"U+{code_point:04X} "
-                            f"({unicodedata.name(separator, 'an unnamed control')}), "
-                            "a blank-or-control character")
+            separator_misses.append(code_point)
         cases += 1
-    if walked < 84:
-        failures.append(f"the blank-or-control walk visited {walked} code points, fewer than the 84 "
-                        "the Python 3.14 Unicode database defines")
+    for code_point in separator_misses[:20]:
+        failures.append("the grouped-run reading accepts 8 forged hex groups separated by "
+                        f"U+{code_point:04X} "
+                        f"({unicodedata.name(chr(code_point), 'an unnamed code point')}), "
+                        "which is not a letter or a digit")
+    if len(separator_misses) > 20:
+        failures.append(f"the grouped-run reading accepts {len(separator_misses) - 20} further "
+                        "non-alphanumeric separator code points beyond the 20 named above")
+    if separators_walked < 950000:
+        failures.append(f"the separator walk visited {separators_walked} code points; the Python 3.14 "
+                        "Unicode database leaves more than 950000 code points outside the letters and "
+                        "digits, so a shorter walk skipped part of its domain")
+    cases += 1
+
+    # The character-allowlist walk (way 4b of the docstring): every code
+    # point of each refused class must be refused by the gate's
+    # forbidden_text_problems, and every combining mark outside the other
+    # refused classes must be refused behind a digit base and accepted
+    # behind a letter base, binding the anchor in both directions. The
+    # classes are derived here from unicodedata and from this suite's own
+    # SUITE_DEFAULT_IGNORABLE ranges, never from the gate's constants, so a
+    # gate whose derivation or recorded ranges lose a member fails here on
+    # that code point. A broken gate names the first 20 missed code points
+    # of each walk and the count of the rest.
+    forbidden_misses: list[int] = []
+    anchor_misses: list[int] = []
+    forbidden_walked = 0
+    marks_walked = 0
+    for code_point in range(0x110000):
+        character = chr(code_point)
+        category = unicodedata.category(character)
+        if (character in SUITE_DEFAULT_IGNORABLE
+                or category in ("Cf", "Co", "Cn", "Cs", "Zl", "Zp")
+                or (category == "Cc" and character not in "\t\n\r")):
+            forbidden_walked += 1
+            if gate_module.forbidden_text_problems("site/use/index.html", character, "page text") == []:
+                forbidden_misses.append(code_point)
+            cases += 1
+        elif category in ("Mn", "Me"):
+            marks_walked += 1
+            if (gate_module.forbidden_text_problems("site/use/index.html", "2" + character,
+                                                    "page text") == []
+                    or gate_module.forbidden_text_problems("site/use/index.html", "x" + character,
+                                                           "page text") != []):
+                anchor_misses.append(code_point)
+            cases += 1
+    for code_point in forbidden_misses[:20]:
+        failures.append(f"the character allowlist accepts U+{code_point:04X} "
+                        f"({unicodedata.name(chr(code_point), 'an unnamed code point')}), a code point "
+                        "of a refused class (Default_Ignorable, Cf, Co, Cn, Cs, Zl, Zp, or Cc outside "
+                        "tab, line feed and carriage return)")
+    if len(forbidden_misses) > 20:
+        failures.append(f"the character allowlist accepts {len(forbidden_misses) - 20} further code "
+                        "points of the refused classes beyond the 20 named above")
+    for code_point in anchor_misses[:20]:
+        failures.append(f"the combining-mark anchor misreads U+{code_point:04X} "
+                        f"({unicodedata.name(chr(code_point), 'an unnamed code point')}): a combining "
+                        "mark must be refused behind a digit base and accepted behind a letter base")
+    if len(anchor_misses) > 20:
+        failures.append(f"the combining-mark anchor misreads {len(anchor_misses) - 20} further marks "
+                        "beyond the 20 named above")
+    if forbidden_walked < 950000:
+        failures.append(f"the character-allowlist walk visited {forbidden_walked} code points; the "
+                        "Python 3.14 Unicode database puts more than 950000 code points in the refused "
+                        "classes, so a shorter walk skipped part of its domain")
+    if marks_walked < 1500:
+        failures.append(f"the combining-mark walk visited {marks_walked} code points; the Python 3.14 "
+                        "Unicode database defines more than 1500 combining marks outside the other "
+                        "refused classes, so a shorter walk skipped part of its domain")
+    cases += 2
+
+    # The blank-or-control derivation's stated cover: the gate derives
+    # BLANK_OR_CONTROL from the Cc, Zs, Zl and Zp categories and states that
+    # every character str.isspace() reads as whitespace is of one of these
+    # categories; this full scan holds that statement to the Unicode database
+    # the gate runs on.
+    isspace_outside = [code for code in range(0x110000) if chr(code).isspace()
+                       and chr(code) not in gate_module.BLANK_OR_CONTROL]
+    for code_point in isspace_outside[:20]:
+        failures.append(f"BLANK_OR_CONTROL misses U+{code_point:04X} "
+                        f"({unicodedata.name(chr(code_point), 'an unnamed code point')}), which "
+                        "str.isspace() reads as whitespace")
+    if len(isspace_outside) > 20:
+        failures.append(f"BLANK_OR_CONTROL misses {len(isspace_outside) - 20} further whitespace "
+                        "code points beyond the 20 named above")
     cases += 1
 
     with tempfile.TemporaryDirectory() as scratch:
@@ -1564,6 +1746,28 @@ def main() -> int:
                 failures.append(f"refusal case {name!r}: exit {result.returncode}, not 1: {report}")
             elif fragment not in report:
                 failures.append(f"refusal case {name!r}: the report does not hold {fragment!r}: {report}")
+            cases += 1
+
+        # The grouped forged-checksum payloads of the findings, combined in
+        # one fixture: each code point of GROUPED_FORGED_CODES groups its own
+        # forged 64-digit checksum on one page (the letter x between payloads
+        # keeps the runs from chaining into each other). One run reads every
+        # refusal because each payload binds the same two readings, the
+        # character allowlist and the grouped-run reading; the gate must exit
+        # 1 and name every one of the code points.
+        root = case_root(base, pristine, "grouped-forged")
+        combined = "x".join(("deadbeef" + chr(code)) * 7 + "deadbeef"
+                            for code in GROUPED_FORGED_CODES)
+        apply_case(root, "site/use/index.html", "</main>", "<p>" + combined + "</p></main>")
+        result = run_gate(root)
+        report = result.stdout + result.stderr
+        if result.returncode != 1:
+            failures.append(f"the grouped forged-checksum fixture: exit {result.returncode}, "
+                            f"not 1: {report}")
+        for code in GROUPED_FORGED_CODES:
+            if result.returncode == 1 and f"U+{code:04X}" not in report:
+                failures.append("the grouped forged-checksum fixture: the report does not name "
+                                f"U+{code:04X}: {report}")
             cases += 1
 
         for number, (name, relative, old, new) in enumerate(ACCEPTANCES, start=1):

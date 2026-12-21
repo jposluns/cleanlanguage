@@ -153,6 +153,24 @@ layer 1's own refusals, bound by their behavioural cases alone:
     vendored parser cannot be loaded or its pin does not hold, this
     gate fails closed (exit 3) and says so.
 
+The character allowlist, which runs before the allow rules on each page's
+raw text, on each decoded surface (so a character spelled as an entity
+reference is read too) and on every other deployed text file: any character
+that is a Default_Ignorable_Code_Point (the ranges of
+DEFAULT_IGNORABLE_RANGES, recorded from the Unicode standard with their
+source version stated there), of Unicode general category Cf, Co, Cn, Cs,
+Zl or Zp, a Cc control other than tab, line feed and carriage return, or a
+combining mark (Mn or Me) whose base, the nearest preceding character that
+is not itself a combining mark, is not a letter, is refused outright,
+naming the file and the code point (forbidden_text_problems). A renderer
+may show nothing or an undefined glyph for such a character, so no text
+reading can decide what a reader sees around one; no deployed surface
+carries any, so refusing the character closes the channel without
+modelling it, failing closed. The category sets are derived at import by a
+full scan of every code point with unicodedata, never hand-listed;
+Default_Ignorable, which unicodedata does not expose, comes from the
+recorded ranges.
+
 Allow rules (everything else of these shapes is refused):
   1. A run of 64 or more hex digits must be a recorded value: the checksum of
      site-src/release.json or the recomputed SHA-256 of a committed file under
@@ -173,12 +191,11 @@ Allow rules (everything else of these shapes is refused):
      value outside foreign content (a browser can render an attribute such
      as title or alt as shown text) plus the human-readable foreign
      attributes of FOREIGN_READABLE_ATTRS (aria-label and title, which
-     assistive technology speaks), the hex runs whose gaps hold only the
-     separator characters of GROUP_SEPARATORS (hyphen, colon, and every
-     blank-or-control character of the derived BLANK_OR_CONTROL set: each
-     character str.isspace() reads as whitespace, each space of general
-     category Zs, Zl or Zp, and each Cc control, whether a browser shows
-     it as a space or shows nothing) are read as one chain, and the runs of a
+     assistive technology speaks), the hex runs whose gaps hold only group
+     separator characters (is_group_separator: every character that is not
+     a letter or a digit, the complement of the value alphabets rather than
+     a drawn list, so a period, a comma or any other shown punctuation
+     separates no less than a blank does) are read as one chain, and the runs of a
      chain that are not themselves contiguous runs of 64 or more must
      assemble to fewer than 64 hex digits, whatever their value; in a
      chain that holds a contiguous run of 64 or more they must assemble
@@ -212,7 +229,12 @@ Allow rules (everything else of these shapes is refused):
      question mark, hash, ampersand and vertical bar), so a wrapped or
      punctuation-bounded spelling such as unofficial~name.zip or name(1).zip
      is read whole and refused; a name split by one of those separators reads
-     as separate tokens, a stated residual. Allowed: on the pages and in the
+     as separate tokens, with two grouped backstops: a suffix token ending
+     in .zip whose stem holds a letter or digit is itself read and refused
+     by this rule, and a .zip suffix whose own four characters are
+     interleaved with group separator characters (every character that is
+     not a letter or a digit; SPLIT_ZIP) is refused outright, so a split
+     inside the suffix cannot hide the name either. Allowed: on the pages and in the
      instruction downloads, the recorded skill and plugin zip names; in
      site/_headers, site/_redirects, site/downloads/SHA256SUMS and the
      .sha256 sidecars, additionally any committed file name under
@@ -234,7 +256,17 @@ Allow rules (everything else of these shapes is refused):
      and trailing dots stripped, is X.Y.Z or longer (X.Y.Z.W and 01.0.19 are
      read whole, not as their embedded or truncated X.Y.Z), so a forged
      longer or zero-padded spelling cannot pass as a prefix of the recorded
-     version. Stated allowances:
+     version. The rule also has a grouped reading
+     (grouped_version_problems): in each chain of digits-and-dots runs
+     joined only by group separator characters (every character that is not
+     a letter or a digit), the consecutive runs that are not themselves
+     version-shaped tokens (those are held one by one by this rule) are
+     read assembled, and an assembly that is version-shaped must be an
+     allowed version, so a version split by any separator (Version 9.9. 9)
+     is refused. A version-shaped run bounds the assembly, because this
+     rule already holds it and the committed style-guide sentence writes an
+     allowed version directly before a separate number; the residual that
+     leaves is stated below. Stated allowances:
        * the baseline version of .baseline/pin.toml, only as the whole value
          of an asset-loading href or src attribute of the exact pinned form
          /assets/baseline/<name>?v=<pin> (the form the template pins); a
@@ -281,7 +313,10 @@ Allow rules (everything else of these shapes is refused):
      token in any reading of any scanned file, the reader_text readings
      included, so an uppercase, fullwidth, invisible-split or tag-split
      spelling is read in normalized form (and compared case-folded there;
-     the raw and decoded readings compare exactly). A meta http-equiv
+     the raw and decoded readings compare exactly; the invisible characters
+     reader_text deletes are its ZERO_WIDTH and INVISIBLE sets, and every
+     other invisible or format character is refused outright by the
+     character allowlist before any comparison is needed). A meta http-equiv
      refresh and a base element are refused on every page: one redirects the
      reader and the other rebases every relative address. The rule binds
      both ways: an entry of site-src/external-urls.txt that no deployed file
@@ -364,26 +399,31 @@ Residuals, stated plainly (this list is a floor, not a completeness claim):
   * Recognizing a run as hex, a name as a zip or a string as a version is
     itself a reading; a value written with a look-alike character that
     reader_text's CONFUSABLES map does not hold is not recognized, as that
-    map's own comment states. A zip name or version split by a separator
-    character (the sets in rules 3 and 4) reads as separate tokens; a
-    punctuation separator is shown, while a blank-or-control separator can
-    render as a plain space or as nothing at all, so a reader may see the
-    split value whole. For hex runs that split is closed by the grouped-run
-    reading of rule 1, whose GROUP_SEPARATORS holds every blank-or-control
-    character; for a split zip name, any suffix token ending in .zip whose
-    stem holds a letter or digit is still read and refused by rule 3, while
-    a split inside the .zip suffix itself, like a split version, leaves the
-    value unrecognized and stays a residual of this kind.
+    map's own comment states. A separator that survives the character
+    allowlist is a shown character or a blank, so a reader sees a split
+    value's gap; the grouped readings still read the assembly across every
+    such separator: hex runs chain under rule 1, a .zip suffix assembled
+    across separators is refused outright under rule 3, and a version
+    assembled from runs that are not themselves version-shaped tokens is
+    refused under rule 4, and a suffix token ending in .zip whose stem
+    holds a letter or digit is read and refused by rule 3 on its own.
     What stays open, each a named residual
-    with the review obligation it leaves: a name or version whose shown
-    spelling a hidden split takes out of rules 3 and 4's readings (the
-    split-suffix and split-version cases above); a value grouped with shown
-    separators outside GROUP_SEPARATORS (a period, say); a two-field
+    with the review obligation it leaves: a name whose stem is separated
+    from an intact .zip suffix by a group separator (evilname .zip), which
+    reads as a bare suffix token naming no file, because the committed
+    prose of site/README.md writes that very shape (the template spelling
+    cleanlanguage-<version>.zip and the .zip.sha256 sidecar wording), so
+    reading an intact suffix backwards across separators would refuse the
+    committed site; a version-shaped assembly glued around a run that is
+    itself a version-shaped token (1.0.19 .2), which reads as that token,
+    already held by rule 4, beside separate numbers, because the committed
+    style-guide sentence writes the allowed example version directly
+    before a date number (version 1.0.12, 14 October); a two-field
     version-shaped string (Version 9.9, which rule 4's X.Y.Z reading does
     not read as a version); and prose that names a host with no scheme
     (evil.example/path, www.mirror.example), which no reading here reads
-    as an address. Each of these is prose deception carrying no recognized
-    protected shape, which no static scan decides, so reviewing prose
+    as an address. Each of these is prose deception whose gap or shape a
+    reader can see, which no static scan decides, so reviewing prose
     edits to the hand-authored page sources for implied addresses,
     versions and grouped values stays a human review obligation that no
     rule here discharges; its impact is bounded because every real link
@@ -464,8 +504,9 @@ tools/test-pages-build.py holds (GATE_RUNNERS).
 
 Exit codes:
   0  every deployed text surface holds only recorded values
-  1  a surface holds a run, sentence copy, name, version or address outside
-     the allow rules, or an allow-file entry is unused
+  1  a surface holds a character the allowlist refuses, or a run, sentence
+     copy, name, version or address outside the allow rules, or an
+     allow-file entry is unused
   3  an input cannot be read (a missing or malformed record, allow file, pin
      or page, a file that is not UTF-8, a tool this gate loads, or the
      vendored HTML5 parser, whose pin or parser child failing closes the
@@ -474,6 +515,7 @@ Exit codes:
 
 from __future__ import annotations
 
+import bisect
 import hashlib
 import html
 import importlib.util
@@ -526,22 +568,160 @@ SITE_ORIGIN = "https://cleanlanguage.ai"
 SITE_HOST = "cleanlanguage.ai"
 PLACEHOLDER_CHECKSUM = "0" * 64
 
-# The blank-or-control separator set, derived from the Unicode database by a
-# full scan over every code point at import, never hand-listed: every
-# character str.isspace() reads as whitespace, every character of general
-# category Zs, Zl or Zp (the spaces and the line and paragraph separators,
-# which a browser renders like a space), and every Cc control (the controls
-# below U+0020, DEL at U+007F and the controls from U+0080 through U+009F,
-# which a browser may render as nothing at all, so the text on either side
-# can look joined). Wherever a reading of
-# this gate treats characters as separators, it draws them from this set:
-# the grouped-hex reading (GROUP_SEPARATORS, allow rule 1) and the zip-name
-# reading (ZIP_NAME, allow rule 3). The version reading of allow rule 4
-# needs no drawn set: every character outside DOTTED_RUN's digits and dots,
-# this whole set included, already bounds a version-shaped string.
-BLANK_OR_CONTROL = frozenset(
-    ch for ch in map(chr, range(sys.maxunicode + 1))
-    if ch.isspace() or unicodedata.category(ch) in ("Zs", "Zl", "Zp", "Cc"))
+# Every Default_Ignorable_Code_Point, as (first, last) code point ranges
+# copied from DerivedCoreProperties.txt of the Unicode Character Database,
+# version 16.0.0 (unicodedata.unidata_version on Python 3.14): 4175 code
+# points that Unicode says to render as invisible where they are not
+# supported, the Khitan small script filler (U+16FE4) included. Python's
+# unicodedata does not expose this property, so the ranges are recorded
+# here from that file, and the character allowlist refuses every one of
+# them outright on a deployed surface (forbidden_text_problems).
+DEFAULT_IGNORABLE_RANGES = (
+    (0x00AD, 0x00AD), (0x034F, 0x034F), (0x061C, 0x061C), (0x115F, 0x1160), (0x17B4, 0x17B5), (0x180B, 0x180F),
+    (0x200B, 0x200F), (0x202A, 0x202E), (0x2060, 0x206F), (0x3164, 0x3164), (0xFE00, 0xFE0F), (0xFEFF, 0xFEFF),
+    (0xFFA0, 0xFFA0), (0xFFF0, 0xFFF8), (0x16FE4, 0x16FE4), (0x1BCA0, 0x1BCA3), (0x1D173, 0x1D17A),
+    (0xE0000, 0xE0FFF),
+)
+DEFAULT_IGNORABLE = frozenset(chr(code) for first, last in DEFAULT_IGNORABLE_RANGES
+                              for code in range(first, last + 1))
+
+# The character classes below are derived together by one full scan over
+# every code point at import, from unicodedata, never hand-listed: the scan
+# writes each code point's general category into _CATEGORY_PAIRS (2 bytes
+# per code point), out of which the classes are read as (first, last) code
+# point ranges:
+#   * BLANK_OR_CONTROL, the blank-or-control characters (every space of
+#     general category Zs, Zl or Zp and every Cc control; every character
+#     str.isspace() reads as whitespace is of one of these categories,
+#     which tools/test-site-surfaces.py checks against the full scan),
+#     which bounds allow rule 3's zip-name token (ZIP_NAME);
+#   * FORBIDDEN_RANGES: every category whose name starts with C (Cc, Cf,
+#     Cn, Co and Cs are all of them) plus Zl and Zp, with tab, line feed
+#     and carriage return (the 3 allowed Cc controls) carved out and the
+#     recorded DEFAULT_IGNORABLE_RANGES merged in; the character allowlist
+#     refuses every one outright;
+#   * COMBINING_RANGES: the combining marks (Mn and Me, never the spacing
+#     Mc); one that FORBIDDEN_RANGES also holds (a default-ignorable mark)
+#     is refused by that reading first. A mark outside FORBIDDEN_RANGES is
+#     refused unless its base, the nearest preceding character that is not
+#     itself a combining mark, is a letter.
+# The ranges are kept as ranges, not as sets of characters, so membership
+# is a bisect lookup and the scan's product stays small.
+_CATEGORY_PAIRS = "".join(map(unicodedata.category, map(chr, range(sys.maxunicode + 1)))).encode("ascii")
+_FIRST_LETTERS = _CATEGORY_PAIRS[0::2]
+
+
+def _append_code(ranges: list[list[int]], code: int) -> None:
+    if ranges and ranges[-1][1] == code - 1:
+        ranges[-1][1] = code
+    else:
+        ranges.append([code, code])
+
+
+def _regex_ranges(pattern: bytes, text: bytes, scale: int) -> list[tuple[int, int]]:
+    """The (first, last) code point ranges the pattern's matches cover in a
+    scan text holding ``scale`` bytes per code point."""
+    return [(match.start() // scale, (match.end() - 1) // scale)
+            for match in re.finditer(pattern, text)]
+
+
+def _without_codes(ranges, codes) -> list[tuple[int, int]]:
+    """The ranges with the given code points carved out."""
+    kept: list[tuple[int, int]] = []
+    for first, last in ranges:
+        start = first
+        for code in sorted(codes):
+            if start <= code <= last:
+                if start <= code - 1:
+                    kept.append((start, code - 1))
+                start = code + 1
+        if start <= last:
+            kept.append((start, last))
+    return kept
+
+
+def _merged_ranges(*range_groups) -> tuple[tuple[int, int], ...]:
+    """The given (first, last) range groups folded into one sorted tuple of
+    non-overlapping ranges."""
+    merged: list[list[int]] = []
+    for first, last in sorted(tuple(pair) for group in range_groups for pair in group):
+        if merged and first <= merged[-1][1] + 1:
+            if last > merged[-1][1]:
+                merged[-1][1] = last
+        else:
+            merged.append([first, last])
+    return tuple((first, last) for first, last in merged)
+
+
+_blank_ranges = _regex_ranges(rb"(?:Cc|Z[slp])+", _CATEGORY_PAIRS, 2)
+BLANK_OR_CONTROL = frozenset(chr(code) for first, last in _blank_ranges
+                             for code in range(first, last + 1))
+_zl_zp = [(code, code) for first, last in _blank_ranges for code in range(first, last + 1)
+          if _CATEGORY_PAIRS[2 * code:2 * code + 2] in (b"Zl", b"Zp")]
+FORBIDDEN_RANGES = _merged_ranges(
+    _without_codes(_regex_ranges(rb"C+", _FIRST_LETTERS, 1), (0x09, 0x0A, 0x0D)),
+    _zl_zp, DEFAULT_IGNORABLE_RANGES)
+FORBIDDEN_STARTS = tuple(first for first, last in FORBIDDEN_RANGES)
+_combining_codes: list[list[int]] = []
+for _first, _last in _regex_ranges(rb"M+", _FIRST_LETTERS, 1):
+    for _code in range(_first, _last + 1):
+        if _CATEGORY_PAIRS[2 * _code + 1] in b"ne":
+            _append_code(_combining_codes, _code)
+COMBINING_RANGES = _merged_ranges(_combining_codes)
+COMBINING_STARTS = tuple(first for first, last in COMBINING_RANGES)
+del _CATEGORY_PAIRS, _FIRST_LETTERS, _blank_ranges, _zl_zp, _combining_codes
+
+
+def in_character_ranges(code: int, starts: tuple[int, ...], ranges: tuple[tuple[int, int], ...]) -> bool:
+    """Whether the code point falls in one of the derived (first, last) ranges."""
+    index = bisect.bisect_right(starts, code) - 1
+    return index >= 0 and code <= ranges[index][1]
+
+
+def forbidden_text_problems(rel: str, text: str, where: str) -> list[str]:
+    """The character allowlist: every character of a deployed text surface
+    that is a Default_Ignorable_Code_Point, of general category Cf, Co, Cn,
+    Cs, Zl or Zp, a Cc control other than tab, line feed and carriage
+    return, or a combining mark (Mn, Me) whose base is not a letter, is
+    refused outright, naming the file and the code point. A renderer may
+    show nothing or an undefined glyph for such a character, so no reading
+    here can decide what a reader sees around one; no deployed surface
+    carries any, so refusing the character closes the channel without
+    modelling it, failing closed. Each refused code point of the text is
+    named once per call."""
+    problems: list[str] = []
+    combining_found = False
+    for character in sorted(set(text)):
+        code = ord(character)
+        if in_character_ranges(code, FORBIDDEN_STARTS, FORBIDDEN_RANGES):
+            if character in DEFAULT_IGNORABLE:
+                label = "a Unicode default-ignorable code point, which a renderer may show as nothing"
+            else:
+                label = (f"a character of Unicode general category {unicodedata.category(character)}, "
+                         "for which a renderer shows no reliable glyph")
+            problems.append(f"{rel}: {where} holds the character U+{code:04X} "
+                            f"({unicodedata.name(character, 'an unnamed code point')}), {label}; no "
+                            "deployed text surface carries one, so it is refused outright")
+        elif in_character_ranges(code, COMBINING_STARTS, COMBINING_RANGES):
+            combining_found = True
+    if combining_found:
+        reported: set[str] = set()
+        for index, character in enumerate(text):
+            if not in_character_ranges(ord(character), COMBINING_STARTS, COMBINING_RANGES):
+                continue
+            base = index - 1
+            while base >= 0 and in_character_ranges(ord(text[base]), COMBINING_STARTS, COMBINING_RANGES):
+                base -= 1
+            if base >= 0 and unicodedata.category(text[base]).startswith("L"):
+                continue
+            if character in reported:
+                continue
+            reported.add(character)
+            problems.append(f"{rel}: {where} holds the combining mark U+{ord(character):04X} "
+                            f"({unicodedata.name(character, 'an unnamed code point')}) with no base "
+                            "letter; a mark whose base is not a letter can draw over a neighbouring "
+                            "glyph, and no deployed text surface carries one, so it is refused outright")
+    return problems
 
 # The contiguous literal forms (reading (c)) and the normalized forms the
 # other readings are scanned with. reader_text folds the case, so the
@@ -620,14 +800,26 @@ HEX_TOKENS = ("release.checksum", "sum.full", "sum.11k", "sum.8k")
 # source edit.
 HEX_EMITTING_PAGES = frozenset({"install/index.html", "verify/index.html"})
 SENTENCE_EMITTING_PAGES = HEX_EMITTING_PAGES | frozenset({"disclosure/index.html"})
-# Allow rule 1's grouped-run reading: hex runs whose gaps hold only these
-# separator characters chain into one value a reader reads whole, so a
-# value grouped as 'deadbeef deadbeef ...' is read as its chain's assembly.
-# Every blank-or-control character of the derived BLANK_OR_CONTROL set is
-# here, whether a browser shows it as a space or shows nothing between the
-# groups, plus the shown hyphen and colon a checksum is conventionally
-# grouped with.
-GROUP_SEPARATORS = BLANK_OR_CONTROL | frozenset("-:")
+# The grouped readings of allow rules 1, 3 and 4: value runs whose gaps hold
+# only group separator characters chain into one value a reader reads whole,
+# so a value grouped as 'deadbeef deadbeef ...' or 'deadbeef.deadbeef....'
+# is read as its chain's assembly. A group separator is every character that
+# is not a letter or a digit (str.isalnum()), the complement of the value
+# alphabets rather than a drawn set, so no separator character can be
+# missing: a blank, a control, a hyphen, a colon, a period and every other
+# shown or unshown non-alphanumeric character separate alike.
+def is_group_separator(character: str) -> bool:
+    return not character.isalnum()
+
+
+# Allow rule 3's split-suffix reading: a .zip suffix whose four characters
+# are interleaved with group separator characters. In a str pattern [\W_] is
+# exactly the characters is_group_separator reads as separators, because \w
+# matches the alphanumeric characters of str.isalnum() plus the underscore.
+# A contiguous .zip is the zip-name token reading's to judge; an interleaved
+# spelling is written on no deployed surface, so split_zip_problems refuses
+# it outright, and a split inside the suffix cannot hide a name.
+SPLIT_ZIP = re.compile(r"\.[\W_]*z[\W_]*i[\W_]*p(?![0-9a-z])")
 # A hex run of any length, for the chain reading (NORM_HEX reads only runs
 # of checksum length).
 NORM_HEX_RUN = re.compile(r"[0-9a-f]+")
@@ -1484,14 +1676,15 @@ def erase_pinned_assets(facts: FileFacts, text: str) -> str:
     return pinned.sub(" ", text)
 
 
-def hex_chains(text: str) -> list[list[str]]:
-    """The maximal chains of hex runs whose gaps hold only GROUP_SEPARATORS
-    characters: the runs a reader sees joined as one grouped value."""
+def separator_chains(pattern: re.Pattern, text: str) -> list[list[str]]:
+    """The maximal chains of runs of ``pattern`` whose gaps hold only group
+    separator characters (is_group_separator): the runs a reader sees joined
+    as one grouped value."""
     chains: list[list[str]] = []
     current: list[str] = []
     last_end = 0
-    for match in NORM_HEX_RUN.finditer(text):
-        if current and all(ch in GROUP_SEPARATORS for ch in text[last_end:match.start()]):
+    for match in pattern.finditer(text):
+        if current and all(is_group_separator(ch) for ch in text[last_end:match.start()]):
             current.append(match.group(0))
         else:
             if current:
@@ -1503,10 +1696,59 @@ def hex_chains(text: str) -> list[list[str]]:
     return chains
 
 
+def hex_chains(text: str) -> list[list[str]]:
+    """Allow rule 1's chains: the maximal chains of hex runs whose gaps hold
+    only group separator characters."""
+    return separator_chains(NORM_HEX_RUN, text)
+
+
+def grouped_version_problems(facts: FileFacts, rel: str, text: str, where: str) -> list[str]:
+    """Allow rule 4's grouped reading: in each chain of digits-and-dots runs
+    joined only by group separator characters, the consecutive runs that are
+    not themselves version-shaped tokens (those are held one by one by the
+    version rule, so such a run bounds the assembly) are read assembled, and
+    an assembly that is version-shaped must be an allowed version, so a
+    forged version split by any separator (Version 9.9. 9) is refused. The
+    bound leaves the stated residual of the docstring: digits glued around a
+    version-shaped token read as that token beside separate numbers, the
+    shape the committed style-guide sentence writes."""
+    problems: list[str] = []
+    allowed = facts.allowed_versions(rel)
+    for chain in separator_chains(DOTTED_RUN, text):
+        group: list[str] = []
+        for run in [*chain, None]:
+            if run is not None and not VERSION_TOKEN.fullmatch(run.strip(".")):
+                group.append(run)
+                continue
+            if len(group) >= 2:
+                token = "".join(group).strip(".")
+                if VERSION_TOKEN.fullmatch(token) and token not in allowed:
+                    problems.append(f"{rel}: {where} holds the version-shaped string {token}, assembled "
+                                    "from shorter runs across group separator characters; a version is "
+                                    "written contiguously, as the recorded version or a stated "
+                                    "allowance, or not at all")
+            group = []
+    return problems
+
+
+def split_zip_problems(rel: str, text: str, where: str) -> list[str]:
+    """Allow rule 3's split-suffix reading: a .zip suffix whose characters
+    are interleaved with group separator characters (SPLIT_ZIP) is written
+    on no deployed surface, so it is refused outright, naming the spelling;
+    the contiguous spelling is left to the zip-name token reading."""
+    problems: list[str] = []
+    for found in dict.fromkeys(SPLIT_ZIP.findall(text)):
+        if found != ".zip":
+            problems.append(f"{rel}: {where} holds the .zip suffix {found!r} assembled across group "
+                            "separator characters; a zip name and its suffix are written contiguously "
+                            "or not at all, so a split suffix is refused outright")
+    return problems
+
+
 def grouped_hex_problems(rel: str, text: str, where: str) -> list[str]:
     """Allow rule 1's grouped-run reading, by chain accounting: in each chain
-    of hex runs joined only by the separator characters of
-    GROUP_SEPARATORS (line breaks included, since a value grouped across
+    of hex runs joined only by group separator characters
+    (is_group_separator; line breaks included, since a value grouped across
     source lines still renders on one line), the runs that are not
     themselves contiguous runs of 64 or more (those are held one by one by
     the count rules) must assemble to fewer than 64 hex digits, whatever
@@ -1706,6 +1948,12 @@ def page_problems(facts: FileFacts, rel: str, raw: str) -> list[str]:
     parser.close()
     parser.finish()
 
+    # The character allowlist runs on the raw text here and on every decoded
+    # surface below, so a forbidden character written literally anywhere in
+    # the markup, or spelled as a character reference in any channel the
+    # parser decodes, is refused outright before any value comparison.
+    problems += forbidden_text_problems(rel, raw, "the raw markup")
+
     if parser.base_tags:
         problems.append(f"{rel}: the page carries a base element, which rebases every relative address on "
                         "the page; no deployed page carries one")
@@ -1833,6 +2081,8 @@ def page_problems(facts: FileFacts, rel: str, raw: str) -> list[str]:
                                expected_hex, expected_sentences, facts)
     scan_urls(facts, rel, flow, "the joined renderable reading", problems, folded=True)
     problems += grouped_hex_problems(rel, flow, "the joined renderable reading")
+    problems += grouped_version_problems(facts, rel, flow, "the joined renderable reading")
+    problems += split_zip_problems(rel, flow, "the joined renderable reading")
 
     # Reading (d): the sighted reading, hidden and template text omitted,
     # joined only where the rendered boxes join.
@@ -1842,6 +2092,8 @@ def page_problems(facts: FileFacts, rel: str, raw: str) -> list[str]:
                                expected_hex, expected_sentences, facts)
     scan_urls(facts, rel, visible, "the sighted reading", problems, folded=True)
     problems += grouped_hex_problems(rel, visible, "the sighted reading")
+    problems += grouped_version_problems(facts, rel, visible, "the sighted reading")
+    problems += split_zip_problems(rel, visible, "the sighted reading")
 
     # The label tie of allow rule 5.
     problems += label_problems(facts, rel, parser.anchors)
@@ -1862,6 +2114,7 @@ def page_problems(facts: FileFacts, rel: str, raw: str) -> list[str]:
     all_sentences = 0
     for kind, where, text in parser.surfaces:
         decoded = decoded_surface(kind, text)
+        problems += forbidden_text_problems(rel, decoded, where)
         version_text = None
         if kind == "attribute":
             tag, _, name = where.partition("@")
@@ -1922,16 +2175,20 @@ def page_problems(facts: FileFacts, rel: str, raw: str) -> list[str]:
     problems += count_problems(rel, "the decoded surfaces", all_hex, all_sentences,
                                expected_hex, expected_sentences, facts)
 
-    # Allow rule 1's grouped-run reading over the attribute values outside
-    # foreign content, plus the human-readable foreign attributes of
-    # FOREIGN_READABLE_ATTRS: a browser can render an attribute as shown
-    # text or as a document (title, alt, srcdoc), and assistive technology
-    # speaks a foreign aria-label or title, so a grouped checksum there
-    # reads as one value to a reader while no joined reading scans it. A
-    # text run's grouped value is already read by readings (a) and (d),
-    # which hold all rendered text.
+    # The grouped readings of allow rules 1, 3 and 4 over the attribute
+    # values outside foreign content, plus the human-readable foreign
+    # attributes of FOREIGN_READABLE_ATTRS: a browser can render an
+    # attribute as shown text or as a document (title, alt, srcdoc), and
+    # assistive technology speaks a foreign aria-label or title, so a
+    # grouped checksum, version or split zip suffix there reads as one
+    # value to a reader while no joined reading scans it. A text run's
+    # grouped value is already read by readings (a) and (d), which hold
+    # all rendered text.
     for where, text in parser.grouped_channels:
-        problems += grouped_hex_problems(rel, reader_text(text), where)
+        norm = reader_text(text)
+        problems += grouped_hex_problems(rel, norm, where)
+        problems += grouped_version_problems(facts, rel, norm, where)
+        problems += split_zip_problems(rel, norm, where)
     return problems
 
 
@@ -2010,10 +2267,11 @@ def redirects_problems(facts: FileFacts, rel: str, raw: str) -> list[str]:
 
 
 def text_file_problems(facts: FileFacts, rel: str, raw: str) -> list[str]:
-    """A non-page deployed text file is 1 surface: no hex run and no sentence
-    copy at all (the .sha256 files and SHA256SUMS have their own line rule),
-    and the zip, version and address rules with the file's stated allowances."""
-    problems: list[str] = []
+    """A non-page deployed text file is 1 surface: the character allowlist,
+    no hex run and no sentence copy at all (the .sha256 files and SHA256SUMS
+    have their own line rule), and the zip, version and address rules with
+    the file's stated allowances."""
+    problems: list[str] = forbidden_text_problems(rel, raw, "the file")
     if rel == "_redirects":
         problems += redirects_problems(facts, rel, raw)
     is_sums = rel == "downloads/SHA256SUMS" or (rel.startswith("downloads/") and rel.endswith(".sha256"))
@@ -2039,6 +2297,11 @@ def text_file_problems(facts: FileFacts, rel: str, raw: str) -> list[str]:
         # The checksum files legitimately hold contiguous digests per line;
         # every other text file gets the grouped-run reading of rule 1.
         problems += grouped_hex_problems(rel, reader_text(raw), "the file (reader_text)")
+    # The grouped version and split-suffix readings of rules 3 and 4 run on
+    # every text file, the checksum files included: those files hold only
+    # contiguous names and digests, so the readings stay silent there.
+    problems += grouped_version_problems(facts, rel, reader_text(raw), "the file (reader_text)")
+    problems += split_zip_problems(rel, reader_text(raw), "the file (reader_text)")
     return problems
 
 
