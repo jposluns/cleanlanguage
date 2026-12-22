@@ -1,0 +1,38 @@
+Map the plugin icon under extensions.com.openai.interface (#371)
+
+The Agent Plugins manifest, cleanlanguage/plugin.json, now names the
+existing plugin icon as the logo and composerIcon keys under
+extensions.com.openai.interface. That place comes from 2 OpenAI pages,
+a build page and a submission page, read on 2026-12-21 at 22:10 EST
+(2026-12-22 03:10 UTC). The build page puts OpenAI-specific
+presentation under extensions.com.openai in the root plugin.json, and
+the submission page names 4 image keys under interface. The submission
+page also says that Codex package validation requires both logo and
+composerIcon. Neither page states whether ChatGPT shows these keys, so
+this change makes no claim about it.
+
+The icon gate checks each of the 4 interface icon keys, logo,
+composerIcon, logoDark and composerIconDark, that a plugin.json
+manifest carries, by the same path, file and image rules as the Claude
+icon. It fails when the Agent Plugins manifest lacks logo or
+composerIcon, requires them in no other manifest, and never requires
+the 2 dark keys.
+
+The gate also refuses each file named plugin.json or marketplace.json
+in a .codex-plugin folder. It looks only for those 2 file names, so a
+.codex-plugin folder that holds neither is not seen. The refusal is
+repository policy, stricter than the vendor: the build page says that
+existing .codex-plugin/plugin.json files remain supported as a
+compatibility fallback. The gate text gives 2 reasons. Where a root
+plugin.json carries extensions.com.openai as an object, as the Agent
+Plugins manifest now does, that object replaces the whole file as the
+source of OpenAI-specific settings and the 2 are not merged. And the
+quoted pages do not give the shape of a compatibility manifest, so the
+gate cannot check one and refuses it unread.
+
+The gate text quotes the vendor rules it rests on and states how its
+own limits sit inside them. The 4 key names and the interface level are
+named from the submission page, not quoted. The gate is offline, so a
+later change to either page is not seen.
+
+The version number and the change log entry follow in the release step.
