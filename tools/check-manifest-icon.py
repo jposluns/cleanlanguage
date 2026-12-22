@@ -6,12 +6,17 @@ the plugin root. The pinned CLI validator (plugin-validate.yml) is the authority
 what Claude Code accepts; this gate is the repository floor beneath it, offline,
 standard library only, and fail-closed: an icon field that names a missing,
 unreadable, unparseable, or out-of-bounds image is a failure, never a silent skip.
+The Agent Plugins manifest (cleanlanguage/plugin.json) maps the same image under
+extensions["com.openai"].interface, the place the 2 OpenAI pages quoted below give
+for the image keys of a plugin, and the gate holds that mapping to the same floor.
 
 What it checks:
   M1  every file named plugin.json or marketplace.json in the repository tree (the
       top-level .git directory is pruned) is declared in MANIFESTS, so a new
-      manifest cannot carry an icon past the gate unseen; a tree that cannot be
-      listed fails closed;
+      manifest cannot carry an icon past the gate unseen; a manifest that lies in
+      a directory named .codex-plugin, in any letter case, on disk or declared,
+      is refused and never read (the compatibility manifest of vendor rule V7
+      below); a tree that cannot be listed fails closed;
   M2  every declared manifest is reached from the repository root with os.lstat on
       each path component: no component is a symlink, every component before the
       manifest is a directory, and the manifest is a regular file; it is opened
@@ -19,13 +24,23 @@ What it checks:
       and loads, unconditionally (no presence test), as a JSON object with no
       duplicate key in any object; a declared manifest that is absent or
       unreadable fails closed;
-  M3  the icon fields examined are the top-level "icon" key of each manifest and the
-      "icon" key of each object in a top-level "plugins" array (plugins[i].icon); an
-      icon in a marketplace manifest is refused, because the directory its path
+  M3  the icon fields examined are the top-level "icon" key of each manifest, the
+      "icon" key of each object in a top-level "plugins" array (plugins[i].icon),
+      and the 4 interface icon keys of extensions["com.openai"].interface, "logo",
+      "composerIcon", "logoDark" and "composerIconDark"; each of the 4 is examined
+      wherever it is present, in any manifest, and goes through the same P, F and
+      I checks as a top-level icon; "extensions", its "com.openai" member
+      and that member's "interface" member must each be a JSON object where
+      present, so an interface icon key cannot hide behind another type; an icon
+      in a marketplace manifest is refused, because the directory its path
       resolves against is unverified;
   M4  each manifest in REQUIRED_ICON_MANIFESTS declares a top-level icon (the
       maintainer decision of 2026-10-31 to keep the published plugin icon), each
-      such manifest is itself declared in MANIFESTS, and a run that checks no icon
+      manifest in REQUIRED_INTERFACE_ICON_MANIFESTS declares both required
+      interface icon keys, "logo" and "composerIcon" (vendor rule V2 below: Codex
+      package validation requires both; "logoDark" and "composerIconDark" are
+      never required, and neither stands in for a required key), each such
+      manifest is itself declared in MANIFESTS, and a run that checks no icon
       field at all fails as vacuous;
   P1  the icon value is a string with non-whitespace content;
   P2  every character of the icon value is printable ASCII, 0x21 to 0x7E, other
@@ -109,10 +124,85 @@ Claude Code specification, so labelled as such):
       (2,097,152-byte) reading would accept files the decimal reading refuses, so
       the stricter decimal reading is used while the CLI limit is unverified;
   I5  the square shape and the 512 to 2048 side bounds;
-  M4  the required icon on cleanlanguage/.claude-plugin/plugin.json.
+  M1  the refusal of every manifest in a .codex-plugin directory, where vendor
+      rule V7 below still supports one as a fallback;
+  M3  the floor applied to the 4 interface icon keys: vendor rules V3 to V5 below
+      allow 2 more formats, a larger file and a wider range of sides, and this
+      gate holds those keys to the floor of the Claude icon instead;
+  M4  the required icon on cleanlanguage/.claude-plugin/plugin.json, and the
+      choice of cleanlanguage/plugin.json as the manifest that must carry both
+      required interface icon keys.
+
+Vendor rules for the interface icon keys. They come from 2 OpenAI pages, read on
+2026-12-21 at 22:10 EST (2026-12-22 03:10 UTC) and quoted to this change. The gate
+is offline and never fetches them, and the pages were not read again when this
+text was written. The build page is
+https://developers.openai.com/codex/plugins/build and the submission page is
+https://developers.openai.com/plugins/deploy/submission.
+  V1  place: the build page says "Put OpenAI-specific presentation, registered MCP
+      server mappings, and hook settings under extensions.com.openai in root
+      plugin.json." The submission page names 4 image keys under interface:
+      composerIcon, composerIconDark, logo and logoDark;
+  V2  required keys: the submission page says "Codex package validation requires
+      both", of logo and composerIcon;
+  V3  formats and size: "Supported image formats are PNG, JPEG, WebP, and SVG, at
+      most 5 MiB each." 5 MiB is 5,242,880 bytes;
+  V4  shape and smallest side: "Icons and logos must be square and at least 48 by
+      48 pixels.";
+  V5  largest side: "Raster images can be at most 4096 pixels in either
+      dimension.";
+  V6  paths and files: the submission page says "Use ./-prefixed paths relative to
+      the plugin root and include every referenced file." The build page says
+      "Keep paths in extensions.com.openai or a compatibility manifest relative
+      to the plugin root and start them with ./.";
+  V7  overlay: the build page says "Existing .codex-plugin/plugin.json files
+      remain supported as a compatibility fallback." and "When
+      extensions.com.openai is an object, it replaces the entire
+      .codex-plugin/plugin.json overlay as the source of OpenAI-specific
+      settings; the two are not merged."
+
+How the gate floor sits inside those rules. Each bound the gate applies to an
+interface icon key is at or inside the vendor bound for it:
+  format  PNG or JPEG by file signature (I1), 2 of the 4 formats of V3; a WebP or
+          an SVG is refused;
+  size    under 2,000,000 bytes (F5), below the 5,242,880 bytes of V3;
+  shape   square (I5), as V4 requires;
+  sides   512 to 2048 pixels (I5), above the 48 pixel floor of V4 and below the
+          4096 pixel ceiling of V5;
+  path    the canonical "./" form (P3), a ./-prefixed path as V6 requires,
+          resolved against the plugin root, which for cleanlanguage/plugin.json
+          is the directory that holds it;
+  file    the named file exists as a regular file inside the plugin root (F1 to
+          F3), the part of "include every referenced file" that a check of the
+          tree can see; whether the release package carries the file is not
+          checked here (residual 9).
+So no bound of the gate is looser than the vendor bound, and an image the vendor
+rules allow can still fail here: a WebP or an SVG, a side of 48 to 511 or of 2049
+to 4096 pixels, or a file of 2,000,000 bytes up to 5 MiB. That narrower floor is
+repository policy, listed above. Residuals 1 and 2 hold for these keys too, so a
+file that passes the header walks is not shown to be an image a client renders.
+V2 is applied by M4 to cleanlanguage/plugin.json. V7 is applied by refusal:
+cleanlanguage/plugin.json carries extensions["com.openai"] as an object, so by V7
+a cleanlanguage/.codex-plugin/plugin.json would be replaced whole as the source
+of OpenAI-specific settings, not merged. The quoted pages do not give the shape
+of a compatibility manifest, so the gate cannot check one, and it refuses every
+manifest in a .codex-plugin directory rather than pass a file it has not read.
+
+What the 2 pages do not state. The build page says "Packaging gives the plugin a
+stable identity and tells ChatGPT and Codex which skills, MCP server connections,
+and other resources belong together." and "Public plugins are published once to
+the universal plugin directory shared by ChatGPT and Codex." Neither page states
+whether ChatGPT shows these icon keys, and neither states what a listing shows
+before the plugin is installed. The gate therefore claims only V2, that Codex
+package validation requires both keys, and makes no claim about where either
+client shows the image. The submission page also says "To resolve an App icon
+required warning, add logo and its image file, or provide the icon in the
+dashboard."
 
 The base directory of an icon path is the plugin root: the grandparent of a manifest
-inside a .claude-plugin directory, otherwise the directory holding the manifest.
+inside a .claude-plugin directory, otherwise the directory holding the manifest. A
+manifest inside a .codex-plugin directory never reaches that rule, because main()
+refuses it before any manifest is loaded.
 Manifest reads decode utf-8-sig, so a leading UTF-8 byte-order mark does not falsely
 reject a conforming manifest, and reject the non-standard JSON constants NaN and
 Infinity. They also refuse a duplicate key in any JSON object, at any nesting, with
@@ -209,12 +299,28 @@ Residuals this gate does not cover:
      structural rules above are applied from the format specifications as known to
      the author; they were not re-verified against the specification texts in this
      change.
-  7. Scope: only top-level icon keys and plugins[i].icon keys are examined; an icon
-     key at any other nesting is not seen. YAML icon references
-     (cleanlanguage/agents/openai.yaml) are outside this gate; its icon_small is an
-     SVG this gate would refuse, so those references stay with release-package.sh.
+  7. Scope: only top-level icon keys, plugins[i].icon keys and the 4 interface icon
+     keys are examined; an icon key at any other nesting, any other key of the
+     interface object, and any other extensions namespace are not seen. The
+     quoted vendor pages name no image key of the interface object beyond those
+     4. A key in another letter case, such as "logodark", is another key: it is
+     not seen, and for a required key it reads as missing. YAML icon
+     references (cleanlanguage/agents/openai.yaml) are outside this gate; its
+     icon_small is an SVG this gate would refuse, so those references stay with
+     release-package.sh.
   8. A marketplace icon is refused rather than checked, because its base directory
      is unverified.
+  9. The vendor rule "include every referenced file" is checked against the tree
+     only: the gate shows that the file exists inside the plugin root, not that
+     release-package.sh puts it in the plugin archive.
+ 10. The vendor rules are applied as quoted on the date given with them. The gate
+     does not fetch the 2 pages, so a later change to either is not seen, and
+     whether Codex package validation checks more of the interface object than
+     the 2 required keys is not known here.
+ 11. A .codex-plugin compatibility manifest is refused, never read or checked, so
+     nothing in one is validated. M1 looks only for files named plugin.json or
+     marketplace.json, so a .codex-plugin directory that holds neither is not
+     seen.
 
 Exit codes:
   0  every icon field was checked and conforms
@@ -247,6 +353,24 @@ MANIFESTS = (
     "plugin/aiqt-guardrails-hooks/.claude-plugin/plugin.json",
 )
 REQUIRED_ICON_MANIFESTS = ("cleanlanguage/.claude-plugin/plugin.json",)
+# The Agent Plugins manifest maps the plugin icon through the object at
+# INTERFACE_PATH, the place the vendor pages quoted in the module docstring give
+# for the image keys of a plugin. Each key of INTERFACE_ICON_KEYS in that object
+# names an image file relative to the plugin root and is checked wherever it is
+# present. Codex package validation requires both keys of
+# REQUIRED_INTERFACE_ICON_KEYS; the 2 keys of OPTIONAL_INTERFACE_ICON_KEYS are
+# checked only when present. Whether ChatGPT shows any of these keys is not
+# stated in those pages.
+INTERFACE_PATH = ("extensions", "com.openai", "interface")
+REQUIRED_INTERFACE_ICON_KEYS = ("logo", "composerIcon")
+OPTIONAL_INTERFACE_ICON_KEYS = ("logoDark", "composerIconDark")
+INTERFACE_ICON_KEYS = (*REQUIRED_INTERFACE_ICON_KEYS, *OPTIONAL_INTERFACE_ICON_KEYS)
+REQUIRED_INTERFACE_ICON_MANIFESTS = ("cleanlanguage/plugin.json",)
+# The directory of the vendor's compatibility manifest, compared in lower case. A
+# root plugin.json whose extensions["com.openai"] is an object replaces that
+# manifest whole, and this gate does not read one, so main() refuses every
+# manifest that lies in a directory of this name.
+COMPATIBILITY_DIRECTORY = ".codex-plugin"
 MANIFEST_NAMES = frozenset({"plugin.json", "marketplace.json"})
 PRUNED_TOP_LEVEL = frozenset({".git"})
 
@@ -448,8 +572,22 @@ def discover_manifests(root: Path) -> set[str]:
     return found
 
 
-def icon_fields(data: dict) -> list[tuple[str, object]]:
-    """M3: the top-level icon key and each plugins[i].icon key, in order."""
+def interface_object(rel: str, data: dict) -> dict:
+    """M3: the object at INTERFACE_PATH, or an empty one when a level is absent."""
+    current = data
+    walked: list[str] = []
+    for key in INTERFACE_PATH:
+        if key not in current:
+            return {}
+        walked.append(key)
+        current = current[key]
+        if not isinstance(current, dict):
+            die(f"{rel} field {'.'.join(walked)} must be a JSON object")
+    return current
+
+
+def icon_fields(rel: str, data: dict) -> list[tuple[str, object]]:
+    """M3: the top-level icon key, each plugins[i].icon key, each interface icon key present."""
     fields: list[tuple[str, object]] = []
     if "icon" in data:
         fields.append(("icon", data["icon"]))
@@ -458,11 +596,19 @@ def icon_fields(data: dict) -> list[tuple[str, object]]:
         for index, entry in enumerate(plugins):
             if isinstance(entry, dict) and "icon" in entry:
                 fields.append((f"plugins[{index}].icon", entry["icon"]))
+    interface = interface_object(rel, data)
+    for key in INTERFACE_ICON_KEYS:
+        if key in interface:
+            fields.append((".".join((*INTERFACE_PATH, key)), interface[key]))
     return fields
 
 
 def base_directory(manifest: Path) -> Path:
-    """B: the plugin root an icon path resolves against."""
+    """B: the plugin root an icon path resolves against.
+
+    main() refuses a manifest in a COMPATIBILITY_DIRECTORY before it is loaded, so
+    no such manifest reaches this rule.
+    """
     parent = manifest.parent
     if parent.name == ".claude-plugin":
         return parent.parent
@@ -843,11 +989,21 @@ def check_icon(rel: str, field: str, icon: object, base: Path, repo_root: Path) 
 
 def main() -> int:
     declared = tuple(MANIFESTS)
-    for rel in REQUIRED_ICON_MANIFESTS:  # M4: the required set is itself declared
+    # M4: each required set is itself declared
+    for rel in (*REQUIRED_ICON_MANIFESTS, *REQUIRED_INTERFACE_ICON_MANIFESTS):
         if rel not in declared:
             die(f"required icon manifest {rel} is not declared in MANIFESTS")
 
     on_disk = discover_manifests(REPO_ROOT)  # M1
+    for rel in sorted(on_disk | set(declared)):
+        if any(part.lower() == COMPATIBILITY_DIRECTORY for part in rel.split("/")[:-1]):
+            die(
+                f"manifest {rel!r} lies in a {COMPATIBILITY_DIRECTORY} directory; this gate "
+                "refuses a Codex compatibility manifest and does not read it: where the "
+                "root plugin.json carries extensions[\"com.openai\"] as an object, that "
+                "object replaces the whole compatibility manifest and the two are not "
+                "merged, so keep OpenAI settings in the root plugin.json"
+            )
     for rel in sorted(on_disk - set(declared)):
         die(
             f"manifest {rel!r} is on disk but not declared in MANIFESTS; add it and "
@@ -863,7 +1019,7 @@ def main() -> int:
 
     checked = 0
     for rel, data in loaded:
-        fields = icon_fields(data)
+        fields = icon_fields(rel, data)
         if fields and Path(rel).name == "marketplace.json":  # M3
             die(
                 f"{rel} field {fields[0][0]}: an icon in a marketplace manifest is not "
@@ -872,6 +1028,16 @@ def main() -> int:
             )
         if rel in REQUIRED_ICON_MANIFESTS and "icon" not in data:  # M4
             die(f"{rel} field icon is missing; the published plugin manifest must declare an icon")
+        if rel in REQUIRED_INTERFACE_ICON_MANIFESTS:  # M4
+            present = {field for field, _ in fields}
+            for key in REQUIRED_INTERFACE_ICON_KEYS:
+                field = ".".join((*INTERFACE_PATH, key))
+                if field not in present:
+                    die(
+                        f"{rel} field {field} is missing; Codex package validation requires "
+                        "both logo and composerIcon in the Agent Plugins manifest (whether "
+                        "ChatGPT shows these keys is not stated in the vendor pages)"
+                    )
         base = base_directory(REPO_ROOT / rel)
         for field, icon in fields:
             check_icon(rel, field, icon, base, repo_root)
