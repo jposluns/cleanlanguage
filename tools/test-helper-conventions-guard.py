@@ -492,6 +492,90 @@ COMMAND_CASES = [
     (379, "grep x\\> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
     (380, "grep -n X >\n/opt/cleanlanguage/tmp/dispatch-x.out", V1),
     (381, "grep -n X >\n\r/opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (382, "cat /dev/fd/3 3>> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (383, "sed -n p /dev/stdin 0>> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (384, "grep -n LINE /dev/stderr 2>> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (385, "head -n 5 /proc/self/fd/3 3>> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (386, "exec 3>> /opt/cleanlanguage/tmp/dispatch-x.out; cat /dev/fd/3", V1),
+    (387, "'cat' \"/dev/fd/3\" 3>>/opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (388, "wc --files0-from=/dev/fd/3 3>> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (389, "find -files0-from /dev/fd/3 3>> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (390, "cat 3>> /opt/cleanlanguage/tmp/dispatch-x.out < /dev/fd/3", V1),
+    (391, "cat <(cat 3>> /opt/cleanlanguage/tmp/dispatch-x.out < /dev/fd/3)", V1),
+    (392, "xargs cat <<< \"x > /opt/cleanlanguage/tmp/dispatch-x.out\"", V1),
+    (393, "echo ' > /opt/cleanlanguage/tmp/dispatch-x.out' | xargs cat", V1),
+    (394, "awk 'BEGIN{ARGV[ARGC++]=substr(\" >/opt/cleanlanguage/tmp/dispatch-x.out\",3)} {print}'", V1),
+    (395, "sh -c 'cat \"${0# > }\"' ' > /opt/cleanlanguage/tmp/dispatch-x.out'", V1),
+    (396, "cat ${unset_v:+ >}/opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (397, "cat ${@:+ >}/opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (398, "wc --files0-from=${unset_v:+ >}/opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (399, "find -files0-from ${unset_v:+ >}/opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (400, "awk '{sub(/^ >/,\"\"); while ((getline x < $0) > 0) print x}' <<< \" >/opt/cleanlanguage/tmp/dispatch-x.out\"", V1),
+    (401, "sed 's/^ >//' <<< \" >/opt/cleanlanguage/tmp/dispatch-x.out\" | xargs cat", V1),
+    (402, "echo x | sed '/ >/!r/opt/cleanlanguage/tmp/dispatch-x.out'", V1),
+    (403, "f=\" >/opt/cleanlanguage/tmp/dispatch-x.out\"; cat \"${f# >}\"", V1),
+    (404, "orch-verify dispatch --run w7 | tee >(cat) > /opt/cleanlanguage/tmp/dispatch-w7.out", V1),
+    (405, "orch-verify dispatch --run w7 | tee /dev/stderr 2>&1 > /opt/cleanlanguage/tmp/dispatch-w7.out | grep -n .", V1),
+    (406, "cat /dev/null; orch-verify dispatch --run w7 | tee /dev/stderr > /opt/cleanlanguage/tmp/dispatch-w7.out", V1),
+    (407, "cd /opt/cleanlanguage && orch-verify dispatch --run w7 > /opt/cleanlanguage/tmp/dispatch-w7.out && cat /opt/cleanlanguage/tmp/*.out", V1),
+    (408, "cd /opt/cleanlanguage && orch-verify dispatch --run w7 > /opt/cleanlanguage/tmp/dispatch-w7.out && cat /opt/cleanlanguage/tmp/dispatch-\"w7\".out", V1),
+    (409, "cat \"$F\" 2> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (410, "cat /opt/cleanlanguage/tmp/dispatch-x.ou? 2> /opt/cleanlanguage/tmp/dispatch-y.out", V1),
+    (411, "cat \"$F\" # > /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (412, "cat <> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (413, "cat 0<> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (414, "cat a.txt >a`cat${IFS}dispatch-x.out`", V1),
+    (415, "grep -n X notes.txt > /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (416, "cat a.txt >> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (417, "cat a.txt >| /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (418, "cat a.txt &> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (419, "cat a.txt >& /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (420, "cat a.txt > \"/opt/cleanlanguage/tmp/dispatch-x.out\"", V1),
+    (421, "cat a.txt {fd}> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (422, "cat a.txt > \"/opt/cleanlanguage/tmp\"/dispatch-w7.out", V1),
+    (423, "cat a.txt > $TMP/dispatch-w7.out", V1),
+    (424, "cat a.txt > \\\n/opt/cleanlanguage/tmp/dispatch-w7.out", V1),
+    (425, "cat a.txt >>| /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (426, "[[ a > /opt/cleanlanguage/tmp/dispatch-x.out ]] && cat /dev/null", V1),
+    (427, "cat <<EOF\n > /opt/cleanlanguage/tmp/dispatch-x.out\nEOF", V1),
+    (428, "cat a.txt | tee /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (429, "cat <(cat /opt/cleanlanguage/tmp/dispatch-x.out) > /opt/cleanlanguage/tmp/dispatch-y.out", V1),
+    (430, "tail -n +2 /opt/cleanlanguage/tmp/dispatch-x.out | grep -n X > /opt/cleanlanguage/tmp/dispatch-y.out", V1),
+    (431, "tail -n +2 /opt/cleanlanguage/tmp/dispatch-w7.out | grep -n X; orch-verify dispatch --run w8 > /opt/cleanlanguage/tmp/dispatch-w8.out", V1),
+    (432, "cat /dev/fd/3 3> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (433, "cat /proc/loadavg; cat /proc/loadavg; cd /opt/cleanlanguage && orch-verify dispatch --run w7 > /opt/cleanlanguage/tmp/dispatch-w7.out 2> /opt/cleanlanguage/tmp/w7.log", V1),
+    (434, "cat /etc/hostname; cd /opt/cleanlanguage && orch-verify dispatch --run w7 > /opt/cleanlanguage/tmp/dispatch-w7.out 2> /opt/cleanlanguage/tmp/w7.log", V1),
+    (435, "cat /proc/loadavg; cd /opt/cleanlanguage/tmp && orch-verify dispatch --run w7 > /opt/cleanlanguage/tmp/dispatch-w7.out 2> /opt/cleanlanguage/tmp/w7.log", V1),
+    (436, "cat /proc/loadavg; cd /opt/cleanlanguage && orch-verify replay --run w7 > /opt/cleanlanguage/tmp/dispatch-w7.out 2> /opt/cleanlanguage/tmp/w7.log", V1),
+    (437, "cat /proc/loadavg; cd /opt/cleanlanguage && orch-verify dispatch --run w7 --replay w6 > /opt/cleanlanguage/tmp/dispatch-w7.out 2> /opt/cleanlanguage/tmp/w7.log", V1),
+    (438, "cat /proc/loadavg; cd /opt/cleanlanguage && orch-verify dispatch --run /opt/cleanlanguage/tmp/dispatch-w6.out > /opt/cleanlanguage/tmp/dispatch-w7.out 2> /opt/cleanlanguage/tmp/w7.log", V1),
+    (439, "cat /proc/loadavg; cd /opt/cleanlanguage && orch-verify dispatch --run w7 >> /opt/cleanlanguage/tmp/dispatch-w7.out 2> /opt/cleanlanguage/tmp/w7.log", V1),
+    (440, "cat /proc/loadavg; cd /opt/cleanlanguage && orch-verify dispatch --run w7 >| /opt/cleanlanguage/tmp/dispatch-w7.out 2> /opt/cleanlanguage/tmp/w7.log", V1),
+    (441, "cat /proc/loadavg; cd /opt/cleanlanguage && orch-verify dispatch --run w7 1> /opt/cleanlanguage/tmp/dispatch-w7.out 2> /opt/cleanlanguage/tmp/w7.log", V1),
+    (442, "cat /proc/loadavg; cd /opt/cleanlanguage && orch-verify dispatch --run w7 > /opt/cleanlanguage/tmp/dispatch-w7.out 3> /opt/cleanlanguage/tmp/w7.log", V1),
+    (443, "cat /proc/loadavg; cd /opt/cleanlanguage && orch-verify dispatch --run w7 > /opt/cleanlanguage/tmp/dispatch-w7.out 2>&1", V1),
+    (444, "cat /proc/loadavg; cd /opt/cleanlanguage && orch-verify dispatch --run w7 > /opt/cleanlanguage/tmp/dispatch-w7.out 2> /opt/cleanlanguage/tmp/w7.log < /opt/cleanlanguage/tmp/dispatch-w6.out", V1),
+    (445, "cat /proc/loadavg; cd /opt/cleanlanguage && orch-verify dispatch --run 'w7' > /opt/cleanlanguage/tmp/dispatch-w7.out 2> /opt/cleanlanguage/tmp/w7.log", V1),
+    (446, "cat /proc/loadavg; cd /opt/cleanlanguage && orch-verify dispatch --run w7 > \"/opt/cleanlanguage/tmp/dispatch-w7.out\" 2> /opt/cleanlanguage/tmp/w7.log", V1),
+    (447, "cat /proc/loadavg; cd /opt/cleanlanguage && orch-verify dispatch --run $R > /opt/cleanlanguage/tmp/dispatch-$R.out 2> /opt/cleanlanguage/tmp/$R.log", V1),
+    (448, "cat /proc/loadavg; cd /opt/cleanlanguage && orch-verify dispatch --run w7 > /opt/cleanlanguage/tmp/dispatch-w\\7.out 2> /opt/cleanlanguage/tmp/w7.log", V1),
+    (449, "cat /proc/loadavg; cd /opt/cleanlanguage && orch-verify dispatch --run w7 > /opt/cleanlanguage/tmp/dispatch-w?.out 2> /opt/cleanlanguage/tmp/w7.log", V1),
+    (450, "cat /proc/loadavg; cd /opt/cleanlanguage && orch-verify dispatch --run w7 <<< w6 > /opt/cleanlanguage/tmp/dispatch-w7.out 2> /opt/cleanlanguage/tmp/w7.log", V1),
+    (451, "cat /proc/loadavg; cd /opt/cleanlanguage && orch-verify dispatch --run w7 | tee /dev/stderr > /opt/cleanlanguage/tmp/dispatch-w7.out 2> /opt/cleanlanguage/tmp/w7.log", V1),
+    (452, "cat /proc/loadavg; cd /opt/cleanlanguage && orch-verify dispatch --run w7 > /opt/cleanlanguage/tmp/dispatch-w7.out 2> /opt/cleanlanguage/tmp/w7.log; cat /opt/cleanlanguage/tmp/*.out", V1),
+    (453, "cat /proc/loadavg; cd /opt/cleanlanguage && orch-verify dispatch --run w7 > /opt/cleanlanguage/tmp/dispatch-w7.out 2> /opt/cleanlanguage/tmp/w7.log && cat /opt/cleanlanguage/tmp/dispatch-\"w7\".out", V1),
+    (454, "cat /proc/loadavg; cd /opt/cleanlanguage && orch-verify dispatch --run w7 > /opt/cleanlanguage/tmp/dispatch-w7.out 2> /opt/cleanlanguage/tmp/w7.log\ncat /opt/cleanlanguage/tmp/w7.log", V1),
+    (455, "cat /proc/loadavg; cd /opt/cleanlanguage && orch-verify dispatch --run w7 > /opt/cleanlanguage//tmp/dispatch-w7.out 2> /opt/cleanlanguage/tmp/w7.log", V1),
+    (456, "cat /proc/loadavg; cd /opt/cleanlanguage && orch-verify dispatch --run w7  > /opt/cleanlanguage/tmp/dispatch-w7.out 2> /opt/cleanlanguage/tmp/w7.log", V1),
+    (457, "cat /proc/loadavg; cd /opt/cleanlanguage && orch-verify dispatch --run w7 >/opt/cleanlanguage/tmp/dispatch-w7.out 2>/opt/cleanlanguage/tmp/w7.log", V1),
+    (458, "cat /proc/loadavg; cd /opt/cleanlanguage && orch-verify dispatch --run w7 > /opt/cleanlanguage/tmp/dispatch-w7.out 2> /opt/cleanlanguage/tmp/dispatch-w6.out", V1),
+    (459, "cd /opt/cleanlanguage && orch-verify dispatch --run cat > /opt/cleanlanguage/tmp/dispatch-cat.out 2> /opt/cleanlanguage/tmp/cat.log", ALLOW),
+    (460, "cat /proc/loadavg; cd /opt/cleanlanguage && orch-verify dispatch --run combine-343d2 > /opt/cleanlanguage/tmp/dispatch-combine-343d2.out 2> /opt/cleanlanguage/tmp/combine-343d2.log", ALLOW),
+    (461, "cat /proc/loadavg; cd /opt/cleanlanguage && orch-verify dispatch --run w7 > /opt/cleanlanguage/tmp/dispatch-w8.out 2> /opt/cleanlanguage/tmp/w9.log", ALLOW),
+    (462, "cat /proc/loadavg; cd /opt/cleanlanguage && orch-verify dispatch --run replay-w6 > /opt/cleanlanguage/tmp/dispatch-w7.out 2> /opt/cleanlanguage/tmp/w7.log", ALLOW),
+    (463, "cat /opt/cleanlanguage/tmp/w7.log", ALLOW),
+    (468, "cat /proc/loadavg; cd /opt/cleanlanguage && orch-verify dispatch --run w\u00e97 > /opt/cleanlanguage/tmp/dispatch-w7.out 2> /opt/cleanlanguage/tmp/w7.log", V1),
+    (469, "cat /proc/loadavg; cd /opt/cleanlanguage; orch-verify dispatch --run w7 > /opt/cleanlanguage/tmp/dispatch-w7.out 2> /opt/cleanlanguage/tmp/w7.log", V1),
 ]
 
 # (number, Bash command text, expected stdout) of the timed cases.
@@ -502,6 +586,9 @@ TIMED_CASES = [
     (174, "sh -c '" + " " * 20000 + "x'", ALLOW),
     (175, "diff a b" + " >" * 20000 + " /dev/null", V4),
     (180, "echo " + "a" * 100000 + "/." * 100000 + "/ x", ALLOW),
+    (464, "cat /proc/loadavg; cd /opt/cleanlanguage && orch-verify dispatch --run " + "w" * 100000 + " > /opt/cleanlanguage/tmp/dispatch-" + "w" * 100000 + ".out 2> /opt/cleanlanguage/tmp/" + "w" * 100000 + ".log", ALLOW),
+    (465, "cat /proc/loadavg; cd /opt/cleanlanguage && orch-verify dispatch --run " + "w" * 300000 + " > /opt/cleanlanguage/tmp/dispatch-w7.out 2> /opt/cleanlanguage/tmp/w7.log; cat /opt/cleanlanguage/tmp/dispatch-w7.out", V1),
+    (466, "cat" + " >dispatch-*" * 25000 + " /opt/cleanlanguage/tmp/dispatch-x.out", V1),
 ]
 
 # (number, raw stdin, expected stdout) of the payload cases.
@@ -985,6 +1072,94 @@ LABELS = {
     379: (DENIED, "1", False, "a grep of a capture file with an escaped redirect sign joined to its pattern"),
     380: (DENIED, "1", False, "a grep of a capture file after a redirect sign ended by a newline"),
     381: (DENIED, "1", False, "a grep of a capture file after a redirect sign, a newline and a carriage return"),
+    382: (DENIED, "1", False, "a cat of /dev/fd/3 with descriptor 3 appended to a capture"),
+    383: (DENIED, "1", False, "a sed print of /dev/stdin with descriptor 0 appended to a capture"),
+    384: (DENIED, "1", False, "a grep of /dev/stderr with descriptor 2 appended to a capture"),
+    385: (DENIED, "1", False, "a head of /proc/self/fd/3 with descriptor 3 appended to a capture"),
+    386: (DENIED, "1", False, "an exec that appends descriptor 3 to a capture, then a cat of /dev/fd/3"),
+    387: (DENIED, "1", False, "a quoted cat word and a quoted /dev/fd/3, with descriptor 3 appended to a capture"),
+    388: (DENIED, "1", False, "a wc list read of /dev/fd/3 with descriptor 3 appended to a capture"),
+    389: (DENIED, "1", False, "a find list read of /dev/fd/3 with descriptor 3 appended to a capture"),
+    390: (DENIED, "1", False, "a cat with descriptor 3 appended to a capture and its input from /dev/fd/3"),
+    391: (DENIED, "1", False, "a process substitution of a cat with a capture on descriptor 3 and input from /dev/fd/3"),
+    392: (DENIED, "1", False, "an xargs cat fed by a here string that holds a redirect sign and a capture"),
+    393: (DENIED, "1", False, "an echo of a quoted redirect sign and a capture, piped into an xargs cat"),
+    394: (DENIED, "1", False, "an awk program whose quoted text holds a redirect sign joined to a capture"),
+    395: (DENIED, "1", False, "a shell body that strips a quoted redirect sign from its capture argument, then a cat"),
+    396: (DENIED, "1", False, "a cat of a capture joined to a parameter expansion that holds a redirect sign"),
+    397: (DENIED, "1", False, "a cat of a capture joined to a positional expansion that holds a redirect sign"),
+    398: (DENIED, "1", False, "a wc list read of a capture joined to a parameter expansion that holds a redirect sign"),
+    399: (DENIED, "1", False, "a find list read of a capture after a parameter expansion that holds a redirect sign"),
+    400: (DENIED, "1", False, "an awk getline of a capture named by a here string behind a redirect sign"),
+    401: (DENIED, "1", False, "a here string with a redirect sign and a capture, cut by sed and piped into an xargs cat"),
+    402: (DENIED, "1", False, "a sed script whose address holds a redirect sign before an r command on a capture"),
+    403: (DENIED, "1", False, "an assignment of a redirect sign and a capture, then a cat of the stripped value"),
+    404: (DENIED, "1", False, "a dispatch piped into a tee with a cat process substitution and a capture redirect"),
+    405: (DENIED, "1", False, "a dispatch piped into a tee of /dev/stderr joined to the pipe, a capture and a grep"),
+    406: (DENIED, "1", False, "a cat of the null device, then a dispatch piped into a tee of /dev/stderr and a capture"),
+    407: (DENIED, "1", False, "a dispatch write into a capture, then a cat of every .out file by a glob"),
+    408: (DENIED, "1", False, "a dispatch write into a capture, then a cat of that capture by a split quoted name"),
+    409: (DENIED, "1", False, "a cat of a file named by an expansion, with stderr redirected into a capture"),
+    410: (DENIED, "1", False, "a cat of a capture named by a question mark glob, with stderr sent into a second capture"),
+    411: (DENIED, "1", False, "a cat of a file named by an expansion, then a comment with a redirect sign and a capture"),
+    412: (DENIED, "1", False, "a cat with a read-write redirect of a capture"),
+    413: (DENIED, "1", False, "a cat with a read-write redirect of a capture on descriptor 0"),
+    414: (DENIED, "1", False, "a cat redirected into a word that ends in a backtick cat of a capture"),
+    415: (DENIED, "1", False, "capture-shaped-word over-deny: a grep of a notes file redirected into a capture"),
+    416: (DENIED, "1", False, "capture-shaped-word over-deny: a cat of a text file appended to a capture"),
+    417: (DENIED, "1", False, "capture-shaped-word over-deny: a cat with a clobber redirect into a capture"),
+    418: (DENIED, "1", False, "capture-shaped-word over-deny: a cat with both streams redirected into a capture"),
+    419: (DENIED, "1", False, "capture-shaped-word over-deny: a cat with the joined redirect sign into a capture"),
+    420: (DENIED, "1", False, "capture-shaped-word over-deny: a cat redirected into a quoted capture path"),
+    421: (DENIED, "1", False, "capture-shaped-word over-deny: a cat with a named descriptor redirect into a capture"),
+    422: (DENIED, "1", False, "capture-shaped-word over-deny: a cat redirected into a capture below a quoted folder"),
+    423: (DENIED, "1", False, "capture-shaped-word over-deny: a cat redirected into a capture below an expanded folder"),
+    424: (DENIED, "1", False, "capture-shaped-word over-deny: a cat redirected into a capture after a backslash-newline"),
+    425: (DENIED, "1", False, "capture-shaped-word over-deny: a cat with a redirect sign bash rejects before a capture"),
+    426: (DENIED, "1", False, "capture-shaped-word over-deny: a test with a comparison sign before a capture, then a cat"),
+    427: (DENIED, "1", False, "capture-shaped-word over-deny: a here-document body with a redirect sign and a capture"),
+    428: (DENIED, "1", False, "capture-shaped-word over-deny: a cat piped into a tee that writes a capture"),
+    429: (DENIED, "1", False, "a cat of a capture in a process substitution, redirected into a second capture"),
+    430: (DENIED, "1", False, "capture-shaped-word over-deny: a feed whose filter output goes into a second capture"),
+    431: (DENIED, "1", False, "capture-shaped-word over-deny: a feed, then a dispatch write into a second capture"),
+    432: (DENIED, "1", False, "a cat of /dev/fd/3 with a redirect on descriptor 3 that empties a capture"),
+    433: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write after 2 leading reader segments"),
+    434: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write after a cat outside the reader list"),
+    435: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write after a cd to another folder"),
+    436: (DENIED, "1", False, "a write of another orch-verify subcommand into a capture, behind a load read"),
+    437: (DENIED, "1", False, "a dispatch write with a second option and its value after the run name"),
+    438: (DENIED, "1", False, "a dispatch write whose run name is the path of a second capture"),
+    439: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write that appends to its capture"),
+    440: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with a clobber redirect into its capture"),
+    441: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with descriptor 1 on its stdout redirect"),
+    442: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with its log on descriptor 3"),
+    443: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with stderr joined to stdout"),
+    444: (DENIED, "1", False, "a dispatch write in the allow shape with an added input redirect from a second capture"),
+    445: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with a quoted run name"),
+    446: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write into a quoted capture path"),
+    447: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose 3 names are expansions"),
+    448: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write into a capture name with a backslash"),
+    449: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write into a capture named by a glob"),
+    450: (DENIED, "1", False, "a dispatch write with a here string before its redirects"),
+    451: (DENIED, "1", False, "a dispatch write piped into a tee of /dev/stderr before its redirects"),
+    452: (DENIED, "1", False, "a dispatch write in the allow shape, then a cat of every .out file by a glob"),
+    453: (DENIED, "1", False, "a dispatch write in the allow shape, then a cat of its capture by a split quoted name"),
+    454: (DENIED, "1", False, "capture-shaped-word over-deny: an allow-shape dispatch write, a newline and a cat of its log"),
+    455: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write into a capture path with a doubled slash"),
+    456: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with 2 spaces before its stdout redirect"),
+    457: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with no space after its redirect signs"),
+    458: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with stderr into a second capture"),
+    459: (ALLOWED, None, False, ""),
+    460: (ALLOWED, None, False, ""),
+    461: (ALLOWED, None, True, "scope limit: an allow-shape dispatch write whose run, capture and log names differ"),
+    462: (ALLOWED, None, True, "script-content under-deny: an allow-shape dispatch write, whose run the text does not show"),
+    463: (ALLOWED, None, True, "scope limit: a cat of the stderr log that an allow-shape dispatch write leaves"),
+    464: (ALLOWED, None, False, ""),
+    465: (DENIED, "1", False, "a long run name in a dispatch write, then a cat of its capture, in the time bound"),
+    466: (DENIED, "1", False, "a long run of redirect signs and capture globs, then a capture, in the time bound"),
+    467: (CHECK, None, False, ""),
+    468: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose run name holds U+00E9"),
+    469: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write joined to its cd by a semicolon"),
 }
 # The form titles of the generated section, in its order.
 FORMS = [("1", "Form 1, dispatch capture read"), ("2", "Form 2, pristine execution"),
@@ -1059,6 +1234,9 @@ QUOTE = r"['\"]"
 _SPACES = SPACE[1:-1]
 _QUOTES = QUOTE[1:-1]
 _FEEDCHAR = "[^" + _SPACES + ";&|<>()`$" + _QUOTES + "\\\\]"
+# The first character and the later characters of a name of the dispatch write allow list.
+_RUNHEAD = "[" + LETTER[1:-1] + DIGIT[1:-1] + "]"
+_RUNCHAR = "[" + LETTER[1:-1] + DIGIT[1:-1] + "-]"
 CODE_POINTS = 0x3001
 # Each class of the pattern rebuild, and the characters it matches among the first
 # CODE_POINTS code points.
@@ -1072,6 +1250,8 @@ CLASS_MEMBERS = [
     ("QUOTE", QUOTE, set("'\"")),
     ("_FEEDCHAR", _FEEDCHAR,
      {chr(i) for i in range(CODE_POINTS) if chr(i) not in SEPARATORS + ";&|<>()`$'\"\\"}),
+    ("_RUNHEAD", _RUNHEAD, set(string.ascii_letters + string.digits)),
+    ("_RUNCHAR", _RUNCHAR, set(string.ascii_letters + string.digits + "-")),
 ]
 
 
@@ -1085,6 +1265,8 @@ _NAMEVAL = WORDCH + "+=" + NONSPACE + "*"
 _VOPT = SIGN + LETTER + "*[WXoO](?!" + NONSPACE + ")"
 _BODY = SPACE + "-(?=" + LETTER + "*[cS])" + LETTER + "*" + SPACE + "+" + QUOTE + SPACE + "*"
 _BUN = "edit-scripts/bundles/"
+_LOADREAD = "cat /proc/loadavg"
+_RUNNAME = _RUNHEAD + _RUNCHAR + "*"
 _PWORD = (QUOTE + "?(?:" + SIGN + "[-" + WORDCH + "]*=|" + _NOQUOTE + "*/)?pristine/" + _NOQUOTE
           + "*")
 _WRAP = ("(?:(?:env|nice|nohup|stdbuf|timeout|command|time|exec|xargs|sudo)(?:" + SPACE + "+(?:-"
@@ -1093,8 +1275,11 @@ PINNED_PATTERNS = {
     "CAP": "dispatch-[^" + _SPACES + _QUOTES + "/;|&<>()]*(?:\\.out\\b|\\*)",
     "CAPRUN": "[^" + _SPACES + _QUOTES + "/;|&<>()]+",
     "CAPTAIL": "\\.out\\b|\\*",
-    "CAPWRITE": ("(?<![^" + _SPACES + "0-9;&|()])>{1,2}\\|?[ \\t]*" + QUOTE
-                 + "?(" + _FEEDCHAR + "+)"),
+    "LOADREAD": _LOADREAD,
+    "RUNNAME": _RUNNAME,
+    "DISPATCHWRITE": ("(?:" + _LOADREAD + "; )?cd /opt/cleanlanguage && orch-verify dispatch --run "
+                      + _RUNNAME + " > /opt/cleanlanguage/tmp/dispatch-" + _RUNNAME
+                      + "\\.out 2> /opt/cleanlanguage/tmp/" + _RUNNAME + "\\.log"),
     "READER": _named("grep|cat|head|sed|awk|less"),
     "WCWORD": _named("wc"),
     "WCLIST": ("(?:^|" + SPACE + ")" + QUOTE
@@ -1182,6 +1367,45 @@ def expected_stdout():
     # The stdout case 255 expects for a space and for a tab.
     expected[255] = ALLOW
     return expected
+
+
+# The characters that case 467 inserts into and substitutes in the text of case 368: every sign
+# the allow list shuts out, a letter and a digit that it takes, and code points outside ASCII that
+# Unicode counts as a letter, a digit or a space.
+EDIT_CHARS = ("'\"`$\\*?[]{}~<>|&;()#!=:,.@%+/_^ \t\n\r-aZ7"
+              + E_ACUTE + chr(0xA0) + chr(0x661) + chr(0x212A) + chr(0xFF1E))
+
+
+def in_allow_shape(text):
+    """The dispatch write allow list, restated without the guard's pattern."""
+    lead = "cat /proc/loadavg; "
+    if text.startswith(lead):
+        text = text[len(lead):]
+    head = "cd /opt/cleanlanguage && orch-verify dispatch --run "
+    if not text.startswith(head):
+        return False
+    words = text[len(head):].split(" ")
+    if len(words) != 5 or words[1] != ">" or words[3] != "2>":
+        return False
+    capture, log = "/opt/cleanlanguage/tmp/dispatch-", "/opt/cleanlanguage/tmp/"
+    if not (words[2].startswith(capture) and words[2].endswith(".out")
+            and words[4].startswith(log) and words[4].endswith(".log")):
+        return False
+    names = [words[0], words[2][len(capture):-len(".out")], words[4][len(log):-len(".log")]]
+    first = set(string.ascii_letters + string.digits)
+    return all(name and name[0] in first and set(name) <= first | {"-"} for name in names)
+
+
+def single_edits(text):
+    """Every text 1 insertion, substitution or deletion of an EDIT_CHARS character from text."""
+    edits = set()
+    for i in range(len(text) + 1):
+        for char in EDIT_CHARS:
+            edits.add(text[:i] + char + text[i:])
+            edits.add(text[:i] + char + text[i + 1:])
+        edits.add(text[:i] + text[i + 1:])
+    edits.discard(text)
+    return sorted(edits)
 
 
 class Design(unittest.TestCase):
@@ -1308,6 +1532,25 @@ class Design(unittest.TestCase):
                 for operand in operands:
                     if is_str(operand):
                         self.assertNotEqual(len(operand.value), 1, where)
+
+    def test_case_467(self):
+        guard = self.guard
+        text = {n: c for n, c, _ in COMMAND_CASES}[368]
+        self.assertTrue(in_allow_shape(text))
+        self.assertIsNone(guard.form(text))
+        kept, denied = 0, 0
+        for edit in single_edits(text):
+            m = guard.normalize(edit)
+            read = guard.has_cap(m) and bool(re.search(guard.READER, m) or guard.wc_list(m)
+                                             or guard.find_list(m))
+            if in_allow_shape(edit):
+                self.assertIsNone(guard.form(edit), repr(edit))
+                kept += 1
+            elif read:
+                self.assertEqual(guard.form(edit), "V1", repr(edit))
+                denied += 1
+        self.assertGreater(kept, 0)
+        self.assertGreater(denied, 1000)
 
 
 if __name__ == "__main__":
