@@ -32,9 +32,31 @@ What it verifies, per page
    working-tree mode, so it can differ from what staging the page would keep.
    Otherwise, such as with more than 1 merge base or in a clone without that ref,
    the date is read at HEAD.
-4. ``article:published_time`` matches the date the file was added to the
-   repository, so a publish date cannot be invented. ``PUBLISHED_OVERRIDES``
-   records the deliberate exceptions, of which there are currently none.
+4. ``article:published_time`` is the date the file was added to the
+   repository, or a day before that date and after the date of the 1 parent
+   of the commit that added the file. That parent does not hold the file, so
+   the file came into the history after the parent's commit and no later
+   than the adding commit. The earlier days are accepted because a change
+   that lands as 1 commit on a later day gives each page it adds that day as
+   its added date. A stamp after the added date, a stamp on or before the
+   parent's date, and a stamp other than the added date when the adding
+   commit has no parent, or when the parent's date is not before the added
+   date, are problems.
+   ``PUBLISHED_OVERRIDES`` records the deliberate exceptions, each with the
+   first publication date that the page's stamp must equal in place of the
+   dates from git: the 3 pages that moved from another path and keep their
+   first publication dates. A recorded date is data that a reviewer reads;
+   the gate does not compare it with git history.
+   A known gap, which this gate does not close: the comparisons above need
+   an added date from git. When git gives no added date for a page that
+   has no entry in ``PUBLISHED_OVERRIDES``, the published stamp is checked
+   only for its form, ``YYYY-MM-DD`` (check 2). It is compared with no
+   date, so a stamp of any day passes, and so does a stamp of that form
+   that names no calendar day. git gives no added date for, among others,
+   a page that a merge commit (a commit with more than 1 parent) adds, and
+   a page that a root commit adds when ``log.showRoot`` is false in git
+   configuration. So for such a page, unlike in a shallow clone (below), a
+   check that git history cannot answer passes.
 5. ``article:modified_time`` is not in the future.
 6. Every page's primary content entity (an Article and its siblings, a
    CreativeWork, or a WebPage) carries an ``author`` in which every author is a
@@ -74,6 +96,9 @@ authorship metadata by design.
 Git history is required. A shallow clone cannot answer when a file was added, so
 this exits 3 rather than passing, on the principle that an unanswerable check is
 never a pass. In CI that means ``actions/checkout`` needs ``fetch-depth: 0``.
+The 3 git log calls that read the history of a page's path carry
+``--no-follow``, so a ``log.follow`` setting in git configuration does not
+move the added date, the adding commit's parent or the last change date.
 
 Exit codes:
   0  every page passed
@@ -160,10 +185,21 @@ engine = _load_sibling("sitemap_engine", ("EngineError", "load_config", "enumera
 
 SITEMAP_CONFIG = REPO_ROOT / "tools" / "sitemap-config.json"
 
-# Pages whose publish date cannot come from git history, with the reason. A page
-# that was deleted and re-added, or moved in from elsewhere, belongs here rather
-# than being handled by weakening the check.
-PUBLISHED_OVERRIDES: dict[str, str] = {}
+# Pages whose publish date cannot come from git history, each as (the expected
+# first publication date, the reason). A page that was deleted and re-added, or
+# moved in from elsewhere, belongs here rather than being handled by weakening
+# the check: check_page() requires the page's article:published_time to equal
+# the recorded date, in place of the date that git shows the file was added.
+# The 3 pages moved from another path (/standard/ to /details/, /demo/ to
+# /use/ and /instructions/ to /for-ai/, template 1.2); the added date that
+# added_date() reads for the new path is that of the move, not of the first
+# publication. A page that is new has no entry here: check_page() holds its
+# stamp to the dates that git gives for the commit that added it.
+PUBLISHED_OVERRIDES: dict[str, tuple[str, str]] = {
+    "site/details/index.html": ("2026-07-28", "moved from site/standard/index.html"),
+    "site/use/index.html": ("2026-07-28", "moved from site/demo/index.html"),
+    "site/for-ai/index.html": ("2026-08-15", "moved from site/instructions/index.html"),
+}
 
 
 # Match the ld+json script tag tolerant of attribute order and quote style, and
@@ -449,10 +485,61 @@ def require_full_history() -> None:
         unusable(args, output)
 
 
+# The option that each git log call for the history of 1 path carries. With
+# log.follow set to true in git configuration, git log acts as if --follow
+# were given when it is given 1 path: it reads the commit that adds a page
+# beside a similar file that it deletes as a rename, not as an addition,
+# and goes on to list the history of the deleted path, and it can leave
+# out a merge commit that changed the page. --no-follow on the command line
+# outranks the setting, whichever source of configuration holds it, so the
+# 3 calls read the history of the page's own path. The date reading in
+# parent_date() names no path, so the setting does not reach it.
+NO_FOLLOW = "--no-follow"
+
+
 def added_date(relative: str) -> str | None:
-    """The date the path was added, or None if history does not record it."""
-    dates = commit_dates("log", "--diff-filter=A", "--format=%cs", "--", relative)
+    """The date the path was added, or None if history does not record it.
+    The listing is read with NO_FOLLOW, so it holds the commits that add
+    this path and none that add a path that git reads as its earlier name."""
+    dates = commit_dates("log", "--diff-filter=A", "--format=%cs", NO_FOLLOW, "--", relative)
     return dates[-1] if dates else None
+
+
+def parent_date(relative: str) -> str | None:
+    """The date of the 1 parent of the commit that added_date() dates, or
+    None when git lists no such commit, when that commit has no parent or
+    more than 1, or when git log prints no date for the parent. The
+    listing that added_date() reads is read a second time, with NO_FOLLOW
+    as there and with each commit's parents in place of its date, and its
+    last line is taken, as added_date() takes the last date. git lists a
+    commit with 1 parent
+    there when the commit's diff against that parent adds the path, so
+    that parent does not hold the path. The parent's date is then read
+    with git log -1 at the parent. A failed git call means that the check
+    could not run (exit 3), and so does output that the gate cannot use: a
+    byte that is not ASCII, a listing that is not empty and does not end
+    with a line feed, a line of it that is not empty and is not object
+    names joined by 1 space each, or a date reading that is not at most 1
+    calendar date. The lengths of the names are not compared."""
+    args = ("log", "--format=%P", "--diff-filter=A", NO_FOLLOW, "--", relative)
+    output = git(*args)
+    parents = [[object_name(name, args, output) for name in line.split(" ")] if line else []
+               for line in output_lines(output, args)]
+    if not parents or len(parents[-1]) != 1:
+        return None
+    dates = commit_dates("log", "--format=%cs", "-1", parents[-1][0], "--", most=1)
+    return dates[0] if dates else None
+
+
+def calendar_day(text: str | None) -> dt.date | None:
+    """The day that text names when it is a calendar date in the form that
+    COMMIT_DATE matches in full, YYYY-MM-DD in ASCII digits, or None."""
+    if not isinstance(text, str) or COMMIT_DATE.fullmatch(text) is None:
+        return None
+    try:
+        return dt.date.fromisoformat(text)
+    except ValueError:
+        return None
 
 
 def protected_base() -> str | None:
@@ -557,7 +644,8 @@ def last_change_date(relative: str) -> str | None:
     working-tree mode is not compared. So the working-tree check can differ
     from what staging the file would keep, such as for a clean filter that
     maps an edit back to the blob at HEAD, or for an uncommitted mode-only
-    change. Otherwise the date is read at HEAD. A failed git call means that
+    change. Otherwise the date is read at HEAD. At either revision the
+    date is read with NO_FOLLOW. A failed git call means that
     the check could not run, so the gate exits 3, and so does output that the
     gate cannot use, such as a git hash-object result that is not 1 line
     holding an object name, an object name in a git ls-tree entry or a git
@@ -580,7 +668,7 @@ def last_change_date(relative: str) -> str | None:
                 unusable(args, output)
             if object_name(lines[0], args, output, len(base)) == here[1]:
                 revision = base
-    dates = commit_dates("log", "-1", "--format=%cs", revision, "--", relative, most=1)
+    dates = commit_dates("log", "-1", "--format=%cs", NO_FOLLOW, revision, "--", relative, most=1)
     return dates[0] if dates else None
 
 
@@ -658,11 +746,59 @@ def check_page(path: Path, today: str) -> tuple[list[str], str | None]:
 
     if published and ISO_DATE.match(published):
         override = PUBLISHED_OVERRIDES.get(relative)
-        if override is None and added and published != added:
-            problems.append(
-                f"article:published_time is {published} but git shows the file was added "
-                f"{added}; correct the stamp, or record the exception in PUBLISHED_OVERRIDES"
-            )
+        if override is not None:
+            # The recorded date stands in for the added date, and the stamp
+            # must equal it. A recorded date that is not a calendar date in
+            # the form that git prints one is a problem of its own, so an
+            # entry cannot admit a stamp that names no day.
+            expected, reason = override
+            if not isinstance(expected, str) or COMMIT_DATE.fullmatch(expected) is None:
+                recorded = None
+            else:
+                try:
+                    recorded = dt.date.fromisoformat(expected)
+                except ValueError:
+                    recorded = None
+            if recorded is None:
+                problems.append(
+                    f"PUBLISHED_OVERRIDES records {expected!r} as the first publication date of this page "
+                    f"({reason}), which is not a calendar date YYYY-MM-DD; correct the entry"
+                )
+            elif published != expected:
+                problems.append(
+                    f"article:published_time is {published} but PUBLISHED_OVERRIDES records {expected} as the "
+                    f"first publication date of this page ({reason}); correct the stamp, or the recorded date"
+                )
+        elif added and published != added:
+            # The 1 parent of the commit that added the page does not hold
+            # the page, so the page came into the history after that
+            # parent's commit and no later than the adding commit. A stamp
+            # that names a day after the parent's date and before the added
+            # date is accepted, since a change that lands as 1 commit on a
+            # later day gives each page it adds that day as its added date.
+            # A stamp of the parent's own day is a problem, although the
+            # page may have been made later on that day. parent_date() is
+            # read only for a stamp that names a day before the added date.
+            # A stamp that names no such day, or for which there is no 1
+            # parent to date, is held to the added date and is a problem,
+            # and so is each stamp before the added date when the parent's
+            # date is not before the added date, which git allows.
+            stamp, last = calendar_day(published), calendar_day(added)
+            first = None
+            if stamp is not None and last is not None and stamp < last:
+                first = calendar_day(parent_date(relative))
+            if first is None or not first < last:
+                problems.append(
+                    f"article:published_time is {published} but git shows the file was added "
+                    f"{added}; correct the stamp, or record the exception in PUBLISHED_OVERRIDES"
+                )
+            elif not first < stamp:
+                problems.append(
+                    f"article:published_time is {published} but git shows the file was added "
+                    f"{added} by a commit whose parent, dated {first.isoformat()}, does not hold it, so the "
+                    f"stamp must name a day after {first.isoformat()} and no later than {added}; correct the "
+                    "stamp, or record the exception in PUBLISHED_OVERRIDES"
+                )
 
     for reference, url in image_refs:
         try:

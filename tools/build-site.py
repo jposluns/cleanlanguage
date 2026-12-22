@@ -222,7 +222,7 @@ other than a bare single class its ``HIDING_CLASSES`` lists (that gate's
 tests fail when a stylesheet the pages load hides another bare single class).
 Rather than model the others, the class pins hold the classes a source may
 use: in the value region, ``VALUE_REGION_CLASSES``, and no rule of
-``baseline.css`` of baseline 1.17.0 whose class parts are those, ``wrap``
+``baseline.css`` of baseline 1.18.0 whose class parts are those, ``wrap``
 and the site class hides an element or positions one absolutely, other
 than those that need the ``hidden`` attribute or one that
 ``SOURCE_ATTRIBUTES`` leaves out (read from the stylesheet, not checked in a
@@ -232,7 +232,7 @@ element (such as ``.scheme .sun``, ``.figure .stack`` and ``.figure .wide``),
 other than the rules that the hiding reader reads (``[hidden]`` and ``.vh``)
 or that need an attribute ``SOURCE_ATTRIBUTES`` leaves out (such as
 ``[data-preset]``). Where ``SOURCE_CLASSES`` admits a class that a rule of
-``baseline.css`` of baseline 1.17.0 uses to place an element out of its
+``baseline.css`` of baseline 1.18.0 uses to place an element out of its
 source order (``copy``, ``btn``, ``entries``, ``t``, ``n``, ``d``, the hero's
 classes and ``start``), the placement pins (below) hold it to where the
 committed sources use it, and ``rail_pin()`` keeps ``rail`` and ``rail-logo``
@@ -255,7 +255,7 @@ that moves an element without reordering it (``.start:hover .arrow``,
 ``.code-note``, ``.verified``); and no rule reads a hiding selector with a
 sibling combinator or of an element name alone (the label rule reads ``th``,
 an element name alone, only as a selector that sets upper case), and none of
-either kind sets ``display: none`` in ``baseline.css`` of baseline 1.17.0.
+either kind sets ``display: none`` in ``baseline.css`` of baseline 1.18.0.
 The label rule reads a tie
 in specificity between an uppercase and a reset selector as upper case, and
 an uppercase rule inside ``@media`` or ``@supports`` as always applying, so
@@ -450,7 +450,7 @@ Page source placement
 ---------------------
 
 Some admitted classes are safe only where the committed sources use them: a
-rule of ``baseline.css`` of baseline 1.17.0 places an element that carries
+rule of ``baseline.css`` of baseline 1.18.0 places an element that carries
 one out of its source order, so a browser can show text that the label rule
 reads apart as joined. ``.copy`` and ``.btn`` set ``position: absolute``
 (``.btn.inline`` sets it back to ``static``); ``.hero``, ``.hero-text``,
@@ -648,6 +648,7 @@ Exit codes:
 from __future__ import annotations
 
 import argparse
+import datetime
 import functools
 import hashlib
 import tomllib
@@ -716,7 +717,8 @@ SOURCE_ATTRIBUTES = {"alt", "aria-hidden", "aria-label", "class", "data-copy", "
                      "tabindex", "target", "type"}
 # The only class names a page source may carry (module docstring, "Page source grammar"): those the committed sources
 # use, as with_about() reads them. A stylesheet rule can hide or move an element by a class it names, in a descendant
-# selector (.scheme .sun and .figure .stack set display: none) or alone (.copy sets position: absolute; PLACED_CLASSES
+# selector (.scheme .sun, .figure .stack and, from baseline 1.18.0, table.stack thead set display: none) or alone
+# (.copy sets position: absolute; PLACED_CLASSES
 # pins it), which the rules do not read apart from the hiding reader's bare single classes. Adding one
 # is a deliberate change: review first what each stylesheet rule that names it does, against the rules that read the
 # parsed page.
@@ -724,9 +726,9 @@ SOURCE_CLASSES = {"accent", "after", "arrow", "before", "blk", "btn", "callout",
                   "copy", "d", "described", "doc", "download", "entries", "file", "first", "gold", "hascopy", "hero",
                   "hero-art", "hero-text", "inline", "intro", "lbl", "lead", "meta", "n", "next", "num", "pair", "plan",
                   "prompt-flow", "rail", "rail-logo", "region", "sec", "size", "start", "statement", "steps", "sum",
-                  "t", "tablewrap", "value", "verified", "vh", "wide"}
+                  "t", "tablewrap", "up", "value", "verified", "vh", "wide"}
 # The only class names that the landing page source's value region (the div.region nearest its p.value) and the
-# elements inside it may carry: those the committed landing page uses there. No rule of baseline.css of baseline 1.17.0
+# elements inside it may carry: those the committed landing page uses there. No rule of baseline.css of baseline 1.18.0
 # whose class parts are these, wrap and site.json's site_class hides an element or positions one absolutely, other than
 # those that need the hidden attribute, which the hiding reader reads, or an attribute that SOURCE_ATTRIBUTES leaves
 # out; .copy, which SOURCE_CLASSES admits, sets position: absolute. Each has 1 place there
@@ -743,7 +745,7 @@ VALUE_REGION_CHILDREN = (("p.lbl",), ("div",))
 VALUE_REGION_PIN = ("the grid of .region shows its first child in the label column, so it holds only a p.lbl with "
                     "text that shows, then the div that holds the p.value, and no text (VALUE_REGION_CHILDREN)")
 # The page source placement pins (module docstring, "Page source placement"): each class name of SOURCE_CLASSES that a
-# rule of baseline.css of baseline 1.17.0 uses to place an element out of its source order (.copy and .btn set
+# rule of baseline.css of baseline 1.18.0 uses to place an element out of its source order (.copy and .btn set
 # position: absolute; the grid areas of .hero, .hero-text, .hero-art, .statement, .hero .intro, .start and, at 1000 px
 # and below, .entries .t, .n and .d), pinned to where the committed sources use it, as (element, companion classes it
 # needs, parents, attributes it needs, whether it comes first in its parent). A parent is "*" for any, "" for none (the
@@ -861,7 +863,13 @@ ABOUT_LABELS = ("About this project", "ABOUT THIS PROJECT")
 # when neither matches it, when its parent's text shows so (uppercase_here()). PageScan reads that text in upper case,
 # and the label rule counts the label there in any letter case. A tie in specificity reads as upper case, which
 # counts at least what a browser shows. Each selector is compound selectors, each a name or *, then .class parts, or
-# .class parts alone, joined by descendant or child (>) combinators (selector_matches() reads no other syntax).
+# .class parts alone, joined by descendant or child (>) combinators; the last may also end with the ::before or
+# ::after pseudo-element, directly preceded by attribute parts or by none (the 1.18.0 stacked-table rule,
+# table.stack td[data-th]::before), which selector_matches() reads as matching no element, since a pseudo-element's
+# generated content is not the source text PageScan reads (that rule's content is its td's data-th value, an attribute
+# SOURCE_ATTRIBUTES leaves out). selector_matches() does not refuse other syntax itself; tools/test-build-site.py
+# (its SIMPLE_SELECTOR coverage check) holds these selectors, RESET_SELECTORS and the stylesheets' text-transform
+# rules to that grammar.
 # tools/test-build-site.py fails when the stylesheets' uppercase or reset rules name a selector these lack, when these
 # name one that no such rule names, or when a stylesheet sets text-transform in a way it does not read: to a value
 # other than uppercase or none, in a rule nested in a style rule, in an at-rule other than @media and @supports, or to
@@ -870,11 +878,11 @@ ABOUT_LABELS = ("About this project", "ABOUT THIS PROJECT")
 # the label rule does not read, or a value it cannot read, by font-variant, font-variant-caps, font-feature-settings or
 # the font shorthand (its CAPS_PROPERTIES and CAPS_VALUE).
 UPPERCASE_SELECTORS = (
-    ".skip", ".lbl", ".label", ".nav", ".start", ".copy", ".btn", "th", ".tag", "table.matrix th .grp", "dl.record dt",
-    ".picker a", ".chips a", ".chips button", ".figure svg .t", ".srcview .view h4", ".region .about", ".control dt",
-    ".note > .label", ".reg-cap", ".fig .cap",
+    ".skip", ".lbl", ".label", ".nav", ".navmenu", ".start", ".copy", ".btn", "th", ".tag", "table.matrix th .grp",
+    "dl.record dt", ".picker a", ".chips a", ".chips button", ".figure svg .t", ".srcview .view h4", ".region .about",
+    ".control dt", ".note > .label", ".reg-cap", ".fig .cap", "table.stack td[data-th]::before",
 )
-RESET_SELECTORS = (".lbl.file", "table.matrix tbody th", "table.matrix th .org", ".reg-cap .count")
+RESET_SELECTORS = (".lbl.file", "table.matrix tbody th", "table.matrix th .org", ".reg-cap .count", ".navmenu-panel")
 # The general categories of the characters, besides VALUE_SPACES and VALUE_SIGNS, that the text of the landing page's
 # value paragraph may hold, read after NFC: letters (Lu, Ll and Lt), decimal digits (Nd), punctuation (P), and
 # currency and math symbols (Sc and Sm). Its text uses Lu, Ll, Nd, Pd and Po today. No Default_Ignorable_Code_Point
@@ -908,6 +916,14 @@ DEFAULT_IGNORABLE = (
     (0x200B, 0x200F), (0x202A, 0x202E), (0x2060, 0x206F), (0x3164, 0x3164), (0xFE00, 0xFE0F), (0xFEFF, 0xFEFF),
     (0xFFA0, 0xFFA0), (0xFFF0, 0xFFF8), (0x1BCA0, 0x1BCA3), (0x1D173, 0x1D17A), (0xE0000, 0xE0FFF),
 )
+# The general categories of the characters that, with DEFAULT_IGNORABLE, unseen_character() names: format characters
+# (Cf: the zero width space and joiners, the word joiner, the soft hyphen and the byte order mark among them), control
+# characters (Cc: the tab, the line feed and the C1 range among them), the line and paragraph separators (Zl and Zp)
+# and surrogates (Cs). A browser shows none of them as a mark, so a value split by one can read whole to a reader
+# while a scan of the stored text reads 2 parts. Neither site-src/site.json nor site-src/examples-commentary.json may
+# hold one in a member name or a string value (build()). A page source is not scanned for them as a whole: only the
+# rules of this file that read them apply there (the label rule deletes them, the value paragraph rule refuses them).
+UNSEEN_CATEGORIES = ("Cf", "Cc", "Zl", "Zp", "Cs")
 SLICE_COUNT = 6
 # The seventh footer card of template specification 7.19 (baseline 1.11.0): vendorreplies.ai, always last, after
 # the 6 rotated cards, on every site; its logo is a PNG.
@@ -928,6 +944,13 @@ NEAR_PLACEHOLDER_ZEROS = 56
 # that section.
 CHECKSUM_PENDING_NOTE = "appears here after that version is published, once a separate site update adds it"
 CHECKSUM_PUBLISHED_PHRASE = "The published checksum for version"
+# The form of a page path of site-src/site.json other than the empty path of the home page, matched against the whole
+# path (page_path_problem()): 1 or more segments of lower-case ASCII letters, digits and hyphens that each end in a
+# slash, or 1 such segment that ends in .html.
+PAGE_PATH = re.compile(r"(?:[a-z0-9-]+/)+|[a-z0-9-]+\.html")
+# The folder of the pinned baseline files under the output folder, as a page path would name it
+# (baseline_path_problem()).
+BASELINE_FOLDER = "assets/baseline/"
 # The verify page's download block in its source: steps 1 to 3, from the step 1 label to the end of the step 3 token
 # (verify_download_block()).
 VERIFY_SOURCE = SRC / "pages" / "verify.html"
@@ -988,14 +1011,207 @@ def read_text(root: Path, relative: Path | str) -> str:
         raise Unreadable(f"{relative} could not be read: {error}") from None
 
 
+def unique_members(pairs: list[tuple[str, object]]) -> dict:
+    """The object that a JSON input writes as pairs, refusing a member name written twice in it: json.loads() keeps
+    the last of 2 members with 1 name, so a second "pages" or a second "modified" would replace the first unseen."""
+    found: dict = {}
+    for name, value in pairs:
+        if name in found:
+            raise ValueError(f"the member name {name!r} appears twice in 1 object")
+        found[name] = value
+    return found
+
+
 def read_json(root: Path, relative: Path) -> dict:
     try:
-        value = json.loads(read_text(root, relative))
+        value = json.loads(read_text(root, relative), object_pairs_hook=unique_members)
     except ValueError as error:
         raise Unreadable(f"{relative} is not valid JSON: {error}") from error
     if not isinstance(value, dict):
         raise Unreadable(f"{relative} is not a JSON object")
     return value
+
+
+def calendar_date(value: object) -> datetime.date | None:
+    """The day that value names, or None: value is a string of the shape YYYY-MM-DD (DATE) that names a day of the
+    calendar, so 2026-02-31 and 2026-13-01, which have the shape, name none."""
+    if not isinstance(value, str) or not DATE.match(value):
+        return None
+    try:
+        return datetime.date.fromisoformat(value)
+    except ValueError:
+        return None
+
+
+def unseen_character(text: str) -> str | None:
+    """The first character of text that a reader cannot see, named with its code point, as a refusal; None if there
+    is none: a character of a general category of UNSEEN_CATEGORIES or a Default_Ignorable_Code_Point
+    (DEFAULT_IGNORABLE)."""
+    for character in text:
+        code = ord(character)
+        category = unicodedata.category(character)
+        if category in UNSEEN_CATEGORIES or any(first <= code <= last for first, last in DEFAULT_IGNORABLE):
+            return f"the character U+{code:04X} (general category {category}), which a reader cannot see"
+    return None
+
+
+def config_strings(value: object):
+    """Each string that a parsed JSON value holds, at any depth: each member name and each string value."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for name, member in value.items():
+            yield name
+            yield from config_strings(member)
+    elif isinstance(value, list):
+        for item in value:
+            yield from config_strings(item)
+
+
+def path_form_problem(value: str, folder_form: bool) -> str | None:
+    """What keeps value, the path or the source of a page entry, from being a relative path of plain segments, or
+    None: it starts with a slash, it holds a backslash, or 1 of its segments, the parts that its slashes separate,
+    is empty, . or ... With folder_form, as for a path, the empty value (the home page) has no segment and 1 slash at
+    the end is set aside before the segments are read, since such a path names the index.html of a folder; without
+    it, as for a source, a slash at the end leaves an empty segment."""
+    if value.startswith("/"):
+        return "is absolute"
+    if "\\" in value:
+        return "holds a backslash"
+    if folder_form and value.endswith("/"):
+        value = value[:-1]
+    if folder_form and not value:
+        return None
+    for segment in value.split("/"):
+        if segment in ("", ".", ".."):
+            return f"holds {'an empty' if not segment else 'the ' + segment} segment"
+    return None
+
+
+def page_path_problem(path: str) -> str | None:
+    """What keeps path from the form of a page path, or None: path is neither the empty path (the home page) nor a
+    whole match of PAGE_PATH. So each of these is refused: a path with no slash at its end and no .html at its end
+    (guide), a file below a folder (hidden/index.html), a folder whose name holds a dot (404.html/), and a segment
+    with a character other than a lower-case ASCII letter, a digit or a hyphen, such as a percent sign, ?, a space
+    or an upper-case letter. A source is not read here."""
+    if path == "" or PAGE_PATH.fullmatch(path):
+        return None
+    return ("is neither empty, nor 1 or more segments of lower-case ASCII letters, digits and hyphens that each end "
+            "in a slash, nor 1 such segment that ends in .html")
+
+
+def baseline_path_problem(path: str) -> str | None:
+    """What keeps path out of the folder of the pinned baseline files, or None: path starts with BASELINE_FOLDER, so
+    it is that folder or lies below it. existing_files() skips that folder unless it is asked for it, so --check
+    would report a page written there as missing. The path is compared as written, in its letter case."""
+    if path.startswith(BASELINE_FOLDER):
+        return f"is {BASELINE_FOLDER} or lies below it, the folder of the pinned baseline files, where no page is built"
+    return None
+
+
+def output_file(path: str) -> str:
+    """The output file of a page path, relative to the output folder: the path itself when it ends in .html, and
+    otherwise the path with index.html after it. page_entry_problems() names it only for a path that
+    page_path_problem() passes, which is empty or ends in a slash or in .html."""
+    return path if path.endswith(".html") else path + "index.html"
+
+
+def file_folder_clash(names: list[str]) -> tuple[int, int] | None:
+    """The numbers, counted from 1, of 2 of names, the first a file that is also a folder of the second, or None.
+    names holds the output files of the page entries in their order, and the second starts with the first and a
+    slash, as 404.html/index.html does with 404.html (the paths 404.html/ and 404.html), so that 1 name would be both
+    a file and a folder under the output folder. It reads the names alone and does not depend on
+    page_path_problem(), which already refuses every path that could reach it today: the output file of a path that
+    it passes ends in .html, and no folder of such an output file holds a dot."""
+    numbers = {name: number for number, name in enumerate(names, start=1)}
+    for number, name in enumerate(names, start=1):
+        parts = name.split("/")
+        for count in range(1, len(parts)):
+            folder = "/".join(parts[:count])
+            if folder in numbers:
+                return numbers[folder], number
+    return None
+
+
+def letter_case_clash(paths: list[str]) -> tuple[int, int] | None:
+    """The numbers, counted from 1, of the first 2 of paths that differ only in letter case, or None: the 2 are equal
+    after str.lower() and not as written, as Use/ and use/ are. 2 paths that are equal as written are not this rule's
+    (page_entry_problems() refuses them as 1 path). It reads the paths alone and does not depend on
+    page_path_problem(), which already refuses every path that could reach it today: a path that it passes holds no
+    upper-case letter, so 2 such paths that are equal after str.lower() are equal as written."""
+    seen: dict[str, int] = {}
+    for number, path in enumerate(paths, start=1):
+        first = seen.setdefault(path.lower(), number)
+        if paths[first - 1] != path:
+            return first, number
+    return None
+
+
+def page_entry_problems(pages: list) -> None:
+    """Refuse a page list of site-src/site.json that the build would read wrongly without saying so: an entry that is
+    not an object or whose id, path or source is not a nonempty string; a path or a source that is absolute or holds
+    a backslash or an empty, . or .. segment (path_form_problem), read before the entry's output file is named, so
+    ./use/ cannot name the output file of use/ and neither member can name a file outside its folder by such a
+    segment; a path that is not of the form of a page path (page_path_problem), so guide is not written as
+    guideindex.html; a path that is the folder of the pinned baseline files or lies below it
+    (baseline_path_problem); a modified or published date that is not a day of the calendar (calendar_date); 2
+    entries with 1 id, 1 path or 1 output file (the empty path and index.html name 1 file), of which the build would
+    keep the later and write nothing for the earlier; 2 entries of which the output file of 1 is also a folder of the
+    output file of the other (file_folder_clash); and 2 entries whose paths differ only in letter case
+    (letter_case_clash). The last 2 rules cannot be reached today, since page_path_problem() refuses every path that
+    could reach them; each is kept as a rule of its own. 2 entries may name 1 source: each is built at its own path,
+    so nothing is dropped, and a staged draft index page is built from another page's source in
+    tools/test-build-site.py. No symbolic link is read here. build() calls this function before it renders a page,
+    and main() writes no output file until build() has returned. The order of the 2 dates is not read here: the
+    release writer stamps a changed page with the date it is given, which its suite sets before the published date
+    of a newer page, so a modified date before the published date builds, a residual of this function."""
+    seen: dict[str, dict[str, int]] = {"id": {}, "path": {}, "output file": {}}
+    for number, page in enumerate(pages, start=1):
+        if not isinstance(page, dict):
+            raise Unreadable(f"site-src/site.json pages entry {number} is not an object")
+        for member in ("id", "path", "source"):
+            # The home page's path is the empty string, so only its type is read.
+            if not isinstance(page.get(member), str) or (member != "path" and not page[member]):
+                raise Unreadable(f"site-src/site.json pages entry {number} has no {member} that is a "
+                                 f"{'string' if member == 'path' else 'nonempty string'} (found {page.get(member)!r})")
+        for member in ("path", "source"):
+            problem = path_form_problem(page[member], member == "path")
+            if problem is not None:
+                raise Unreadable(f"site-src/site.json pages entry {number} has a {member} that {problem} (found "
+                                 f"{page[member]!r}); it is written as a relative path with no backslash and no "
+                                 "empty, . or .. segment")
+        problem = page_path_problem(page["path"])
+        if problem is not None:
+            raise Unreadable(f"site-src/site.json pages entry {number} has a path that {problem} (found "
+                             f"{page['path']!r})")
+        problem = baseline_path_problem(page["path"])
+        if problem is not None:
+            raise Unreadable(f"site-src/site.json pages entry {number} has a path that {problem} (found "
+                             f"{page['path']!r})")
+        for member in ("modified", "published"):
+            value = page.get(member)
+            if value is not None and calendar_date(value) is None:
+                raise Unreadable(f"site-src/site.json page {page['id']!r} {member} {value!r} is not YYYY-MM-DD "
+                                 "or names no day of the calendar")
+        name = output_file(page["path"])
+        for member, value in (("id", page["id"]), ("path", page["path"]), ("output file", name)):
+            if value in seen[member]:
+                raise Unreadable(f"site-src/site.json pages entries {seen[member][value]} and {number} have the "
+                                 f"same {member}, {value!r}; the build would keep 1 and drop the other unseen")
+            seen[member][value] = number
+    paths = [page["path"] for page in pages]
+    names = [output_file(path) for path in paths]
+    clash = file_folder_clash(names)
+    if clash is not None:
+        first, second = clash
+        raise Unreadable(f"site-src/site.json pages entries {first} and {second}: the output file of entry {first}, "
+                         f"{names[first - 1]!r}, is also a folder of the output file of entry {second}, "
+                         f"{names[second - 1]!r}; 1 name cannot be both a file and a folder")
+    clash = letter_case_clash(paths)
+    if clash is not None:
+        first, second = clash
+        raise Unreadable(f"site-src/site.json pages entries {first} and {second} have paths that differ only in "
+                         f"letter case, {paths[first - 1]!r} and {paths[second - 1]!r}")
 
 
 def skill_version(root: Path) -> str:
@@ -1420,13 +1636,13 @@ def head(config: dict, page: dict, base: str, asset_tokens: dict, date: str | No
 
 def promotion_metadata(config: dict, page: dict, date: str | None) -> list[str]:
     """The metadata the page-metadata gate requires, emitted only at base /."""
-    if not isinstance(date, str) or not DATE.match(date):
+    if calendar_date(date) is None:
         raise BuildError(
             f"{page['source']}: the / build needs a modified date YYYY-MM-DD for article:modified_time; "
             f"set \"modified\" for page {page['id']!r} in site-src/site.json (found {date!r})"
         )
     published = page.get("published") or date
-    if not DATE.match(published):
+    if calendar_date(published) is None:
         raise BuildError(f"{page['source']}: published date {published!r} is not YYYY-MM-DD")
     url = f"{config['origin']}/{page['path']}"
     full_title = f"{page['title']} | {config['name']}{config['tld']}"
@@ -2294,7 +2510,9 @@ def uppercase_here(open_elements: list[tuple[str, list[str]]]) -> bool | None:
 
 
 def specificity(selector: str) -> tuple[int, int]:
-    """The specificity of selector, which selector_matches() reads, as (.class parts, names other than *)."""
+    """The specificity of selector as (.class parts, names other than *), counting only those parts: an attribute
+    part or a pseudo-element adds nothing. uppercase_here() consults this only for a selector that selector_matches()
+    matches, which carries neither."""
     parts = selector.replace(">", " ").split()
     return (sum(part.count(".") for part in parts),
             sum(1 for part in parts if part.split(".")[0] not in ("", "*")))
@@ -2302,9 +2520,14 @@ def specificity(selector: str) -> tuple[int, int]:
 
 def selector_matches(selector: str, open_elements: list[tuple[str, list[str]]]) -> bool:
     """Whether selector (compound selectors, each a name or *, then .class parts, or .class parts alone, joined by
-    descendant or child (>) combinators) matches the last of open_elements, (name, classes) outermost first, given
-    the others as its ancestors."""
+    descendant or child (>) combinators; the last may also end with the ::before or ::after pseudo-element, directly
+    preceded by attribute parts or by none) matches the last of open_elements, (name, classes) outermost first, given
+    the others as its ancestors. A selector whose last part carries the :: of a pseudo-element matches no element, by
+    the early return here: its rule styles generated content, which is not the source text the scan reads, so it
+    transforms no element's own text."""
     parts = selector.replace(">", " > ").split()
+    if "::" in parts[-1]:
+        return False
 
     def compound(part: str, element: tuple[str, list[str]]) -> bool:
         name, *classes = part.split(".")
@@ -2859,6 +3082,9 @@ def check_sitemap_exclusion(root: Path, base: str, pages: list) -> None:
     draft's home page (recorded exclusion E1). At base /, it must exclude exactly the noindex
     pages whose output is a */index.html (none since the /draft/ holding page was removed
     under template 1.11.0), so every indexable page is checked and no noindex page is.
+    A noindex page is read by its output file (output_file()), so a path written as
+    hidden/index.html counts as hidden/ does; page_path_problem() already refuses such a path
+    today, before build() calls this function, and this reading does not depend on it.
     """
     config = read_json(root, Path("tools/sitemap-config.json"))
     exclude = config.get("exclude")
@@ -2867,9 +3093,9 @@ def check_sitemap_exclusion(root: Path, base: str, pages: list) -> None:
     stray = [entry for entry in exclude if isinstance(entry, str) and entry.endswith("/index.html") and entry != "404.html"]
     if base == "/":
         wanted = sorted(
-            page["path"] + "index.html"
-            for page in pages
-            if page.get("noindex") and page["path"].endswith("/") and page["path"].count("/") == 1
+            name
+            for name in (output_file(page["path"]) for page in pages if page.get("noindex"))
+            if name.endswith("/index.html") and name.count("/") == 1
         )
     else:
         wanted = [base.strip("/") + "/index.html"]
@@ -2902,6 +3128,48 @@ def file_kb(root: Path, name: str) -> str:
     except OSError as error:
         raise Unreadable(f"{DOWNLOADS / name} could not be read: {error}") from error
     return f"{round(size / 1000)} KB"
+
+
+def file_sha256(root: Path, name: str) -> str:
+    """The SHA-256 checksum of a download as saved, in lower-case hexadecimal: the value the install page
+    shows under the download's link, so a reader can check the file (site template 1.2, install page rules)."""
+    path = root / DOWNLOADS / name
+    require_input_folders(root, DOWNLOADS / name)
+    try:
+        info = os.lstat(path)
+    except OSError as error:
+        raise Unreadable(f"{DOWNLOADS / name} could not be read: {error}") from error
+    if not stat.S_ISREG(info.st_mode):
+        raise Unreadable(f"{DOWNLOADS / name} is not a regular file")
+    try:
+        data = path.read_bytes()
+    except OSError as error:
+        raise Unreadable(f"{DOWNLOADS / name} could not be read: {error}") from error
+    return hashlib.sha256(data).hexdigest()
+
+
+class SectionCounter(HTMLParser):
+    """The number of assistant setup sections in install page markup: each h3 start tag with an id attribute, read
+    with html.parser, so an h3 inside an HTML comment does not count and the count agrees with the h3 elements that
+    tools/check-install-page.py reads on the built page (its route_checked holds every h3 to a family id)."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.count = 0
+
+    def handle_starttag(self, tag: str, attrs) -> None:
+        if tag == "h3" and any(name == "id" for name, _ in attrs):
+            self.count += 1
+
+    def handle_startendtag(self, tag: str, attrs) -> None:
+        self.handle_starttag(tag, attrs)
+
+
+def assistant_sections(markup: str) -> int:
+    counter = SectionCounter()
+    counter.feed(markup)
+    counter.close()
+    return counter.count
 
 
 def file_chars(root: Path, name: str) -> str:
@@ -2950,12 +3218,13 @@ def build(
     pages = config.get("pages")
     if not isinstance(pages, list) or not pages:
         raise Unreadable("site-src/site.json lists no pages")
-    for page in pages:
-        modified = page.get("modified")
-        if modified is not None and (not isinstance(modified, str) or not DATE.match(modified)):
-            raise Unreadable(f"site-src/site.json page {page.get('id')!r} modified {modified!r} is not YYYY-MM-DD")
-    if date is not None and not DATE.match(date):
-        raise BuildError(f"--date {date!r} is not YYYY-MM-DD")
+    unseen = next((found for found in map(unseen_character, config_strings(config)) if found), None)
+    if unseen is not None:
+        raise Unreadable(f"site-src/site.json holds {unseen}, in a member name or a string value; a title, label, "
+                         "path or date there is written in characters that show")
+    page_entry_problems(pages)
+    if date is not None and calendar_date(date) is None:
+        raise BuildError(f"--date {date!r} is not YYYY-MM-DD or names no day of the calendar")
     if "preview" in config and not isinstance(config["preview"], bool):
         raise Unreadable(f"site-src/site.json preview {config['preview']!r} is not true or false")
     held = provisional_ids(config)
@@ -2983,18 +3252,30 @@ def build(
         asset_tokens["site.css"] = hashlib.sha256(site_css.encode("utf-8")).hexdigest()[:12]
         outputs["assets/site.css"] = site_css.encode("utf-8")
     commentary = read_json(root, SRC / "examples-commentary.json")
+    unseen = next((found for found in map(unseen_character, config_strings(commentary)) if found), None)
+    if unseen is not None:
+        raise Unreadable(f"site-src/examples-commentary.json holds {unseen}, in a member name or a string value; "
+                         "a section title or its commentary there is written in characters that show")
     examples_html, example_count = render_examples(root, commentary)
     _, channel_sections = parse_sections(read_text(root, REFS / "context-modes.md"), str(REFS / "context-modes.md"))
     _, checklist_sections = parse_sections(read_text(root, REFS / "qa-checklist.md"), str(REFS / "qa-checklist.md"))
     instructions = read_text(root, DOWNLOADS / "cleanlanguage-instructions.md").rstrip("\n")
-    # Each AI family has its own setup page under install/; the home page counts them.
-    families = sum(1 for page in pages if str(page.get("path", "")).startswith("install/") and page.get("path") != "install/")
+    # Each AI chat assistant has its own setup section on the install page, an h3 with an id (the five per-assistant
+    # pages folded into /install/ under site template 1.2); the home page counts them. The count reads the source
+    # with html.parser, as tools/check-install-page.py reads the built page, so an h3 inside an HTML comment does not
+    # count and the 2 readings agree.
+    families = assistant_sections(read_text(root, SRC / "pages" / "install.html"))
     if families == 0:
-        raise BuildError("site-src/site.json lists no family install pages under install/; the home page would read 0 assistants")
+        raise BuildError("site-src/pages/install.html holds no assistant setup section (an h3 with an id); the home page would read 0 assistants")
     values = {
         "base": base,
         **release,
         "size.full": file_kb(root, "cleanlanguage-instructions.md"),
+        "size.11k": file_kb(root, "cleanlanguage-instructions-11k.md"),
+        "size.8k": file_kb(root, "cleanlanguage-instructions-8k.md"),
+        "sum.full": file_sha256(root, "cleanlanguage-instructions.md"),
+        "sum.11k": file_sha256(root, "cleanlanguage-instructions-11k.md"),
+        "sum.8k": file_sha256(root, "cleanlanguage-instructions-8k.md"),
         "chars.full": file_chars(root, "cleanlanguage-instructions.md"),
         "count.examples": str(example_count),
         "count.channels": str(len(channel_sections)),
@@ -3034,8 +3315,7 @@ def build(
             ]
         )
         scans[page["path"]] = validate(document, page, config, base, vendor_folder(root))
-        name = page["path"] + "index.html" if not page["path"].endswith(".html") else page["path"]
-        outputs[name] = document.encode("utf-8")
+        outputs[output_file(page["path"])] = document.encode("utf-8")
     clashes = sorted(set(statics) & set(outputs))
     if clashes:
         raise BuildError(f"site-src/site.json static_files names generated files {clashes}")
@@ -3048,8 +3328,7 @@ def resolve_links(root: Path, out: Path, base: str, config: dict, outputs: dict,
     """Every internal link resolves to a generated page and anchor, a pinned baseline file or an allowlisted root file."""
     ids_by_file = {}
     for path, scan in scans.items():
-        name = path + "index.html" if not path.endswith(".html") else path
-        ids_by_file[name] = scan.live_ids
+        ids_by_file[output_file(path)] = scan.live_ids
     problems = []
     for path, scan in scans.items():
         for tag, value in scan.links:

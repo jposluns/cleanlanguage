@@ -1,0 +1,90 @@
+Regroup the site into 5 page slots and fold the install pages (#372)
+
+The site bar now holds 5 page slots: About, Install, Use it, Details
+and For AI. They replace The standard, Examples, Patterns, Install
+and Instructions. The page moves and the fold of the install pages
+follow site template 1.2.
+
+What a reader of the site finds in each slot:
+
+- About is a new page at /about/: what Clean Language gives, how the
+  rules work, and the trust and assurance points, which move there
+  from the install page.
+- Install is 1 page. The downloads come first, with their checksums
+  and the 1 check procedure, then a setup section for each of
+  Claude, ChatGPT, Gemini, Copilot and other AI systems, reached from
+  a row of in-page buttons, then the plugin and the other ways. The 5
+  per-assistant pages under /install/ fold into those sections.
+- Use it, at /use/, is the Try it page, moved from /demo/. It keeps
+  the example and the prompt to try before installing, and gains a
+  note for phone use and, from the install page, the test with its
+  specimen, the ways to apply the skill and the spelling options.
+- Details, at /details/, is the standard, moved from /standard/. The
+  examples, patterns, channels and checklist pages keep their paths
+  and carry a parent link to it.
+- For AI, at /for-ai/, is the instructions page, moved from
+  /instructions/.
+
+Also for a reader: the Start here list of the home page links the
+About, Install, Use it and Details pages. Inner pages gain a parent
+link at the top. The licence page is rewritten on the fleet model: a
+licensing policy callout, the Apache License 2.0 with links to the
+licence file and the canonical text, and the parts under their own
+terms, in place of the plain-language summary. The 404 page names the
+5 slots. The pages load the shared template files of baseline 1.18.0
+in place of 1.17.0.
+
+Redirects. Each old address answers with a 301, with and without its
+trailing slash, in 16 lines of site/_redirects: /standard to
+/details/, /demo to /use/, /instructions to /for-ai/, and each of
+/install/claude, /install/chatgpt, /install/gemini, /install/copilot
+and /install/other-ai to /install/. The install page also keeps the
+ids of the sections that moved (test, specimen, how-to-use, spelling
+and assurance), each on an element that links onward to the new place
+of its section. The release writer, tools/set-release-links.py,
+writes the same 16 lines, and the release dry run asserts them. The
+sitemap lists the 13 pages at their new addresses.
+
+Gate changes:
+
+- tools/build-site.py refuses a page list in site-src/site.json that
+  it would read wrongly without saying so: an entry that is not an
+  object or whose id, path or source is not a string, a path that is
+  absolute or is not of the form of a page path, a path that
+  lies under assets/baseline/, 2 entries with 1 id, path or output
+  file, and a modified or published date that names no day of the
+  calendar. It refuses a member name written twice in 1 object of a
+  JSON input, and a character that a reader cannot see in
+  site-src/site.json or site-src/examples-commentary.json. It counts
+  the assistants on the home page from the setup sections of the
+  install page.
+- tools/check-install-page.py reads the 1 install page: a route
+  heading with the id of each of the 5 families, in order; in each
+  route section a verified line, a step list and a link to the
+  test at /use/#test; the downloads and the check procedure outside
+  any fold; and the 5 moved ids, each with a link onward. Of the
+  rules of site/_redirects that reach an install page, it passes
+  exactly the 10 lines that fold the family pages, and it requires
+  all 10. It normalizes the path of a pattern before it compares it.
+- tools/check-page-metadata.py accepts a published date that is the
+  day git shows the page was added, or an earlier day after the date
+  of the 1 parent of the commit that added it. It records the first
+  publication dates of the 3 moved pages, which their stamps must
+  equal. Its 3 readings of the history of a page path carry
+  --no-follow.
+- tools/sitemap-config.json no longer includes the pages that sat
+  below /install/, and the Install page workflow also runs on a
+  change to site-src/release.json.
+
+The suites of these tools change with them. The digests that
+tools/test-build-site.py pins for the verify page and the licence
+page, and that tools/test-install-page.py pins for the install gate,
+move with the pinned files.
+
+A known gap in the page dates, stated in tools/check-page-metadata.py
+and not closed here: when git gives no added date for a page that has
+no recorded first publication date, the published date is checked for
+its form only, YYYY-MM-DD, and is compared with no date, so a date of
+any day passes. git gives no added date for, among others, a page
+that a merge commit adds, and a page that a root commit adds when
+log.showRoot is false in git configuration.
