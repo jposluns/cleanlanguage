@@ -1902,17 +1902,33 @@ done
 # keeping its accepted id 85455 beside the slug 7, and no fixture crossed
 # an explicit id with a near slug, or an accepted explicit id with an
 # absent or null slug, so such gaps were found one at a time. The
-# expected verdicts come from the documented contract in the ci-status.py
-# header, not from the tool's own output: each Actions job is matched by its
-# exact display name together with the github-actions app slug, compared as
-# whole strings; the app id is not compared, so null and every JSON integer,
-# whatever its sign or size, are accepted; an app id that is neither an
-# integer nor null makes the whole reading unreadable, as does a slug that
-# is neither a string nor null; and the fail-closed reading in read_checks
-# rejects an app that is neither an object nor null (it must not coerce to
-# a null slug), a rule the header carries only in its general phrase "any
-# field of the wrong type", whose parenthetical list does not name the app
-# member. So, at every
+# expected verdicts come from the written contract, not from the tool's own
+# output, and each rule is named here with the place where it is written.
+# The ci-status.py header states 4 of them: each Actions job is matched by
+# its exact display name (case-sensitive and untrimmed) together with the
+# github-actions app slug; the app id is not compared; an app id that is
+# neither an integer nor null makes the whole reading unreadable; and so
+# does a slug that is neither a string nor null. That header states
+# exactness only for the display name. The rule that the slug too is
+# compared as the whole string, with no trimming or case folding, is
+# written in the header of this file and in _actions_job in ci-status.py,
+# which compares the slug with == to github-actions. That null and an
+# integer id are accepted is an inference of this comment from the 2 header
+# statements about the id, not header text, and for an integer, of either
+# sign, it holds only up to a bound on the number of its digits. The gate
+# parses the response with the json module of the Python that runs it, and
+# CPython 3.11 and later refuse by default to convert a decimal string of
+# more than 4300 digits to an integer (sys.int_info.default_max_str_digits;
+# the wrapper runs python3 -I, which ignores PYTHONINTMAXSTRDIGITS, and
+# ci-status.py does not change the limit). So an integer id of up to 4300
+# digits is accepted, and a longer one fails the parse of the whole
+# response, which read_checks reports as an unparseable check-runs payload
+# (exit 3): a fail-closed result that neither header states, pinned on both
+# sides by the limit case after the matrix. Last, the fail-closed reading in
+# read_checks rejects an app that is neither an object nor null (it must
+# not coerce to a null slug), a rule the ci-status.py header carries only
+# in its general phrase "any field of the wrong type", whose parenthetical
+# list does not name the app member. So, at every
 # position: a Plugin manifests run whose app is a non-object, or whose app
 # carries an id that is neither an integer nor null, under any slug class,
 # makes the reading unreadable (exit 3); one whose app is a well-formed object
@@ -1976,8 +1992,11 @@ for pos in first mid last; do
         "$read_failed: check run app.id is not an integer"
     done
   done
-  # A non-string slug is unreadable with any id class (exit 3, per the header:
-  # a slug that is neither a string nor null is a field of the wrong type).
+  # A non-string slug is unreadable (exit 3, per the ci-status.py header: a
+  # slug that is neither a string nor null is a field of the wrong type).
+  # The 2 cases below cross the non-string slug 7 with 2 ids only, the
+  # integer 15368 and the non-integer string "15368"; the matrix crosses a
+  # non-string slug with no other id class.
   # Which error is named when the id is malformed too follows the reading
   # order of read_checks in ci-status.py, not the header: the id is
   # type-checked while the app object is read, the slug only when the check
@@ -2017,6 +2036,30 @@ CASE_NEEDLE="required check(s) Plugin manifests not registered" \
   run_case "app matrix: near slug [GitHub-Actions] with the id [15368] on page 2 of 2 -> not green" \
   "$(runs "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF")
 $(runs "$PM_PAGE2_NEAR")" "" "" 2
+# The limit case: the size bound on an accepted integer id, pinned on both
+# sides, at 1 position, by 2 runs of the gate, since a run gives 1 verdict.
+# The bound is not a rule of ci-status.py: it is the limit of the Python
+# that runs the gate on converting a decimal string to an integer, 4300
+# digits by default (see the matrix comment above). The 2 ids are adjacent
+# integers. 4300 nines, the largest integer of 4300 digits, is accepted
+# under the exact slug, and the reading is green (exit 0). 1 followed by
+# 4300 zeros, the smallest integer of 4301 digits, fails the parse of the
+# whole response, which the gate reports as an unparseable check-runs
+# payload (exit 3). The needle ends at the exception type: the conversion
+# limit raises ValueError itself, while a JSON syntax error raises the
+# subclass JSONDecodeError and would be printed under that name. A gate
+# that lifted the limit would read the second id green; one that lowered
+# it, or put a smaller bound of its own on the id, would not read the first
+# green. The case names give the digit counts, not the ids.
+printf -v limit_zeros '%0*d' 4300 0
+limit_under="${limit_zeros//0/9}"
+limit_over="1${limit_zeros}"
+CASE_ABSENT="not registered" \
+  run_case "app matrix: exact slug with the largest id of 4300 digits on the mid required run -> green" \
+  "$(app_matrix_runs "$(app_part '"github-actions"' "$limit_under")" mid)" "" "" 0
+run_err_case "app matrix: exact slug with the smallest id of 4301 digits on the mid required run -> unreadable" \
+  "$(app_matrix_runs "$(app_part '"github-actions"' "$limit_over")" mid)" 3 \
+  "$read_failed: unparseable check-runs payload: ValueError("
 # Every required check missing: the message names all 5, in their declared order,
 # then the commit read, and nothing else, so a sixth required name (such as
 # Cloudflare Pages) after Draft guard fails the case.
