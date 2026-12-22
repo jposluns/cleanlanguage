@@ -1,0 +1,76 @@
+Cross the app part of a required check run in the CI status tests (#375)
+
+tools/ci-status.py counts a required GitHub Actions job only when its
+check run carries the exact display name and the github-actions app
+slug. It does not compare the app id, but an id that is neither an
+integer nor null makes the whole reading unreadable. The earlier
+fixtures of tools/test-ci-status.sh built the app part of a run as 1
+fixed piece, so most pairings of a slug with an id were never read.
+
+This change adds 171 lines to tools/test-ci-status.sh and removes none.
+They hold 263 new cases, and no earlier case is changed.
+tools/ci-status.py is not changed either.
+
+255 of the cases are a matrix, 85 at each of 3 positions of the Plugin
+manifests run in the reading: first, middle and last. It crosses:
+
+- the app: absent, null, 4 values that are not an object, or an object;
+- the slug: absent, null, the exact github-actions slug, or 1 of 4 near
+  forms that differ from it in case or in a space at 1 end;
+- the id: absent, null, the github-actions app id 15368, another
+  integer, 0, an integer above 2 to the 63, a negative integer, a
+  numeric string, true, false or a float.
+
+At each position, 2 of the 85 cases give a slug that is not a string,
+the number 7, with 2 ids only.
+
+The expected verdicts come from the written contract of
+tools/ci-status.py, not from its output:
+
+- the exact slug counts with each integer, null or absent id, and the
+  reading is green (exit 0);
+- an absent, null or near slug, or an absent or null app, does not
+  count, so the reading is not green (exit 2) and names Plugin manifests
+  as not registered;
+- an app that is not an object, a slug that is neither a string nor
+  null, or an id that is neither an integer nor null makes the reading
+  unreadable (exit 3).
+
+The comments name the place where each rule is written. That the slug is
+compared as a whole string stands in the header of the test file and in
+the matcher of the tool, not in the header of the tool. Which error is
+named when the slug and the id are both malformed follows the reading
+order of the code. The digit limit below belongs to the interpreter.
+
+The other 8 cases stand outside the matrix. 4 give each of the other 4
+required runs a near slug, and the reading names that check. 2 put the
+Plugin manifests run on page 2 of 2, once with the exact slug and once
+with a near slug.
+
+The last 2 hold the behaviour of the Python that runs the tool, not a
+rule of the tool. By default, CPython 3.11 and later convert a decimal
+string of up to 4300 digits to an integer and refuse a longer one. The
+largest id of 4300 digits reads green, and the smallest id of 4301
+digits makes the reading unreadable. On a Python without that default
+the second case fails although the tool is unchanged, and the workflow
+that runs this suite does not pin a Python version.
+
+What the new cases do not hold:
+
+- A pass needs 2 readings with the same checks. The app id is not part
+  of that comparison, so 2 readings that differ only in an app id
+  confirm each other. No case holds this.
+- Every fixture with a malformed id serves it on the first reading, so
+  no case holds the check of the id on a later reading.
+- No new case gives a required run an id that is an array or an object.
+  Earlier cases do so on the Cloudflare Pages run and on an extra run.
+- A slug that is not a string meets no id but 15368 and the string
+  "15368".
+- The digit limit is not tested for a negative integer.
+- The matrix is not crossed with --base draft or with --wait.
+- The needle of the 4301-digit case ends at the exception type,
+  ValueError, which a duplicate JSON key would raise too. The payload of
+  the case holds no duplicate key.
+
+bash tools/test-ci-status.sh, run on this text of the file, exits 0 and
+prints 1693 ok lines.
