@@ -15,8 +15,9 @@ version bump changes the 3 lines in 1 commit. This commit moves all 3
 lines of the env block together: CLAUDE_CODE_VERSION,
 CLAUDE_CODE_INTEGRITY for the wrapper tarball @anthropic-ai/claude-code,
 and CLAUDE_CODE_LINUX_X64_INTEGRITY for the platform tarball
-@anthropic-ai/claude-code-linux-x64. Those 3 lines are the only pins;
-the versions in test fixtures and comments are examples, not pins.
+@anthropic-ai/claude-code-linux-x64. Those 3 lines are the only pins of
+the CLI; the versions in test fixtures and comments are examples, not
+pins.
 
 The 2 new integrity values were read at 2026-12-22 12:05 EST with
 
@@ -29,8 +30,14 @@ fetched each tarball, and the sha512 of each tarball equals the value
 that npm view returned for its package.
 
 A query of the GitHub advisory API at 12:08 EST found 0 advisories that
-affect either package at 2.1.355. Every vulnerable range listed for the
-package ends below 2.1.251.
+affect either package at 2.1.355. Every vulnerable range that this
+query listed ends below 2.1.251, so none includes 2.1.355. A further
+query at 13:05 EST, for the npm ecosystem and advisories that affect
+the package named in the query, at 100 rows a page with 1 page read,
+returned 30 advisories for @anthropic-ai/claude-code and 0 advisories
+for @anthropic-ai/claude-code-linux-x64. The 30 advisories carry 30
+vulnerable version ranges for @anthropic-ai/claude-code, 27 distinct
+ranges in all.
 
 Checks, run on a copy of the tree with the 3 new values:
 
@@ -51,3 +58,6 @@ new values, still passes the shape check that requires exactly those 3
 env keys, each in its form:
 
     ok   required check Plugin manifests follows plugin-validate.yml
+
+The recorded runs do not include the install step of the workflow,
+claude plugin validate or bash tools/run_all_checks.sh.
