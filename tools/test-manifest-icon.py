@@ -8,9 +8,11 @@ binary fixture file is tracked. OSError paths are driven by unittest.mock, not b
 chmod; a mock of a descriptor call is scoped to the descriptors opened for either
 the icon or the manifests, so it cannot fire on the wrong file.
 
-The fixture's Agent Plugins manifest maps the generated icon through both interface
-icon keys, as the tracked cleanlanguage/plugin.json does, so every pass case also
-checks those 2 fields.
+The fixture's Agent Plugins manifest maps the generated icon through both required
+interface icon keys, as the tracked cleanlanguage/plugin.json does, so every pass
+case also checks those 2 fields. It carries neither of the 2 other interface icon
+keys, logoDark and composerIconDark, so every pass case also shows that they are
+not required; the cases that set them say so.
 
 CL_icon.png is a 512 x 512 RGBA rendering of CL_icon.svg, a byte copy of
 site/assets/baseline/logos/cleanlanguage.svg (sha256
@@ -62,6 +64,24 @@ MANIFESTS = (
 # The interface icon fields of the Agent Plugins manifest, as the gate names them.
 LOGO = "extensions.com.openai.interface.logo"
 COMPOSER = "extensions.com.openai.interface.composerIcon"
+LOGO_DARK = "extensions.com.openai.interface.logoDark"
+COMPOSER_DARK = "extensions.com.openai.interface.composerIconDark"
+# Each interface icon key with its field: the 2 that are required, then the 2 that
+# are checked only when present.
+INTERFACE_KEYS = (
+    ("logo", LOGO),
+    ("composerIcon", COMPOSER),
+    ("logoDark", LOGO_DARK),
+    ("composerIconDark", COMPOSER_DARK),
+)
+# The whole refusal of a manifest in a .codex-plugin directory, after its path.
+COMPATIBILITY_REFUSAL = (
+    " lies in a .codex-plugin directory; this gate refuses a Codex compatibility "
+    "manifest and does not read it: where the root plugin.json carries "
+    "extensions[\"com.openai\"] as an object, that object replaces the whole "
+    "compatibility manifest and the two are not merged, so keep OpenAI settings in "
+    "the root plugin.json\n"
+)
 
 
 def agent_manifest(interface) -> dict:
@@ -488,7 +508,80 @@ class ManifestIconTest(unittest.TestCase):
         self.assertEqual(real_required, (CLAUDE,))
         self.assertEqual(real_interface_required, (AGENT,))
         self.assertEqual(gate.INTERFACE_PATH, ("extensions", "com.openai", "interface"))
-        self.assertEqual(gate.INTERFACE_ICON_KEYS, ("logo", "composerIcon"))
+        self.assertEqual(gate.REQUIRED_INTERFACE_ICON_KEYS, ("logo", "composerIcon"))
+        self.assertEqual(gate.OPTIONAL_INTERFACE_ICON_KEYS, ("logoDark", "composerIconDark"))
+        self.assertEqual(
+            gate.INTERFACE_ICON_KEYS, ("logo", "composerIcon", "logoDark", "composerIconDark")
+        )
+        self.assertEqual(gate.INTERFACE_ICON_KEYS, tuple(key for key, _ in INTERFACE_KEYS))
+        self.assertEqual(gate.COMPATIBILITY_DIRECTORY, ".codex-plugin")
+
+    def test_codex_compatibility_manifest_is_refused(self):
+        # A manifest in a .codex-plugin directory is refused by its own message,
+        # before any manifest is loaded, wherever the directory lies, in any letter
+        # case, and whether or not the manifest is declared: declaring one does not
+        # get it read. Each file holds text that is not JSON, so a gate that loaded
+        # a declared one would fail with another message.
+        cases = (
+            ("cleanlanguage/.codex-plugin", "plugin.json", False),
+            ("cleanlanguage/.codex-plugin", "plugin.json", True),
+            ("plugin/aiqt-guardrails-hooks/.codex-plugin", "plugin.json", False),
+            (".codex-plugin", "marketplace.json", False),
+            ("cleanlanguage/.codex-plugin", "nested/plugin.json", True),
+            ("cleanlanguage/.Codex-Plugin", "plugin.json", False),
+            ("cleanlanguage/.CODEX-PLUGIN", "plugin.json", True),
+        )
+        for folder, name, declare in cases:
+            rel = folder + "/" + name
+            with self.subTest(rel=rel, declare=declare):
+                path = self.root / rel
+                path.parent.mkdir(parents=True)
+                path.write_text("not JSON", encoding="utf-8")
+                gate.MANIFESTS = MANIFESTS + ((rel,) if declare else ())
+                try:
+                    err = self.expect_exit(1, "lies in a .codex-plugin directory")
+                    self.assertEqual(
+                        err, "check-manifest-icon: manifest " + repr(rel) + COMPATIBILITY_REFUSAL
+                    )
+                finally:
+                    gate.MANIFESTS = MANIFESTS
+                    shutil.rmtree(self.root / folder)
+                # With the compatibility directory gone the fixture passes again, so
+                # the refusal came from that manifest alone.
+                self.expect_pass()
+
+    def test_codex_compatibility_manifest_declared_but_absent_is_refused(self):
+        # The refusal reads the declared set as well as the tree, so a declared
+        # compatibility manifest is refused by name even when no file is on disk.
+        rel = "cleanlanguage/.codex-plugin/plugin.json"
+        gate.MANIFESTS = MANIFESTS + (rel,)
+        err = self.expect_exit(1, "lies in a .codex-plugin directory")
+        self.assertEqual(err, "check-manifest-icon: manifest " + repr(rel) + COMPATIBILITY_REFUSAL)
+
+    def test_codex_compatibility_manifest_path_is_escaped_in_the_message(self):
+        # The path is read from disk and printed with repr, so a newline or an ESC
+        # byte in a directory above .codex-plugin cannot start a new log line or a
+        # terminal escape sequence.
+        name = "evil\n::error::spoof\x1b[31m"
+        (self.root / name / ".codex-plugin").mkdir(parents=True)
+        (self.root / name / ".codex-plugin" / "plugin.json").write_text("{}", encoding="utf-8")
+        err = self.expect_exit(1, "lies in a .codex-plugin directory")
+        self.assertNotIn("\x1b", err)
+        self.assertEqual(err.count("\n"), 1, err)
+        self.assertEqual(
+            err,
+            "check-manifest-icon: manifest " + repr(name + "/.codex-plugin/plugin.json")
+            + COMPATIBILITY_REFUSAL,
+        )
+
+    def test_codex_directory_without_a_manifest_name_is_not_seen(self):
+        # The residual the gate states: the tree walk looks for files named
+        # plugin.json or marketplace.json only, so a .codex-plugin directory that
+        # holds neither passes unseen, and so does a file that only has that name.
+        (self.root / "cleanlanguage" / ".codex-plugin").mkdir()
+        (self.root / "cleanlanguage" / ".codex-plugin" / "settings.json").write_text("{}", encoding="utf-8")
+        (self.root / "plugin" / ".codex-plugin").write_text("a file", encoding="utf-8")
+        self.expect_pass()
 
     def test_tree_walk_oserror_fails_closed(self):
         with mock.patch.object(gate.os, "walk", side_effect=OSError("walk refused")):
@@ -693,6 +786,10 @@ class ManifestIconTest(unittest.TestCase):
 
     def test_interface_mapping_missing_from_required_manifest_fails(self):
         # The Agent Plugins manifest without the mapping, at each level it can lack.
+        # logoDark and composerIconDark stand in for neither required key. The
+        # message states the one reason the vendor pages give, that Codex package
+        # validation requires both keys, and that whether ChatGPT shows these keys
+        # is not stated there; it claims no more than that.
         icon = "./assets/CL_icon.png"
         cases = (
             ({"name": "cleanlanguage"}, LOGO),
@@ -703,6 +800,9 @@ class ManifestIconTest(unittest.TestCase):
             (agent_manifest({"composerIcon": icon}), LOGO),
             (agent_manifest({"logo": icon}), COMPOSER),
             (agent_manifest({"logo": icon, "composericon": icon}), COMPOSER),
+            (agent_manifest({"logoDark": icon, "composerIconDark": icon}), LOGO),
+            (agent_manifest({"logoDark": icon, "composerIcon": icon, "composerIconDark": icon}), LOGO),
+            (agent_manifest({"logo": icon, "logoDark": icon, "composerIconDark": icon}), COMPOSER),
         )
         for manifest, field in cases:
             with self.subTest(manifest=manifest):
@@ -710,9 +810,12 @@ class ManifestIconTest(unittest.TestCase):
                 err = self.expect_exit(1, f"{AGENT} field {field} is missing")
                 self.assertEqual(
                     err,
-                    f"check-manifest-icon: {AGENT} field {field} is missing; the Agent Plugins "
-                    "manifest must map the plugin icon for Codex and ChatGPT\n",
+                    f"check-manifest-icon: {AGENT} field {field} is missing; Codex package "
+                    "validation requires both logo and composerIcon in the Agent Plugins "
+                    "manifest (whether ChatGPT shows these keys is not stated in the vendor "
+                    "pages)\n",
                 )
+                self.assertNotIn("Codex and ChatGPT", err)
 
     def test_required_interface_manifest_not_declared_fails(self):
         gate.REQUIRED_INTERFACE_ICON_MANIFESTS = (AGENT, "other/plugin.json")
@@ -736,8 +839,10 @@ class ManifestIconTest(unittest.TestCase):
             ))
 
     def test_interface_icon_values_are_checked(self):
-        # Each interface icon key goes through the same path, file and image checks
-        # as a top-level icon, and the message names the key.
+        # Each of the 4 interface icon keys goes through the same path, file and
+        # image checks as a top-level icon, and the message names the key. For
+        # logoDark and composerIconDark the manifest holds both required keys with a
+        # good value, so only the check of that key can refuse it.
         (self.assets / "small.png").write_bytes(make_png(48, 48))
         (self.assets / "wide.png").write_bytes(make_png(600, 512))
         (self.assets / "vector.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'/>", encoding="utf-8")
@@ -751,12 +856,47 @@ class ManifestIconTest(unittest.TestCase):
             ("./assets/wide.png", "600 x 512 pixels; it must be square"),
             ("./assets/vector.svg", "is neither PNG nor JPEG by file signature"),
         )
-        for key, field in (("logo", LOGO), ("composerIcon", COMPOSER)):
+        for key, field in INTERFACE_KEYS:
             for value, needle in cases:
                 with self.subTest(key=key, value=value):
                     self.write_json(AGENT, agent_manifest({"logo": good, "composerIcon": good, key: value}))
                     err = self.expect_exit(1, needle)
-                    self.assertTrue(err.startswith(f"check-manifest-icon: {AGENT} field {field}"), err)
+                    # The field name ends at a space or a colon, so the message for
+                    # logo cannot be taken for one that names logoDark.
+                    named = f"check-manifest-icon: {AGENT} field {field}"
+                    self.assertTrue(err.startswith((named + " ", named + ": ")), err)
+
+    def test_dark_interface_icon_keys_are_checked_when_present_and_never_required(self):
+        # Without logoDark and composerIconDark the fixture passes on 3 fields. With
+        # either or both, each present key is checked and prints its own line, after
+        # the 2 required keys and in the order logoDark, composerIconDark.
+        (self.assets / "dark.png").write_bytes(make_png(1024, 1024))
+        (self.assets / "dark.jpg").write_bytes(make_jpeg(600, 600))
+        good = "./assets/CL_icon.png"
+        required = {"logo": good, "composerIcon": good}
+        head = [
+            f"check-manifest-icon: {CLAUDE} field icon: " + repr(good) + " is a PNG of 512 x 512 pixels",
+            f"check-manifest-icon: {AGENT} field {LOGO}: " + repr(good) + " is a PNG of 512 x 512 pixels",
+            f"check-manifest-icon: {AGENT} field {COMPOSER}: " + repr(good) + " is a PNG of 512 x 512 pixels",
+        ]
+        logo_dark = (f"check-manifest-icon: {AGENT} field {LOGO_DARK}: " + repr("./assets/dark.png")
+                     + " is a PNG of 1024 x 1024 pixels")
+        composer_dark = (f"check-manifest-icon: {AGENT} field {COMPOSER_DARK}: " + repr("./assets/dark.jpg")
+                         + " is a JPEG of 600 x 600 pixels")
+        cases = (
+            ({}, []),
+            ({"logoDark": "./assets/dark.png"}, [logo_dark]),
+            ({"composerIconDark": "./assets/dark.jpg"}, [composer_dark]),
+            ({"composerIconDark": "./assets/dark.jpg", "logoDark": "./assets/dark.png"},
+             [logo_dark, composer_dark]),
+        )
+        for extra, tail in cases:
+            with self.subTest(extra=extra):
+                self.write_json(AGENT, agent_manifest({**required, **extra}))
+                lines = self.expect_pass().strip().splitlines()
+                self.assertEqual(len(lines), 3 + len(tail), lines)
+                for line, start in zip(lines, head + tail):
+                    self.assertTrue(line.startswith(start), line)
 
     def test_interface_icon_resolves_against_the_manifest_directory(self):
         # The Agent Plugins manifest lies in the plugin root itself, so its paths
@@ -770,12 +910,20 @@ class ManifestIconTest(unittest.TestCase):
         self.assertIn(f"{AGENT} field {COMPOSER}: " + repr("./assets/CL_icon.png") + " is a PNG of 512 x 512", out)
 
     def test_interface_icon_in_another_plugin_manifest_is_checked(self):
-        self.write_json(HOOKS, {"name": "hooks", **agent_manifest({"logo": "./missing.png"})})
-        self.expect_exit(1, f"{HOOKS} field {LOGO}: icon file does not exist")
+        # Each of the 4 keys is checked wherever it is present, not only in the
+        # manifest that must carry the 2 required ones.
+        for key, field in INTERFACE_KEYS:
+            with self.subTest(key=key):
+                self.write_json(HOOKS, {"name": "hooks", **agent_manifest({key: "./missing.png"})})
+                self.expect_exit(1, f"{HOOKS} field {field}: icon file does not exist")
 
     def test_marketplace_interface_icon_fails(self):
-        self.write_json(MARKET, {"plugins": [], **agent_manifest({"composerIcon": "./x.png"})})
-        self.expect_exit(1, f"{MARKET} field {COMPOSER}: an icon in a marketplace manifest is not supported")
+        for key, field in INTERFACE_KEYS:
+            with self.subTest(key=key):
+                self.write_json(MARKET, {"plugins": [], **agent_manifest({key: "./x.png"})})
+                self.expect_exit(
+                    1, f"{MARKET} field {field}: an icon in a marketplace manifest is not supported"
+                )
 
     def test_marketplace_icon_fails(self):
         self.write_json(MARKET, {"name": "m", "icon": "./x.png", "plugins": []})
