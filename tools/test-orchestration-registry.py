@@ -1651,17 +1651,23 @@ class CommandLineOperands(unittest.TestCase):
         self.assertNotIn("Traceback", r.stderr)
         self.assertNotIn("nothing to validate", r.stdout)
 
+    # The ASCII "-" rule and the Unicode-dash rule both print "takes no options", and "-" (U+002D)
+    # is itself category Pd, so that phrase alone cannot tell which rule refused: with the ASCII
+    # rule removed, the Unicode-dash rule refuses "-c" with the same exit and the same phrase. The
+    # four ASCII cases therefore match the wording that only the ASCII rule prints.
+    ASCII_OPTION_NEEDLE = 'begins with "-"; this gate takes no options'
+
     def test_option_c_operand_refused(self):
-        self._assert_cli_refused(["-c"], "takes no options")
+        self._assert_cli_refused(["-c"], self.ASCII_OPTION_NEEDLE)
 
     def test_help_operand_refused(self):
-        self._assert_cli_refused(["--help"], "takes no options")
+        self._assert_cli_refused(["--help"], self.ASCII_OPTION_NEEDLE)
 
     def test_bare_dash_operand_refused(self):
-        self._assert_cli_refused(["-"], "takes no options")
+        self._assert_cli_refused(["-"], self.ASCII_OPTION_NEEDLE)
 
     def test_glued_option_operand_refused(self):
-        self._assert_cli_refused(["-x.json"], "takes no options")
+        self._assert_cli_refused(["-x.json"], self.ASCII_OPTION_NEEDLE)
 
     def test_empty_operand_refused(self):
         self._assert_cli_refused([""], "is empty")
@@ -1713,6 +1719,17 @@ class CommandLineOperands(unittest.TestCase):
             Path(second).write_text(json.dumps({"version": 1}), encoding="utf-8")
             self._assert_cli_refused([first, second], "at most one operand")
 
+    def test_shape_rules_judge_every_operand(self):
+        # The shape rules run on every operand, not only the first: behind a valid registry path,
+        # an option-shaped or empty second operand is refused by its own shape rule, with that
+        # rule's wording. The operand-count rule would also exit 1 here, so the exit alone cannot
+        # show which rule refused; the needle can.
+        with tempfile.TemporaryDirectory() as d:
+            first = str(_write(d, {"version": 1}))
+            for second, needle in (("-c", self.ASCII_OPTION_NEEDLE), ("", "is empty")):
+                with self.subTest(second=second):
+                    self._assert_cli_refused([first, second], needle)
+
     def test_one_plain_operand_still_accepted(self):
         # The single-path caller shape (the workflow and run_all_checks.sh) must keep passing.
         with tempfile.TemporaryDirectory() as d:
@@ -1761,8 +1778,11 @@ class NulOperand(unittest.TestCase):
     # call ended in a traceback rather than a verdict. The kernel refuses a NUL inside argv at
     # exec time, so the route is in-process only, and these tests call the gate module directly.
     # Both entry points must refuse the operand cleanly: SystemExit(1), a FAIL line naming the
-    # operand repr-escaped, and no ValueError.
-    def _assert_clean_nul_refusal(self, call):
+    # operand repr-escaped, and no ValueError. Each entry point has its own rule and its own
+    # wording ("operand ..." in main(), "registry path ..." in validate()), and main() would
+    # still end in validate()'s refusal with its own rule removed, so each case matches the
+    # wording of the rule it pins through `subject`.
+    def _assert_clean_nul_refusal(self, call, subject):
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
             with self.assertRaises(SystemExit) as caught:
@@ -1771,16 +1791,17 @@ class NulOperand(unittest.TestCase):
         self.assertIn("FAIL", err.getvalue())
         self.assertIn("NUL", err.getvalue())
         self.assertIn(repr("a\0b.json"), err.getvalue())
+        self.assertIn("{} {!r} contains a NUL character".format(subject, "a\0b.json"), err.getvalue())
         self.assertNotIn("\0", err.getvalue())
 
     def test_nul_operand_refused_cleanly_by_main(self):
         gate = _load_gate_module()
         self._assert_clean_nul_refusal(lambda: gate.main(["check-orchestration-registry.py",
-                                                          "a\0b.json"]))
+                                                          "a\0b.json"]), "operand")
 
     def test_nul_path_refused_cleanly_by_validate(self):
         gate = _load_gate_module()
-        self._assert_clean_nul_refusal(lambda: gate.validate("a\0b.json"))
+        self._assert_clean_nul_refusal(lambda: gate.validate("a\0b.json"), "registry path")
 
 
 class ControlCharacterMessages(unittest.TestCase):
@@ -1828,6 +1849,72 @@ class ControlCharacterMessages(unittest.TestCase):
             r = self._run_and_require_escaped(good)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertIn("OK", r.stdout)
+
+    # The five cases below pin the remaining messages that name the path: the two "present but
+    # unreadable" handlers (a failed open, and a fault after the open), "not a regular file",
+    # "not valid UTF-8", and "top level must be a JSON object". Each names the path through the
+    # same escape, and each case fails when its message prints the path verbatim.
+    def test_unreadable_message_escapes_control_character(self):
+        # A dangling symlink is present to lstat but fails the open, so the open handler names
+        # the path.
+        with tempfile.TemporaryDirectory() as d:
+            link = Path(d) / "dangling\x01link.json"
+            os.symlink(str(Path(d) / "missing-target.json"), str(link))
+            r = self._run_and_require_escaped(link)
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("is present but unreadable", r.stderr)
+
+    def test_not_a_regular_file_message_escapes_control_character(self):
+        with tempfile.TemporaryDirectory() as d:
+            directory = Path(d) / "dir\x01name.json"
+            directory.mkdir()
+            r = self._run_and_require_escaped(directory)
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("is not a regular file", r.stderr)
+
+    def test_read_fault_message_escapes_control_character(self):
+        # The handler for a fault after a successful open (the fstat or the read) cannot be
+        # reached with a real file from another process, so the read is made to fail in-process:
+        # os.read raises OSError once the registry is open, and the injected error text in the
+        # message shows that this handler, not the open handler, printed it.
+        gate = _load_gate_module()
+        real_read = os.read
+
+        def failing_read(fd, count):
+            raise OSError(5, "injected read fault")
+
+        err = io.StringIO()
+        with tempfile.TemporaryDirectory() as d:
+            good = Path(d) / "good\x01name.json"
+            good.write_text(json.dumps({"version": 1}), encoding="utf-8")
+            gate.os.read = failing_read
+            try:
+                with contextlib.redirect_stderr(err):
+                    with self.assertRaises(SystemExit) as caught:
+                        gate.validate(str(good))
+            finally:
+                gate.os.read = real_read
+        self.assertEqual(caught.exception.code, 1, err.getvalue())
+        self.assertIn("is present but unreadable", err.getvalue())
+        self.assertIn("injected read fault", err.getvalue())
+        self.assertNotIn("\x01", err.getvalue(), "raw control byte in gate output")
+        self.assertIn("\\x01", err.getvalue(), "escaped spelling missing from gate output")
+
+    def test_invalid_utf8_message_escapes_control_character(self):
+        with tempfile.TemporaryDirectory() as d:
+            bad = Path(d) / "bad\x01name.json"
+            bad.write_bytes(b"\xff\xfe\x00")
+            r = self._run_and_require_escaped(bad)
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("is not valid UTF-8", r.stderr)
+
+    def test_top_level_not_object_message_escapes_control_character(self):
+        with tempfile.TemporaryDirectory() as d:
+            bad = Path(d) / "list\x01name.json"
+            bad.write_text("[]", encoding="utf-8")
+            r = self._run_and_require_escaped(bad)
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("top level must be a JSON object", r.stderr)
 
     def _assert_char_escaped(self, ch):
         # The absence message (missing path containing `ch`) and the OK message (valid registry

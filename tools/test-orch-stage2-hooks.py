@@ -3165,7 +3165,7 @@ class Doctor(Stage2Harness):
     def test_preflight_special_file_at_the_c_option_is_cannot_evaluate(self):
         # The doctor checks each element of the argv from argv[2] on as an operand path
         # (_ctx_read_paths, orch_doctor.py:623-625), as for a committed registry, whose argv[2] the
-        # registry gate requires to be a script (check-orchestration-registry.py:695-697). So for the
+        # registry gate requires to be a script (check-orchestration-registry.py:727-729). So for the
         # -c registries of this suite it also checks <root>/-c, and refuses a special file there,
         # running no enumerator, where the hook runs the enumerator. This case pins that refusal.
         self._assert_special_refused("ctx.enumerator_operand", "enumerator.argv[2]", str(self.repo / "-c"),

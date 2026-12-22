@@ -75,10 +75,10 @@ passes as absent, as does the absolute default path: absence keeps the suite ine
 and the committed
 registry's continued presence is pinned by the gate tests, not here. Every message that names the
 registry path or an operand echoes it verbatim only when it is safe to print; a path carrying a
-control (0x00 to 0x1f, or 0x7f to 0x9f), format (bidirectional or zero-width), or surrogate
-character is printed repr-escaped (the spelling the operand refusals use),
-so no operand can put raw terminal control bytes or visually reordering characters into gate
-output.
+control (0x00 to 0x1f, or 0x7f to 0x9f), format (bidirectional or zero-width), line or paragraph
+separator (U+2028, U+2029), or surrogate character is printed repr-escaped (the spelling the operand
+refusals use), so no operand can put raw terminal control bytes, a line break a log viewer honours,
+or visually reordering characters into gate output.
 """
 import json
 import math
@@ -267,8 +267,8 @@ def _has_unsafe_char(text):
     # (aiqt_hooks.py:33590, the allow-prefix resolution), which raises ValueError. Surrogate: when the
     # hook resolves the declared path (os.path.realpath in orch_resume_barrier, aiqt_hooks.py:33590, a
     # PreToolUse event), the encode to the filesystem encoding raises UnicodeEncodeError for a lone
-    # surrogate OUTSIDE U+DC80 to U+DCFF; on a POSIX host the surrogateescape handler encodes U+DC80
-    # to U+DCFF to single bytes without raising. Either crash makes the PreToolUse dispatcher fail
+    # surrogate OUTSIDE 0xDC80 to 0xDCFF; on a POSIX host the surrogateescape handler encodes 0xDC80
+    # to 0xDCFF to single bytes without raising. Either crash makes the PreToolUse dispatcher fail
     # closed exit 2 (aiqt_hooks.py:38262-38334) -- the one route by which a stage-1 key could reach a
     # blocking outcome.
     # The gate still refuses EVERY surrogate (the 0xD800 to 0xDFFF test below), a conservative choice:
@@ -299,7 +299,7 @@ def _has_display_unsafe_char(text):
     # prints raw. Measured against the Unicode Default_Ignorable_Code_Point set (the code
     # points a conformant renderer may show with no visible glyph), the classes that still
     # print raw are Mn (among them U+034F COMBINING GRAPHEME JOINER and the variation
-    # selectors, U+FE00 to U+FE0F and U+E0100 to U+E01EF), Lo (the Hangul fillers U+115F,
+    # selectors, 0xFE00 to 0xFE0F and 0xE0100 to 0xE01EF), Lo (the Hangul fillers U+115F,
     # U+1160, U+3164, and U+FFA0), and Cn (the reserved code points inside the
     # default-ignorable ranges); beyond that set, blank-rendering visible-category
     # characters (U+2800 BRAILLE PATTERN BLANK, So) and cross-script homoglyph letters
@@ -307,9 +307,9 @@ def _has_display_unsafe_char(text):
     # class as Zs: none is a UAX #14 class BK mandatory break, so none can forge a log
     # line boundary, none can put a raw terminal control byte on the wire for a reader
     # that decodes the gate's UTF-8 output as UTF-8 (the UTF-8 form of many of these
-    # characters holds bytes in the C1 range 0x80 to 0x9F; U+115F encodes as e1 85 9f,
+    # characters holds bytes in the 8-bit control range 0x80 to 0x9F; U+115F encodes as e1 85 9f,
     # so a reader that mis-decodes the stream as a single-byte set such as Latin-1
-    # reads those bytes as C1 controls; that mis-decoding reader is outside this
+    # reads those bytes as 8-bit controls; that mis-decoding reader is outside this
     # claim), and none crashes print. They can only make two distinct paths render
     # alike, and no escape
     # predicate closes that class (a homoglyph is a fully visible letter). Widening to the
@@ -1124,7 +1124,7 @@ def main(argv):
     # optional registry, so the gate printed "no -c (optional); nothing to validate." and exited 0:
     # one flag added to a caller's command line silently disabled the gate while reporting success,
     # and a second operand was silently ignored. Both shapes are refused, naming the operand.
-    # Five further operand shapes that no caller deliberately names as a registry are refused the
+    # Six further operand shapes that no caller deliberately names as a registry are refused the
     # same way, each one otherwise the same silent-disable route (the gate prints "no <operand>
     # (optional); nothing to validate." and exits 0 while the committed registry goes unvalidated),
     # except the NUL shape, which otherwise ends in an uncaught traceback:
