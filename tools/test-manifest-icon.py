@@ -8,6 +8,10 @@ binary fixture file is tracked. OSError paths are driven by unittest.mock, not b
 chmod; a mock of a descriptor call is scoped to the descriptors opened for either
 the icon or the manifests, so it cannot fire on the wrong file.
 
+The fixture's Agent Plugins manifest maps the generated icon through both interface
+icon keys, as the tracked cleanlanguage/plugin.json does, so every pass case also
+checks those 2 fields.
+
 CL_icon.png is a 512 x 512 RGBA rendering of CL_icon.svg, a byte copy of
 site/assets/baseline/logos/cleanlanguage.svg (sha256
 285c37c1d77bc24206e31c3eb99837a79ba79f6c16b4ccbd7470f1fbfc58f985). It is made by
@@ -42,17 +46,27 @@ gate = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gate)
 
 REAL_ICON = Path(__file__).resolve().parent.parent / "cleanlanguage" / "assets" / "CL_icon.png"
+REAL_AGENT = Path(__file__).resolve().parent.parent / "cleanlanguage" / "plugin.json"
 
 CLAUDE = "cleanlanguage/.claude-plugin/plugin.json"
+AGENT = "cleanlanguage/plugin.json"
 MARKET = ".claude-plugin/marketplace.json"
 HOOKS = "plugin/aiqt-guardrails-hooks/.claude-plugin/plugin.json"
 MANIFESTS = (
     MARKET,
     CLAUDE,
-    "cleanlanguage/plugin.json",
+    AGENT,
     "plugin/.claude-plugin/marketplace.json",
     HOOKS,
 )
+# The interface icon fields of the Agent Plugins manifest, as the gate names them.
+LOGO = "extensions.com.openai.interface.logo"
+COMPOSER = "extensions.com.openai.interface.composerIcon"
+
+
+def agent_manifest(interface) -> dict:
+    """An Agent Plugins manifest whose extensions["com.openai"].interface is interface."""
+    return {"name": "cleanlanguage", "extensions": {"com.openai": {"interface": interface}}}
 
 
 class StalledOpen(Exception):
@@ -158,15 +172,19 @@ class ManifestIconTest(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name)
-        self._saved = (gate.REPO_ROOT, gate.MANIFESTS, gate.REQUIRED_ICON_MANIFESTS)
+        self._saved = (gate.REPO_ROOT, gate.MANIFESTS, gate.REQUIRED_ICON_MANIFESTS,
+                       gate.REQUIRED_INTERFACE_ICON_MANIFESTS)
         gate.REPO_ROOT = self.root
         gate.MANIFESTS = MANIFESTS
         gate.REQUIRED_ICON_MANIFESTS = (CLAUDE,)
+        gate.REQUIRED_INTERFACE_ICON_MANIFESTS = (AGENT,)
         for rel in MANIFESTS:
             (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
         self.write_json(MARKET, {"name": "m", "plugins": [{"name": "cleanlanguage"}]})
         self.write_json("plugin/.claude-plugin/marketplace.json", {"name": "p", "plugins": []})
-        self.write_json("cleanlanguage/plugin.json", {"name": "cleanlanguage"})
+        self.write_json(AGENT, agent_manifest(
+            {"logo": "./assets/CL_icon.png", "composerIcon": "./assets/CL_icon.png"}
+        ))
         self.write_json(HOOKS, {"name": "hooks"})
         self.claude = {
             "name": "cleanlanguage",
@@ -180,7 +198,8 @@ class ManifestIconTest(unittest.TestCase):
         (self.assets / "CL_icon.png").write_bytes(make_png(512, 512))
 
     def tearDown(self):
-        (gate.REPO_ROOT, gate.MANIFESTS, gate.REQUIRED_ICON_MANIFESTS) = self._saved
+        (gate.REPO_ROOT, gate.MANIFESTS, gate.REQUIRED_ICON_MANIFESTS,
+         gate.REQUIRED_INTERFACE_ICON_MANIFESTS) = self._saved
         self._tmp.cleanup()
 
     def write_json(self, rel, data):
@@ -385,8 +404,39 @@ class ManifestIconTest(unittest.TestCase):
         self.expect_pass()
 
     def test_other_manifests_without_icon_pass(self):
+        # One line for each field checked: the Claude manifest icon and the 2
+        # interface icon keys of the Agent Plugins manifest, in manifest order.
+        lines = self.expect_pass().strip().splitlines()
+        self.assertEqual(len(lines), 3)
+        for line, (rel, field) in zip(lines, ((CLAUDE, "icon"), (AGENT, LOGO), (AGENT, COMPOSER))):
+            self.assertTrue(
+                line.startswith(
+                    f"check-manifest-icon: {rel} field {field}: " + repr("./assets/CL_icon.png")
+                    + " is a PNG of 512 x 512 pixels"
+                ),
+                line,
+            )
+
+    def test_repository_agent_manifest_maps_the_repository_icon(self):
+        # The tracked Agent Plugins manifest and the tracked icon, copied into the
+        # fixture: both interface icon keys name the icon and the gate accepts it.
+        # Without the mapping in cleanlanguage/plugin.json this case fails.
+        (self.root / AGENT).write_bytes(REAL_AGENT.read_bytes())
+        (self.assets / "CL_icon.png").write_bytes(REAL_ICON.read_bytes())
+        manifest = json.loads(REAL_AGENT.read_text(encoding="utf-8"))
+        interface = manifest.get("extensions", {}).get("com.openai", {}).get("interface", {})
+        for key in ("logo", "composerIcon"):
+            self.assertEqual(
+                interface.get(key), "./assets/CL_icon.png",
+                f"cleanlanguage/plugin.json does not map {key} to the repository icon",
+            )
         out = self.expect_pass()
-        self.assertEqual(len(out.strip().splitlines()), 1)
+        for field in (LOGO, COMPOSER):
+            self.assertIn(
+                f"{AGENT} field {field}: " + repr("./assets/CL_icon.png")
+                + " is a PNG of 512 x 512 pixels, 41795 bytes.",
+                out,
+            )
 
     def test_dot_vcs_directory_is_pruned(self):
         hidden = self.root / ".git"
@@ -432,10 +482,13 @@ class ManifestIconTest(unittest.TestCase):
         self.assertIn("manifest " + repr(name + "/plugin.json") + " is on disk", err)
 
     def test_declared_manifest_set_and_root_are_exact(self):
-        real_root, real_manifests, real_required = self._saved
+        real_root, real_manifests, real_required, real_interface_required = self._saved
         self.assertEqual(real_root, MODULE_PATH.parent.parent)
         self.assertEqual(real_manifests, MANIFESTS)
         self.assertEqual(real_required, (CLAUDE,))
+        self.assertEqual(real_interface_required, (AGENT,))
+        self.assertEqual(gate.INTERFACE_PATH, ("extensions", "com.openai", "interface"))
+        self.assertEqual(gate.INTERFACE_ICON_KEYS, ("logo", "composerIcon"))
 
     def test_tree_walk_oserror_fails_closed(self):
         with mock.patch.object(gate.os, "walk", side_effect=OSError("walk refused")):
@@ -609,7 +662,8 @@ class ManifestIconTest(unittest.TestCase):
 
         with mock.patch.object(gate.os, "open", side_effect=spy):
             self.expect_pass()
-        self.assertEqual(sorted(suffix for suffix, _ in seen), [".json"] * 5 + [".png"])
+        # The icon is opened once for each of the 3 fields that name it.
+        self.assertEqual(sorted(suffix for suffix, _ in seen), [".json"] * 5 + [".png"] * 3)
         for suffix, flags in seen:
             with self.subTest(suffix=suffix):
                 for label, bit in (("O_NOFOLLOW", os.O_NOFOLLOW), ("O_NONBLOCK", os.O_NONBLOCK),
@@ -631,9 +685,97 @@ class ManifestIconTest(unittest.TestCase):
 
     def test_no_icon_checked_is_vacuous(self):
         gate.REQUIRED_ICON_MANIFESTS = ()
+        gate.REQUIRED_INTERFACE_ICON_MANIFESTS = ()
         del self.claude["icon"]
         self.write_json(CLAUDE, self.claude)
+        self.write_json(AGENT, {"name": "cleanlanguage"})
         self.expect_exit(1, "no icon field was checked")
+
+    def test_interface_mapping_missing_from_required_manifest_fails(self):
+        # The Agent Plugins manifest without the mapping, at each level it can lack.
+        icon = "./assets/CL_icon.png"
+        cases = (
+            ({"name": "cleanlanguage"}, LOGO),
+            ({"name": "cleanlanguage", "extensions": {}}, LOGO),
+            ({"name": "cleanlanguage", "extensions": {"com.openai": {}}}, LOGO),
+            ({"name": "cleanlanguage", "extensions": {"org.example": {"interface": {"logo": icon}}}}, LOGO),
+            (agent_manifest({}), LOGO),
+            (agent_manifest({"composerIcon": icon}), LOGO),
+            (agent_manifest({"logo": icon}), COMPOSER),
+            (agent_manifest({"logo": icon, "composericon": icon}), COMPOSER),
+        )
+        for manifest, field in cases:
+            with self.subTest(manifest=manifest):
+                self.write_json(AGENT, manifest)
+                err = self.expect_exit(1, f"{AGENT} field {field} is missing")
+                self.assertEqual(
+                    err,
+                    f"check-manifest-icon: {AGENT} field {field} is missing; the Agent Plugins "
+                    "manifest must map the plugin icon for Codex and ChatGPT\n",
+                )
+
+    def test_required_interface_manifest_not_declared_fails(self):
+        gate.REQUIRED_INTERFACE_ICON_MANIFESTS = (AGENT, "other/plugin.json")
+        self.expect_exit(1, "required icon manifest other/plugin.json is not declared")
+
+    def test_interface_level_not_object_fails(self):
+        cases = (
+            ({"extensions": []}, "extensions"),
+            ({"extensions": "./assets/CL_icon.png"}, "extensions"),
+            ({"extensions": {"com.openai": None}}, "extensions.com.openai"),
+            ({"extensions": {"com.openai": {"interface": ["./assets/CL_icon.png"]}}},
+             "extensions.com.openai.interface"),
+        )
+        for rel in (AGENT, HOOKS):
+            for manifest, field in cases:
+                with self.subTest(rel=rel, manifest=manifest):
+                    self.write_json(rel, {"name": "x", **manifest})
+                    self.expect_exit(1, f"{rel} field {field} must be a JSON object")
+            self.write_json(AGENT, agent_manifest(
+                {"logo": "./assets/CL_icon.png", "composerIcon": "./assets/CL_icon.png"}
+            ))
+
+    def test_interface_icon_values_are_checked(self):
+        # Each interface icon key goes through the same path, file and image checks
+        # as a top-level icon, and the message names the key.
+        (self.assets / "small.png").write_bytes(make_png(48, 48))
+        (self.assets / "wide.png").write_bytes(make_png(600, 512))
+        (self.assets / "vector.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'/>", encoding="utf-8")
+        good = "./assets/CL_icon.png"
+        cases = (
+            (123, "must be a non-empty string"),
+            ("assets/CL_icon.png", "must be a canonical ./relative path"),
+            ("./assets/../assets/CL_icon.png", "must be a canonical ./relative path"),
+            ("./assets/absent.png", "icon file does not exist"),
+            ("./assets/small.png", "48 x 48 pixels; each side must be 512 to 2048"),
+            ("./assets/wide.png", "600 x 512 pixels; it must be square"),
+            ("./assets/vector.svg", "is neither PNG nor JPEG by file signature"),
+        )
+        for key, field in (("logo", LOGO), ("composerIcon", COMPOSER)):
+            for value, needle in cases:
+                with self.subTest(key=key, value=value):
+                    self.write_json(AGENT, agent_manifest({"logo": good, "composerIcon": good, key: value}))
+                    err = self.expect_exit(1, needle)
+                    self.assertTrue(err.startswith(f"check-manifest-icon: {AGENT} field {field}"), err)
+
+    def test_interface_icon_resolves_against_the_manifest_directory(self):
+        # The Agent Plugins manifest lies in the plugin root itself, so its paths
+        # resolve against cleanlanguage/, and each key can name its own file.
+        (self.assets / "logo.jpg").write_bytes(make_jpeg(1024, 1024))
+        self.write_json(AGENT, agent_manifest(
+            {"logo": "./assets/logo.jpg", "composerIcon": "./assets/CL_icon.png"}
+        ))
+        out = self.expect_pass()
+        self.assertIn(f"{AGENT} field {LOGO}: " + repr("./assets/logo.jpg") + " is a JPEG of 1024 x 1024", out)
+        self.assertIn(f"{AGENT} field {COMPOSER}: " + repr("./assets/CL_icon.png") + " is a PNG of 512 x 512", out)
+
+    def test_interface_icon_in_another_plugin_manifest_is_checked(self):
+        self.write_json(HOOKS, {"name": "hooks", **agent_manifest({"logo": "./missing.png"})})
+        self.expect_exit(1, f"{HOOKS} field {LOGO}: icon file does not exist")
+
+    def test_marketplace_interface_icon_fails(self):
+        self.write_json(MARKET, {"plugins": [], **agent_manifest({"composerIcon": "./x.png"})})
+        self.expect_exit(1, f"{MARKET} field {COMPOSER}: an icon in a marketplace manifest is not supported")
 
     def test_marketplace_icon_fails(self):
         self.write_json(MARKET, {"name": "m", "icon": "./x.png", "plugins": []})

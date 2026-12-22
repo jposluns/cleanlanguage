@@ -10,5 +10,13 @@
   "homepage": "https://cleanlanguage.ai/",
   "repository": "https://github.com/jposluns/cleanlanguage",
   "license": "Apache-2.0",
-  "keywords": ["writing", "editing", "prose", "style", "editorial-standard"]
+  "keywords": ["writing", "editing", "prose", "style", "editorial-standard"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "logo": "./assets/CL_icon.png",
+        "composerIcon": "./assets/CL_icon.png"
+      }
+    }
+  }
 }

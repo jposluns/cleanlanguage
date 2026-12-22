@@ -6,6 +6,9 @@ the plugin root. The pinned CLI validator (plugin-validate.yml) is the authority
 what Claude Code accepts; this gate is the repository floor beneath it, offline,
 standard library only, and fail-closed: an icon field that names a missing,
 unreadable, unparseable, or out-of-bounds image is a failure, never a silent skip.
+The Agent Plugins manifest (cleanlanguage/plugin.json) maps the same image for
+OpenAI clients through extensions["com.openai"].interface, and the gate holds that
+mapping to the same floor.
 
 What it checks:
   M1  every file named plugin.json or marketplace.json in the repository tree (the
@@ -19,13 +22,19 @@ What it checks:
       and loads, unconditionally (no presence test), as a JSON object with no
       duplicate key in any object; a declared manifest that is absent or
       unreadable fails closed;
-  M3  the icon fields examined are the top-level "icon" key of each manifest and the
-      "icon" key of each object in a top-level "plugins" array (plugins[i].icon); an
-      icon in a marketplace manifest is refused, because the directory its path
+  M3  the icon fields examined are the top-level "icon" key of each manifest, the
+      "icon" key of each object in a top-level "plugins" array (plugins[i].icon),
+      and the interface icon keys, "logo" and "composerIcon", of
+      extensions["com.openai"].interface; "extensions", its "com.openai" member
+      and that member's "interface" member must each be a JSON object where
+      present, so an interface icon key cannot hide behind another type; an icon
+      in a marketplace manifest is refused, because the directory its path
       resolves against is unverified;
   M4  each manifest in REQUIRED_ICON_MANIFESTS declares a top-level icon (the
       maintainer decision of 2026-10-31 to keep the published plugin icon), each
-      such manifest is itself declared in MANIFESTS, and a run that checks no icon
+      manifest in REQUIRED_INTERFACE_ICON_MANIFESTS declares both interface icon
+      keys (so the plugin shows its own icon in Codex and ChatGPT), each such
+      manifest is itself declared in MANIFESTS, and a run that checks no icon
       field at all fails as vacuous;
   P1  the icon value is a string with non-whitespace content;
   P2  every character of the icon value is printable ASCII, 0x21 to 0x7E, other
@@ -109,7 +118,15 @@ Claude Code specification, so labelled as such):
       (2,097,152-byte) reading would accept files the decimal reading refuses, so
       the stricter decimal reading is used while the CLI limit is unverified;
   I5  the square shape and the 512 to 2048 side bounds;
-  M4  the required icon on cleanlanguage/.claude-plugin/plugin.json.
+  M3  the interface icon keys: a report passed on to this change names
+      extensions["com.openai"].interface.logo and .composerIcon as the keys Codex
+      and ChatGPT read for a plugin icon, and gives their floor as PNG, JPEG, WebP
+      or SVG, square, at least 48 by 48 pixels, and a path that starts "./". That
+      report was not confirmed at an OpenAI source in this change. The floor this
+      gate applies to those keys (PNG or JPEG, square, 512 to 2048 per side, the
+      "./" prefix) lies inside the reported one;
+  M4  the required icon on cleanlanguage/.claude-plugin/plugin.json and the
+      required interface icon keys on cleanlanguage/plugin.json.
 
 The base directory of an icon path is the plugin root: the grandparent of a manifest
 inside a .claude-plugin directory, otherwise the directory holding the manifest.
@@ -209,10 +226,12 @@ Residuals this gate does not cover:
      structural rules above are applied from the format specifications as known to
      the author; they were not re-verified against the specification texts in this
      change.
-  7. Scope: only top-level icon keys and plugins[i].icon keys are examined; an icon
-     key at any other nesting is not seen. YAML icon references
-     (cleanlanguage/agents/openai.yaml) are outside this gate; its icon_small is an
-     SVG this gate would refuse, so those references stay with release-package.sh.
+  7. Scope: only top-level icon keys, plugins[i].icon keys and the 2 interface icon
+     keys are examined; an icon key at any other nesting, any other key of the
+     interface object, and any other extensions namespace are not seen. YAML icon
+     references (cleanlanguage/agents/openai.yaml) are outside this gate; its
+     icon_small is an SVG this gate would refuse, so those references stay with
+     release-package.sh.
   8. A marketplace icon is refused rather than checked, because its base directory
      is unverified.
 
@@ -247,6 +266,12 @@ MANIFESTS = (
     "plugin/aiqt-guardrails-hooks/.claude-plugin/plugin.json",
 )
 REQUIRED_ICON_MANIFESTS = ("cleanlanguage/.claude-plugin/plugin.json",)
+# The Agent Plugins manifest maps the plugin icon for OpenAI clients (Codex and
+# ChatGPT) through the object at INTERFACE_PATH; each key of INTERFACE_ICON_KEYS
+# in that object names an image file relative to the plugin root.
+INTERFACE_PATH = ("extensions", "com.openai", "interface")
+INTERFACE_ICON_KEYS = ("logo", "composerIcon")
+REQUIRED_INTERFACE_ICON_MANIFESTS = ("cleanlanguage/plugin.json",)
 MANIFEST_NAMES = frozenset({"plugin.json", "marketplace.json"})
 PRUNED_TOP_LEVEL = frozenset({".git"})
 
@@ -448,8 +473,22 @@ def discover_manifests(root: Path) -> set[str]:
     return found
 
 
-def icon_fields(data: dict) -> list[tuple[str, object]]:
-    """M3: the top-level icon key and each plugins[i].icon key, in order."""
+def interface_object(rel: str, data: dict) -> dict:
+    """M3: the object at INTERFACE_PATH, or an empty one when a level is absent."""
+    current = data
+    walked: list[str] = []
+    for key in INTERFACE_PATH:
+        if key not in current:
+            return {}
+        walked.append(key)
+        current = current[key]
+        if not isinstance(current, dict):
+            die(f"{rel} field {'.'.join(walked)} must be a JSON object")
+    return current
+
+
+def icon_fields(rel: str, data: dict) -> list[tuple[str, object]]:
+    """M3: the top-level icon key, each plugins[i].icon key, the interface icon keys."""
     fields: list[tuple[str, object]] = []
     if "icon" in data:
         fields.append(("icon", data["icon"]))
@@ -458,6 +497,10 @@ def icon_fields(data: dict) -> list[tuple[str, object]]:
         for index, entry in enumerate(plugins):
             if isinstance(entry, dict) and "icon" in entry:
                 fields.append((f"plugins[{index}].icon", entry["icon"]))
+    interface = interface_object(rel, data)
+    for key in INTERFACE_ICON_KEYS:
+        if key in interface:
+            fields.append((".".join((*INTERFACE_PATH, key)), interface[key]))
     return fields
 
 
@@ -843,7 +886,8 @@ def check_icon(rel: str, field: str, icon: object, base: Path, repo_root: Path) 
 
 def main() -> int:
     declared = tuple(MANIFESTS)
-    for rel in REQUIRED_ICON_MANIFESTS:  # M4: the required set is itself declared
+    # M4: each required set is itself declared
+    for rel in (*REQUIRED_ICON_MANIFESTS, *REQUIRED_INTERFACE_ICON_MANIFESTS):
         if rel not in declared:
             die(f"required icon manifest {rel} is not declared in MANIFESTS")
 
@@ -863,7 +907,7 @@ def main() -> int:
 
     checked = 0
     for rel, data in loaded:
-        fields = icon_fields(data)
+        fields = icon_fields(rel, data)
         if fields and Path(rel).name == "marketplace.json":  # M3
             die(
                 f"{rel} field {fields[0][0]}: an icon in a marketplace manifest is not "
@@ -872,6 +916,15 @@ def main() -> int:
             )
         if rel in REQUIRED_ICON_MANIFESTS and "icon" not in data:  # M4
             die(f"{rel} field icon is missing; the published plugin manifest must declare an icon")
+        if rel in REQUIRED_INTERFACE_ICON_MANIFESTS:  # M4
+            present = {field for field, _ in fields}
+            for key in INTERFACE_ICON_KEYS:
+                field = ".".join((*INTERFACE_PATH, key))
+                if field not in present:
+                    die(
+                        f"{rel} field {field} is missing; the Agent Plugins manifest must "
+                        "map the plugin icon for Codex and ChatGPT"
+                    )
         base = base_directory(REPO_ROOT / rel)
         for field, icon in fields:
             check_icon(rel, field, icon, base, repo_root)
