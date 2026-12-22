@@ -1,0 +1,55 @@
+Move the pinned Claude Code CLI to 2.1.353 (#370)
+
+The maintainer decided on 2026-12-11 that the Claude Code CLI that pull
+requests are validated with follows the CLI installed on the machine
+that runs the local battery, tools/run_all_checks.sh, and that the 2
+move together. That script refuses to validate when claude --version
+reports a version other than the pin, so CI and the local battery
+validate the manifests with the same CLI version. That CLI now reports
+2.1.353, so CLAUDE_CODE_VERSION in .github/workflows/plugin-validate.yml
+moves from 2.1.340 to 2.1.353.
+
+Since #343 that workflow pins 2 more values beside the version, the
+sha512 integrities of the npm tarballs at the pinned version, and a
+version bump changes the 3 lines in 1 commit. This commit moves all 3
+lines of the env block together: CLAUDE_CODE_VERSION,
+CLAUDE_CODE_INTEGRITY for the wrapper tarball @anthropic-ai/claude-code,
+and CLAUDE_CODE_LINUX_X64_INTEGRITY for the platform tarball
+@anthropic-ai/claude-code-linux-x64. Those 3 lines are the only pins;
+the versions in test fixtures and comments are examples, not pins.
+
+The 2 new integrity values were read on 2026-12-19 with
+
+    npm view @anthropic-ai/claude-code@2.1.353 dist.integrity
+    npm view @anthropic-ai/claude-code-linux-x64@2.1.353 dist.integrity
+
+which returned, for each package, the sha512 value that this commit
+writes into its integrity line of the env block, and each was
+confirmed equal to the sha512 of the tarball fetched from its
+registry dist.tarball URL.
+
+A query of the GitHub advisory database on 2026-12-19, for the npm
+ecosystem and advisories that affect the package, at 100 rows a page
+and with no further page, returned 30 advisories. Each carries 1
+vulnerable version range for the package, 27 distinct ranges in all,
+and every range ends before 2.1.251, so none of them includes 2.1.353.
+
+Checks, run against this tree:
+
+python3 -I tools/test-run-all-checks.py exits 0 and prints this on 1
+line:
+
+    OK: 21 workflows, 96 run steps, 83 command lines in
+    tools/run_all_checks.sh, 58 behaviour cases, 17 reading cases, 105
+    install step cases, 28 hung evidence cases
+
+bash tools/test-ci-status.sh exits 0, prints 1430 ok lines, and ends
+with:
+
+    all ci-status github-actions fail-safe tests pass
+
+Among its lines is this one, which shows that the workflow, with the 3
+new values, still passes the shape check that requires exactly those 3
+env keys, each in its form:
+
+    ok   required check Plugin manifests follows plugin-validate.yml
