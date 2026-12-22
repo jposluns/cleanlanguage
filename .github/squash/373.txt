@@ -26,8 +26,11 @@ What a reader of the site finds in each slot:
   /instructions/.
 
 Also for a reader: the Start here list of the home page links the
-About, Install, Use it and Details pages. Inner pages gain a parent
-link at the top. The licence page is rewritten on the fleet model: a
+About, Install, Use it and Details pages. Of the 12 inner pages, which
+are the built pages other than the home page and the 404 page, 10 gain
+a parent link at the top: 6 link to the home page, and the 4 pages
+named under Details above link to Details. The licence and verify
+pages carry none. The licence page is rewritten on the fleet model: a
 licensing policy callout, the Apache License 2.0 with links to the
 licence file and the canonical text, and the parts under their own
 terms, in place of the plain-language summary. The 404 page names the
@@ -81,6 +84,13 @@ tools/test-build-site.py pins for the verify page and the licence
 page, and that tools/test-install-page.py pins for the install gate,
 move with the pinned files.
 
+The refusals of the page list in tools/build-site.py now name an
+entry by its position in the list, counted from 1, and a pair of
+entries by their 2 positions. The refusal of a date is unchanged and
+names the page by its id. In tools/test-build-site.py, 4 cases change
+their expected words to match: the page entry that is not an object,
+in INPUT_REFUSALS, and the 3 cases of UNREACHED_REFUSALS.
+
 A known gap in the page dates, stated in tools/check-page-metadata.py
 and not closed here: when git gives no added date for a page that has
 no recorded first publication date, the published date is checked for
@@ -88,3 +98,18 @@ its form only, YYYY-MM-DD, and is compared with no date, so a date of
 any day passes. git gives no added date for, among others, a page
 that a merge commit adds, and a page that a root commit adds when
 log.showRoot is false in git configuration.
+
+Not established by this change:
+
+- Whether the published date of the About page, 2026-12-22, passes
+  tools/check-page-metadata.py once the change lands. It passes when
+  the commit that adds the page is dated 2026-12-22, or is dated later
+  and has 1 parent dated before 2026-12-22. For a later commit whose
+  parent is dated 2026-12-22 or after, the gate reports the date as a
+  problem. The gate reads committer dates. The merge makes that
+  commit, so its date and its parent are not known here.
+- Whether site template 1.2 exempts the licence and verify pages from
+  the parent link. tools/check-install-page.py pins the link of the
+  install page as the immediate-parent link of the inner-page rule of
+  the template. No gate reads a parent link on another page, and the
+  text of the template is not in the repository.
