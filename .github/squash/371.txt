@@ -1,0 +1,18 @@
+Map the plugin icon under extensions.com.openai.interface (#371)
+
+The Agent Plugins manifest now names the existing plugin icon as the
+logo and composerIcon keys under extensions.com.openai.interface, the
+place that the Codex plugin build and submission pages of OpenAI give
+for them. Codex package validation requires both keys. Neither page
+states whether ChatGPT shows them, so this change makes no claim about
+it.
+
+The icon gate checks each of the 4 interface icon keys, logo,
+composerIcon, logoDark and composerIconDark, by the same path, file and
+image rules as the Claude icon. The 2 dark keys are optional. The gate
+also refuses any manifest in a .codex-plugin folder, because an inline
+extensions.com.openai object replaces that file as the source of
+OpenAI-specific settings. Its text quotes each vendor rule it rests on
+and states how its own limits sit inside them.
+
+The version number and the change log entry follow in the release step.
