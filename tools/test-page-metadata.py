@@ -2127,7 +2127,7 @@ class ProtectedLineHistoryTest(unittest.TestCase):
         self.git("commit", "-q", "-m", "Page removed on 2026-01-10", date="2026-01-10")
         gate.SITE_ROOT.mkdir(exist_ok=True)
         self.commit_page("2026-01-20", "2026-01-20")
-        self.assertEqual(gate.git("log", "--diff-filter=A", "--format=%cs", "--", "site/index.html"),
+        self.assertEqual(gate.git("log", "--diff-filter=A", "--format=%cs", "--no-follow", "--", "site/index.html"),
                          b"2026-01-20\n2026-01-01\n")
         self.assertEqual(gate.added_date("site/index.html"), "2026-01-01")
         self.assertEqual(self.problems(), [])
@@ -2208,7 +2208,8 @@ class ProtectedLineHistoryTest(unittest.TestCase):
         # problem that names that date. The case fails when a stamp before
         # the added date is accepted with no parent's date to compare.
         self.commit_page("2026-02-01", "2026-02-01", published="2026-01-15")
-        self.assertEqual(gate_git_text("log", "--format=%P", "--diff-filter=A", "--", "site/index.html"), "\n")
+        self.assertEqual(gate_git_text("log", "--format=%P", "--diff-filter=A", "--no-follow", "--",
+                                       "site/index.html"), "\n")
         self.assertIsNone(gate.parent_date("site/index.html"))
         self.assertEqual(self.problems(), [self.added_problem("2026-01-15", "2026-02-01")])
 
@@ -2266,19 +2267,18 @@ class ProtectedLineHistoryTest(unittest.TestCase):
 
     def test_usable_parent_output_is_read(self):
         # With the same page, output of the form that git prints is read. A
-        # parents listing with no line, a last line with no parent and a
-        # last line with 2 parents each leave no 1 parent to date, and a
-        # date reading with no line leaves no date, so the stamp is held to
-        # the added date. A parent's date of the day before the stamp gives
-        # no problem, a parent's date of the stamp's own day or of the day
-        # before the added date gives the problem that names it, and a
-        # parent's date that is the added date or after it, which bounds no
-        # day, leaves the stamp held to the added date.
+        # parents listing with no line and a last line with no parent each
+        # leave no 1 parent to date, and a date reading with no line leaves
+        # no date, so the stamp is held to the added date. A parent's date
+        # of the day before the stamp gives no problem, a parent's date of
+        # the stamp's own day or of the day before the added date gives the
+        # problem that names it, and a parent's date that is the added date
+        # or after it, which bounds no day, leaves the stamp held to the
+        # added date.
         self.add_page_after_main("2026-01-15")
         held = [self.added_problem("2026-01-15", "2026-02-01")]
         cases = [(("log", "--format=%P"), b"", held),
                  (("log", "--format=%P"), b"\n", held),
-                 (("log", "--format=%P"), b"{main} {main}\n", held),
                  (("log", "--format=%cs", "-1"), b"", held),
                  (("log", "--format=%cs", "-1"), b"2026-01-14\n", []),
                  (("log", "--format=%cs", "-1"), b"2026-01-15\n",

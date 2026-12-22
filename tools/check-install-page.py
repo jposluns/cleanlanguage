@@ -372,10 +372,12 @@ What it verifies
    ``/install/claude/``, ``/install/index.html`` as a 200 rewrite, a full
    URL on a host, another letter case, a double slash, a dot-segment path
    such as ``/about/../install/``, a percent-encoded form and a backslash
-   after the host among them (the
-   readings below of a source under ``REQUESTED_FILES`` or
-   ``LOADED_SEGMENTS`` refuse every such rule themselves, whatever its
-   destination); so does any other rule whose destination holds a dot
+   after the host among them (a rule whose source's first segment is 1 of
+   ``REQUESTED_FILES`` or ``LOADED_SEGMENTS`` is judged by the readings
+   below of its source and not by this reading of its destination: the
+   first is refused whatever its destination, and the second passes only
+   as stated below, where ``target_problem`` reads its destination); so
+   does any other rule whose destination holds a dot
    segment, ``.`` or ``..``, whatever path it would resolve to
    (``dot_segment``): the destination is read up to its first ``?`` or
    ``#`` and divided at each ``/`` and backslash, each piece is decoded,
@@ -2333,8 +2335,9 @@ def redirect_problems(redirects: str) -> list[str]:
             if len(fields) >= 2 and reaches_install(fields[1]):
                 # The source does not reach an install page, so only the destination field sends the reader there.
                 # The reading above refuses every rule whose source's first segment is 1 of REQUESTED_FILES,
-                # whatever its destination, and target_problem() below reads the destination of each rule whose
-                # source's first segment is 1 of LOADED_SEGMENTS, which passes only to a pinned file.
+                # whatever its destination. A rule whose source's first segment is 1 of LOADED_SEGMENTS is refused
+                # below, before its destination is read, when its source is not an exact path; otherwise
+                # target_problem() below reads its destination, which passes only to a pinned file.
                 problems.append(head + f"and the destination {fields[1]}, which this gate reads, failing closed, as "
                                 "able to reach the install page or a path under it; only the 301 of each folded "
                                 'family page may send a source there, exactly "/install/<family> /install/ 301" or '

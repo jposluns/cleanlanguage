@@ -40,13 +40,23 @@ What it verifies, per page
    that lands as 1 commit on a later day gives each page it adds that day as
    its added date. A stamp after the added date, a stamp on or before the
    parent's date, and a stamp other than the added date when the adding
-   commit has no parent or more than 1, or when the parent's date is not
-   before the added date, are problems.
+   commit has no parent, or when the parent's date is not before the added
+   date, are problems.
    ``PUBLISHED_OVERRIDES`` records the deliberate exceptions, each with the
    first publication date that the page's stamp must equal in place of the
    dates from git: the 3 pages that moved from another path and keep their
    first publication dates. A recorded date is data that a reviewer reads;
    the gate does not compare it with git history.
+   A known gap, which this gate does not close: the comparisons above need
+   an added date from git. When git gives no added date for a page that
+   has no entry in ``PUBLISHED_OVERRIDES``, the published stamp is checked
+   only for its form, ``YYYY-MM-DD`` (check 2). It is compared with no
+   date, so a stamp of any day passes, and so does a stamp of that form
+   that names no calendar day. git gives no added date for, among others,
+   a page that a merge commit (a commit with more than 1 parent) adds, and
+   a page that a root commit adds when ``log.showRoot`` is false in git
+   configuration. So for such a page, unlike in a shallow clone (below), a
+   check that git history cannot answer passes.
 5. ``article:modified_time`` is not in the future.
 6. Every page's primary content entity (an Article and its siblings, a
    CreativeWork, or a WebPage) carries an ``author`` in which every author is a
