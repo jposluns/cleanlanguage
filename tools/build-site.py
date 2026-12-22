@@ -1164,30 +1164,32 @@ def page_entry_problems(pages: list) -> None:
     tools/test-build-site.py. No symbolic link is read here. build() calls this function before it renders a page,
     and main() writes no output file until build() has returned. The order of the 2 dates is not read here: the
     release writer stamps a changed page with the date it is given, which its suite sets before the published date
-    of a newer page, so a modified date before the published date builds, a residual of this function."""
+    of a newer page, so a modified date before the published date builds, a residual of this function. A refusal
+    names an entry by its position in the page list, counted from 1."""
     seen: dict[str, dict[str, int]] = {"id": {}, "path": {}, "output file": {}}
     for number, page in enumerate(pages, start=1):
         if not isinstance(page, dict):
-            raise Unreadable(f"site-src/site.json pages entry {number} is not an object")
+            raise Unreadable(f"site-src/site.json pages: the entry at position {number} is not an object")
         for member in ("id", "path", "source"):
             # The home page's path is the empty string, so only its type is read.
             if not isinstance(page.get(member), str) or (member != "path" and not page[member]):
-                raise Unreadable(f"site-src/site.json pages entry {number} has no {member} that is a "
-                                 f"{'string' if member == 'path' else 'nonempty string'} (found {page.get(member)!r})")
+                raise Unreadable(f"site-src/site.json pages: the entry at position {number} has no {member} that is "
+                                 f"a {'string' if member == 'path' else 'nonempty string'} (found "
+                                 f"{page.get(member)!r})")
         for member in ("path", "source"):
             problem = path_form_problem(page[member], member == "path")
             if problem is not None:
-                raise Unreadable(f"site-src/site.json pages entry {number} has a {member} that {problem} (found "
-                                 f"{page[member]!r}); it is written as a relative path with no backslash and no "
-                                 "empty, . or .. segment")
+                raise Unreadable(f"site-src/site.json pages: the entry at position {number} has a {member} that "
+                                 f"{problem} (found {page[member]!r}); it is written as a relative path with no "
+                                 "backslash and no empty, . or .. segment")
         problem = page_path_problem(page["path"])
         if problem is not None:
-            raise Unreadable(f"site-src/site.json pages entry {number} has a path that {problem} (found "
-                             f"{page['path']!r})")
+            raise Unreadable(f"site-src/site.json pages: the entry at position {number} has a path that {problem} "
+                             f"(found {page['path']!r})")
         problem = baseline_path_problem(page["path"])
         if problem is not None:
-            raise Unreadable(f"site-src/site.json pages entry {number} has a path that {problem} (found "
-                             f"{page['path']!r})")
+            raise Unreadable(f"site-src/site.json pages: the entry at position {number} has a path that {problem} "
+                             f"(found {page['path']!r})")
         for member in ("modified", "published"):
             value = page.get(member)
             if value is not None and calendar_date(value) is None:
@@ -1196,22 +1198,23 @@ def page_entry_problems(pages: list) -> None:
         name = output_file(page["path"])
         for member, value in (("id", page["id"]), ("path", page["path"]), ("output file", name)):
             if value in seen[member]:
-                raise Unreadable(f"site-src/site.json pages entries {seen[member][value]} and {number} have the "
-                                 f"same {member}, {value!r}; the build would keep 1 and drop the other unseen")
+                raise Unreadable(f"site-src/site.json pages: the entries at positions {seen[member][value]} and "
+                                 f"{number} have the same {member}, {value!r}; the build would keep 1 and drop the "
+                                 "other unseen")
             seen[member][value] = number
     paths = [page["path"] for page in pages]
     names = [output_file(path) for path in paths]
     clash = file_folder_clash(names)
     if clash is not None:
         first, second = clash
-        raise Unreadable(f"site-src/site.json pages entries {first} and {second}: the output file of entry {first}, "
-                         f"{names[first - 1]!r}, is also a folder of the output file of entry {second}, "
-                         f"{names[second - 1]!r}; 1 name cannot be both a file and a folder")
+        raise Unreadable(f"site-src/site.json pages: the output file of the entry at position {first}, "
+                         f"{names[first - 1]!r}, is also a folder of the output file of the entry at position "
+                         f"{second}, {names[second - 1]!r}; 1 name cannot be both a file and a folder")
     clash = letter_case_clash(paths)
     if clash is not None:
         first, second = clash
-        raise Unreadable(f"site-src/site.json pages entries {first} and {second} have paths that differ only in "
-                         f"letter case, {paths[first - 1]!r} and {paths[second - 1]!r}")
+        raise Unreadable(f"site-src/site.json pages: the entries at positions {first} and {second} have paths that "
+                         f"differ only in letter case, {paths[first - 1]!r} and {paths[second - 1]!r}")
 
 
 def skill_version(root: Path) -> str:

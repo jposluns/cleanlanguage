@@ -2677,7 +2677,7 @@ INPUT_REFUSALS = (
         ("--check",), 3, "have the same output file, 'index.html'"),
     ("a page entry that is not an object",
         lambda root: edit(root, "site-src/site.json", '"pages": [', '"pages": ["demo", '),
-        ("--check",), 3, "pages entry 1 is not an object"),
+        ("--check",), 3, "pages: the entry at position 1 is not an object"),
     ("a page entry with no source", lambda root: set_page(root, "demo", source=None),
         ("--check",), 3, "has no source that is a nonempty string"),
     ("a member name written twice in site-src/site.json",
@@ -2795,11 +2795,12 @@ LETTER_CASE_CASES = (
 # (paths of a page list, words of its refusal by page_entry_problems() in a generator whose page_path_problem()
 # refuses nothing): the rules that page_path_problem() keeps every path from reaching today.
 UNREACHED_REFUSALS = (
-    (("404.html", "404.html/"), "pages entries 1 and 2: the output file of entry 1, '404.html', is also a folder of "
-                                "the output file of entry 2, '404.html/index.html'"),
-    (("404.html/x/", "404.html"), "pages entries 2 and 1: the output file of entry 2, '404.html', is also a folder "
-                                  "of the output file of entry 1, '404.html/x/index.html'"),
-    (("use/", "Use/"), "pages entries 1 and 2 have paths that differ only in letter case, 'use/' and 'Use/'"),
+    (("404.html", "404.html/"), "pages: the output file of the entry at position 1, '404.html', is also a folder of "
+                                "the output file of the entry at position 2, '404.html/index.html'"),
+    (("404.html/x/", "404.html"), "pages: the output file of the entry at position 2, '404.html', is also a folder "
+                                  "of the output file of the entry at position 1, '404.html/x/index.html'"),
+    (("use/", "Use/"), "pages: the entries at positions 1 and 2 have paths that differ only in letter case, 'use/' "
+                       "and 'Use/'"),
 )
 # (pages, whether check_sitemap_exclusion() refuses them at base / beside a tools/sitemap-config.json that excludes
 # hidden/index.html alone).
