@@ -64,8 +64,9 @@ What the new cases do not hold:
   no case holds the check of the id on a later reading.
 - No new case gives a required run an id that is an array or an object.
   Earlier cases do so on the Cloudflare Pages run and on an extra run.
-- A slug that is not a string meets no id but 15368 and the string
-  "15368".
+- No new case gives a slug that is neither a string nor null an id other
+  than 15368 and the string "15368". An earlier case pairs such a slug
+  with the id 85455 on the Cloudflare Pages run.
 - The digit limit is not tested for a negative integer.
 - The matrix is not crossed with --base draft or with --wait.
 - The needle of the 4301-digit case ends at the exception type,
