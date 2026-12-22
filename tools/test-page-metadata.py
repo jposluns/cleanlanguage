@@ -2177,7 +2177,7 @@ class ProtectedLineHistoryTest(unittest.TestCase):
                 parent_calls = [call.args for call in calls.call_args_list if "--format=%P" in call.args
                                 or call.args[:3] == ("log", "--format=%cs", "-1")]
                 self.assertEqual(parent_calls,
-                                 [("log", "--format=%P", "--diff-filter=A", "--", "site/index.html"),
+                                 [("log", "--format=%P", "--diff-filter=A", "--no-follow", "--", "site/index.html"),
                                   ("log", "--format=%cs", "-1", main, "--")])
 
     def test_stamp_on_or_before_the_parent_date_is_a_problem(self):
@@ -2291,6 +2291,67 @@ class ProtectedLineHistoryTest(unittest.TestCase):
             with self.subTest(prefix=prefix, output=output):
                 problems, stderr = self.run_with_fake_git(prefix, output)
                 self.assertEqual(problems, expected, stderr)
+
+    def follow_renames(self) -> None:
+        # log.follow is set to true in the repository's own configuration,
+        # which isolate_git() leaves in place, so git log acts as if --follow
+        # were given when it is given 1 path and no option against it.
+        self.git("config", "log.follow", "true")
+
+    def test_log_follow_setting_does_not_move_the_added_date_or_the_parent(self):
+        # The first commit adds site/old.html on 2026-01-01, a commit on
+        # 2026-01-10 adds another file, and a commit on 2026-02-01 deletes
+        # site/old.html and adds the page with the same bytes, stamped
+        # 2026-01-15, so its 1 parent is dated 2026-01-10. With log.follow
+        # set, git log with the gate's options less --no-follow reads that
+        # commit as a rename, and lists no addition of the page's path on
+        # 2026-02-01 and no parent dated 2026-01-10. The gate's 2 listings
+        # carry --no-follow, so the added date stays 2026-02-01, the
+        # parent's date stays 2026-01-10 and the stamp between them gives no
+        # problem. The case fails when added_date() or parent_date() calls
+        # git log without that option: the first 2 assertions show that the
+        # setting changes each listing here, and the next 2 name the call
+        # that it reached.
+        old = gate.SITE_ROOT / "old.html"
+        self.commit_page_at(old, self.MAIN_DATE, "2026-02-01", published="2026-01-15")
+        self.commit_other_file("2026-01-10")
+        tip = self.git("rev-parse", "HEAD").strip()
+        old.unlink()
+        self.commit_page_at(self.page, "2026-02-01", "2026-02-01", published="2026-01-15")
+        self.follow_renames()
+        self.assertNotEqual(self.git("log", "--diff-filter=A", "--format=%cs", "--", "site/index.html"),
+                            "2026-02-01\n")
+        self.assertNotEqual(self.git("log", "--format=%P", "--diff-filter=A", "--", "site/index.html"),
+                            tip + "\n")
+        self.assertEqual(gate.added_date("site/index.html"), "2026-02-01")
+        self.assertEqual(gate.parent_date("site/index.html"), "2026-01-10")
+        self.assertEqual(self.problems(), [])
+
+    def test_log_follow_setting_does_not_move_the_last_change_date(self):
+        # main changes the page on 2026-01-06 and the branch side changes it
+        # on 2026-01-05. A merge of the 2 on 2026-01-20 gives the page a
+        # body that neither parent holds and leaves its modified stamp at
+        # 2026-01-06, so the page last changed on 2026-01-20, 14 days after
+        # its stamp. With log.follow set, git log -1 with the gate's options
+        # less --no-follow leaves out the merge commit and prints an earlier
+        # date, for which the stale stamp would pass. The gate's call carries
+        # --no-follow, so the last change stays 2026-01-20 and the stamp is
+        # the problem. The case fails when last_change_date() calls git log
+        # without that option: the first assertion shows that the setting
+        # changes the reading here.
+        self.commit_page(self.MAIN_DATE, self.MAIN_DATE)
+        self.git("switch", "-q", "-c", "side")
+        self.commit_page("2026-01-05", "2026-01-05", body="Side body.")
+        self.git("switch", "-q", "main")
+        self.commit_page("2026-01-06", "2026-01-06", body="Main body.")
+        self.git("merge", "-q", "-s", "ours", "--no-commit", "side")
+        self.commit_page("2026-01-20", "2026-01-06", body="Merged body.")
+        self.assertEqual(len(self.git("log", "-1", "--format=%P", "HEAD").split()), 2)
+        self.follow_renames()
+        self.assertNotEqual(self.git("log", "-1", "--format=%cs", "HEAD", "--", "site/index.html"),
+                            "2026-01-20\n")
+        self.assertEqual(gate.last_change_date("site/index.html"), "2026-01-20")
+        self.assert_stamp_problem(self.problems(), "2026-01-20")
 
     def test_listing_line_below_protected_refname_is_not_checked_as_a_refname(self):
         # A ref listing line below the protected refname is read as a ref

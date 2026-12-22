@@ -4104,7 +4104,7 @@ LICENCE_CALLOUT = (
 # states the licence and follows the fleet model (heading, callout, the licence section, the Parts section and the
 # closing line, with no summary of what the licence permits), replace the digest in the same commit as the change,
 # and name the update in the pull request description.
-LICENCE_PAGE_SHA256S = {False: "e53a072308426ab4402c81309aaa0e3f85685692f80c82c104726c477ba07a59", True: None}
+LICENCE_PAGE_SHA256S = {False: "362af5d28f1ed5a30be4503329a9dd6e4f7f43eb6b43c09ddfddf33becdfefee", True: None}
 LICENCE_PAGE_SHA256 = LICENCE_PAGE_SHA256S[COMMITTED_PREVIEW]
 LICENCE_ABSENT = ("CC" "0", "public " "domain", "The shared site template files", "What you may do")
 LICENCE_BUILD = "the build of the copied generator"

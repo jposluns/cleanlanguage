@@ -44,7 +44,7 @@
   "pages": [
     {"id": "home", "path": "", "title": "Home", "nav_label": "Home", "source": "home.html", "scripts": ["copy.js"], "modified": "2026-12-22", "published": "2026-07-27",
      "description": "Free rules that strip robotic tone, filler, and jargon from AI writing on Claude, ChatGPT, Gemini, and Copilot, while telling your AI to keep your facts."},
-    {"id": "about", "path": "about/", "title": "About Clean Language", "nav_label": "About", "source": "about.html", "scripts": ["copy.js"], "modified": "2026-12-17", "published": "2026-12-19",
+    {"id": "about", "path": "about/", "title": "About Clean Language", "nav_label": "About", "source": "about.html", "scripts": ["copy.js"], "modified": "2026-12-22", "published": "2026-12-19",
      "description": "What Clean Language is, how its rules work, and the trust and assurance points: a small file of written rules you add to your AI once, so drafts come out direct and natural while your facts are kept."},
     {"id": "standard", "path": "details/", "title": "The standard", "nav_label": "Details", "source": "standard.html", "rail": "list", "scripts": ["copy.js"], "modified": "2026-12-15", "published": "2026-07-28",
      "description": "The Clean Language standard: precedence order, operating modes, core style, and what it removes and preserves."},

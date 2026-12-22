@@ -2289,8 +2289,9 @@ def redirect_problems(redirects: str) -> list[str]:
     other rule sends any source into /install/; each other rule whose destination dot_segment() reads as holding a
     dot segment, "." or "..", with each placeholder taken out of a segment first, whatever path the destination
     would resolve to; a rule whose source's first segment is 1 of REQUESTED_FILES or
-    LOADED_SEGMENTS is refused by the source readings here, whatever its destination, before the destination is
-    read; and each rule whose source's first segment, after any https:// and host, is 1 of REQUESTED_FILES
+    LOADED_SEGMENTS is judged by the source readings here and never by these 2 destination readings: the first is
+    refused whatever its destination, and the second passes only as stated below, where target_problem() reads its
+    destination; and each rule whose source's first segment, after any https:// and host, is 1 of REQUESTED_FILES
     in any letter case. A rule whose
     source's first segment is 1 of LOADED_SEGMENTS, in any letter case, passes only when its source is an exact path
     (exact_path_problem()), nothing under site/ occupies it (occupied()) and target_problem() finds nothing; it fails
@@ -2330,9 +2331,10 @@ def redirect_problems(redirects: str) -> list[str]:
             continue
         if fold(path_segment(source)) not in LOADED_SEGMENTS:
             if len(fields) >= 2 and reaches_install(fields[1]):
-                # The source does not reach an install page, so only the destination field sends the reader there;
-                # the readings above and below refuse every rule whose source's first segment is 1 of
-                # REQUESTED_FILES or LOADED_SEGMENTS, whatever its destination.
+                # The source does not reach an install page, so only the destination field sends the reader there.
+                # The reading above refuses every rule whose source's first segment is 1 of REQUESTED_FILES,
+                # whatever its destination, and target_problem() below reads the destination of each rule whose
+                # source's first segment is 1 of LOADED_SEGMENTS, which passes only to a pinned file.
                 problems.append(head + f"and the destination {fields[1]}, which this gate reads, failing closed, as "
                                 "able to reach the install page or a path under it; only the 301 of each folded "
                                 'family page may send a source there, exactly "/install/<family> /install/ 301" or '

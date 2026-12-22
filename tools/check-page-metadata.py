@@ -86,6 +86,9 @@ authorship metadata by design.
 Git history is required. A shallow clone cannot answer when a file was added, so
 this exits 3 rather than passing, on the principle that an unanswerable check is
 never a pass. In CI that means ``actions/checkout`` needs ``fetch-depth: 0``.
+The 3 git log calls that read the history of a page's path carry
+``--no-follow``, so a ``log.follow`` setting in git configuration does not
+move the added date, the adding commit's parent or the last change date.
 
 Exit codes:
   0  every page passed
@@ -472,9 +475,23 @@ def require_full_history() -> None:
         unusable(args, output)
 
 
+# The option that each git log call for the history of 1 path carries. With
+# log.follow set to true in git configuration, git log acts as if --follow
+# were given when it is given 1 path: it reads the commit that adds a page
+# beside a similar file that it deletes as a rename, not as an addition,
+# and goes on to list the history of the deleted path, and it can leave
+# out a merge commit that changed the page. --no-follow on the command line
+# outranks the setting, whichever source of configuration holds it, so the
+# 3 calls read the history of the page's own path. The date reading in
+# parent_date() names no path, so the setting does not reach it.
+NO_FOLLOW = "--no-follow"
+
+
 def added_date(relative: str) -> str | None:
-    """The date the path was added, or None if history does not record it."""
-    dates = commit_dates("log", "--diff-filter=A", "--format=%cs", "--", relative)
+    """The date the path was added, or None if history does not record it.
+    The listing is read with NO_FOLLOW, so it holds the commits that add
+    this path and none that add a path that git reads as its earlier name."""
+    dates = commit_dates("log", "--diff-filter=A", "--format=%cs", NO_FOLLOW, "--", relative)
     return dates[-1] if dates else None
 
 
@@ -482,9 +499,10 @@ def parent_date(relative: str) -> str | None:
     """The date of the 1 parent of the commit that added_date() dates, or
     None when git lists no such commit, when that commit has no parent or
     more than 1, or when git log prints no date for the parent. The
-    listing that added_date() reads is read a second time with each
-    commit's parents in place of its date, and its last line is taken, as
-    added_date() takes the last date. git lists a commit with 1 parent
+    listing that added_date() reads is read a second time, with NO_FOLLOW
+    as there and with each commit's parents in place of its date, and its
+    last line is taken, as added_date() takes the last date. git lists a
+    commit with 1 parent
     there when the commit's diff against that parent adds the path, so
     that parent does not hold the path. The parent's date is then read
     with git log -1 at the parent. A failed git call means that the check
@@ -493,7 +511,7 @@ def parent_date(relative: str) -> str | None:
     with a line feed, a line of it that is not empty and is not object
     names joined by 1 space each, or a date reading that is not at most 1
     calendar date. The lengths of the names are not compared."""
-    args = ("log", "--format=%P", "--diff-filter=A", "--", relative)
+    args = ("log", "--format=%P", "--diff-filter=A", NO_FOLLOW, "--", relative)
     output = git(*args)
     parents = [[object_name(name, args, output) for name in line.split(" ")] if line else []
                for line in output_lines(output, args)]
@@ -616,7 +634,8 @@ def last_change_date(relative: str) -> str | None:
     working-tree mode is not compared. So the working-tree check can differ
     from what staging the file would keep, such as for a clean filter that
     maps an edit back to the blob at HEAD, or for an uncommitted mode-only
-    change. Otherwise the date is read at HEAD. A failed git call means that
+    change. Otherwise the date is read at HEAD. At either revision the
+    date is read with NO_FOLLOW. A failed git call means that
     the check could not run, so the gate exits 3, and so does output that the
     gate cannot use, such as a git hash-object result that is not 1 line
     holding an object name, an object name in a git ls-tree entry or a git
@@ -639,7 +658,7 @@ def last_change_date(relative: str) -> str | None:
                 unusable(args, output)
             if object_name(lines[0], args, output, len(base)) == here[1]:
                 revision = base
-    dates = commit_dates("log", "-1", "--format=%cs", revision, "--", relative, most=1)
+    dates = commit_dates("log", "-1", "--format=%cs", NO_FOLLOW, revision, "--", relative, most=1)
     return dates[0] if dates else None
 
 
