@@ -1641,13 +1641,16 @@ class CommandLineOperands(unittest.TestCase):
     # textually resolves to differ, so a present registry at the resolved path would go
     # unvalidated behind an "absent" verdict; and an operand containing a NUL is refused before
     # os.lstat can raise an uncaught ValueError on it.
-    def _assert_cli_refused(self, operands, needle):
+    def _assert_cli_refused(self, operands, needle, named=None):
+        # `named` is the operand the refusal must name; by default the last operand.
+        if named is None:
+            named = operands[-1]
         r = subprocess.run([sys.executable, "-I", str(VALIDATOR)] + list(operands),
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("FAIL", r.stderr)
         self.assertIn(needle, r.stderr)
-        self.assertIn(repr(operands[-1] if len(operands) > 1 else operands[0]), r.stderr)
+        self.assertIn(repr(named), r.stderr)
         self.assertNotIn("Traceback", r.stderr)
         self.assertNotIn("nothing to validate", r.stdout)
 
@@ -1720,15 +1723,19 @@ class CommandLineOperands(unittest.TestCase):
             self._assert_cli_refused([first, second], "at most one operand")
 
     def test_shape_rules_judge_every_operand(self):
-        # The shape rules run on every operand, not only the first: behind a valid registry path,
-        # an option-shaped or empty second operand is refused by its own shape rule, with that
-        # rule's wording. The operand-count rule would also exit 1 here, so the exit alone cannot
-        # show which rule refused; the needle can.
+        # The shape rules run on every operand, the first and the last alike: beside a valid
+        # registry path, an option-shaped or empty operand is refused by its own shape rule, with
+        # that rule's wording and naming that operand, whichever of the 2 places it takes. The
+        # operand-count rule would also exit 1 for every pair here, so the exit alone cannot show
+        # which rule refused; the needle can. A gate that judged only the first operand passes
+        # the pairs with the valid path first on to the count rule, and a gate that judged only
+        # the last operand does the same with the pairs that end with the valid path.
         with tempfile.TemporaryDirectory() as d:
-            first = str(_write(d, {"version": 1}))
-            for second, needle in (("-c", self.ASCII_OPTION_NEEDLE), ("", "is empty")):
-                with self.subTest(second=second):
-                    self._assert_cli_refused([first, second], needle)
+            good = str(_write(d, {"version": 1}))
+            for bad, needle in (("-c", self.ASCII_OPTION_NEEDLE), ("", "is empty")):
+                for place, operands in (("last", [good, bad]), ("first", [bad, good])):
+                    with self.subTest(operand=bad, place=place):
+                        self._assert_cli_refused(operands, needle, named=bad)
 
     def test_one_plain_operand_still_accepted(self):
         # The single-path caller shape (the workflow and run_all_checks.sh) must keep passing.
@@ -1873,8 +1880,9 @@ class ControlCharacterMessages(unittest.TestCase):
             self.assertIn("is not a regular file", r.stderr)
 
     def test_read_fault_message_escapes_control_character(self):
-        # The handler for a fault after a successful open (the fstat or the read) cannot be
-        # reached with a real file from another process, so the read is made to fail in-process:
+        # The handler for a fault after a successful open (the fstat or the read). This case
+        # arranges no real file whose read fails once it is open; whether one can be arranged
+        # from another process is not tested here. The read is made to fail in-process instead:
         # os.read raises OSError once the registry is open, and the injected error text in the
         # message shows that this handler, not the open handler, printed it.
         gate = _load_gate_module()
@@ -1963,6 +1971,29 @@ class ControlCharacterMessages(unittest.TestCase):
         for ch in ("\u2028", "\u2029"):
             with self.subTest(codepoint="U+%04X" % ord(ch)):
                 self._assert_char_escaped(ch)
+
+    def test_lone_surrogate_from_undecodable_byte_escaped(self):
+        # An operand byte that is not valid UTF-8 reaches the gate as a lone surrogate (category
+        # Cs): argv is decoded with the surrogateescape handler, so the byte 0x9b arrives as
+        # U+DC9B. Printed raw to a stream that uses the same handler, the surrogate leaves as
+        # the byte 0x9b again, a raw 8-bit control byte (the 8-bit CSI), so the path must print
+        # escaped. The child runs in UTF-8 mode (-X utf8), which sets that argv decoding and that
+        # handler on stdout independently of the locale. Its output is read as bytes and decoded
+        # the same way, so a raw byte 0x9b reads back as U+DC9B, while a 0x9b inside a
+        # well-formed UTF-8 sequence (part of a non-ASCII name in the path of the temporary
+        # directory) does not. The operand names a missing path, so no file with such a name
+        # has to be created.
+        with tempfile.TemporaryDirectory() as d:
+            operand = os.fsencode(d) + b"/no\x9bsuch.json"
+            r = subprocess.run([sys.executable, "-I", "-X", "utf8", str(VALIDATOR), operand],
+                               capture_output=True)
+        out = r.stdout.decode("utf-8", "surrogateescape")
+        err = r.stderr.decode("utf-8", "surrogateescape")
+        self.assertEqual(r.returncode, 0, out + err)
+        self.assertIn("nothing to validate", out)
+        self.assertNotIn("\udc9b", out + err, "raw byte 0x9b in gate output")
+        self.assertIn("no\\udc9bsuch.json", out, "escaped spelling of U+DC9B missing from gate output")
+        self.assertNotIn("Traceback", err)
 
     def test_control_free_messages_keep_verbatim_spelling(self):
         # The escape is reserved for an unsafe path: a normal absolute path must keep printing
