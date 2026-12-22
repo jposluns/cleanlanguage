@@ -32,14 +32,21 @@ What it verifies, per page
    working-tree mode, so it can differ from what staging the page would keep.
    Otherwise, such as with more than 1 merge base or in a clone without that ref,
    the date is read at HEAD.
-4. ``article:published_time`` matches the date the file was added to the
-   repository, so a publish date cannot be invented. ``PUBLISHED_OVERRIDES``
-   records the deliberate exceptions, each with the first publication date
-   that the page's stamp must equal in place of the date from git: the 3
-   pages that moved from another path and keep their first publication
-   dates, and the about page, which the change that holds this entry adds.
-   A recorded date is data that a reviewer reads; the gate does not compare
-   it with git history.
+4. ``article:published_time`` is the date the file was added to the
+   repository, or a day before that date and after the date of the 1 parent
+   of the commit that added the file. That parent does not hold the file, so
+   the file came into the history after the parent's commit and no later
+   than the adding commit. The earlier days are accepted because a change
+   that lands as 1 commit on a later day gives each page it adds that day as
+   its added date. A stamp after the added date, a stamp on or before the
+   parent's date, and a stamp other than the added date when the adding
+   commit has no parent or more than 1, or when the parent's date is not
+   before the added date, are problems.
+   ``PUBLISHED_OVERRIDES`` records the deliberate exceptions, each with the
+   first publication date that the page's stamp must equal in place of the
+   dates from git: the 3 pages that moved from another path and keep their
+   first publication dates. A recorded date is data that a reviewer reads;
+   the gate does not compare it with git history.
 5. ``article:modified_time`` is not in the future.
 6. Every page's primary content entity (an Article and its siblings, a
    CreativeWork, or a WebPage) carries an ``author`` in which every author is a
@@ -170,20 +177,15 @@ SITEMAP_CONFIG = REPO_ROOT / "tools" / "sitemap-config.json"
 # moved in from elsewhere, belongs here rather than being handled by weakening
 # the check: check_page() requires the page's article:published_time to equal
 # the recorded date, in place of the date that git shows the file was added.
-# The first 3 pages moved from another path (/standard/ to /details/, /demo/ to
+# The 3 pages moved from another path (/standard/ to /details/, /demo/ to
 # /use/ and /instructions/ to /for-ai/, template 1.2); the added date that
 # added_date() reads for the new path is that of the move, not of the first
-# publication. The about page is added by the change that holds its entry, in
-# a branch that is merged as 1 commit: the added date is that of the branch's
-# commit before the merge and that of the merge commit after it, so 1 stamp
-# cannot equal both unless they share a day. Its entry records the stamp that
-# the page carries; to publish it under another date, change the stamp in
-# site-src/site.json and this entry together.
+# publication. A page that is new has no entry here: check_page() holds its
+# stamp to the dates that git gives for the commit that added it.
 PUBLISHED_OVERRIDES: dict[str, tuple[str, str]] = {
     "site/details/index.html": ("2026-07-28", "moved from site/standard/index.html"),
     "site/use/index.html": ("2026-07-28", "moved from site/demo/index.html"),
     "site/for-ai/index.html": ("2026-08-15", "moved from site/instructions/index.html"),
-    "site/about/index.html": ("2026-12-17", "added by a branch that is merged as 1 commit"),
 }
 
 
@@ -476,6 +478,42 @@ def added_date(relative: str) -> str | None:
     return dates[-1] if dates else None
 
 
+def parent_date(relative: str) -> str | None:
+    """The date of the 1 parent of the commit that added_date() dates, or
+    None when git lists no such commit, when that commit has no parent or
+    more than 1, or when git log prints no date for the parent. The
+    listing that added_date() reads is read a second time with each
+    commit's parents in place of its date, and its last line is taken, as
+    added_date() takes the last date. git lists a commit with 1 parent
+    there when the commit's diff against that parent adds the path, so
+    that parent does not hold the path. The parent's date is then read
+    with git log -1 at the parent. A failed git call means that the check
+    could not run (exit 3), and so does output that the gate cannot use: a
+    byte that is not ASCII, a listing that is not empty and does not end
+    with a line feed, a line of it that is not empty and is not object
+    names joined by 1 space each, or a date reading that is not at most 1
+    calendar date. The lengths of the names are not compared."""
+    args = ("log", "--format=%P", "--diff-filter=A", "--", relative)
+    output = git(*args)
+    parents = [[object_name(name, args, output) for name in line.split(" ")] if line else []
+               for line in output_lines(output, args)]
+    if not parents or len(parents[-1]) != 1:
+        return None
+    dates = commit_dates("log", "--format=%cs", "-1", parents[-1][0], "--", most=1)
+    return dates[0] if dates else None
+
+
+def calendar_day(text: str | None) -> dt.date | None:
+    """The day that text names when it is a calendar date in the form that
+    COMMIT_DATE matches in full, YYYY-MM-DD in ASCII digits, or None."""
+    if not isinstance(text, str) or COMMIT_DATE.fullmatch(text) is None:
+        return None
+    try:
+        return dt.date.fromisoformat(text)
+    except ValueError:
+        return None
+
+
 def protected_base() -> str | None:
     """The merge base of HEAD and PROTECTED_REF when there is exactly 1, or
     None when there are more than 1, since the base git prints then depends
@@ -703,10 +741,35 @@ def check_page(path: Path, today: str) -> tuple[list[str], str | None]:
                     f"first publication date of this page ({reason}); correct the stamp, or the recorded date"
                 )
         elif added and published != added:
-            problems.append(
-                f"article:published_time is {published} but git shows the file was added "
-                f"{added}; correct the stamp, or record the exception in PUBLISHED_OVERRIDES"
-            )
+            # The 1 parent of the commit that added the page does not hold
+            # the page, so the page came into the history after that
+            # parent's commit and no later than the adding commit. A stamp
+            # that names a day after the parent's date and before the added
+            # date is accepted, since a change that lands as 1 commit on a
+            # later day gives each page it adds that day as its added date.
+            # A stamp of the parent's own day is a problem, although the
+            # page may have been made later on that day. parent_date() is
+            # read only for a stamp that names a day before the added date.
+            # A stamp that names no such day, or for which there is no 1
+            # parent to date, is held to the added date and is a problem,
+            # and so is each stamp before the added date when the parent's
+            # date is not before the added date, which git allows.
+            stamp, last = calendar_day(published), calendar_day(added)
+            first = None
+            if stamp is not None and last is not None and stamp < last:
+                first = calendar_day(parent_date(relative))
+            if first is None or not first < last:
+                problems.append(
+                    f"article:published_time is {published} but git shows the file was added "
+                    f"{added}; correct the stamp, or record the exception in PUBLISHED_OVERRIDES"
+                )
+            elif not first < stamp:
+                problems.append(
+                    f"article:published_time is {published} but git shows the file was added "
+                    f"{added} by a commit whose parent, dated {first.isoformat()}, does not hold it, so the "
+                    f"stamp must name a day after {first.isoformat()} and no later than {added}; correct the "
+                    "stamp, or record the exception in PUBLISHED_OVERRIDES"
+                )
 
     for reference, url in image_refs:
         try:

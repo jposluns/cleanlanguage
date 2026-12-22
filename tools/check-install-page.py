@@ -375,7 +375,15 @@ What it verifies
    after the host among them (the
    readings below of a source under ``REQUESTED_FILES`` or
    ``LOADED_SEGMENTS`` refuse every such rule themselves, whatever its
-   destination); and so does a rule whose source's first
+   destination); so does any other rule whose destination holds a dot
+   segment, ``.`` or ``..``, whatever path it would resolve to
+   (``dot_segment``): the destination is read up to its first ``?`` or
+   ``#`` and divided at each ``/`` and backslash, each piece is decoded,
+   so ``%2e`` and ``%2E`` read as ``.``, and divided again at each decoded
+   ``/`` and backslash, and a piece counts once each placeholder in it,
+   such as ``:splat`` or ``:name``, is taken out, since a placeholder may
+   stand for an empty text, so ``/go/* /:splat/../index.html 301`` and
+   ``/go/x* /abc/..:splat 301`` fail; and so does a rule whose source's first
    segment, after any ``https://`` and host, is 1 of ``REQUESTED_FILES``
    (``favicon.ico``) in any letter case, the files that this gate judges
    among those that a browser may request from the site's root without a
@@ -581,7 +589,10 @@ What it verifies
    that one place and nothing more: a block in any other form or place, an
    element added inside the div, a 2nd release-state block and that ``code``
    element anywhere else keep their markup, ``sum_block_problems`` names
-   them, and the ``id`` on a ``code`` fails ``PAGE_ATTRIBUTES``.
+   them, and the ``id`` on a ``code`` fails ``PAGE_ATTRIBUTES``. The
+   count of duplicated ids (check 3) also reads the page as served, before
+   that replacement (``served_id_problems``), so a 2nd element with the id
+   ``published-checksum`` beside the recorded release state fails.
    ``tools/test-install-page.py`` runs a case on each state, on each state
    against the other state of the record, and on near misses of the release
    state, and its inventory of ``PAGE_ATTRIBUTES``
@@ -2275,14 +2286,16 @@ def redirect_problems(redirects: str) -> list[str]:
     indefinitely); each other rule whose destination reaches_install reads, failing closed, as able to reach the
     install page or a path under it, in any spelling (no trailing slash, a fragment or a query, a subpath, a 200
     rewrite of a path under it, a full URL on a host, another letter case and a double slash among them), so no
-    other rule sends any source into /install/; a rule whose source's first segment is 1 of REQUESTED_FILES or
+    other rule sends any source into /install/; each other rule whose destination dot_segment() reads as holding a
+    dot segment, "." or "..", with each placeholder taken out of a segment first, whatever path the destination
+    would resolve to; a rule whose source's first segment is 1 of REQUESTED_FILES or
     LOADED_SEGMENTS is refused by the source readings here, whatever its destination, before the destination is
     read; and each rule whose source's first segment, after any https:// and host, is 1 of REQUESTED_FILES
     in any letter case. A rule whose
     source's first segment is 1 of LOADED_SEGMENTS, in any letter case, passes only when its source is an exact path
     (exact_path_problem()), nothing under site/ occupies it (occupied()) and target_problem() finds nothing; it fails
-    otherwise. A rule whose source's first segment is none of these, and whose destination is not /install/, is not
-    judged further. The lines end only at a line feed."""
+    otherwise. A rule whose source's first segment is none of these, and whose destination neither reads as able to
+    reach /install/ nor holds a dot segment, is not judged further. The lines end only at a line feed."""
     problems: list[str] = []
     seen: list[tuple[str, str, str]] = []
     reach = ("which this gate reads, failing closed, as able to match an install page or a file the install pages "
@@ -2325,6 +2338,11 @@ def redirect_problems(redirects: str) -> list[str]:
                                 'family page may send a source there, exactly "/install/<family> /install/ 301" or '
                                 '"/install/<family>/ /install/ 301" (INSTALL_REDIRECTS), so that no other rule sends '
                                 "any source into /install/ in any spelling.")
+            if len(fields) >= 2 and dot_segment(fields[1]):
+                problems.append(head + f"and the destination {fields[1]}, which holds a dot segment, \".\" or "
+                                "\"..\", as dot_segment() reads it, with each placeholder such as :splat taken out "
+                                "of a segment first, since a placeholder may stand for an empty text; this gate "
+                                "refuses a destination with a dot segment instead of resolving the segment.")
             continue
         inexact = exact_path_problem(source)
         if inexact:
@@ -2830,8 +2848,9 @@ def sum_block_text(text: str) -> str:
     replaced by the same download in the placeholder state of the recorded version, the state whose markup the pins
     of check 8 hold. Only that one place is replaced, and only while the record carries a published checksum, so a
     block in any other form or place keeps its markup, the id on its code fails PAGE_ATTRIBUTES, and
-    sum_block_problems() names it. check_install_page() reads the page only through this, so the gate accepts the
-    token in exactly the recorded state at that place and nothing more."""
+    sum_block_problems() names it. check_install_page() reads the page through this for every check but
+    sum_block_problems() and the count of duplicated ids of served_id_problems(), which read the page as served, so
+    the gate accepts the token in exactly the recorded state at that place and nothing more."""
     version, checksum = release_record()
     if checksum == PLACEHOLDER_CHECKSUM:
         return text
@@ -2866,14 +2885,25 @@ def sum_block_problems(where: str, text: str) -> list[str]:
     return problems
 
 
+def served_id_problems(where: str, served: PageParser, parser: PageParser) -> list[str]:
+    """Check 3 (duplicates) on the page as served: each id that served, the parser of the page before
+    sum_block_text() replaces the skill download, counts more than once and that parser, the parser of the page
+    after it, on which common_checks() counts the ids, does not, so that an id is named once. A 2nd element with the
+    id published-checksum, beside the 1 that the replacement takes out, is such an id."""
+    return [f'{where}: the id "{dup_id}" appears {count} times.' for dup_id, count in sorted(served.id_counts.items())
+            if count > 1 and parser.id_counts[dup_id] <= 1]
+
+
 def check_install_page(text: str) -> list[str]:
     """Checks 1 to 6 and 8 on /install/: check 8's binding of the page to site-src/release.json
-    (sum_block_problems), then every other check on the page read through sum_block_text()."""
+    (sum_block_problems) and the count of duplicated ids (served_id_problems) on the page as served, then every
+    other check on the page read through sum_block_text()."""
     problems = sum_block_problems(WHERE, text)
+    served = parse(text)
     text = sum_block_text(text)
     parser = parse(text)
     where = WHERE
-    problems += common_checks(where, text, parser)
+    problems += common_checks(where, text, parser) + served_id_problems(where, served, parser)
     get_at = parser.id_first.get("get")
     routes_at = min((element["order"] for element in parser.elements if element["tag"] == "h3"), default=None)
     found: list[dict] = []
@@ -3083,6 +3113,25 @@ def path_segment(pattern: str) -> str:
     return resolved[0] if resolved else ""
 
 
+def dot_segment(destination: str) -> bool:
+    """Check 7: whether a destination of site/_redirects holds a dot segment, "." or "..", which redirect_problems()
+    refuses instead of resolving it. The destination is read up to its first "?" or "#", as path_segment() ends a
+    pattern, and divided at each "/" and each backslash, a scheme and a host included as pieces of their own; each
+    piece is decoded (decoded_segment), so %2e and %2E read as ".", and divided again at each decoded "/" and
+    backslash. A piece counts when it is "." or ".." once each placeholder in it, a ":" with the letters, digits and
+    underscores directly after it (the word characters of the re module), such as :splat or :name, is taken out,
+    since a placeholder may stand for an empty text. A piece that cannot be decoded is not judged here, and the
+    other pieces still are; where such a piece lies in the path that path_segment() reads, path_segment() gives "",
+    which redirect_problems() refuses by reaches_install."""
+    path = re.split(r"[?#]", destination, maxsplit=1)[0]
+    for segment in re.split(r"[/\\]", path):
+        decoded = decoded_segment(segment)
+        if decoded is not None and any(re.sub(r":\w+", "", piece) in (".", "..")
+                                       for piece in re.split(r"[/\\]", decoded)):
+            return True
+    return False
+
+
 def reaches_install(pattern: str) -> bool:
     """Whether a URL pattern of site/_headers can match an install page (check 7), read from its text alone and
     failing closed: it can, unless the first segment of its path, after any https:// and host and after
@@ -3238,7 +3287,8 @@ def main() -> int:
         "the exact 301 of each folded family page in each of its 2 spellings exactly once, all 10 of which the file "
         "holds, or "
         "/favicon.ico, no other rule of site/_redirects has a destination that the gate reads, failing closed, as "
-        "able to reach the install page or a path under it, in any spelling, "
+        "able to reach the install page or a path under it, in any spelling, or that holds a dot segment, with "
+        "each placeholder taken out of a segment first, "
         "and each rule whose source is under the loaded segments sends an exact path that nothing "
         "under site/ occupies, compared in any letter case, to a file under /assets/baseline/logos/ that the "
         "baseline pin holds, with the status 301 and no other field (any matching of Cloudflare Pages beyond this "

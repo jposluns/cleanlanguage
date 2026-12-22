@@ -2646,13 +2646,23 @@ def set_commentary(text: str):
     return apply
 
 
+# The words of the refusal of a path outside the form of a page path (page_path_problem), before the path it found.
+PATH_FORM_WORDS = ("has a path that is neither empty, nor 1 or more segments of lower-case ASCII letters, digits and "
+                   "hyphens that each end in a slash, nor 1 such segment that ends in .html")
+# Paths that path_form_problem passes and page_path_problem refuses: no slash and no .html at the end, a file below a
+# folder, a percent sign, a question mark, a space, an upper-case letter, and a folder whose name holds a dot.
+REFUSED_PATH_FORMS = ("guide", "hidden/index.html", "%2e%2e/x/", "extra?q=1/", "my page/", "Use/", "404.html/")
+# The words of the refusal of a path in the folder of the pinned baseline files (baseline_path_problem).
+BASELINE_PATH_WORDS = ("has a path that is assets/baseline/ or lies below it, the folder of the pinned baseline "
+                       "files, where no page is built")
 # Each input that the generator refuses before it renders a page, as (name, change to the copy, arguments, exit,
 # words of its refusal): the page list of site-src/site.json (page_entry_problems, with the form of each path and
-# source by path_form_problem), a member name written twice in a JSON input (unique_members), a character that does
-# not show in site-src/site.json or site-src/examples-commentary.json (unseen_character), and a --date that names no
-# day. Each case changes 1 thing in a copy that builds unchanged (check_input_refusals builds it first) and names
-# the words of its own refusal, so with its rule removed the case fails: the changed copy builds, or another rule
-# refuses it in other words.
+# source by path_form_problem, the form of a page path by page_path_problem and the folder of the pinned baseline
+# files by baseline_path_problem), a member name written twice in a JSON input (unique_members), a character that
+# does not show in site-src/site.json or site-src/examples-commentary.json (unseen_character), and a --date that
+# names no day. Each case changes 1 thing in a copy that builds unchanged (check_input_refusals builds it first) and
+# names the words of its own refusal, so with its rule removed the case fails: the changed copy builds, or another
+# rule refuses it in other words.
 INPUT_REFUSALS = (
     ("a modified date that names no day of the calendar", lambda root: set_page(root, "demo", modified="2026-02-31"),
         ("--check",), 3, "modified '2026-02-31' is not YYYY-MM-DD or names no day of the calendar"),
@@ -2662,9 +2672,9 @@ INPUT_REFUSALS = (
         ("--check",), 3, "published 20260728 is not YYYY-MM-DD or names no day of the calendar"),
     ("a page entry written twice", add_page(), ("--check",), 3, "have the same id, 'demo'"),
     ("a second entry with the path of another", add_page(id="copy"), ("--check",), 3, "have the same path, "),
-    ("a second entry whose path names the output file of another",
-        lambda root: (set_page(root, "about", path="about/index.html"), add_page(id="copy", path="about/")(root)),
-        ("--check",), 3, "have the same output file, 'about/index.html'"),
+    # The home page's path is empty, so index.html names its output file; both paths pass page_path_problem.
+    ("a second entry whose path names the output file of another", add_page(id="copy", path="index.html"),
+        ("--check",), 3, "have the same output file, 'index.html'"),
     ("a page entry that is not an object",
         lambda root: edit(root, "site-src/site.json", '"pages": [', '"pages": ["demo", '),
         ("--check",), 3, "pages entry 1 is not an object"),
@@ -2683,8 +2693,7 @@ INPUT_REFUSALS = (
     ("a variation selector in a navigation label", lambda root: set_page(root, "demo", nav_label="Use\ufe0f"),
         ("--check",), 3, "site-src/site.json holds the character U+FE0F (general category Mn)"),
     # The form of a page path and of a page source (path_form_problem). Each second entry has an id of its own and
-    # a path that no other entry writes, so the duplicate rules, which compare the paths as written, do not refuse
-    # it first.
+    # a path that no other entry writes, so the duplicate rules do not refuse it first.
     ("a page path with a dot segment", add_page(id="copy", path="./use/"),
         ("--check",), 3, "has a path that holds the . segment (found './use/')"),
     ("a page path with a dot-dot segment", add_page(id="copy", path="../escaped.html"),
@@ -2707,6 +2716,14 @@ INPUT_REFUSALS = (
         ("--check",), 3, "has a source that is absolute (found '/demo.html')"),
     ("a page source with a backslash", lambda root: set_page(root, "demo", source="pages\\demo.html"),
         ("--check",), 3, "has a source that holds a backslash (found 'pages\\\\demo.html')"),
+    # The form of a page path alone (page_path_problem): path_form_problem passes each of these paths.
+    *((f"a page path outside the form of a page path, {path!r}", add_page(id="copy", path=path),
+       ("--check",), 3, f"{PATH_FORM_WORDS} (found {path!r})") for path in REFUSED_PATH_FORMS),
+    # The folder of the pinned baseline files (baseline_path_problem): page_path_problem passes both paths.
+    ("a page path that is the folder of the pinned baseline files", add_page(id="copy", path="assets/baseline/"),
+        ("--check",), 3, f"{BASELINE_PATH_WORDS} (found 'assets/baseline/')"),
+    ("a page path below the folder of the pinned baseline files", add_page(id="copy", path="assets/baseline/copy/"),
+        ("--check",), 3, f"{BASELINE_PATH_WORDS} (found 'assets/baseline/copy/')"),
     # site-src/examples-commentary.json is scanned as site-src/site.json is.
     ("a zero width space in the commentary of an example", set_commentary("The reassurance\u200b goes."),
         ("--check",), 3, "site-src/examples-commentary.json holds the character U+200B (general category Cf)"),
@@ -2735,6 +2752,175 @@ def check_input_refusals(failures: list[str]) -> int:
                 failures.append(f"input refusal '{name}': exit {result.returncode}, expected {status} with {words!r} "
                                 f"({result.stderr.strip()[:200]})")
     return 1 + len(INPUT_REFUSALS)
+
+
+def page_entries(*paths: str) -> list[dict]:
+    """A page list for the generator's page_entry_problems(): 1 entry for each of paths, in their order, each with
+    an id and a source of its own and no other member."""
+    return [{"id": f"page-{number}", "path": path, "source": f"page-{number}.html"}
+            for number, path in enumerate(paths, start=1)]
+
+
+def entry_refusal(generator, pages: list) -> str:
+    """The words with which generator.page_entry_problems() refuses pages, or "passed" when it refuses nothing."""
+    try:
+        generator.page_entry_problems(pages)
+    except generator.Unreadable as error:
+        return str(error)
+    return "passed"
+
+
+# Paths that the generator's page_path_problem() passes, and further paths that it refuses, beside REFUSED_PATH_FORMS:
+# another ending than .html, a file below a folder, a letter outside ASCII, a line feed after the last slash, no
+# segment before .html, and a slash alone.
+PASSED_PATH_FORMS = ("", "use/", "for-ai/", "a/b-2/", "404.html", "index.html")
+MORE_REFUSED_PATH_FORMS = ("use.htm", "a/b.html", "caf\u00e9/", "use/\n", ".html", "/")
+# Paths that the generator's baseline_path_problem() refuses, and paths that it passes.
+BASELINE_PATHS = ("assets/baseline/", "assets/baseline/copy/", "assets/baseline/logos/x.html")
+OTHER_PATHS = ("", "assets/", "assets/baseline-notes/", "baseline/", "assets/baseline.html", "use/assets/baseline/")
+# (output files in the order of their entries, what the generator's file_folder_clash() returns for them).
+FILE_FOLDER_CASES = (
+    (["404.html", "404.html/index.html"], (1, 2)),
+    (["404.html/x/index.html", "use/index.html", "404.html"], (3, 1)),
+    (["index.html", "index.html/index.html"], (1, 2)),
+    (["404.html", "404/index.html", "404.htmlx/index.html", "use/index.html", "use/more/index.html"], None),
+)
+# (paths in the order of their entries, what the generator's letter_case_clash() returns for them).
+LETTER_CASE_CASES = (
+    (["use/", "Use/"], (1, 2)),
+    (["about/", "use/", "404.HTML", "USE/"], (2, 4)),
+    (["use/", "use/"], None),
+    (["use/", "user/", "404.html"], None),
+)
+# (paths of a page list, words of its refusal by page_entry_problems() in a generator whose page_path_problem()
+# refuses nothing): the rules that page_path_problem() keeps every path from reaching today.
+UNREACHED_REFUSALS = (
+    (("404.html", "404.html/"), "pages entries 1 and 2: the output file of entry 1, '404.html', is also a folder of "
+                                "the output file of entry 2, '404.html/index.html'"),
+    (("404.html/x/", "404.html"), "pages entries 2 and 1: the output file of entry 2, '404.html', is also a folder "
+                                  "of the output file of entry 1, '404.html/x/index.html'"),
+    (("use/", "Use/"), "pages entries 1 and 2 have paths that differ only in letter case, 'use/' and 'Use/'"),
+)
+# (pages, whether check_sitemap_exclusion() refuses them at base / beside a tools/sitemap-config.json that excludes
+# hidden/index.html alone).
+EXCLUSION_CASES = (
+    ([{"path": "hidden/", "noindex": True}], False),
+    ([{"path": "hidden/index.html", "noindex": True}], False),
+    ([{"path": "404.html", "noindex": True}], True),
+    ([{"path": "hidden/index.html"}], True),
+)
+
+
+def check_page_path_rules(failures: list[str]) -> int:
+    """The generator's rules for a page path, each called directly on the loaded generator. page_path_problem()
+    passes each of PASSED_PATH_FORMS and refuses each of REFUSED_PATH_FORMS and MORE_REFUSED_PATH_FORMS in the
+    words of PATH_FORM_WORDS; baseline_path_problem() refuses each of BASELINE_PATHS in the words of
+    BASELINE_PATH_WORDS and passes each of OTHER_PATHS;
+    file_folder_clash() and letter_case_clash() return what FILE_FOLDER_CASES and LETTER_CASE_CASES name.
+    page_entry_problems() passes a list of paths of the form, refuses each list of UNREACHED_REFUSALS in the words
+    of PATH_FORM_WORDS as it stands, and refuses the same list in the words of its own rule in a generator loaded
+    for this case whose page_path_problem is replaced by a function that refuses nothing, so the file and folder
+    rule and the letter case rule are each checked as page_entry_problems() calls them, without the form rule that
+    refuses such paths first today. check_sitemap_exclusion(), called at base / in a folder whose
+    tools/sitemap-config.json excludes hidden/index.html alone, gives what EXCLUSION_CASES names, so a noindex page
+    written as hidden/index.html counts as hidden/ does. A page_path_problem(), baseline_path_problem(),
+    file_folder_clash() or letter_case_clash() that the generator does not define is a failure of each case that
+    calls it by that name."""
+    generator = load_module(GENERATOR)
+    lenient = load_module(GENERATOR)
+    lenient.page_path_problem = lambda path: None
+
+    def result(name: str, *arguments):
+        rule = getattr(generator, name, None)
+        return rule(*arguments) if callable(rule) else f"the generator defines no {name}()"
+
+    for path in PASSED_PATH_FORMS:
+        if result("page_path_problem", path) is not None:
+            failures.append(f"page path rules: page_path_problem() gave {result('page_path_problem', path)!r} for "
+                            f"{path!r}, expected None")
+    for path in REFUSED_PATH_FORMS + MORE_REFUSED_PATH_FORMS:
+        if f"has a path that {result('page_path_problem', path)}" != PATH_FORM_WORDS:
+            failures.append(f"page path rules: page_path_problem() gave {result('page_path_problem', path)!r} for "
+                            f"{path!r}, expected the words of PATH_FORM_WORDS")
+    for path in BASELINE_PATHS:
+        if f"has a path that {result('baseline_path_problem', path)}" != BASELINE_PATH_WORDS:
+            failures.append(f"page path rules: baseline_path_problem() gave {result('baseline_path_problem', path)!r} "
+                            f"for {path!r}, expected the words of BASELINE_PATH_WORDS")
+    for path in OTHER_PATHS:
+        if result("baseline_path_problem", path) is not None:
+            failures.append(f"page path rules: baseline_path_problem() gave {result('baseline_path_problem', path)!r} "
+                            f"for {path!r}, expected None")
+    for rule, cases in (("file_folder_clash", FILE_FOLDER_CASES), ("letter_case_clash", LETTER_CASE_CASES)):
+        for values, expected in cases:
+            if result(rule, list(values)) != expected:
+                failures.append(f"page path rules: {rule}() gave {result(rule, list(values))!r} for {values}, "
+                                f"expected {expected}")
+    passed = entry_refusal(generator, page_entries(*(path for path in PASSED_PATH_FORMS if path != "index.html")))
+    if passed != "passed":
+        failures.append(f"page path rules: page_entry_problems() refused a list of paths of the form ({passed[:200]})")
+    for paths, words in UNREACHED_REFUSALS:
+        first = entry_refusal(generator, page_entries(*paths))
+        if PATH_FORM_WORDS not in first:
+            failures.append(f"page path rules: page_entry_problems() on {paths}: expected the words of "
+                            f"PATH_FORM_WORDS ({first[:200]})")
+        alone = entry_refusal(lenient, page_entries(*paths))
+        if words not in alone:
+            failures.append(f"page path rules: page_entry_problems() on {paths} without the form rule: expected "
+                            f"{words!r} ({alone[:200]})")
+    with tempfile.TemporaryDirectory() as scratch:
+        root = Path(scratch)
+        (root / "tools").mkdir()
+        (root / "tools" / "sitemap-config.json").write_text(json.dumps({"exclude": ["hidden/index.html"]}),
+                                                            encoding="utf-8")
+        for pages, refused in EXCLUSION_CASES:
+            try:
+                generator.check_sitemap_exclusion(root, "/", pages)
+                refusal = None
+            except generator.BuildError as error:
+                refusal = str(error)
+            if (refusal is not None) != refused or (refused and "needs exactly []" not in refusal):
+                failures.append(f"page path rules: check_sitemap_exclusion() on {pages}: "
+                                f"{'expected a refusal naming no wanted exclusion' if refused else 'expected no refusal'}"
+                                f" ({(refusal or 'passed')[:200]})")
+    return (len(PASSED_PATH_FORMS) + len(REFUSED_PATH_FORMS) + len(MORE_REFUSED_PATH_FORMS) + len(BASELINE_PATHS)
+            + len(OTHER_PATHS) + len(FILE_FOLDER_CASES) + len(LETTER_CASE_CASES) + 1 + 2 * len(UNREACHED_REFUSALS)
+            + len(EXCLUSION_CASES))
+
+
+# (name, change to the copy, words of its refusal): page lists that the generator refuses, each built with --out.
+REFUSED_BEFORE_WRITE = (
+    ("a path outside the form of a page path", add_page(id="copy", path="guide"),
+     f"{PATH_FORM_WORDS} (found 'guide')"),
+    ("a path that is the folder of the pinned baseline files", add_page(id="copy", path="assets/baseline/"),
+     f"{BASELINE_PATH_WORDS} (found 'assets/baseline/')"),
+)
+
+
+def check_refusal_before_write(failures: list[str]) -> int:
+    """A refused page list leaves the output folder with nothing written: with each change of REFUSED_BEFORE_WRITE
+    made to a copy, the generator, given --out, exits 3 with the words of the refusal, and the folder that --out
+    names is absent or holds no entry. The unchanged copy, built the same way, writes at least 1 file there. So the
+    case fails when the generator writes an output file before it refuses 1 of these 2 lists."""
+    with tempfile.TemporaryDirectory() as scratch:
+        out = Path(scratch) / "out"
+        result = run(make_root(Path(scratch)), "--out", str(out))
+        if result.returncode != 0 or not out.is_dir() or not any(path.is_file() for path in out.rglob("*")):
+            failures.append(f"refusal before write: the unchanged copy gave exit {result.returncode} and wrote no "
+                            f"file, expected 0 and at least 1 file ({result.stderr.strip()[:200]})")
+    for name, fault, words in REFUSED_BEFORE_WRITE:
+        with tempfile.TemporaryDirectory() as scratch:
+            root = make_root(Path(scratch))
+            fault(root)
+            out = Path(scratch) / "out"
+            result = run(root, "--out", str(out))
+            written = sorted(path.relative_to(out).as_posix() for path in out.rglob("*")) if out.exists() else []
+            if result.returncode != 3 or words not in result.stderr:
+                failures.append(f"refusal before write, {name}: exit {result.returncode}, expected 3 with {words!r} "
+                                f"({result.stderr.strip()[:200]})")
+            if written:
+                failures.append(f"refusal before write, {name}: the output folder holds {len(written)} entries, "
+                                f"expected none ({written[:3]})")
+    return 1 + len(REFUSED_BEFORE_WRITE)
 
 
 def check_unreadable_reader(failures: list[str]) -> int:
@@ -3492,9 +3678,6 @@ def check_disclosure_states(failures: list[str]) -> int:
             return [f"{where} holds {error}"]
         if section is None:
             return [f"{where} has no Section 4 heading, an h2 element whose id attribute is d-4"]
-        # The published phrase may be written through the generator's own token, which substitute() expands to
-        # the phrase character for character in 1 run; the committed disclosure source writes it that way.
-        section = section.replace("{{release.sum_phrase}}", published)
         return [f"Section 4 of {where} lacks {name}, {phrase!r}" for name, phrase in phrases.items() if phrase not in section]
 
     lacks_note = [f"Section 4 of the test page lacks CHECKSUM_PENDING_NOTE, {note!r}"]
@@ -5976,6 +6159,8 @@ def main() -> int:
     ran += check_rail_reader(failures)
     ran += check_unreadable(failures)
     ran += check_input_refusals(failures)
+    ran += check_page_path_rules(failures)
+    ran += check_refusal_before_write(failures)
     ran += check_unreadable_reader(failures)
     ran += check_helper_reader(failures)
     ran += check_page_rules(failures)

@@ -594,7 +594,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "59a287a04f3bc11fd4f176578cad022739cbff6bf4f67cef82af909f11a6cdf0"
+GATE_SHA256 = "fe50fbb78eb5c30db1109a54d0ae115302109f805eeafa9f7ab3b02b594b0c1c"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -741,6 +741,9 @@ ONLY_FOLDED = ('Only the 301 of each folded family page passes, exactly "/instal
 # a double slash among them (redirect_problems).
 DEST = ("which this gate reads, failing closed, as able to reach the install page or a path under it; only the 301 "
         "of each folded family page may send a source there")
+# The gate's words, after the destination, for a rule whose source does not reach an install page but whose
+# destination dot_segment() reads as holding a dot segment (redirect_problems).
+DOT_SEGMENT = 'which holds a dot segment, "." or ".."'
 # The gate's words for a source of site/_redirects under LOADED_SEGMENTS that is not an exact path, that a file of the
 # tree occupies or lies beneath, and that cannot be evaluated; for a rule there that does not send its source to a
 # pinned logo with the status 301, before the reason that target_problem() gives; and the 30 release lines of the
@@ -2773,13 +2776,23 @@ CASES = [
     ("the sum block in its placeholder state",
         both(set_release(SITE_VERSION, "0" * 64), sum_block(PLACEHOLDER_SUM, version=SITE_VERSION)), 0),
     ("a release-state sum block while site-src/release.json holds the placeholder",
-        sum_block(release_sum(SITE_VERSION), version=SITE_VERSION), (1, NOT_RECORDED)),
+        both(set_release(SITE_VERSION, "0" * 64), sum_block(release_sum(SITE_VERSION), version=SITE_VERSION)),
+        (1, NOT_RECORDED + " placeholder state")),
     ("a release-state sum block near the placeholder while site-src/release.json holds the placeholder",
-        sum_block(release_sum(SITE_VERSION, "0" * 63 + "1"), version=SITE_VERSION), (1, NOT_RECORDED)),
+        both(set_release(SITE_VERSION, "0" * 64),
+             sum_block(release_sum(SITE_VERSION, "0" * 63 + "1"), version=SITE_VERSION)),
+        (1, NOT_RECORDED + " placeholder state")),
     ("a release-state sum block whose checksum is not the recorded one",
         both(RELEASE_STATE, sum_block(release_sum(SITE_VERSION, FORGED_CHECKSUM), version=SITE_VERSION)),
         (1, NOT_RECORDED)),
-    ("the placeholder state while site-src/release.json records a checksum", RELEASE_STATE, (1, NOT_RECORDED)),
+    ("the placeholder state while site-src/release.json records a checksum",
+        both(RELEASE_STATE, sum_block(PLACEHOLDER_SUM, version=SITE_VERSION)), (1, NOT_RECORDED + " release state")),
+    # The count of duplicated ids reads the page as served, before the recorded release state is replaced (the
+    # gate's served_id_problems), so a 2nd element with the id of the checksum's code fails beside that state.
+    ("a 2nd published-checksum id on a paragraph before the skill label, beside the recorded release state",
+        both(RELEASE_STATE, sum_block(release_sum(SITE_VERSION), version=SITE_VERSION),
+             edit(PAGE, SKILL_LABEL, '<p id="published-checksum">The checksum is below.</p>\n' + SKILL_LABEL)),
+        (1, 'the id "published-checksum" appears 2 times')),
     ("a release-state sum block naming a version the record does not name, in its link and block alike",
         both(RELEASE_STATE, sum_block(RELEASE_SUM)),
         (1, NOT_RECORDED)),
@@ -2934,6 +2947,27 @@ CASES = [
         append(REDIRECTS, "/qzsetup/ /x/./../install/ 301\n"), (1, DEST)),
     ("a redirect whose destination climbs above the root into /install/",
         append(REDIRECTS, "/qzsetup/ /../install/ 301\n"), (1, DEST)),
+    # The gate's dot_segment(): a destination that holds a dot segment fails although it resolves to a path outside
+    # /install/, which the reading above passes: a plain . or .., a percent-encoded one in either letter case, one
+    # between backslashes, one between percent-encoded slashes, which the reading above refuses too, one beside a
+    # piece that cannot be decoded, one that ends the path before a query or a fragment, and one that a segment is
+    # once its placeholder is taken out.
+    *[(f"a redirect whose destination holds a dot segment: {name}",
+       append(REDIRECTS, f"{source} {destination} 301\n"), (1, f"and the destination {destination}, " + DOT_SEGMENT))
+      for name, source, destination in (
+          ("a .. segment", "/qzsetup/", "/about/../details/"),
+          ("a . segment", "/qzsetup/", "/about/./details/"),
+          ("a percent-encoded .. segment", "/qzsetup/", "/about/%2e%2e/details/"),
+          ("a percent-encoded .. segment in capitals", "/qzsetup/", "/about/%2E%2E/details/"),
+          ("a .. segment between backslashes", "/qzsetup/", "/about\\..\\details/"),
+          ("a .. segment between percent-encoded slashes", "/qzsetup/", "/about%2f..%2fdetails/"),
+          ("a .. segment between backslashes after a host that cannot be decoded", "/qzsetup/",
+           "https://qz%zz.example\\about\\..\\details/"),
+          ("a .. segment that ends the path before a query", "/qzsetup/", "/about/details/..?x=1"),
+          ("a .. segment that ends the path before a fragment", "/qzsetup/", "/about/details/..#x"),
+          ("a .. segment after a splat placeholder", "/go/*", "/:splat/../index.html"),
+          ("a .. segment once its splat placeholder is taken out", "/go/x*", "/abc/..:splat"),
+          ("a . segment once its named placeholder is taken out", "/go/:name", "/about/.:name/details/"))],
     # The rules of download_problems that read each download's own line, checksum and commands: 2 links crowded into
     # 1 download, an emptied download, a 2nd checksum under 1 download, a link outside a p.file, a command out of
     # place on either side, and a command that does not name the recorded version's zip.
@@ -3932,9 +3966,9 @@ def redirect_break_problems(loader=load_gate) -> list[str]:
 READER_ROOT = "redirect_problems"
 # Check 7: the functions of the gate's redirect reader, redirect_problems() and each function of the gate that it
 # reads, and each that those read in turn, as reader_names() derives them from the gate.
-READER_NAMES = ("decoded_segment", "die", "exact_path_problem", "fold", "list_folder", "load_path", "load_tool", "occupied",
-                "path_segment", "pinned_files", "reaches_install", "redirect_break", "redirect_problems",
-                "target_problem")
+READER_NAMES = ("decoded_segment", "die", "dot_segment", "exact_path_problem", "fold", "list_folder", "load_path",
+                "load_tool", "occupied", "path_segment", "pinned_files", "reaches_install", "redirect_break",
+                "redirect_problems", "target_problem")
 # Check 7: the other names of the gate that those functions read and that a statement of the gate binds, its constants
 # and imports, as reader_names() derives them.
 READER_GLOBALS = ("EXACT_SEGMENT", "INSTALL_REDIRECTS", "LITERAL_SEGMENT", "LOADED_SEGMENTS", "Path",
@@ -3945,6 +3979,7 @@ READER_GLOBALS = ("EXACT_SEGMENT", "INSTALL_REDIRECTS", "LITERAL_SEGMENT", "LOAD
 READER_SHA256 = {
     "decoded_segment": "e57b0e4027ab533d235f6b85d5b1d332fd92e753f877d8cc372a94ebc84c1952",
     "die": "392efc718af6e835c89ca360001dc95775121092b3e10dd75c9050a821bcd97b",
+    "dot_segment": "44faecb0de18a4b8eca0cc63272e4fa67dd41db3fb7407ea2d36b263b95933e2",
     "exact_path_problem": "b5267b698166b41e969641c17ccf3e9e65a84eefa5531a294a5f6c37c5d9ccd3",
     "fold": "74d25268877834150b1e50a9999490a6ae7c3ab9d0042822b442f7200e694813",
     "list_folder": "29368418d4f88c591b1cca2caca3ca78249da0286becc74689b5f76e277ab381",
@@ -3955,7 +3990,7 @@ READER_SHA256 = {
     "pinned_files": "3bd69b5a098bac275f719dff08f9a3dcc7794db1372361a76e072a653c09517f",
     "reaches_install": "be81c8b70d07bb5d0ac4db0b1d54f641558aae970eba6ab1a6d1e2f92c9cb8e7",
     "redirect_break": "775340540fd3db064acb684840f4eb493f12474e564b8e70ab788f809d1d8cac",
-    "redirect_problems": "d82ac119daffa00a1a855904db6107b8af66e243a20f3bf4060bbb8ec5765822",
+    "redirect_problems": "b87201f86c73975755f1e065e823d1c44018b024434a9d291635840a13ac1081",
     "target_problem": "9ab8d4bcd7a3c5ca07cc7aa9ec13f69d4e24e6fb087e6f5a27015101ae5a22cd",
     "EXACT_SEGMENT": "8c6c96af990441a69281d416c0b374cdf4bc9351ab4cac03c0370b9b325e619d",
     "INSTALL_REDIRECTS": "50740661e318be5b14f2369fc7e5e2336e81547ff723d193f65c659bfdca0c05",

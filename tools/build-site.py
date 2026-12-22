@@ -944,6 +944,13 @@ NEAR_PLACEHOLDER_ZEROS = 56
 # that section.
 CHECKSUM_PENDING_NOTE = "appears here after that version is published, once a separate site update adds it"
 CHECKSUM_PUBLISHED_PHRASE = "The published checksum for version"
+# The form of a page path of site-src/site.json other than the empty path of the home page, matched against the whole
+# path (page_path_problem()): 1 or more segments of lower-case ASCII letters, digits and hyphens that each end in a
+# slash, or 1 such segment that ends in .html.
+PAGE_PATH = re.compile(r"(?:[a-z0-9-]+/)+|[a-z0-9-]+\.html")
+# The folder of the pinned baseline files under the output folder, as a page path would name it
+# (baseline_path_problem()).
+BASELINE_FOLDER = "assets/baseline/"
 # The verify page's download block in its source: steps 1 to 3, from the step 1 label to the end of the step 3 token
 # (verify_download_block()).
 VERIFY_SOURCE = SRC / "pages" / "verify.html"
@@ -1081,19 +1088,83 @@ def path_form_problem(value: str, folder_form: bool) -> str | None:
     return None
 
 
+def page_path_problem(path: str) -> str | None:
+    """What keeps path from the form of a page path, or None: path is neither the empty path (the home page) nor a
+    whole match of PAGE_PATH. So each of these is refused: a path with no slash at its end and no .html at its end
+    (guide), a file below a folder (hidden/index.html), a folder whose name holds a dot (404.html/), and a segment
+    with a character other than a lower-case ASCII letter, a digit or a hyphen, such as a percent sign, ?, a space
+    or an upper-case letter. A source is not read here."""
+    if path == "" or PAGE_PATH.fullmatch(path):
+        return None
+    return ("is neither empty, nor 1 or more segments of lower-case ASCII letters, digits and hyphens that each end "
+            "in a slash, nor 1 such segment that ends in .html")
+
+
+def baseline_path_problem(path: str) -> str | None:
+    """What keeps path out of the folder of the pinned baseline files, or None: path starts with BASELINE_FOLDER, so
+    it is that folder or lies below it. existing_files() skips that folder unless it is asked for it, so --check
+    would report a page written there as missing. The path is compared as written, in its letter case."""
+    if path.startswith(BASELINE_FOLDER):
+        return f"is {BASELINE_FOLDER} or lies below it, the folder of the pinned baseline files, where no page is built"
+    return None
+
+
+def output_file(path: str) -> str:
+    """The output file of a page path, relative to the output folder: the path itself when it ends in .html, and
+    otherwise the path with index.html after it. page_entry_problems() names it only for a path that
+    page_path_problem() passes, which is empty or ends in a slash or in .html."""
+    return path if path.endswith(".html") else path + "index.html"
+
+
+def file_folder_clash(names: list[str]) -> tuple[int, int] | None:
+    """The numbers, counted from 1, of 2 of names, the first a file that is also a folder of the second, or None.
+    names holds the output files of the page entries in their order, and the second starts with the first and a
+    slash, as 404.html/index.html does with 404.html (the paths 404.html/ and 404.html), so that 1 name would be both
+    a file and a folder under the output folder. It reads the names alone and does not depend on
+    page_path_problem(), which already refuses every path that could reach it today: the output file of a path that
+    it passes ends in .html, and no folder of such an output file holds a dot."""
+    numbers = {name: number for number, name in enumerate(names, start=1)}
+    for number, name in enumerate(names, start=1):
+        parts = name.split("/")
+        for count in range(1, len(parts)):
+            folder = "/".join(parts[:count])
+            if folder in numbers:
+                return numbers[folder], number
+    return None
+
+
+def letter_case_clash(paths: list[str]) -> tuple[int, int] | None:
+    """The numbers, counted from 1, of the first 2 of paths that differ only in letter case, or None: the 2 are equal
+    after str.lower() and not as written, as Use/ and use/ are. 2 paths that are equal as written are not this rule's
+    (page_entry_problems() refuses them as 1 path). It reads the paths alone and does not depend on
+    page_path_problem(), which already refuses every path that could reach it today: a path that it passes holds no
+    upper-case letter, so 2 such paths that are equal after str.lower() are equal as written."""
+    seen: dict[str, int] = {}
+    for number, path in enumerate(paths, start=1):
+        first = seen.setdefault(path.lower(), number)
+        if paths[first - 1] != path:
+            return first, number
+    return None
+
+
 def page_entry_problems(pages: list) -> None:
     """Refuse a page list of site-src/site.json that the build would read wrongly without saying so: an entry that is
     not an object or whose id, path or source is not a nonempty string; a path or a source that is absolute or holds
     a backslash or an empty, . or .. segment (path_form_problem), read before the entry's output file is named, so
     ./use/ cannot name the output file of use/ and neither member can name a file outside its folder by such a
-    segment; a modified or published date that is not a day of the calendar (calendar_date); and 2 entries with 1 id,
-    1 path or 1 output file (about/ and about/index.html name 1 file), of which the build would keep the later and
-    write nothing for the earlier. 2 entries may name 1 source: each is built at its own path, so nothing is dropped,
-    and a staged draft index page is built from another page's source in tools/test-build-site.py. The paths are
-    compared as written, in their letter case, and no symbolic link is read here. The order of the 2 dates is not
-    read here either: the release writer stamps a changed page with the date it is given, which its suite sets before
-    the published date of a newer page, so a modified date before the published date builds, a residual of this
-    function."""
+    segment; a path that is not of the form of a page path (page_path_problem), so guide is not written as
+    guideindex.html; a path that is the folder of the pinned baseline files or lies below it
+    (baseline_path_problem); a modified or published date that is not a day of the calendar (calendar_date); 2
+    entries with 1 id, 1 path or 1 output file (the empty path and index.html name 1 file), of which the build would
+    keep the later and write nothing for the earlier; 2 entries of which the output file of 1 is also a folder of the
+    output file of the other (file_folder_clash); and 2 entries whose paths differ only in letter case
+    (letter_case_clash). The last 2 rules cannot be reached today, since page_path_problem() refuses every path that
+    could reach them; each is kept as a rule of its own. 2 entries may name 1 source: each is built at its own path,
+    so nothing is dropped, and a staged draft index page is built from another page's source in
+    tools/test-build-site.py. No symbolic link is read here. build() calls this function before it renders a page,
+    and main() writes no output file until build() has returned. The order of the 2 dates is not read here: the
+    release writer stamps a changed page with the date it is given, which its suite sets before the published date
+    of a newer page, so a modified date before the published date builds, a residual of this function."""
     seen: dict[str, dict[str, int]] = {"id": {}, "path": {}, "output file": {}}
     for number, page in enumerate(pages, start=1):
         if not isinstance(page, dict):
@@ -1109,17 +1180,38 @@ def page_entry_problems(pages: list) -> None:
                 raise Unreadable(f"site-src/site.json pages entry {number} has a {member} that {problem} (found "
                                  f"{page[member]!r}); it is written as a relative path with no backslash and no "
                                  "empty, . or .. segment")
+        problem = page_path_problem(page["path"])
+        if problem is not None:
+            raise Unreadable(f"site-src/site.json pages entry {number} has a path that {problem} (found "
+                             f"{page['path']!r})")
+        problem = baseline_path_problem(page["path"])
+        if problem is not None:
+            raise Unreadable(f"site-src/site.json pages entry {number} has a path that {problem} (found "
+                             f"{page['path']!r})")
         for member in ("modified", "published"):
             value = page.get(member)
             if value is not None and calendar_date(value) is None:
                 raise Unreadable(f"site-src/site.json page {page['id']!r} {member} {value!r} is not YYYY-MM-DD "
                                  "or names no day of the calendar")
-        name = page["path"] if page["path"].endswith(".html") else page["path"] + "index.html"
+        name = output_file(page["path"])
         for member, value in (("id", page["id"]), ("path", page["path"]), ("output file", name)):
             if value in seen[member]:
                 raise Unreadable(f"site-src/site.json pages entries {seen[member][value]} and {number} have the "
                                  f"same {member}, {value!r}; the build would keep 1 and drop the other unseen")
             seen[member][value] = number
+    paths = [page["path"] for page in pages]
+    names = [output_file(path) for path in paths]
+    clash = file_folder_clash(names)
+    if clash is not None:
+        first, second = clash
+        raise Unreadable(f"site-src/site.json pages entries {first} and {second}: the output file of entry {first}, "
+                         f"{names[first - 1]!r}, is also a folder of the output file of entry {second}, "
+                         f"{names[second - 1]!r}; 1 name cannot be both a file and a folder")
+    clash = letter_case_clash(paths)
+    if clash is not None:
+        first, second = clash
+        raise Unreadable(f"site-src/site.json pages entries {first} and {second} have paths that differ only in "
+                         f"letter case, {paths[first - 1]!r} and {paths[second - 1]!r}")
 
 
 def skill_version(root: Path) -> str:
@@ -1197,10 +1289,6 @@ def release_tokens(version: str, tag: str, checksum: str) -> dict:
         "release.plugin_zip_name": plugin_zip_name,
         "release.plugin_zip_url": f"https://github.com/{REPO_SLUG}/releases/download/{tag}/{plugin_zip_name}",
         "release.sums_url": f"https://github.com/{REPO_SLUG}/releases/download/{tag}/SHA256SUMS",
-        # The bare published-checksum phrase, for a page source that quotes the sentence's opening words through
-        # this token (the disclosure page's does). No rule of this file refuses the phrase as a literal in a
-        # page source.
-        "release.sum_phrase": CHECKSUM_PUBLISHED_PHRASE,
         **sum_tokens(version, checksum, f"{zip_url}.sha256"),
     }
 
@@ -2994,6 +3082,9 @@ def check_sitemap_exclusion(root: Path, base: str, pages: list) -> None:
     draft's home page (recorded exclusion E1). At base /, it must exclude exactly the noindex
     pages whose output is a */index.html (none since the /draft/ holding page was removed
     under template 1.11.0), so every indexable page is checked and no noindex page is.
+    A noindex page is read by its output file (output_file()), so a path written as
+    hidden/index.html counts as hidden/ does; page_path_problem() already refuses such a path
+    today, before build() calls this function, and this reading does not depend on it.
     """
     config = read_json(root, Path("tools/sitemap-config.json"))
     exclude = config.get("exclude")
@@ -3002,9 +3093,9 @@ def check_sitemap_exclusion(root: Path, base: str, pages: list) -> None:
     stray = [entry for entry in exclude if isinstance(entry, str) and entry.endswith("/index.html") and entry != "404.html"]
     if base == "/":
         wanted = sorted(
-            page["path"] + "index.html"
-            for page in pages
-            if page.get("noindex") and page["path"].endswith("/") and page["path"].count("/") == 1
+            name
+            for name in (output_file(page["path"]) for page in pages if page.get("noindex"))
+            if name.endswith("/index.html") and name.count("/") == 1
         )
     else:
         wanted = [base.strip("/") + "/index.html"]
@@ -3224,8 +3315,7 @@ def build(
             ]
         )
         scans[page["path"]] = validate(document, page, config, base, vendor_folder(root))
-        name = page["path"] + "index.html" if not page["path"].endswith(".html") else page["path"]
-        outputs[name] = document.encode("utf-8")
+        outputs[output_file(page["path"])] = document.encode("utf-8")
     clashes = sorted(set(statics) & set(outputs))
     if clashes:
         raise BuildError(f"site-src/site.json static_files names generated files {clashes}")
@@ -3238,8 +3328,7 @@ def resolve_links(root: Path, out: Path, base: str, config: dict, outputs: dict,
     """Every internal link resolves to a generated page and anchor, a pinned baseline file or an allowlisted root file."""
     ids_by_file = {}
     for path, scan in scans.items():
-        name = path + "index.html" if not path.endswith(".html") else path
-        ids_by_file[name] = scan.live_ids
+        ids_by_file[output_file(path)] = scan.live_ids
     problems = []
     for path, scan in scans.items():
         for tag, value in scan.links:
