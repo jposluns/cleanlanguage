@@ -84,12 +84,11 @@ tools/test-build-site.py pins for the verify page and the licence
 page, and that tools/test-install-page.py pins for the install gate,
 move with the pinned files.
 
-The refusals of the page list in tools/build-site.py now name an
-entry by its position in the list, counted from 1, and a pair of
-entries by their 2 positions. The refusal of a date is unchanged and
-names the page by its id. In tools/test-build-site.py, 4 cases change
-their expected words to match: the page entry that is not an object,
-in INPUT_REFUSALS, and the 3 cases of UNREACHED_REFUSALS.
+The refusals of the page list named under Gate changes above say
+which entry is at fault. A refusal of 1 entry names it by its position
+in the list, counted from 1, and a refusal of 2 entries names both
+positions. The exception is the refusal of a date, which names the
+page by its id.
 
 A known gap in the page dates, stated in tools/check-page-metadata.py
 and not closed here: when git gives no added date for a page that has
@@ -101,13 +100,6 @@ log.showRoot is false in git configuration.
 
 Not established by this change:
 
-- Whether the published date of the About page, 2026-12-22, passes
-  tools/check-page-metadata.py once the change lands. It passes when
-  the commit that adds the page is dated 2026-12-22, or is dated later
-  and has 1 parent dated before 2026-12-22. For a later commit whose
-  parent is dated 2026-12-22 or after, the gate reports the date as a
-  problem. The gate reads committer dates. The merge makes that
-  commit, so its date and its parent are not known here.
 - Whether site template 1.2 exempts the licence and verify pages from
   the parent link. tools/check-install-page.py pins the link of the
   install page as the immediate-parent link of the inner-page rule of
