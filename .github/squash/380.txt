@@ -130,7 +130,9 @@ Gate changes:
   class sum, and the closing p, which holds a link with a span of
   the class vh in the download of the full file and no element in
   the other 2. The code holds no element, and its text is exactly
-  the SHA-256 of its file, with no other character. The gate reads
+  the SHA-256 of its file, with no other character, with 1 limit: a
+  stray end tag of a p in the code passes the gate, though a browser
+  makes an empty p of it, with no text. The gate reads
   no text of the other 3 elements and no text directly in the div.
   The gate holds the parent link at the top of the page whole: a p
   whose class attribute is exactly up, read as shown, that holds
@@ -180,7 +182,13 @@ Gate changes:
 The suites of these tools change with them. The digests that
 tools/test-build-site.py pins for the verify page and the licence
 page, and that tools/test-install-page.py pins for the install gate,
-move with the pinned files. tools/test-build-site.py gains a case for
+move with the pinned files. In tools/test-install-page.py the pin of
+the gate's redirect reader, READER_SHA256, goes from 27 digests to
+30: those of path_segment and redirect_problems are new, 3 are
+added, for decoded_segment, dot_segment and INSTALL_REDIRECTS, and
+the other 25 stay, since the gate now normalizes the path of a
+pattern and holds the 10 lines of site/_redirects named above.
+tools/test-build-site.py gains a case for
 the hidden text of the 2 bar links. It fails when site-src/site.json
 gives either link no member, when a built page lacks the span of a
 link whose member is set or carries it for a link whose member is

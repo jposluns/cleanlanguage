@@ -2804,6 +2804,10 @@ INPUT_REFUSALS = (
         ("--check",), 3, "the member name 'version' appears twice in 1 object"),
     ("a zero width space in a page title", lambda root: set_page(root, "demo", title="Use\u200b it"),
         ("--check",), 3, "site-src/site.json holds the character U+200B (general category Cf)"),
+    # U+0600 is of general category Cf and is in neither DEFAULT_IGNORABLE nor UNSEEN_EXTRA, so this case alone holds
+    # Cf in UNSEEN_CATEGORIES: DEFAULT_IGNORABLE refuses the other Cf characters of these cases, U+200B and U+202E.
+    ("an Arabic number sign in a page title", lambda root: set_page(root, "demo", title="Use\u0600 it"),
+        ("--check",), 3, "site-src/site.json holds the character U+0600 (general category Cf)"),
     ("a line feed in a page description", lambda root: set_page(root, "demo", description="One\ntwo"),
         ("--check",), 3, "site-src/site.json holds the character U+000A (general category Cc)"),
     ("a variation selector in a navigation label", lambda root: set_page(root, "demo", nav_label="Use\ufe0f"),
