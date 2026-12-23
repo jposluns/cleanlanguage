@@ -28,6 +28,11 @@
 #      one, and on a missing one when the version sorts above the undated
 #      baseline, whether or not --release-date is given; --release-date adds
 #      the check that the line is present, at any version, and names that date.
+#      When the Claude Code manifest at HEAD declares the short skill, by
+#      ./skills/cleanlanguage-short in its skills list, also requires
+#      cleanlanguage/skills/cleanlanguage-short/SKILL.md at HEAD and fails
+#      unless its Version and Released lines, read in the same 2 ways, name
+#      the version and the date of cleanlanguage/skills/cleanlanguage/SKILL.md.
 #   2. Requires every git entry under cleanlanguage/ to carry mode 100644,
 #      which rejects executable files (100755), symlinks (120000), and
 #      submodules (160000) in 1 comparison.
@@ -63,7 +68,8 @@
 #      skills/cleanlanguage/ nesting,
 #      whatever state the checkout is in.
 #   6. Verifies the archive against an expected entry list derived from the
-#      same git tree, excluding the plugin manifest, and verifies every
+#      same git tree, less both manifests and the short skill and with the
+#      skills/cleanlanguage/ nesting removed, and verifies every
 #      archived file's bytes against its git blob under cleanlanguage/, so a
 #      git attribute such as export-subst cannot change the shipped bytes
 #      unnoticed. Then holds the skill zip to the skill-only limits:
@@ -73,11 +79,13 @@
 #      plugin/ of the work folder, stamped and moded as in step 5, and zips it
 #      with the same recipe under its 1 top-level cleanlanguage/ folder, so
 #      the plugin zip holds exactly what git records under cleanlanguage/,
-#      both manifests, the short skill and the skills/cleanlanguage/ nesting
-#      included. Writes
+#      both manifests, the skills/cleanlanguage/ nesting and, when HEAD
+#      holds it, the short skill included. Writes
 #      SHA256SUMS, the 2 versioned .sha256 files joined in LC_ALL=C name
 #      order. Verifies the plugin zip's entry list against the git tree, its
-#      structure, and every entry's bytes against its git blob, then that
+#      structure (1 top-level folder, both manifests, the nested SKILL.md
+#      and, when the Claude Code manifest declares it, the short skill), and
+#      every entry's bytes against its git blob, then that
 #      each skill zip entry equals its plugin zip entry byte for byte.
 #   8. Moves the 3 verified zips into dist/, then their .sha256 files, then
 #      SHA256SUMS. Steps 5 to 7 run in 1 work folder that the build makes in
@@ -350,7 +358,13 @@ skill="$(git show HEAD:cleanlanguage/skills/cleanlanguage/SKILL.md)" \
 # SKILL_VERSION patterns verbatim (check-release-links.py and
 # check-release-checksum-live.py), so the verdict and the extracted value are
 # identical here and there.
-if version="$(git show HEAD:cleanlanguage/skills/cleanlanguage/SKILL.md | python3 -I -c '
+# skill_version prints the version that the SKILL.md at the path $1 names at
+# HEAD, so that the short skill, further down, is read by the same program.
+# It exits 2 when the blob holds no Version: line, 3 when the first one is not
+# a bare X.Y.Z, 4 when the blob is not valid UTF-8, and with another code that
+# is not 0 when the read fails.
+skill_version() {
+  git show "HEAD:$1" | python3 -I -c '
 import io
 import re
 import sys
@@ -366,7 +380,9 @@ match = re.match(r"^Version:[ \t]*([0-9]+\.[0-9]+\.[0-9]+)[ \t]*$", line.group(0
 if match is None:
     sys.exit(3)
 sys.stdout.write(match.group(1))
-')"; then
+'
+}
+if version="$(skill_version cleanlanguage/skills/cleanlanguage/SKILL.md)"; then
   :
 else
   case "$?" in
@@ -516,7 +532,7 @@ if [ -z "${released}" ]; then
     *) fail "tools/skill-release-date.py gave an unexpected answer (${requirement:-nothing}) for whether ${version} needs a Released line" ;;
   esac
 elif [ -n "${release_date_given}" ] && [ "${released}" != "${release_date}" ]; then
-  fail "SKILL.md Released date (${released}) at HEAD does not match the release date (${release_date}); re-stamp the Released line for the UTC day the release is published"
+  fail "SKILL.md Released date (${released}) at HEAD does not match the release date (${release_date}); re-stamp the Released line, and that of the short skill, for the UTC day the release is published"
 fi
 # grep -Eq exits on the first match, so a here-string (not a printf pipe) avoids
 # a SIGPIPE that set -o pipefail would turn into a spurious failure on a large
@@ -544,9 +560,7 @@ git cat-file -e HEAD:.claude-plugin/marketplace.json 2>/dev/null \
   || fail ".claude-plugin/marketplace.json is missing at HEAD"
 
 # The plugin zip carries 2 manifests that name a version, the Claude Code
-# manifest and the Agent Plugins manifest. The short skill names one too:
-# the required check Skill discovery holds it to the SKILL.md version, and
-# this build does not read it.
+# manifest and the Agent Plugins manifest.
 # Each must name the SKILL.md version, so a build whose manifests a version
 # bump left behind is refused, naming the file. A manifest that is missing,
 # cannot be read as JSON, or whose version is not a string is refused too.
@@ -559,6 +573,66 @@ for manifest in cleanlanguage/.claude-plugin/plugin.json cleanlanguage/plugin.js
   [ "${manifest_version}" = "${version}" ] \
     || fail "${manifest} version (${manifest_version}) does not match SKILL.md (${version})"
 done
+
+# The short skill, cleanlanguage/skills/cleanlanguage-short/SKILL.md, ships
+# in the plugin zip and names a version and a release date of its own. The
+# Claude Code manifest declares it by ./skills/cleanlanguage-short in its
+# skills list. When the manifest at HEAD declares it, it must be at HEAD,
+# and its Version and Released lines must name the version and the date that
+# SKILL.md names there, so a build whose short skill a version bump or a
+# re-stamp left behind is refused. The version is read by skill_version and
+# the date through the client, as for SKILL.md above; a Released line that
+# neither file holds counts as the same date. The read of the date is
+# simpler than the one above: any blob status or client exit that the 3
+# arms below do not name fails the build, after the line in which the
+# client names its reason. A tree whose manifest does not declare the short
+# skill builds without these checks, whether or not HEAD holds that file.
+short_skill="cleanlanguage/skills/cleanlanguage-short/SKILL.md"
+short_declared="$(git show HEAD:cleanlanguage/.claude-plugin/plugin.json \
+  | python3 -I -c 'import json,sys; s=json.load(sys.stdin).get("skills"); print("yes" if isinstance(s,list) and "./skills/cleanlanguage-short" in s else "no")')" \
+  || fail "could not read the skills list of cleanlanguage/.claude-plugin/plugin.json at HEAD"
+if [ "${short_declared}" = "yes" ]; then
+  git cat-file -e "HEAD:${short_skill}" 2>/dev/null \
+    || fail "${short_skill} is missing at HEAD, but cleanlanguage/.claude-plugin/plugin.json declares ./skills/cleanlanguage-short"
+  if short_version="$(skill_version "${short_skill}")"; then
+    :
+  else
+    case "$?" in
+      2) fail "no Version: line found in ${short_skill} at HEAD" ;;
+      3) fail "the first Version: line in ${short_skill} at HEAD is not a bare X.Y.Z version" ;;
+      4) fail "${short_skill} is not valid UTF-8 at HEAD" ;;
+      *) fail "could not read the version from ${short_skill} at HEAD" ;;
+    esac
+  fi
+  [ "${short_version}" = "${version}" ] \
+    || fail "${short_skill} version (${short_version}) does not match SKILL.md (${version})"
+  short_out="$(
+    set +e
+    git show "HEAD:${short_skill}" | python3 -I tools/skill-release-date-client.py extract-stdin 2>&1
+    statuses=("${PIPESTATUS[@]}")
+    printf '\n%s %s' "${statuses[0]}" "${statuses[1]}"
+  )"
+  short_statuses="${short_out##*$'\n'}"
+  short_released="${short_out%$'\n'*}"
+  short_released="${short_released%$'\n'}"
+  case "${short_statuses}" in
+    "0 0")
+      [[ "${short_released}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] \
+        || fail "the Released line of ${short_skill} at HEAD was read as ${short_released:-nothing}, which is not a YYYY-MM-DD date"
+      ;;
+    "0 13") short_released="" ;;
+    "0 11")
+      relay_client "${short_released}"
+      fail "the Released line in ${short_skill} at HEAD is malformed"
+      ;;
+    *)
+      relay_client "${short_released}"
+      fail "could not read the Released line of ${short_skill} at HEAD (git show exit ${short_statuses% *}, client exit ${short_statuses#* })"
+      ;;
+  esac
+  [ "${short_released}" = "${released}" ] \
+    || fail "${short_skill} Released date (${short_released:-none}) at HEAD does not match SKILL.md (${released:-none})"
+fi
 
 plugin_name="$(git show HEAD:cleanlanguage/.claude-plugin/plugin.json \
   | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("name",""))')"
@@ -680,8 +754,9 @@ rmdir "${work}/src/cleanlanguage/.claude-plugin"
 # skill folder, named as the skill, at the zip root, so SKILL.md and
 # references/ move up to cleanlanguage/ here.
 # rmdir, not rm -rf, so an unexpected extra entry under skills/ fails loudly.
-# The short skill ships in the plugin zip only, so it leaves src/ here; a
-# tree without it skips the step.
+# The short skill ships in the plugin zip only, so it leaves src/ here. A
+# tree without it, which reaches this step only when the Claude Code
+# manifest does not declare the short skill, skips the removal.
 if [ -e "${work}/src/cleanlanguage/skills/cleanlanguage-short" ]; then
   rm "${work}/src/cleanlanguage/skills/cleanlanguage-short/SKILL.md"
   rmdir "${work}/src/cleanlanguage/skills/cleanlanguage-short"
@@ -825,7 +900,8 @@ skill_entry_count="$(grep -c '' <<< "${actual}")"
 
 # The plugin zip: a 2nd, untouched git archive extraction in plugin/ of the
 # work folder, since the layout in src/ above has removed both manifests and
-# moved the skill up out of skills/cleanlanguage/. It is stamped and moded as src/ is, and zipped by the
+# the short skill and moved the skill up out of skills/cleanlanguage/. It is
+# stamped and moded as src/ is, and zipped by the
 # same recipe from plugin/, so every entry carries the 1 top-level
 # cleanlanguage/ folder and the same commit gives the same bytes, given the
 # same zip binary. Its .sha256 is written in the form of the skill zip's.
@@ -875,8 +951,8 @@ if ! LC_ALL=C tr -d '\000' < "${work}/SHA256SUMS" | cmp -s - "${work}/SHA256SUMS
 fi
 
 # The plugin zip's entry list must equal the git tree under cleanlanguage/
-# exactly, with no filter: both manifests, the short skill and the
-# skills/cleanlanguage/ nesting stay.
+# exactly, with no filter: both manifests, the skills/cleanlanguage/ nesting
+# and, when HEAD holds it, the short skill stay.
 plugin_zip="${work}/cleanlanguage-plugin-${version}.zip"
 plugin_expected="$(printf '%s\n' "${files}" | LC_ALL=C sort)"
 plugin_actual="$(unzip -Z1 "${plugin_zip}" | grep -v '/$' | LC_ALL=C sort)"
@@ -886,20 +962,26 @@ if [ "${plugin_expected}" != "${plugin_actual}" ]; then
   exit 1
 fi
 # Lock in the plugin layout against a coordinated revert of the zip and the
-# expected list: 1 top-level cleanlanguage/ folder, both manifests, and the
-# nested SKILL.md.
+# expected list: 1 top-level cleanlanguage/ folder, both manifests, the
+# nested SKILL.md and, when the Claude Code manifest declares it, the short
+# skill.
 if grep -qv '^cleanlanguage/' <<< "${plugin_actual}"; then
   fail "every plugin archive entry must sit under 1 top-level cleanlanguage/ folder"
 fi
-for required in cleanlanguage/.claude-plugin/plugin.json cleanlanguage/plugin.json \
-  cleanlanguage/skills/cleanlanguage/SKILL.md; do
+plugin_required=(cleanlanguage/.claude-plugin/plugin.json cleanlanguage/plugin.json
+  cleanlanguage/skills/cleanlanguage/SKILL.md)
+if [ "${short_declared}" = "yes" ]; then
+  plugin_required+=("${short_skill}")
+fi
+for required in "${plugin_required[@]}"; do
   grep -Fqx "${required}" <<< "${plugin_actual}" \
     || fail "the plugin archive is missing ${required}"
 done
 # Every plugin archive byte must equal its git blob at the same path, so a
 # git attribute such as export-subst cannot alter the shipped content, the
 # same threat the skill zip check above names; the plugin zip carries the 2
-# manifests, which no skill zip check reads.
+# manifests and, when HEAD holds it, the short skill, which no skill zip
+# check reads.
 while IFS= read -r entry; do
   [ -n "${entry}" ] || continue
   if ! cmp -s <(unzip -p "${plugin_zip}" "${entry}") <(git cat-file blob "HEAD:${entry}"); then

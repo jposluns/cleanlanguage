@@ -2,8 +2,9 @@
 #
 # Tests the Released-line checks (G1 and G2) in
 # tools/check-portable-text-sync.sh, its 29000-character label on the
-# generated full file (case 10), and its last check, of the release notes of
-# the skill's version (case 11).
+# generated full file (case 10), its last check, of the release notes of
+# the skill's version (case 11), and what --update requires before it records
+# the source hash (case 12).
 #
 # G1: the skill must carry a well-formed "Released: YYYY-MM-DD" line directly
 # after its Version line when its version sorts above the undated baseline
@@ -24,7 +25,8 @@
 # in the checkout gate, and in a scratch file that holds the checkout gate
 # with 1 launch form appended, once per form, with the lines it allows, and
 # counts the client launches in the checkout gate. Every fixture regenerates
-# the generated files and sets 1 Version in the skill and every rendering.
+# the generated files and sets 1 Version in the skill, every rendering and the
+# short skill of the plugin, which --update reads and the check does not.
 #
 # A case that expects the gate to fail (expect_fail, expect_fail_without or
 # expect_fail_line) runs no record on its copy, which keeps the checkout's
@@ -55,6 +57,13 @@
 # explicitly (an undated fixture strips them), so the suite gives the same
 # verdicts on an undated checkout and on a dated one.
 #
+# Case 12 runs --update without --force, which asks git whether each
+# hand-maintained file and the short skill differs from HEAD, so each of its
+# fixtures makes the copy a git repository of its own with 1 commit, and no
+# GIT_ variable of the caller that names a repository reaches those runs. A
+# case that expects --update to fail also fails when the recorded hash of the
+# copy is no longer the checkout's.
+#
 # It runs offline.
 #
 # Usage:
@@ -73,6 +82,7 @@ work="${scratch}/work"
 skill="cleanlanguage/skills/cleanlanguage/SKILL.md"
 eleven="site/downloads/cleanlanguage-instructions-11k.md"
 eight="site/downloads/cleanlanguage-instructions-8k.md"
+short="cleanlanguage/skills/cleanlanguage-short/SKILL.md"
 
 fresh() {
   rm -rf "${work}"
@@ -86,6 +96,8 @@ fresh() {
   # builds, so the copy carries tools/vendor as a checkout does.
   cp -R "${repo_root}/tools/vendor" "${work}/tools/vendor"
   cp -R "${repo_root}/cleanlanguage/skills/cleanlanguage" "${work}/cleanlanguage/skills/cleanlanguage"
+  # --update, which record runs, requires the short skill of the plugin.
+  cp -R "${repo_root}/cleanlanguage/skills/cleanlanguage-short" "${work}/cleanlanguage/skills/cleanlanguage-short"
   cp -p "${repo_root}"/site/downloads/*.md "${work}/site/downloads/"
   cp -R "${repo_root}/site-src" "${work}/site-src"
   cp -p "${repo_root}/.baseline/pin.toml" "${work}/.baseline/pin.toml"
@@ -141,12 +153,14 @@ drop_released_everywhere() {
   set_meta "${skill}" Released-drop "" ""
   set_meta "${eleven}" Released-drop "" ""
   set_meta "${eight}" Released-drop "" ""
+  set_meta "${short}" Released-drop "" ""
 }
 
 set_version_everywhere() {
   set_meta "${skill}" Version "$1" ""
   set_meta "${eleven}" Version "$1" ""
   set_meta "${eight}" Version "$1" ""
+  set_meta "${short}" Version "$1" ""
 }
 
 regen() {
@@ -193,6 +207,7 @@ dated_fixture() {
   set_meta "${eleven}" GitHub-drop "" ""
   set_meta "${eleven}" Released 2026-11-15 ""
   set_meta "${eight}" Released 2026-11-15 ""
+  set_meta "${short}" Released 2026-11-15 ""
 }
 
 gate_out="${scratch}/gate.out"
@@ -734,6 +749,136 @@ if record && run_gate && last_line_holds "the release notes of version 1.0.14 ar
 else
   fail "a passing gate names the release notes of version 1.0.14 ($(cat "${gate_out}"))"
 fi
+
+# 12. What --update requires before it records the source hash. bumped_fixture
+#     commits a dated 1.0.15 fixture whole as the only commit of a new
+#     repository in the copy, then moves the skill, the generated files and
+#     both hand-maintained files to 1.0.16. The source hash then differs from
+#     the recorded one, which is the checkout's, so --update without --force
+#     asks git whether the 2 hand-maintained files and the short skill differ
+#     from HEAD; the 2 files do, and each case decides for the short skill.
+#     run_update runs the copy's gate with --update and the options given,
+#     with GIT_CEILING_DIRECTORIES naming the scratch folder, so that git
+#     finds no repository above a copy that has lost its own.
+#     expect_update_fail LABEL LINE LAST OPTION... fails the case when
+#     --update exits 0, when no line of its output is exactly LINE, when its
+#     last line is not exactly LAST, or when the recorded hash of the copy is
+#     no longer the checkout's. The git commands below change only the
+#     repository of the copy.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR GIT_NAMESPACE
+git_id=(-c user.email=t@t -c user.name=t -c commit.gpgsign=false)
+recorded="tools/portable-text-skill-source.sha256"
+
+bumped_fixture() {
+  dated_fixture
+  git init -q "${work}"
+  git -C "${work}" "${git_id[@]}" add -A
+  git -C "${work}" "${git_id[@]}" commit -qm fixture >/dev/null
+  set_meta "${skill}" Version 1.0.16 ""
+  regen
+  set_meta "${eleven}" Version 1.0.16 ""
+  set_meta "${eight}" Version 1.0.16 ""
+  release_matches_skill
+}
+
+run_update() { # option...
+  local code=0
+  (cd "${work}" && GIT_CEILING_DIRECTORIES="${scratch}" bash tools/check-portable-text-sync.sh --update "$@") >"${gate_out}" 2>&1 || code=$?
+  return "${code}"
+}
+
+hash_kept() {
+  cmp -s "${work}/${recorded}" "${repo_root}/${recorded}"
+}
+
+expect_update_fail() { # label line last option...
+  local label="$1" line="$2" last="$3" code=0
+  shift 3
+  run_update "$@" || code=$?
+  if [ "${code}" -eq 0 ]; then
+    fail "${label} (expected a failure, --update exited 0: $(cat "${gate_out}"))"
+  elif ! grep -Fxq -- "${line}" "${gate_out}"; then
+    fail "${label} (failed, but no line is exactly [${line}]: $(cat "${gate_out}"))"
+  elif [ "$(tail -n 1 "${gate_out}")" != "${last}" ]; then
+    fail "${label} (failed, but its last line is not [${last}]: $(cat "${gate_out}"))"
+  elif ! hash_kept; then
+    fail "${label} (failed, but the recorded hash changed)"
+  else
+    pass "${label}"
+  fi
+}
+
+refusing="Refusing to record: the portable files or the short skill failed a common check."
+no_commit() { # the status of git rev-parse; the gate names the copy as pwd gives it
+  printf '%s' "The skill source changed but $(cd "${work}" && pwd) is not in a git work tree whose HEAD names a commit (git rev-parse exited $1), so git cannot say whether the hand-maintained files and the short skill were modified; nothing was recorded. Run --update in a work tree of the repository, or pass --force if no change is needed."
+}
+
+# 12a. git diff exits 0 for the short skill, which is as HEAD holds it, so
+#      --update refuses, and names it.
+bumped_fixture
+unmodified="The skill source changed but ${short} was not modified; reconcile it, or pass --force if no change is needed."
+expect_update_fail "an unchanged short skill refuses the update" "${unmodified}" "${unmodified}"
+
+# 12b. git diff exits 1 for each of the 3 files, which all differ from HEAD,
+#      and the short skill carries the Version and the Released value of the
+#      skill, so --update goes on and records the new hash.
+bumped_fixture
+set_meta "${short}" Version 1.0.16 ""
+if run_update && ! hash_kept && [ "$(tail -n 1 "${gate_out}")" = "Recorded skill-source hash $(cat "${work}/${recorded}"). Reconcile the condensed files and the short skill with the skill before committing." ]; then
+  pass "3 changed files and an agreeing short skill record"
+else
+  fail "3 changed files and an agreeing short skill record ($(cat "${gate_out}"))"
+fi
+
+# 12c. With no repository, git diff would compare 2 paths and exit 1, as for
+#      a file that differs, so --update asks git rev-parse first and fails on
+#      its status, here 128.
+bumped_fixture
+set_meta "${short}" Version 1.0.16 ""
+rm -rf "${work}/.git"
+expect_update_fail "a copy with no repository fails the update" "$(no_commit 128)" "$(no_commit 128)"
+
+# 12d. In a repository whose HEAD names a branch with no commit, --update
+#      fails in the same way.
+bumped_fixture
+set_meta "${short}" Version 1.0.16 ""
+git -C "${work}" symbolic-ref HEAD refs/heads/no-commit
+expect_update_fail "a HEAD that names no commit fails the update" "$(no_commit 128)" "$(no_commit 128)"
+
+# 12e. With an index that git cannot read, git rev-parse still finds the
+#      commit and git diff exits 128, which --update reports as that and does
+#      not read as a difference. The 11k file is the first that it asks about.
+bumped_fixture
+set_meta "${short}" Version 1.0.16 ""
+printf 'not an index\n' > "${work}/.git/index"
+no_answer="The skill source changed but git diff exited 128, neither 0 nor 1, so it did not say whether ${eleven} was modified; nothing was recorded."
+expect_update_fail "a git diff that exits 128 fails the update" "${no_answer}" "${no_answer}"
+
+# 12f. A missing short skill fails, with --force and without it. Without it,
+#      git diff exits 1 for the removed file, so only the check that it exists
+#      stands in the way.
+bumped_fixture
+rm -f "${work}/${short}"
+expect_update_fail "a missing short skill fails the update" "Missing ${short}." "${refusing}"
+expect_update_fail "a missing short skill fails the update (--force)" "Missing ${short}." "${refusing}" --force
+
+# 12g. A short skill with another Version fails, with --force and without it.
+bumped_fixture
+set_meta "${short}" Version 1.0.17 ""
+expect_update_fail "a short skill with another Version fails the update" \
+  "Version disagreement: SKILL.md=1.0.16, ${short}=1.0.17." "${refusing}"
+expect_update_fail "a short skill with another Version fails the update (--force)" \
+  "Version disagreement: SKILL.md=1.0.16, ${short}=1.0.17." "${refusing}" --force
+
+# 12h. A short skill with another Released value fails, with --force and
+#      without it.
+bumped_fixture
+set_meta "${short}" Version 1.0.16 ""
+set_meta "${short}" Released 2026-11-16 ""
+expect_update_fail "a short skill with another Released value fails the update" \
+  "Released disagreement: SKILL.md=2026-11-15, ${short}=2026-11-16." "${refusing}"
+expect_update_fail "a short skill with another Released value fails the update (--force)" \
+  "Released disagreement: SKILL.md=2026-11-15, ${short}=2026-11-16." "${refusing}" --force
 
 if [ "${fails}" -ne 0 ]; then
   printf '%d failure(s).\n' "${fails}" >&2

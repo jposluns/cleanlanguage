@@ -7,26 +7,51 @@ defaults, its restructuring rule, its audit and its AIQT rule never
 arrive there.
 
 The plugin therefore gets a second skill,
-cleanlanguage/skills/cleanlanguage-short/SKILL.md: the rules of the
-standard in 1 file of fewer than 7,900 bytes, plain ASCII, with no
-reference file. The full skill keeps its text and stays the authority
-and the default. The short skill says so in its body, and its
-description limits it to a call by name.
+cleanlanguage/skills/cleanlanguage-short/SKILL.md: a short form of
+the standard in 1 file of 7,948 bytes, plain ASCII, with no reference
+file. It leaves out some rules of the full skill and what the
+reference files hold. The full skill keeps its text and stays the
+authority and the default. The description of the short skill limits
+it to a call by name. Its body says what a session that holds both
+skills does: it follows the full skill when the last section of that
+skill, Defer to AIQT on conduct, is there, and the short form
+otherwise, because a copy that is cut at 8,000 bytes ends before
+that section.
 
 - The Claude Code manifest declares the short skill.
 - tools/check-standalone-skill.py and its test join the required
   check Skill discovery and the local battery. The gate holds the
-  short skill to 1 file of at most 8,000 bytes of ASCII, to its front
-  matter, to the Version and Released values of the full skill, to no
-  pointer to a reference file, and to a list of rules that the full
-  skill must hold too.
+  short skill to 1 regular file of at most 8,000 bytes of ASCII, with
+  no link in its path; to the front matter block that the gate
+  records, line for line; to exactly 1 Version line and 1 Released
+  line, with the values of the full skill; to no square bracket, no
+  angle bracket, no address that does not start with https://, and
+  no name of the references folder or of a file in it; and to 28
+  fixed wordings. Of these, 26 must also stand in their section of
+  the full skill and 1 in the quality checklist among its
+  references; 1, the rule for a session that holds both skills,
+  stands in the short skill alone. The gate also requires that the
+  last section of the full skill is the one that this rule names. It
+  compares wordings and does not judge meaning.
 - The strict validation of front matter stages every skill, not only
   the full one.
 - The packager admits the short skill and keeps it out of the skill
-  zip; the plugin zip holds it. The packaging test adapts its
+  zip; the plugin zip holds it. When the Claude Code manifest at HEAD
+  declares the short skill, the build requires it at HEAD and in the
+  plugin zip, and refuses it when its Version or Released line
+  differs from that of the full skill at HEAD; a tree whose manifest
+  does not declare it builds as before. The packaging test adapts its
   reference packager in 3 more edits.
+- The release dry run stamps the short skill with the full skill and
+  the 2 manifests in its trial commit, and the messages of the
+  release workflow name the short skill among the files to stamp.
 - The portable text gate names the short skill among the files that a
-  maintainer reconciles when the skill changes.
+  maintainer reconciles when the skill changes. Its --update mode
+  refuses a short skill that is missing or whose Version or Released
+  value differs from that of the full skill. When the skill source
+  has changed and --force is not given, it also refuses a short skill
+  that does not differ from HEAD, and fails when git finds no commit
+  at HEAD or cannot compare a file with it.
 - README.md and INSTALL.md state what the plugin holds.
 
 The version does not change, and no release, no change of the website

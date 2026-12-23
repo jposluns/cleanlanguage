@@ -529,7 +529,7 @@ EXCEPTIONS = {
     ("plugin-validate.yml", "claude --version"):
         ("plugin_manifests", "the script reads claude --version and compares it with the pin"),
     ("plugin-validate.yml", STAGED_RUN):
-        ('claude plugin validate "${staged}/skills" --strict', "the script stages the skill the same way"),
+        ('claude plugin validate "${staged}/skills" --strict', "the script stages every skill the same way"),
     ("pr-text.yml", 'python3 -I tools/check-pr-text.py --event "$GITHUB_EVENT_PATH"'):
         ("python3 -I tools/test-check-pr-text.py",
          "the suite runs the gate's --event mode on payload fixtures, not on the pull request's own payload"),

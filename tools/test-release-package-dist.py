@@ -36,14 +36,14 @@ folder in the checkout is never touched. The clone carries the checkout's
 HEAD; the checkout's tools/release-package.sh, tools/skill-release-date.py
 and tools/skill-release-date-client.py are copied into it, so the code under
 test is the checkout's, uncommitted changes included. The test runs
-read-only git commands and git clone only, but for cases 32, 33, 34 and
-41, each of which runs git commit in a 2nd clone of its own and never in
-the first, after git add in cases 32 to 34 and with git commit -a in
-case 41 (cases 33 and 34 also rewrite the packager copied into that 2nd
-clone), and cases 35 to 40 and the 4 cases of the plugin entry-list,
-top-level folder and required-entry refusals and of the SHA256SUMS
-grammar refusal, each of which rewrites the packager copied into a 2nd
-clone of its own and commits nothing;
+read-only git commands and git clone only, but for cases 32, 33, 34, 41,
+43, 44 and 45, each of which runs git commit in a 2nd clone of its own and
+never in the first, after git add in cases 32 to 34 and with git commit -a
+in cases 41 and 43 to 45 (cases 33 and 34 also rewrite the packager copied
+into that 2nd clone), and cases 35 to 40, case 46 and the 4 cases of the
+plugin entry-list, top-level folder and required-entry refusals and of the
+SHA256SUMS grammar refusal, each of which rewrites the packager copied
+into a 2nd clone of its own and commits nothing;
 it sets core.attributesFile for 1 build of case 30 and core.autocrlf for 3
 builds, 1 in each of cases 3, 16 and 18, through the GIT_CONFIG_COUNT,
 GIT_CONFIG_KEY_0 and GIT_CONFIG_VALUE_0 variables of each such build's
@@ -127,9 +127,10 @@ fails.
 
 In its set-up, before any case, the test builds the clone with the packager
 of REFERENCE_COMMIT, adapted by REFERENCE_EDITS to the licence copies
-cleanlanguage/LICENSE and cleanlanguage/NOTICE.md and to the wrapped
-layout of the skill zip, which gives the reference digest. The cases, all
-in that clone:
+cleanlanguage/LICENSE and cleanlanguage/NOTICE.md, to the wrapped layout
+of the skill zip and to the short skill, which the skill zip leaves out,
+which gives the reference digest. The cases, all in that clone but for
+the builds that a case runs in a 2nd clone of its own:
 
 1. A good build with the checkout's packager exits 0, writes the 7 outputs,
    and gives the reference digest for both skill zips with matching .sha256
@@ -485,8 +486,9 @@ in that clone:
     fullmatch, is held only as far as the traces of the case and the
     calls that it feeds the reader hold it.
 28. A good build writes the plugin zip with exactly the git tree under
-    cleanlanguage/ as its file entries, both manifests and the nested
-    SKILL.md among them, each holding the bytes of its git blob; its
+    cleanlanguage/ as its file entries, both manifests, the nested
+    SKILL.md and the short skill among them, each holding the bytes of its
+    git blob; its
     .sha256 in sha256sum form; SHA256SUMS equal to the 2 versioned .sha256
     files joined in LC_ALL=C name order; and each skill zip entry equal to
     its plugin zip entry.
@@ -551,8 +553,26 @@ in that clone:
     each hold every entry under 1 top-level cleanlanguage/ folder: no name
     has an empty, . or .. part or a backslash, the only SKILL.md entry is
     cleanlanguage/SKILL.md, and the file entries are the git tree under
-    cleanlanguage/ less both manifests, with skills/cleanlanguage/
-    flattened.
+    cleanlanguage/ less both manifests and the short skill, with
+    skills/cleanlanguage/ flattened.
+43. In a 2nd clone, a commit that removes the short skill,
+    cleanlanguage/skills/cleanlanguage-short/SKILL.md, and leaves the
+    Claude Code manifest declaring it is refused with a message that names
+    the file and leaves no output in dist/.
+44. In a 2nd clone each, a commit that leaves the short skill at a version
+    other than the SKILL.md version, at a Released date other than the
+    SKILL.md date, or without its Released line is refused with a message
+    that names the short skill and both values, and leaves no output in
+    dist/.
+45. In a 2nd clone each, a commit that takes the short skill out of the
+    skills list of the Claude Code manifest builds the 7 outputs, both
+    when it also removes the short skill and when it leaves it at another
+    version; the file entries of the plugin zip are the git tree under
+    cleanlanguage/ at that commit.
+46. In a 2nd clone, with the short skill removed from the plugin layout
+    folder and filtered from the plugin zip's expected list, the lines
+    that shadow it, the build is refused by the required-entry check with
+    a message that names the short skill and leaves no output in dist/.
 
 Each case starts with no dist/ in the clone.
 
@@ -1569,9 +1589,10 @@ class DistTests(unittest.TestCase):
 
     def test_plugin_zip_and_sums(self):
         """A good build writes cleanlanguage-plugin-<version>.zip whose file
-        entries are exactly the git tree under cleanlanguage/, both manifests
-        and the skills/cleanlanguage/ nesting included, each with the bytes of
-        its git blob; its .sha256 in sha256sum form; SHA256SUMS equal to the
+        entries are exactly the git tree under cleanlanguage/, both manifests,
+        the short skill and the skills/cleanlanguage/ nesting included, each
+        with the bytes of its git blob; its .sha256 in sha256sum form;
+        SHA256SUMS equal to the
         2 versioned .sha256 files joined in LC_ALL=C name order; and each
         skill zip entry equal to its plugin zip entry."""
         self.good_build()
@@ -2024,6 +2045,111 @@ class DistTests(unittest.TestCase):
                 self.assertIn("release-package: %s version (0.0.1) does not match SKILL.md (%s)"
                               % (manifest, self.version), proc.stderr)
                 self.assertEqual(outputs(clone / "dist"), [], "a refused build left output in dist/")
+
+    SHORT_SKILL = "cleanlanguage/skills/cleanlanguage-short/SKILL.md"
+
+    def build_after_commit(self, folder: str, change, message: str) -> tuple:
+        """In a 2nd clone of its own named folder, call change with the
+        clone's path, commit with git commit -a what it did to the tracked
+        files, a removal included, build with the clone's packager, and
+        return the clone's path and the finished build."""
+        clone = Path(self.tmp.name) / folder
+        if clone.exists():
+            shutil.rmtree(clone)
+        git("clone", "-q", "--no-local", "--no-hardlinks", str(self.clone), str(clone))
+        for name in TOOLS:
+            shutil.copyfile(self.clone / "tools" / name, clone / "tools" / name)
+        change(clone)
+        git("-C", str(clone), "-c", "user.name=Test Maintainer", "-c", "user.email=", "commit", "-q",
+            "-am", message)
+        proc = subprocess.run(["bash", str(clone / "tools" / "release-package.sh")], cwd=str(clone),
+                              env=self.packager_env(), stdin=subprocess.DEVNULL, capture_output=True,
+                              text=True, timeout=BUILD_TIMEOUT, start_new_session=True)
+        return clone, proc
+
+    def test_missing_short_skill_refusal(self):
+        """In a 2nd clone of its own, a commit that removes the short skill
+        and leaves the Claude Code manifest declaring it is refused with a
+        message that names the file, and leaves no output in dist/."""
+        clone, proc = self.build_after_commit("missing-short-clone",
+                                              lambda clone: (clone / self.SHORT_SKILL).unlink(),
+                                              "short skill case: file removed")
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        self.assertIn("release-package: %s is missing at HEAD, but cleanlanguage/.claude-plugin/plugin.json "
+                      "declares ./skills/cleanlanguage-short" % self.SHORT_SKILL, proc.stderr)
+        self.assertEqual(outputs(clone / "dist"), [], "a refused build left output in dist/")
+
+    def test_stale_short_skill_stamp_refusal(self):
+        """In a 2nd clone of its own each, a commit that leaves the short
+        skill at a version other than the SKILL.md version, at a Released
+        date other than the SKILL.md date, or without its Released line is
+        refused with a message that names the short skill and both values,
+        and leaves no output in dist/."""
+        skill = git("-C", str(self.clone), "show", "HEAD:cleanlanguage/skills/cleanlanguage/SKILL.md").decode("utf-8")
+        dates = [line.split(":", 1)[1].strip() for line in skill.splitlines() if line.startswith("Released:")]
+        self.assertEqual(len(dates), 1, "SKILL.md at HEAD does not hold exactly 1 Released: line")
+        for label, key, lines, reason in (
+                ("another version", "Version:", ["Version: 0.0.1"],
+                 "version (0.0.1) does not match SKILL.md (%s)" % self.version),
+                ("another date", "Released:", ["Released: 2001-02-03"],
+                 "Released date (2001-02-03) at HEAD does not match SKILL.md (%s)" % dates[0]),
+                ("no Released line", "Released:", [],
+                 "Released date (none) at HEAD does not match SKILL.md (%s)" % dates[0])):
+            with self.subTest(label):
+                def change(clone: Path):
+                    path = clone / self.SHORT_SKILL
+                    text = path.read_text(encoding="utf-8").split("\n")
+                    found = [index for index, line in enumerate(text) if line.startswith(key)]
+                    self.assertEqual(len(found), 1, "the short skill does not hold exactly 1 %s line" % key)
+                    text[found[0]:found[0] + 1] = lines
+                    path.write_text("\n".join(text), encoding="utf-8")
+                clone, proc = self.build_after_commit("stale-short-clone", change, "short skill case: %s" % label)
+                self.assertEqual(proc.returncode, 1, proc.stderr)
+                self.assertIn("release-package: %s %s" % (self.SHORT_SKILL, reason), proc.stderr)
+                self.assertEqual(outputs(clone / "dist"), [], "a refused build left output in dist/")
+
+    def test_undeclared_short_skill_builds(self):
+        """In a 2nd clone of its own each, a commit that takes the short
+        skill out of the skills list of the Claude Code manifest builds the
+        7 outputs, both when it also removes the short skill and when it
+        leaves it at another version; the file entries of the plugin zip
+        are the git tree under cleanlanguage/ at that commit."""
+        for label, removed in (("the short skill removed", True), ("the short skill at another version", False)):
+            with self.subTest(label):
+                def change(clone: Path):
+                    manifest = clone / "cleanlanguage" / ".claude-plugin" / "plugin.json"
+                    text = manifest.read_text(encoding="utf-8")
+                    declared = ', "./skills/cleanlanguage-short"'
+                    self.assertEqual(text.count(declared), 1, "the manifest does not declare the short skill once")
+                    manifest.write_text(text.replace(declared, ""), encoding="utf-8")
+                    path = clone / self.SHORT_SKILL
+                    if removed:
+                        path.unlink()
+                    else:
+                        text = path.read_text(encoding="utf-8")
+                        stamp = "\nVersion: %s\n" % self.version
+                        self.assertEqual(text.count(stamp), 1, "the short skill does not hold %r once" % stamp)
+                        path.write_text(text.replace(stamp, "\nVersion: 0.0.1\n"), encoding="utf-8")
+                clone, proc = self.build_after_commit("undeclared-short-clone", change,
+                                                      "short skill case: %s" % label)
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertEqual(outputs(clone / "dist"), self.names)
+                tree = git("-C", str(clone), "ls-tree", "-r", "--name-only", "HEAD", "--",
+                           "cleanlanguage").decode("utf-8").splitlines()
+                self.assertEqual(self.SHORT_SKILL in tree, not removed)
+                with zipfile.ZipFile(clone / "dist" / self.plugin_name) as archive:
+                    self.assertEqual(sorted(n for n in archive.namelist() if not n.endswith("/")), sorted(tree))
+
+    def test_plugin_required_short_skill_refusal_after_revert(self):
+        """With the short skill removed from the plugin layout folder and
+        filtered from the expected list, the entry-list check passes and the
+        plugin zip is refused by the required-entry check, which requires
+        the short skill since the Claude Code manifest declares it."""
+        self.assert_refusal_after_revert("plugin-required-short-clone", (
+            (self.PLUGIN_EXTRACT, self.PLUGIN_EXTRACT + 'rm "${work}/plugin/%s"\n' % self.SHORT_SKILL),
+            (self.PLUGIN_EXPECTED, self.PLUGIN_EXPECTED.replace(
+                "| LC_ALL=C sort", "| grep -Fvx '%s' | LC_ALL=C sort" % self.SHORT_SKILL)),
+        ), "release-package: the plugin archive is missing %s" % self.SHORT_SKILL)
 
     def test_refused_tag_leaves_nothing(self):
         self.assert_refused_leaves_nothing("--tag", "v0.0.0", reason="does not match the tag (v0.0.0)")
@@ -4818,6 +4944,9 @@ class TraceReaderTests(unittest.TestCase):
                       "test_plugin_required_entry_refusal_after_revert", "test_sums_grammar_refusal",
                       "test_sums_malformed_digest_refusal", "PLUGIN_BLOB_CMP",
                       "test_cross_archive_refusal_after_revert", "test_stale_manifest_version_refusal",
+                      "SHORT_SKILL", "build_after_commit", "test_missing_short_skill_refusal",
+                      "test_stale_short_skill_stamp_refusal", "test_undeclared_short_skill_builds",
+                      "test_plugin_required_short_skill_refusal_after_revert",
                       "test_refused_tag_leaves_nothing",
                       "test_refused_release_date_leaves_nothing", "test_refused_unknown_argument_leaves_nothing",
                       "test_autocrlf_build_leaves_nothing", "refusing_mv", "test_failed_move_leaves_nothing",

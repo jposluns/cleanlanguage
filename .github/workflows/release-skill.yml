@@ -85,7 +85,7 @@ jobs:
             echo "SKILL.md version (${version}) does not match the release tag (${RELEASE_TAG})." >&2
             # This step does not read the release record, so the advice is
             # right whether or not the tag is already published.
-            echo "This step does not check whether ${RELEASE_TAG} is already published. If it is not, set the Version line in cleanlanguage/skills/cleanlanguage/SKILL.md to match the tag, or cut the matching tag." >&2
+            echo "This step does not check whether ${RELEASE_TAG} is already published. If it is not, set the Version line in cleanlanguage/skills/cleanlanguage/SKILL.md, and with it the short skill and the 2 plugin manifests, to match the tag, or cut the matching tag." >&2
             echo "If it is, do not change the Version line: this workflow never republishes a published release. See the description of the force input of this workflow." >&2
             exit 1
           fi
@@ -298,7 +298,7 @@ jobs:
             echo "Refusing to publish ${RELEASE_TAG}: its Released line (${RELEASE_DATE}) would not name the UTC day the release is published (see the reason above). No release was created." >&2
             echo "The tag ${RELEASE_TAG} may already be on origin at ${built_commit}: a tag push started this run," \
               "or a dispatch pushed it before this check. To recover, first land a commit on main that re-stamps" \
-              "the Released line (and the renderings) for the UTC day you will publish on, then do 1 of these:" >&2
+              "the Released line of SKILL.md and of the short skill (and the renderings) for the UTC day you will publish on, then do 1 of these:" >&2
             echo "  - delete the remote tag (git push origin --delete refs/tags/${RELEASE_TAG}) and release again, either by pushing ${RELEASE_TAG} at the new commit or by dispatching this workflow from main with tag ${RELEASE_TAG};" >&2
             echo "  - or dispatch this workflow from main with tag ${RELEASE_TAG} and the force input; with no published release, force only moves the unpublished tag to the new commit." >&2
             exit 1
@@ -580,7 +580,7 @@ jobs:
           notes_recovery() {
             if [ "${RELEASE_DATED}" = "1" ]; then
               echo "A re-run of this run builds the same commit ${built_commit} and cannot publish. On ${RELEASE_DATE} (UTC) it stops at this notes check again unless an earlier check stops it first. On a later UTC day an earlier check stops it before this one: the Released date check, or, once the release is published on ${RELEASE_DATE}, the check of the published release. To recover, first land a commit on main that adds the high-level notes for version ${VERSION} as ${notes}." >&2
-              echo "If you will publish on a UTC day other than ${RELEASE_DATE}, re-stamp the Released line (and the renderings) for that day in the same commit." >&2
+              echo "If you will publish on a UTC day other than ${RELEASE_DATE}, re-stamp the Released line of SKILL.md and of the short skill (and the renderings) for that day in the same commit." >&2
             else
               echo "A re-run of this run builds the same commit ${built_commit} and stops at this notes check again unless an earlier check stops it first. To recover, first land a commit on main that adds the high-level notes for version ${VERSION} as ${notes}." >&2
             fi
