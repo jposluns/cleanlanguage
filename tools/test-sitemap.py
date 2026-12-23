@@ -297,13 +297,15 @@ class LiveTreeTest(unittest.TestCase):
         ok, message = engine.verify(cfg, REPO_ROOT)
         self.assertTrue(ok, message)
 
-    def test_committed_config_includes_family_pages(self):
+    def test_committed_config_excludes_retired_family_pages(self):
         cfg = engine.load_config(REPO_ROOT / "tools" / "sitemap-config.json")
         urls = {url for url, _ in engine.build_entries(cfg, REPO_ROOT)}
-        # The families come from the literal FAMILIES that gate_families() reads in the install gate, so a family added
-        # to that literal must be in the sitemap too.
+        self.assertIn(f"{cfg['base_url']}/install/", urls)
+        # The families come from the literal FAMILIES that gate_families() reads in the install gate. Each family's
+        # page is folded into /install/ and its path 301-redirects there (the CleanLanguage row of the site table), so
+        # the sitemap holds the install page and no retired family page may come back as an entry.
         for fam in gate_families():
-            self.assertIn(f"{cfg['base_url']}/install/{fam}/", urls)
+            self.assertNotIn(f"{cfg['base_url']}/install/{fam}/", urls)
 
 
 # The gate's binding of FAMILIES. Each mutant leaves FAMILIES unbound, binds, deletes or changes it, makes such a change

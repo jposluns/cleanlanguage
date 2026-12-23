@@ -1357,10 +1357,28 @@ class WriterTest(unittest.TestCase):
                      "/downloads/cleanlanguage-29k.md /downloads/cleanlanguage-instructions-29k.md 302",
                      "/downloads/cleanlanguage-11k.md /downloads/cleanlanguage-instructions-11k.md 302",
                      "/downloads/cleanlanguage-8k.md /downloads/cleanlanguage-instructions-8k.md 302",
+                     "/standard /details/ 301",
+                     "/standard/ /details/ 301",
+                     "/demo /use/ 301",
+                     "/demo/ /use/ 301",
+                     "/instructions /for-ai/ 301",
+                     "/instructions/ /for-ai/ 301",
+                     "/install/claude /install/ 301",
+                     "/install/claude/ /install/ 301",
+                     "/install/chatgpt /install/ 301",
+                     "/install/chatgpt/ /install/ 301",
+                     "/install/gemini /install/ 301",
+                     "/install/gemini/ /install/ 301",
+                     "/install/copilot /install/ 301",
+                     "/install/copilot/ /install/ 301",
+                     "/install/other-ai /install/ 301",
+                     "/install/other-ai/ /install/ 301",
                      f"/download https://github.com/jposluns/cleanlanguage/releases/download/v{self.next}/cleanlanguage-{self.next}.zip 302"):
             self.assertIn(line + "\n", redirects)
-        # The 14 fixed and release lines, and 1 line for each of the 22 logo files the site no longer serves.
-        self.assertEqual(len(redirects.splitlines()), 14 + 22)
+        # The 30 fixed, moved-page and release lines, the 3 moved pages' and the 5 folded family pages' 301s among
+        # them, each with and without its trailing slash, and 1 line for each of the 22 logo files the site no
+        # longer serves.
+        self.assertEqual(len(redirects.splitlines()), 30 + 22)
 
     def test_the_committed_redirects_match_the_writer(self):
         # The committed file is exactly what the writer writes for the current release and the plugin version the
@@ -3039,7 +3057,7 @@ class WholePageTest(unittest.TestCase):
                 self.page.write_text(page, encoding="utf-8")
                 config = json.loads(original)
                 config["base"] = "/draft/"
-                next(entry for entry in config["pages"] if entry["id"] == "install")["nav_label"] = "Install it"
+                next(entry for entry in config["pages"] if entry["id"] == "install")["nav_label"] = "Install now"
                 site_json.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
                 exclude_draft_home(self.root)
                 with contextlib.redirect_stdout(io.StringIO()):
@@ -3153,6 +3171,22 @@ FIXED_LINES = ("/claude/download {zip_url} 302\n"
                "/downloads/cleanlanguage-29k.md /downloads/cleanlanguage-instructions-29k.md 302\n"
                "/downloads/cleanlanguage-11k.md /downloads/cleanlanguage-instructions-11k.md 302\n"
                "/downloads/cleanlanguage-8k.md /downloads/cleanlanguage-instructions-8k.md 302\n"
+               "/standard /details/ 301\n"
+               "/standard/ /details/ 301\n"
+               "/demo /use/ 301\n"
+               "/demo/ /use/ 301\n"
+               "/instructions /for-ai/ 301\n"
+               "/instructions/ /for-ai/ 301\n"
+               "/install/claude /install/ 301\n"
+               "/install/claude/ /install/ 301\n"
+               "/install/chatgpt /install/ 301\n"
+               "/install/chatgpt/ /install/ 301\n"
+               "/install/gemini /install/ 301\n"
+               "/install/gemini/ /install/ 301\n"
+               "/install/copilot /install/ 301\n"
+               "/install/copilot/ /install/ 301\n"
+               "/install/other-ai /install/ 301\n"
+               "/install/other-ai/ /install/ 301\n"
                "/privacy https://posluns.ca/privacy/ 301\n"
                "/privacy/ https://posluns.ca/privacy/ 301\n"
                "/favicon.svg /assets/baseline/logos/cleanlanguage-favicon.svg 301\n"
