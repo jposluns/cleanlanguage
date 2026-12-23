@@ -611,7 +611,8 @@ class Pointer(StandaloneSkillCase):
         address = gate.ADDRESSES[0]
         runs = (address + ".example.com/", address + "/more", address + "/", address + ")/more", address + ":8080",
                 address + "?q=1", address + "#top", address + ",example.com", "(" + address + ")x", "x" + address,
-                '"' + address + '"', address.upper(), address.replace("https", "http"), address + address)
+                '"' + address + '"', address.upper(), address.replace("https", "http"), address + address,
+                "x(" + address + ")", "evil.example/x?u=(" + address + ")")
         original = self.read(SHORT)
         for run in runs:
             with self.subTest(run=run):
@@ -795,6 +796,28 @@ class Rules(StandaloneSkillCase):
         self.assertIn(f"the last section of {FULL} is '## Afterword'", err)
         self.assertNotIn("no longer holds the rule", err)
 
+    def test_full_skill_with_a_later_heading_after_2_spaces(self) -> None:
+        self.write(FULL, self.read(FULL) + b"\n##  Afterword\n\nMore text.\n")
+        err = self.assert_refused("rule")
+        self.assertIn(f"the last section of {FULL} is '##  Afterword'", err)
+        self.assertNotIn("no longer holds the rule", err)
+
+    def test_each_heading_of_the_full_skill_with_2_spaces(self) -> None:
+        """A heading that RULES names, written with 2 spaces after its number
+        signs, is another heading by its text, so its rules lose their
+        section, and the last one is no longer the last section by name."""
+        original = self.read(FULL)
+        for section in sorted({section for _, _, source, section in gate.RULES if source == FULL}):
+            with self.subTest(section=section):
+                old = b"\n" + section.encode("ascii") + b"\n"
+                self.assertEqual(original.count(old), 1)
+                spaced = section.replace(" ", "  ", 1)
+                self.write(FULL, original.replace(old, b"\n" + spaced.encode("ascii") + b"\n"))
+                err = self.assert_refused("rule")
+                self.assertIn(f"in its section {section!r}", err)
+                self.assertEqual(f"the last section of {FULL} is {spaced!r}" in err, section == gate.LAST_SECTION)
+                self.assertEqual("the last section of" in err, section == gate.LAST_SECTION)
+
     def test_each_later_heading_that_the_gate_does_not_read_passes(self) -> None:
         # The limit that the gate states: an underlined heading and a heading
         # after leading spaces start no section.
@@ -823,6 +846,7 @@ class Rules(StandaloneSkillCase):
         self.assert_passes()
 
     def test_email_context_gone_from_the_short_skill(self) -> None:
+        # 2 changes: the Email context goes, and a new last line holds "email:" without the wording of the rule.
         self.replace(SHORT, b" Email: specific subject, purpose first, explicit ask.", b"")
         self.append(b"Answer each email: today.\n")
         self.assertIn("the short skill lacks the rule 'context email'", self.assert_refused("rule"))

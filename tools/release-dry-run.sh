@@ -609,7 +609,7 @@ esac
 # short skill. A real bump stamps both skills, so the dry run stamps the
 # short skill as it stamps SKILL.md: the number of its Version: line in
 # place, and its Released line directly after that line, replaced in place
-# with the rest of the line kept, or inserted when the file carries none. 2
+# with the rest of the line kept, or inserted when none stands there. 2
 # greps then confirm the 2 stamped values; the packager of step 1 reads the
 # Released line through the shared extractor. A short skill that is absent
 # at HEAD is left absent, so the packager refuses the build when the

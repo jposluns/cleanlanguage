@@ -70,7 +70,7 @@ jobs:
         shell: bash
         run: claude plugin validate ./cleanlanguage --strict
 
-      - name: Validate the skill frontmatter through a staged skills directory
+      - name: Validate the frontmatter of every skill through a staged skills directory
         shell: bash
         run: |
           set -euo pipefail

@@ -54,12 +54,12 @@ The checks, each named by the word that starts its message:
                 the name of a file in the references folder of the full skill,
                 in any case. A recorded address is its exact text, and it
                 counts only where it stands whole in a run of characters
-                without a space: at the start of the run or after (, and with
-                nothing after it but the closing punctuation ) . , ; and :, so
-                a longer address that holds the recorded text fails. .md ends
-                a file name when no letter and no digit follows it. The
-                references folder must hold at least 1 entry and regular files
-                only, each of which can be read;
+                without a space: at the start of the run or after 1 ( that
+                starts it, and with nothing after it but the closing
+                punctuation ) . , ; and :, so a longer address that holds the
+                recorded text fails. .md ends a file name when no letter and
+                no digit follows it. The references folder must hold at least
+                1 entry and regular files only, each of which can be read;
   rule          each rule of RULES is in the short skill, read without its
                 front matter, and each rule that names a source is in the
                 section of that file that RULES names, so a rule that leaves
@@ -187,7 +187,7 @@ RULES = (
     ("AIQT", r"where AIQT (\(https://aiqt\.ai\) )?is installed, defer to it on conduct", FULL_SKILL, LAST_SECTION),
 )
 
-HEADING = re.compile(r"#{1,6} \S")
+HEADING = re.compile(r"#{1,6} +\S")
 # The 2 words that make a line read as a stamp when 1 of them is its first
 # word, and the first word of a line: its first run of letters.
 STAMP_WORDS = ("Version", "Released")
@@ -196,9 +196,9 @@ FIRST_WORD = re.compile(r"[^A-Za-z]*([A-Za-z]+)")
 # address that the short skill needs later is added here and reviewed.
 ADDRESSES = ("https://aiqt.ai",)
 # A recorded address, where it stands whole in a run of characters without a
-# space: at the start of the run or after (, and with nothing after it but
-# the closing punctuation ) . , ; and :.
-WHOLE_ADDRESS = re.compile(r"(?<![^(])(?:" + "|".join(re.escape(address) for address in ADDRESSES) + r")(?=[).,;:]*$)")
+# space: at the start of the run or after 1 ( that starts it, and with nothing
+# after it but the closing punctuation ) . , ; and :. The match takes that (.
+WHOLE_ADDRESS = re.compile(r"^\(?(?:" + "|".join(re.escape(address) for address in ADDRESSES) + r")(?=[).,;:]*$)")
 ADDRESS_MARKS = ("://", "www.")
 MD_NAME = re.compile(r"\.md(?![a-z0-9])")
 BRACKETS = "[]<>"
