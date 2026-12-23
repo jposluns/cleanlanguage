@@ -745,7 +745,7 @@ class Rejects(unittest.TestCase):
     # --- lone surrogate code points (unencodable to UTF-8) ------------------------------------------
     # A lone surrogate (0xD800 to 0xDFFF) passes an ord()<0x20-or-0x7f control-char test but CANNOT be
     # UTF-8 encoded. When the hook resolves a declared path that holds one outside 0xDC80 to 0xDCFF
-    # (os.path.realpath in orch_resume_barrier, aiqt_hooks.py:33588-33590, a PreToolUse event) the encode
+    # (os.path.realpath in orch_resume_barrier, aiqt_hooks.py:33590, a PreToolUse event) the encode
     # to the filesystem encoding raises UnicodeEncodeError and the PreToolUse dispatcher fails closed
     # exit 2 (aiqt_hooks.py:38262-38334), the route that the rejection of a NUL also closes. On a POSIX
     # host the surrogateescape handler encodes 0xDC80 to 0xDCFF without raising, and the gate refuses
@@ -972,6 +972,16 @@ class Rejects(unittest.TestCase):
             impostor.chmod(0o644)
             self._assert_enum_rejected_by([str(impostor), "-I", "tools/x.py", "/opt/x/private/backlog.md"],
                                           "has no execute bit")
+            # The mode judged is that of the RESOLVED file, not of the declared name: a symbolic link
+            # named python3.12 to that 0644 file is refused by the same rule, and the refusal names the
+            # resolved file. lstat of a link reports the link's own mode, which carries execute bits on
+            # Linux (0777), so a gate that read the mode of the declared name with lstat would accept
+            # this link.
+            link = _make_exe(d, "python3.12", str(impostor))
+            with self.subTest(argv0="a link to the 0644 file"):
+                self._assert_enum_rejected_by([link, "-I", "tools/x.py", "/opt/x/private/backlog.md"],
+                                              "resolves to {!r}, a regular file whose mode (644) has no "
+                                              "execute bit".format(os.path.realpath(str(impostor))))
             for mode in (0o744, 0o655):
                 impostor.chmod(mode)
                 with self.subTest(accepted_mode=oct(mode)):
@@ -1686,15 +1696,20 @@ class CommandLineOperands(unittest.TestCase):
     def test_relative_operand_missing_from_cwd_refused(self):
         # Launched from a directory where the relative operand does not exist, the gate must refuse
         # the operand as a wrong-directory launch, never read it as an absent optional registry.
+        # The rule covers every operand that is not absolute, so the bare name orchestration.json,
+        # which holds no "/", is refused from the same empty folder; a gate that applied the rule
+        # only to an operand holding a "/" would read that name as an absent optional registry.
         with tempfile.TemporaryDirectory() as d:
-            r = subprocess.run([sys.executable, "-I", str(VALIDATOR), ".aiqt/orchestration.json"],
-                               capture_output=True, text=True, cwd=d)
-            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
-            self.assertIn("FAIL", r.stderr)
-            self.assertIn("wrong directory", r.stderr)
-            self.assertIn(repr(".aiqt/orchestration.json"), r.stderr)
-            self.assertNotIn("Traceback", r.stderr)
-            self.assertNotIn("nothing to validate", r.stdout)
+            for operand in (".aiqt/orchestration.json", "orchestration.json"):
+                with self.subTest(operand=operand):
+                    r = subprocess.run([sys.executable, "-I", str(VALIDATOR), operand],
+                                       capture_output=True, text=True, cwd=d)
+                    self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                    self.assertIn("FAIL", r.stderr)
+                    self.assertIn("wrong directory", r.stderr)
+                    self.assertIn(repr(operand), r.stderr)
+                    self.assertNotIn("Traceback", r.stderr)
+                    self.assertNotIn("nothing to validate", r.stdout)
 
     def test_relative_operand_existing_still_accepted(self):
         # The relative caller shape (the workflow's explicit step and run_all_checks.sh, both run
@@ -1816,9 +1831,9 @@ class NulOperand(unittest.TestCase):
     # exec time, so the route is in-process only, and these tests call the gate module directly.
     # Both entry points must refuse the operand cleanly: SystemExit(1), a FAIL line naming the
     # operand repr-escaped, and no ValueError. Each entry point has its own rule and its own
-    # wording ("operand ..." in main(), "registry path ..." in validate()), and main() would
-    # still end in validate()'s refusal with its own rule removed, so each case matches the
-    # wording of the rule it pins through `subject`.
+    # wording ("operand ..." in main(), "registry path ..." in validate()), and for the operand fed
+    # here main() would still end in validate()'s refusal with its own rule removed, so each case
+    # matches the wording of the rule it pins through `subject`.
     def _assert_clean_nul_refusal(self, call, subject):
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
@@ -1848,7 +1863,7 @@ class ControlCharacterMessages(unittest.TestCase):
     # path must escape it when it is unsafe to echo; a control-free path keeps its verbatim
     # spelling. This file pins that unquoted spelling for the OK message only, in
     # test_control_free_messages_keep_verbatim_spelling. It is not pinned for the other messages
-    # that name the path: absence, cannot-stat, present but unreadable, not a regular file, not
+    # that can name such a path: absence, cannot-stat, present but unreadable, not a regular file, not
     # valid UTF-8, not valid JSON, and top level must be a JSON object. A gate that quoted the
     # path in any of those for a control-free path would pass this file.
     def _run_and_require_escaped(self, operand):
@@ -1891,10 +1906,11 @@ class ControlCharacterMessages(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertIn("OK", r.stdout)
 
-    # The five cases below pin the remaining messages that name the path: the two "present but
-    # unreadable" handlers (a failed open, and a fault after the open), "not a regular file",
-    # "not valid UTF-8", and "top level must be a JSON object". Each names the path through the
-    # same escape, and each case fails when its message prints the path verbatim.
+    # The five cases below pin the remaining messages that name the path through _display: the
+    # two "present but unreadable" handlers (a failed open, and a fault after the open), "not a
+    # regular file", "not valid UTF-8", and "top level must be a JSON object". Each case fails when
+    # its message prints the path verbatim. A tenth message names the path, the refusal of a NUL
+    # character in validate(); it always prints the repr, and NulOperand pins it.
     def test_unreadable_message_escapes_control_character(self):
         # A dangling symlink is present to lstat but fails the open, so the open handler names
         # the path.
@@ -1981,7 +1997,7 @@ class ControlCharacterMessages(unittest.TestCase):
             self.assertIn(escaped, r.stdout, "escaped spelling of U+%04X missing" % ord(ch))
 
     def test_c1_control_characters_escaped(self):
-        # Controls below 0x20 were escaped but the 0x80 to 0x9f control range printed raw;
+        # Category Cc holds the control range 0x80 to 0x9f as well as the controls below 0x20;
         # U+009B is the 8-bit CSI, which some UTF-8 terminals honour as the start of a control
         # sequence, so that range is the same escape-injection class as ESC, not a cosmetic gap.
         for ch in ("\x85", "\x9b"):
@@ -2018,7 +2034,7 @@ class ControlCharacterMessages(unittest.TestCase):
 
     def test_line_and_paragraph_separators_escaped(self):
         # U+2028 (line separator, the only Zl character) and U+2029 (paragraph separator, the only
-        # Zp character) are not C-category, so the display predicate printed them raw; a terminal
+        # Zp character) are not C-category, so a test on the C categories alone misses them; a terminal
         # does not break on them, but a Unicode-conformant log viewer renders either as a mandatory
         # line break (UAX #14 class BK), so a crafted path could forge a log line boundary, the same
         # class as a raw CR. Both must print escaped.
@@ -2062,9 +2078,9 @@ class ControlCharacterMessages(unittest.TestCase):
 
 
 class OperandPresenceRace(unittest.TestCase):
-    # The relative, trailing, and ".." operand rules used to lstat the operand themselves and let
-    # validate() lstat it again (check-then-use): an operand present at the rule's lstat but removed
-    # before validate()'s read as an absent optional registry with exit 0, the silent-disable
+    # The relative, trailing, and ".." operand rules do not lstat the operand themselves. A rule that did,
+    # and let validate() lstat it again (check-then-use), would read an operand present at its own lstat
+    # but removed before validate()'s as an absent optional registry with exit 0, the silent-disable
     # outcome those rules exist to refuse. Presence is decided by 1 lstat of the operand, the one
     # in validate(), so there is no second look that could differ from the first. Nothing is
     # removed in these cases. They simulate a second look in-process: os.lstat is the real one for

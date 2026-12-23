@@ -28,7 +28,7 @@ the path is missing. A path that exists goes on to the usual checks in
 each of these spellings, so a valid registry named through an existing
 folder and ".." still passes.
 
-The 9 places in the gate that print the registry path print it with
+The 10 places in the gate that print the registry path print it with
 Python's repr when it holds a character of 1 of 5 Unicode categories:
 control (Cc), format (Cf), surrogate (Cs), line separator (Zl) or
 paragraph separator (Zp). A path without such a character prints as
@@ -78,7 +78,8 @@ What this change does not cover:
 - An executable file that is not Python still passes under an allowed
   interpreter name, and so does a file that only another user may run.
 - The suite pins the unquoted print of a safe path for the success
-  message only, not for the other 8 places that print the path.
+  message only, not for the other 8 places that can print one (the
+  10th prints only a path that holds a NUL character).
 - No case removes a registry during a run. The cases on the single lstat
   call count the calls and make every later call on the path fail.
 

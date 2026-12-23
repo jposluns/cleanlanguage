@@ -58,8 +58,8 @@ refused with exit 1 naming the operand, never read as the path of an absent regi
 every operand beyond the first, an empty operand (the usual residue of an unset shell variable),
 an operand containing a NUL character (no filesystem path can contain one, and os.lstat raises
 ValueError on it; main() and validate() each refuse one, so an in-process call ends in a verdict,
-not in a traceback), an operand whose first character is a Unicode dash (an en dash or the minus sign
-U+2212, the mangled spelling of an ASCII option), a RELATIVE operand naming a path that does not
+not in a traceback), an operand whose first character is a Unicode dash (category Pd, or the minus sign
+U+2212: the mangled spelling of an ASCII option), a RELATIVE operand naming a path that does not
 exist from the current directory (the in-tree callers pass ".aiqt/orchestration.json" from the
 repository root, where it exists, so a missing relative operand means the gate ran in the wrong
 directory, not that the registry is absent), an ABSOLUTE operand that ends with "/", "/.", or
@@ -75,7 +75,7 @@ passes as absent, as does the absolute default path: absence keeps the suite ine
 and the committed
 registry's continued presence is pinned by the gate tests, not here. Every message that names the
 registry path or an operand echoes it verbatim only when it is safe to print; a path carrying a
-control (0x00 to 0x1f, or 0x7f to 0x9f), format (bidirectional or zero-width), line or paragraph
+control (0x00 to 0x1f, or 0x7f to 0x9f), format (any character of category Cf), line or paragraph
 separator (U+2028, U+2029), or surrogate character is printed repr-escaped (the spelling the operand
 refusals use), so no operand can put raw terminal control bytes, a line break a log viewer honours,
 or visually reordering characters into gate output.
@@ -205,12 +205,12 @@ RECORD_KEYS = {"findings", "pending_decisions", "handoff"}
 # declares 24.
 LEASE_KEYS = {"path", "max_age_hours"}
 # A gate-side sanity bound on `lease.max_age_hours`, STRICTER than the hook. The hook's lease-freshness
-# read (aiqt_hooks.py:22619-22630) classifies the horizon through `_orch_lease_age_class` (22578-22581),
-# which refuses a boolean, zero, negative, NaN, Infinity, and any non-number as cannot-evaluate, but
-# applies NO upper bound to a valid positive horizon (the freshness window is `max_age * 3600`).
-# _ORCH_MAX_HORIZON_HOURS = 8760 (aiqt_hooks.py:23213) bounds the STALENESS schema's
-# task_hours/external_hours (aiqt_hooks.py:23246-23247), NOT the lease. Capping the committed lease at
-# one year here is stricter than the hook, which is fail-safe for a committed artefact.
+# read (aiqt_hooks.py:22619-22630) takes a null horizon as no horizon (22620) and classifies any other
+# through `_orch_lease_age_class` (22578-22581), which refuses a boolean, zero, negative, NaN, Infinity,
+# and any other non-number as cannot-evaluate, but applies NO upper bound to a valid positive horizon
+# (the freshness window is `max_age * 3600`). _ORCH_MAX_HORIZON_HOURS = 8760 (aiqt_hooks.py:23213) bounds
+# the STALENESS schema's task_hours/external_hours (aiqt_hooks.py:23246-23247), NOT the lease. Capping the
+# committed lease at one year here is stricter than the hook, which is fail-safe for a committed artefact.
 MAX_AGE_HOURS_MAX = 8760
 # POSIX filesystem length limits, applied as a pure commit-time string check to every declared path.
 # A component longer than NAME_MAX, or a whole path longer than PATH_MAX, is what the
@@ -288,7 +288,7 @@ def _has_display_unsafe_char(text):
     # the bidirectional controls (U+202A to U+202E, U+2066 to U+2069, U+200E, U+200F, U+061C)
     # and the zero-width characters (U+200B to U+200D, U+2060, U+FEFF) that can visually
     # reorder or hide parts of a printed path in a log, and category Cs covers the lone
-    # surrogates that crash print itself. Categories Zl and Zp are their single members
+    # surrogates that can crash print itself. Categories Zl and Zp are their single members
     # U+2028 (line separator) and U+2029 (paragraph separator): a terminal does not break on
     # them, but a Unicode-conformant log viewer renders either as a mandatory line break
     # (UAX #14 class BK), the same forged-log-line class as a raw CR, so they must not print
@@ -321,19 +321,19 @@ def _has_display_unsafe_char(text):
     # U+180E and the tag characters (U+E0001, U+E0020 to U+E007F) are category Cf on
     # current Unicode data (16.0 here) and already escape.
     # Every character _has_unsafe_char rejects is Cc or Cs,
-    # so nothing the old display check escaped prints raw now.
+    # so this predicate holds for every character that rule refuses.
     return any(unicodedata.category(ch) in ("Cc", "Cf", "Cs", "Zl", "Zp") for ch in text)
 
 
 def _display(path):
     # Name a registry path or operand in gate output. A safe path is echoed verbatim, so the
     # caller-facing messages keep their long-standing spelling; a path carrying a control (0x00
-    # to 0x1f, or 0x7f to 0x9f), format (bidirectional or zero-width), line or paragraph
+    # to 0x1f, or 0x7f to 0x9f), format (any character of category Cf), line or paragraph
     # separator (U+2028, U+2029), or surrogate character is
     # repr-escaped instead, the same spelling the operand refusals in main() print with {!r}.
-    # Without this, a crafted
-    # operand put raw terminal control bytes (or a CR that can forge a log line) into gate stdout
-    # and stderr, and a lone surrogate crashed print itself.
+    # Formatted with plain {}, a crafted
+    # operand puts raw terminal control bytes (or a CR that can forge a log line) into gate stdout
+    # and stderr, and a lone surrogate crashes print or, on a surrogateescape stream, leaves as a raw byte.
     text = str(path)
     return repr(text) if _has_display_unsafe_char(text) else text
 
@@ -473,9 +473,9 @@ def _hook_matcher_tools(event, hook_name, key):
 
 def validate(path, absent_refusal=None):
     # `absent_refusal`, when given, is the refusal text an operand-shape rule in main() prepared
-    # for the case that `path` does not exist: main() no longer lstats the operand itself, so the
-    # lstat below is the ONE presence decision (no check-then-use window between a shape rule's
-    # lstat and this one), and a missing path fails with that text instead of passing as absent.
+    # for the case that `path` does not exist: main() does not lstat the operand itself, so the
+    # lstat below is the ONE presence decision (no shape rule has an lstat of its own that could
+    # disagree with this one), and a missing path fails with that text instead of passing as absent.
     # A NUL cannot appear in any filesystem path: os.lstat raises ValueError (not OSError) on one,
     # which the handlers below deliberately do not catch, so refuse it here as a clean FAIL. The
     # kernel refuses a NUL inside argv at exec time, and main() refuses a NUL operand before it
@@ -1127,13 +1127,13 @@ def main(argv):
     # Six further operand shapes that no caller deliberately names as a registry are refused the
     # same way, each one otherwise the same silent-disable route (the gate prints "no <operand>
     # (optional); nothing to validate." and exits 0 while the committed registry goes unvalidated),
-    # except the NUL shape, which validate() would otherwise refuse with its own wording:
+    # except the NUL shape, for which validate() has a refusal of its own wording (see its bullet):
     #   - an empty operand, which cannot name a file (the kernel rejects an empty path with ENOENT)
     #     and is usually the residue of an unset or empty shell variable, as in `... "$REG"`;
     #   - an operand containing a NUL character, which no filesystem path can contain: os.lstat
-    #     raises ValueError (not OSError) on it. Without this refusal validate() still refuses the
-    #     operand cleanly, naming it a registry path. The kernel refuses a NUL inside argv at exec
-    #     time, so only an in-process main() call can carry one here;
+    #     raises ValueError (not OSError) on it. Without this refusal validate() refuses it instead, but only
+    #     as the single operand, with no leading dash and, if relative, from a folder that exists. The kernel
+    #     refuses a NUL inside argv at exec time, so only an in-process main() call can carry one here;
     #   - an operand whose first character is a Unicode dash (category Pd, such as an en dash, or
     #     the minus sign U+2212): the copy-paste-mangled spelling of an ASCII option, which the
     #     startswith("-") rule above cannot see;
@@ -1147,7 +1147,7 @@ def main(argv):
     #     caller line, such as a "$DIR/" join whose tail went missing, never a deliberately named
     #     absent registry. An EXISTING path spelled that way still reaches validate(), which
     #     classifies it (a directory is not a regular file; a regular file with a trailing slash
-    #     fails lstat with ENOTDIR), so those verdicts and messages are unchanged;
+    #     fails lstat with ENOTDIR), so this rule changes none of those verdicts or messages;
     #   - an ABSOLUTE operand that contains a ".." component and names no existing path: lstat
     #     walks the LITERAL spelling and fails ENOENT on the first missing hop, while the spelling
     #     textually resolves somewhere else, so "absent" cannot be decided from that lstat.
@@ -1184,14 +1184,14 @@ def main(argv):
     if len(operands) > 1:
         _fail("unexpected extra operand {!r}; this gate takes at most one operand, the registry "
               "path".format(operands[1]))
-    # The three absence-refusing shape rules below are purely TEXTUAL here: each used to lstat
-    # the operand itself and let validate() lstat it again, so an operand present at the rule's
-    # lstat but removed before validate()'s read as an absent optional registry with exit 0
-    # (check-then-use). Presence is now decided by validate()'s single lstat, which receives the
-    # shape-specific refusal text and fails with it on FileNotFoundError instead of passing the
-    # operand as absent; a present operand, and a present-but-faulting one (any other OSError),
-    # reach exactly the verdicts and messages they always did. Rule precedence is unchanged:
-    # relative beats trailing beats "..", matching the order the old lstat rules fired in.
+    # The three absence-refusing shape rules below are purely TEXTUAL here: none of them calls
+    # lstat. A rule that looked at the operand itself and let validate() lstat it again would read
+    # an operand present at its own look but removed before validate()'s as an absent optional
+    # registry with exit 0 (check-then-use). Presence is decided by the single lstat in validate(),
+    # which receives the shape-specific refusal text and fails with it on FileNotFoundError instead
+    # of passing the operand as absent; a present operand, and a present-but-faulting one (any other
+    # OSError), reach the verdicts and messages validate() gives any path. Rule precedence is the
+    # order of the chain below: relative beats trailing beats "..".
     absent_refusal = None
     if operands and not os.path.isabs(operands[0]):
         absent_refusal = ("relative operand {!r} does not exist from the current directory ({!r}); the "
