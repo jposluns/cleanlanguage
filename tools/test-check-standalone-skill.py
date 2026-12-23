@@ -855,8 +855,8 @@ class Rules(StandaloneSkillCase):
         # stand alone, number signs with only a space after them, and number
         # signs with a space and then a no-break space before the text; a
         # heading after a carriage return that no line feed follows; a
-        # heading written as an HTML element; number signs with no space or
-        # tab after them; a heading after a byte order mark at the start of
+        # heading written as an HTML element; number signs with text directly
+        # after them; a heading after a byte order mark at the start of
         # its line; and a heading in a footnote.
         original = self.read(FULL)
         for later in (b"\nAfterword\n=========\n\nMore text.\n", b"\n   ## Afterword\n\nMore text.\n",
