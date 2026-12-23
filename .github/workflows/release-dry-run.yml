@@ -25,7 +25,7 @@ name: Release dry run
 # fails unless the triggers are exactly a bare pull_request, a push on main and
 # a bare workflow_dispatch, so a filter or any other narrowing under
 # pull_request or push fails. It also fails unless this workflow has exactly 1
-# job, dry-run, whose timeout-minutes is the integer 30, with no if: or
+# job, dry-run, whose timeout-minutes is the integer 45, with no if: or
 # continue-on-error on that job and no if:, continue-on-error or
 # timeout-minutes on any of its steps. workflow-isolation.yml runs that test
 # on every pull request, so a filter that a pull request's own files fall
@@ -45,10 +45,12 @@ jobs:
   dry-run:
     runs-on: ubuntu-latest
     # A hung step ends the job here instead of holding the runner until the
-    # platform's default job limit. No recorded run time of this
-    # workflow was looked at, so 30 minutes is an estimate, not a measured run
-    # time: revise it against the recorded run times.
-    timeout-minutes: 30
+    # platform's default job limit. Measured on 2026-12-23: 99 successful
+    # runs of this workflow, started from 2026-12-14 to 2026-12-23, took 20.2
+    # minutes on average and 30.7 at most. Those are times of the whole run,
+    # from its start to its last update, not of this job alone. 45 minutes is
+    # a choice above the longest of them, not a measured run time.
+    timeout-minutes: 45
     steps:
       - name: Check out repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
