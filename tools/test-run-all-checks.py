@@ -278,14 +278,14 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "tools" / "run_all_checks.sh"
 # The sha256 of the committed bytes of SCRIPT; a reviewer records a new digest only after reading
 # the change to SCRIPT.
-SCRIPT_SHA256 = "e197e5ce16374d13e6bac578f8ff31ca071ffb50d5a5c0aa320fc07e3a168144"
+SCRIPT_SHA256 = "dfe2d80cacf9a9d56d0dcda8490ba20d5f65222366d7344e7a62c5cfcadea3c5"
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 PIN_WORKFLOW = WORKFLOWS / "plugin-validate.yml"
 STAGED_RUN = "\n".join((
     "set -euo pipefail",
     'staged="$(mktemp -d)"',
     'mkdir -p "${staged}/skills"',
-    'cp -r cleanlanguage/skills/cleanlanguage "${staged}/skills/cleanlanguage"',
+    'cp -r cleanlanguage/skills/. "${staged}/skills/"',
     'claude plugin validate "${staged}/skills" --strict',
 ))
 # The install step of plugin-validate.yml, which the exception below is keyed on: it installs the

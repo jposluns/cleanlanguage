@@ -20,7 +20,8 @@
 # The hand-maintained files cannot be compared byte for byte, so this gate records
 # a hash of the skill source (SKILL.md and every reference); when the skill changes
 # the hash no longer matches and the gate fails until a maintainer reconciles both
-# hand-maintained files and re-records with --update. It also checks that every
+# hand-maintained files and the short skill of the plugin, and re-records with
+# --update. It also checks that every
 # file opens with the canonical first line, that the Version agrees across the
 # skill and all files, that the skill carries a well-formed Released line when
 # its version sorts above the undated baseline and that every file carries the
@@ -65,7 +66,9 @@ canonical="site/downloads/cleanlanguage-instructions.md"
 twin29="site/downloads/cleanlanguage-instructions-29k.md"
 eleven="site/downloads/cleanlanguage-instructions-11k.md"
 eight="site/downloads/cleanlanguage-instructions-8k.md"
-hand_maintained=("${eleven}" "${eight}")
+# The short skill of the plugin, hand-maintained from the skill as the 2 files above are.
+short_skill="cleanlanguage/skills/cleanlanguage-short/SKILL.md"
+hand_maintained=("${eleven}" "${eight}" "${short_skill}")
 all_files=("${canonical}" "${twin29}" "${eleven}" "${eight}")
 opening="This is the Clean Language skill, written out as rules. Apply it to the writing in this conversation unless I tell you not to."
 
@@ -247,7 +250,7 @@ recorded="$(tr -d '[:space:]' < "${recorded_file}")"
 if [ "${computed}" != "${recorded}" ]; then
   cat >&2 <<EOF
 The skill source changed but the condensed portable files were not reconciled.
-Review ${eleven} and ${eight}, bring them into line with the skill, then re-record:
+Review ${eleven}, ${eight} and ${short_skill}, bring them into line with the skill, then re-record:
   tools/check-portable-text-sync.sh --update
 Recorded: ${recorded}
 Computed: ${computed}

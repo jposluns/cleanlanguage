@@ -400,10 +400,11 @@ FURTHER_INPUTS = (
 # launches it makes, the paths that the script reads itself or through the programs it runs that are not
 # python3, as path filters: tools/check-portable-text-sync.sh --update hashes SKILL.md and the .md files that
 # find lists under references/, reads the recorded hash with tr, and reads the 4 size-labelled files with head,
-# cmp and wc.
+# cmp and wc; when the source hash has changed, git diff reads the 2 hand-maintained files and the short skill.
 PINNED_READS = {
     "tools/check-portable-text-sync.sh": (
         "cleanlanguage/skills/cleanlanguage/SKILL.md",
+        "cleanlanguage/skills/cleanlanguage-short/SKILL.md",
         "cleanlanguage/skills/cleanlanguage/references/**",
         "tools/portable-text-skill-source.sha256",
         "site/downloads/cleanlanguage-instructions.md",
@@ -519,6 +520,7 @@ UNDECLARED_READS = {
     "tools/portable-text-skill-source.sha256": (
         *SITE_BUILD_READS,
         *HAND_EDITED,
+        "cleanlanguage/skills/cleanlanguage-short/SKILL.md",
         "tools/portable-text-skill-source.sha256",
         "tools/build-portable-text.py",
         "tools/skill-version.py",

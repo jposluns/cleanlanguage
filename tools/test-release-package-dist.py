@@ -582,14 +582,18 @@ refuses the 2 paths, and its expected entry list adds LICENSE and NOTICE.md
 by name to the entries of the git tree, so with the copies in the tree it
 would list each twice. It also zips the files at the archive root, where
 release 1.0.18 puts every entry under 1 top-level cleanlanguage/ folder.
-REFERENCE_EDITS makes 9 edits to its text, in turn, each of which must
+REFERENCE_EDITS makes 12 edits to its text, in turn, each of which must
 match exactly once in the text that the edits before it leave, or the
 set-up ends with an error. 2 serve the licence copies: the allowlist
 admits the 2 paths, and the expected entry list drops them from the
 entries of the git tree. 7 serve the wrapped layout: zip runs in the
 folder that holds cleanlanguage/, and the expected entry list, the layout
 checks and the map from each entry to its git blob name each entry with
-its cleanlanguage/ folder. The reference still writes the root LICENSE
+its cleanlanguage/ folder. 3 serve the short skill, which the reference
+predates and which ships in the plugin zip only: the allowlist admits its
+SKILL.md, the expected entry list drops it from the entries of the git
+tree, and the layout removes it and its folder before the rmdir of
+skills/. The reference still writes the root LICENSE
 and NOTICE.md into its layout, over the copies that git archive laid out
 there, and the packager under test refuses a copy whose git blob differs
 from its root file's. Case 1 checks that both builds zip the same bytes
@@ -624,8 +628,9 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 TOOLS = ("release-package.sh", "skill-release-date.py", "skill-release-date-client.py")
 REFERENCE_COMMIT = "8d6de113182691d313c7cb6bdfb01df7423d280c"
-# The 9 edits that adapt the packager of REFERENCE_COMMIT to the licence
-# copies and to the wrapped layout, each as (text, replacement), made in
+# The 12 edits that adapt the packager of REFERENCE_COMMIT to the licence
+# copies, to the wrapped layout and to the short skill, each as (text,
+# replacement), made in
 # turn; each text must occur exactly once in the text that the edits before
 # it leave. The first admits cleanlanguage/LICENSE and
 # cleanlanguage/NOTICE.md to its allowlist; the second drops them from the
@@ -640,6 +645,11 @@ REFERENCE_COMMIT = "8d6de113182691d313c7cb6bdfb01df7423d280c"
 # cleanlanguage/; and the ninth maps each entry under cleanlanguage/ to its
 # git blob, the root LICENSE and NOTICE.md for the licence entries, as
 # before.
+# The last 3 serve the short skill, which ships in the plugin zip only:
+# the tenth admits its SKILL.md to the allowlist; the eleventh drops it
+# from the entries of the git tree in the expected entry list; and the
+# twelfth removes it and its folder from the layout before the rmdir of
+# skills/, which fails on a folder that is not empty.
 REFERENCE_EDITS = (
     (b"'^cleanlanguage/(plugin\\.json|", b"'^cleanlanguage/(LICENSE|NOTICE\\.md|plugin\\.json|"),
     (b"      | grep -Fvx 'cleanlanguage/plugin.json' \\\n",
@@ -678,6 +688,15 @@ REFERENCE_EDITS = (
      b"    cleanlanguage/SKILL.md) blob=\"HEAD:cleanlanguage/skills/cleanlanguage/SKILL.md\" ;;\n"
      b"    cleanlanguage/references/*) blob=\"HEAD:cleanlanguage/skills/cleanlanguage/${entry#cleanlanguage/}\" ;;\n"
      b"    *) blob=\"HEAD:${entry}\" ;;\n"),
+    (b"'^cleanlanguage/(LICENSE|NOTICE\\.md|plugin\\.json|",
+     b"'^cleanlanguage/(LICENSE|NOTICE\\.md|plugin\\.json|skills/cleanlanguage-short/SKILL\\.md|"),
+    (b"      | grep -Fvx 'cleanlanguage/NOTICE.md' \\\n",
+     b"      | grep -Fvx 'cleanlanguage/NOTICE.md' \\\n"
+     b"      | grep -Fvx 'cleanlanguage/skills/cleanlanguage-short/SKILL.md' \\\n"),
+    (b"rmdir \"${staging}/cleanlanguage/skills\"\n",
+     b"rm \"${staging}/cleanlanguage/skills/cleanlanguage-short/SKILL.md\"\n"
+     b"rmdir \"${staging}/cleanlanguage/skills/cleanlanguage-short\"\n"
+     b"rmdir \"${staging}/cleanlanguage/skills\"\n"),
 )
 KEEP = "keep.txt"
 KEEP_TEXT = b"a file the packager does not write\n"
@@ -1561,7 +1580,8 @@ class DistTests(unittest.TestCase):
             names = [n for n in archive.namelist() if not n.endswith("/")]
             self.assertEqual(sorted(names), sorted(self.tree_files))
             for required in ("cleanlanguage/.claude-plugin/plugin.json", "cleanlanguage/plugin.json",
-                             "cleanlanguage/skills/cleanlanguage/SKILL.md"):
+                             "cleanlanguage/skills/cleanlanguage/SKILL.md",
+                             "cleanlanguage/skills/cleanlanguage-short/SKILL.md"):
                 self.assertIn(required, names)
             for name in names:
                 self.assertEqual(archive.read(name), git("-C", str(self.clone), "cat-file", "blob", "HEAD:" + name),
@@ -1843,14 +1863,15 @@ class DistTests(unittest.TestCase):
         describes: the only first path part is cleanlanguage, no name has an
         empty, . or .. part or a backslash, the only SKILL.md entry is
         cleanlanguage/SKILL.md, and the file entries are the git tree under
-        cleanlanguage/ less both manifests, with skills/cleanlanguage/
-        flattened."""
+        cleanlanguage/ less both manifests and the short skill, with
+        skills/cleanlanguage/ flattened."""
         self.good_build()
         expected = sorted(
             "cleanlanguage/" + name[len("cleanlanguage/skills/cleanlanguage/"):]
             if name.startswith("cleanlanguage/skills/cleanlanguage/") else name
             for name in self.tree_files
-            if name not in ("cleanlanguage/.claude-plugin/plugin.json", "cleanlanguage/plugin.json"))
+            if name not in ("cleanlanguage/.claude-plugin/plugin.json", "cleanlanguage/plugin.json",
+                            "cleanlanguage/skills/cleanlanguage-short/SKILL.md"))
         for zip_name in ("cleanlanguage.zip", "cleanlanguage-%s.zip" % self.version):
             with self.subTest(zip_name), zipfile.ZipFile(self.dist / zip_name) as archive:
                 names = archive.namelist()
@@ -4327,7 +4348,8 @@ class TraceReaderTests(unittest.TestCase):
         "REPO": "the root of the checkout, which the set-up clones",
         "TOOLS": "the tools that the set-up copies into the clone",
         "REFERENCE_COMMIT": "the commit whose packager the set-up reads for the reference build",
-        "REFERENCE_EDITS": "the edits that adapt the reference packager to the licence copies and the wrapped layout",
+        "REFERENCE_EDITS": "the edits that adapt the reference packager to the licence copies, the wrapped layout "
+                           "and the short skill",
         "KEEP": "the name of a planted file that a build must keep",
         "KEEP_TEXT": "the text of that planted file",
         "ALPHABET": "the characters that the near misses insert or put in place of another",

@@ -282,7 +282,7 @@ plugin_manifests() {
   claude plugin validate ./cleanlanguage --strict || status=1
   staged="$(mktemp -d)" || return 1
   mkdir -p "${staged}/skills" || status=1
-  cp -r cleanlanguage/skills/cleanlanguage "${staged}/skills/cleanlanguage" || status=1
+  cp -r cleanlanguage/skills/. "${staged}/skills/" || status=1
   claude plugin validate "${staged}/skills" --strict || status=1
   rm -rf "$staged"
   return "$status"
@@ -420,6 +420,8 @@ run python3 -I tools/test-sitemap.py
 # skill-discovery.yml
 run python3 -I tools/test-skill-discovery.py
 run python3 -I tools/check-skill-discovery.py
+run python3 -I tools/test-check-standalone-skill.py
+run python3 -I tools/check-standalone-skill.py
 # workflow-isolation.yml, after tools/test-portable-text-sync-workflow.py above
 run python3 -I tools/test-workflow-launch-isolation.py
 run python3 -I tools/test-shell-launch-isolation.py

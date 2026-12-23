@@ -32,7 +32,8 @@
 #      which rejects executable files (100755), symlinks (120000), and
 #      submodules (160000) in 1 comparison.
 #   3. Requires every path to match the package allowlist by shape:
-#      skills/cleanlanguage/SKILL.md, the Claude manifest at
+#      skills/cleanlanguage/SKILL.md, the short skill at
+#      skills/cleanlanguage-short/SKILL.md, the Claude manifest at
 #      .claude-plugin/plugin.json, the Agent Plugins manifest at plugin.json,
 #      agent configuration in agents/, the CL_icon files in assets/, Markdown
 #      references in skills/cleanlanguage/references/, and the licence files
@@ -50,14 +51,16 @@
 #      quotes, single quotes, or none.
 #   5. Lays out the package from git archive in src/ of its work folder,
 #      removes both plugin manifests, which ship through the marketplace
-#      rather than the zip, moves SKILL.md and references/ from
+#      rather than the zip, removes the short skill, which ships in the
+#      plugin zip only, moves SKILL.md and references/ from
 #      skills/cleanlanguage/ up to cleanlanguage/, and zips the files under
 #      1 top-level cleanlanguage/ folder (cleanlanguage/SKILL.md,
 #      cleanlanguage/agents/, cleanlanguage/assets/,
 #      cleanlanguage/references/, cleanlanguage/LICENSE,
 #      cleanlanguage/NOTICE.md), the skill folder named as the skill, so the
 #      zip holds exactly what git records under cleanlanguage/, licence files
-#      included, minus both manifests and the skills/cleanlanguage/ nesting,
+#      included, minus both manifests, the short skill and the
+#      skills/cleanlanguage/ nesting,
 #      whatever state the checkout is in.
 #   6. Verifies the archive against an expected entry list derived from the
 #      same git tree, excluding the plugin manifest, and verifies every
@@ -70,7 +73,8 @@
 #      plugin/ of the work folder, stamped and moded as in step 5, and zips it
 #      with the same recipe under its 1 top-level cleanlanguage/ folder, so
 #      the plugin zip holds exactly what git records under cleanlanguage/,
-#      both manifests and the skills/cleanlanguage/ nesting included. Writes
+#      both manifests, the short skill and the skills/cleanlanguage/ nesting
+#      included. Writes
 #      SHA256SUMS, the 2 versioned .sha256 files joined in LC_ALL=C name
 #      order. Verifies the plugin zip's entry list against the git tree, its
 #      structure, and every entry's bytes against its git blob, then that
@@ -540,7 +544,9 @@ git cat-file -e HEAD:.claude-plugin/marketplace.json 2>/dev/null \
   || fail ".claude-plugin/marketplace.json is missing at HEAD"
 
 # The plugin zip carries 2 manifests that name a version, the Claude Code
-# manifest and the Agent Plugins manifest; no other packaged file names one.
+# manifest and the Agent Plugins manifest. The short skill names one too:
+# the required check Skill discovery holds it to the SKILL.md version, and
+# this build does not read it.
 # Each must name the SKILL.md version, so a build whose manifests a version
 # bump left behind is refused, naming the file. A manifest that is missing,
 # cannot be read as JSON, or whose version is not a string is refused too.
@@ -578,7 +584,7 @@ files="$(git ls-tree -r HEAD --name-only -- cleanlanguage)"
 grep -Eq '^cleanlanguage/skills/cleanlanguage/references/[a-z0-9]([a-z0-9-]*[a-z0-9])?\.md$' <<< "${files}" \
   || fail "cleanlanguage/skills/cleanlanguage/references holds no Markdown reference at HEAD"
 unexpected="$(printf '%s\n' "${files}" | grep -Ev \
-  '^cleanlanguage/(LICENSE|NOTICE\.md|plugin\.json|skills/cleanlanguage/SKILL\.md|\.claude-plugin/plugin\.json|agents/[a-z0-9]([a-z0-9-]*[a-z0-9])?\.yaml|assets/CL_icon\.(png|svg)|skills/cleanlanguage/references/[a-z0-9]([a-z0-9-]*[a-z0-9])?\.md)$' \
+  '^cleanlanguage/(LICENSE|NOTICE\.md|plugin\.json|skills/cleanlanguage/SKILL\.md|skills/cleanlanguage-short/SKILL\.md|\.claude-plugin/plugin\.json|agents/[a-z0-9]([a-z0-9-]*[a-z0-9])?\.yaml|assets/CL_icon\.(png|svg)|skills/cleanlanguage/references/[a-z0-9]([a-z0-9-]*[a-z0-9])?\.md)$' \
   || true)"
 if [ -n "${unexpected}" ]; then
   printf 'release-package: paths outside the package allowlist:\n%s\n' "${unexpected}" >&2
@@ -674,6 +680,12 @@ rmdir "${work}/src/cleanlanguage/.claude-plugin"
 # skill folder, named as the skill, at the zip root, so SKILL.md and
 # references/ move up to cleanlanguage/ here.
 # rmdir, not rm -rf, so an unexpected extra entry under skills/ fails loudly.
+# The short skill ships in the plugin zip only, so it leaves src/ here; a
+# tree without it skips the step.
+if [ -e "${work}/src/cleanlanguage/skills/cleanlanguage-short" ]; then
+  rm "${work}/src/cleanlanguage/skills/cleanlanguage-short/SKILL.md"
+  rmdir "${work}/src/cleanlanguage/skills/cleanlanguage-short"
+fi
 mv "${work}/src/cleanlanguage/skills/cleanlanguage/SKILL.md" "${work}/src/cleanlanguage/SKILL.md"
 mv "${work}/src/cleanlanguage/skills/cleanlanguage/references" "${work}/src/cleanlanguage/references"
 rmdir "${work}/src/cleanlanguage/skills/cleanlanguage"
@@ -730,6 +742,7 @@ expected="$(
     printf '%s\n' "${files}" \
       | grep -Fvx 'cleanlanguage/.claude-plugin/plugin.json' \
       | grep -Fvx 'cleanlanguage/plugin.json' \
+      | grep -Fvx 'cleanlanguage/skills/cleanlanguage-short/SKILL.md' \
       | sed 's#^cleanlanguage/skills/cleanlanguage/#cleanlanguage/#'
   } | LC_ALL=C sort
 )"
@@ -862,8 +875,8 @@ if ! LC_ALL=C tr -d '\000' < "${work}/SHA256SUMS" | cmp -s - "${work}/SHA256SUMS
 fi
 
 # The plugin zip's entry list must equal the git tree under cleanlanguage/
-# exactly, with no filter: both manifests and the skills/cleanlanguage/
-# nesting stay.
+# exactly, with no filter: both manifests, the short skill and the
+# skills/cleanlanguage/ nesting stay.
 plugin_zip="${work}/cleanlanguage-plugin-${version}.zip"
 plugin_expected="$(printf '%s\n' "${files}" | LC_ALL=C sort)"
 plugin_actual="$(unzip -Z1 "${plugin_zip}" | grep -v '/$' | LC_ALL=C sort)"
