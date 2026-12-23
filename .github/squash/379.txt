@@ -35,8 +35,9 @@ is cut at 8,000 bytes ends before that section.
   stands in the short skill alone. The gate also requires that the
   last section of the full skill is the one that this rule names. It
   compares wordings and does not judge meaning. It reads a heading
-  only as a line that starts with 1 to 6 number signs, and knows no
-  code fence and no underlined heading.
+  only as a line that starts with 1 to 6 number signs, then 1 or more
+  spaces or tabs, then a character that is not white space, and knows
+  no code fence and no underlined heading.
 - The strict validation of front matter stages every skill, not only
   the full one.
 - The packager admits the short skill and keeps it out of the skill

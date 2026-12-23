@@ -572,7 +572,8 @@ class Pointer(StandaloneSkillCase):
             for written in (name, name.upper()):
                 with self.subTest(name=written):
                     self.write(SHORT, original + b"Run " + written.encode("ascii") + b" before delivery.\n")
-                    self.assertIn(f"reference file {name}", self.assert_refused("pointer"))
+                    self.assertIn(f"pointer: the text holds the name of the reference file {name}\n",
+                                  self.assert_refused("pointer"))
 
     def test_each_bracket(self) -> None:
         lines = (
@@ -603,7 +604,10 @@ class Pointer(StandaloneSkillCase):
         for run, mark in runs:
             with self.subTest(run=run):
                 self.write(SHORT, original + b"See " + run.encode("ascii") + b" for more.\n")
-                self.assertIn(f"holds {run!r}, with {mark} outside an address", self.assert_refused("pointer"))
+                self.assertIn(f"holds {run!r}, with {mark} outside an address that this gate records "
+                              f"({', '.join(gate.ADDRESSES)}); a recorded address stands whole, at the start of that "
+                              "text or after 1 ( that starts it, with nothing after it but the closing punctuation "
+                              ") . , ; and :\n", self.assert_refused("pointer"))
 
     def test_each_longer_or_altered_form_of_the_recorded_address(self) -> None:
         """The recorded text is part of the run, or the run is the recorded
@@ -656,7 +660,8 @@ class Pointer(StandaloneSkillCase):
     def test_references_folder_empty(self) -> None:
         shutil.rmtree(self.root / gate.REFERENCES)
         (self.root / gate.REFERENCES).mkdir()
-        self.assertIn("holds no file", self.assert_refused("pointer", code=3))
+        self.assertIn("holds no file, so the pointer check would have no name of a reference file to look for\n",
+                      self.assert_refused("pointer", code=3))
 
     def test_folder_in_the_references_folder(self) -> None:
         (self.root / gate.REFERENCES / "empty").mkdir()
@@ -808,6 +813,24 @@ class Rules(StandaloneSkillCase):
         self.assertIn(f"the last section of {FULL} is '##\\tAfterword'", err)
         self.assertNotIn("no longer holds the rule", err)
 
+    def test_full_skill_with_a_later_heading_after_a_space_and_a_tab(self) -> None:
+        self.write(FULL, self.read(FULL) + b"\n## \tAfterword\n\nMore text.\n")
+        err = self.assert_refused("rule")
+        self.assertIn(f"the last section of {FULL} is '## \\tAfterword'", err)
+        self.assertNotIn("no longer holds the rule", err)
+
+    def test_full_skill_with_a_heading_after_a_tab_inside_a_section(self) -> None:
+        """A line of number signs, a tab and text, set after the heading of a
+        section, starts a section of its own, so the rule of the section that
+        it cuts is no longer in its section. The last section stays."""
+        heading = b"\n" + gate.AUDIT.encode("ascii") + b"\n"
+        self.replace(FULL, heading, heading + b"\n##\tInserted\n")
+        err = self.assert_refused("rule")
+        self.assertIn(f"{FULL} no longer holds the rule 'audit before delivery' (revise, then deliver) in its section "
+                      f"{gate.AUDIT!r}", err)
+        self.assertEqual(err.count("no longer holds the rule"), 1)
+        self.assertNotIn("the last section of", err)
+
     def test_each_heading_of_the_full_skill_with_2_spaces(self) -> None:
         """A heading that RULES names, written with 2 spaces after its number
         signs, is another heading by its text, so its rules lose their
@@ -825,10 +848,19 @@ class Rules(StandaloneSkillCase):
                 self.assertEqual("the last section of" in err, section == gate.LAST_SECTION)
 
     def test_each_later_heading_that_the_gate_does_not_read_passes(self) -> None:
-        # The limit that the gate states: an underlined heading and a heading
-        # after leading spaces start no section.
+        # The limit that the gate states: none of these forms starts a
+        # section. An underlined heading; a heading after leading spaces; a
+        # heading in a block quote and one in a list item; number signs that
+        # stand alone, number signs with only a space after them, and number
+        # signs with a space and then a no-break space before the text; a
+        # heading after a carriage return that no line feed follows; and a
+        # heading written as an HTML element.
         original = self.read(FULL)
-        for later in (b"\nAfterword\n=========\n\nMore text.\n", b"\n   ## Afterword\n\nMore text.\n"):
+        for later in (b"\nAfterword\n=========\n\nMore text.\n", b"\n   ## Afterword\n\nMore text.\n",
+                      b"\n> ## Afterword\n\nMore text.\n", b"\n- ## Afterword\n\nMore text.\n",
+                      b"\n##\n\nMore text.\n", b"\n## \n\nMore text.\n",
+                      "\n## \u00a0Afterword\n\nMore text.\n".encode("utf-8"),
+                      b"\nMore text.\r## Afterword\n\nMore text.\n", b"\n<h2>Afterword</h2>\n\nMore text.\n"):
             with self.subTest(later=later):
                 self.write(FULL, original + later)
                 self.assert_passes()

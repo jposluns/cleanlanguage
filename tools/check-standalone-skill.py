@@ -78,15 +78,20 @@ patterns are a label alone (the 5 modes, and every context but Email), so they
 show that the label stands, not what follows it. A rule of the full skill that
 RULES does not list is not seen. A heading is a line that starts with 1 to 6
 number signs, then 1 or more spaces or tabs, then a character that is not white
-space. The gate does not know code fences, so a line of that form inside a code
-fence counts as a heading. It does not read these forms, which a Markdown
-reader takes as a heading: an underlined heading; a heading after 1 to 3
+space. The gate reads a heading in some places where a Markdown reader does
+not. A code fence is an example: the gate does not know code fences, so a line
+of that form inside a code fence counts as a heading. An HTML comment is
+another. The gate does not read these forms, which a Markdown reader takes as a
+heading: an underlined heading; a heading after 1 to 3
 leading spaces; a heading in a block quote or in a list item; a heading whose
 number signs stand alone, or in which nothing or other white space, such as a
 no-break space, follows the spaces or tabs; a heading after a carriage return
 that no line feed follows, since the gate ends a line only at a line feed; and
-a heading written as an HTML element. A section that starts with a heading of 1
-of these forms is not seen as a section. The front
+a heading written as an HTML element. The list is not complete. Other examples
+are number signs with no space after them, which some readers take as a
+heading, a heading after a byte order mark, and a heading in a footnote. A
+section that starts with a heading that the gate does not read, of these forms
+or of another, is not seen as a section. The front
 matter check holds the file to its start, so a second block after the recorded
 one passes. The stamp check does not see a stamp-like line whose first word is
 another one, such as Release date, or whose first word holds markup, and it
@@ -397,8 +402,8 @@ def check_pointer(root: Path, text: str) -> list:
             rest = WHOLE_ADDRESS.sub("", run).lower()
             problems += [f"pointer: line {number} holds {run!r}, with {mark} outside an address that this gate "
                          f"records ({', '.join(ADDRESSES)}); a recorded address stands whole, at the start of that "
-                         "text or after 1 ( that starts it, with nothing after it but closing punctuation"
-                         for mark in ADDRESS_MARKS if mark in rest]
+                         "text or after 1 ( that starts it, with nothing after it but the closing punctuation "
+                         ") . , ; and :" for mark in ADDRESS_MARKS if mark in rest]
             if MD_NAME.search(rest):
                 problems.append(f"pointer: line {number} holds {run!r}, with a file name that ends in .md")
     if "references/" in lowered:
@@ -448,9 +453,10 @@ def check_rules(root: Path, body: str) -> list:
 
 
 def collect(root: Path, problems: list) -> int:
-    """Add the problems of the short skill of root to problems, and return the
-    number of bytes of its SKILL.md, which is read once, here, or 0 when the
-    layout check fails and the file is not read."""
+    """Add the problems of the short skill of root to problems, a list that is
+    empty at the start, and return the number of bytes of its SKILL.md, which
+    is read once, here, or 0 when the layout check fails and the file is not
+    read."""
     problems += check_layout(root)
     if problems:
         return 0
