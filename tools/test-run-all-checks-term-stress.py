@@ -57,7 +57,11 @@ alive at the kill call but already inside its own cleanup ignores the TERM,
 as the script's cleanup is written to do, and ends with its own status and
 no stopped-by message; this test cannot tell that from a signal path that
 failed, so a certain attempt of that kind fails, and its failure text says
-so, while one found exited at the first look is doubtful.
+so, while one found exited at the first look is doubtful. A script that the
+TERM itself killed, with status -15, was not inside its cleanup: either its
+signal path failed or it had not yet set its traps, as on a slow machine
+after the 10 seconds with no record of the slow stub's call, and the
+failure text of that status names these 2 causes.
 
 Error output. The script's standard error goes to a file in the scratch
 folder of the attempt and its standard output to the null device. The test
@@ -76,9 +80,17 @@ summary line: the attempt in flight sends its
 battery a TERM, so that the script's own cleanup ends the jobs, which run
 in process groups of their own, kills the script's process group when the
 script has not exited after 10 seconds, and the temporary tree is removed
-on that exit. A TERM that arrives while such a clean-up step runs, after a
-failure or after the last attempt was judged changes nothing: the step
-runs to its end, and the summary and the status are those of the run.
+on that exit. A TERM that arrives while such a clean-up step runs never
+cuts it short: the step runs to its end. Once the waits of an attempt are
+over, the record is not read again in that attempt. So a TERM that arrives
+after the waits of an attempt that fails, or of the last attempt that the
+attempt cap allows, changes nothing: the summary and the status are those
+of the run. A TERM during the clean-up that follows an earlier TERM changes
+nothing either: the run still ends with status 143 and no summary line. A
+TERM after the waits of any other attempt is read before the next attempt
+would start, and before the time budget is compared with the clock, so it
+ends the run with status 143 and no summary line even where the budget
+would have ended the run with a summary.
 
 Limits of that ending. A KILL, a HUP or a QUIT ends this test at once, with
 no clean-up. An INT raises KeyboardInterrupt wherever it arrives: in the
@@ -308,7 +320,18 @@ def one_attempt(tree: Path, scratch: Path, failures: list, skipped: list,
             f"attempt {n}: cleanup's wait reported a pid that is not a "
             f"child of this shell; stderr tail: {tail!r}")
     if certain:
-        if child.returncode != 1 or not handled:
+        if child.returncode == -signal.SIGTERM:
+            # The TERM itself killed the script, so the script did not
+            # ignore it and was not inside its cleanup.
+            failures.append(
+                f"attempt {n}: the TERM itself ended the script, with status "
+                f"{child.returncode}, not with status 1 and its trap's "
+                "stopped-by message, so it was not inside its own cleanup, "
+                "which ignores a TERM; either its signal path failed or it "
+                "had not yet set its traps, as on a slow machine after the "
+                "10 seconds with no record of the slow stub's call, and this "
+                f"test cannot tell which; stderr tail: {tail!r}")
+        elif child.returncode != 1 or not handled:
             failures.append(
                 f"attempt {n}: after the TERM the script ended with status "
                 f"{child.returncode}, not with status 1 and its trap's "

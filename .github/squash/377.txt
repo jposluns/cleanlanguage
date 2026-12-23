@@ -17,15 +17,20 @@ What is proven:
   these signs in tools/test-run-all-checks.py: no exit within 300
   seconds of a TERM, a work folder left behind and the message above,
   repeated.
+- On 2026-12-23 a full local run of the battery, with the script as it
+  was before this change, failed in the same test with all 3 signs, on
+  bash 5.3.9.
 - The hang was reproduced on bash 5.3.9 with the script as it was before
   this change. On 2026-12-22, with an earlier version of the stress test
   added here, a first run on that script passed 200 attempts and a
   second run hung at attempt 383. With that version, the changed script
   passed 200 of 200.
 
-What is only probable: 2 runs of 2026-12-22, 51136240752 and
-51185963255, lost their runner in the same step, 6 to 7 minutes after it
-started; a whole normal run of the workflow takes about 1 to 2 minutes.
+What is only probable: 4 runs lost their runner in the same step,
+51136240752 and 51185963255, both of 2026-12-22, and 51232345576 and
+51299406541, both of 2026-12-23 in UTC. In 3 of the 4 the step ended 6
+to 7 minutes after it started, and 51232345576 shows no end of the
+step; a whole normal run of the workflow takes about 1 to 2 minutes.
 No log of them shows the message, so a failure of the hosted runner is
 not ruled out. The loop would explain them: the test sends its output to
 a file with no size limit until the 300-second bound, and then reads
@@ -63,7 +68,7 @@ Limits:
   that it is gone. At the rate seen on 2026-12-22, 200 passes are weak
   evidence; the check on the text of cleanup is the lasting guard.
 - That check compares text and runs nothing. It closes a change to the
-  text of cleanup and nothing else. Text outside the function that
+  text that it compares and nothing else. Text outside the function that
   changes what runs still passes, such as a later definition that a
   sourced file makes, or that eval makes from text that spells none,
   another exit trap, or a redefined kill or wait.
@@ -79,15 +84,18 @@ Limits:
   skipped and the doubtful attempts with their exit statuses, and a run
   with no certain attempt fails. A script that is alive but already
   inside cleanup ignores the TERM; the test cannot tell that from a
-  signal path that failed, and its failure text says so.
+  signal path that failed, and its failure text says so. A script that
+  the TERM itself killed was not inside cleanup; its failure text names
+  the 2 causes left, a signal path that failed and traps not yet set.
 - The stress test keeps the error output in a file and reads at most the
   first and the last 1048576 bytes of it. The file has no size limit of
   its own during the 20 seconds of the bound.
 - A TERM for the stress test is only recorded, so that it cannot cut a
   clean-up step short; the test ends its battery and removes its
-  temporary tree. A KILL, a HUP or a QUIT, an INT during a clean-up step
-  and an INT while a battery is being started can leave the temporary
-  tree, and a script that hangs, behind.
+  temporary tree, though stub jobs of a script that hangs can live on
+  for about 10 seconds. A KILL, a HUP or a QUIT, an INT during a
+  clean-up step and an INT while a battery is being started can leave
+  the temporary tree, and a script that hangs, behind.
 - The time budget of the stress test is checked only before an attempt
   starts, so a run can pass it by 1 attempt. The summary names the cap
   that ended the run.
