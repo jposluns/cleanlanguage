@@ -1,0 +1,40 @@
+Add a short skill for clients that cut at 8,000 bytes (#379)
+
+Codex CLI 0.172.0 and 0.180.0 pass only the first 8,000 bytes of a
+skill of this plugin that is called by name, and give the model no
+sign of the cut. The full skill holds 11,921 bytes, so its context
+defaults, its restructuring rule, its audit and its AIQT rule never
+arrive there.
+
+The plugin therefore gets a second skill,
+cleanlanguage/skills/cleanlanguage-short/SKILL.md: the rules of the
+standard in 1 file of fewer than 7,900 bytes, plain ASCII, with no
+reference file. The full skill keeps its text and stays the authority
+and the default. The short skill says so in its body, and its
+description limits it to a call by name.
+
+- The Claude Code manifest declares the short skill.
+- tools/check-standalone-skill.py and its test join the required
+  check Skill discovery and the local battery. The gate holds the
+  short skill to 1 file of at most 8,000 bytes of ASCII, to its front
+  matter, to the Version and Released values of the full skill, to no
+  pointer to a reference file, and to a list of rules that the full
+  skill must hold too.
+- The strict validation of front matter stages every skill, not only
+  the full one.
+- The packager admits the short skill and keeps it out of the skill
+  zip; the plugin zip holds it. The packaging test adapts its
+  reference packager in 3 more edits.
+- The portable text gate names the short skill among the files that a
+  maintainer reconciles when the skill changes.
+- README.md and INSTALL.md state what the plugin holds.
+
+The version does not change, and no release, no change of the website
+and no change of the shared marketplace is part of this commit. The
+short skill reaches users with the next release.
+
+Checks: bash tools/run_all_checks.sh exits 0 on the branch with the
+pinned Claude Code CLI.
+
+Not checked by this commit: that Codex loads the short skill whole,
+and how each client calls it. Both are tested before the release.
