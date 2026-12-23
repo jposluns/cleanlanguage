@@ -1,0 +1,57 @@
+Reap each battery job by its pid after a stop signal (#377)
+
+tools/run_all_checks.sh, the local battery, runs its commands in a pool
+of background jobs and removes its work folder in a function, cleanup,
+that runs on every exit after its traps are set. After a stop signal,
+such as TERM, cleanup ended its reaping with a bare wait, one that names
+no pid.
+
+What broke: when the signal interrupts the wait -n -p of the pool while
+bash is reaping a job, that bare wait can loop forever. It prints "wait:
+pid N is not a child of this shell" again and again, so the script
+neither exits nor removes its work folder.
+
+What is proven:
+
+- Run 49559493371 of the Workflow launch isolation workflow failed with
+  these signs in tools/test-run-all-checks.py: no exit within 300
+  seconds of a TERM, a work folder left behind and the message above,
+  repeated.
+- The hang was reproduced on bash 5.3.9 with the script as it was before
+  this change. On 2026-12-22, with the stress test added here, a first
+  run on that script passed 200 attempts and a second run hung at
+  attempt 383. The changed script passed 200 of 200.
+
+What is only probable: 2 runs of 2026-12-22, 51136240752 and
+51185963255, lost their runner in the same step, 6 to 7 minutes after it
+started; a whole normal run of the workflow takes about 1 to 2 minutes.
+No log of them shows the message, so a failure of the hosted runner is
+not ruled out. The loop would explain them: the test sends its output to
+a file with no size limit until the 300-second bound, and then reads
+that file whole.
+
+The change:
+
+- cleanup waits for each job by its pid. Such a wait returns at once for
+  a job that bash has already reaped. The signals that cleanup sends,
+  and their order, stay as they were.
+- tools/test-run-all-checks.py, which the battery and CI run, fails when
+  a line of cleanup holds a wait of any other form, or when no such wait
+  stands in a loop over the jobs. It reads the text of the function. It
+  also records the new digest of the script.
+- tools/test-run-all-checks-term-stress.py is new. It builds a battery
+  of stubs, sends it a TERM while its jobs are exiting and checks for
+  each of the 3 signs, with a bound of 20 seconds. It is a manual tool
+  that no suite or workflow runs.
+
+Limits:
+
+- The fault inside bash is inferred from what bash does; its source was
+  not read. The repair was run on bash 5.3.9 only, while the script
+  admits bash 5.1 and later.
+- The hang depends on timing, so a pass of the stress test does not show
+  that it is gone. At the rate seen on 2026-12-22, 200 passes are weak
+  evidence; the check on the text of cleanup is the lasting guard.
+- The test still reads the whole error output of a case and prints no
+  line before a case starts. Neither is changed here.
+- A job that a KILL does not end can still hold cleanup, as before.
