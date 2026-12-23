@@ -66,8 +66,8 @@ The checks, each named by the word that starts its message:
                 its section of the full skill fails here until the short skill
                 and this list follow. The last section of the full skill is
                 LAST_SECTION, which the short skill names in its rule for a
-                session that holds both skills. This check runs when the front
-                matter check passes.
+                session that holds both skills. This check runs only when the
+                front matter check passes.
 
 What the checks do not show. The rule check reads fixed wordings and does not
 judge meaning. It shows that each wording stands in the short skill, anywhere
@@ -77,10 +77,16 @@ keeps each wording and changes the sense around it passes. 11 of the 28
 patterns are a label alone (the 5 modes, and every context but Email), so they
 show that the label stands, not what follows it. A rule of the full skill that
 RULES does not list is not seen. A heading is a line that starts with 1 to 6
-number signs, a space and a further character. The gate does not know code
-fences, underlined headings or headings after leading spaces, so a line of
-that form inside a code fence counts as a heading, and a section that starts
-with an underlined or indented heading is not seen as a section. The front
+number signs, then 1 or more spaces or tabs, then a character that is not white
+space. The gate does not know code fences, so a line of that form inside a code
+fence counts as a heading. It does not read these forms, which a Markdown
+reader takes as a heading: an underlined heading; a heading after 1 to 3
+leading spaces; a heading in a block quote or in a list item; a heading whose
+number signs stand alone, or in which nothing or other white space, such as a
+no-break space, follows the spaces or tabs; a heading after a carriage return
+that no line feed follows, since the gate ends a line only at a line feed; and
+a heading written as an HTML element. A section that starts with a heading of 1
+of these forms is not seen as a section. The front
 matter check holds the file to its start, so a second block after the recorded
 one passes. The stamp check does not see a stamp-like line whose first word is
 another one, such as Release date, or whose first word holds markup, and it
@@ -94,11 +100,11 @@ tree at HEAD.
 Exit codes:
   0  the short skill passes every check
   1  1 or more checks failed
-  3  an input could not be read (the short skill, the full skill, or a file
-     of its references folder), that folder lacks the shape that the pointer
-     check needs, or an extractor could not be run or gave no value for the
-     full skill. The message starts with the word of the check, after the
-     messages of the checks that failed before it
+  3  an input could not be read (the short skill or a folder on its path, the
+     full skill, or its references folder or a file of it), that folder lacks
+     the shape that the pointer check needs, or an extractor could not be run
+     or gave no value for the full skill. The message starts with the word of
+     the check, after the messages of the checks that failed before it
 """
 
 from __future__ import annotations
@@ -187,7 +193,7 @@ RULES = (
     ("AIQT", r"where AIQT (\(https://aiqt\.ai\) )?is installed, defer to it on conduct", FULL_SKILL, LAST_SECTION),
 )
 
-HEADING = re.compile(r"#{1,6} +\S")
+HEADING = re.compile(r"#{1,6}[ \t]+\S")
 # The 2 words that make a line read as a stamp when 1 of them is its first
 # word, and the first word of a line: its first run of letters.
 STAMP_WORDS = ("Version", "Released")
@@ -366,7 +372,8 @@ def reference_names(root: Path) -> list:
     except OSError as error:
         raise Unreadable(f"pointer: {REFERENCES} could not be listed: {error}") from None
     if not names:
-        raise Unreadable(f"pointer: {REFERENCES} holds no file, so the pointer check would read nothing")
+        raise Unreadable(f"pointer: {REFERENCES} holds no file, so the pointer check would have no name of a "
+                         "reference file to look for")
     for name in names:
         relative = REFERENCES + "/" + name
         try:
@@ -389,19 +396,23 @@ def check_pointer(root: Path, text: str) -> list:
         for run in line.split(" "):
             rest = WHOLE_ADDRESS.sub("", run).lower()
             problems += [f"pointer: line {number} holds {run!r}, with {mark} outside an address that this gate "
-                         f"records ({', '.join(ADDRESSES)}); a recorded address stands whole, with nothing after it "
-                         "but closing punctuation" for mark in ADDRESS_MARKS if mark in rest]
+                         f"records ({', '.join(ADDRESSES)}); a recorded address stands whole, at the start of that "
+                         "text or after 1 ( that starts it, with nothing after it but closing punctuation"
+                         for mark in ADDRESS_MARKS if mark in rest]
             if MD_NAME.search(rest):
-                problems.append(f"pointer: line {number} holds {run!r}, a file name that ends in .md")
+                problems.append(f"pointer: line {number} holds {run!r}, with a file name that ends in .md")
     if "references/" in lowered:
-        problems.append("pointer: the text names references/")
-    problems += [f"pointer: the text names the reference file {name}" for name in names if name.lower() in lowered]
+        problems.append("pointer: the text holds references/")
+    problems += [f"pointer: the text holds the name of the reference file {name}" for name in names
+                 if name.lower() in lowered]
     return problems
 
 
 def sections_of(text: str) -> tuple:
-    """The heading lines of text in order, and the text of each section by
-    its heading line: the heading line and the lines up to the next one."""
+    """The heading lines of text in order, each less the white space at its
+    end, and the text of each section by its heading line: the heading line
+    and the lines up to the next one. Sections with the same heading line are
+    joined."""
     headings, sections, current = [], {}, None
     for line in text.split("\n"):
         if HEADING.match(line):
@@ -438,7 +449,8 @@ def check_rules(root: Path, body: str) -> list:
 
 def collect(root: Path, problems: list) -> int:
     """Add the problems of the short skill of root to problems, and return the
-    number of bytes of its SKILL.md, which is read once, here."""
+    number of bytes of its SKILL.md, which is read once, here, or 0 when the
+    layout check fails and the file is not read."""
     problems += check_layout(root)
     if problems:
         return 0

@@ -555,14 +555,14 @@ class Pointer(StandaloneSkillCase):
     def test_link_into_references(self) -> None:
         self.append(b"See [the catalogue](references/anti-patterns.md).\n")
         err = self.assert_refused("pointer")
-        self.assertIn("names references/", err)
+        self.assertIn("holds references/", err)
         self.assertIn("reference file anti-patterns.md", err)
         self.assertIn("holds '['", err)
         self.assertIn("holds ']'", err)
 
     def test_folder_in_capitals(self) -> None:
         self.append(b"See the folder References/ for more.\n")
-        self.assertIn("names references/", self.assert_refused("pointer"))
+        self.assertIn("holds references/", self.assert_refused("pointer"))
 
     def test_each_reference_file_name(self) -> None:
         names = sorted(os.listdir(self.root / gate.REFERENCES))
@@ -636,7 +636,7 @@ class Pointer(StandaloneSkillCase):
         for run in runs:
             with self.subTest(run=run):
                 self.write(SHORT, original + b"Before delivering, open " + run.encode("ascii") + b" and follow it.\n")
-                self.assertIn(f"holds {run!r}, a file name that ends in .md", self.assert_refused("pointer"))
+                self.assertIn(f"holds {run!r}, with a file name that ends in .md", self.assert_refused("pointer"))
 
     def test_each_pointer_that_the_check_does_not_see_passes(self) -> None:
         # The limits that the gate states: the bare name of a site, a file
@@ -800,6 +800,12 @@ class Rules(StandaloneSkillCase):
         self.write(FULL, self.read(FULL) + b"\n##  Afterword\n\nMore text.\n")
         err = self.assert_refused("rule")
         self.assertIn(f"the last section of {FULL} is '##  Afterword'", err)
+        self.assertNotIn("no longer holds the rule", err)
+
+    def test_full_skill_with_a_later_heading_after_a_tab(self) -> None:
+        self.write(FULL, self.read(FULL) + b"\n##\tAfterword\n\nMore text.\n")
+        err = self.assert_refused("rule")
+        self.assertIn(f"the last section of {FULL} is '##\\tAfterword'", err)
         self.assertNotIn("no longer holds the rule", err)
 
     def test_each_heading_of_the_full_skill_with_2_spaces(self) -> None:

@@ -28,7 +28,7 @@ is cut at 8,000 bytes ends before that section.
   and to no other line whose first word is Version or Released; to
   no square bracket, no angle bracket, no :// and no www. outside
   the 1 address that the gate records, no file name that ends in
-  .md, and no name of the references folder or of a file in it; and
+  .md, no references/ and no name of a file in that folder; and
   to 28 fixed wordings. Of these, 26 must also stand in their
   section of the full skill and 1 in the quality checklist among its
   references; 1, the rule for a session that holds both skills,
