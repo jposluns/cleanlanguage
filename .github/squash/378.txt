@@ -56,8 +56,7 @@ What changes in the verdicts:
 - Of the 543 command texts in the 2 tables COMMAND_CASES and
   TIMED_CASES of the suite, the guard before this change and the guard
   of this change judge 13 differently: all 13 have the shape, were
-  denied and now pass. The payload rows and the texts that cases 235,
-  255 and 467 build are not among the 543.
+  denied and now pass. The 543 are the rows of these 2 tables alone.
 
 What the exemption leaves open. The guard states 3 residuals, and a
 case labelled KNOWN_RESIDUAL pins each:
