@@ -5285,6 +5285,21 @@ class WriterGuardTest(unittest.TestCase):
 
         self.assert_refused_unchanged([("site-src/site.json removed", prepare)])
 
+    def test_a_site_json_with_a_member_name_written_twice_is_refused(self):
+        # json.loads() keeps the last of 2 members with 1 name, and the writer gives the generator the parsed file, so
+        # the generator's own refusal of the file does not run: the writer refuses a second base and a second id of
+        # a page entry itself (unique_members), each of which a plain json.loads() reads as the committed file.
+        def alter(old, new, name):
+            def prepare() -> str:
+                self.replace_once("site-src/site.json", old, new)
+                return f"site-src/site.json could not be read: the member name {name!r} appears twice in 1 object"
+            return prepare
+
+        self.assert_refused_unchanged([
+            ("a second base", alter('"base": "/",', '"base": "/draft/", "base": "/",', "base")),
+            ("a second id in a page entry", alter('{"id": "install",', '{"id": "copy", "id": "install",', "id")),
+        ])
+
 
 if __name__ == "__main__":
     unittest.main()

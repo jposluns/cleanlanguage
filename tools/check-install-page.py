@@ -932,8 +932,9 @@ regressions that a browser check, a reviewer, or the cross-family QA catches.
 Text made only of characters of ``ZERO_WIDTH`` and ``INVISIBLE`` (the rest of
 Unicode's Default_Ignorable_Code_Point set, U+034F, the Hangul fillers U+115F,
 U+1160, U+3164 and U+FFA0, the Mongolian free variation selectors, the
-variation selectors and the tag characters among them, and U+2800, the Braille
-pattern blank), whitespace and U+0000 has no visible text. The gate reads every
+variation selectors and the tag characters among them, and 2 characters outside
+that set, U+2800, the Braille pattern blank, and U+16FE4, the Khitan small
+script filler), whitespace and U+0000 has no visible text. The gate reads every
 other character as visible, so a heading, the "Pick your AI" label, a family
 link label, a ``p.verified``, a step, or a link to the
 test made only of a character outside them that a browser or a font may show as
@@ -1234,7 +1235,8 @@ ZERO_WIDTH = "\u200b\u200c\u200d\ufeff\u00a0\u2060\u00ad" + BIDI_CONTROLS
 # Characters that may show nothing, which has_visible_text also reads as invisible, and name_text keeps, so a heading of
 # Chat, U+034F and GPT names no family: the Default_Ignorable_Code_Point set of DerivedCoreProperties.txt in the
 # Unicode Character Database, version 16.0.0 (unicodedata.unidata_version on Python 3.14), other than the characters of
-# ZERO_WIDTH, and the Braille pattern blank (U+2800), which is not in that set but may show nothing. Its 13 kinds: the
+# ZERO_WIDTH, and 2 characters that are not in that set (its file lists 4174 code points, neither among them) but may
+# show nothing: the Braille pattern blank (U+2800) and the Khitan small script filler (U+16FE4). Its 13 kinds: the
 # combining grapheme joiner (U+034F); the Hangul fillers (U+115F, U+1160, U+3164 and U+FFA0); the Khmer inherent vowels
 # (U+17B4 and U+17B5); the Mongolian free variation selectors and vowel separator (U+180B to U+180F); the invisible
 # operators (U+2061 to U+2064); the deprecated format characters (U+206A to U+206F); the variation selectors (U+FE00

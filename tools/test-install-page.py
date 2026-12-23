@@ -594,7 +594,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "869e8ef3b7690c769ededb9fa1e136957498d9dd1d113ca0d361d288be21a575"
+GATE_SHA256 = "7faa94b8d1565e754494931897e137137f16693fab3f88a3ff1205cf534e8097"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -1603,6 +1603,16 @@ CASES = [
         (1, UP_RULE + "its link has the text '' read as visible, not 'Home'")),
     ("the parent link to the install page itself", edit(PAGE, UP_LINK, '<p class="up"><a href="/install/">Install</a></p>'),
         (1, UP_RULE + "its link carries the attributes {'href': '/install/'}")),
+    # The other 4 sub-rules of the pin, each bound to its own words: text in the p beside the link, an element in the
+    # link, and the link or the p read as hidden. Each of the last 2 also fails the attribute sub-rule, in other words.
+    ("text beside the parent link in its p", edit(PAGE, UP_LINK, '<p class="up">Back to <a href="/">Home</a></p>'),
+        (1, UP_RULE + "text other than whitespace sits in its p outside the link.")),
+    ("an element in the parent link", edit(PAGE, UP_LINK, '<p class="up"><a href="/"><span>Home</span></a></p>'),
+        (1, UP_RULE + "its link holds the elements ['span'], not text alone.")),
+    ("the parent link hidden alone", edit(PAGE, UP_LINK, '<p class="up"><a href="/" hidden>Home</a></p>'),
+        (1, UP_RULE + "its link reads as hidden in the static markup.")),
+    ("the parent link's p hidden", edit(PAGE, UP_LINK, '<p class="up" hidden><a href="/">Home</a></p>'),
+        (1, UP_RULE + "its p reads as hidden in the static markup.")),
     ("Scope and its paragraph moved above the h1", move(PAGE, SCOPE, PICK, HERO), 1),
     ("Scope moved above the h1, its label given the class first", both(
         move(PAGE, SCOPE, PICK, HERO), edit(PAGE, SCOPE, SCOPE.replace("lbl blk", "lbl blk first"))), 1),
@@ -6893,13 +6903,13 @@ def loaded_segment_problems(loader=load_gate) -> list[str]:
     except (Exception, SystemExit) as error:
         return [f"LOADED_SEGMENTS of tools/{GATE.name} could not be checked: {error!r}"]
     if any(not load.startswith("/") for load in loads):
-        return [f"the committed page loads {sorted(load for load in loads if not load.startswith('/'))}, which is"
+        return [f"the committed page loads {sorted(load for load in loads if not load.startswith('/'))}, which is "
                 "not a path from the site's root, so LOADED_SEGMENTS cannot cover it."]
     if unpinned:
-        return [f"the committed page or stylesheets load {unpinned}, which the gate's load_path() does not read as 1"
+        return [f"the committed page or stylesheets load {unpinned}, which the gate's load_path() does not read as 1 "
                 "of the files tools/check-baseline-pin.py pins."]
     if recorded != found:
-        return [f"LOADED_SEGMENTS of tools/{GATE.name} holds {sorted(recorded)}; the committed page loads files under"
+        return [f"LOADED_SEGMENTS of tools/{GATE.name} holds {sorted(recorded)}; the committed page loads files under "
                 f"{sorted(found)}."]
     return []
 

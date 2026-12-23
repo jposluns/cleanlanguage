@@ -2764,8 +2764,8 @@ BASELINE_PATH_WORDS = ("has a path that is assets/baseline/ or lies below it, th
 # words of its refusal): the page list of site-src/site.json (page_entry_problems, with the form of each path and
 # source by path_form_problem, the form of a page path by page_path_problem, the folder of the pinned baseline
 # files by baseline_path_problem and a nav_hidden member by nav_hidden_problem), a member name written twice in a
-# JSON input (unique_members), a character that
-# does not show in site-src/site.json or site-src/examples-commentary.json (unseen_character), and a --date that
+# JSON input (unique_members), a character of the
+# set of unseen_character() in site-src/site.json or site-src/examples-commentary.json, and a --date that
 # names no day. Each case changes 1 thing in a copy that builds unchanged (check_input_refusals builds it first) and
 # names the words of its own refusal, so with its rule removed the case fails: the changed copy builds, or another
 # rule refuses it in other words.
@@ -2786,6 +2786,16 @@ INPUT_REFUSALS = (
         ("--check",), 3, "pages: the entry at position 1 is not an object"),
     ("a page entry with no source", lambda root: set_page(root, "demo", source=None),
         ("--check",), 3, "has no source that is a nonempty string"),
+    # Each of the 3 members is read, and an empty id or source is refused as a missing one is; the empty path of
+    # the home page passes in the unchanged copy.
+    ("a page entry with an empty source", lambda root: set_page(root, "demo", source=""),
+        ("--check",), 3, "has no source that is a nonempty string (found '')"),
+    ("a page entry with an empty id", lambda root: set_page(root, "demo", id=""),
+        ("--check",), 3, "has no id that is a nonempty string (found '')"),
+    ("a page entry whose id is a number", lambda root: set_page(root, "demo", id=7),
+        ("--check",), 3, "has no id that is a nonempty string (found 7)"),
+    ("a page entry whose path is a number", lambda root: set_page(root, "demo", path=7),
+        ("--check",), 3, "has no path that is a string (found 7)"),
     ("a member name written twice in site-src/site.json",
         lambda root: edit(root, "site-src/site.json", '"base": "/",', '"base": "/draft/", "base": "/",'),
         ("--check",), 3, "the member name 'base' appears twice in 1 object"),
@@ -2798,6 +2808,21 @@ INPUT_REFUSALS = (
         ("--check",), 3, "site-src/site.json holds the character U+000A (general category Cc)"),
     ("a variation selector in a navigation label", lambda root: set_page(root, "demo", nav_label="Use\ufe0f"),
         ("--check",), 3, "site-src/site.json holds the character U+FE0F (general category Mn)"),
+    # The other 3 categories of UNSEEN_CATEGORIES, beside Cf and Cc above: Zl, Zp and Cs (set_page writes each as a
+    # \u escape, which the generator reads as the character).
+    ("a line separator in a page title", lambda root: set_page(root, "demo", title="Use\u2028it"),
+        ("--check",), 3, "site-src/site.json holds the character U+2028 (general category Zl)"),
+    ("a paragraph separator in a page title", lambda root: set_page(root, "demo", title="Use\u2029it"),
+        ("--check",), 3, "site-src/site.json holds the character U+2029 (general category Zp)"),
+    ("a lone surrogate in a page title", lambda root: set_page(root, "demo", title="Use\ud800it"),
+        ("--check",), 3, "site-src/site.json holds the character U+D800 (general category Cs)"),
+    # The 2 characters of UNSEEN_EXTRA, which are in no category of UNSEEN_CATEGORIES and in no range of
+    # DEFAULT_IGNORABLE, and which tools/check-install-page.py reads as invisible.
+    ("a Braille pattern blank in a navigation label", lambda root: set_page(root, "demo", nav_label="Use it\u2800"),
+        ("--check",), 3, "site-src/site.json holds the character U+2800 (general category So)"),
+    ("a Khitan small script filler in a navigation label",
+        lambda root: set_page(root, "demo", nav_label="Use it\U00016fe4"),
+        ("--check",), 3, "site-src/site.json holds the character U+16FE4 (general category Mn)"),
     # The form of a page path and of a page source (path_form_problem). Each second entry has an id of its own and
     # a path that no other entry writes, so the duplicate rules do not refuse it first.
     ("a page path with a dot segment", add_page(id="copy", path="./use/"),
@@ -2856,6 +2881,8 @@ INPUT_REFUSALS = (
         ("--check",), 3, "site-src/examples-commentary.json holds the character U+200B (general category Cf)"),
     ("a right-to-left override in the commentary of an example", set_commentary("The reassurance \u202egoes."),
         ("--check",), 3, "site-src/examples-commentary.json holds the character U+202E (general category Cf)"),
+    ("a Braille pattern blank in the commentary of an example", set_commentary("The reassurance\u2800 goes."),
+        ("--check",), 3, "site-src/examples-commentary.json holds the character U+2800 (general category So)"),
     ("a --date that names no day of the calendar", lambda root: None,
         ("--out", "out", "--date", "2026-02-31"), 1, "--date '2026-02-31' is not YYYY-MM-DD or names no day"),
 )
@@ -3629,8 +3656,42 @@ def check_footer(failures: list[str]) -> int:
     return 1
 
 
+# The install page's 3 sentences on the checksums of its downloads, as the generator's install_tokens() writes them
+# for version 9.8.7 in each state of release.json, each with the markup that the page source puts round its token:
+# the lead of the downloads, the comparison sentence that opens the check procedure, and the comparison step after
+# the commands. In the placeholder state the skill download shows no checksum, so each sentence names the
+# instructions files, and the second says of the skill what the note of the download says.
+INSTALL_SENTENCES = {
+    "published": (
+        "get both. Each download shows its SHA-256 checksum under its link, and the check procedure follows the "
+        "downloads.</p>",
+        "untrusted network. Calculate the checksum of the file you downloaded and compare it with the value shown "
+        "under its download link above. First open a terminal",
+        "<p>Compare the value your computer prints with the checksum shown under the file you downloaded. Letter "
+        "case does not matter",
+    ),
+    "placeholder": (
+        "get both. Each instructions file shows its SHA-256 checksum under its link, and the check procedure follows "
+        "the downloads.</p>",
+        "untrusted network. Calculate the checksum of the file you downloaded. For an instructions file, compare it "
+        "with the value shown under its download link above. The checksum for version 9.8.7 of the skill appears "
+        "under its link after that version is published, once a separate site update adds it; compare the checksum "
+        "of your file with it then. First open a terminal",
+        "<p>For an instructions file, compare the value your computer prints with the checksum shown under the file "
+        "you downloaded. Letter case does not matter",
+    ),
+}
+# Words that the install page holds in 1 state alone, so a page that carries a sentence of the other state beside
+# its own fails: the published state's claim for every download, and the placeholder state's words for the skill.
+INSTALL_STATE_WORDS = {
+    "published": ("Each download shows", "downloaded and compare it with the value shown", "<p>Compare the value"),
+    "placeholder": ("Each instructions file shows", "For an instructions file", "appears under its link after"),
+}
+
+
 def check_release_flip(failures: list[str]) -> int:
-    """Every version string on the install and verify pages follows release.json (the known version-text issue)."""
+    """Every version string on the install and verify pages follows release.json (the known version-text issue), and
+    the install page holds its 3 checksum sentences in the published state (INSTALL_SENTENCES)."""
     with tempfile.TemporaryDirectory() as scratch:
         root = make_root(Path(scratch))
         skill = root / "cleanlanguage/skills/cleanlanguage/SKILL.md"
@@ -3659,11 +3720,20 @@ def check_release_flip(failures: list[str]) -> int:
                 failures.append(f"release flip: install page lacks {needed!r}")
         if "appears here after" in verify:
             failures.append("release flip: the verify page with a published checksum says it is not yet published")
+        # The 3 sentences of install_tokens() in the published state, each whole in its paragraph, and none of the
+        # words of the placeholder state.
+        for needed in INSTALL_SENTENCES["published"]:
+            if needed not in install:
+                failures.append(f"release flip: install page lacks {needed!r}")
+        for gone in INSTALL_STATE_WORDS["placeholder"]:
+            if gone in install:
+                failures.append(f"release flip: the install page with a published checksum still carries {gone!r}")
     return 1
 
 
 def check_release_placeholder(failures: list[str]) -> int:
-    """While release.json holds the zero placeholder, the verify page calls no value the published checksum."""
+    """While release.json holds the zero placeholder, the verify page calls no value the published checksum, and the
+    install page claims a shown checksum for the instructions files alone (INSTALL_SENTENCES)."""
     with tempfile.TemporaryDirectory() as scratch:
         root = make_root(Path(scratch))
         skill = root / "cleanlanguage/skills/cleanlanguage/SKILL.md"
@@ -3685,6 +3755,19 @@ def check_release_placeholder(failures: list[str]) -> int:
                      "do not install the file"):
             if gone.lower() in verify.lower():
                 failures.append(f"release placeholder: verify page still carries {gone!r}")
+        # The install page: its skill download shows the note and no checksum, so the 3 sentences of
+        # install_tokens() claim a shown checksum for the instructions files alone, and the page holds no sentence
+        # of the published state, which says that each download shows one.
+        install = (out / "install/index.html").read_text(encoding="utf-8")
+        if 'id="published-checksum"' in install or install.count('<code class="sum">') != 3:
+            failures.append("release placeholder: the install page does not show exactly the 3 checksums of the "
+                            "instructions files and no published checksum of the skill")
+        for needed in INSTALL_SENTENCES["placeholder"]:
+            if needed not in install:
+                failures.append(f"release placeholder: install page lacks {needed!r}")
+        for gone in INSTALL_STATE_WORDS["published"]:
+            if gone in install:
+                failures.append(f"release placeholder: install page still carries {gone!r}")
     return 1
 
 

@@ -94,8 +94,12 @@ Gate changes:
   the sitemap nor the page-metadata gate would read, is refused. It
   refuses a nav_hidden member that is not a string, is empty or holds
   only white space. It refuses a member name written twice in 1 object
-  of a JSON input, and a character that a reader cannot see in
-  site-src/site.json or site-src/examples-commentary.json. It counts
+  of a JSON input. In a member name or a string value of
+  site-src/site.json or site-src/examples-commentary.json it refuses
+  a character of 1 fixed set: the general categories Cf, Cc, Zl, Zp
+  and Cs, the Default_Ignorable_Code_Point set of Unicode 16.0.0, and
+  U+2800 and U+16FE4. The set is not every character that a reader
+  cannot see: a space separator such as U+3000 builds. It counts
   the assistants on the home page from the setup sections of the
   install page. Where a page of the bar has a nav_hidden member in
   site-src/site.json, it writes that text after the label of the
@@ -145,6 +149,16 @@ Gate changes:
   pre-tag state, with the zero checksum, in a throwaway copy of the
   worktree. tools/check-page-metadata.py is not among them, since it
   reads the git history, which that copy lacks.
+- tools/build-site.py also writes 3 sentences of the install page
+  from the state of site-src/release.json, as it writes the verify
+  page's: the lead of the downloads and the 2 comparison sentences
+  of the check procedure. With a published checksum the page is
+  built as before. While the record holds the zero placeholder, the
+  skill download shows no checksum, so the 3 sentences claim a shown
+  checksum for the 3 instructions files alone. tools/test-build-site.py
+  holds the 3 sentences in each state.
+- tools/set-release-links.py refuses a site-src/site.json with a
+  member name written twice in 1 object, as tools/build-site.py does.
 
 The suites of these tools change with them. The digests that
 tools/test-build-site.py pins for the verify page and the licence
@@ -160,17 +174,19 @@ holds only white space, and for a page path 2 folders down.
 tools/test-sitemap.py gains a case that fails when the pattern for
 the pages below /install/ returns to tools/sitemap-config.json, and
 it holds the old addresses of the 3 moved pages out of the sitemap.
-tools/test-install-page.py holds a refusal case for each of 5 wrong
+tools/test-install-page.py holds a refusal case for each of 9 wrong
 parent links: a link to another page, a second class on the p, a link
-to another site, a link with no address and no text, and a link to
-the install page itself. It gains 7 cases: an onward link of a moved
-id that holds only a second link, a second link beside an onward
-link, an onward link 1 level deeper in its element, which passes, and
-the downloads out of place in 4 ways, in the bar in 2 of them, above
-the heading with the id get, and under the plugin heading. It loses 2
-cases of a run of 61 hex digits, which passed whatever the gate did:
-no check reads the text that they planted. The gate loses the code
-that no check used. tools/test-release-dry-run-refs.py gains a case
+to another site, a link with no address and no text, a link to the
+install page itself, text beside the link in its p, an element in
+the link, a hidden link and a hidden p. It gains 7 cases: an onward
+link of a moved id that holds only a second link, a second link
+beside an onward link, an onward link 1 level deeper in its element,
+which passes, and the downloads out of place in 4 ways, in the bar in
+2 of them, above the heading with the id get, and under the plugin
+heading. It loses 2 cases of a run of 61 hex digits, which passed
+whatever the gate did: no check reads the text that they planted. The
+gate loses the code that no check used.
+tools/test-release-dry-run-refs.py gains a case
 for each of the 6 gates of step 1d and a case for each of the 16
 lines of site/_redirects named above. tools/test-release-links.py and
 tools/test-release-checksum-live.py give the install entry of their

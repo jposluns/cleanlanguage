@@ -925,7 +925,7 @@ DEFAULT_IGNORABLE = (
     (0x200B, 0x200F), (0x202A, 0x202E), (0x2060, 0x206F), (0x3164, 0x3164), (0xFE00, 0xFE0F), (0xFEFF, 0xFEFF),
     (0xFFA0, 0xFFA0), (0xFFF0, 0xFFF8), (0x1BCA0, 0x1BCA3), (0x1D173, 0x1D17A), (0xE0000, 0xE0FFF),
 )
-# The general categories of the characters that, with DEFAULT_IGNORABLE, unseen_character() names: format characters
+# The general categories that, with DEFAULT_IGNORABLE and UNSEEN_EXTRA, unseen_character() names: format characters
 # (Cf: the zero width space and joiners, the word joiner, the soft hyphen and the byte order mark among them), control
 # characters (Cc: the tab, the line feed and the C1 range among them), the line and paragraph separators (Zl and Zp)
 # and surrogates (Cs). A browser shows none of them as a mark, so a value split by one can read whole to a reader
@@ -933,6 +933,14 @@ DEFAULT_IGNORABLE = (
 # hold one in a member name or a string value (build()). A page source is not scanned for them as a whole: only the
 # rules of this file that read them apply there (the label rule deletes them, the value paragraph rule refuses them).
 UNSEEN_CATEGORIES = ("Cf", "Cc", "Zl", "Zp", "Cs")
+# The 2 characters that unseen_character() names beside UNSEEN_CATEGORIES and DEFAULT_IGNORABLE: U+2800 (the Braille
+# pattern blank, general category So) and U+16FE4 (the Khitan small script filler, general category Mn). Neither is a
+# Default_Ignorable_Code_Point; tools/check-install-page.py reads both as invisible (its INVISIBLE). The 3 parts are
+# the whole set that unseen_character() refuses, and the set is not every character that a reader cannot see. It does
+# not hold a space separator (Zs: the ordinary space, U+00A0, U+2003 and U+3000 among them), an unassigned or
+# private-use code point outside DEFAULT_IGNORABLE (Cn and Co), or any other character that a font shows as nothing;
+# a value with any of those builds.
+UNSEEN_EXTRA = "\u2800\U00016fe4"
 SLICE_COUNT = 6
 # The seventh footer card of template specification 7.19 (baseline 1.11.0): vendorreplies.ai, always last, after
 # the 6 rotated cards, on every site; its logo is a PNG.
@@ -1055,13 +1063,16 @@ def calendar_date(value: object) -> datetime.date | None:
 
 
 def unseen_character(text: str) -> str | None:
-    """The first character of text that a reader cannot see, named with its code point, as a refusal; None if there
-    is none: a character of a general category of UNSEEN_CATEGORIES or a Default_Ignorable_Code_Point
-    (DEFAULT_IGNORABLE)."""
+    """The first character of text that is in the set this function refuses, named with its code point, as a
+    refusal; None if there is none. The set is a character of a general category of UNSEEN_CATEGORIES, a
+    Default_Ignorable_Code_Point (DEFAULT_IGNORABLE), and U+2800 and U+16FE4 (UNSEEN_EXTRA), and nothing else: it is
+    not every character that a reader cannot see. A space separator (general category Zs, such as U+00A0 or U+3000)
+    and any other character outside the set that a font shows as nothing return None (the UNSEEN_EXTRA comment)."""
     for character in text:
         code = ord(character)
         category = unicodedata.category(character)
-        if category in UNSEEN_CATEGORIES or any(first <= code <= last for first, last in DEFAULT_IGNORABLE):
+        if (category in UNSEEN_CATEGORIES or character in UNSEEN_EXTRA
+                or any(first <= code <= last for first, last in DEFAULT_IGNORABLE)):
             return f"the character U+{code:04X} (general category {category}), which a reader cannot see"
     return None
 
@@ -1328,6 +1339,38 @@ def release_tokens(version: str, tag: str, checksum: str) -> dict:
         "release.plugin_zip_url": f"https://github.com/{REPO_SLUG}/releases/download/{tag}/{plugin_zip_name}",
         "release.sums_url": f"https://github.com/{REPO_SLUG}/releases/download/{tag}/SHA256SUMS",
         **sum_tokens(version, checksum, f"{zip_url}.sha256"),
+        **install_tokens(version, checksum),
+    }
+
+
+def install_tokens(version: str, checksum: str) -> dict:
+    """The install page's sentences on the checksums of its downloads in each state of release.json, as
+    release.sum_lead is the verify page's: the lead of the downloads (release.install_lead), the comparison sentence
+    that opens the check procedure (release.install_check) and the comparison step after the commands
+    (release.install_compare). With a published checksum all 4 downloads show a checksum, and the 3 sentences say
+    so. While the checksum is the zero placeholder only the 3 instructions files show one (the skill download shows
+    the note of sum_tokens() in its place), so the 3 sentences name the instructions files alone, and the second
+    says of the skill what that note says, in its words: that its checksum appears after the version is published,
+    once a separate site update adds it, and that the reader compares the checksum of the file with it then."""
+    if checksum == PLACEHOLDER_CHECKSUM:
+        return {
+            "release.install_lead": " Each instructions file shows its SHA-256 checksum under its link, and the check "
+                                    "procedure follows the downloads.",
+            "release.install_check": " Calculate the checksum of the file you downloaded. For an instructions file, "
+                                     "compare it with the value shown under its download link above. The checksum "
+                                     f"for version {version} of the skill appears under its link after that version "
+                                     "is published, once a separate site update adds it; compare the checksum of "
+                                     "your file with it then.",
+            "release.install_compare": "For an instructions file, compare the value your computer prints with the "
+                                       "checksum shown under the file you downloaded.",
+        }
+    return {
+        "release.install_lead": " Each download shows its SHA-256 checksum under its link, and the check procedure "
+                                "follows the downloads.",
+        "release.install_check": " Calculate the checksum of the file you downloaded and compare it with the value "
+                                 "shown under its download link above.",
+        "release.install_compare": "Compare the value your computer prints with the checksum shown under the file "
+                                   "you downloaded.",
     }
 
 
