@@ -36,17 +36,16 @@ The change:
 - cleanup waits for each job by its pid. Such a wait returns at once for
   a job that bash has already reaped. The signals that cleanup sends,
   and their order, stay as they were.
-- tools/test-run-all-checks.py, which the battery and CI run, reads the
-  text of cleanup and fails unless every line there that holds the word
-  wait is a wait for 1 named pid with its error output dropped, and
-  unless the last lines that use the job table are a loop of exactly 3
-  lines around that wait. So that no wait hides from that reading, it
-  also fails on a second definition of cleanup, on a definition in
-  another spelling, on a backslash, on a quoted string over several
-  lines and on a brace group over several lines in the function. 21
-  altered copies of the script must each fail their rule, the bare wait
-  and the missing loop among them. The test also records the new digest
-  of the script.
+- tools/test-run-all-checks.py, which the battery and CI run, records
+  the whole text of cleanup, from its first line to its closing brace,
+  as 1 constant. It fails unless the script holds that text exactly
+  once, starting at the start of a line, holds exactly 1 definition of
+  cleanup in any spelling that the test counts, and holds the line trap
+  cleanup EXIT exactly once, after that text. The test parses nothing
+  inside the function, so a change to cleanup fails until the recorded
+  text changes with it. 14 altered copies of the script must each fail,
+  the bare wait and the missing loop among them. The test also records
+  the new digest of the script.
 - tools/test-run-all-checks-term-stress.py is new. It builds a battery
   of stubs and sends it a TERM at a random moment within 0.2 seconds
   after the slow stub starts, or after 10 seconds with no record of that
@@ -63,13 +62,22 @@ Limits:
 - The hang depends on timing, so a pass of the stress test does not show
   that it is gone. At the rate seen on 2026-12-22, 200 passes are weak
   evidence; the check on the text of cleanup is the lasting guard.
-- That check reads lines of text and parses no bash. It closes the
-  spellings that its rules name and no others: a wait in a function that
-  cleanup calls, or a command name that an expansion builds, still
-  passes, and that class is open.
-- The stress test counts an attempt only when its TERM reached a script
-  that still ran. A script that had exited before the kill call is
-  skipped, and the summary names it. A script that is alive but already
+- That check compares text and runs nothing. It closes a change to the
+  text of cleanup and nothing else. Text outside the function that
+  changes what runs still passes, such as a later definition that a
+  sourced file makes, or that eval makes from text that spells none,
+  another exit trap, or a redefined kill or wait.
+- The stress test counts toward a pass only an attempt whose TERM is
+  certain to have reached a script that still ran. A script that had
+  exited before the signal was due gets no TERM and is skipped. A
+  script found exited at the first look after the kill call, with no
+  stopped-by message and not killed by the TERM, had exited before the
+  call or ended at once after it, and the test cannot know which. It
+  fails such an attempt on the repeated message, on a work folder left
+  behind and on an exit status other than 0 and 1; otherwise it counts
+  the attempt apart as doubtful, never as a pass. The summary names the
+  skipped and the doubtful attempts with their exit statuses, and a run
+  with no certain attempt fails. A script that is alive but already
   inside cleanup ignores the TERM; the test cannot tell that from a
   signal path that failed, and its failure text says so.
 - The stress test keeps the error output in a file and reads at most the

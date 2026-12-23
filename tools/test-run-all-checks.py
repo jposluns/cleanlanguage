@@ -227,22 +227,21 @@ note added to a read interrupt, which propagates in its place with its cause and
 untouched; a kill or reap interrupt propagates itself, the read's exception its context; and a
 kill that fails is never followed by the unbounded wait for a script that was never killed.
 
-Cleanup waits. 22 cleanup wait cases read the text of the script's cleanup function, since a bare
-wait there can loop forever after a trapped signal. The committed script must meet the rules of
-cleanup_wait_failures, which states them, why they stand and what they do not read: 1 definition
-of cleanup, spelled cleanup() { and closed by a brace in column 0; no backslash, no quoted string
-over several lines and no brace group over several lines in it; every wait of the 1 form that
-names 1 pid and drops its error output; and a reaping loop of exactly 3 lines as the last use of
-the live table. 21 altered copies of the script, each written to a temporary folder, must each
-fail the rule that it breaks: a bare wait in place of the reaping loop, no reaping loop, a bare
-wait that a command joins, one after a string that ends on a line starting with a number sign,
-the loop inside a string over several lines, a bare wait after an inner group whose closing brace
-stands in column 0, with and without a quoted closing brace on the line that opens it, a wait
-split by a backslash and a line feed, by a backslash alone, with and without builtin before it,
-and by quote marks, a second cleanup function in each of 3 spellings, a cleanup function in another spelling alone, no
-cleanup function, a script cut off inside cleanup, the reaping loop before the loops that send
-TERM and KILL, an inner loop that reuses the name of the variable, a loop that leaves after its
-first wait and a wait that names another variable than its loop.
+Cleanup waits. 15 cleanup wait cases compare the script with CLEANUP_TEXT, the whole text of its
+cleanup function as this test records it, since a bare wait there can loop forever after a
+trapped signal. The committed script must pass cleanup_wait_failures, which states the 3
+conditions and what still passes: the script holds the recorded text exactly once, starting at
+the start of a line; it holds exactly 1 definition of cleanup, in any spelling that the check
+counts; and the line trap cleanup EXIT stands in it exactly once, after that text. Nothing inside
+the function is parsed, so a change to cleanup fails until CLEANUP_TEXT changes with it. 14
+altered copies of the script, each written to a temporary folder, must each fail: a bare wait in
+place of the reaping loop, no reaping loop, the reaping loop before the loops that send TERM and
+KILL, a bare wait after a brace group whose first line ends in a comment that holds "; }" and
+whose closing brace stands in column 0, a bare wait after an expansion over 2 lines with a quoted
+closing brace on its first line and its own closing brace in column 0, a second cleanup function
+in each of 3 spellings, no cleanup function, a script cut off inside cleanup, the recorded text
+after false && on its first line, no line trap cleanup EXIT, that line twice, and that line
+before the function alone.
 
 The cases pin the commands, not the script's other shell text, so the test also fails unless the
 sha256 of the committed script is SCRIPT_SHA256. To change the script, read the whole change,
@@ -700,12 +699,48 @@ def serial_class_lines(path: Path = SCRIPT) -> list:
     return re.findall(r'  "([^"\n]*)"', match.group(1))
 
 
-# The head of a for loop over the keys of the live table and the 1 form of wait that
-# cleanup_wait_failures admits in cleanup: a wait for 1 named pid with its error output dropped.
-CLEANUP_LOOP_HEAD = r'\s*for (\w+) in "\$\{!live\[@\]\}"; do'
-CLEANUP_WAIT = r'\s*wait -- "\$(\w+)" 2>/dev/null'
-# The reaping loop of cleanup and the lines before it that send the signals, as the committed
-# script holds them; CLEANUP_WAIT_EDITS alters them.
+# The whole text of the cleanup function of the script, every byte from the line cleanup() { to
+# its closing brace, a comment in it included, as cleanup_wait_failures requires the script to
+# hold it. This text reaps each recorded job leader with a wait that names its pid, since a bare
+# wait can loop forever after a trapped signal interrupts the pool's wait -n -p. A change to
+# cleanup in the script needs a reviewed change of this text in the same pull request.
+CLEANUP_TEXT = """cleanup() {
+  trap '' HUP INT TERM QUIT PIPE
+  local pid
+  for pid in $(jobs -p); do
+    live[$pid]=1
+  done
+  for pid in "${!live[@]}"; do
+    kill -s TERM -- "-$pid" 2>/dev/null
+    kill -s CONT -- "-$pid" 2>/dev/null
+  done
+  if [ "${#live[@]}" -gt 0 ]; then
+    python3 -I -c 'import time; time.sleep(1)' 2>/dev/null
+  fi
+  for pid in "${!live[@]}"; do
+    kill -s KILL -- "-$pid" 2>/dev/null
+    kill -s CONT -- "-$pid" 2>/dev/null
+  done
+  for pid in "${!live[@]}"; do
+    wait -- "$pid" 2>/dev/null
+  done
+  if [ -n "${work:-}" ]; then
+    chmod -R u+rwx "$work" 2>/dev/null
+    rm -rf "$work" || { echo "run_all_checks: the work folder could not be removed" >&2; exit 1; }
+  fi
+}
+"""
+# The line of the script that sets the exit trap to cleanup.
+CLEANUP_TRAP = "trap cleanup EXIT"
+# What a failure of cleanup_wait_failures ends with: one on the recorded text or on the count of
+# the definitions with CLEANUP_WHY, one on the line of the exit trap with CLEANUP_TRAP_WHY.
+CLEANUP_WHY = ("the recorded text reaps each recorded job leader with a wait that names its pid, "
+               "since a bare wait can loop forever after a trapped signal, so a change to cleanup "
+               "needs a reviewed change of CLEANUP_TEXT in tools/test-run-all-checks.py too")
+CLEANUP_TRAP_WHY = ("this check passes only a script that sets its exit trap to cleanup with that "
+                    "1 line, so a change to it needs a reviewed change of this check too")
+# The reaping loop of CLEANUP_TEXT and the lines before it that send the signals;
+# CLEANUP_WAIT_EDITS alters them.
 CLEANUP_LOOP = (
     '  for pid in "${!live[@]}"; do\n'
     '    wait -- "$pid" 2>/dev/null\n'
@@ -725,177 +760,122 @@ CLEANUP_SIGNALS = (
     '  done\n'
 )
 # The altered copies of the script that cleanup_wait_cases requires to fail. Each entry is a
-# label, a text that the script must hold exactly once, the text that replaces it in the copy, or
-# None for a copy cut off after that text, and a text that 1 failure of the copy must hold.
-CLEANUP_NO_LOOP = "does not end its use of the table live with the 3 lines of the reaping loop"
+# label, the edits that make the copy, applied in order, and a text that 1 failure of the copy
+# must hold. An edit is a text that the script must hold exactly once and the text that replaces
+# it in the copy, or None for a copy cut off after that text.
+CLEANUP_DIFFERS = "differs from the recorded text, which the script holds 0 times"
 CLEANUP_SECOND = "holds 2 definitions of a cleanup function"
+CLEANUP_HEAD_LINE = "\ncleanup() {\n"
+CLEANUP_TRAP_LINE = "\n" + CLEANUP_TRAP + "\n"
 CLEANUP_WAIT_EDITS = (
-    ("a bare wait in place of the reaping loop", CLEANUP_LOOP, "  wait\n",
-     "holds the line 'wait', whose wait is not of the form"),
-    ("no reaping loop", CLEANUP_LOOP, "", CLEANUP_NO_LOOP),
-    ("a bare wait joined to a command", CLEANUP_LOOP, CLEANUP_LOOP + "  true && wait\n",
-     "holds the line 'true && wait', whose wait is not of the form"),
-    ("a bare wait after a string that ends on a line starting with a number sign", CLEANUP_LOOP,
-     CLEANUP_LOOP + '  echo "x\n# " ; wait\n',
-     "holds the line '# \" ; wait', whose wait is not of the form"),
-    ("the reaping loop inside a string over several lines", CLEANUP_LOOP,
-     "  : '\n" + CLEANUP_LOOP + "  '\n", "on which a quoted string does not close"),
-    ("a bare wait after an inner group whose closing brace stands in column 0", CLEANUP_LOOP,
-     CLEANUP_LOOP + "  {\n    :\n}\n  wait\n", "with a brace outside"),
-    ("a bare wait after a group that only a quoted closing brace closes on its line",
-     CLEANUP_LOOP, CLEANUP_LOOP + '  { echo "; }"\n}\n  wait\n', "with a brace outside"),
-    ("a wait split by a backslash and a line feed", CLEANUP_LOOP,
-     CLEANUP_LOOP + "  wa\\\nit\n", "with a backslash"),
-    ("a wait split by a backslash", CLEANUP_LOOP, CLEANUP_LOOP + "  w\\ait\n",
-     "with a backslash"),
-    ("builtin with an escaped wait", CLEANUP_LOOP, CLEANUP_LOOP + "  builtin w\\ait\n",
-     "with a backslash"),
-    ("a wait split by quote marks", CLEANUP_LOOP, CLEANUP_LOOP + '  w"a"it\n',
-     "holds the line 'w\"a\"it', whose wait is not of the form"),
-    ("a second cleanup function later in the script", "\ntrap cleanup EXIT\n",
-     "\ncleanup () {\n  wait\n}\ntrap cleanup EXIT\n", CLEANUP_SECOND),
-    ("a second cleanup function after the word function", "\ntrap cleanup EXIT\n",
-     "\nfunction cleanup {\n  wait\n}\ntrap cleanup EXIT\n", CLEANUP_SECOND),
+    ("a bare wait in place of the reaping loop", ((CLEANUP_LOOP, "  wait\n"),), CLEANUP_DIFFERS),
+    ("no reaping loop", ((CLEANUP_LOOP, ""),), CLEANUP_DIFFERS),
+    ("the reaping loop before the loops that send TERM and KILL",
+     ((CLEANUP_SIGNALS + CLEANUP_LOOP, CLEANUP_LOOP + CLEANUP_SIGNALS),), CLEANUP_DIFFERS),
+    ("a bare wait after a brace group whose first line ends in a comment that holds a "
+     "semicolon and a closing brace", ((CLEANUP_LOOP, CLEANUP_LOOP + "  { : # ; }\n}\n  wait\n"),),
+     CLEANUP_DIFFERS),
+    ("a bare wait after an expansion over 2 lines with a quoted closing brace on its first line",
+     ((CLEANUP_LOOP, CLEANUP_LOOP + "  : ${x:-'}'\n}\n  wait\n"),), CLEANUP_DIFFERS),
+    ("a second cleanup function later in the script",
+     ((CLEANUP_TRAP_LINE, "\ncleanup () {\n  wait\n}" + CLEANUP_TRAP_LINE),), CLEANUP_SECOND),
+    ("a second cleanup function after the word function",
+     ((CLEANUP_TRAP_LINE, "\nfunction cleanup {\n  wait\n}" + CLEANUP_TRAP_LINE),), CLEANUP_SECOND),
     ("a second cleanup function whose name a backslash and a line feed split",
-     "\ntrap cleanup EXIT\n", "\nclean\\\nup() {\n  wait\n}\ntrap cleanup EXIT\n", CLEANUP_SECOND),
-    ("a cleanup function in another spelling", "\ncleanup() {\n", "\ncleanup ()\n{\n",
-     "in another spelling than the line cleanup() {"),
-    ("no cleanup function", "\ncleanup() {\n", "\ntidy() {\n",
-     "holds no definition of a cleanup function"),
-    ("a script cut off inside cleanup", CLEANUP_LOOP, None, "has no closing brace in column 0"),
-    ("the reaping loop before the loops that send TERM and KILL", CLEANUP_SIGNALS + CLEANUP_LOOP,
-     CLEANUP_LOOP + CLEANUP_SIGNALS, CLEANUP_NO_LOOP),
-    ("an inner loop that reuses the name of the variable", CLEANUP_LOOP,
-     '  for pid in "${!live[@]}"; do\n    for pid in 1; do\n      wait -- "$pid" 2>/dev/null\n'
-     '    done\n  done\n', CLEANUP_NO_LOOP),
-    ("a reaping loop that leaves after its first wait", CLEANUP_LOOP,
-     '  for pid in "${!live[@]}"; do\n    wait -- "$pid" 2>/dev/null\n    break\n  done\n',
-     CLEANUP_NO_LOOP),
-    ("a reaping loop whose wait names another variable", CLEANUP_LOOP,
-     CLEANUP_LOOP.replace('"$pid"', '"$prev_bg"'), CLEANUP_NO_LOOP),
+     ((CLEANUP_TRAP_LINE, "\nclean\\\nup() {\n  wait\n}" + CLEANUP_TRAP_LINE),), CLEANUP_SECOND),
+    ("no cleanup function", ((CLEANUP_HEAD_LINE, "\ntidy() {\n"),),
+     "holds 0 definitions of a cleanup function"),
+    ("a script cut off inside cleanup", ((CLEANUP_LOOP, None),), CLEANUP_DIFFERS),
+    ("the recorded text after false && on its first line",
+     ((CLEANUP_HEAD_LINE, "\nfalse && cleanup() {\n"),), "but not from the start of a line"),
+    ("no line that sets the exit trap to cleanup", ((CLEANUP_TRAP_LINE, "\n"),),
+     f"holds the line {CLEANUP_TRAP} 0 times"),
+    ("the line that sets the exit trap to cleanup twice",
+     ((CLEANUP_TRAP_LINE, CLEANUP_TRAP_LINE + CLEANUP_TRAP + "\n"),),
+     f"holds the line {CLEANUP_TRAP} 2 times"),
+    ("the line that sets the exit trap to cleanup before the function alone",
+     ((CLEANUP_TRAP_LINE, "\n"), (CLEANUP_HEAD_LINE, CLEANUP_TRAP_LINE + "cleanup() {\n")),
+     "before the end of the recorded text"),
 )
 
 
 def cleanup_wait_failures(path: Path = SCRIPT) -> list:
-    """The rules that the text of the cleanup function of the script at path breaks, as a list of
-    failure texts, empty when it meets them all. A bare wait, which names no pid, can loop forever
-    after a trapped signal interrupts the pool's wait -n -p, printing that a pid is not a child of
-    this shell and never returning, so cleanup must reap each recorded job leader with a wait of
-    its own. tools/test-run-all-checks-term-stress.py is the manual tool that can reproduce that
-    hang; this check is the deterministic guard that the battery runs. It reads text, line by
-    line, and parses no bash. The rules:
+    """The ways in which the script at path fails the comparison of its cleanup function with
+    CLEANUP_TEXT, as a list of failure texts, empty when it passes. A bare wait, which names no
+    pid, can loop forever after a trapped signal interrupts the pool's wait -n -p, printing that
+    a pid is not a child of this shell and never returning, so the recorded text reaps each
+    recorded job leader with a wait of its own. tools/test-run-all-checks-term-stress.py is the
+    manual tool that can reproduce that hang; this check is the deterministic guard that the
+    battery runs. It compares text and parses nothing inside the function. The script passes
+    only when all 3 of these hold:
 
-    - The script defines cleanup exactly once. Once each backslash that a line feed follows is
+    - It holds CLEANUP_TEXT, the whole function from the line cleanup() { to its closing brace,
+      exactly once, and that 1 copy starts at the start of a line.
+    - It holds exactly 1 definition of cleanup. Once each backslash that a line feed follows is
       taken out with that line feed, a definition is counted wherever the word function, white
       space and the word cleanup stand, or the word cleanup and a pair of parentheses, with or
-      without white space; bash 5.3.9 refuses a function name that a quote mark or any other
-      backslash splits. A script with no definition, and one with more than 1, each fail.
-    - That definition is the line cleanup() { and the function is read from it to the next line
-      that is a closing brace alone, in column 0. A definition in any other spelling fails as
-      such, and so does a function with no such closing line.
-    - No line of the function holds a backslash, which can split a name or join 2 lines.
-    - On each line the quote marks pair: the line is made of characters that are no quote mark
-      and of strings that open and close on it, so no string that opens at such a mark runs over
-      several lines, where it could hold lines that this check reads as commands.
-    - A brace stands only in an expansion ${...} that holds no further brace, or in a group
-      { ...; } that opens and closes on its line and holds no further brace outside such an
-      expansion, so no group that opens in the function can close in column 0, where this
-      check would stop reading before the function ends.
-    - Each line that holds the word wait, once its quote marks and a dollar sign before one are
-      taken out, is exactly wait -- "$NAME" 2>/dev/null, a wait for 1 named pid with its error
-      output dropped. No comment line is excepted, so a bare wait fails also when a command, an
-      operator or a semicolon joins it, when quote marks split it and when a number sign starts
-      its line.
-    - The last line that names the table live, once its quote marks are taken out, is the head
-      for NAME in "${!live[@]}"; do, the next line is that wait with the same NAME and the line
-      after it is done. So the reaping loop is exactly 3 lines long, and it stands after every
-      other line that names the table, the loops that send TERM and KILL among them.
+      without white space.
+    - The line trap cleanup EXIT stands in it exactly once, after that copy.
 
-    Residual: the rules hold against the spellings that they name and against nothing else. Any
-    other way to make bash run something that these lines do not show passes, and that class is
-    open: no list of it is complete. Some of its members: a wait in a function or a file that
-    cleanup calls; a command name that an expansion, an alias or eval builds; a definition that
-    eval or a sourced file makes, or an exit trap that names another function; a here-document,
-    an array or another construct over several lines that holds lines of the function as text; a
-    quote mark inside a command substitution that itself stands in a string; and a return, an
-    exit or an emptied table before the loop. SCRIPT_SHA256 makes a reviewer read any change to
-    the script, and the behaviour cases that send a TERM run the function itself."""
+    A failure of the first 2 conditions says how cleanup differs from the recorded text, why
+    that text waits for each named pid, and that a change to cleanup needs a reviewed change of
+    CLEANUP_TEXT too; a failure of the third names the count or the place of that line.
+
+    Residual: the check closes a change to the text that it compares and nothing else. Text
+    outside the function that changes what runs still passes, such as a later definition of
+    cleanup that a sourced file makes, or that eval makes from text in which the count above
+    finds no definition, another exit trap, or a redefined kill or wait."""
     name = path.name
     text = path.read_bytes().decode("utf-8")
-    lines = text.split("\n")
     found = []
+    held = text.count(CLEANUP_TEXT)
+    start = text.find(CLEANUP_TEXT)
+    if held != 1:
+        found.append(f"cleanup in {name} differs from the recorded text, which the script holds "
+                     f"{held} times, not exactly once; {CLEANUP_WHY}")
+    elif start > 0 and text[start - 1] != "\n":
+        found.append(f"cleanup in {name} differs from the recorded text, which the script holds "
+                     f"once, but not from the start of a line; {CLEANUP_WHY}")
     spelled = len(re.findall(r"\bfunction\s+cleanup\b|\bcleanup\s*\(\s*\)",
                              text.replace("\\\n", "")))
-    heads = [i for i, line in enumerate(lines) if line == "cleanup() {"]
-    if spelled == 0:
-        found.append(f"{name} holds no definition of a cleanup function, so no wait of it can "
-                     "be checked")
-    elif spelled > 1:
-        found.append(f"{name} holds {spelled} definitions of a cleanup function, and this check "
-                     "can read only 1")
-    elif len(heads) != 1:
-        found.append(f"{name} defines its cleanup function in another spelling than the line "
-                     "cleanup() {, the only spelling that this check reads, so its waits are "
-                     "not checked")
-    if found or not heads:
-        return found
-    ends = [i for i in range(heads[0] + 1, len(lines)) if lines[i] == "}"]
-    if not ends:
-        found.append(f"cleanup in {name} has no closing brace in column 0, so its end cannot "
-                     "be read")
-        return found
-    body = lines[heads[0] + 1:ends[0]]
-    bare = [re.sub(r"""\$?["']""", "", line) for line in body]
-    for line, unquoted in zip(body, bare):
-        shown = line.strip()
-        if "\\" in line:
-            found.append(f"cleanup in {name} holds the line {shown!r} with a backslash, which "
-                         "can split a name or join 2 lines")
-        if re.fullmatch(r"""(?:[^'"]|'[^']*'|"[^"]*")*""", line) is None:
-            found.append(f"cleanup in {name} holds the line {shown!r}, on which a quoted string "
-                         "does not close; a string over several lines can hold lines that this "
-                         "check reads as commands")
-        rest = re.sub(r"\$\{[^{}]*\}", "", line)
-        rest = re.sub(r"""\{ (?:[^{}'"]|'[^'{}]*'|"[^"{}]*")*; \}""", "", rest)
-        if "{" in rest or "}" in rest:
-            found.append(f"cleanup in {name} holds the line {shown!r} with a brace outside an "
-                         "expansion ${...} and a group { ...; } that close on that line; a "
-                         "group that closes in column 0 would end the text that this check reads")
-        if re.search(r"\bwait\b", unquoted) and re.fullmatch(CLEANUP_WAIT, line) is None:
-            found.append(f"cleanup in {name} holds the line {shown!r}, whose wait is not of the "
-                         'form wait -- "$NAME" 2>/dev/null; a wait that names no pid can loop '
-                         "forever after a trapped signal interrupts the pool's wait -n -p")
-    table = [i for i, unquoted in enumerate(bare) if re.search(r"\blive\b", unquoted)]
-    tail = body[table[-1]:table[-1] + 3] if table else []
-    head = re.fullmatch(CLEANUP_LOOP_HEAD, tail[0]) if tail else None
-    if (head is None or len(tail) != 3
-            or tail[1].strip() != f'wait -- "${head.group(1)}" 2>/dev/null'
-            or tail[2].strip() != "done"):
-        found.append(f"cleanup in {name} {CLEANUP_NO_LOOP}: for NAME in "
-                     '"${!live[@]}"; do, then wait -- "$NAME" 2>/dev/null, then done')
+    if spelled != 1:
+        found.append(f"{name} holds {spelled} definitions of a cleanup function, not the 1 of the "
+                     f"recorded text; {CLEANUP_WHY}")
+    traps = [match.start() for match in re.finditer(f"^{re.escape(CLEANUP_TRAP)}$", text, re.M)]
+    if len(traps) != 1:
+        found.append(f"{name} holds the line {CLEANUP_TRAP} {len(traps)} times, not exactly once "
+                     f"after the recorded text of cleanup; {CLEANUP_TRAP_WHY}")
+    elif held == 1 and traps[0] < start + len(CLEANUP_TEXT):
+        found.append(f"{name} holds the line {CLEANUP_TRAP} before the end of the recorded text "
+                     f"of cleanup, not after it; {CLEANUP_TRAP_WHY}")
     return found
 
 
 def cleanup_wait_cases(failures: list) -> int:
-    """The cleanup wait cases. The committed script must break no rule of cleanup_wait_failures,
-    and each altered copy of CLEANUP_WAIT_EDITS, written in turn to a temporary folder, must
-    break the rule that its entry names; a copy that cannot be made, because the script no
-    longer holds the text to alter exactly once, fails its case too. Returns the count of the
-    cases, 1 for the committed script and 1 for each altered copy, whatever they find."""
+    """The cleanup wait cases. The committed script must pass cleanup_wait_failures, and each
+    altered copy of CLEANUP_WAIT_EDITS, written in turn to a temporary folder, must fail it with
+    the failure that its entry names; a copy that cannot be made, because the script no longer
+    holds a text to alter exactly once, fails its case too. Returns the count of the cases, 1 for
+    the committed script and 1 for each altered copy, whatever they find."""
     failures.extend(cleanup_wait_failures())
     text = SCRIPT.read_bytes().decode("utf-8")
     with tempfile.TemporaryDirectory() as tmp:
         copy = Path(tmp) / SCRIPT.name
-        for label, old, new, want in CLEANUP_WAIT_EDITS:
-            if text.count(old) != 1:
-                failures.append(f"cleanup wait, {label}: tools/run_all_checks.sh holds the text "
-                                f"{old!r} {text.count(old)} times, not once, so no altered "
-                                "copy was made")
+        for label, edits, want in CLEANUP_WAIT_EDITS:
+            altered = text
+            for old, new in edits:
+                if text.count(old) != 1 or altered.count(old) != 1:
+                    failures.append(f"cleanup wait, {label}: tools/run_all_checks.sh holds the text "
+                                    f"{old!r} {text.count(old)} times, not once, or an earlier "
+                                    "edit of the entry changed that, so no altered copy was made")
+                    altered = None
+                    break
+                if new is None:
+                    altered = altered[:altered.index(old) + len(old)]
+                else:
+                    altered = altered.replace(old, new)
+            if altered is None:
                 continue
-            if new is None:
-                altered = text[:text.index(old) + len(old)]
-            else:
-                altered = text.replace(old, new)
             copy.write_bytes(altered.encode("utf-8"))
             found = cleanup_wait_failures(copy)
             if not any(want in failure for failure in found):

@@ -34,18 +34,30 @@ on a bare wait in the script's cleanup function and on a missing per-leader
 wait. This test adds no load of its own; its only children are the stub
 batteries of the attempts.
 
-Which attempts count. The summary counts an attempt only when its TERM
-reached a script that still ran. An attempt is skipped, and named as
-skipped in the summary with its exit status, when the script had exited
-before the signal was due, and also when it is found exited at the first
-look after the kill call, shows no stopped-by message and was not killed by
-the TERM itself: a script that exits between the last look and the kill
-call is a zombie, the kill call succeeds on it, and that first look is what
-tells it from a script that the TERM reached. Limit: a script that is alive
-at the kill call but already inside its own cleanup ignores the TERM, as
-the script's cleanup is written to do, and ends with its own status and no
-stopped-by message; this test cannot tell that from a signal path that
-failed, so it counts the attempt and its failure text says so.
+Which attempts count. Each attempt falls into 1 of 3 classes. Certain: the
+TERM reached a script that still ran, which this test knows when the script
+still runs at the first look after the kill call, when its error output
+holds the stopped-by message, or when the TERM itself killed it. Only a
+certain attempt counts toward a pass, and it must meet every requirement
+above. Skipped: the script had exited before the signal was due, so no TERM
+is sent. Doubtful: the script is found exited at the first look after the
+kill call, shows no stopped-by message and was not killed by the TERM
+itself. A script that exits between the last look before the kill call and
+that call is a zombie, on which the call succeeds, and a script that the
+TERM reached can end before the first look after it, so this test cannot
+know which of the 2 it sees. It then checks what holds for both: the
+repeated message above, a scratch TMPDIR that still holds something, and an
+exit status other than 0 and 1, the only 2 with which the script ends by
+itself, each fail the attempt. An attempt that passes those 3 checks is
+counted apart as doubtful, never as a pass, so a signal path that fails
+fast with status 0 or 1 is neither counted as good nor dropped. The summary
+names the skipped and the doubtful attempts with their exit statuses, and a
+run with no certain attempt ends with a failure. Limit: a script that is
+alive at the kill call but already inside its own cleanup ignores the TERM,
+as the script's cleanup is written to do, and ends with its own status and
+no stopped-by message; this test cannot tell that from a signal path that
+failed, so a certain attempt of that kind fails, and its failure text says
+so, while one found exited at the first look is doubtful.
 
 Error output. The script's standard error goes to a file in the scratch
 folder of the attempt and its standard output to the null device. The test
@@ -213,10 +225,14 @@ def build_tree(script: Path, base: Path) -> Path:
 
 
 def one_attempt(tree: Path, scratch: Path, failures: list, skipped: list,
-                n: int) -> bool:
-    """Run 1 attempt; True when its TERM reached a script that still ran,
-    False when the attempt is skipped because the script had exited by
-    itself, in which case its exit status is added to skipped."""
+                doubtful: list, n: int) -> bool:
+    """Run 1 attempt; True when its TERM is certain to have reached a
+    script that still ran. False in 2 cases, each with the exit status of
+    the script added to a list: to skipped when the script had exited
+    before the signal was due, so that no TERM was sent, and to doubtful
+    when this test cannot know whether the script still ran at the kill
+    call. A doubtful attempt is still checked for what is wrong on either
+    reading, and can add a failure."""
     marker = scratch / "marker"
     tmp = scratch / "t"
     tmp.mkdir()
@@ -246,13 +262,15 @@ def one_attempt(tree: Path, scratch: Path, failures: list, skipped: list,
         time.sleep(random.uniform(0.0, 0.2))
         stop_if_term()
         if child.poll() is not None:
-            # The stub battery exited before the signal was due; not a
-            # defect of the TERM path, so the attempt is skipped.
+            # The stub battery exited before the signal was due, so no
+            # TERM is sent and the attempt shows nothing of the TERM
+            # path; it is skipped, with its exit status in the summary.
             skipped.append(child.returncode)
             return False
         os.kill(child.pid, signal.SIGTERM)
-        # A look that does not reap: a script found exited here was a
-        # zombie at the kill call, or ended within that instant.
+        # A look that does not reap. A script found exited here was a
+        # zombie at the kill call, or was alive at it and ended before
+        # this look; the look alone cannot tell which.
         gone = os.waitid(os.P_PID, child.pid,
                          os.WEXITED | os.WNOHANG | os.WNOWAIT) is not None
         if not wait_exit(child, BOUND):
@@ -276,27 +294,44 @@ def one_attempt(tree: Path, scratch: Path, failures: list, skipped: list,
             f"a TERM ({hung}); stderr tail: {tail!r}")
         return True
     handled = STOPPED in data
-    if gone and not handled and child.returncode != -signal.SIGTERM:
-        # The TERM reached a script that had already exited by itself.
-        skipped.append(child.returncode)
-        return False
+    # The script is known to have run at the kill call when it still ran
+    # at the first look after it, when its trap wrote the stopped-by
+    # message, or when the TERM itself killed it. Otherwise it was found
+    # exited at that look with neither sign: it had exited by itself
+    # before the call, or the TERM reached it and its signal path ended
+    # at once without the message, and this test cannot know which.
+    certain = not gone or handled or child.returncode == -signal.SIGTERM
+    # The repeated message and a work folder left behind are wrong on
+    # either reading, so they fail a doubtful attempt too.
     if NOT_A_CHILD in data:
         failures.append(
             f"attempt {n}: cleanup's wait reported a pid that is not a "
             f"child of this shell; stderr tail: {tail!r}")
-    if child.returncode != 1 or not handled:
+    if certain:
+        if child.returncode != 1 or not handled:
+            failures.append(
+                f"attempt {n}: after the TERM the script ended with status "
+                f"{child.returncode}, not with status 1 and its trap's "
+                "stopped-by message; either its signal path failed or it "
+                "was already inside its own cleanup, which ignores a TERM, "
+                f"and this test cannot tell which; stderr tail: {tail!r}")
+    elif child.returncode not in (0, 1):
+        # By itself the script ends with status 0 or 1 only, so another
+        # status is wrong whether or not the TERM reached it.
         failures.append(
-            f"attempt {n}: after the TERM the script ended with status "
-            f"{child.returncode}, not with status 1 and its trap's "
-            "stopped-by message; either its signal path failed or it was "
-            "already inside its own cleanup, which ignores a TERM, and "
-            f"this test cannot tell which; stderr tail: {tail!r}")
+            f"attempt {n}: the script was found exited at the first look "
+            "after the kill call with no stopped-by message and status "
+            f"{child.returncode}, which is neither 0 nor 1, the only 2 "
+            "with which it ends by itself, so the status is wrong whether "
+            f"or not it still ran at the kill call; stderr tail: {tail!r}")
     leftover = sorted(p.name for p in tmp.iterdir())
     if leftover:
         failures.append(
             f"attempt {n}: the scratch TMPDIR still holds {leftover} after "
             "the exit, so cleanup never removed the work folder")
-    return True
+    if not certain:
+        doubtful.append(child.returncode)
+    return certain
 
 
 def main() -> int:
@@ -306,6 +341,7 @@ def main() -> int:
     budget = float(sys.argv[3]) if len(sys.argv) > 3 else 90.0
     failures: list = []
     skipped: list = []
+    doubtful: list = []
     signal.signal(signal.SIGTERM, note_term)
     stop_at = time.monotonic() + budget
     done = 0
@@ -322,29 +358,37 @@ def main() -> int:
                 break
             scratch = base / f"attempt{n}"
             scratch.mkdir()
-            delivered = one_attempt(tree, scratch, failures, skipped, n)
+            certain = one_attempt(tree, scratch, failures, skipped,
+                                  doubtful, n)
             shutil.rmtree(scratch, ignore_errors=True)
-            if delivered:
+            if certain:
                 done += 1
     if failures:
         ended = "the first failure"
     note = f"the run ended at {ended}"
+    if doubtful:
+        note = (f"{len(doubtful)} attempt(s) doubtful, whose script was "
+                "found exited at the first look after the kill call with "
+                "no stopped-by message and status "
+                f"{sorted(set(doubtful))}, so whether its TERM reached a "
+                "script that still ran is unknown; " + note)
     if skipped:
-        note = (f"{len(skipped)} attempt(s) skipped, whose script had "
-                f"exited by itself with status {sorted(set(skipped))}; "
-                + note)
+        note = (f"{len(skipped)} attempt(s) skipped with no TERM sent, "
+                "whose script had exited by itself with status "
+                f"{sorted(set(skipped))}; " + note)
     if failures:
         for failure in failures:
             print(f"FAIL: {failure}")
-        print(f"{len(failures)} failure(s) in {done} delivered TERM "
-              f"attempt(s) on {script}; {note}")
+        print(f"{len(failures)} failure(s) in {done} certain and "
+              f"{len(doubtful)} doubtful attempt(s) on {script}; {note}")
         return 1
     if done == 0:
-        print(f"no attempt on {script} delivered a TERM, so the run shows "
-              f"nothing; {note}")
+        print(f"no attempt on {script} is certain to have sent its TERM to "
+              f"a script that still ran, so the run shows nothing; {note}")
         return 1
-    print(f"every one of {done} delivered TERM attempt(s) on {script} exited "
-          f"promptly and cleanly (probabilistic pass); {note}")
+    print(f"every one of {done} attempt(s) on {script} whose TERM is certain "
+          "to have reached a script that still ran exited promptly and "
+          f"cleanly (probabilistic pass); {note}")
     return 0
 
 
