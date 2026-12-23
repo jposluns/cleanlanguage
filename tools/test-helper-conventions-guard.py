@@ -691,6 +691,15 @@ COMMAND_CASES = [
     (548, DISPATCH + " || true", V1),
     (549, DISPATCH + " & true", V1),
     (550, swap("cat /proc/loadavg; ", "cat /proc/loadavg /proc/uptime; "), V1),
+    (551, swap(LOAD_READ, "", swap("w7-brief.txt", "cat-brief.txt", swap("qa-exports/w7", "qa-exports/cat"))), V1),
+    # 552 to 555: texts that leave the shape by a form feed, a vertical tab or a join of stderr to
+    # stdout. Case 467 does not hold them: a form feed and a vertical tab are not in EDIT_CHARS,
+    # and the join is longer than 1 character.
+    (552, DISPATCH + "\f", V1),
+    (553, DISPATCH + "\v", V1),
+    (554, DISPATCH + " 2>&1", V1),
+    (555, swap(" > ", " 2>&1> "), V1),
+    (556, "echo {} > ~/.claude/settings.json", ALLOW),
 ]
 
 # (number, Bash command text, expected stdout) of the timed cases.
@@ -1181,13 +1190,13 @@ LABELS = {
     372: (DENIED, "1", False, "a grep of a capture file after an escaped redirect sign"),
     373: (DENIED, "1", False, "a cat of a capture file after an escaped redirect sign"),
     374: (DENIED, "1", False, "a grep of a quoted capture file after an escaped redirect sign"),
-    375: (DENIED, "1", False, "a wc list read with an escaped redirect sign before its option and a capture path"),
+    375: (DENIED, "1", False, "option-shaped-word over-deny: a wc list option after an escaped redirect sign wc rejects"),
     376: (DENIED, "1", False, "a head with a line count of a capture file after an escaped redirect sign"),
     377: (DENIED, "1", False, "a grep of a capture file after an odd run of backslashes and a redirect sign"),
     378: (DENIED, "1", False, "a grep of a capture file after an escaped double redirect"),
     379: (DENIED, "1", False, "a grep of a capture file with an escaped redirect sign joined to its pattern"),
-    380: (DENIED, "1", False, "a grep of a capture file after a redirect sign ended by a newline"),
-    381: (DENIED, "1", False, "a grep of a capture file after a redirect sign, a newline and a carriage return"),
+    380: (DENIED, "1", False, "capture-shaped-word over-deny: a grep with a redirect sign and a newline that bash rejects"),
+    381: (DENIED, "1", False, "capture-shaped-word over-deny: a redirect sign, a newline bash rejects and a carriage return"),
     382: (DENIED, "1", False, "a cat of /dev/fd/3 with descriptor 3 appended to a capture"),
     383: (DENIED, "1", False, "a sed print of /dev/stdin with descriptor 0 appended to a capture"),
     384: (DENIED, "1", False, "a grep of /dev/stderr with descriptor 2 appended to a capture"),
@@ -1242,8 +1251,8 @@ LABELS = {
     433: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write after 2 leading reader segments"),
     434: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write after a cat outside the reader list"),
     435: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write after a cd to another folder"),
-    436: (DENIED, "1", False, "a write of an orch-verify mode option into a capture, behind a load read"),
-    437: (DENIED, "1", False, "a dispatch write with an option outside the list and its value"),
+    436: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with a mode option before its family word"),
+    437: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with an option outside the list and its value"),
     438: (DENIED, "1", False, "a dispatch write whose brief is the path of a second capture"),
     439: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write that appends to its capture"),
     440: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with a clobber redirect into its capture"),
@@ -1256,8 +1265,8 @@ LABELS = {
     447: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose capture and log names are expansions"),
     448: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write into a capture name with a backslash"),
     449: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write into a capture named by a glob"),
-    450: (DENIED, "1", False, "a dispatch write with a here string before its redirects"),
-    451: (DENIED, "1", False, "a dispatch write piped into a tee of /dev/stderr before its redirects"),
+    450: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with a here string before its redirects"),
+    451: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch piped into a tee of /dev/stderr, which is its log"),
     452: (DENIED, "1", False, "a dispatch write in the allow shape, then a cat of every .out file by a glob"),
     453: (DENIED, "1", False, "a dispatch write in the allow shape, then a cat of its capture by a split quoted name"),
     454: (DENIED, "1", False, "capture-shaped-word over-deny: an allow-shape dispatch write, a newline and a cat of its log"),
@@ -1281,8 +1290,8 @@ LABELS = {
     472: (ALLOWED, None, False, ""),
     473: (ALLOWED, None, False, ""),
     474: (ALLOWED, None, False, ""),
-    475: (DENIED, "1", False, "a dispatch write whose log name differs from its capture name"),
-    476: (DENIED, "1", False, "a dispatch write whose capture name extends its log name"),
+    475: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose log name differs from its capture name"),
+    476: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose capture name extends its log name"),
     477: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with a family word outside the list"),
     478: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with the options of the other family word"),
     479: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with an option outside the list"),
@@ -1293,7 +1302,7 @@ LABELS = {
     484: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with a timeout in seconds"),
     485: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with a timeout of 0 minutes"),
     486: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with another capacity wait value"),
-    487: (DENIED, "1", False, "a dispatch write with a PATH assignment in its environment prefix"),
+    487: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with a PATH assignment after its timeout"),
     488: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with the env word before its assignments"),
     489: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose brief lies outside the tmp folder"),
     490: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose brief path holds a parent folder step"),
@@ -1302,7 +1311,7 @@ LABELS = {
     493: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with no export folder"),
     494: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose brief is standard input"),
     495: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with its family word in another letter case"),
-    496: (DENIED, "1", False, "a dispatch write whose log name differs from its capture name in letter case only"),
+    496: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose log name alone is in capitals"),
     497: (DENIED, "1", False, "capture-shaped-word over-deny: an allow-shape dispatch write ended by a newline"),
     498: (DENIED, "1", False, "capture-shaped-word over-deny: an allow-shape dispatch write after a leading space"),
     499: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with a tab in place of a space"),
@@ -1313,8 +1322,8 @@ LABELS = {
     504: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with the model option and no second option"),
     505: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with a timeout of 4 digits"),
     506: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write after a cd to a folder name in capitals"),
-    507: (DENIED, "1", False, "a long run of hyphens in a brief name with no brief ending, in the time bound"),
-    508: (DENIED, "1", False, "a dispatch write whose log name extends its capture name"),
+    507: (DENIED, "1", False, "capture-shaped-word over-deny: a long run of hyphens and no brief ending, in the time bound"),
+    508: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose log name extends its capture name"),
     509: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose export name holds a dot"),
     510: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose export name starts with a hyphen"),
     511: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write after a cat of another proc file"),
@@ -1341,7 +1350,7 @@ LABELS = {
     532: (ALLOWED, None, False, ""),
     533: (ALLOWED, None, True, "scope limit: an allow-shape write under a name in use, which empties the capture and log"),
     534: (ALLOWED, None, False, ""),
-    535: (ALLOWED, None, False, ""),
+    535: (ALLOWED, None, True, "scope limit: a bare truncation of a capture, the colon command with a redirect into it"),
     536: (ALLOWED, None, False, ""),
     537: (DENIED, "1", False, "capture-shaped-word over-deny: an allow-shape dispatch write, then a space and an ampersand"),
     538: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with its model option after its second option"),
@@ -1357,6 +1366,12 @@ LABELS = {
     548: (DENIED, "1", False, "capture-shaped-word over-deny: an allow-shape dispatch write, an or-list sign and a segment"),
     549: (DENIED, "1", False, "capture-shaped-word over-deny: an allow-shape dispatch write, an ampersand and a segment"),
     550: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write after a load read with a second operand"),
+    551: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write, no load read, whose export is a reader word"),
+    552: (DENIED, "1", False, "capture-shaped-word over-deny: an allow-shape dispatch write ended by a form feed"),
+    553: (DENIED, "1", False, "capture-shaped-word over-deny: an allow-shape dispatch write ended by a vertical tab"),
+    554: (DENIED, "1", False, "capture-shaped-word over-deny: an allow-shape dispatch write, then stderr joined to stdout"),
+    555: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write, stderr joined to stdout before its capture"),
+    556: (ALLOWED, None, True, "scope limit: a redirect that replaces a user settings file"),
 }
 # The form titles of the generated section, in its order.
 FORMS = [("1", "Form 1, dispatch capture read"), ("2", "Form 2, pristine execution"),
@@ -1638,7 +1653,8 @@ def in_allow_shape(text):
 
 
 def single_edits(text):
-    """Every text 1 insertion, substitution or deletion of an EDIT_CHARS character from text."""
+    """Every text 1 edit from text: an EDIT_CHARS character inserted at a place or put for the
+    character there, or the character at a place deleted, whatever that character is."""
     edits = set()
     for i in range(len(text) + 1):
         for char in EDIT_CHARS:

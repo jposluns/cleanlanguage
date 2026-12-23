@@ -53,7 +53,7 @@ What changes in the verdicts:
   export folder holds another name than its capture, or whose timeout
   is over 320m. Without the load read and without another listed
   reader, each of these 2 was allowed before and still is.
-- Of the 531 command texts of the suite, the guard before this change
+- Of the 537 command texts of the suite, the guard before this change
   and the guard of this change judge 13 differently: all 13 have the
   shape, were denied and now pass.
 
@@ -69,24 +69,27 @@ case labelled KNOWN_RESIDUAL pins each:
 - the stderr log is no capture, so a later command may read it (case
   463).
 
-The guard did not hold that emptying back before this change either:
-the dispatch without the load read and a bare truncation of a capture
-were allowed and still are (cases 534 and 535).
+The guard did not hold that emptying back before this change either.
+The dispatch without the load read was allowed (case 534), unless its
+name was a listed reader word: cases 459 and 474 were denied and now
+pass. A bare truncation of a capture was allowed and still is (case
+535).
 
-tools/test-helper-conventions-guard.py goes from 367 to 550 cases. No
+tools/test-helper-conventions-guard.py goes from 367 to 556 cases. No
 earlier case changes: the change removes no line of the suite, and the
 358 earlier rows keep their text and their expected output. Cases 217
 to 220 keep their code and read tables that grew, by 3 character
-classes, 9 patterns and the new generated lines. Of the 183 new cases,
-165 are denied commands, 17 are allowed ones, and 1 compares the guard
-with a second statement of the shape: it inserts, substitutes and
-deletes 1 character at each place of 2 texts of the shape, with a fixed
-set of 45 characters. The guard before this change denies all 165 and
-13 of the 17; it allows the other 4.
+classes, 9 patterns and the new generated lines. Of the 189 new cases,
+170 are denied commands, 18 are allowed ones, and 1 compares the guard
+with a second statement of the shape: at each place of 2 texts of the
+shape it inserts 1 of a fixed set of 45 characters, puts 1 of them for
+the character there, and deletes that character, whatever it is. The
+guard before this change denies all 170 and 13 of the 18; it allows
+the other 5.
 
 The lists of cases in the guard and in .aiqt/config.md are generated
 from the labels of the suite, and the paragraphs on the exemption stand
 in both files.
 
 python3 -I tools/test-helper-conventions-guard.py, run on the files of
-this change, exits 0 after 550 tests.
+this change, exits 0 after 556 tests.

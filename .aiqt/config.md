@@ -390,9 +390,9 @@ textual-path and option-shaped-word over-denies; the scope-limit classes include
 later command, sessions, checkouts and worker families outside this registration, in-session
 helpers, edits of the guard or its registration, untracked or user settings files, hook start, exit
 and output failures, the hook timeout, an exempt dispatch write under a name in use, which empties
-the capture and the log that the earlier dispatch left, and a later read of the stderr log that an
-exempt dispatch write leaves. A residual case pins 1 spelling and stands for its open class of
-same-effect spellings, not only for the spelling it shows.
+the capture and the log that the earlier dispatch left, a bare truncation of a capture, and a later
+read of the stderr log that an exempt dispatch write leaves. A residual case pins 1 spelling and
+stands for its open class of same-effect spellings, not only for the spelling it shows.
 
 Form 1 has 2 exemptions. The first is the feed example, `tail -n +2` of a capture piped into a
 filter. The second is the dispatch write allow list: a command is exempt from form 1 only when its
@@ -418,31 +418,36 @@ word in the brief, the export folder, the capture and the log: no place may hold
 with it (cases 520 to 523), or another letter case of it (cases 496 and 524 to 526). This makes the
 exempt set smaller than the recorded use, in which the brief and export names may differ from the
 capture name: such a dispatch is judged as it was before the allow list, so it stays denied behind
-the load read (case 461) and allowed without it (case 536). Each name holds ASCII letters, digits
-and hyphens and starts with a letter or a digit (cases 527 to 532), and exactly 1 space parts the
-words. The shape holds no other family word, option, option value, verdict word or environment
-assignment, no other redirect, no descriptor number but 2, no quote, no expansion sign, no
-backslash, no glob, no here string, no pipe and no further segment, and each word keeps its letter
-case (cases 495 and 506). Every other command is judged as it was before the allow list: a capture
-word anywhere in the text, with a listed reader, a wc list read or a find list read, is denied. So a
-capture named only as a redirect target stays denied beside a reader of `/dev/fd/N`, `/dev/stdin`,
-`/dev/stderr` or `/proc/self/fd/N` (cases 382 to 391), after a redirect sign inside quotes, a
-parameter expansion, a here string or a script (cases 392 to 403), beside a tee into a stream (cases
-404 to 406) and before a second command that reads by a glob or a split name (cases 407 and 408). A
-write-only command of any other spelling that holds a listed reader stays denied too, as a
-capture-shaped-word over-deny (cases 415 to 424 and 428), and so does a command that writes nothing
-and only holds a capture after a redirect-shaped sign: a sign that bash rejects, a comparison sign
-in a test, or a line of a here-document body (cases 425 to 427). The exemption is from form 1 alone.
-The code runs forms 2 to 4 on an exempt text as on any other, but no text of the shape matches 1 of
-them, since the shape holds no pristine path, no bundles path and no diff command word, so no case
-can show that they run. The allow list leaves 3 residuals, each pinned by a KNOWN_RESIDUAL case: the
-text does not show what the dispatch run itself reads, which the brief that it names decides (case
-462); a repeated dispatch under the same name empties the capture and the log that the earlier one
-left, and the shell does so before the dispatcher checks anything, so a dispatch that the dispatcher
-refuses leaves an empty capture (case 533); and the stderr log is not a capture, so a later command
-can read it (case 463). The guard never held that emptying back: the shape without the load read
-(case 534) and a bare truncation of a capture, the colon command with a redirect into it (case 535),
-are allowed as they were before the allow list.
+the load read (case 461). Without the load read it stays allowed (case 536), unless its export
+folder has the name of a listed reader word, such as `cat`: then it stays denied (case 551). Each
+name holds ASCII letters, digits and hyphens and starts with a letter or a digit (cases 527 to 532),
+and exactly 1 space parts the words. The shape holds no other family word, option, option value,
+verdict word or environment assignment, no other redirect, no descriptor number but 2, no quote, no
+expansion sign, no backslash, no glob, no here string, no pipe and no further segment, and each word
+keeps its letter case (cases 495 and 506). Every other command is judged as it was before the allow
+list: a capture word anywhere in the text, with a listed reader, a wc list read or a find list read,
+is denied, unless the text is the feed example of the first exemption. So a capture named only as a
+redirect target stays denied beside a reader of `/dev/fd/N`, `/dev/stdin`, `/dev/stderr` or
+`/proc/self/fd/N` (cases 382 to 391), beside a tee into a stream (cases 404 to 406) and before a
+second command that reads by a glob or a split name (cases 407 and 408). A capture that the command
+reads, and that is no redirect target, stays denied as well where it follows a redirect sign that
+redirects nothing, because the sign stands inside quotes, a parameter expansion, a here string or a
+script (cases 392 to 403). A write-only command of any other spelling that holds a listed reader
+stays denied too, as a capture-shaped-word over-deny (cases 415 to 424 and 428), and so does a
+command that writes nothing and only holds a capture after a redirect-shaped sign: a redirect that
+bash rejects, a comparison sign in a test, or a line of a here-document body (cases 380, 381 and 425
+to 427). The exemption is from form 1 alone. The code runs forms 2 to 4 on an exempt text as on any
+other, but no text of the shape matches 1 of them, since the shape holds no pristine path, no
+bundles path and no diff command word, so no case can show that they run. The allow list leaves 3
+residuals, each pinned by a KNOWN_RESIDUAL case: the text does not show what the dispatch run itself
+reads, which the brief that it names decides (case 462); a repeated dispatch under the same name
+empties the capture and the log that the earlier one left, and the shell does so before the
+dispatcher checks anything, so a dispatch that the dispatcher refuses leaves an empty capture (case
+533); and the stderr log is not a capture, so a later command can read it (case 463). The guard did
+not hold that emptying back before the allow list either. The shape without the load read was
+allowed then (case 534), unless its name was a listed reader word: cases 459 and 474 were denied
+then and are allowed now. A bare truncation of a capture, the colon command with a redirect into it,
+is allowed as it was, a scope limit that a KNOWN_RESIDUAL case pins too (case 535).
 
 The find list rule pins find spellings in the expansion, name-or-position, option-spelling,
 capture-shaped-word and option-shaped-word classes. The other classes have no find case, each for
@@ -555,13 +560,13 @@ Form 1, dispatch capture read:
 - 372: a grep of a capture file after an escaped redirect sign
 - 373: a cat of a capture file after an escaped redirect sign
 - 374: a grep of a quoted capture file after an escaped redirect sign
-- 375: a wc list read with an escaped redirect sign before its option and a capture path
+- 375: option-shaped-word over-deny: a wc list option after an escaped redirect sign wc rejects
 - 376: a head with a line count of a capture file after an escaped redirect sign
 - 377: a grep of a capture file after an odd run of backslashes and a redirect sign
 - 378: a grep of a capture file after an escaped double redirect
 - 379: a grep of a capture file with an escaped redirect sign joined to its pattern
-- 380: a grep of a capture file after a redirect sign ended by a newline
-- 381: a grep of a capture file after a redirect sign, a newline and a carriage return
+- 380: capture-shaped-word over-deny: a grep with a redirect sign and a newline that bash rejects
+- 381: capture-shaped-word over-deny: a redirect sign, a newline bash rejects and a carriage return
 - 382: a cat of /dev/fd/3 with descriptor 3 appended to a capture
 - 383: a sed print of /dev/stdin with descriptor 0 appended to a capture
 - 384: a grep of /dev/stderr with descriptor 2 appended to a capture
@@ -616,8 +621,8 @@ Form 1, dispatch capture read:
 - 433: capture-shaped-word over-deny: a dispatch write after 2 leading reader segments
 - 434: capture-shaped-word over-deny: a dispatch write after a cat outside the reader list
 - 435: capture-shaped-word over-deny: a dispatch write after a cd to another folder
-- 436: a write of an orch-verify mode option into a capture, behind a load read
-- 437: a dispatch write with an option outside the list and its value
+- 436: capture-shaped-word over-deny: a dispatch write with a mode option before its family word
+- 437: capture-shaped-word over-deny: a dispatch write with an option outside the list and its value
 - 438: a dispatch write whose brief is the path of a second capture
 - 439: capture-shaped-word over-deny: a dispatch write that appends to its capture
 - 440: capture-shaped-word over-deny: a dispatch write with a clobber redirect into its capture
@@ -630,8 +635,8 @@ Form 1, dispatch capture read:
 - 447: capture-shaped-word over-deny: a dispatch write whose capture and log names are expansions
 - 448: capture-shaped-word over-deny: a dispatch write into a capture name with a backslash
 - 449: capture-shaped-word over-deny: a dispatch write into a capture named by a glob
-- 450: a dispatch write with a here string before its redirects
-- 451: a dispatch write piped into a tee of /dev/stderr before its redirects
+- 450: capture-shaped-word over-deny: a dispatch write with a here string before its redirects
+- 451: capture-shaped-word over-deny: a dispatch piped into a tee of /dev/stderr, which is its log
 - 452: a dispatch write in the allow shape, then a cat of every .out file by a glob
 - 453: a dispatch write in the allow shape, then a cat of its capture by a split quoted name
 - 454: capture-shaped-word over-deny: an allow-shape dispatch write, a newline and a cat of its log
@@ -644,8 +649,8 @@ Form 1, dispatch capture read:
 - 466: a long run of redirect signs and capture globs, then a capture, in the time bound
 - 468: capture-shaped-word over-deny: a dispatch write whose brief name holds U+00E9
 - 469: capture-shaped-word over-deny: a dispatch write joined to its cd by a semicolon
-- 475: a dispatch write whose log name differs from its capture name
-- 476: a dispatch write whose capture name extends its log name
+- 475: capture-shaped-word over-deny: a dispatch write whose log name differs from its capture name
+- 476: capture-shaped-word over-deny: a dispatch write whose capture name extends its log name
 - 477: capture-shaped-word over-deny: a dispatch write with a family word outside the list
 - 478: capture-shaped-word over-deny: a dispatch write with the options of the other family word
 - 479: capture-shaped-word over-deny: a dispatch write with an option outside the list
@@ -656,7 +661,7 @@ Form 1, dispatch capture read:
 - 484: capture-shaped-word over-deny: a dispatch write with a timeout in seconds
 - 485: capture-shaped-word over-deny: a dispatch write with a timeout of 0 minutes
 - 486: capture-shaped-word over-deny: a dispatch write with another capacity wait value
-- 487: a dispatch write with a PATH assignment in its environment prefix
+- 487: capture-shaped-word over-deny: a dispatch write with a PATH assignment after its timeout
 - 488: capture-shaped-word over-deny: a dispatch write with the env word before its assignments
 - 489: capture-shaped-word over-deny: a dispatch write whose brief lies outside the tmp folder
 - 490: capture-shaped-word over-deny: a dispatch write whose brief path holds a parent folder step
@@ -665,7 +670,7 @@ Form 1, dispatch capture read:
 - 493: capture-shaped-word over-deny: a dispatch write with no export folder
 - 494: capture-shaped-word over-deny: a dispatch write whose brief is standard input
 - 495: capture-shaped-word over-deny: a dispatch write with its family word in another letter case
-- 496: a dispatch write whose log name differs from its capture name in letter case only
+- 496: capture-shaped-word over-deny: a dispatch write whose log name alone is in capitals
 - 497: capture-shaped-word over-deny: an allow-shape dispatch write ended by a newline
 - 498: capture-shaped-word over-deny: an allow-shape dispatch write after a leading space
 - 499: capture-shaped-word over-deny: a dispatch write with a tab in place of a space
@@ -676,8 +681,8 @@ Form 1, dispatch capture read:
 - 504: capture-shaped-word over-deny: a dispatch write with the model option and no second option
 - 505: capture-shaped-word over-deny: a dispatch write with a timeout of 4 digits
 - 506: capture-shaped-word over-deny: a dispatch write after a cd to a folder name in capitals
-- 507: a long run of hyphens in a brief name with no brief ending, in the time bound
-- 508: a dispatch write whose log name extends its capture name
+- 507: capture-shaped-word over-deny: a long run of hyphens and no brief ending, in the time bound
+- 508: capture-shaped-word over-deny: a dispatch write whose log name extends its capture name
 - 509: capture-shaped-word over-deny: a dispatch write whose export name holds a dot
 - 510: capture-shaped-word over-deny: a dispatch write whose export name starts with a hyphen
 - 511: capture-shaped-word over-deny: a dispatch write after a cat of another proc file
@@ -714,6 +719,11 @@ Form 1, dispatch capture read:
 - 548: capture-shaped-word over-deny: an allow-shape dispatch write, an or-list sign and a segment
 - 549: capture-shaped-word over-deny: an allow-shape dispatch write, an ampersand and a segment
 - 550: capture-shaped-word over-deny: a dispatch write after a load read with a second operand
+- 551: capture-shaped-word over-deny: a dispatch write, no load read, whose export is a reader word
+- 552: capture-shaped-word over-deny: an allow-shape dispatch write ended by a form feed
+- 553: capture-shaped-word over-deny: an allow-shape dispatch write ended by a vertical tab
+- 554: capture-shaped-word over-deny: an allow-shape dispatch write, then stderr joined to stdout
+- 555: capture-shaped-word over-deny: a dispatch write, stderr joined to stdout before its capture
 
 Form 2, pristine execution:
 
@@ -920,6 +930,8 @@ Known residuals, the cases labelled KNOWN_RESIDUAL (case number: description):
 - 462: script-content under-deny: an allow-shape dispatch write, whose run the text does not show
 - 463: scope limit: a cat of the stderr log that an allow-shape dispatch write leaves
 - 533: scope limit: an allow-shape write under a name in use, which empties the capture and log
+- 535: scope limit: a bare truncation of a capture, the colon command with a redirect into it
+- 556: scope limit: a redirect that replaces a user settings file
 
 <!-- generated from the case labels: end -->
 
