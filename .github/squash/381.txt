@@ -1,0 +1,41 @@
+Raise the dry-run job's time limit from 30 to 45 minutes (#381)
+
+The job dry-run of .github/workflows/release-dry-run.yml now has
+timeout-minutes: 45 in place of 30. No trigger, step, permission or
+other limit changes.
+
+Why: the comment above the limit called 30 minutes an estimate, to be
+revised against the recorded run times. On 2026-12-23 the limit
+cancelled run 51357381290. Its job started at 14:34:12 UTC and was
+cancelled at 15:04:28 UTC, with GitHub's note that it exceeded its 30
+minute limit. Its step "Packager output in dist/" had run for 25
+minutes 34 seconds; in 4 other runs of that day the step took from 10
+minutes 51 seconds to 16 minutes 11 seconds. The step prints nothing
+before its end, so a hang is not excluded. The same job on the same
+commit passed when it was repeated, in 21 minutes 9 seconds.
+
+What was measured, on 2026-12-23: 99 successful runs of the workflow,
+started from 2026-12-14 to 2026-12-23, took 20.2 minutes on average and
+30.7 at most. These are times of the whole run, from its start to its
+last update, not of the job alone. 45 minutes is a choice above the
+longest of them, not a measured value. The comment above the limit now
+says so.
+
+The cost: a job that really hangs now holds its runner for 15 minutes
+longer before the limit ends it.
+
+The number also stands in the head comment of release-dry-run.yml, in a
+comment of .github/workflows/workflow-isolation.yml, and in
+tools/test-portable-text-sync-workflow.py, which compares the limit of
+the workflow with its constant DRY_RUN_TIMEOUT. All 3 change with it.
+
+Checks, run on a copy of the tree with the change:
+
+- python3 -I tools/test-portable-text-sync-workflow.py exits 0 after 17
+  tests. With only the limit in the workflow set to 30, and again to
+  46, it exits 1 with 9 failures.
+- python3 -I tools/test-run-all-checks.py, which reads the run steps of
+  every workflow, and bash tools/test-ci-status.sh exit 0.
+
+Not checked: a run of the workflow with the new limit, and whether the
+cancelled run would have ended within 45 minutes.
