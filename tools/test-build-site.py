@@ -2814,8 +2814,8 @@ INPUT_REFUSALS = (
         ("--check",), 3, "site-src/site.json holds the character U+2028 (general category Zl)"),
     ("a paragraph separator in a page title", lambda root: set_page(root, "demo", title="Use\u2029it"),
         ("--check",), 3, "site-src/site.json holds the character U+2029 (general category Zp)"),
-    ("a lone surrogate in a page title", lambda root: set_page(root, "demo", title="Use\ud800it"),
-        ("--check",), 3, "site-src/site.json holds the character U+D800 (general category Cs)"),
+    ("a lone surrogate in a page title", lambda root: set_page(root, "demo", title="Use\udfffit"),
+        ("--check",), 3, "site-src/site.json holds the character U+DFFF (general category Cs)"),
     # The 2 characters of UNSEEN_EXTRA, which are in no category of UNSEEN_CATEGORIES and in no range of
     # DEFAULT_IGNORABLE, and which tools/check-install-page.py reads as invisible.
     ("a Braille pattern blank in a navigation label", lambda root: set_page(root, "demo", nav_label="Use it\u2800"),
