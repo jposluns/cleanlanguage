@@ -10,12 +10,12 @@ cancelled run 51357381290. Its job started at 14:34:12 UTC and was
 cancelled at 15:04:28 UTC, with GitHub's note that it exceeded its 30
 minute limit. Its step "Packager output in dist/" had run for 25
 minutes 34 seconds; in 4 other runs of that day the step took from 10
-minutes 51 seconds to 16 minutes 11 seconds. The step prints nothing
-before its end, so a hang is not excluded. The same job on the same
-commit passed when it was repeated, in 21 minutes 9 seconds.
+minutes 51 seconds to 16 minutes 11 seconds. GitHub shows none of the
+step's output before its end, so a hang is not excluded. The same job on
+the same commit passed when it was repeated, in 21 minutes 9 seconds.
 
 What was measured, on 2026-12-23: 99 successful runs of the workflow,
-started from 2026-12-14 to 2026-12-23, took 20.2 minutes on average and
+started from 2026-12-14 to 2026-12-23, took 20.3 minutes on average and
 30.7 at most. These are times of the whole run, from its start to its
 last update, not of the job alone. 45 minutes is a choice above the
 longest of them, not a measured value. The comment above the limit now

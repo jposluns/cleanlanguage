@@ -46,7 +46,7 @@ jobs:
     runs-on: ubuntu-latest
     # A hung step ends the job here instead of holding the runner until the
     # platform's default job limit. Measured on 2026-12-23: 99 successful
-    # runs of this workflow, started from 2026-12-14 to 2026-12-23, took 20.2
+    # runs of this workflow, started from 2026-12-14 to 2026-12-23, took 20.3
     # minutes on average and 30.7 at most. Those are times of the whole run,
     # from its start to its last update, not of this job alone. 45 minutes is
     # a choice above the longest of them, not a measured run time.
