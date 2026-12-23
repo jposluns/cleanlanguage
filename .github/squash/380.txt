@@ -130,10 +130,15 @@ Gate changes:
   class sum, and the closing p, which holds a link with a span of
   the class vh in the download of the full file and no element in
   the other 2. The code holds no element, and its text is exactly
-  the SHA-256 of its file, with no other character, with 1 limit: a
-  stray end tag of a p in the code passes the gate, though a browser
-  makes an empty p of it, with no text. The gate reads
+  the SHA-256 of its file, with no other character. The gate reads
   no text of the other 3 elements and no text directly in the div.
+  The form has a known limit. Where no p is open, the gate's parser does
+  not read the end tag of a p, so such a stray tag passes in the
+  code and directly in the div, though a browser makes an empty p of
+  it, with no text. The same tag passes directly in div.doc, before
+  or after the p of a moved id or of the parent link, where a
+  browser makes the same empty p, beside that p and not in it:
+  inside the p the tag is not stray, since it ends the p.
   The gate holds the parent link at the top of the page whole: a p
   whose class attribute is exactly up, read as shown, that holds
   exactly 1 link, read as shown, to the home page (/) with the text
@@ -142,13 +147,16 @@ Gate changes:
   the bytes of the markup, so an HTML comment there passes, and so do
   other quote marks round a value. Of the rules of site/_redirects
   that reach an install page, it passes exactly the 10 lines that
-  fold the family pages, and it requires all 10. It normalizes the
+  fold the family pages, and it requires all 10. In a rule whose
+  source it judged no further before, it refuses a destination that
+  reaches /install/ or that holds a dot segment. It normalizes the
   path of a pattern before it compares it. The gate reads no plain
   prose of the page for a checksum or a version. It holds the skill
   download byte for byte to site-src/release.json and the checksum
-  element of each Markdown download to its file, and of each check
-  command it tests only that the zip name stands somewhere in its
-  text; a checksum or another version in any other text passes it.
+  element of each Markdown download to its file, and of the text of
+  each check command it tests only that the zip name stands
+  somewhere in it; a checksum or another version in any other text
+  passes it.
 - tools/check-page-metadata.py accepts a published date that is the
   day git shows the page was added, or an earlier day after the date
   of the 1 parent of the commit that added it. It records the first
@@ -184,7 +192,7 @@ tools/test-build-site.py pins for the verify page and the licence
 page, and that tools/test-install-page.py pins for the install gate,
 move with the pinned files. In tools/test-install-page.py the pin of
 the gate's redirect reader, READER_SHA256, goes from 27 digests to
-30: those of path_segment and redirect_problems are new, 3 are
+30: those of path_segment and redirect_problems change, 3 are
 added, for decoded_segment, dot_segment and INSTALL_REDIRECTS, and
 the other 25 stay, since the gate now normalizes the path of a
 pattern and holds the 10 lines of site/_redirects named above.
@@ -213,12 +221,12 @@ outside the 1 form, which are the link 1 level deeper, a class on
 the p with the link 2 levels deeper, a div before the link, a class
 on the p, a class on the link, an element in the link, an element
 after the link, the id on a heading, and the p inside another
-element of div.doc. For the form of a Markdown download: a checksum
-that is not the SHA-256 of its file, an element in the checksum
-element, white space round the digest, an
-element between the size line and the checksum, the checksum before
-the size line, a second class on the div, a second class on the
-file line, a class on the link, and an element in the closing p.
+element of div.doc. For the form of a Markdown download, among others:
+a checksum that is not the SHA-256 of its file, an element in the
+checksum element, white space round the digest, an element between
+the size line and the checksum, the checksum before the size line, a
+second class on the div, a second class on the file line, a class on
+the link, and an element in the closing p.
 For the place of the downloads: in the bar, above the
 heading with the id get, under the plugin heading, inside another
 element of div.doc, in a second div.doc that opens after the
