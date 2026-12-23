@@ -8,11 +8,12 @@ Why: the comment above the limit called 30 minutes an estimate, to be
 revised against the recorded run times. On 2026-12-23 the limit
 cancelled run 51357381290. Its job started at 14:34:12 UTC and was
 cancelled at 15:04:28 UTC, with GitHub's note that it exceeded its 30
-minute limit. Its step "Packager output in dist/" had run for 25
-minutes 34 seconds; in 4 other runs of that day the step took from 10
-minutes 51 seconds to 16 minutes 11 seconds. GitHub shows none of the
-step's output before its end, so a hang is not excluded. The same job on
-the same commit passed when it was repeated, in 21 minutes 9 seconds.
+minute limit. Its step "Packager output in dist/" had run for 25 minutes
+34 seconds; in the 4 other runs of that day that were read the step took
+from 10 minutes 51 seconds to 16 minutes 11 seconds. The 2 logs read
+show none of the step's output before its end, so a hang is not
+excluded. The same job on the same commit passed when it was repeated,
+in 21 minutes 9 seconds.
 
 What was measured, on 2026-12-23: 99 successful runs of the workflow,
 started from 2026-12-14 to 2026-12-23, took 20.3 minutes on average and
@@ -35,7 +36,7 @@ Checks, run on a copy of the tree with the change:
   tests. With only the limit in the workflow set to 30, and again to
   46, it exits 1 with 9 failures.
 - python3 -I tools/test-run-all-checks.py, which reads the run steps of
-  every workflow, and bash tools/test-ci-status.sh exit 0.
+  this workflow and 20 others, and bash tools/test-ci-status.sh exit 0.
 
 Not checked: a run of the workflow with the new limit, and whether the
 cancelled run would have ended within 45 minutes.
