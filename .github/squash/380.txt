@@ -13,8 +13,8 @@ follow site template 1.2.
 What a reader of the site finds in each slot:
 
 - About is a new page at /about/: what Clean Language gives, how the
-  rules work, and the trust and assurance points, which move there
-  from the install page.
+  rules work, and 7 of the 8 trust and assurance points of the
+  install page, which move there. The eighth, on the licence, goes.
 - Install, under the bar label Install it, is 1 page. The downloads
   come first, with their checksums and the 1 check procedure, then a
   setup section for each of Claude, ChatGPT, Gemini, Copilot and other
@@ -38,15 +38,16 @@ Also for a reader: the Start here list of the home page links the
 About, Install, Use CleanLanguage and Details pages, on cards titled
 About Clean Language, Install CleanLanguage, Use CleanLanguage and
 The standard. Of the 12 inner pages, which are the built pages other
-than the home page and the 404 page, 10 gain a parent link at the
-top: 6 link to the home page, and the 4 pages named under Details
-above link to Details. The licence and verify pages carry none. The
-licence page is rewritten on the fleet model: a licensing policy
-callout, the Apache License 2.0 with links to the licence file and
-the canonical text, and the parts under their own terms, in place of
-the plain-language summary. The 404 page names the 5 slots, the third
-as the Use CleanLanguage prompt. The pages load the shared template
-files of baseline 1.18.0 in place of 1.17.0.
+than the home page and the 404 page, 10 carry a parent link at the
+top: 9 pages that exist today gain one, and the new About page has
+one. 6 of the 10 link to the home page, and the 4 pages named under
+Details above link to Details. The licence and verify pages carry
+none. The licence page is rewritten on the fleet model: a licensing
+policy callout, the Apache License 2.0 with links to the licence
+file and the canonical text, and the parts under their own terms, in
+place of the plain-language summary. The 404 page names the 5 slots,
+the third as the Use CleanLanguage prompt. The pages load the shared
+template files of baseline 1.18.0 in place of 1.17.0.
 
 The Next block. 10 of the 12 inner pages end without the Next block:
 /about/, /details/, /examples/, /patterns/, /for-ai/, /channels/,
@@ -88,8 +89,12 @@ Gate changes:
   absolute or is not of the form of a page path, a path that
   lies under assets/baseline/, 2 entries with 1 id, path or output
   file, and a modified or published date that names no day of the
-  calendar. It refuses a member name written twice in 1 object of a
-  JSON input, and a character that a reader cannot see in
+  calendar. A page path is the empty path of the home page, 1 folder,
+  or 1 file that ends in .html; a path 2 folders down, which neither
+  the sitemap nor the page-metadata gate would read, is refused. It
+  refuses a nav_hidden member that is not a string, is empty or holds
+  only white space. It refuses a member name written twice in 1 object
+  of a JSON input, and a character that a reader cannot see in
   site-src/site.json or site-src/examples-commentary.json. It counts
   the assistants on the home page from the setup sections of the
   install page. Where a page of the bar has a nav_hidden member in
@@ -100,18 +105,28 @@ Gate changes:
 - tools/check-install-page.py reads the 1 install page: a route
   heading with the id of each of the 5 families, in order; in each
   route section a verified line, a step list and a link to the
-  test at /use/#test; the downloads and the check procedure outside
-  any fold; and the 5 moved ids, each with a link onward. It holds
-  the parent link at the top of the page whole: a p whose class
-  attribute is exactly up, read as shown, that holds exactly 1 link,
-  read as shown, to the home page (/) with the text Home, and no other
-  element or text. Neither the p nor the link carries another
-  attribute. The gate holds what a reader sees, not the bytes of the
-  markup, so an HTML comment there passes, and so do other quote marks
-  round a value. Of the rules of site/_redirects that reach an install
-  page, it passes exactly the 10 lines that fold the family pages, and
-  it requires all 10. It normalizes the path of a pattern before it
-  compares it.
+  test at /use/#test; the 4 downloads inside div.doc, after the
+  heading with the id get and before the next h2, and with the check
+  procedure outside any fold; and the 5 moved ids. Each moved id
+  holds exactly 1 link, the link onward, with text of its own that a
+  reader can see. That text is read as a browser builds the tree, in
+  which a link that opens inside an open link ends the first one, so
+  an empty link fails, and so does a second link beside the first.
+  The gate holds the parent link at the top of the page whole: a p
+  whose class attribute is exactly up, read as shown, that holds
+  exactly 1 link, read as shown, to the home page (/) with the text
+  Home, and no other element or text. Neither the p nor the link
+  carries another attribute. The gate holds what a reader sees, not
+  the bytes of the markup, so an HTML comment there passes, and so do
+  other quote marks round a value. Of the rules of site/_redirects
+  that reach an install page, it passes exactly the 10 lines that
+  fold the family pages, and it requires all 10. It normalizes the
+  path of a pattern before it compares it. The gate reads no plain
+  prose of the page for a checksum or a version. It holds the skill
+  download byte for byte to site-src/release.json, the checksum
+  element of each Markdown download to its file, and the zip name of
+  each check command; a checksum or another version in any other
+  text passes it.
 - tools/check-page-metadata.py accepts a published date that is the
   day git shows the page was added, or an earlier day after the date
   of the 1 parent of the commit that added it. It records the first
@@ -139,11 +154,25 @@ the hidden text of the 2 bar links. It fails when site-src/site.json
 gives either link no member, when a built page lacks the span of a
 link whose member is set or carries it for a link whose member is
 absent, when a link carries aria-current on a page other than its
-own, or when an ampersand of a member is written unescaped.
+own, or when an ampersand of a member is written unescaped. It gains
+refusal cases for a nav_hidden member that is not a string or that
+holds only white space, and for a page path 2 folders down.
+tools/test-sitemap.py gains a case that fails when the pattern for
+the pages below /install/ returns to tools/sitemap-config.json, and
+it holds the old addresses of the 3 moved pages out of the sitemap.
 tools/test-install-page.py holds a refusal case for each of 5 wrong
 parent links: a link to another page, a second class on the p, a link
 to another site, a link with no address and no text, and a link to
-the install page itself. tools/test-release-links.py and
+the install page itself. It gains 7 cases: an onward link of a moved
+id that holds only a second link, a second link beside an onward
+link, an onward link 1 level deeper in its element, which passes, and
+the downloads out of place in 4 ways, in the bar in 2 of them, above
+the heading with the id get, and under the plugin heading. It loses 2
+cases of a run of 61 hex digits, which passed whatever the gate did:
+no check reads the text that they planted. The gate loses the code
+that no check used. tools/test-release-dry-run-refs.py gains a case
+for each of the 6 gates of step 1d and a case for each of the 16
+lines of site/_redirects named above. tools/test-release-links.py and
 tools/test-release-checksum-live.py give the install entry of their
 staged draft the label Install now, so that the draft differs from
 the committed bar.

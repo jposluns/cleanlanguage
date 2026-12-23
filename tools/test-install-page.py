@@ -594,7 +594,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "10cf083d96ee947ede6435f78c569a97d447df63eabbbee584dab7af94f47b34"
+GATE_SHA256 = "869e8ef3b7690c769ededb9fa1e136957498d9dd1d113ca0d361d288be21a575"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -708,10 +708,10 @@ STEPS = '<ol class="steps">'
 # with dir.
 ROW_DIR = "an element that starts before the paragraph of family links ends is a bdo or carries dir"
 PAGE_DIR = "an html or body start tag carries dir"
-# The gate's messages for a class outside its CLASS_PIN, an attribute of its RULE_ATTRIBUTES, a later html or body
-# start tag with attributes, and a stylesheet other than the 3 the rule pin reads.
+# The gate's messages for a class outside its CLASS_PIN, a later html or body start tag with attributes, and a
+# stylesheet other than the 3 the rule pin reads (RULE_NAMED, below, holds the message for an attribute of its
+# RULE_ATTRIBUTES).
 PINNED = "which the committed page does not give"
-RULE_NAMED = "which a pinned stylesheet rule names"
 LATER_TAG = "a later html or body start tag carries attributes"
 OTHER_SHEET = "the only stylesheets that the rule pin reads"
 # The gate's messages for an html or body start tag with attributes that is not an ancestor of every checked element,
@@ -1269,9 +1269,11 @@ STEP_LINK = edit(PAGE, GEMINI_STEP, GEMINI_STEP + ', from <a href="#get">the dow
 # checksum, and the placeholder state. The gate binds the page to site-src/release.json (its release_record and
 # sum_block_problems): the page's first div.download, read as a parsed element in document order, must be byte for
 # byte the whole skill download in the one state that record names, directly after the skill download's label and
-# its line feed, the page read through its sum_block_text() may hold "published-checksum" nowhere, no zip name on
-# the page may name a version other than the recorded one, and each check command names the recorded version's zip
-# (download_problems). So the code element carrying the
+# its line feed, on the page read through its sum_block_text() no code element may carry an id (PAGE_ATTRIBUTES),
+# the id published-checksum included, and each check command names the recorded version's zip (download_problems).
+# The gate reads no other text, link or comment of the page for the words published-checksum, a checksum or a zip
+# name of another version (its docstring states that residual; check 6 of tools/check-release-links.py holds the
+# bare zip names). So the code element carrying the
 # published checksum passes only in the exact release form at that one place, with the recorded version and
 # checksum, and only while the record carries one; sum_block() writes the skill zip link
 # and a case's markup over the committed link and block, whichever state the committed page holds, and set_release()
@@ -1399,15 +1401,15 @@ def sum_block(markup: str, version: str = SUM_VERSION):
 # anywhere else on the page, so no case here plants one there.
 NOT_RECORDED = "byte for byte the skill download in the"
 FORGED_MD_SUM = "the SHA-256 of site/downloads/cleanlanguage-instructions.md"
-# The gate's messages for the kept sum-element allow rules and for a moved section's old id without its onward
-# link (moved_id_problems).
+# The gate's messages for the kept sum-element allow rules, for a moved section's old id without its onward link
+# and for one that holds a 2nd link (moved_id_problems), and for a download that does not stand inside div.doc,
+# after the chat-assistant heading and before the next h2 (download_problems).
 SUM_NOT_CODE = 'carries the class "sum" but is not a code'
 SUM_HIDDEN = 'a checksum element (a code with the class "sum") reads as hidden'
 SUM_OUTSIDE = 'sits outside every download (div.download)'
 MOVED_LINK = "holds no link onward to"
-# Halves of a checksum-shaped value, for the flow-boundary negative controls.
-HEX32 = "deadbeef" * 4
-HEX32B = "beefdead" * 4
+MOVED_EXTRA = "links (a elements), not the 1 link onward to"
+DOWNLOAD_PLACE = "a download (div.download) does not stand inside div.doc, after the chat-assistant heading"
 
 
 def forge_markdown_sum(value: str):
@@ -1443,9 +1445,9 @@ def md_digest(root: Path) -> str:
 
 
 def stray_sum(root: Path) -> None:
-    """A shown code.sum outside every download, carrying the first Markdown download's own SHA-256: the raw scans
-    allow the value, and the reader's flow leaves sum elements out, so only the sum-element allow rule of
-    rendered_problems() refuses it."""
+    """A shown code.sum outside every download, carrying the first Markdown download's own SHA-256: the value is a
+    true digest and no check reads the text around it, so only the sum-element allow rule of rendered_problems()
+    refuses it."""
     after_skill(f'<code class="sum">{md_digest(root)}</code>')(root)
 
 
@@ -1517,6 +1519,28 @@ def move_line(marker: str, before: str | None):
         else:
             lines.insert(next(index for index, line in enumerate(lines) if 'href="#other-ai"' in line) + 1, moved)
         path.write_text("\n".join(lines), encoding="utf-8")
+    return apply
+
+
+def move_downloads(count: int, before: str, also: tuple[str, ...] = ()):
+    """Move the skill download's label, the first count downloads (each a line of the page that starts with its
+    div.download start tag) and each line that holds a marker of also, in their order and each on a line of its
+    own, to directly before the first place where the page holds before, for the cases that each download stands
+    inside div.doc, after the chat-assistant heading and before the next h2. The label stays directly before the
+    skill download, so the byte pin of check 8 holds wherever the 2 land."""
+    def apply(root: Path) -> None:
+        path = root / PAGE
+        lines = path.read_text(encoding="utf-8").split("\n")
+        downloads = [line for line in lines if line.startswith('<div class="download">')][:count]
+        moved = [line for line in lines
+                 if line + "\n" == SKILL_LABEL or line in downloads or any(marker in line for marker in also)]
+        if len(downloads) != count or len(moved) != 1 + count + len(also):
+            raise AssertionError(f"the page does not hold the label, {count} downloads and {also!r} on lines of "
+                                 "their own")
+        text = "\n".join(line for line in lines if line not in moved)
+        if before not in text:
+            raise AssertionError(f"{before!r} is not in {PAGE}")
+        path.write_text(text.replace(before, "\n".join(moved) + "\n" + before, 1), encoding="utf-8")
     return apply
 
 
@@ -2438,7 +2462,7 @@ CASES = [
     # site/ occupies and that lies beneath no file, compared in any letter case, and it sends that source with the
     # status 301 to a file under /assets/baseline/logos/ that tools/check-baseline-pin.py pins, as written, with no
     # further field.
-    ("1 exact redirect of a dropped logo, after the 22 release lines alone",
+    ("1 exact redirect of a dropped logo, after the 30 release lines alone",
         write(REDIRECTS, RELEASE_LINES + "/assets/baseline/logos/aiqt-card.svg /assets/baseline/logos/aiqt.svg 301\n"),
         0),
     ("the committed redirects with all 22 logo lines, beside the whole committed site", whole_site, 0),
@@ -2783,11 +2807,13 @@ CASES = [
     # byte, at the token's one place: the page's first div.download, read as a parsed element in document order, so
     # a comment, another attribute order or other spacing cannot move or stand in for it, directly after the skill
     # download's label and its line feed, with the recorded version in the zip link and in all the block's places
-    # and the recorded checksum in the release state (the gate's sum_block_problems and sum_block_text). Any near
-    # miss, a state the record does not name, a whole forged release-state download away from that place, the block
-    # at any other place, shown, hidden or in a comment, and a zip name naming another version fail, and wherever a
-    # release-state block keeps its markup as a parsed element, the id on its code, which PAGE_ATTRIBUTES gives no
-    # code, fails too.
+    # and the recorded checksum in the release state (the gate's sum_block_problems and sum_block_text). At that
+    # place, any near miss, a state the record does not name and a zip link or block naming another version fail
+    # (sum_block_problems). Away from that place, a whole forged release-state download and a release-state block
+    # fail wherever they stay parsed elements: by the id on the block's code, which PAGE_ATTRIBUTES gives no code,
+    # or by the download rules (a 2nd link to the skill zip, a first download that is not the recorded state). A
+    # block inside an HTML comment is not read: the parser drops comments and no check scans the raw markup, so no
+    # case plants one there (the gate's docstring states that residual).
     ("the sum block in its release state, with the record in that state",
         both(RELEASE_STATE, sum_block(release_sum(SITE_VERSION), version=SITE_VERSION)), 0),
     ("the sum block in its placeholder state",
@@ -2896,9 +2922,11 @@ CASES = [
     ("a release-state sum block outside the skill download, beside the placeholder state",
         both(sum_block(PLACEHOLDER_SUM, version=SITE_VERSION), edit(PAGE, GET_HEADING, GET_HEADING + RELEASE_SUM)),
         (1, "a code carries the attribute 'id', " + NONE_GIVEN)),
-    # The free-form forgeries of check 8: a copy of the published-checksum sentence without the pinned id, a
-    # checksum-shaped hex run anywhere, shown or in a comment, a forged Markdown checksum, and a
-    # release-download-shaped link that is neither the skill zip's nor the plugin zip's.
+    # The forgeries that check 8 refuses outside the token's place: a checksum in an element with the class sum
+    # outside every download, after a copy of the published-checksum sentence or in a forged download box, and a
+    # Markdown checksum that is not its own file's SHA-256. A sentence copy, a checksum-shaped run or a
+    # download-shaped link in any other text or in a comment is not read (the gate's docstring states that
+    # residual), so no case plants one.
     ("a forged published-checksum sentence and value directly after the skill download",
         edit(PAGE, SKILL_TAIL, SKILL_TAIL + f'<p>The published checksum for version {SITE_VERSION} is:</p>'
              f'<code class="sum">{FORGED_CHECKSUM}</code>'),
@@ -3026,14 +3054,8 @@ CASES = [
         edit(HEADERS, SITE_LINE, "/about/../install/*\n  X-Robots-Tag: none\n\n" + SITE_LINE), (1, INSTALL_HEADER)),
     # The gate runs no scan of checksum-shaped runs, sentence copies, zip names, version strings or download-shaped
     # links in the raw markup or in the page as a reader sees it (its docstring states that residual). The cases
-    # below hold what it does read: the flow boundaries and the sum-element allow rules.
-    # The boundaries of the reader's flow: text in its own shown block element does not join the text around it, so
-    # a value short of checksum-shaped beside digits in another block stays short.
-    ("a 61-digit hex run in its own block directly after bare text ending in 256",
-        after_skill(f"Checked against SHA-256<div>{(HEX32 + HEX32B)[:61]}</div>"), 0),
-    ("a 61-digit hex run in bare text directly after a paragraph ending in 256",
-        after_skill(f"<p>Checked against SHA-256</p>{(HEX32 + HEX32B)[:61]}"), 0),
-    # The sum-element allow rules: every element carrying the class sum is a shown code in a download.
+    # below hold what it does read, the sum-element allow rules: every element carrying the class sum is a shown
+    # code in a download.
     ("an element carrying the class sum that is not a code",
         edit(PAGE, '<code class="sum">', '<span class="sum">not a value</span><code class="sum">'),
         (1, SUM_NOT_CODE)),
@@ -3053,6 +3075,32 @@ CASES = [
              '<a href="/use/#specimen">The specimen</a>.</p>',
              '<p id="specimen">The specimen moved.</p><p><a href="/use/#specimen">The specimen</a></p>'),
         (1, MOVED_LINK)),
+    # The onward link is read as a browser builds it: an a that starts inside an open a ends the first one, so an
+    # onward link that holds only a 2nd link is empty, and its reader follows the 2nd link's address. Each moved id
+    # holds its 1 onward link alone, so a 2nd link beside it fails too; the link may sit at any depth in its element.
+    ("a moved section id whose onward link holds only a 2nd link, which ends it",
+        edit(PAGE, 'page: <a href="/use/#test">Test it</a>.', 'page: <a href="/use/#test"><a href="/">Home</a></a>.'),
+        (1, MOVED_LINK)),
+    ("a moved section id with a 2nd link beside its onward link",
+        edit(PAGE, 'page: <a href="/use/#test">Test it</a>.',
+             'page: <a href="/use/#test">Test it</a>, or go <a href="/">Home</a>.'), (1, MOVED_EXTRA)),
+    ("a moved section id whose onward link sits 1 level deeper in its element",
+        edit(PAGE, 'page: <a href="/use/#test">Test it</a>.',
+             'page: <strong><a href="/use/#test">Test it</a></strong>.'), 0),
+    # The place of the downloads (download_problems): inside div.doc, after the chat-assistant heading (the h2 with
+    # the get id) and before the next h2. In the bar the downloads stand above the h1 and outside div.doc, with the
+    # rest of the page in order; above the heading and under the plugin heading they stand inside div.doc, out of
+    # place on either side.
+    ("the skill download and 2 Markdown downloads moved into the bar", move_downloads(3, "</nav>"),
+        (1, DOWNLOAD_PLACE)),
+    ("every download, the check label and the 3 check commands moved into the bar",
+        move_downloads(4, "</nav>", ('id="check"', '<pre id="check-win"', '<pre id="check-mac"', '<pre id="check-linux"')),
+        (1, DOWNLOAD_PLACE)),
+    ("every download and the check label moved above the chat-assistant heading",
+        move_downloads(4, GET_LABEL, ('id="check"',)), (1, DOWNLOAD_PLACE)),
+    ("every download and the check label moved under the plugin heading",
+        move_downloads(4, "<p>In Claude Code, add the shared jposluns plugin marketplace", ('id="check"',)),
+        (1, DOWNLOAD_PLACE)),
     # The empty-interior-segment rule of path_segment(): an interior // fails closed on either side of a redirect
     # rule and in a header pattern, because a slash-collapsing normalizer may read /about//../install/ as /install/.
     ("a redirect whose source holds an interior double slash before a dot segment",
@@ -7259,7 +7307,6 @@ CASE_FOLDER_CASES = [
              target("/assets/baseline/logos/aiqt.svg 301", "/assets/qzm/old.svg")),
         (1, "at or above which site/assets/QZM/old.svg exists, " + OCCUPIED)),
 ]
-# confusable_cases() reads the gate's CONFUSABLES with load_gate(), so it is called here, after load_gate's def.
 CASES += CASE_FOLDER_CASES
 # Each case that main() runs through a probe in place of the gate alone: the probe, then the paths under the copy that
 # the probe is given after the copy of the gate.

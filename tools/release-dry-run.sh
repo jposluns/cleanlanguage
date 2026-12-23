@@ -982,8 +982,14 @@ done
 #     must never act on the repository), the real writer is run with the
 #     zero placeholder and the pages and sitemap are regenerated, then each
 #     gate of step 3 that reads the release-dependent surfaces must pass.
-#     check-page-metadata is not run here: it reads each page's git
-#     history, which the copy deliberately lacks. The flip of step 2 then
+#     3 gates of step 3 are not run here. check-page-metadata reads each
+#     page's git history, which the copy deliberately lacks. The check mode
+#     of generate-sitemap is left out because this step writes the sitemap
+#     itself, with --write, so that check would compare the file with the
+#     output of the generator that has just written it. check-baseline-pin
+#     is left out because the pin and the files that it pins are untouched:
+#     neither the writer nor the sitemap generator writes them, so step 3
+#     checks them once for the whole run. The flip of step 2 then
 #     continues from the worktree itself, which this step never touches.
 placeholder_checksum="0000000000000000000000000000000000000000000000000000000000000000"
 pretag_dir="$(mktemp -d)" || fail "could not make a folder for the pre-tag placeholder state"

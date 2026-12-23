@@ -144,8 +144,12 @@ What it verifies
    is resolved, anchor included, by ``tools/build-site.py --check``),
    each on an element outside every element of ``INERT_ELEMENTS`` (see
    below), and no id is duplicated. The first element carrying each id of
-   ``MOVED_IDS`` holds a link onward to that section's new address, not
-   hidden and with visible text (``moved_id_problems``): a split target
+   ``MOVED_IDS`` holds exactly 1 ``a`` element, at any depth: a link onward
+   to that section's new address, not hidden and with visible text of its
+   own (``moved_id_problems``). That text is read as a browser builds the
+   tree, in which an ``a`` start tag inside an open ``a`` ends the first
+   one, so an empty link around a 2nd link fails, and so does a 2nd link
+   beside the first, whatever its address: a split target
    keeps every old id, linking each departed section onward (template line
    165).
 4. Each family has exactly 1 route heading, an ``h3`` with the family's id,
@@ -185,7 +189,11 @@ What it verifies
    procedure's label (the ``check`` id) are present, and none of them is
    hidden or sits in any ``details``, open or closed: template line 171 puts
    the downloads outside any fold, with the one check procedure under the
-   download lines (check 1's scope, ``download_problems``). Each ``ol.steps`` has at least 1 ``li`` with visible
+   download lines (check 1's scope, ``download_problems``). Each download
+   stands inside the ``div.doc`` that holds the chat-assistant heading (the
+   ``h2`` with the ``get`` id), after that heading and before the next
+   ``h2`` start tag on the page, so a download in the bar or under a later
+   heading fails (``download_problems``). Each ``ol.steps`` has at least 1 ``li`` with visible
    text, where text whose only hiding is a closed ``details`` counts (text
    counts for
    every step it sits in, so text in a list inside an ``li`` counts for it).
@@ -581,16 +589,17 @@ What it verifies
    placeholder, and the release state only with the recorded checksum and
    version; the skill download's label (``SKILL_LABEL``) must sit directly
    before that div, as the committed page places it; each Markdown
-   download's ``code.sum`` must carry exactly its own file's SHA-256, the
-   value ``tools/build-site.py`` writes there (``download_problems``), and
+   download's ``code.sum`` must carry its own file's SHA-256, the value
+   ``tools/build-site.py`` writes there, and no other text but white space
+   at its 2 ends (``download_problems``), and
    each check command names the recorded version's
    zip in text that reads as visible (``download_problems``). Every element
    carrying the class ``sum``, shown or hidden, must be a shown ``code`` in
    a download (``div.download``), so the sum elements are an enumerated
    allow list (each Markdown one holds exactly its own file's SHA-256, by
    ``download_problems``, and the skill download is held byte for byte) and
-   no forged element can pass itself off as a checksum's place
-   (``rendered_problems``). This gate runs no scan of the page's other text
+   no other element can carry that class (``rendered_problems``). This
+   gate runs no scan of the page's other text
    or links for a checksum-shaped run, a copy of the checksum sentence, a
    zip name, a version string or a download-shaped link, in the raw markup
    or in the page as a reader sees it: check 6 of
@@ -605,8 +614,12 @@ What it verifies
    place, so the gate accepts the token in exactly the recorded state at
    that one place and nothing more: a block in any other form or place, an
    element added inside the div, a 2nd release-state block and that ``code``
-   element anywhere else keep their markup, ``sum_block_problems`` names
-   them, and the ``id`` on a ``code`` fails ``PAGE_ATTRIBUTES``. The
+   element anywhere else keep their markup. ``sum_block_problems`` names a
+   first download that is not the recorded state: another form of the block
+   there, an element added inside the div, a 2nd block inside it. It reads
+   that first download alone, so a block or that ``code`` element at any
+   other place is named by ``page_attribute_problems``, because the ``id``
+   on a ``code`` fails ``PAGE_ATTRIBUTES``. The
    count of duplicated ids (check 3) also reads the page as served, before
    that replacement (``served_id_problems``), so a 2nd element with the id
    ``published-checksum`` beside the recorded release state fails.
@@ -1021,8 +1034,11 @@ Exit codes:
   1  a family link, route section, download or check-procedure placement, id, retired attribute, inline code, asset
      token, stylesheet, load path, pinned load,
      class pin, pinned attribute, attribute pin, tag pin, page attribute pin, page tag pin, html or body attribute,
-     doctype, end tag order, header, redirect, meta, link or base discipline, or server entry point regressed
-  3  a file could not be read, site-src/release.json is missing or is not the exact record release_record() reads,
+     doctype, end tag order, header, redirect, meta, link or base discipline, or server entry point regressed; or
+     the committed file of a Markdown download under site/downloads/ could not be read (markdown_checksums), or a
+     folder under site/ could not be listed (occupied): each of the 2 is reported as a problem, failing closed
+  3  site/install/index.html, site/_headers, site/_redirects or site-src/release.json is missing or could not be
+     read, site-src/release.json is not the exact record release_record() reads,
      the baseline pin is malformed, a gate it reuses is missing or cannot be loaded, or the
      Python version is 3.9 or later and either not 3.14 or not one that tools/check-inline-code.py supports, or the
      number of h1 elements that parse() reads in a fragment of READING_PROBES differs from the number that Python 3.14.4
@@ -1039,7 +1055,6 @@ import re
 import stat
 import sys
 import types
-import unicodedata
 from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
@@ -1049,7 +1064,10 @@ PAGE = REPO_ROOT / "site" / "install" / "index.html"
 HEADERS = REPO_ROOT / "site" / "_headers"
 REDIRECTS = REPO_ROOT / "site" / "_redirects"
 # Check 8: the release record that tools/build-site.py builds the page from; release_record() reads and holds it
-# to its exact shape, and the page may show no checksum and no version other than the recorded ones.
+# to its exact shape. sum_block_problems() holds the skill download to it, and download_problems() the zip name of
+# each check command. Residual, stated here where the guard is defined: no check reads the page's other text or
+# links for a checksum or a version, so a checksum-shaped value or another version in plain prose passes this gate
+# (the module docstring, check 8).
 RELEASE = REPO_ROOT / "site-src" / "release.json"
 WHERE = "site/install/index.html"
 
@@ -1100,36 +1118,10 @@ MARKDOWN_DOWNLOADS = ("/downloads/cleanlanguage-instructions.md", "/downloads/cl
 SKILL_ZIP = re.compile(r"https://github\.com/jposluns/cleanlanguage/releases/download/"
                        r"v(?P<version>(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))"
                        r"/cleanlanguage-(?P=version)\.zip")
-# reader_text: characters a reader can take for an ASCII character of a name or value a gate
-# scans for, each read as that ASCII character, applied after NFKC folding and the case fold (so a key that NFKC or
-# the fold already turns into its ASCII form, such as the fullwidth hyphen or a capital homoglyph, is left out):
-# the Unicode hyphens, dashes and minus signs read as "-"; the middle dot, the hyphenation point and the ideographic
-# full stop read as "."; and the Cyrillic, Greek and IPA letters that a reader can take for a Latin letter of
-# "cleanlanguage", "plugin", ".zip", ".md", "sha256sums", a hex digit or the published-checksum sentence, read as
-# that letter. The map holds these common homoglyphs, not every Unicode confusable; what it does not hold is a
-# residual that reader_text() states.
-CONFUSABLES = {ord(char): "-" for char in "\u2010\u2012\u2013\u2014\u2015\u2212"}
-CONFUSABLES.update({ord(char): "." for char in "\u00b7\u2027\u3002"})
-CONFUSABLES.update({
-    0x0430: "a", 0x0435: "e", 0x043E: "o", 0x0440: "p", 0x0441: "c", 0x0455: "s", 0x0456: "i", 0x04BB: "h",
-    0x04CF: "l", 0x0501: "d", 0x0261: "g", 0x03B1: "a", 0x03B9: "i", 0x03BD: "v", 0x03BF: "o", 0x03C1: "p",
-    0x03C5: "u",
-})
-# The tags at which the reader's text stops joining (PageParser.flow):
-# the block-level elements, the line break and the elements whose text is not body text. Any other tag, an unknown
-# one included, which a browser lays out inline, joins the text around it, so a checksum, a sentence or a name split
-# by an inline tag still reads as one run; a hidden element of this set is not rendered, so the text around it joins
-# too, and only a shown one breaks the flow.
-FLOW_BREAKS = {
-    "address", "article", "aside", "blockquote", "body", "br", "caption", "dd", "details", "dialog", "div", "dl",
-    "dt", "fieldset", "figcaption", "figure", "footer", "form", "frameset", "h1", "h2", "h3", "h4", "h5", "h6",
-    "head", "header", "hgroup", "hr", "html", "legend", "li", "main", "menu", "nav", "noscript", "ol", "optgroup",
-    "option", "p", "pre", "section", "select", "summary", "table", "tbody", "td", "template", "textarea", "tfoot",
-    "th", "thead", "title", "tr", "ul",
-}
 # Check 3 (moved_id_problems): the id of each section that the split moved off /install/, with the address it moved
 # to. A split target keeps every old id, linking each departed section onward (template line 165), so each of these
-# ids stays on /install/, on an element that holds a shown link to that address.
+# ids stays on /install/, on an element that holds exactly 1 link, a shown link to that address with visible text
+# of its own.
 MOVED_IDS = {
     "assurance": "/about/#assurance", "how-to-use": "/use/#how-to-use", "specimen": "/use/#specimen",
     "spelling": "/use/#spelling", "test": "/use/#test",
@@ -1373,7 +1365,7 @@ HIDING_ELEMENTS = (
 # on that page, so it may carry none. tools/test-install-page.py fails unless these are exactly the sets the
 # committed page gives, and pins every stylesheet rule that it reads, conservatively, as able to match an element with
 # these names and classes (tools/test-install-page.py reads each link that can be a required link back,
-# paragraph_links).
+# checked_kinds).
 PIN_ANCESTORS = {"html": ("site-cleanlanguage",), "div": ("doc", "wrap")}
 CLASS_PIN = {
     "the hero's h1": ({}, PIN_ANCESTORS, {}),
@@ -1577,23 +1569,6 @@ def name_text(data: str) -> str:
     return " ".join(data.translate({ord(c): None for c in ZERO_WIDTH.replace("\u00a0", "") + "\0"}).split()).casefold()
 
 
-# The characters reader_text deletes: U+0000 and those of ZERO_WIDTH and INVISIBLE, which a browser may show as
-# nothing, except the no-break space, which shows as a space and which the scans of rendered_problems() read as
-# whitespace.
-READER_UNSEEN = dict.fromkeys(map(ord, ZERO_WIDTH.replace("\u00a0", "") + INVISIBLE + "\0"))
-
-
-def reader_text(data: str) -> str:
-    """Text as a reader can read it, the normalization that a scan of the reader's text uses (no check of this gate
-    calls it today): U+0000 and the characters of ZERO_WIDTH and INVISIBLE deleted
-    (READER_UNSEEN, the no-break space aside, which shows as a space), compatibility forms folded to the plain forms
-    a reader can take them for (NFKC: the fullwidth letters, digits and hyphen and the one-dot leader among them),
-    the case folded, and each character of CONFUSABLES read as the ASCII character it resembles. CONFUSABLES holds
-    the common homoglyphs, not every Unicode confusable, so a string written with an unmapped look-alike (an ASCII
-    "O" or Cyrillic \u043e for a zero, say) is a residual that no scan here reads."""
-    return unicodedata.normalize("NFKC", data.translate(READER_UNSEEN)).casefold().translate(CONFUSABLES)
-
-
 class PageParser(HTMLParser):
     """Collects the static markup the install pages are checked against."""
 
@@ -1626,12 +1601,6 @@ class PageParser(HTMLParser):
         # Each element, in the order of self.order, with the order of the element the parser holds open around it,
         # for the pin of /install/'s opening (check 1).
         self.elements: list[dict] = []
-        # The reader's text of the page: each run of text that no element hides, character
-        # references decoded and comments dropped as the parser reads them, joined across inline elements, with a
-        # line feed where a shown element of FLOW_BREAKS starts or ends; text inside an element carrying the class
-        # "sum" is left out, because rendered_problems() holds those elements one by one instead. No check of this
-        # gate scans this text today; this flow stays for the parser's own rules.
-        self.flow: list[str] = []
         self.texts: list[tuple[int, int]] = []
         self.page_hidden = False
         # Whether any html or body start tag carries dir: a browser may add it to the page's own element (reorderers).
@@ -1743,10 +1712,6 @@ class PageParser(HTMLParser):
             for record in (open_h1, open_a, self.elements[-1], *(frame["element"] for frame in self.stack)):
                 if record is not None:
                     record["bidi"] = True
-        # The reader's text stops joining at a shown element of FLOW_BREAKS, which a browser lays out as its own
-        # block or line; a hidden one is not rendered, so the text around it joins (rendered_problems).
-        if tag in FLOW_BREAKS and not hiding:
-            self.flow.append("\n")
         # The gate reads a br that no element hides as a line break, so it reads as a space between the words around
         # it in every element whose text a check compares or searches: the h1, the innermost open link and each open
         # element, the same records that handle_data() gives text to, so a route heading or a family link split by a
@@ -1805,10 +1770,6 @@ class PageParser(HTMLParser):
                           and not (parent["opened"] and parent["tag"] in IMPLIED_ENDS.get(frame["tag"], ()))]
                 if inside:
                     self.misnested.append(f"</{tag}> closes <{self.stack[i]['tag']}> with <{inside[0]}> open inside it")
-                # A shown element of FLOW_BREAKS that this end tag closes ends its line in the reader's text
-                # (rendered_problems).
-                if any(frame["tag"] in FLOW_BREAKS and not frame["hiding"] for frame in self.stack[i:]):
-                    self.flow.append("\n")
                 del self.stack[i:]
                 break
 
@@ -1826,10 +1787,6 @@ class PageParser(HTMLParser):
             for record in (heading, anchor, *(frame["element"] for frame in self.stack)):
                 if record is not None:
                     record["chars"] += data
-            # The reader's text: shown text outside every element carrying the class "sum", whose own text
-            # rendered_problems() holds element by element.
-            if not any("sum" in frame["element"]["classes"] for frame in self.stack):
-                self.flow.append(data)
         # Text other than whitespace that sits directly in an element, or outside every element (None), shown or
         # hidden, with the order of the last start tag before it, for the pin of /install/'s opening; and visible text
         # counts for every open element.
@@ -2624,8 +2581,7 @@ def rendered_problems(where: str, parser: PageParser) -> list[str]:
             continue
         if element["tag"] != "code":
             problems.append(f"{where}: a {element['tag']} element carries the class \"sum\" but is not a code; only "
-                            "the enumerated checksum elements carry that class, so the reader's-text scan cannot be "
-                            "sidestepped by naming another element a sum.")
+                            "the enumerated checksum elements, each a shown code in a download, carry that class.")
         elif element["hidden"]:
             problems.append(f"{where}: a checksum element (a code with the class \"sum\") reads as hidden in the "
                             "static markup; each checksum element is shown, so none can sit on the page unread.")
@@ -2638,11 +2594,16 @@ def rendered_problems(where: str, parser: PageParser) -> list[str]:
 
 def moved_id_problems(where: str, parser: PageParser) -> list[str]:
     """Check 3's rule for the ids of the moved sections (template line 165: a split target keeps every old id,
-    linking each departed section onward): the first element carrying each id of MOVED_IDS holds, inside it, a link
-    to the moved section's address, not hidden and with text that reads as visible, so a reader landing on the old
-    anchor can follow the section onward. The id loop of check_install_page() names an id of MOVED_IDS that is
-    missing outside every element of INERT_ELEMENTS, as it names a missing id of TEMPLATE_IDS."""
+    linking each departed section onward): the first element carrying each id of MOVED_IDS holds, inside it at any
+    depth, exactly 1 a element, a link to the moved section's address, not hidden and with text of its own that
+    reads as visible, so a reader landing on the old anchor can follow the section onward and meets no other link
+    there. The link's text is read as a browser builds the tree: an a start tag inside an open a ends the first one,
+    so only text before the next a start tag counts for a link (the anchor records of PageParser, not the element
+    records, whose text counts what a nested a holds too). An empty link fails, and so does a 2nd a in the holder,
+    nested in the first or beside it, whatever its href. The id loop of check_install_page() names an id of
+    MOVED_IDS that is missing outside every element of INERT_ELEMENTS, as it names a missing id of TEMPLATE_IDS."""
     by_order = {element["order"]: element for element in parser.elements}
+    anchors = {anchor["order"]: anchor for anchor in parser.anchors}
     problems: list[str] = []
     for gid, target in MOVED_IDS.items():
         holder = next((element for element in parser.elements if element["id"] == gid), None)
@@ -2650,16 +2611,23 @@ def moved_id_problems(where: str, parser: PageParser) -> list[str]:
             continue
         links = []
         for element in parser.elements:
-            if element["tag"] == "a" and element["values"].get("href") == target:
+            if element["tag"] == "a":
                 parent = element["parent"]
                 while parent is not None and parent != holder["order"]:
                     parent = by_order[parent]["parent"]
                 if parent == holder["order"]:
                     links.append(element)
-        if not any(not link["hidden"] and link["text"] for link in links):
+        onward = [link for link in links if link["values"].get("href") == target and not link["hidden"]
+                  and anchors[link["order"]]["text"]]
+        if not onward:
             problems.append(f"{where}: the element with the id \"{gid}\" holds no link onward to {target}, read as "
-                            "shown with visible text; a split target keeps every old id, linking each departed "
+                            "shown with visible text of its own, as a browser builds the link (an a that starts "
+                            "inside an open a ends it); a split target keeps every old id, linking each departed "
                             "section onward (template line 165).")
+        elif len(links) != 1:
+            problems.append(f"{where}: the element with the id \"{gid}\" holds {len(links)} links (a elements), not "
+                            f"the 1 link onward to {target} alone; a split target keeps every old id, linking each "
+                            "departed section onward (template line 165).")
     return problems
 
 
@@ -2667,14 +2635,19 @@ def download_problems(where: str, parser: PageParser) -> list[str]:
     """Check 1's rule for the downloads and the check procedure (template line 171: the downloads outside any fold,
     each with its checksum value directly under it, and the one check procedure directly under the download lines):
     the page holds exactly 4 downloads (div.download), each neither hidden, by the rules of check 1, nor inside any
-    details, open or closed; the skill download and the 3 Markdown downloads are each offered by exactly 1 link
+    details, open or closed; each download stands inside the div.doc that holds the chat-assistant heading (the h2
+    with the "get" id) as its child, at any depth, after that heading and before the next h2 start tag on the page,
+    so a download in the bar, above the h1 or under a later heading fails, and so does every download on a page
+    without such a heading in a div.doc; the skill download and the 3 Markdown downloads are each offered by
+    exactly 1 link
     outside every element of INERT_ELEMENTS (the 1 link whose href is the skill zip's, SKILL_ZIP, and 1 link per
     href of MARKDOWN_DOWNLOADS), each read as shown with visible text and sitting in a p with the class "file" in a
     download; each download (div.download) holds exactly 1 of the 4 offered links, so 2 links crowded into 1
     download fail, and so does a download that offers no file, an empty div.download included; each Markdown
-    download holds exactly 1 checksum, a code with the class "sum", read as shown with visible text, whose text is
-    exactly the SHA-256 of that download's committed file under site/ (markdown_checksums), the value
-    tools/build-site.py writes there, so a forged or mistyped Markdown checksum fails (the skill
+    download holds exactly 1 checksum, a code with the class "sum", read as shown with visible text, whose text
+    that reads as visible, with the white space at its 2 ends left out (str.strip), is exactly the SHA-256 of that
+    download's committed file under site/ (markdown_checksums), the value tools/build-site.py writes there, so a
+    forged or mistyped checksum in a Markdown download's code.sum fails (the skill
     download's checksum lines are the {{release.sum_block}} token, which check 8 binds, at the token's one place, to
     the state of site-src/release.json); a link outside a download is not read here for a download shape (the
     module docstring, check 8, states that residual); the check procedure's label (the element with the "check" id) is neither
@@ -2712,6 +2685,28 @@ def download_problems(where: str, parser: PageParser) -> list[str]:
         if element["hidden"] or folded(element):
             problems.append(f"{where}: a download (div.download) reads as hidden in the static markup or sits in a "
                             "details; the downloads sit outside any fold (template line 171).")
+    # The place of the downloads: inside the div.doc that holds the chat-assistant heading (the h2 with the "get"
+    # id) as its child, after that heading and before the next h2 start tag on the page. Where the page has no
+    # such heading in a div.doc, no download is in its place, failing closed.
+    get = next((element for element in parser.elements if element["tag"] == "h2" and element["id"] == "get"), None)
+    doc = by_order.get(get["parent"]) if get is not None else None
+    if doc is not None and not (doc["tag"] == "div" and "doc" in doc["classes"]):
+        doc = None
+    later = min((element["order"] for element in parser.elements
+                 if element["tag"] == "h2" and get is not None and element["order"] > get["order"]), default=None)
+
+    def held_by_doc(element: dict) -> bool:
+        parent = element["parent"]
+        while parent is not None and parent != doc["order"]:
+            parent = by_order[parent]["parent"]
+        return parent is not None
+
+    for element in downloads:
+        if doc is None or not held_by_doc(element) or element["order"] < get["order"] \
+                or (later is not None and element["order"] > later):
+            problems.append(f"{where}: a download (div.download) does not stand inside div.doc, after the "
+                            'chat-assistant heading (the h2 with the "get" id) and before the next h2; the '
+                            "downloads come first under that heading, as the template orders the page.")
     offers = [("the skill zip's", None, [anchor for anchor in parser.anchors
                                          if not anchor["inert"] and SKILL_ZIP.fullmatch(anchor["href"])])]
     offers += [(f'"{href}"', href,
@@ -2819,8 +2814,10 @@ def release_record() -> tuple[str, str]:
     reads. A member name written twice in 1 object of the file is refused as not valid JSON (exit 3), as
     unique_members() of tools/build-site.py refuses it: json.loads() alone keeps the last of 2 members with 1 name
     and reports nothing of the first. The record decides the one state in which the page may hold the
-    {{release.sum_block}} token (sum_block_problems), so the page can show no checksum and no version other than the
-    recorded ones."""
+    {{release.sum_block}} token (sum_block_problems), so the skill download, at its one place, carries the recorded
+    version and, in the release state, the recorded checksum, and each check command names the recorded version's
+    zip (download_problems). No check reads the page's other text or links for a checksum or a version (the module
+    docstring, check 8, states that residual)."""
 
     def unique(pairs: list[tuple[str, object]]) -> dict:
         found: dict = {}
@@ -2856,9 +2853,10 @@ def markdown_checksums() -> dict[str, str | None]:
     """Checks 1 and 8: the SHA-256 digest, in lower-case hex, of each Markdown download's committed file under
     site/, by the download's href (MARKDOWN_DOWNLOADS), the value tools/build-site.py writes into the page for the
     download's checksum token; None where the file cannot be read, which every caller reads as a problem, failing
-    closed. These digests are the only checksum values, beside the recorded release state at its one place, that
-    the page may show anywhere (sum_block_problems), and each Markdown download's code.sum must carry its own
-    (download_problems)."""
+    closed. Each Markdown download's code.sum must carry its own digest (download_problems), and every element
+    with the class sum must be a shown code in a download (rendered_problems). A checksum-shaped value in any other
+    text of the page, such as a plain paragraph or a code without that class, is not read (the module docstring,
+    check 8, states that residual)."""
     digests: dict[str, str | None] = {}
     for href in MARKDOWN_DOWNLOADS:
         try:
@@ -2912,8 +2910,10 @@ def sum_block_text(text: str) -> str:
     (skill_download_div), with the skill download's label and its line feed (SKILL_LABEL) directly before it,
     replaced by the same download in the placeholder state of the recorded version, the state whose markup the pins
     of check 8 hold. Only that one place is replaced, and only while the record carries a published checksum, so a
-    block in any other form or place keeps its markup, the id on its code fails PAGE_ATTRIBUTES, and
-    sum_block_problems() names it. check_install_page() reads the page through this for every check but
+    block in any other form or place keeps its markup: sum_block_problems() names a first download that is not the
+    recorded state, and wherever a release-state block stays a parsed element, the id on its code fails
+    PAGE_ATTRIBUTES (page_attribute_problems); sum_block_problems() reads the first download alone and names no
+    block outside it. check_install_page() reads the page through this for every check but
     sum_block_problems() and the count of duplicated ids of served_id_problems(), which read the page as served, so
     the gate accepts the token in exactly the recorded state at that place and nothing more."""
     version, checksum = release_record()
@@ -2945,8 +2945,9 @@ def sum_block_problems(where: str, text: str) -> list[str]:
                        or not text.startswith(skill_download_div(version, checksum), place)):
         problems.append(f"{where}: the first download (div.download) is not, directly after the skill download's "
                         f"label, byte for byte the skill download in the {state} state of the "
-                        f"{{{{release.sum_block}}}} token for version {version} of site-src/release.json; the page "
-                        "shows no checksum and no version other than the recorded ones.")
+                        f"{{{{release.sum_block}}}} token for version {version} of site-src/release.json; the skill "
+                        "download shows the recorded version and, in the release state, the recorded checksum, and "
+                        "nothing else.")
     return problems
 
 
@@ -3310,7 +3311,8 @@ def main() -> int:
         "h1 and that label with text read as visible, neither read as hidden and neither with a bidi control, bdo or "
         "dir, each link with its family's name as the text read as visible and no bidi control, bdo or dir, none of "
         "them read as hidden, and keeps its ids; the 4 downloads sit on the page, read as shown and "
-        "in no details, the skill zip and each of the 3 Markdown files offered by exactly 1 shown link in a p.file "
+        "in no details, inside div.doc after the chat-assistant heading and before the next h2, "
+        "the skill zip and each of the 3 Markdown files offered by exactly 1 shown link in a p.file "
         "in a download, each download holding exactly 1 of the 4 offered files, so no download is empty or shared, "
         "each Markdown download with exactly 1 checksum (code.sum) read as shown, each exactly the SHA-256 of its "
         "own committed file, every element with the class sum a shown code in a download, the first "
@@ -3327,8 +3329,9 @@ def main() -> int:
         "list with a step whose text reads as visible, counting text whose only hiding is a closed details, and a "
         "link with text read as visible to the test that passes the pins of a link back, and no h3 carries an id "
         "outside the five families or no id; ids "
-        "are unique, the moved sections' old ids stay on the page, each holding a shown link onward to its section's "
-        "new address, every checked element, its ancestors and what it holds are of the tags and carry only the classes "
+        "are unique, the moved sections' old ids stay on the page, each holding 1 link alone, a shown link onward "
+        "to its section's new address with visible text of its own, "
+        "every checked element, its ancestors and what it holds are of the tags and carry only the classes "
         "and attributes the committed page gives them there and no attribute that a pinned stylesheet rule names, "
         "every element on the page is of a tag the committed page uses and carries only attributes the committed "
         "page gives its tag, every src is under the loaded segments, every src and every link href but the "

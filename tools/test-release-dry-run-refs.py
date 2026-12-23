@@ -362,6 +362,33 @@ script's message that a gate refused the pre-tag placeholder state as its last l
 nothing after that read other than the exit cleanup's git worktree remove; a script without that
 step, whose run then succeeds, fails this case.
 
+1 more case, the placeholder-gate case, covers the 6 gates that the pre-tag placeholder step runs in
+its throwaway copy once that read has passed: check-release-links, check-links, check-install-page,
+build-site with --check, check-instructions-page and check-headers. It runs the dry run with a python3
+stand-in, first on PATH, that records each of its runs as the python3 wrapper of the fail-closed cases
+does and exits 7 when it is given exactly -I and the gate that the run names while it runs in a folder
+named tree, as the throwaway copy is, and otherwise runs python3; a grep stand-in, first on PATH too,
+records each of its runs among the git calls and runs grep. The 6 runs name, in turn, each of those
+6 gates. In each run the stand-in must have refused that gate once, in a folder of that name, after
+the recorded read of the zero placeholder; the run must fail with exit 1, after the version line, with
+exactly the script's message that a gate refused the pre-tag placeholder state with exit 7 as its last
+line, and record nothing after that refusal other than the exit cleanup's git worktree remove. The
+same gate passes when step 3 runs it in the worktree, so a script whose placeholder step leaves out 1
+of the 6 gates passes the run that names it, which fails this case.
+
+1 more case, the moved-line case, covers the 16 searches of step 4 for the 301 lines of the 8 moved
+and folded page addresses, 1 line for each address with its trailing slash and 1 without it. These
+searches do not run through assert_contains: each is a grep given exactly -qxF, --, the line and
+site/_redirects. The case runs the dry run with a grep stand-in, first on PATH, that records each of
+its runs among the git calls and, when it is given exactly those 4 arguments with the line that the
+run names, first removes that line from the file, which it requires grep to have found there before
+and to find no longer, and then runs grep, which exits 1. The 16 runs name, in turn, each of the 16
+lines. Each run must fail with exit 1 at that search, after the version line, with exactly the
+script's message for a missing moved-page line, which names the line, and record nothing after it
+other than the exit cleanup's git worktree remove. A script that does not search for 1 of the 16
+lines passes the run that names it, which fails this case. No case makes 1 of these 16 searches exit
+with a status above 1.
+
 1 more case, the dirname case, runs the dry run with a dirname stand-in, first on PATH, that records
 each of its runs, prints what dirname prints for its arguments, so a cd given that output would
 succeed, and then exits 2. The run must fail with exit 1 and exactly the script's message that it
@@ -866,6 +893,18 @@ ABSENT_SEARCHES = (
     ("Version: 1.0.0\\b", "Version: 1.0.0", "site/for-ai/index.html",
      "site/for-ai/index.html still embeds version 1.0.0 after the bump"),
 )
+# The 16 lines of site/_redirects that the moved-line case names, in the order in which step 4 searches for
+# them; the docstring paragraph of that case states which lines these are.
+MOVED_LINES = tuple(f"{source}{slash} {target} 301"
+                    for source, target in (("/standard", "/details/"), ("/demo", "/use/"),
+                                           ("/instructions", "/for-ai/"), ("/install/claude", "/install/"),
+                                           ("/install/chatgpt", "/install/"), ("/install/gemini", "/install/"),
+                                           ("/install/copilot", "/install/"), ("/install/other-ai", "/install/"))
+                    for slash in ("", "/"))
+# The arguments, after -I, of each run of python3 that the placeholder-gate case names, in the order in which
+# the pre-tag placeholder step makes them; the docstring paragraph of that case states which gates these are.
+PRETAG_GATES = ("tools/check-release-links.py", "tools/check-links.py", "tools/check-install-page.py",
+                "tools/build-site.py --check", "tools/check-instructions-page.py", "tools/check-headers.py")
 # The values, by variable name, with which the call case writes out the calls it reads, as its docstring
 # paragraph states.
 SCRIPT_VALUES = {"dry_tag": "v1.0.1", "dry_version": "1.0.1", "version": "1.0.0", "checksum": DRY_CHECKSUM,
@@ -2562,6 +2601,81 @@ class FailClosedCases(unittest.TestCase):
             self.assert_stops(code, out, err,
                               "release-dry-run: a gate refused the pre-tag placeholder state (exit 1)", True)
             self.assert_ends_at(wrapper, lambda event: event == f"grep -q {text} site-src/release.json")
+
+    def test_a_gate_that_refuses_the_pre_tag_placeholder_state_fails(self):
+        # The docstring describes this case: PRETAG_GATES gives the 6 gates, the python3 stand-in refuses
+        # the gate that the run names in the throwaway copy alone, and the grep stand-in records the read
+        # of the zero placeholder.
+        real_grep = shutil.which("grep", path=os.environ.get("PATH", os.defpath))
+        self.assertIsNotNone(real_grep, "no grep on PATH")
+        placeholder = 'grep -q "checksum": "' + "0" * 64 + '" site-src/release.json'
+        message = ("release-dry-run: a gate refused the pre-tag placeholder state (exit 7), which a version-bump "
+                   "pull request ships")
+        self.assertEqual(len(set(PRETAG_GATES)), 6)
+        for gate in PRETAG_GATES:
+            with self.subTest(gate=gate), tempfile.TemporaryDirectory() as name:
+                fixture = Fixture(Path(name))
+                wrapper = refusing_git(fixture.tmp / "wrapper", fixture.env)
+                real_python = shutil.which("python3", path=fixture.env["PATH"])
+                self.assertIsNotNone(real_python, "no python3 on PATH")
+                refused_in = wrapper / "refused-in"
+                recording_stand_in(wrapper, "grep", f"exec {shlex.quote(real_grep)} \"$@\"\n")
+                recording_stand_in(
+                    wrapper, "python3",
+                    f"if [ \"$*\" = {shlex.quote('-I ' + gate)} ]; then\n"
+                    "  case \"$(pwd)\" in\n"
+                    "    */tree)\n"
+                    f"      pwd >> {shlex.quote(str(refused_in))}\n"
+                    "      exit 7 ;;\n"
+                    "  esac\n"
+                    "fi\n"
+                    f"exec {shlex.quote(real_python)} \"$@\"\n")
+                code, out, err = run_script(fixture.script, fixture.env, wrapper)
+                folders = lines_of(refused_in) if refused_in.exists() else []
+                self.assertEqual([Path(folder).name for folder in folders], ["tree"],
+                                 "the stand-in did not refuse that gate once, in the throwaway copy")
+                self.assert_stops(code, out, err, message, True)
+                self.assertEqual(last_line(err), message,
+                                 f"the run did not end with exactly the message of the placeholder step\n{err}")
+                recorded = events(wrapper)
+                self.assertIn(placeholder, recorded, "the run did not record the read of the zero placeholder")
+                self.assertLess(recorded.index(placeholder), recorded.index(f"python3 -I {gate}"),
+                                "the gate ran before the read of the zero placeholder")
+                self.assert_ends_at(wrapper, lambda event: event == f"python3 -I {gate}")
+
+    def test_a_moved_page_line_that_is_missing_fails(self):
+        # The docstring describes this case: MOVED_LINES gives the 16 lines, and the grep stand-in removes
+        # the line that the run names just before the search for it.
+        real = shutil.which("grep", path=os.environ.get("PATH", os.defpath))
+        self.assertIsNotNone(real, "no grep on PATH")
+        self.assertEqual(len(set(MOVED_LINES)), 16)
+        for line in MOVED_LINES:
+            with self.subTest(line=line), tempfile.TemporaryDirectory() as name:
+                fixture = Fixture(Path(name))
+                wrapper = refusing_git(fixture.tmp / "wrapper", fixture.env)
+                removed_from = wrapper / "removed"
+                left = shlex.quote(str(wrapper / "left"))
+                (wrapper / "grep").write_text(
+                    "#!/bin/sh\n"
+                    f"printf 'grep %s\\n' \"$*\" >> {shlex.quote(str(wrapper / 'events'))}\n"
+                    f"if [ \"$#\" -eq 4 ] && [ \"$1\" = -qxF ] && [ \"$2\" = -- ] && [ \"$3\" = {shlex.quote(line)} ] "
+                    "&& [ \"$4\" = site/_redirects ]; then\n"
+                    f"  {shlex.quote(real)} -qxF -- \"$3\" \"$4\" || exit 3\n"
+                    f"  {shlex.quote(real)} -vxF -- \"$3\" \"$4\" > {left} || [ \"$?\" -eq 1 ] || exit 3\n"
+                    f"  cat {left} > \"$4\" || exit 3\n"
+                    f"  if {shlex.quote(real)} -qxF -- \"$3\" \"$4\"; then exit 3; fi\n"
+                    f"  printf '%s\\n' \"$4\" >> {shlex.quote(str(removed_from))}\n"
+                    "fi\n"
+                    f"exec {shlex.quote(real)} \"$@\"\n", encoding="utf-8")
+                (wrapper / "grep").chmod(0o755)
+                code, out, err = run_script(fixture.script, fixture.env, wrapper)
+                self.assertEqual(lines_of(removed_from) if removed_from.exists() else [],
+                                 ["site/_redirects"], "the stand-in did not remove the line from that file once")
+                message = f"release-dry-run: expected site/_redirects to hold the moved-page line: {line}"
+                self.assert_stops(code, out, err, message, True)
+                self.assertEqual(last_line(err), message,
+                                 f"the run did not end with exactly the message of that line\n{err}")
+                self.assert_ends_at(wrapper, lambda event: event == f"grep -qxF -- {line} site/_redirects")
 
 
 # The 2 functions of step 4 whose calls the call case reads.

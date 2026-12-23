@@ -954,9 +954,11 @@ NEAR_PLACEHOLDER_ZEROS = 56
 CHECKSUM_PENDING_NOTE = "appears here after that version is published, once a separate site update adds it"
 CHECKSUM_PUBLISHED_PHRASE = "The published checksum for version"
 # The form of a page path of site-src/site.json other than the empty path of the home page, matched against the whole
-# path (page_path_problem()): 1 or more segments of lower-case ASCII letters, digits and hyphens that each end in a
-# slash, or 1 such segment that ends in .html.
-PAGE_PATH = re.compile(r"(?:[a-z0-9-]+/)+|[a-z0-9-]+\.html")
+# path (page_path_problem()): 1 segment of lower-case ASCII letters, digits and hyphens that ends in a slash or in
+# .html. A page lies 1 folder below the output folder and no deeper: tools/sitemap-config.json includes index.html
+# and */index.html alone, and check_sitemap_exclusion() reads the same 1 level, so a page 2 folders down (a/b/)
+# would be built and then read by neither the sitemap nor the page-metadata gate.
+PAGE_PATH = re.compile(r"[a-z0-9-]+/|[a-z0-9-]+\.html")
 # The folder of the pinned baseline files under the output folder, as a page path would name it
 # (baseline_path_problem()).
 BASELINE_FOLDER = "assets/baseline/"
@@ -1100,13 +1102,13 @@ def path_form_problem(value: str, folder_form: bool) -> str | None:
 def page_path_problem(path: str) -> str | None:
     """What keeps path from the form of a page path, or None: path is neither the empty path (the home page) nor a
     whole match of PAGE_PATH. So each of these is refused: a path with no slash at its end and no .html at its end
-    (guide), a file below a folder (hidden/index.html), a folder whose name holds a dot (404.html/), and a segment
-    with a character other than a lower-case ASCII letter, a digit or a hyphen, such as a percent sign, ?, a space
-    or an upper-case letter. A source is not read here."""
+    (guide), a file below a folder (hidden/index.html), a folder below a folder (a/b/), a folder whose name holds a
+    dot (404.html/), and a segment with a character other than a lower-case ASCII letter, a digit or a hyphen, such
+    as a percent sign, ?, a space or an upper-case letter. A source is not read here."""
     if path == "" or PAGE_PATH.fullmatch(path):
         return None
-    return ("is neither empty, nor 1 or more segments of lower-case ASCII letters, digits and hyphens that each end "
-            "in a slash, nor 1 such segment that ends in .html")
+    return ("is neither empty, nor 1 segment of lower-case ASCII letters, digits and hyphens that ends in a slash, "
+            "nor 1 such segment that ends in .html")
 
 
 def baseline_path_problem(path: str) -> str | None:
@@ -1115,6 +1117,23 @@ def baseline_path_problem(path: str) -> str | None:
     would report a page written there as missing. The path is compared as written, in its letter case."""
     if path.startswith(BASELINE_FOLDER):
         return f"is {BASELINE_FOLDER} or lies below it, the folder of the pinned baseline files, where no page is built"
+    return None
+
+
+def nav_hidden_problem(page: dict) -> str | None:
+    """What keeps the nav_hidden member of a page entry from being the hidden text of a bar link, or None. An entry
+    without the member has none: the member is optional. A member that is not a string is refused, such as true or
+    1, on which html.escape() in mast() would fail with a traceback, and null or false, which mast() would leave
+    out without saying so. So is a string with no character other than white space as str.strip() reads it: the
+    empty string, which mast() would leave out as well, and spaces alone, which would write a span.vh with nothing
+    in it for a screen reader to read. A character that shows as a blank and is not white space, such as U+2800,
+    is not read here, a residual of this function."""
+    if "nav_hidden" not in page:
+        return None
+    if not isinstance(page["nav_hidden"], str):
+        return "is not a string"
+    if not page["nav_hidden"].strip():
+        return "holds no character other than white space"
     return None
 
 
@@ -1162,9 +1181,12 @@ def page_entry_problems(pages: list) -> None:
     as the path of the home page is); a path or a source that is absolute or holds
     a backslash or an empty, . or .. segment (path_form_problem), read before the entry's output file is named, so
     ./use/ cannot name the output file of use/ and neither member can name a file outside its folder by such a
-    segment; a path that is not of the form of a page path (page_path_problem), so guide is not written as
-    guideindex.html; a path that is the folder of the pinned baseline files or lies below it
-    (baseline_path_problem); a modified or published date that is not a day of the calendar (calendar_date); 2
+    segment; a path that is the folder of the pinned baseline files or lies below it (baseline_path_problem), read
+    before the form of the path, which refuses each such path too, so that the refusal names the folder; a path that
+    is not of the form of a page path (page_path_problem), so guide is not written as guideindex.html and no page
+    lies 2 folders down, where neither the sitemap nor the page-metadata gate would read it; a nav_hidden member
+    that is not a string or holds no character other than white space (nav_hidden_problem), read on every entry
+    that has the member; a modified or published date that is not a day of the calendar (calendar_date); 2
     entries with 1 id, 1 path or 1 output file (the empty path and index.html name 1 file), of which the build would
     keep the later and write nothing for the earlier; 2 entries of which the output file of 1 is also a folder of the
     output file of the other (file_folder_clash); and 2 entries whose paths differ only in letter case
@@ -1193,14 +1215,16 @@ def page_entry_problems(pages: list) -> None:
                 raise Unreadable(f"site-src/site.json pages: the entry at position {number} has a {member} that "
                                  f"{problem} (found {page[member]!r}); it is written as a relative path with no "
                                  "backslash and no empty, . or .. segment")
-        problem = page_path_problem(page["path"])
+        # The folder of the baseline files is read first: the form of a page path refuses each such path too.
+        for problem in (baseline_path_problem(page["path"]), page_path_problem(page["path"])):
+            if problem is not None:
+                raise Unreadable(f"site-src/site.json pages: the entry at position {number} has a path that "
+                                 f"{problem} (found {page['path']!r})")
+        problem = nav_hidden_problem(page)
         if problem is not None:
-            raise Unreadable(f"site-src/site.json pages: the entry at position {number} has a path that {problem} "
-                             f"(found {page['path']!r})")
-        problem = baseline_path_problem(page["path"])
-        if problem is not None:
-            raise Unreadable(f"site-src/site.json pages: the entry at position {number} has a path that {problem} "
-                             f"(found {page['path']!r})")
+            raise Unreadable(f"site-src/site.json pages: the entry at position {number} has a nav_hidden that "
+                             f"{problem} (found {page['nav_hidden']!r}); it is written as the text that follows the "
+                             "label of the page's bar link, or the member is left out")
         for member in ("modified", "published"):
             value = page.get(member)
             if value is not None and calendar_date(value) is None:
@@ -3103,6 +3127,13 @@ def check_sitemap_exclusion(root: Path, base: str, pages: list) -> None:
     A noindex page is read by its output file (output_file()), so a path written as
     hidden/index.html counts as hidden/ does; page_path_problem() already refuses such a path
     today, before build() calls this function, and this reading does not depend on it.
+    Only an output file 1 folder down counts here, the 1 level that those gates read, and PAGE_PATH
+    passes no page that lies deeper: page_path_problem() refuses a page 2 folders down (a/b/)
+    before build() calls this function, so no folder page is built that this comparison does
+    not read. A page whose path ends in .html, as 404.html does, is not read here, noindex or
+    not: the gates read no such file other than index.html, so a page of that form without
+    noindex, such as guide.html, would be built and listed in no sitemap, a residual of this
+    function.
     """
     config = read_json(root, Path("tools/sitemap-config.json"))
     exclude = config.get("exclude")

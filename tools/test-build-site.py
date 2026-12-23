@@ -2745,18 +2745,26 @@ def set_commentary(text: str):
 
 
 # The words of the refusal of a path outside the form of a page path (page_path_problem), before the path it found.
-PATH_FORM_WORDS = ("has a path that is neither empty, nor 1 or more segments of lower-case ASCII letters, digits and "
-                   "hyphens that each end in a slash, nor 1 such segment that ends in .html")
+PATH_FORM_WORDS = ("has a path that is neither empty, nor 1 segment of lower-case ASCII letters, digits and hyphens "
+                   "that ends in a slash, nor 1 such segment that ends in .html")
 # Paths that path_form_problem passes and page_path_problem refuses: no slash and no .html at the end, a file below a
-# folder, a percent sign, a question mark, a space, an upper-case letter, and a folder whose name holds a dot.
-REFUSED_PATH_FORMS = ("guide", "hidden/index.html", "%2e%2e/x/", "extra?q=1/", "my page/", "Use/", "404.html/")
+# folder, a percent sign, a question mark, a space, an upper-case letter, a folder whose name holds a dot, and a
+# folder below a folder, a page 2 levels down that neither tools/sitemap-config.json nor the generator's
+# check_sitemap_exclusion() reads.
+REFUSED_PATH_FORMS = ("guide", "hidden/index.html", "%2e%2e/x/", "extra?q=1/", "my page/", "Use/", "404.html/",
+                      "a/b-2/")
+# The words of the refusal of a nav_hidden member that gives a bar link no hidden text (nav_hidden_problem), before
+# the value it found: a value that is not a string, and a string with no character other than white space.
+NAV_HIDDEN_TYPE_WORDS = "has a nav_hidden that is not a string"
+NAV_HIDDEN_BLANK_WORDS = "has a nav_hidden that holds no character other than white space"
 # The words of the refusal of a path in the folder of the pinned baseline files (baseline_path_problem).
 BASELINE_PATH_WORDS = ("has a path that is assets/baseline/ or lies below it, the folder of the pinned baseline "
                        "files, where no page is built")
 # Each input that the generator refuses before it renders a page, as (name, change to the copy, arguments, exit,
 # words of its refusal): the page list of site-src/site.json (page_entry_problems, with the form of each path and
-# source by path_form_problem, the form of a page path by page_path_problem and the folder of the pinned baseline
-# files by baseline_path_problem), a member name written twice in a JSON input (unique_members), a character that
+# source by path_form_problem, the form of a page path by page_path_problem, the folder of the pinned baseline
+# files by baseline_path_problem and a nav_hidden member by nav_hidden_problem), a member name written twice in a
+# JSON input (unique_members), a character that
 # does not show in site-src/site.json or site-src/examples-commentary.json (unseen_character), and a --date that
 # names no day. Each case changes 1 thing in a copy that builds unchanged (check_input_refusals builds it first) and
 # names the words of its own refusal, so with its rule removed the case fails: the changed copy builds, or another
@@ -2817,11 +2825,32 @@ INPUT_REFUSALS = (
     # The form of a page path alone (page_path_problem): path_form_problem passes each of these paths.
     *((f"a page path outside the form of a page path, {path!r}", add_page(id="copy", path=path),
        ("--check",), 3, f"{PATH_FORM_WORDS} (found {path!r})") for path in REFUSED_PATH_FORMS),
-    # The folder of the pinned baseline files (baseline_path_problem): page_path_problem passes both paths.
+    # The folder of the pinned baseline files (baseline_path_problem), which page_entry_problems reads before the
+    # form of a page path: page_path_problem refuses both paths too, as paths 2 and 3 levels down, in other words.
     ("a page path that is the folder of the pinned baseline files", add_page(id="copy", path="assets/baseline/"),
         ("--check",), 3, f"{BASELINE_PATH_WORDS} (found 'assets/baseline/')"),
     ("a page path below the folder of the pinned baseline files", add_page(id="copy", path="assets/baseline/copy/"),
         ("--check",), 3, f"{BASELINE_PATH_WORDS} (found 'assets/baseline/copy/')"),
+    # The hidden text of a bar link (nav_hidden_problem). Without the rule none of these exits 3: true and 1 on a
+    # page of the bar end the generator with a traceback and exit 1, and each of the others builds, null and the
+    # empty string with no span and spaces with a span that holds no text, so that --check goes on to compare the
+    # build with the copy, which holds no built page, and exits 1.
+    ("a nav_hidden that is true", lambda root: set_page(root, "demo", nav_hidden=True),
+        ("--check",), 3, f"{NAV_HIDDEN_TYPE_WORDS} (found True)"),
+    ("a nav_hidden that is a number", lambda root: set_page(root, "demo", nav_hidden=1),
+        ("--check",), 3, f"{NAV_HIDDEN_TYPE_WORDS} (found 1)"),
+    ("a nav_hidden that is null",
+        lambda root: edit(root, "site-src/site.json", '"nav_hidden": "CleanLanguage"', '"nav_hidden": null'),
+        ("--check",), 3, f"{NAV_HIDDEN_TYPE_WORDS} (found None)"),
+    ("a nav_hidden that is the empty string", lambda root: set_page(root, "demo", nav_hidden=""),
+        ("--check",), 3, f"{NAV_HIDDEN_BLANK_WORDS} (found '')"),
+    ("a nav_hidden of spaces alone", lambda root: set_page(root, "demo", nav_hidden="   "),
+        ("--check",), 3, f"{NAV_HIDDEN_BLANK_WORDS} (found '   ')"),
+    ("a nav_hidden of a no-break space alone", lambda root: set_page(root, "demo", nav_hidden="\u00a0"),
+        ("--check",), 3, f"{NAV_HIDDEN_BLANK_WORDS} (found '\\xa0')"),
+    # The member is read on every entry that has it, also on a page that the bar does not link.
+    ("a nav_hidden that is true on a page outside the bar", lambda root: set_page(root, "verify", nav_hidden=True),
+        ("--check",), 3, f"{NAV_HIDDEN_TYPE_WORDS} (found True)"),
     # site-src/examples-commentary.json is scanned as site-src/site.json is.
     ("a zero width space in the commentary of an example", set_commentary("The reassurance\u200b goes."),
         ("--check",), 3, "site-src/examples-commentary.json holds the character U+200B (general category Cf)"),
@@ -2870,9 +2899,9 @@ def entry_refusal(generator, pages: list) -> str:
 
 # Paths that the generator's page_path_problem() passes, and further paths that it refuses, beside REFUSED_PATH_FORMS:
 # another ending than .html, a file below a folder, a letter outside ASCII, a line feed after the last slash, no
-# segment before .html, and a slash alone.
-PASSED_PATH_FORMS = ("", "use/", "for-ai/", "a/b-2/", "404.html", "index.html")
-MORE_REFUSED_PATH_FORMS = ("use.htm", "a/b.html", "caf\u00e9/", "use/\n", ".html", "/")
+# segment before .html, a slash alone, and a folder 3 levels down.
+PASSED_PATH_FORMS = ("", "use/", "for-ai/", "b-2/", "404.html", "index.html")
+MORE_REFUSED_PATH_FORMS = ("use.htm", "a/b.html", "caf\u00e9/", "use/\n", ".html", "/", "a/b/c/")
 # Paths that the generator's baseline_path_problem() refuses, and paths that it passes.
 BASELINE_PATHS = ("assets/baseline/", "assets/baseline/copy/", "assets/baseline/logos/x.html")
 OTHER_PATHS = ("", "assets/", "assets/baseline-notes/", "baseline/", "assets/baseline.html", "use/assets/baseline/")
@@ -2922,12 +2951,17 @@ def check_page_path_rules(failures: list[str]) -> int:
     rule and the letter case rule are each checked as page_entry_problems() calls them, without the form rule that
     refuses such paths first today. check_sitemap_exclusion(), called at base / in a folder whose
     tools/sitemap-config.json excludes hidden/index.html alone, gives what EXCLUSION_CASES names, so a noindex page
-    written as hidden/index.html counts as hidden/ does. A page_path_problem(), baseline_path_problem(),
+    written as hidden/index.html counts as hidden/ does. The form rule and that comparison read the same folder
+    pages: each path of PASSED_PATH_FORMS that ends in a slash, as a noindex page, passes check_sitemap_exclusion()
+    beside a tools/sitemap-config.json that excludes its output file alone and is refused, with that file named as
+    the 1 wanted exclusion, beside one that excludes nothing, so a path that the form rule passes and the
+    comparison does not read, as a/b-2/ was, fails here. A page_path_problem(), baseline_path_problem(),
     file_folder_clash() or letter_case_clash() that the generator does not define is a failure of each case that
     calls it by that name."""
     generator = load_module(GENERATOR)
     lenient = load_module(GENERATOR)
     lenient.page_path_problem = lambda path: None
+    folders = [path for path in PASSED_PATH_FORMS if path.endswith("/")]
 
     def result(name: str, *arguments):
         rule = getattr(generator, name, None)
@@ -2981,9 +3015,22 @@ def check_page_path_rules(failures: list[str]) -> int:
                 failures.append(f"page path rules: check_sitemap_exclusion() on {pages}: "
                                 f"{'expected a refusal naming no wanted exclusion' if refused else 'expected no refusal'}"
                                 f" ({(refusal or 'passed')[:200]})")
+        for path in folders:
+            name = path + "index.html"
+            for exclude, wanted in (([name], None), ([], f"needs exactly {[name]}")):
+                (root / "tools" / "sitemap-config.json").write_text(json.dumps({"exclude": exclude}), encoding="utf-8")
+                try:
+                    generator.check_sitemap_exclusion(root, "/", [{"path": path, "noindex": True}])
+                    refusal = None
+                except generator.BuildError as error:
+                    refusal = str(error)
+                if (refusal is None) != (wanted is None) or (wanted is not None and wanted not in refusal):
+                    failures.append(f"page path rules: check_sitemap_exclusion() on the noindex page {path!r} beside "
+                                    f"the exclusions {exclude}: expected {wanted or 'no refusal'} "
+                                    f"({(refusal or 'passed')[:200]})")
     return (len(PASSED_PATH_FORMS) + len(REFUSED_PATH_FORMS) + len(MORE_REFUSED_PATH_FORMS) + len(BASELINE_PATHS)
             + len(OTHER_PATHS) + len(FILE_FOLDER_CASES) + len(LETTER_CASE_CASES) + 1 + 2 * len(UNREACHED_REFUSALS)
-            + len(EXCLUSION_CASES))
+            + len(EXCLUSION_CASES) + len(folders))
 
 
 # (name, change to the copy, words of its refusal): page lists that the generator refuses, each built with --out.
