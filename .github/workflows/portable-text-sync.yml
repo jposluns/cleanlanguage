@@ -3,10 +3,14 @@ name: Portable text sync
 # Three related checks on the portable instructions text, and a fourth on the
 # release history.
 #
-# The first flags when the packaged skill changes without the portable text at
-# the size-labelled portable renderings (generated cleanlanguage-instructions.md and its
-# byte-equal 29k twin, and the hand-maintained 11k and 8k) and the short skill
-# of the plugin being reconciled with the skill. Last, it runs the release
+# The first runs tools/check-portable-text-sync.sh with no argument. That run
+# checks the 2 generated renderings (cleanlanguage-instructions.md and its
+# byte-equal 29k twin) byte for byte, and it fails when the skill source
+# changed and its hash was not recorded again with --update, the moment at
+# which the script asks a maintainer to reconcile the 2 hand-maintained
+# renderings (11k and 8k) and the short skill of the plugin with the skill.
+# The hash does not cover those 3 files, and the run does not read the short
+# skill. Last, it runs the release
 # notes checker on release-notes/<version>.md for the version in SKILL.md, so a
 # version bump without its notes fails here rather than at release time. See
 # tools/check-portable-text-sync.sh for what it does and does not prove.

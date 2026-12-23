@@ -88,7 +88,7 @@ number signs stand alone, or in which nothing or other white space, such as a
 no-break space, follows the spaces or tabs; a heading after a carriage return
 that no line feed follows, since the gate ends a line only at a line feed; and
 a heading written as an HTML element. The list is not complete. Other examples
-are number signs with no space after them, which some readers take as a
+are number signs with no space or tab after them, which some readers take as a
 heading, a heading after a byte order mark, and a heading in a footnote. A
 section that starts with a heading that the gate does not read, of these forms
 or of another, is not seen as a section. The front

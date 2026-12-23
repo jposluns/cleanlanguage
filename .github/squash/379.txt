@@ -37,7 +37,9 @@ is cut at 8,000 bytes ends before that section.
   compares wordings and does not judge meaning. It reads a heading
   only as a line that starts with 1 to 6 number signs, then 1 or more
   spaces or tabs, then a character that is not white space, and knows
-  no code fence and no underlined heading.
+  no code fence and no underlined heading. A heading inside an HTML
+  comment counts, and the gate ends a line only at a line feed, so a
+  heading after a lone carriage return is not read.
 - The strict validation of front matter stages every skill, not only
   the full one.
 - The packager admits the short skill and keeps it out of the skill
@@ -57,6 +59,8 @@ is cut at 8,000 bytes ends before that section.
   has changed and --force is not given, it also refuses a short skill
   that does not differ from HEAD, and fails when git finds no commit
   at HEAD or cannot compare a file with it.
+- The workflow .github/workflows/gensrc-regenerate.yml now also starts
+  for a change of the short skill.
 - README.md and INSTALL.md state what the plugin holds.
 
 The version does not change, and no release, no change of the website

@@ -626,7 +626,8 @@ class Pointer(StandaloneSkillCase):
     def test_recorded_address_passes_where_it_stands_whole(self) -> None:
         address = gate.ADDRESSES[0].encode("ascii")
         lines = (b"See " + address + b" for more.", address, b"See " + address + b".",
-                 b"See (" + address + b"), then go on.", b"See " + address + b": the site.")
+                 b"See (" + address + b"), then go on.", b"See " + address + b": the site.",
+                 b"See " + address + b"; then go on.")
         original = self.read(SHORT)
         for line in lines:
             with self.subTest(line=line):
@@ -853,25 +854,31 @@ class Rules(StandaloneSkillCase):
         # heading in a block quote and one in a list item; number signs that
         # stand alone, number signs with only a space after them, and number
         # signs with a space and then a no-break space before the text; a
-        # heading after a carriage return that no line feed follows; and a
-        # heading written as an HTML element.
+        # heading after a carriage return that no line feed follows; a
+        # heading written as an HTML element; number signs with no space or
+        # tab after them; a heading after a byte order mark at the start of
+        # its line; and a heading in a footnote.
         original = self.read(FULL)
         for later in (b"\nAfterword\n=========\n\nMore text.\n", b"\n   ## Afterword\n\nMore text.\n",
                       b"\n> ## Afterword\n\nMore text.\n", b"\n- ## Afterword\n\nMore text.\n",
                       b"\n##\n\nMore text.\n", b"\n## \n\nMore text.\n",
                       "\n## \u00a0Afterword\n\nMore text.\n".encode("utf-8"),
-                      b"\nMore text.\r## Afterword\n\nMore text.\n", b"\n<h2>Afterword</h2>\n\nMore text.\n"):
+                      b"\nMore text.\r## Afterword\n\nMore text.\n", b"\n<h2>Afterword</h2>\n\nMore text.\n",
+                      b"\n##Afterword\n\nMore text.\n", "\n\ufeff## Afterword\n\nMore text.\n".encode("utf-8"),
+                      b"\n[^1]: ## Afterword\n\nMore text.\n"):
             with self.subTest(later=later):
                 self.write(FULL, original + later)
                 self.assert_passes()
 
     def test_each_heading_form_that_the_gate_reads_otherwise(self) -> None:
-        # The same limit: a line of the heading form inside a code fence
-        # counts as a heading, and the last heading after a space does not.
+        # The same limit: a line of the heading form inside a code fence or
+        # inside an HTML comment counts as a heading, and the last heading
+        # after a space does not.
         last = b"\n" + gate.LAST_SECTION.encode("ascii") + b"\n"
         original = self.read(FULL)
         self.assertEqual(original.count(last), 1)
         changed = ((original + b"\n```\n## Example heading\n```\n", "'## Example heading'"),
+                   (original + b"\n<!--\n## Hidden heading\n-->\n", "'## Hidden heading'"),
                    (original.replace(last, b"\n " + last[1:]), "'## Audit before delivering'"))
         for data, shown in changed:
             with self.subTest(last=shown):
