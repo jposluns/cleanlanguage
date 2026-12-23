@@ -63,7 +63,7 @@ text does not show what the dispatch run itself reads, which the brief that it n
 462); a repeated dispatch under the same name empties the capture and the log that the earlier one
 left, and the shell does so before the dispatcher checks anything, so a dispatch that the dispatcher
 refuses leaves an empty capture (case 533); and the stderr log is not a capture, so a later command
-can read it (case 463). The guard never held that emptying back: the same text without the load read
+can read it (case 463). The guard never held that emptying back: the shape without the load read
 (case 534) and a bare truncation of a capture, the colon command with a redirect into it (case 535),
 are allowed as they were before the allow list.
 
