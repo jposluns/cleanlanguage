@@ -1903,8 +1903,8 @@ done
 # keeping its accepted id 85455 beside the slug 7, and no fixture crossed
 # an explicit id with a near slug, or an accepted explicit id with an
 # absent or null slug, so such gaps were found one at a time. The
-# expected verdicts come from the rules that these comments name, each with
-# the place where it is written, not from the tool's own output.
+# expected verdicts are fixed in the cases, not read from the tool's own
+# output. Rules behind them follow, some with the place where each is written.
 # The ci-status.py header states 4 of them: each Actions job is matched by
 # its exact display name (case-sensitive and untrimmed) together with the
 # github-actions app slug; the app id is not compared; an app id that is
@@ -1929,14 +1929,14 @@ done
 # read_checks rejects an app that is neither an object nor null (it must
 # not coerce to a null slug), a rule the ci-status.py header carries only
 # in its general phrase "any field of the wrong type", whose parenthetical
-# list does not name the app member. So, at every position, beside the other 5
-# runs green: a Plugin manifests run whose app is neither an object nor null, or
-# whose app carries an id that is neither an integer nor null, under any slug
-# class, makes the reading unreadable (exit 3); one whose app is a well-formed
-# object with the exact slug counts under every accepted id class, and the
-# reading is green (exit 0); and one whose app is absent, null, or a well-formed
-# object with an absent, null or near slug does not count, so the reading is
-# pending (exit 2) and names Plugin manifests as not registered, never green.
+# list does not name the app member. In every case of the matrix each of the 6
+# runs is completed with success, only the app part of the Plugin manifests run
+# varies and the base is main. At every position: the exact slug with an absent
+# or null id or 1 of the 5 integer ids below, none over 19 digits, reads green
+# (exit 0); no app, a null app, or an absent, null or near slug with 1 of those
+# 7 ids, reads pending (exit 2) and names Plugin manifests as not registered;
+# and an app of another type, 1 of the 4 other ids under any slug of the slug
+# loop, or the slug 7 with either of its 2 ids, is unreadable (exit 3).
 # app_matrix_runs APP POS: the 5 required checks and CF, green, with the Plugin
 # manifests run carrying the raw JSON app part APP ("-" for no app member) at
 # position POS (first, mid or last) in the reading.

@@ -31,30 +31,31 @@ manifests run in the reading: first, middle and last. It crosses:
 At each position, 2 of the 85 cases give a slug that is neither a
 string nor null, the number 7, with 2 ids only.
 
-The expected verdicts come from the rules that the comments state, not
-from the output of tools/ci-status.py. Not every rule stands in the
-header of that tool, its written contract: the paragraph after this
-list names 3 that rest on the header of the test file, on the code or
-on the interpreter. In every case of the matrix the other 5 runs of
-the reading pass. On that condition:
+In every case of the matrix each of the 6 runs of the reading is
+completed with success, and the reading is for the base main. 5 runs
+are fixed: the other 4 required runs under the github-actions slug
+with no id, and a Cloudflare Pages run. Only the app part of the
+Plugin manifests run varies. The integer ids of the matrix are 15368,
+85455, 0, 9223372036854775809 and -1. At each position the cases read:
 
-- the exact slug counts with a null or absent id and with an integer
-  id within the digit limit below, and the reading is green (exit 0);
-- an absent or null app does not count, and neither does an absent,
-  null or near slug whose id is null, absent or such an integer, so
-  the reading is not green (exit 2) and names Plugin manifests as not
-  registered;
-- an app that is neither an object nor null, a slug that is neither a
-  string nor null, or an id that is neither an integer nor null makes
-  the reading unreadable (exit 3), whatever the rest of the app part
-  holds. 72 cases of the matrix pair such an id with an absent, null
-  or near slug.
+- green (exit 0): the exact slug with an absent or null id or 1 of
+  those 5 integers;
+- not green (exit 2), with Plugin manifests named as not registered:
+  an absent or null app, and an absent, null or near slug with an
+  absent or null id or 1 of those 5 integers;
+- unreadable (exit 3): each of the 4 apps that are neither an object
+  nor null; each slug of the list above with the id "15368", true,
+  false or 15368.0; and the slug 7 with the id 15368 or "15368".
 
-The comments name the place where each rule is written. That the slug is
-compared as a whole string stands in the header of the test file and in
-the matcher of the tool, not in the header of the tool. Which error is
-named when the slug and the id are both malformed follows the reading
-order of the code. The digit limit below belongs to the interpreter.
+72 cases of the matrix pair 1 of those 4 ids with an absent, null or
+near slug.
+
+The comments give rules behind these verdicts, some with the place
+where the rule is written. That the slug is compared as a whole string
+stands in the header of the test file and in the matcher of the tool,
+not in the header of the tool. Which error is named when the slug and
+the id are both malformed follows the reading order of the code. The
+digit limit below belongs to the interpreter.
 
 The other 8 cases stand outside the matrix. 4 give each of the other 4
 required runs a near slug, and the reading names that check. 2 put the
@@ -69,7 +70,7 @@ largest id of 4300 digits reads green, and the smallest positive id of
 default the second case fails although the tool is unchanged, and the
 workflow that runs this suite does not pin a Python version.
 
-What the new cases do not hold:
+The known gaps of the new cases follow. The list may not be complete.
 
 - A pass needs 2 readings with the same checks. The app id is not part
   of that comparison, so 2 readings that differ only in an app id
@@ -91,13 +92,22 @@ What the new cases do not hold:
 - The needle of the 4301-digit case ends at the exception type,
   ValueError, which a duplicate JSON key would raise too. The payload of
   the case holds no duplicate key.
-- The tool reads a skipped or neutral conclusion as a failure only on
-  a run that carries a required display name under the github-actions
-  slug. Under another slug such a run passes, and beside the 5 real
-  runs the reading is green. No case of the suite holds this.
-- The tool reads the slug and the id of the app object and accepts
-  every other key in it. No case of the suite gives the app object
-  another key.
+- No case of the suite gives a run with a required display name under
+  another app slug the conclusion skipped or neutral, so no case holds
+  that the tool counts such a completed run as passed.
+- No case of the suite gives the app object a key other than slug and
+  id.
+- No case of the suite gives a run with a required display name an
+  empty slug.
+- The only id over the digit limit, the 4301-digit one, is given only
+  under the exact slug.
+- The 2 earlier cases of a duplicate key in the app object stand on
+  the Cloudflare Pages run, and both values of the duplicate id are
+  integers. No case gives the app object of a required run a duplicate
+  slug or id, or any app object a duplicate id whose first value is
+  malformed.
+- In every new case the run whose app part varies is completed with
+  success: none gives it another conclusion or an unfinished status.
 
 bash tools/test-ci-status.sh, run on this text of the file, exits 0 and
 prints 1693 ok lines.
