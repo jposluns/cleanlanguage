@@ -452,9 +452,10 @@ prev_bg=""
 # writable and remove it. The reap names each leader: after a trapped
 # signal interrupts the pool's wait -n, a bare wait can loop forever in
 # bash printing wait: pid N is not a child of this shell and never
-# return (seen on bash 5.3.9 under parallel churn), while a wait with an
-# explicit pid reports a leader bash already reaped once and moves on,
-# so that case costs 1 suppressed error line and no wait. That removal is
+# return (seen on bash 5.3.9 while jobs were exiting), while a wait with an
+# explicit pid returns at once for a leader that bash already reaped, with
+# the status bash kept or, when bash no longer knows the pid, with 1
+# suppressed error line. That removal is
 # checked: a removal that fails is named on stderr and exits 1, so it
 # cannot pass silently, though every path that reaches it with a work
 # folder still present already exits nonzero, so unlike the checked
@@ -463,7 +464,8 @@ prev_bg=""
 # EXIT trap, so every exit path passes through it, up to that removal.
 # tools/test-run-all-checks.py fails on a bare wait in this function and on
 # a missing per-leader wait, and tools/test-run-all-checks-term-stress.py is
-# a manual tool, run by no suite, that reproduces the hang this reap removes.
+# a manual tool, run by no suite, that can reproduce the hang on a copy of
+# this script whose cleanup ends in a bare wait.
 cleanup() {
   trap '' HUP INT TERM QUIT PIPE
   local pid

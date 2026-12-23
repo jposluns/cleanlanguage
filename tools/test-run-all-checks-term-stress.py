@@ -5,7 +5,8 @@ stub line, 1 slow stub that records its call and then sleeps beside 10
 quick stubs whose exits keep SIGCHLD traffic high, and the serial_class and
 longest_first arrays become empty, so no real check ever runs. The test then
 repeatedly starts the stub battery at 4 jobs with a private scratch TMPDIR,
-sends it SIGTERM as soon as the slow stub records its call, and requires,
+sends it SIGTERM at a random moment within 0.2 seconds after the slow stub
+records its call, or after 10 seconds with no such record, and requires,
 within a 20 second bound, exit through the script's own signal path (status
 1 and the trap's stopped-by message), no "is not a child of this shell" on
 stderr, and a scratch TMPDIR holding nothing afterward.
@@ -15,22 +16,30 @@ bash is reaping a job, a later bare wait (no operands) in the EXIT trap's
 cleanup can loop forever printing
     wait: pid N is not a child of this shell
 and never reach the removal of the work folder, so the script neither exits
-nor cleans up; seen on bash 5.3.9 under parallel churn, where it reproduced
-within tens of attempts with no added load. Cleanup therefore reaps each
-recorded job leader with a wait of its own, which reports an already-reaped
-pid once and moves on. The collision is timing-dependent, so this test is
-probabilistic: 1 failure is a true positive, while a pass lowers confidence
-in the defect without proving it absent.
+nor cleans up; seen on bash 5.3.9 with no added load. Cleanup therefore
+reaps each recorded job leader with a wait of its own, which returns at once
+for a pid that bash already reaped. The collision depends on timing, so this
+test is probabilistic: on a script with a bare wait and no added load, 1 run
+passed 200 attempts and the next failed at attempt 383, so a pass, above all
+at the default cap, does not show the defect absent. A failure quotes what
+it saw; the repeated message above is the mark of this hang, while a
+missed bound without it can also come from a stalled machine.
 
 This test is a manual tool: no suite or workflow runs it. The deterministic
 guard that the battery runs is in tools/test-run-all-checks.py, which fails
 on a bare wait in the script's cleanup function and on a missing per-leader
-wait. The hang reproduces with no added load, so this test starts no CPU
-burners; its only children are the stub batteries of the attempts. An
-external SIGTERM is converted to SystemExit, so the attempt in flight kills
-its stub battery's process group and the temporary tree is removed on that
-exit too, and the test leaves no process or file behind. The summary counts
-only attempts whose TERM was delivered; an attempt whose stub battery
+wait. This test adds no load of its own; its only children are the stub
+batteries of the attempts. From the start of main's attempts on, the first
+external SIGTERM is converted to SystemExit and later ones are ignored; a
+SIGTERM that arrives while a stub battery is being started is held until
+that battery is known. The attempt in flight then sends its battery a TERM, so
+that the script's own cleanup ends the jobs, which run in process groups of
+their own, and kills the script when it has not exited after 10 seconds;
+the temporary tree is removed on that exit too. Residual: a KILL of this
+test, or a script that hangs or dies before its cleanup has ended the jobs,
+can leave stub jobs behind, each of which ends by itself within about 10
+seconds, and a KILL of this test leaves the temporary tree. The summary
+counts only attempts whose TERM was delivered; an attempt whose stub battery
 exited before the signal is skipped and never counted. The attempt cap and
 the time budget are the first and second positional arguments after the
 script path (defaults 40 attempts within 90 seconds); the run ends at
@@ -50,6 +59,7 @@ import time
 from pathlib import Path
 
 BOUND = 20.0
+END_BOUND = 10.0
 
 SLOW_STUB = """#!/usr/bin/env bash
 printf 'called\\n' > "$STRESS_MARKER_FILE"
@@ -64,9 +74,23 @@ exit 0
 
 
 def raise_term(signum, frame):
-    """Turn an external TERM into SystemExit, so the finally blocks and the
-    temporary tree's removal run and no process or file outlives the test."""
+    """Turn the first external TERM into SystemExit, so the finally blocks
+    and the temporary tree's removal run, and ignore later ones, which could
+    otherwise cut those steps short."""
+    signal.signal(signum, signal.SIG_IGN)
     raise SystemExit(128 + signum)
+
+
+def end_battery(child) -> None:
+    """End a stub battery that still runs: a TERM first, since its jobs run
+    in process groups of their own, which only the script's cleanup knows,
+    then a KILL of the script's own group when it has not exited in time."""
+    os.kill(child.pid, signal.SIGTERM)
+    try:
+        child.communicate(timeout=END_BOUND)
+    except subprocess.TimeoutExpired:
+        os.killpg(child.pid, signal.SIGKILL)
+        child.communicate()
 
 
 def build_tree(script: Path, base: Path) -> Path:
@@ -113,12 +137,19 @@ def one_attempt(tree: Path, scratch: Path, failures: list, n: int) -> bool:
     env["TMPDIR"] = str(tmp)
     env["STRESS_MARKER_FILE"] = str(marker)
     env["RUN_ALL_CHECKS_JOBS"] = "4"
+    # A TERM that arrives while the battery is being started is held until
+    # the try below stands, so its finally can end that battery.
+    held: list = []
+    signal.signal(signal.SIGTERM, lambda signum, frame: held.append(signum))
     child = subprocess.Popen(
         ["bash", str(tree / "tools" / "run_all_checks.sh")],
         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
         stderr=subprocess.PIPE, env=env, start_new_session=True,
         cwd=str(tree))
     try:
+        signal.signal(signal.SIGTERM, raise_term)
+        if held:
+            raise_term(held[0], None)
         deadline = time.monotonic() + 10
         while time.monotonic() < deadline and not marker.exists():
             if child.poll() is not None:
@@ -126,12 +157,11 @@ def one_attempt(tree: Path, scratch: Path, failures: list, n: int) -> bool:
             time.sleep(0.002)
         # The skew spreads the TERM across the window in which the quick
         # stubs exit, so some signals land exactly while wait -n -p is
-        # reaping one; without it the TERM always arrives before the churn
-        # and the collision is never exercised.
+        # reaping one; without it the TERM tends to arrive before the churn.
         time.sleep(random.uniform(0.0, 0.2))
         if child.poll() is not None:
             # The stub battery exited before the signal; not a defect of the
-            # TERM path, so the attempt is skipped, never counted at all.
+            # TERM path, so the attempt is skipped and not counted.
             child.communicate()
             return False
         os.kill(child.pid, signal.SIGTERM)
@@ -144,7 +174,7 @@ def one_attempt(tree: Path, scratch: Path, failures: list, n: int) -> bool:
                 wchan = Path(f"/proc/{child.pid}/wchan").read_text()
             except OSError:
                 state, wchan = "unknown", "unknown"
-            os.killpg(os.getpgid(child.pid), signal.SIGKILL)
+            os.killpg(child.pid, signal.SIGKILL)
             _, err = child.communicate()
             tail = err.decode(errors="replace")[-500:]
             failures.append(
@@ -153,8 +183,7 @@ def one_attempt(tree: Path, scratch: Path, failures: list, n: int) -> bool:
             return True
     finally:
         if child.poll() is None:
-            os.killpg(os.getpgid(child.pid), signal.SIGKILL)
-            child.communicate()
+            end_battery(child)
     text = err.decode(errors="replace")
     if "is not a child of this shell" in text:
         failures.append(

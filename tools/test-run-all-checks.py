@@ -227,6 +227,10 @@ note added to a read interrupt, which propagates in its place with its cause and
 untouched; a kill or reap interrupt propagates itself, the read's exception its context; and a
 kill that fails is never followed by the unbounded wait for a script that was never killed.
 
+The test also reads the text of the script's cleanup function and fails when a line there holds a
+wait of any form but the 1 that names 1 pid, or when no such wait stands in a loop over the live
+table; cleanup_wait_cases says why, and what it does not read.
+
 The cases pin the commands, not the script's other shell text, so the test also fails unless the
 sha256 of the committed script is SCRIPT_SHA256. To change the script, read the whole change,
 confirm that it still runs every command line unpiped and exactly once, keeps going after a failure,
@@ -278,7 +282,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "tools" / "run_all_checks.sh"
 # The sha256 of the committed bytes of SCRIPT; a reviewer records a new digest only after reading
 # the change to SCRIPT.
-SCRIPT_SHA256 = "a223e6ed031dc18a9b8b81d3efd35481050c87fba28561c19df4c08940d9ce90"
+SCRIPT_SHA256 = "e58e7b3a8fad131a836922c4a429d2ab42655268f35bf4485612099d99016f38"
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 PIN_WORKFLOW = WORKFLOWS / "plugin-validate.yml"
 STAGED_RUN = "\n".join((
@@ -684,13 +688,17 @@ def serial_class_lines(path: Path = SCRIPT) -> list:
 
 
 def cleanup_wait_cases(failures: list, path: Path = SCRIPT) -> int:
-    """The wait commands of the script's cleanup function: a wait there must name a pid, since a
-    bare wait, 1 with no pid operand, can loop forever after a trapped signal interrupts the
-    pool's wait -n -p, printing that a pid is not a child of this shell and never returning, and
-    the function must reap each recorded job leader with a wait of its own inside a for loop over
-    the live table. tools/test-run-all-checks-term-stress.py is the manual tool that reproduces
-    that hang; this check is the deterministic guard that the battery runs. Returns the count of
-    wait commands checked plus 1 for the per-leader requirement."""
+    """The waits of the script's cleanup function: each must name a pid, since a bare wait, which
+    names none, can loop forever after a trapped signal interrupts the pool's wait -n -p, printing
+    that a pid is not a child of this shell and never returning, and the function must reap each
+    recorded job leader with a wait of its own inside a for loop over the live table. Every line of
+    the function that holds the word wait and is no comment must be exactly wait -- "$NAME"
+    2>/dev/null, so a bare wait that another command, an operator or a semicolon joins fails too.
+    tools/test-run-all-checks-term-stress.py is the manual tool that can reproduce that hang; this
+    check is the deterministic guard that the battery runs. Residual: it reads text, so it misses a
+    wait in a function that cleanup calls or one whose name an expansion builds; SCRIPT_SHA256
+    makes a reviewer read any such change. Returns the count of lines checked plus 1 for the
+    per-leader requirement."""
     lines = path.read_bytes().decode("utf-8").split("\n")
     try:
         start = lines.index("cleanup() {")
@@ -708,17 +716,16 @@ def cleanup_wait_cases(failures: list, path: Path = SCRIPT) -> int:
         if re.fullmatch(r"\s*done", line):
             loop_var = None
             continue
-        words = line.split()
-        if not words or words[0] != "wait":
+        if line.lstrip().startswith("#") or not re.search(r"\bwait\b", line):
             continue
         cases += 1
-        operands = [w for w in words[1:] if w != "--" and not w.startswith("-") and ">" not in w]
-        if not operands:
-            failures.append(f"cleanup in tools/run_all_checks.sh holds the wait {line.strip()!r} "
-                            "with no pid operand, which can loop forever after a trapped signal "
-                            "interrupts the pool's wait -n -p instead of reaping each recorded "
-                            "job leader")
-        elif loop_var is not None and operands == [f'"${loop_var}"']:
+        named = re.fullmatch(r'\s*wait -- "\$(\w+)" 2>/dev/null', line)
+        if named is None:
+            failures.append(f"cleanup in tools/run_all_checks.sh holds the line {line.strip()!r}, "
+                            'whose wait is not of the form wait -- "$NAME" 2>/dev/null; a wait '
+                            "that names no pid can loop forever after a trapped signal interrupts "
+                            "the pool's wait -n -p")
+        elif named.group(1) == loop_var:
             per_leader = True
     if not per_leader:
         failures.append("cleanup in tools/run_all_checks.sh reaps no recorded job leader with a "
