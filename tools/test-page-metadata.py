@@ -414,7 +414,9 @@ class ModifiedStampToleranceTest(unittest.TestCase):
     def test_missing_or_malformed_stamp_reports_only_that_problem(self):
         # A page with no published or no modified stamp, or with one that is
         # not YYYY-MM-DD, such as one with a digit too few or too many in a
-        # part, a letter in a part, or a line feed and more after the date,
+        # part, a letter in a part, a line feed and more after the date, or
+        # the short form with no hyphen, 20260101, which
+        # dt.date.fromisoformat() reads as a date on Python 3.14,
         # reports that problem alone: the date checks skip a stamp that is
         # absent or malformed.
         gate.added_date = lambda relative: "2026-01-01"
@@ -422,7 +424,8 @@ class ModifiedStampToleranceTest(unittest.TestCase):
         page = Path(self._tmp.name) / "index.html"
         stamps = {"article:published_time": "2026-01-01", "article:modified_time": "2026-01-02"}
         malformed = (None, "Jan 2", "026-01-02", "02026-01-02", "2026-1-02", "2026-001-02", "2026-01-2",
-                     "2026-01-002", "202A-01-02", "2026-0A-02", "2026-01-0A", "2026-01-02x", "2026-01-02\nx")
+                     "2026-01-002", "202A-01-02", "2026-0A-02", "2026-01-0A", "2026-01-02x", "2026-01-02\nx",
+                     "20260101")
         for label, value in itertools.product(stamps, malformed):
             with self.subTest(label=label, value=value):
                 meta = f'<meta property="{label}" content="{stamps[label]}">\n'

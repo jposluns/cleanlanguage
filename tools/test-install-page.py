@@ -594,7 +594,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "7faa94b8d1565e754494931897e137137f16693fab3f88a3ff1205cf534e8097"
+GATE_SHA256 = "016793f860e7da35e1ba36b9366f4279cd8e073319f569c8534c1e4df9d11306"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -1401,15 +1401,47 @@ def sum_block(markup: str, version: str = SUM_VERSION):
 # anywhere else on the page, so no case here plants one there.
 NOT_RECORDED = "byte for byte the skill download in the"
 FORGED_MD_SUM = "the SHA-256 of site/downloads/cleanlanguage-instructions.md"
-# The gate's messages for the kept sum-element allow rules, for a moved section's old id without its onward link
-# and for one that holds a 2nd link (moved_id_problems), and for a download that does not stand inside div.doc,
-# after the chat-assistant heading and before the next h2 (download_problems).
+# The gate's messages for the kept sum-element allow rules, for a moved section's old id without its onward link,
+# for one that holds a 2nd link and for one that is not in the 1 form of a moved id (moved_id_problems), for a
+# download that does not stand directly in div.doc, after the chat-assistant heading and before the next h2, and
+# for a Markdown download that is not in its 1 form (download_problems).
 SUM_NOT_CODE = 'carries the class "sum" but is not a code'
 SUM_HIDDEN = 'a checksum element (a code with the class "sum") reads as hidden'
 SUM_OUTSIDE = 'sits outside every download (div.download)'
 MOVED_LINK = "holds no link onward to"
 MOVED_EXTRA = "links (a elements), not the 1 link onward to"
-DOWNLOAD_PLACE = "a download (div.download) does not stand inside div.doc, after the chat-assistant heading"
+MOVED_FORM = "is not in the 1 form of a moved id"
+DOWNLOAD_PLACE = "a download (div.download) does not stand directly in div.doc, after the chat-assistant heading"
+MD_FORM = "is not in the 1 form of a Markdown download"
+# The start tag of each Markdown download's link, which the page holds exactly once, and the checksum element of a
+# Markdown download as a pattern; the cases of the 1 form of a Markdown download find a download by them.
+MD_FULL = '<a href="/downloads/cleanlanguage-instructions.md">'
+MD_11K = '<a href="/downloads/cleanlanguage-instructions-11k.md">'
+MD_8K = '<a href="/downloads/cleanlanguage-instructions-8k.md">'
+MD_SUM = re.compile(r'<code class="sum">([0-9a-f]{64})</code>')
+# The 2 elements, 1 in the other, in which the cases of the place of a download and of a moved id put it.
+BOX = ('<div class="figure"><div class="stack wide">', "</div></div>")
+
+
+def change_line(marker: str, change):
+    """Write change(line) over the 1 line of the page that holds marker, so that a case finds an element by its
+    start tag, whatever words the line holds now. It raises unless exactly 1 line holds marker and change() gives
+    another line."""
+    def apply(root: Path) -> None:
+        path = root / PAGE
+        lines = path.read_text(encoding="utf-8").split("\n")
+        at = [index for index, line in enumerate(lines) if marker in line]
+        if len(at) != 1 or change(lines[at[0]]) == lines[at[0]]:
+            raise AssertionError(f"{len(at)} lines of {PAGE} hold {marker!r}, not exactly 1 that the case changes")
+        lines[at[0]] = change(lines[at[0]])
+        path.write_text("\n".join(lines), encoding="utf-8")
+    return apply
+
+
+def sum_as(markup: str):
+    """Write markup over the checksum element of the first Markdown download, with that download's own SHA-256, as
+    the page shows it, in place of each {digest}."""
+    return change_line(MD_FULL, lambda line: MD_SUM.sub(lambda match: markup.format(digest=match.group(1)), line, 1))
 
 
 def forge_markdown_sum(value: str):
@@ -1453,8 +1485,9 @@ def stray_sum(root: Path) -> None:
 
 def hidden_sum(root: Path) -> None:
     """A hidden 2nd code.sum inside the first Markdown download, carrying that download's own SHA-256: the shown
-    checksum count of download_problems() skips it, so only the hidden-sum rule of rendered_problems() refuses
-    it."""
+    checksum count of download_problems() skips it, so of the rules for a sum element only the hidden-sum rule of
+    rendered_problems() refuses it, which is the message that its case expects; the 1 form of a Markdown download
+    refuses the added element too."""
     digest = md_digest(root)
     edit(PAGE, f'<code class="sum">{digest}</code>',
          f'<code class="sum">{digest}</code><code class="sum vh">{digest}</code>')(root)
@@ -1526,7 +1559,7 @@ def move_downloads(count: int, before: str, also: tuple[str, ...] = ()):
     """Move the skill download's label, the first count downloads (each a line of the page that starts with its
     div.download start tag) and each line that holds a marker of also, in their order and each on a line of its
     own, to directly before the first place where the page holds before, for the cases that each download stands
-    inside div.doc, after the chat-assistant heading and before the next h2. The label stays directly before the
+    directly in div.doc, after the chat-assistant heading and before the next h2. The label stays directly before the
     skill download, so the byte pin of check 8 holds wherever the 2 land."""
     def apply(root: Path) -> None:
         path = root / PAGE
@@ -3087,20 +3120,77 @@ CASES = [
         (1, MOVED_LINK)),
     # The onward link is read as a browser builds it: an a that starts inside an open a ends the first one, so an
     # onward link that holds only a 2nd link is empty, and its reader follows the 2nd link's address. Each moved id
-    # holds its 1 onward link alone, so a 2nd link beside it fails too; the link may sit at any depth in its element.
+    # holds its 1 onward link alone, so a 2nd link beside it fails too.
     ("a moved section id whose onward link holds only a 2nd link, which ends it",
         edit(PAGE, 'page: <a href="/use/#test">Test it</a>.', 'page: <a href="/use/#test"><a href="/">Home</a></a>.'),
         (1, MOVED_LINK)),
     ("a moved section id with a 2nd link beside its onward link",
         edit(PAGE, 'page: <a href="/use/#test">Test it</a>.',
              'page: <a href="/use/#test">Test it</a>, or go <a href="/">Home</a>.'), (1, MOVED_EXTRA)),
+    # The 1 form of a moved id (moved_id_problems): a p whose only attribute is the id, directly in the element
+    # that holds the chat-assistant heading, which holds 1 a, directly in it, and no other element; the a carries
+    # href alone and holds no element. Each case below breaks 1 part of that form and no other rule of the moved
+    # ids, but the first 2 after the link 1 level deeper, which are whole inputs of a review: a class on the p with
+    # the link 2 levels deeper, and a div before the link.
     ("a moved section id whose onward link sits 1 level deeper in its element",
         edit(PAGE, 'page: <a href="/use/#test">Test it</a>.',
-             'page: <strong><a href="/use/#test">Test it</a></strong>.'), 0),
-    # The place of the downloads (download_problems): inside div.doc, after the chat-assistant heading (the h2 with
-    # the get id) and before the next h2. In the bar the downloads stand above the h1 and outside div.doc, with the
-    # rest of the page in order; above the heading and under the plugin heading they stand inside div.doc, out of
-    # place on either side.
+             'page: <strong><a href="/use/#test">Test it</a></strong>.'), (1, MOVED_FORM)),
+    ("a moved section id whose p carries a class and holds its onward link 2 levels deeper",
+        change_line('<p id="test">', lambda line: '<p id="test" class="figure"><span class="stack"><span class="wide">'
+                    '<a href="/use/#test">Test it</a></span></span></p>'), (1, MOVED_FORM)),
+    ("a moved section id with a div before its onward link",
+        change_line('<p id="test">', lambda line: '<p id="test"><div></div><a href="/use/#test">Test it</a></p>'),
+        (1, MOVED_FORM)),
+    ("a moved section id whose p carries a class",
+        edit(PAGE, '<p id="test">', '<p id="test" class="fresh">'), (1, MOVED_FORM)),
+    ("a moved section id whose onward link carries a class",
+        edit(PAGE, 'page: <a href="/use/#test">Test it</a>.', 'page: <a class="fresh" href="/use/#test">Test it</a>.'),
+        (1, MOVED_FORM)),
+    ("a moved section id with an element in its onward link",
+        edit(PAGE, 'page: <a href="/use/#test">Test it</a>.', 'page: <a href="/use/#test"><span>Test it</span></a>.'),
+        (1, MOVED_FORM)),
+    ("a moved section id with an element after its onward link",
+        edit(PAGE, 'page: <a href="/use/#test">Test it</a>.', 'page: <a href="/use/#test">Test it</a><span>.</span>'),
+        (1, MOVED_FORM)),
+    ("a moved section id on a heading in place of its p",
+        change_line('<p id="spelling">',
+                    lambda line: line.replace('<p id="spelling">', '<h2 id="spelling">').replace("</p>", "</h2>")),
+        (1, MOVED_FORM)),
+    ("a moved section id inside another element of div.doc",
+        change_line('<p id="test">', lambda line: BOX[0] + line + BOX[1]), (1, MOVED_FORM)),
+    # The 1 form of a Markdown download (download_problems): its div.download holds exactly the elements of the
+    # committed page, in that order and nesting, each with exactly the attributes and values of the committed form,
+    # so its checksum element holds no element, and the text of that element is exactly the SHA-256, with no white
+    # space. The first 2 cases are whole inputs of a review: a hidden span before the digest, and the digest in 3
+    # nested spans beside a forged digest in a span. Each other case breaks 1 part of the form.
+    ("a Markdown checksum with a span before its digest",
+        sum_as('<code class="sum"><span class="visually-hidden">forged </span>{digest}</code>'), (1, MD_FORM)),
+    ("a Markdown checksum whose digest sits in 3 nested spans beside a forged digest in a span",
+        sum_as('<code class="sum"><span class="figure"><span class="stack"><span class="wide">{digest}</span></span>'
+               f'</span><span class="visually-hidden">{FORGED_CHECKSUM}</span></code>'), (1, MD_FORM)),
+    ("a Markdown checksum with white space round its digest",
+        sum_as('<code class="sum"> {digest} </code>'), (1, FORGED_MD_SUM)),
+    ("an element between a Markdown download's size line and its checksum",
+        sum_as('<p>Note.</p><code class="sum">{digest}</code>'), (1, MD_FORM)),
+    ("a Markdown download's checksum before its size line",
+        change_line(MD_FULL, lambda line: re.sub(r'(<p class="lbl size">[^<]*</p>)(<code class="sum">[0-9a-f]{64}</code>)',
+                                                 r"\2\1", line, count=1)), (1, MD_FORM)),
+    ("a 2nd class on a Markdown download's file line",
+        edit(PAGE, '<p class="file">' + MD_FULL, '<p class="file fresh">' + MD_FULL), (1, MD_FORM)),
+    ("a 2nd class on a Markdown download's div",
+        edit(PAGE, '<div class="download"><p class="file">' + MD_11K,
+             '<div class="download fresh"><p class="file">' + MD_11K), (1, MD_FORM)),
+    ("a class on a Markdown download's link",
+        edit(PAGE, MD_8K, MD_8K.replace("<a ", '<a class="fresh" ')), (1, MD_FORM)),
+    ("an element in a Markdown download's closing paragraph",
+        change_line(MD_11K, lambda line: line.replace("</p></div>", '<span class="vh">x</span></p></div>')),
+        (1, MD_FORM)),
+    # The place of the downloads (download_problems): directly in the div.doc that holds the chat-assistant heading
+    # (the h2 with the get id), after that heading and before the next h2. In the bar the downloads stand above the
+    # h1 and outside div.doc, with the rest of the page in order; above the heading and under the plugin heading
+    # they stand in div.doc, out of place on either side. The last 3 cases hold the other parts of the rule: a
+    # download inside another element of div.doc, the downloads in a 2nd div.doc that opens after the heading, and
+    # the heading with the downloads in a div that is not div.doc.
     ("the skill download and 2 Markdown downloads moved into the bar", move_downloads(3, "</nav>"),
         (1, DOWNLOAD_PLACE)),
     ("every download, the check label and the 3 check commands moved into the bar",
@@ -3111,6 +3201,13 @@ CASES = [
     ("every download and the check label moved under the plugin heading",
         move_downloads(4, "<p>In Claude Code, add the shared jposluns plugin marketplace", ('id="check"',)),
         (1, DOWNLOAD_PLACE)),
+    ("a Markdown download inside another element of div.doc",
+        change_line(MD_11K, lambda line: BOX[0] + line + BOX[1]), (1, DOWNLOAD_PLACE)),
+    ("div.doc closed and opened again after the chat-assistant heading",
+        edit(PAGE, GET_HEADING, GET_HEADING + '</div><div class="doc">'), (1, DOWNLOAD_PLACE)),
+    ("the chat-assistant heading, the downloads and the check label in a div that is not div.doc",
+        both(edit(PAGE, GET_HEADING, '<div class="callout">' + GET_HEADING),
+             change_line('<pre id="check-win"', lambda line: "</div>" + line)), (1, DOWNLOAD_PLACE)),
     # The empty-interior-segment rule of path_segment(): an interior // fails closed on either side of a redirect
     # rule and in a header pattern, because a slash-collapsing normalizer may read /about//../install/ as /install/.
     ("a redirect whose source holds an interior double slash before a dot segment",

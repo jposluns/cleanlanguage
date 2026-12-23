@@ -109,13 +109,29 @@ Gate changes:
 - tools/check-install-page.py reads the 1 install page: a route
   heading with the id of each of the 5 families, in order; in each
   route section a verified line, a step list and a link to the
-  test at /use/#test; the 4 downloads inside div.doc, after the
+  test at /use/#test; the 4 downloads directly in div.doc, after the
   heading with the id get and before the next h2, and with the check
-  procedure outside any fold; and the 5 moved ids. Each moved id
-  holds exactly 1 link, the link onward, with text of its own that a
-  reader can see. That text is read as a browser builds the tree, in
-  which a link that opens inside an open link ends the first one, so
-  an empty link fails, and so does a second link beside the first.
+  procedure outside any fold; and the 5 moved ids. A moved id has 1
+  form. Its element is a p whose only attribute is the id. The p
+  stands directly in the div.doc that holds the heading with the id
+  get, and it holds 1 link, directly in it, and no other element.
+  The link carries href as its only attribute and holds no element.
+  It is the link onward, with text of its own that a reader can see.
+  That text is read as a browser builds the tree, in which a link
+  that opens inside an open link ends the first one, so an empty
+  link fails, and so does a second link beside the first. A class on
+  the p, an element round the link and an element round the p each
+  fail as well. Each of the 3 Markdown downloads has 1 form too: its
+  div.download holds exactly the elements that the committed page
+  gives it, in that order and nesting, each with exactly the
+  attributes and values of the committed form, and no other element,
+  class or attribute. The elements are the p of the class file with
+  its 1 link, the p of the classes lbl and size, the code of the
+  class sum, and the closing p, which holds a link with a span of
+  the class vh in the download of the full file and no element in
+  the other 2. The code holds no element, and its text is exactly
+  the SHA-256 of its file, with no other character. The gate reads
+  no text of the other 3 elements and no text directly in the div.
   The gate holds the parent link at the top of the page whole: a p
   whose class attribute is exactly up, read as shown, that holds
   exactly 1 link, read as shown, to the home page (/) with the text
@@ -178,20 +194,62 @@ tools/test-install-page.py holds a refusal case for each of 9 wrong
 parent links: a link to another page, a second class on the p, a link
 to another site, a link with no address and no text, a link to the
 install page itself, text beside the link in its p, an element in
-the link, a hidden link and a hidden p. It gains 7 cases: an onward
-link of a moved id that holds only a second link, a second link
-beside an onward link, an onward link 1 level deeper in its element,
-which passes, and the downloads out of place in 4 ways, in the bar in
-2 of them, above the heading with the id get, and under the plugin
-heading. It loses 2 cases of a run of 61 hex digits, which passed
-whatever the gate did: no check reads the text that they planted. The
-gate loses the code that no check used.
+the link, a hidden link and a hidden p. It gains 27 cases, each a
+refusal. 11 are for a moved id: an onward link that holds only a
+second link, a second link beside the onward link, and 9 inputs
+outside the 1 form, which are the link 1 level deeper, a class on
+the p with the link 2 levels deeper, a div before the link, a class
+on the p, a class on the link, an element in the link, an element
+after the link, the id on a heading, and the p inside another
+element of div.doc. 9 are for a Markdown download: an element in
+the checksum element in 2 ways, white space round the digest, an
+element between the size line and the checksum, the checksum before
+the size line, a second class on the div, a second class on the
+file line, a class on the link, and an element in the closing p. 7
+are for the place of the downloads: in the bar in 2 ways, above the
+heading with the id get, under the plugin heading, inside another
+element of div.doc, in a second div.doc that opens after the
+heading, and with the heading in a div that is not div.doc. It
+loses 2 cases of a run of 61 hex digits, which passed whatever the
+gate did: no check reads the text that they planted. The gate loses
+the code that no check used. tools/test-page-metadata.py gains the
+value 20260101, a date with no hyphen, among the published and
+modified stamps that the gate must report as malformed.
 tools/test-release-dry-run-refs.py gains a case
 for each of the 6 gates of step 1d and a case for each of the 16
 lines of site/_redirects named above. tools/test-release-links.py and
 tools/test-release-checksum-live.py give the install entry of their
 staged draft the label Install now, so that the draft differs from
 the committed bar.
+
+Other files follow the moves, the fold and the new baseline:
+
+- tools/check-instructions-page.py, tools/test-instructions-page.py
+  and tools/test-inline-code.py read the instructions page at its
+  new path, site/for-ai/index.html, and the last of them reads the
+  moved page at site/use/index.html. The docstring of
+  tools/build-portable-text.py and a comment of
+  .github/workflows/portable-text-sync.yml name the new path.
+- tools/install-page-rules.txt, the pin of the stylesheet rules
+  that tools/test-install-page.py holds, is the pin for the
+  stylesheets of baseline 1.18.0 and the classes that the gate pins.
+- tools/licence-names-allowlist.tsv follows the lines that it
+  claims. The row of .baseline/SPECIFICATION.md goes, since that
+  file in baseline 1.18.0 holds no line that names a licence term.
+  The 2 rows of the licence page hold its new callout, and
+  tools/test-build-site.py has 2 rows, for the 2 lines in which it
+  quotes that callout, where it had 1.
+- tools/test-gensrc-regenerate.py: its page lists follow the new
+  About page, the 3 moves and the fold. It now names the 2
+  hand-maintained files, the 11k and 8k renderings under
+  site/downloads/, among the reads of the run for site/_redirects.
+  An added read of either file is therefore covered, so the suite
+  drops the 2 assertions that expected such a read to fail, 1 for
+  each file. In their place 2 controls take the 2 names out of that
+  list and expect the read of each file to be reported.
+- INSTALL.md, README.md and site/README.md describe the 1 install
+  page and the new paths, and NOTICE.md and cleanlanguage/NOTICE.md
+  name baseline 1.18.0.
 
 The refusals of the page list named under Gate changes above say
 which entry is at fault. A refusal of 1 entry names it by its position

@@ -144,9 +144,14 @@ What it verifies
    is resolved, anchor included, by ``tools/build-site.py --check``),
    each on an element outside every element of ``INERT_ELEMENTS`` (see
    below), and no id is duplicated. The first element carrying each id of
-   ``MOVED_IDS`` holds exactly 1 ``a`` element, at any depth: a link onward
-   to that section's new address, not hidden and with visible text of its
-   own (``moved_id_problems``). That text is read as a browser builds the
+   ``MOVED_IDS`` has 1 exact form: a ``p`` whose only attribute is that id,
+   directly in the element that holds the chat-assistant heading (the
+   ``div.doc`` that check 1 pins), which holds 1 ``a``, directly in it, and
+   no other element; that ``a`` carries ``href`` as its only attribute and
+   holds no element. So a class on that ``p``, an element around its link
+   and an element around the ``p`` itself each fail. The ``a`` is a link
+   onward to that section's new address, not hidden and with visible text
+   of its own (``moved_id_problems``). That text is read as a browser builds the
    tree, in which an ``a`` start tag inside an open ``a`` ends the first
    one, so an empty link around a 2nd link fails, and so does a 2nd link
    beside the first, whatever its address: a split target
@@ -190,10 +195,11 @@ What it verifies
    hidden or sits in any ``details``, open or closed: template line 171 puts
    the downloads outside any fold, with the one check procedure under the
    download lines (check 1's scope, ``download_problems``). Each download
-   stands inside the ``div.doc`` that holds the chat-assistant heading (the
-   ``h2`` with the ``get`` id), after that heading and before the next
-   ``h2`` start tag on the page, so a download in the bar or under a later
-   heading fails (``download_problems``). Each ``ol.steps`` has at least 1 ``li`` with visible
+   stands directly in the ``div.doc`` that holds the chat-assistant heading
+   (the ``h2`` with the ``get`` id), after that heading and before the next
+   ``h2`` start tag on the page, so a download in the bar, under a later
+   heading or inside another element of that ``div.doc`` fails
+   (``download_problems``). Each ``ol.steps`` has at least 1 ``li`` with visible
    text, where text whose only hiding is a closed ``details`` counts (text
    counts for
    every step it sits in, so text in a list inside an ``li`` counts for it).
@@ -589,9 +595,15 @@ What it verifies
    placeholder, and the release state only with the recorded checksum and
    version; the skill download's label (``SKILL_LABEL``) must sit directly
    before that div, as the committed page places it; each Markdown
-   download's ``code.sum`` must carry its own file's SHA-256, the value
-   ``tools/build-site.py`` writes there, and no other text but white space
-   at its 2 ends (``download_problems``), and
+   download, from its ``div.download`` inwards, holds exactly the elements
+   that the committed page gives it, in that order and nesting, each with
+   exactly the attributes and values of the committed form, and no other
+   element, class or attribute (``markdown_form``: ``p.file`` with its 1
+   ``a``, the ``p`` with the classes ``lbl`` and ``size``, ``code.sum``
+   and the closing ``p``); its ``code.sum`` then holds no element, and its
+   text is exactly its own file's SHA-256, the value
+   ``tools/build-site.py`` writes there, with no other character
+   (``download_problems``), and
    each check command names the recorded version's
    zip in text that reads as visible (``download_problems``). Every element
    carrying the class ``sum``, shown or hidden, must be a shown ``code`` in
@@ -1116,12 +1128,23 @@ PLACEHOLDER_SUM_BLOCK = (
 # block's version to the page's). The page offers each of the 4 downloads exactly once.
 MARKDOWN_DOWNLOADS = ("/downloads/cleanlanguage-instructions.md", "/downloads/cleanlanguage-instructions-11k.md",
                       "/downloads/cleanlanguage-instructions-8k.md")
+# Check 1 (download_problems): the elements that the committed page puts in the closing p of a Markdown download,
+# by the download's href, each as element_tree() reads it: the link to the original on GitHub, with its span of the
+# class vh, in the download of the full file, and no element in the other 2 (markdown_form).
+MARKDOWN_NOTES = {
+    MARKDOWN_DOWNLOADS[0]: (
+        ("a", {"href": "https://github.com/jposluns/cleanlanguage/blob/main/site/downloads/cleanlanguage-instructions.md",
+               "target": "_blank", "rel": "noopener noreferrer"}, (("span", {"class": "vh"}, ()),)),
+    ),
+}
 SKILL_ZIP = re.compile(r"https://github\.com/jposluns/cleanlanguage/releases/download/"
                        r"v(?P<version>(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))"
                        r"/cleanlanguage-(?P=version)\.zip")
 # Check 3 (moved_id_problems): the id of each section that the split moved off /install/, with the address it moved
 # to. A split target keeps every old id, linking each departed section onward (template line 165), so each of these
-# ids stays on /install/, on an element that holds exactly 1 link, a shown link to that address with visible text
+# ids stays on /install/, on an element in 1 exact form: a p whose only attribute is that id, which stands directly
+# in the element that holds the chat-assistant heading and holds 1 a, directly in it, and no other element; that a
+# carries href as its only attribute and holds no element, and it is a shown link to that address with visible text
 # of its own.
 MOVED_IDS = {
     "assurance": "/about/#assurance", "how-to-use": "/use/#how-to-use", "specimen": "/use/#specimen",
@@ -2569,6 +2592,28 @@ def enclosing_download(by_order: dict, element: dict) -> dict | None:
     return None
 
 
+def element_tree(children: dict, element: dict) -> tuple:
+    """Check 1: element as its tag, its attributes with their values, and the trees of the elements directly in it,
+    in their order (children: the elements that each element holds, by its order). It reads no text."""
+    return (element["tag"], element["values"],
+            tuple(element_tree(children, child) for child in children.get(element["order"], [])))
+
+
+def markdown_form(href: str) -> tuple:
+    """Check 1: the 1 form of the Markdown download that offers href, as element_tree() reads the committed page:
+    a div whose only attribute is the class "download", which holds 4 elements, in this order and nesting, and no
+    other: a p whose only attribute is the class "file", with 1 a whose only attribute is that href and which holds
+    no element; a p whose only attribute is the class "lbl size", which holds no element; a code whose only
+    attribute is the class "sum", which holds no element; and the closing p, which carries no attribute and holds
+    the elements of MARKDOWN_NOTES for that href, or none."""
+    return ("div", {"class": "download"}, (
+        ("p", {"class": "file"}, (("a", {"href": href}, ()),)),
+        ("p", {"class": "lbl size"}, ()),
+        ("code", {"class": "sum"}, ()),
+        ("p", {}, MARKDOWN_NOTES.get(href, ())),
+    ))
+
+
 def rendered_problems(where: str, parser: PageParser) -> list[str]:
     """Check 8's structural rule for the checksum elements: every element carrying the class "sum", shown or
     hidden, is a code, is not hidden and sits in a download (div.download), where download_problems() holds each
@@ -2596,21 +2641,43 @@ def rendered_problems(where: str, parser: PageParser) -> list[str]:
 
 def moved_id_problems(where: str, parser: PageParser) -> list[str]:
     """Check 3's rule for the ids of the moved sections (template line 165: a split target keeps every old id,
-    linking each departed section onward): the first element carrying each id of MOVED_IDS holds, inside it at any
-    depth, exactly 1 a element, a link to the moved section's address, not hidden and with text of its own that
-    reads as visible, so a reader landing on the old anchor can follow the section onward and meets no other link
-    there. The link's text is read as a browser builds the tree: an a start tag inside an open a ends the first one,
-    so only text before the next a start tag counts for a link (the anchor records of PageParser, not the element
-    records, whose text counts what a nested a holds too). An empty link fails, and so does a 2nd a in the holder,
-    nested in the first or beside it, whatever its href. The id loop of check_install_page() names an id of
-    MOVED_IDS that is missing outside every element of INERT_ELEMENTS, as it names a missing id of TEMPLATE_IDS."""
+    linking each departed section onward): the first element carrying each id of MOVED_IDS has 1 exact form. It is
+    a p whose only attribute is that id; it stands directly in the element that holds the chat-assistant heading
+    (the h2 with the "get" id), which opening_problems() pins as div.doc; it holds 1 a, directly in it, and no
+    other element; and that a carries href as its only attribute and holds no element. Any other form fails: a
+    class or another attribute on the p or on its link, an element between the p and its link or beside the link, an
+    element in the link, another tag for the holder, and a holder inside another element of div.doc. The link is a
+    link to the moved section's address, not hidden and with text of its own that reads as visible, so a reader
+    landing on the old anchor can follow the section onward and meets no other link there. The link's text is read
+    as a browser builds the tree: an a start tag inside an open a ends the first one, so only text before the next
+    a start tag counts for a link (the anchor records of PageParser, not the element records, whose text counts
+    what a nested a holds too). An empty link fails, and so does a 2nd a in the holder, nested in the first or
+    beside it, whatever its href. The id loop of check_install_page() names an id of MOVED_IDS that is missing
+    outside every element of INERT_ELEMENTS, as it names a missing id of TEMPLATE_IDS."""
     by_order = {element["order"]: element for element in parser.elements}
     anchors = {anchor["order"]: anchor for anchor in parser.anchors}
+    children: dict = {}
+    for element in parser.elements:
+        children.setdefault(element["parent"], []).append(element)
+    get = next((element for element in parser.elements if element["tag"] == "h2" and element["id"] == "get"), None)
     problems: list[str] = []
     for gid, target in MOVED_IDS.items():
         holder = next((element for element in parser.elements if element["id"] == gid), None)
         if holder is None:
             continue
+        # The holder as its tag, the names of its attributes and, for each element directly in it, that element's
+        # tag, the names of its attributes and the number of elements directly in it. The holder is in its place
+        # when the element around it is the element around the chat-assistant heading; with no element around
+        # either, it is not, failing closed.
+        form = (holder["tag"], holder["attrs"], tuple(
+            (child["tag"], child["attrs"], len(children.get(child["order"], [])))
+            for child in children.get(holder["order"], [])))
+        placed = get is not None and get["parent"] is not None and holder["parent"] == get["parent"]
+        if form != ("p", ("id",), (("a", ("href",), 0),)) or not placed:
+            problems.append(f"{where}: the element with the id \"{gid}\" is not in the 1 form of a moved id: a p "
+                            "whose only attribute is that id, directly in the element that holds the chat-assistant "
+                            'heading (the h2 with the "get" id), which holds 1 a, directly in it, and no other '
+                            "element, that a with href as its only attribute and with no element in it.")
         links = []
         for element in parser.elements:
             if element["tag"] == "a":
@@ -2637,19 +2704,26 @@ def download_problems(where: str, parser: PageParser) -> list[str]:
     """Check 1's rule for the downloads and the check procedure (template line 171: the downloads outside any fold,
     each with its checksum value directly under it, and the one check procedure directly under the download lines):
     the page holds exactly 4 downloads (div.download), each neither hidden, by the rules of check 1, nor inside any
-    details, open or closed; each download stands inside the div.doc that holds the chat-assistant heading (the h2
-    with the "get" id) as its child, at any depth, after that heading and before the next h2 start tag on the page,
-    so a download in the bar, above the h1 or under a later heading fails, and so does every download on a page
-    without such a heading in a div.doc; the skill download and the 3 Markdown downloads are each offered by
+    details, open or closed; each download stands directly in the div.doc that holds the chat-assistant heading
+    (the h2 with the "get" id) as its child, after that heading and before the next h2 start tag on the page, so a
+    download in the bar, above the h1, under a later heading or inside another element of that div.doc fails, and so
+    does every download on a page without such a heading in a div.doc; the skill download and the 3 Markdown
+    downloads are each offered by
     exactly 1 link
     outside every element of INERT_ELEMENTS (the 1 link whose href is the skill zip's, SKILL_ZIP, and 1 link per
     href of MARKDOWN_DOWNLOADS), each read as shown with visible text and sitting in a p with the class "file" in a
     download; each download (div.download) holds exactly 1 of the 4 offered links, so 2 links crowded into 1
     download fail, and so does a download that offers no file, an empty div.download included; each Markdown
-    download holds exactly 1 checksum, a code with the class "sum", read as shown with visible text, whose text
-    that reads as visible, with the white space at its 2 ends left out (str.strip), is exactly the SHA-256 of that
-    download's committed file under site/ (markdown_checksums), the value tools/build-site.py writes there, so a
-    forged or mistyped checksum in a Markdown download's code.sum fails (the skill
+    download holds exactly 1 checksum, a code with the class "sum", read as shown with visible text, whose text is
+    exactly the SHA-256 of that download's committed file under site/ (markdown_checksums), the value
+    tools/build-site.py writes there, with no other character, white space included, so a forged or mistyped
+    checksum in a Markdown download's code.sum fails; each Markdown download, from its div.download inwards, holds
+    exactly the elements that the committed page gives it, in that order and nesting, each with exactly the
+    attributes and values of the committed form, and no other element, class or attribute (markdown_form: the p
+    with the class "file" and its 1 a, the p with the classes "lbl" and "size", the code with the class "sum", and
+    the closing p with what MARKDOWN_NOTES gives it), so that code holds no element and the text held to the
+    SHA-256 is all the text in it; the rule reads no text of the other 3 elements, and no text directly in the div
+    (the skill
     download's checksum lines are the {{release.sum_block}} token, which check 8 binds, at the token's one place, to
     the state of site-src/release.json); a link outside a download is not read here for a download shape (the
     module docstring, check 8, states that residual); the check procedure's label (the element with the "check" id) is neither
@@ -2687,28 +2761,24 @@ def download_problems(where: str, parser: PageParser) -> list[str]:
         if element["hidden"] or folded(element):
             problems.append(f"{where}: a download (div.download) reads as hidden in the static markup or sits in a "
                             "details; the downloads sit outside any fold (template line 171).")
-    # The place of the downloads: inside the div.doc that holds the chat-assistant heading (the h2 with the "get"
-    # id) as its child, after that heading and before the next h2 start tag on the page. Where the page has no
-    # such heading in a div.doc, no download is in its place, failing closed.
+    # The place of the downloads: directly in the div.doc that holds the chat-assistant heading (the h2 with the
+    # "get" id) as its child, after that heading and before the next h2 start tag on the page. Where the page has
+    # no such heading in a div.doc, no download is in its place, failing closed.
     get = next((element for element in parser.elements if element["tag"] == "h2" and element["id"] == "get"), None)
     doc = by_order.get(get["parent"]) if get is not None else None
     if doc is not None and not (doc["tag"] == "div" and "doc" in doc["classes"]):
         doc = None
     later = min((element["order"] for element in parser.elements
                  if element["tag"] == "h2" and get is not None and element["order"] > get["order"]), default=None)
-
-    def held_by_doc(element: dict) -> bool:
-        parent = element["parent"]
-        while parent is not None and parent != doc["order"]:
-            parent = by_order[parent]["parent"]
-        return parent is not None
-
     for element in downloads:
-        if doc is None or not held_by_doc(element) or element["order"] < get["order"] \
+        if doc is None or element["parent"] != doc["order"] or element["order"] < get["order"] \
                 or (later is not None and element["order"] > later):
-            problems.append(f"{where}: a download (div.download) does not stand inside div.doc, after the "
+            problems.append(f"{where}: a download (div.download) does not stand directly in div.doc, after the "
                             'chat-assistant heading (the h2 with the "get" id) and before the next h2; the '
                             "downloads come first under that heading, as the template orders the page.")
+    children: dict = {}
+    for element in parser.elements:
+        children.setdefault(element["parent"], []).append(element)
     offers = [("the skill zip's", None, [anchor for anchor in parser.anchors
                                          if not anchor["inert"] and SKILL_ZIP.fullmatch(anchor["href"])])]
     offers += [(f'"{href}"', href,
@@ -2753,11 +2823,19 @@ def download_problems(where: str, parser: PageParser) -> list[str]:
                 problems.append(f"{where}: site{offered} could not be read, so the checksum under the download "
                                 f"whose link's href is {name} cannot be compared with that file's SHA-256; each "
                                 "download shows its own file's checksum value (template line 171).")
-            elif sums[0]["chars"].strip() != digest:
+            elif sums[0]["chars"] != digest:
                 problems.append(f"{where}: the checksum under the download whose link's href is {name} is not "
                                 f"{digest}, the SHA-256 of site{offered}, the value tools/build-site.py writes "
-                                "there; each download shows its own file's checksum value directly under it "
-                                "(template line 171).")
+                                "there, with no other character; each download shows its own file's checksum value "
+                                "directly under it (template line 171).")
+            if element_tree(children, download) != markdown_form(offered):
+                problems.append(f"{where}: the download whose link's href is {name} is not in the 1 form of a "
+                                "Markdown download (markdown_form), in which its div.download holds exactly the "
+                                "elements that the committed page gives it, in that order and nesting, each with "
+                                "exactly the attributes and values of the committed form, and no other element, "
+                                'class or attribute: the p with the class "file" and its 1 a, the p with the '
+                                'classes "lbl" and "size", the code with the class "sum", which holds no element, '
+                                "and the closing p.")
     for element in downloads:
         if element["order"] not in claimed:
             problems.append(f"{where}: a download (div.download) offers none of the 4 files by a link outside every "
@@ -3313,11 +3391,13 @@ def main() -> int:
         "h1 and that label with text read as visible, neither read as hidden and neither with a bidi control, bdo or "
         "dir, each link with its family's name as the text read as visible and no bidi control, bdo or dir, none of "
         "them read as hidden, and keeps its ids; the 4 downloads sit on the page, read as shown and "
-        "in no details, inside div.doc after the chat-assistant heading and before the next h2, "
+        "in no details, directly in div.doc after the chat-assistant heading and before the next h2, "
         "the skill zip and each of the 3 Markdown files offered by exactly 1 shown link in a p.file "
         "in a download, each download holding exactly 1 of the 4 offered files, so no download is empty or shared, "
-        "each Markdown download with exactly 1 checksum (code.sum) read as shown, each exactly the SHA-256 of its "
-        "own committed file, every element with the class sum a shown code in a download, the first "
+        "each Markdown download with exactly the elements, classes and attributes of its committed form, in that "
+        "order and nesting, and with exactly 1 checksum (code.sum) read as shown, which holds no element and whose "
+        "text is exactly the SHA-256 of its own committed file, every element with the class sum a shown code in a "
+        "download, the first "
         "download byte for byte "
         "the skill download in the state of the sum-block token that site-src/release.json records, directly after "
         "its label (this gate does not scan the page's other text and links for forged checksums, sentence copies, "
@@ -3331,8 +3411,9 @@ def main() -> int:
         "list with a step whose text reads as visible, counting text whose only hiding is a closed details, and a "
         "link with text read as visible to the test that passes the pins of a link back, and no h3 carries an id "
         "outside the five families or no id; ids "
-        "are unique, the moved sections' old ids stay on the page, each holding 1 link alone, a shown link onward "
-        "to its section's new address with visible text of its own, "
+        "are unique, the moved sections' old ids stay on the page, each on a p directly in div.doc whose only "
+        "attribute is that id and which holds 1 link alone, directly in it, with href as its only attribute and no "
+        "element in it, a shown link onward to its section's new address with visible text of its own, "
         "every checked element, its ancestors and what it holds are of the tags and carry only the classes "
         "and attributes the committed page gives them there and no attribute that a pinned stylesheet rule names, "
         "every element on the page is of a tag the committed page uses and carries only attributes the committed "
