@@ -9,7 +9,9 @@ sends it SIGTERM at a random moment within 0.2 seconds after the slow stub
 records its call, or after 10 seconds with no such record, and requires,
 within a 20 second bound, exit through the script's own signal path (status
 1 and the trap's stopped-by message), no "is not a child of this shell" on
-stderr, and a scratch TMPDIR holding nothing afterward.
+stderr, and a scratch TMPDIR holding nothing afterward. The quick stubs run
+for 0.03 to 0.3 seconds each, so some signals arrive before the first of
+them exits and the others while they exit.
 
 What it guards: when the TERM trap interrupts the pool's wait -n -p while
 bash is reaping a job, a later bare wait (no operands) in the EXIT trap's
@@ -20,30 +22,70 @@ nor cleans up; seen on bash 5.3.9 with no added load. Cleanup therefore
 reaps each recorded job leader with a wait of its own, which returns at once
 for a pid that bash already reaped. The collision depends on timing, so this
 test is probabilistic: on a script with a bare wait and no added load, 1 run
-passed 200 attempts and the next failed at attempt 383, so a pass, above all
-at the default cap, does not show the defect absent. A failure quotes what
-it saw; the repeated message above is the mark of this hang, while a
-missed bound without it can also come from a stalled machine.
+of an earlier version of this test passed 200 attempts and the next failed
+at attempt 383, so a pass, above all at the default cap, does not show the
+defect absent. A failure quotes what it saw; the repeated message above is
+the mark of this hang, while a missed bound without it can also come from a
+stalled machine.
 
 This test is a manual tool: no suite or workflow runs it. The deterministic
 guard that the battery runs is in tools/test-run-all-checks.py, which fails
 on a bare wait in the script's cleanup function and on a missing per-leader
 wait. This test adds no load of its own; its only children are the stub
-batteries of the attempts. From the start of main's attempts on, the first
-external SIGTERM is converted to SystemExit and later ones are ignored; a
-SIGTERM that arrives while a stub battery is being started is held until
-that battery is known. The attempt in flight then sends its battery a TERM, so
-that the script's own cleanup ends the jobs, which run in process groups of
-their own, and kills the script when it has not exited after 10 seconds;
-the temporary tree is removed on that exit too. Residual: a KILL of this
-test, or a script that hangs or dies before its cleanup has ended the jobs,
-can leave stub jobs behind, each of which ends by itself within about 10
-seconds, and a KILL of this test leaves the temporary tree. The summary
-counts only attempts whose TERM was delivered; an attempt whose stub battery
-exited before the signal is skipped and never counted. The attempt cap and
-the time budget are the first and second positional arguments after the
-script path (defaults 40 attempts within 90 seconds); the run ends at
-whichever cap is reached first, or at the first failure.
+batteries of the attempts.
+
+Which attempts count. The summary counts an attempt only when its TERM
+reached a script that still ran. An attempt is skipped, and named as
+skipped in the summary with its exit status, when the script had exited
+before the signal was due, and also when it is found exited at the first
+look after the kill call, shows no stopped-by message and was not killed by
+the TERM itself: a script that exits between the last look and the kill
+call is a zombie, the kill call succeeds on it, and that first look is what
+tells it from a script that the TERM reached. Limit: a script that is alive
+at the kill call but already inside its own cleanup ignores the TERM, as
+the script's cleanup is written to do, and ends with its own status and no
+stopped-by message; this test cannot tell that from a signal path that
+failed, so it counts the attempt and its failure text says so.
+
+Error output. The script's standard error goes to a file in the scratch
+folder of the attempt and its standard output to the null device. The test
+reads at most the first and the last 1048576 bytes of that file, searches
+those bytes for the 2 messages, and quotes at most the last 500 characters,
+so a message that stands only between those 2 parts is not seen. The file
+itself has no size limit: a hang can write to it for the 20 seconds of the
+bound, and the file is removed with the scratch folder of the attempt.
+
+A TERM for this test. From the start of main on, a SIGTERM is only
+recorded by its handler, which raises nothing, so it cannot cut a clean-up
+step short. The record is read before each attempt that follows no failure
+and during the body of an attempt, between its waits of at most 0.2
+seconds, and ends the run there with SystemExit and status 143, with no
+summary line: the attempt in flight sends its
+battery a TERM, so that the script's own cleanup ends the jobs, which run
+in process groups of their own, kills the script's process group when the
+script has not exited after 10 seconds, and the temporary tree is removed
+on that exit. A TERM that arrives while such a clean-up step runs, after a
+failure or after the last attempt was judged changes nothing: the step
+runs to its end, and the summary and the status are those of the run.
+
+Limits of that ending. A KILL, a HUP or a QUIT ends this test at once, with
+no clean-up. An INT raises KeyboardInterrupt wherever it arrives: in the
+body of an attempt the same clean-up runs, but an INT during a clean-up
+step cuts that step short, and an INT while a stub battery is being started
+can leave a battery that this test never learns of. In each of these cases
+the temporary tree can stay, and so can the battery in flight: a sound
+script ends by itself with its stubs within about 10 seconds, but a script
+that hangs stays until it is killed by hand. On every path, a script that
+hangs or dies before its cleanup has ended its jobs can leave stub jobs
+behind, since the KILL reaches the script's own process group only; each
+such job ends by itself within about 10 seconds.
+
+The attempt cap and the time budget are the first and second positional
+arguments after the script path (defaults 40 attempts within 90 seconds).
+The run ends at whichever cap is reached first, or at the first failure,
+and the summary says which. The time budget is compared with the clock only
+before an attempt starts, so a run can pass it by the length of 1 attempt,
+about 30 seconds at most.
 
 Usage: python3 -I tools/test-run-all-checks-term-stress.py \
            [script-path [attempts seconds]]
@@ -60,6 +102,10 @@ from pathlib import Path
 
 BOUND = 20.0
 END_BOUND = 10.0
+READ_CAP = 1048576
+QUOTE_CAP = 500
+NOT_A_CHILD = b"is not a child of this shell"
+STOPPED = b"stopped by HUP, INT, TERM, QUIT or PIPE"
 
 SLOW_STUB = """#!/usr/bin/env bash
 printf 'called\\n' > "$STRESS_MARKER_FILE"
@@ -72,13 +118,23 @@ sleep "$1"
 exit 0
 """
 
+# The signal numbers of the TERMs that reached this test, in order.
+term_seen: list = []
 
-def raise_term(signum, frame):
-    """Turn the first external TERM into SystemExit, so the finally blocks
-    and the temporary tree's removal run, and ignore later ones, which could
-    otherwise cut those steps short."""
-    signal.signal(signum, signal.SIG_IGN)
-    raise SystemExit(128 + signum)
+
+def note_term(signum, frame):
+    """Record a TERM for this test and return. Nothing is raised from here,
+    so a TERM cannot cut short the step it arrives in; stop_if_term turns
+    the record into SystemExit at the points where no clean-up step runs."""
+    term_seen.append(signum)
+
+
+def stop_if_term() -> None:
+    """End the run with SystemExit when a TERM for this test was recorded.
+    Called before an attempt and from the body of an attempt only, never
+    from a clean-up step."""
+    if term_seen:
+        raise SystemExit(128 + term_seen[0])
 
 
 def end_battery(child) -> None:
@@ -87,10 +143,39 @@ def end_battery(child) -> None:
     then a KILL of the script's own group when it has not exited in time."""
     os.kill(child.pid, signal.SIGTERM)
     try:
-        child.communicate(timeout=END_BOUND)
+        child.wait(timeout=END_BOUND)
     except subprocess.TimeoutExpired:
         os.killpg(child.pid, signal.SIGKILL)
-        child.communicate()
+        child.wait()
+
+
+def wait_exit(child, bound: float) -> bool:
+    """Wait up to bound seconds for the script to exit, in waits of at most
+    0.05 seconds, between which a TERM for this test ends the run; True
+    when the script exited."""
+    limit = time.monotonic() + bound
+    while True:
+        try:
+            child.wait(timeout=0.05)
+            return True
+        except subprocess.TimeoutExpired:
+            pass
+        stop_if_term()
+        if time.monotonic() >= limit:
+            return False
+
+
+def error_output(path: Path) -> bytes:
+    """At most the first and the last READ_CAP bytes of the error output
+    file, with a marker line between them where bytes were left out."""
+    with open(path, "rb") as handle:
+        size = os.fstat(handle.fileno()).st_size
+        head = handle.read(READ_CAP)
+        handle.seek(max(len(head), size - READ_CAP))
+        tail = handle.read(READ_CAP)
+    if len(head) + len(tail) < size:
+        return head + b"\n[bytes left out]\n" + tail
+    return head + tail
 
 
 def build_tree(script: Path, base: Path) -> Path:
@@ -127,47 +212,50 @@ def build_tree(script: Path, base: Path) -> Path:
     return tree
 
 
-def one_attempt(tree: Path, scratch: Path, failures: list, n: int) -> bool:
-    """Run 1 attempt; True when a TERM was delivered, False when the attempt
-    was skipped because the stub battery exited before the signal."""
+def one_attempt(tree: Path, scratch: Path, failures: list, skipped: list,
+                n: int) -> bool:
+    """Run 1 attempt; True when its TERM reached a script that still ran,
+    False when the attempt is skipped because the script had exited by
+    itself, in which case its exit status is added to skipped."""
     marker = scratch / "marker"
     tmp = scratch / "t"
     tmp.mkdir()
+    err_path = scratch / "stderr"
     env = dict(os.environ)
     env["TMPDIR"] = str(tmp)
     env["STRESS_MARKER_FILE"] = str(marker)
     env["RUN_ALL_CHECKS_JOBS"] = "4"
-    # A TERM that arrives while the battery is being started is held until
-    # the try below stands, so its finally can end that battery.
-    held: list = []
-    signal.signal(signal.SIGTERM, lambda signum, frame: held.append(signum))
-    child = subprocess.Popen(
-        ["bash", str(tree / "tools" / "run_all_checks.sh")],
-        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE, env=env, start_new_session=True,
-        cwd=str(tree))
+    with open(err_path, "wb") as err_file:
+        child = subprocess.Popen(
+            ["bash", str(tree / "tools" / "run_all_checks.sh")],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            stderr=err_file, env=env, start_new_session=True,
+            cwd=str(tree))
+    hung = None
     try:
-        signal.signal(signal.SIGTERM, raise_term)
-        if held:
-            raise_term(held[0], None)
+        stop_if_term()
         deadline = time.monotonic() + 10
         while time.monotonic() < deadline and not marker.exists():
             if child.poll() is not None:
                 break
+            stop_if_term()
             time.sleep(0.002)
-        # The skew spreads the TERM across the window in which the quick
-        # stubs exit, so some signals land exactly while wait -n -p is
-        # reaping one; without it the TERM tends to arrive before the churn.
+        # The skew spreads the TERM from before the first quick stub exits
+        # across the window in which the quick stubs exit, so some signals
+        # land exactly while wait -n -p is reaping one.
         time.sleep(random.uniform(0.0, 0.2))
+        stop_if_term()
         if child.poll() is not None:
-            # The stub battery exited before the signal; not a defect of the
-            # TERM path, so the attempt is skipped and not counted.
-            child.communicate()
+            # The stub battery exited before the signal was due; not a
+            # defect of the TERM path, so the attempt is skipped.
+            skipped.append(child.returncode)
             return False
         os.kill(child.pid, signal.SIGTERM)
-        try:
-            _, err = child.communicate(timeout=BOUND)
-        except subprocess.TimeoutExpired:
+        # A look that does not reap: a script found exited here was a
+        # zombie at the kill call, or ended within that instant.
+        gone = os.waitid(os.P_PID, child.pid,
+                         os.WEXITED | os.WNOHANG | os.WNOWAIT) is not None
+        if not wait_exit(child, BOUND):
             try:
                 state = Path(f"/proc/{child.pid}/stat").read_text()
                 state = state.rsplit(")", 1)[1].split()[0]
@@ -175,25 +263,34 @@ def one_attempt(tree: Path, scratch: Path, failures: list, n: int) -> bool:
             except OSError:
                 state, wchan = "unknown", "unknown"
             os.killpg(child.pid, signal.SIGKILL)
-            _, err = child.communicate()
-            tail = err.decode(errors="replace")[-500:]
-            failures.append(
-                f"attempt {n}: the script did not exit within {BOUND} s of "
-                f"a TERM (state {state}, wchan {wchan}); stderr tail: {tail!r}")
-            return True
+            child.wait()
+            hung = f"state {state}, wchan {wchan}"
     finally:
         if child.poll() is None:
             end_battery(child)
-    text = err.decode(errors="replace")
-    if "is not a child of this shell" in text:
+    data = error_output(err_path)
+    tail = data[-4 * QUOTE_CAP:].decode(errors="replace")[-QUOTE_CAP:]
+    if hung is not None:
+        failures.append(
+            f"attempt {n}: the script did not exit within {BOUND} s of "
+            f"a TERM ({hung}); stderr tail: {tail!r}")
+        return True
+    handled = STOPPED in data
+    if gone and not handled and child.returncode != -signal.SIGTERM:
+        # The TERM reached a script that had already exited by itself.
+        skipped.append(child.returncode)
+        return False
+    if NOT_A_CHILD in data:
         failures.append(
             f"attempt {n}: cleanup's wait reported a pid that is not a "
-            f"child of this shell; stderr tail: {text[-500:]!r}")
-    if child.returncode != 1 or "stopped by HUP, INT, TERM, QUIT or PIPE" not in text:
+            f"child of this shell; stderr tail: {tail!r}")
+    if child.returncode != 1 or not handled:
         failures.append(
-            f"attempt {n}: the TERM ended the script with status "
-            f"{child.returncode} instead of 1 through its signal trap; "
-            f"stderr tail: {text[-500:]!r}")
+            f"attempt {n}: after the TERM the script ended with status "
+            f"{child.returncode}, not with status 1 and its trap's "
+            "stopped-by message; either its signal path failed or it was "
+            "already inside its own cleanup, which ignores a TERM, and "
+            f"this test cannot tell which; stderr tail: {tail!r}")
     leftover = sorted(p.name for p in tmp.iterdir())
     if leftover:
         failures.append(
@@ -208,31 +305,46 @@ def main() -> int:
     attempts = int(sys.argv[2]) if len(sys.argv) > 2 else 40
     budget = float(sys.argv[3]) if len(sys.argv) > 3 else 90.0
     failures: list = []
-    signal.signal(signal.SIGTERM, raise_term)
+    skipped: list = []
+    signal.signal(signal.SIGTERM, note_term)
     stop_at = time.monotonic() + budget
     done = 0
+    ended = f"the attempt cap of {attempts}"
     with tempfile.TemporaryDirectory() as name:
         base = Path(name)
         tree = build_tree(script, base)
         for n in range(1, attempts + 1):
-            if time.monotonic() > stop_at or failures:
+            if failures:
+                break
+            stop_if_term()
+            if time.monotonic() > stop_at:
+                ended = f"the time budget of {budget:g} seconds"
                 break
             scratch = base / f"attempt{n}"
             scratch.mkdir()
-            delivered = one_attempt(tree, scratch, failures, n)
+            delivered = one_attempt(tree, scratch, failures, skipped, n)
             shutil.rmtree(scratch, ignore_errors=True)
             if delivered:
                 done += 1
     if failures:
+        ended = "the first failure"
+    note = f"the run ended at {ended}"
+    if skipped:
+        note = (f"{len(skipped)} attempt(s) skipped, whose script had "
+                f"exited by itself with status {sorted(set(skipped))}; "
+                + note)
+    if failures:
         for failure in failures:
             print(f"FAIL: {failure}")
-        print(f"{len(failures)} failure(s) in {done} delivered TERM attempt(s) on {script}")
+        print(f"{len(failures)} failure(s) in {done} delivered TERM "
+              f"attempt(s) on {script}; {note}")
         return 1
     if done == 0:
-        print(f"no attempt on {script} delivered a TERM, so the run shows nothing")
+        print(f"no attempt on {script} delivered a TERM, so the run shows "
+              f"nothing; {note}")
         return 1
     print(f"every one of {done} delivered TERM attempt(s) on {script} exited "
-          "promptly and cleanly (probabilistic pass)")
+          f"promptly and cleanly (probabilistic pass); {note}")
     return 0
 
 

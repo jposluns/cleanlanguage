@@ -18,9 +18,10 @@ What is proven:
   seconds of a TERM, a work folder left behind and the message above,
   repeated.
 - The hang was reproduced on bash 5.3.9 with the script as it was before
-  this change. On 2026-12-22, with the stress test added here, a first
-  run on that script passed 200 attempts and a second run hung at
-  attempt 383. The changed script passed 200 of 200.
+  this change. On 2026-12-22, with an earlier version of the stress test
+  added here, a first run on that script passed 200 attempts and a
+  second run hung at attempt 383. With that version, the changed script
+  passed 200 of 200.
 
 What is only probable: 2 runs of 2026-12-22, 51136240752 and
 51185963255, lost their runner in the same step, 6 to 7 minutes after it
@@ -35,14 +36,24 @@ The change:
 - cleanup waits for each job by its pid. Such a wait returns at once for
   a job that bash has already reaped. The signals that cleanup sends,
   and their order, stay as they were.
-- tools/test-run-all-checks.py, which the battery and CI run, fails when
-  a line of cleanup holds a wait of any other form, or when no such wait
-  stands in a loop over the jobs. It reads the text of the function. It
-  also records the new digest of the script.
+- tools/test-run-all-checks.py, which the battery and CI run, reads the
+  text of cleanup and fails unless every line there that holds the word
+  wait is a wait for 1 named pid with its error output dropped, and
+  unless the last lines that use the job table are a loop of exactly 3
+  lines around that wait. So that no wait hides from that reading, it
+  also fails on a second definition of cleanup, on a definition in
+  another spelling, on a backslash, on a quoted string over several
+  lines and on a brace group over several lines in the function. 21
+  altered copies of the script must each fail their rule, the bare wait
+  and the missing loop among them. The test also records the new digest
+  of the script.
 - tools/test-run-all-checks-term-stress.py is new. It builds a battery
-  of stubs, sends it a TERM while its jobs are exiting and checks for
-  each of the 3 signs, with a bound of 20 seconds. It is a manual tool
-  that no suite or workflow runs.
+  of stubs and sends it a TERM at a random moment within 0.2 seconds
+  after the slow stub starts, or after 10 seconds with no record of that
+  start, so some signals arrive before the first job exits and the
+  others while jobs exit. It checks for each of the 3 signs, with a
+  bound of 20 seconds. It is a manual tool that no suite or workflow
+  runs.
 
 Limits:
 
@@ -52,6 +63,27 @@ Limits:
 - The hang depends on timing, so a pass of the stress test does not show
   that it is gone. At the rate seen on 2026-12-22, 200 passes are weak
   evidence; the check on the text of cleanup is the lasting guard.
-- The test still reads the whole error output of a case and prints no
-  line before a case starts. Neither is changed here.
+- That check reads lines of text and parses no bash. It closes the
+  spellings that its rules name and no others: a wait in a function that
+  cleanup calls, or a command name that an expansion builds, still
+  passes, and that class is open.
+- The stress test counts an attempt only when its TERM reached a script
+  that still ran. A script that had exited before the kill call is
+  skipped, and the summary names it. A script that is alive but already
+  inside cleanup ignores the TERM; the test cannot tell that from a
+  signal path that failed, and its failure text says so.
+- The stress test keeps the error output in a file and reads at most the
+  first and the last 1048576 bytes of it. The file has no size limit of
+  its own during the 20 seconds of the bound.
+- A TERM for the stress test is only recorded, so that it cannot cut a
+  clean-up step short; the test ends its battery and removes its
+  temporary tree. A KILL, a HUP or a QUIT, an INT during a clean-up step
+  and an INT while a battery is being started can leave the temporary
+  tree, and a script that hangs, behind.
+- The time budget of the stress test is checked only before an attempt
+  starts, so a run can pass it by 1 attempt. The summary names the cap
+  that ended the run.
+- tools/test-run-all-checks.py still reads the whole error output of a
+  behaviour case and prints no line before a case starts. Neither is
+  changed here.
 - A job that a KILL does not end can still hold cleanup, as before.
