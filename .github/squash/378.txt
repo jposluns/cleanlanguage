@@ -31,9 +31,9 @@ leading 0. The guard records 320 minutes as the limit of the dispatcher,
 orch-verify; no test of this change runs the dispatcher. The brief, the
 export folder, the capture and the log must hold the same name. A name
 holds ASCII letters, digits and hyphens and does not start with a
-hyphen. The guard compares the text as it receives it, before it
-normalizes slashes, so a second space, a quote, another redirect or any
-further command takes the text out of the shape.
+hyphen. The guard compares the text as received and not the normalized
+one. A second space, a quote, another redirect or any further command
+takes the text out of the shape.
 
 What changes in the verdicts:
 
@@ -53,9 +53,11 @@ What changes in the verdicts:
   export folder holds another name than its capture, or whose timeout
   is over 320m. Without the load read and without another listed
   reader, each of these 2 was allowed before and still is.
-- Of the 537 command texts of the suite, the guard before this change
-  and the guard of this change judge 13 differently: all 13 have the
-  shape, were denied and now pass.
+- Of the 543 command texts in the 2 tables COMMAND_CASES and
+  TIMED_CASES of the suite, the guard before this change and the guard
+  of this change judge 13 differently: all 13 have the shape, were
+  denied and now pass. The payload rows and the texts that cases 235,
+  255 and 467 build are not among the 543.
 
 What the exemption leaves open. The guard states 3 residuals, and a
 case labelled KNOWN_RESIDUAL pins each:
@@ -75,21 +77,23 @@ name was a listed reader word: cases 459 and 474 were denied and now
 pass. A bare truncation of a capture was allowed and still is (case
 535).
 
-tools/test-helper-conventions-guard.py goes from 367 to 556 cases. No
+tools/test-helper-conventions-guard.py goes from 367 to 562 cases. No
 earlier case changes: the change removes no line of the suite, and the
 358 earlier rows keep their text and their expected output. Cases 217
 to 220 keep their code and read tables that grew, by 3 character
-classes, 9 patterns and the new generated lines. Of the 189 new cases,
-170 are denied commands, 18 are allowed ones, and 1 compares the guard
+classes, 9 patterns and the new generated lines. Of the 195 new cases,
+176 are denied commands, 18 are allowed ones, and 1 compares the guard
 with a second statement of the shape: at each place of 2 texts of the
-shape it inserts 1 of a fixed set of 45 characters, puts 1 of them for
+shape it inserts 1 of a fixed set of 47 characters, puts 1 of them for
 the character there, and deletes that character, whatever it is. The
-guard before this change denies all 170 and 13 of the 18; it allows
-the other 5.
+guard before this change denies all 176 and 13 of the 18; it allows
+the other 5. Case 556, 1 of those 5, pins a scope limit that has
+nothing to do with the dispatch write: a redirect that replaces a user
+settings file is allowed.
 
 The lists of cases in the guard and in .aiqt/config.md are generated
 from the labels of the suite, and the paragraphs on the exemption stand
 in both files.
 
 python3 -I tools/test-helper-conventions-guard.py, run on the files of
-this change, exits 0 after 556 tests.
+this change, exits 0 after 562 tests.

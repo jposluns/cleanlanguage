@@ -447,7 +447,11 @@ dispatcher checks anything, so a dispatch that the dispatcher refuses leaves an 
 not hold that emptying back before the allow list either. The shape without the load read was
 allowed then (case 534), unless its name was a listed reader word: cases 459 and 474 were denied
 then and are allowed now. A bare truncation of a capture, the colon command with a redirect into it,
-is allowed as it was, a scope limit that a KNOWN_RESIDUAL case pins too (case 535).
+is allowed as it was, a scope limit that a KNOWN_RESIDUAL case pins too (case 535). Beside these, 3
+limits hold: NAME has no length limit of its own (case 464); `orch-verify` is a bare word, so the
+shell decides which program runs; and a dispatch under the name of one that still runs empties its
+capture while it is written. All 3 were possible before the allow list, in the shape without the
+load read.
 
 The find list rule pins find spellings in the expansion, name-or-position, option-spelling,
 capture-shaped-word and option-shaped-word classes. The other classes have no find case, each for
@@ -724,6 +728,12 @@ Form 1, dispatch capture read:
 - 553: capture-shaped-word over-deny: an allow-shape dispatch write ended by a vertical tab
 - 554: capture-shaped-word over-deny: an allow-shape dispatch write, then stderr joined to stdout
 - 555: capture-shaped-word over-deny: a dispatch write, stderr joined to stdout before its capture
+- 557: capture-shaped-word over-deny: a dispatch write with a third verdict option
+- 558: capture-shaped-word over-deny: a dispatch write with a third option after its 2 options
+- 559: capture-shaped-word over-deny: a dispatch write with a PATH assignment before its timeout
+- 560: capture-shaped-word over-deny: a dispatch write after a load read by head and not by cat
+- 561: capture-shaped-word over-deny: a dispatch write whose brief lies in a subfolder
+- 562: capture-shaped-word over-deny: a dispatch write with an absolute path of its dispatcher
 
 Form 2, pristine execution:
 

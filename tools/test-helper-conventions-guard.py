@@ -693,13 +693,21 @@ COMMAND_CASES = [
     (550, swap("cat /proc/loadavg; ", "cat /proc/loadavg /proc/uptime; "), V1),
     (551, swap(LOAD_READ, "", swap("w7-brief.txt", "cat-brief.txt", swap("qa-exports/w7", "qa-exports/cat"))), V1),
     # 552 to 555: texts that leave the shape by a form feed, a vertical tab or a join of stderr to
-    # stdout. Case 467 does not hold them: a form feed and a vertical tab are not in EDIT_CHARS,
+    # stdout. Case 467 holds only the text of 552: a vertical tab is not in EDIT_CHARS,
     # and the join is longer than 1 character.
     (552, DISPATCH + "\f", V1),
     (553, DISPATCH + "\v", V1),
     (554, DISPATCH + " 2>&1", V1),
     (555, swap(" > ", " 2>&1> "), V1),
     (556, "echo {} > ~/.claude/settings.json", ALLOW),
+    # 557 to 562: texts that leave the shape by 1 whole part, added or put for another. Case 467
+    # does not hold them: each differs from the text of case 368 by more than 1 character.
+    (557, swap(PASS_FAIL, PASS_FAIL + " --brief-verdict PARTIAL"), V1),
+    (558, swap(CLAUDE_OPTIONS, CLAUDE_OPTIONS + " --openrouter-seats-only"), V1),
+    (559, swap("ORCH_WORKER_TIMEOUT", "PATH=/opt/cleanlanguage/tmp ORCH_WORKER_TIMEOUT"), V1),
+    (560, swap("cat /proc/loadavg", "head /proc/loadavg"), V1),
+    (561, swap("/opt/cleanlanguage/tmp/w7-brief.txt", "/opt/cleanlanguage/tmp/briefs/w7-brief.txt"), V1),
+    (562, swap("orch-verify claude", "/usr/local/bin/orch-verify claude"), V1),
 ]
 
 # (number, Bash command text, expected stdout) of the timed cases.
@@ -1372,6 +1380,12 @@ LABELS = {
     554: (DENIED, "1", False, "capture-shaped-word over-deny: an allow-shape dispatch write, then stderr joined to stdout"),
     555: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write, stderr joined to stdout before its capture"),
     556: (ALLOWED, None, True, "scope limit: a redirect that replaces a user settings file"),
+    557: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with a third verdict option"),
+    558: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with a third option after its 2 options"),
+    559: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with a PATH assignment before its timeout"),
+    560: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write after a load read by head and not by cat"),
+    561: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose brief lies in a subfolder"),
+    562: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with an absolute path of its dispatcher"),
 }
 # The form titles of the generated section, in its order.
 FORMS = [("1", "Form 1, dispatch capture read"), ("2", "Form 2, pristine execution"),
@@ -1607,9 +1621,10 @@ def expected_stdout():
 # The characters that case 467 inserts into and substitutes in the texts of cases 368 and 470:
 # every ASCII sign, the space, the tab, the newline and the carriage return, 2 ASCII letters, 2
 # ASCII digits, and 5 code points outside ASCII that Unicode counts as a letter, a digit, a space
-# or a sign.
+# or a sign. To these 45 come the form feed and U+200B, the zero width space, which Unicode counts
+# as a format character: 47 characters.
 EDIT_CHARS = ("'\"`$\\*?[]{}~<>|&;()#!=:,.@%+/_^ \t\n\r-aZ70"
-              + E_ACUTE + chr(0xA0) + chr(0x661) + chr(0x212A) + chr(0xFF1E))
+              + E_ACUTE + chr(0xA0) + chr(0x661) + chr(0x212A) + chr(0xFF1E) + "\f" + chr(0x200B))
 # The timeouts of the allow list, 1m to 320m, where 320 minutes is the limit of the dispatcher, then
 # the options that each of its family words takes, and its 2 verdict pairs.
 TIMEOUTS = {"{}m".format(minutes) for minutes in range(1, 321)}
