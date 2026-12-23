@@ -57,8 +57,8 @@ The gate takes no options: an operand that begins with "-" (such as "-c", "--hel
 refused with exit 1 naming the operand, never read as the path of an absent registry, and so is
 every operand beyond the first, an empty operand (the usual residue of an unset shell variable),
 an operand containing a NUL character (no filesystem path can contain one, and os.lstat raises
-ValueError on it, so without the refusal an in-process call ends in an uncaught traceback rather
-than a verdict), an operand whose first character is a Unicode dash (an en dash or the minus sign
+ValueError on it; main() and validate() each refuse one, so an in-process call ends in a verdict,
+not in a traceback), an operand whose first character is a Unicode dash (an en dash or the minus sign
 U+2212, the mangled spelling of an ASCII option), a RELATIVE operand naming a path that does not
 exist from the current directory (the in-tree callers pass ".aiqt/orchestration.json" from the
 repository root, where it exists, so a missing relative operand means the gate ran in the wrong
@@ -261,8 +261,8 @@ def _is_windows_shaped(text):
 
 
 def _has_unsafe_char(text):
-    # A control character (below 0x20 or 0x7f DEL) OR a lone surrogate code point (0xD800 to 0xDFFF) in a
-    # declared path is load-bearing to reject, not cosmetic. Both can crash the same PreToolUse path.
+    # Refuses a control character (below 0x20 or 0x7f DEL) and a lone surrogate code point (0xD800 to
+    # 0xDFFF). Part of that set is load-bearing to reject, not cosmetic: it can crash a PreToolUse path.
     # Control character: a NUL in a record path reaches os.path.realpath inside orch_resume_barrier
     # (aiqt_hooks.py:33590, the allow-prefix resolution), which raises ValueError. Surrogate: when the
     # hook resolves the declared path (os.path.realpath in orch_resume_barrier, aiqt_hooks.py:33590, a
@@ -280,10 +280,10 @@ def _has_unsafe_char(text):
 
 def _has_display_unsafe_char(text):
     # The display-only companion to _has_unsafe_char, deliberately a SEPARATE predicate:
-    # _has_unsafe_char is the registry CONTENT rule (declared paths, enumerator argv, escape
-    # basenames at its call sites above and below), pinned to exactly the characters that crash
-    # the hook, so widening it would reject registries the hook handles. Output safety needs a
-    # wider net than crash safety: category Cc covers the whole control range, 0x00 to 0x1f AND
+    # _has_unsafe_char is the registry CONTENT rule (declared paths, enumerator argv, tool names, and
+    # the escape name, at its call sites below). It covers the characters that crash the hook and some
+    # that do not, so widening it further would reject more registries that the hook handles. Output
+    # safety needs a wider net than that rule: category Cc covers the whole control range, 0x00 to 0x1f AND
     # 0x7f to 0x9f (including 0x9b, the 8-bit CSI some UTF-8 terminals honour), category Cf covers
     # the bidirectional controls (U+202A to U+202E, U+2066 to U+2069, U+200E, U+200F, U+061C)
     # and the zero-width characters (U+200B to U+200D, U+2060, U+FEFF) that can visually
@@ -366,8 +366,8 @@ def _contains_or_equal(child, parent):
 
 def _check_declared_path(label, value):
     # A registry-declared path (a record surface, the lease, the state dir, a companion store) must be a
-    # non-empty absolute string with no control or surrogate character, the same shape the hook's _orch_path
-    # plus its realpath walk need.
+    # non-empty absolute string with no control or surrogate character. That is stricter than what the hook's
+    # _orch_path plus its realpath walk need: _has_unsafe_char states which characters crash that walk.
     if not isinstance(value, str) or not value:
         _fail("`{}` must be a non-empty string, got {!r}".format(label, value))
     if _is_windows_shaped(value):
@@ -478,9 +478,9 @@ def validate(path, absent_refusal=None):
     # lstat and this one), and a missing path fails with that text instead of passing as absent.
     # A NUL cannot appear in any filesystem path: os.lstat raises ValueError (not OSError) on one,
     # which the handlers below deliberately do not catch, so refuse it here as a clean FAIL. The
-    # kernel refuses a NUL inside argv at exec time, so only an in-process validate() or main()
-    # call can carry one this far; without this check that call ended in an uncaught traceback
-    # rather than a verdict.
+    # kernel refuses a NUL inside argv at exec time, and main() refuses a NUL operand before it
+    # calls validate(), so only an in-process validate() call can carry one this far; without this
+    # check that call would end in an uncaught traceback rather than a verdict.
     if "\0" in str(path):
         _fail("registry path {!r} contains a NUL character; no filesystem path can contain one, so "
               "it is refused rather than raised out of os.lstat as an uncaught "
@@ -1127,12 +1127,12 @@ def main(argv):
     # Six further operand shapes that no caller deliberately names as a registry are refused the
     # same way, each one otherwise the same silent-disable route (the gate prints "no <operand>
     # (optional); nothing to validate." and exits 0 while the committed registry goes unvalidated),
-    # except the NUL shape, which otherwise ends in an uncaught traceback:
+    # except the NUL shape, which validate() would otherwise refuse with its own wording:
     #   - an empty operand, which cannot name a file (the kernel rejects an empty path with ENOENT)
     #     and is usually the residue of an unset or empty shell variable, as in `... "$REG"`;
     #   - an operand containing a NUL character, which no filesystem path can contain: os.lstat
-    #     raises ValueError (not OSError) on it, so without this refusal the gate raised an
-    #     uncaught traceback rather than a verdict. The kernel refuses a NUL inside argv at exec
+    #     raises ValueError (not OSError) on it. Without this refusal validate() still refuses the
+    #     operand cleanly, naming it a registry path. The kernel refuses a NUL inside argv at exec
     #     time, so only an in-process main() call can carry one here;
     #   - an operand whose first character is a Unicode dash (category Pd, such as an en dash, or
     #     the minus sign U+2212): the copy-paste-mangled spelling of an ASCII option, which the
@@ -1168,8 +1168,8 @@ def main(argv):
                   "the residue of an unset shell variable), so it is refused rather than read as "
                   "the path of an absent optional registry".format(operand))
         if "\0" in operand:
-            _fail("operand {!r} contains a NUL character; no filesystem path can contain one (the "
-                  "lstat below would raise an uncaught ValueError rather than reach a verdict), so "
+            _fail("operand {!r} contains a NUL character; no filesystem path can contain one "
+                  "(os.lstat raises ValueError on one), so "
                   "the operand is refused rather than read as the path of an absent optional "
                   "registry".format(operand))
         if operand.startswith("-"):

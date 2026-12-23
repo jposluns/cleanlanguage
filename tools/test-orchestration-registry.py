@@ -744,11 +744,13 @@ class Rejects(unittest.TestCase):
 
     # --- lone surrogate code points (unencodable to UTF-8) ------------------------------------------
     # A lone surrogate (0xD800 to 0xDFFF) passes an ord()<0x20-or-0x7f control-char test but CANNOT be
-    # UTF-8 encoded, so when the hook resolves such a declared path (os.path.realpath in
-    # orch_resume_barrier, aiqt_hooks.py:33588-33590, a PreToolUse event) the encode raises
-    # UnicodeEncodeError and the PreToolUse dispatcher fails closed exit 2 (aiqt_hooks.py:38262-38334) --
-    # the very route the control-char rejection claims to close. The gate must reject surrogates in every
-    # declared-path surface.
+    # UTF-8 encoded. When the hook resolves a declared path that holds one outside 0xDC80 to 0xDCFF
+    # (os.path.realpath in orch_resume_barrier, aiqt_hooks.py:33588-33590, a PreToolUse event) the encode
+    # to the filesystem encoding raises UnicodeEncodeError and the PreToolUse dispatcher fails closed
+    # exit 2 (aiqt_hooks.py:38262-38334), the route that the rejection of a NUL also closes. On a POSIX
+    # host the surrogateescape handler encodes 0xDC80 to 0xDCFF without raising, and the gate refuses
+    # that subrange as well, so it refuses more surrogates than crash the hook. The gate must reject
+    # surrogates in every declared-path surface; the cases below feed 0xD800, outside that subrange.
     def test_record_surrogate_path(self):
         self._reject({"version": 1, "record": {"findings": "/opt/x/find" + chr(0xD800) + "ings.md"}})
 
@@ -1713,6 +1715,21 @@ class CommandLineOperands(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertIn("nothing to validate", r.stdout)
 
+    def test_absolute_nonexistent_operand_with_dots_inside_a_name_still_absent(self):
+        # The ".." rule judges whole path components, the operand split on "/", not its text. The
+        # file name no..such.json holds 2 dots in a row but is no ".." component, so an absolute
+        # path to that missing file in an existing folder passes as an absent optional registry,
+        # as any plain absolute missing path does. A gate that looked for ".." anywhere in the
+        # operand would refuse it. The folder path is required to hold no ".." of its own, so the
+        # file name is the only place where the 2 readings differ.
+        with tempfile.TemporaryDirectory() as d:
+            self.assertNotIn("..", d, "precondition: the temporary folder path holds no \"..\"")
+            operand = str(Path(d) / "no..such.json")
+            self.assertNotIn("..", operand.split("/"))
+            r = _run_full(operand)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("nothing to validate", r.stdout)
+
     def test_second_operand_refused(self):
         # Both operands are plain paths to valid registries, so only the operand-count rule can
         # refuse the pair; the message names the extra operand.
@@ -1736,6 +1753,19 @@ class CommandLineOperands(unittest.TestCase):
                 for place, operands in (("last", [good, bad]), ("first", [bad, good])):
                     with self.subTest(operand=bad, place=place):
                         self._assert_cli_refused(operands, needle, named=bad)
+
+    def test_shape_rules_judge_a_middle_operand(self):
+        # With 3 operands, a valid registry path first and last, the operand in the middle is
+        # still refused by its own shape rule, with that rule's wording and naming that operand.
+        # The operand-count rule would also exit 1 for each triple here, and it names the second
+        # operand, which is the middle one, so neither the exit nor the named operand can show
+        # which rule refused; the needle can. A gate that judged only the first and the last
+        # operand passes both triples on to the count rule.
+        with tempfile.TemporaryDirectory() as d:
+            good = str(_write(d, {"version": 1}))
+            for bad, needle in (("-c", self.ASCII_OPTION_NEEDLE), ("", "is empty")):
+                with self.subTest(operand=bad):
+                    self._assert_cli_refused([good, bad, good], needle, named=bad)
 
     def test_one_plain_operand_still_accepted(self):
         # The single-path caller shape (the workflow and run_all_checks.sh) must keep passing.
@@ -1815,8 +1845,12 @@ class ControlCharacterMessages(unittest.TestCase):
     # The absence, cannot-stat, not-valid-JSON, and OK messages formatted the path with plain {},
     # so a control character in the operand reached stdout or stderr raw (a CR there could forge a
     # log line, and an ESC could carry a terminal control sequence). Every message that names the
-    # path must escape it when it is unsafe to echo; a control-free path keeps its long-standing
-    # verbatim spelling (every other test in this file pins that by matching unquoted paths).
+    # path must escape it when it is unsafe to echo; a control-free path keeps its verbatim
+    # spelling. This file pins that unquoted spelling for the OK message only, in
+    # test_control_free_messages_keep_verbatim_spelling. It is not pinned for the other messages
+    # that name the path: absence, cannot-stat, present but unreadable, not a regular file, not
+    # valid UTF-8, not valid JSON, and top level must be a JSON object. A gate that quoted the
+    # path in any of those for a control-free path would pass this file.
     def _run_and_require_escaped(self, operand):
         r = subprocess.run([sys.executable, "-I", str(VALIDATOR), str(operand)],
                            capture_output=True, text=True)
@@ -1954,6 +1988,26 @@ class ControlCharacterMessages(unittest.TestCase):
             with self.subTest(codepoint="U+%04X" % ord(ch)):
                 self._assert_char_escaped(ch)
 
+    def test_cr_esc_and_del_escaped(self):
+        # A CR (U+000D) can forge a log line, an ESC (U+001B) starts a terminal control sequence,
+        # and DEL (U+007F) is the lowest character of the control range 0x7f to 0x9f. All 3 are
+        # category Cc, and each must print escaped in the absence message and in the OK message.
+        # _assert_char_escaped reads the gate output as text, which turns a raw CR into a line
+        # feed, so its check for a raw character cannot see a raw CR; its check for the escaped
+        # spelling does see a CR that was not escaped. The second run in each subTest reads the
+        # output of the absence message as bytes, where a raw CR, ESC, or DEL stays as it is.
+        for ch in ("\r", "\x1b", "\x7f"):
+            with self.subTest(codepoint="U+%04X" % ord(ch)):
+                self._assert_char_escaped(ch)
+                with tempfile.TemporaryDirectory() as d:
+                    missing = Path(d) / ("no-such" + ch + "dir") / "reg.json"
+                    r = subprocess.run([sys.executable, "-I", str(VALIDATOR), str(missing)],
+                                       capture_output=True)
+                    self.assertEqual(r.returncode, 0, repr(r.stdout + r.stderr))
+                    self.assertIn(b"nothing to validate", r.stdout)
+                    self.assertNotIn(ch.encode("ascii"), r.stdout + r.stderr,
+                                     "raw U+%04X byte in gate output" % ord(ch))
+
     def test_bidi_and_zero_width_characters_escaped(self):
         # A bidirectional override or isolate can visually reorder a printed path and a zero-width
         # character can hide a component, so a crafted filename could spoof which path a log line
@@ -2011,11 +2065,15 @@ class OperandPresenceRace(unittest.TestCase):
     # The relative, trailing, and ".." operand rules used to lstat the operand themselves and let
     # validate() lstat it again (check-then-use): an operand present at the rule's lstat but removed
     # before validate()'s read as an absent optional registry with exit 0, the silent-disable
-    # outcome those rules exist to refuse. Presence must be decided by ONE lstat, so a vanishing
-    # operand can fail, but can never pass as absent. The race is simulated deterministically
-    # in-process: os.lstat succeeds once for the operand and raises FileNotFoundError after,
-    # standing in for a removal between two system calls; the call count also pins the single-lstat
-    # shape itself.
+    # outcome those rules exist to refuse. Presence is decided by 1 lstat of the operand, the one
+    # in validate(), so there is no second look that could differ from the first. Nothing is
+    # removed in these cases. They simulate a second look in-process: os.lstat is the real one for
+    # the first call on the operand and raises FileNotFoundError on every later call, so a second
+    # look, if the gate took one, would find nothing. _run_racing requires exactly 1 lstat of the
+    # operand, so on the real gate the injected error is never raised, and it requires that the
+    # output never holds "nothing to validate". An operand that really vanished after that 1 lstat
+    # is not simulated here: the gate would fail at the open, with "is present but unreadable" and
+    # exit 1.
     def _run_racing(self, operand):
         gate = _load_gate_module()
         real_lstat = os.lstat
@@ -2042,12 +2100,14 @@ class OperandPresenceRace(unittest.TestCase):
         self.assertEqual(len(calls), 1,
                          "the operand must be lstat'ed exactly once, or the rules race validate()")
         self.assertNotIn("nothing to validate", out.getvalue(),
-                         "operand vanishing between checks read as an absent optional registry")
+                         "a second look at the operand found nothing, and the gate read the operand "
+                         "as an absent optional registry")
         return code, out.getvalue(), err.getvalue()
 
-    def test_dotdot_operand_vanishing_after_presence_check_still_validated(self):
-        # A valid registry named through an EXISTING ".." hop: with one lstat there is no second
-        # look to race, so the still-present registry is read and validated, never reported absent.
+    def test_dotdot_operand_single_lstat_still_validated(self):
+        # A valid registry named through an EXISTING ".." hop. The gate looks at the operand
+        # once, so the simulated second look, which would find nothing, is never taken: the
+        # registry is read and validated, never reported absent.
         with tempfile.TemporaryDirectory() as d:
             present = _write(d, {"version": 1})
             (Path(d) / "sub").mkdir()
@@ -2056,10 +2116,32 @@ class OperandPresenceRace(unittest.TestCase):
             self.assertEqual(code, 0, out + err)
             self.assertIn("OK", out)
 
-    def test_trailing_slash_operand_vanishing_after_presence_check_not_read_as_absent(self):
-        # The older trailing rule shares the pattern: an existing directory operand spelled with a
-        # trailing slash that vanishes after the presence check must end in a refusal (here the
-        # regular-file check), never in "nothing to validate" with exit 0.
+    def test_relative_operand_single_lstat_still_validated(self):
+        # A valid registry named by a RELATIVE operand. The gate looks at the operand once, so the
+        # simulated second look, which would find nothing, is never taken: the registry is read
+        # and validated, exit 0 with OK. The gate reads a relative operand from the current
+        # directory of this process, and _run_racing counts the os.lstat calls whose path is
+        # spelled exactly as the operand, so the case moves into the temporary folder and passes
+        # the bare file name. The earlier current directory is restored on every path out, before
+        # the temporary folder is removed.
+        with tempfile.TemporaryDirectory() as d:
+            present = _write(d, {"version": 1})
+            operand = present.name
+            self.assertFalse(os.path.isabs(operand))
+            before = os.getcwd()
+            os.chdir(d)
+            try:
+                code, out, err = self._run_racing(operand)
+            finally:
+                os.chdir(before)
+            self.assertEqual(code, 0, out + err)
+            self.assertIn("OK", out)
+
+    def test_trailing_slash_operand_single_lstat_not_read_as_absent(self):
+        # The trailing rule shares the pattern: an existing directory operand spelled with a
+        # trailing slash. The gate looks at the operand once, so the simulated second look, which
+        # would find nothing, is never taken, and the folder, which is still there, must end in a
+        # refusal (here the regular-file check), never in "nothing to validate" with exit 0.
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / "sub").mkdir()
             operand = str(Path(d) / "sub") + "/"
