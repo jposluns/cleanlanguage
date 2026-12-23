@@ -32,22 +32,34 @@ The checks, each named by the word that starts its message:
                 ALLOW_INVOCATION_FIELD is False nothing else is accepted; when
                 it is True, the 1 line INVOCATION_FIELD may stand before the
                 closing ---;
-  stamp         the short skill holds exactly 1 line with Version: and exactly
-                1 with Released:, in any case and any markup, and these are
-                "Version: " and "Released: " followed by the values of the
-                full skill, read with tools/skill-version.py and
-                tools/skill-release-date-client.py, the extractors that
-                tools/release-dry-run.sh calls too. No extractor reads the
-                short skill, so a missing, repeated or malformed line there is
-                a failed check. A full skill that gives no version or no date
-                is an input that could not be read;
+  stamp         the short skill holds the line "Version: V" and, as the next
+                line, "Released: D", each a whole line and each once, where V
+                and D are the values of the full skill, read with
+                tools/skill-version.py and tools/skill-release-date-client.py,
+                the extractors that tools/release-dry-run.sh calls too. No
+                other line may read as a stamp. A line reads as a stamp when
+                its first word, the first run of letters in it, is version or
+                released in any case, whatever stands before that word and
+                after it, with or without a colon. No extractor reads the
+                short skill here; the test runs
+                tools/skill-release-date-client.py on layouts of the short
+                skill that it refuses, and each must fail this check. A full
+                skill that gives no version or no date is an input that could
+                not be read;
   pointer       the short skill holds no link and names no reference file: no
-                square bracket, no angle bracket, no address that does not
-                start with https:// (an address is a run of characters that
-                holds :// or starts with www.), not references/ and not the
-                name of a file in the references folder of the full skill, in
-                any case. That folder must hold at least 1 entry and regular
-                files only, each of which can be read;
+                square bracket and no angle bracket; no :// and no www., in
+                any case and wherever it stands, outside an address that
+                ADDRESSES records; no file name that ends in .md, in any case,
+                with or without a folder before it; not references/; and not
+                the name of a file in the references folder of the full skill,
+                in any case. A recorded address is its exact text, and it
+                counts only where it stands whole in a run of characters
+                without a space: at the start of the run or after (, and with
+                nothing after it but the closing punctuation ) . , ; and :, so
+                a longer address that holds the recorded text fails. .md ends
+                a file name when no letter and no digit follows it. The
+                references folder must hold at least 1 entry and regular files
+                only, each of which can be read;
   rule          each rule of RULES is in the short skill, read without its
                 front matter, and each rule that names a source is in the
                 section of that file that RULES names, so a rule that leaves
@@ -57,17 +69,27 @@ The checks, each named by the word that starts its message:
                 session that holds both skills. This check runs when the front
                 matter check passes.
 
-What the rule check does not show. It reads fixed wordings and does not judge
-meaning. It shows that each wording stands in the short skill, anywhere after
-the front matter, and in its section of the source. It does not show that the
-words around a wording say the same in both files, so a skill that keeps each
-wording and changes the sense around it passes. 11 of the 28 patterns are a
-label alone (the 5 modes, and every context but Email), so they show that the
-label stands, not what follows it. A rule of the full skill that RULES does
-not list is not seen. The pointer check does not see a reference that prose
-makes without a file name. Review of the pull request decides the content, as
-it does for the hand-maintained instruction files. The gate reads the work
-tree, not the git tree at HEAD.
+What the checks do not show. The rule check reads fixed wordings and does not
+judge meaning. It shows that each wording stands in the short skill, anywhere
+after the front matter, and in its section of the source. It does not show
+that the words around a wording say the same in both files, so a skill that
+keeps each wording and changes the sense around it passes. 11 of the 28
+patterns are a label alone (the 5 modes, and every context but Email), so they
+show that the label stands, not what follows it. A rule of the full skill that
+RULES does not list is not seen. A heading is a line that starts with 1 to 6
+number signs, a space and a further character. The gate does not know code
+fences, underlined headings or headings after leading spaces, so a line of
+that form inside a code fence counts as a heading, and a section that starts
+with an underlined or indented heading is not seen as a section. The front
+matter check holds the file to its start, so a second block after the recorded
+one passes. The stamp check does not see a stamp-like line whose first word is
+another one, such as Release date, or whose first word holds markup, and it
+does not say where in the file the 2 lines stand. The pointer check does not
+see the bare name of a site without :// and www., such as aiqt.ai/more, a file
+name with another ending, or a reference that prose makes without a file name.
+Review of the pull request decides the content, as it does for the
+hand-maintained instruction files. The gate reads the work tree, not the git
+tree at HEAD.
 
 Exit codes:
   0  the short skill passes every check
@@ -166,8 +188,19 @@ RULES = (
 )
 
 HEADING = re.compile(r"#{1,6} \S")
-ADDRESS = re.compile(r"[a-z][a-z0-9+.-]*://\S*|www\.\S*", re.I)
-ADDRESS_START = "https://"
+# The 2 words that make a line read as a stamp when 1 of them is its first
+# word, and the first word of a line: its first run of letters.
+STAMP_WORDS = ("Version", "Released")
+FIRST_WORD = re.compile(r"[^A-Za-z]*([A-Za-z]+)")
+# The addresses that the short skill may hold, each as its exact text. An
+# address that the short skill needs later is added here and reviewed.
+ADDRESSES = ("https://aiqt.ai",)
+# A recorded address, where it stands whole in a run of characters without a
+# space: at the start of the run or after (, and with nothing after it but
+# the closing punctuation ) . , ; and :.
+WHOLE_ADDRESS = re.compile(r"(?<![^(])(?:" + "|".join(re.escape(address) for address in ADDRESSES) + r")(?=[).,;:]*$)")
+ADDRESS_MARKS = ("://", "www.")
+MD_NAME = re.compile(r"\.md(?![a-z0-9])")
 BRACKETS = "[]<>"
 
 
@@ -293,17 +326,35 @@ def check_front_matter(text: str) -> tuple:
             "the block must match line for line"], None
 
 
+def stamp_word(line: str) -> str:
+    """The word of STAMP_WORDS as which line reads, or "" for a line that
+    does not read as a stamp: its first word, the first run of letters in
+    it, compared without regard to case."""
+    found = FIRST_WORD.match(line)
+    word = found.group(1).capitalize() if found else ""
+    return word if word in STAMP_WORDS else ""
+
+
 def check_stamp(root: Path, text: str) -> list:
-    wanted = (("Version", version_of_full_skill(root)), ("Released", released_of_full_skill(root)))
+    wanted = (f"Version: {version_of_full_skill(root)}", f"Released: {released_of_full_skill(root)}")
+    lines = text.split("\n")
+    places = [[number for number, line in enumerate(lines, 1) if line == stamp] for stamp in wanted]
     problems = []
-    for label, value in wanted:
-        found = [line for line in text.split("\n") if f"{label}:".lower() in line.lower()]
-        if len(found) != 1:
-            problems.append(f"stamp: the short skill holds {len(found)} lines with {label}:, not exactly 1")
-        elif found[0] != f"{label}: {value}":
-            problems.append(f"stamp: the short skill holds the line {found[0]!r}, but the full skill gives "
-                            f"{label} {value}; bring the short skill into line with the full skill, then set the "
-                            f"line to {label}: {value}")
+    for stamp, found in zip(wanted, places):
+        if not found:
+            problems.append(f"stamp: the short skill lacks the line {stamp!r}, which the full skill gives; bring the "
+                            "short skill into line with the full skill, then set the line")
+        elif len(found) > 1:
+            problems.append(f"stamp: the short skill holds the line {stamp!r} {len(found)} times, not once")
+    if not problems and places[1][0] != places[0][0] + 1:
+        problems.append(f"stamp: the line {wanted[1]!r} (line {places[1][0]}) is not the line directly after "
+                        f"{wanted[0]!r} (line {places[0][0]})")
+    for number, line in enumerate(lines, 1):
+        word = stamp_word(line)
+        if word and line not in wanted:
+            problems.append(f"stamp: line {number}, {line!r}, reads as a stamp, since its first word is {word}, but "
+                            f"is not the line {wanted[STAMP_WORDS.index(word)]!r}; a line that is no stamp starts "
+                            "with another word")
     return problems
 
 
@@ -335,8 +386,13 @@ def check_pointer(root: Path, text: str) -> list:
     for number, line in enumerate(text.split("\n"), 1):
         problems += [f"pointer: line {number} holds {bracket!r}; the short skill holds no link, so no square bracket "
                      "and no angle bracket" for bracket in BRACKETS if bracket in line]
-        problems += [f"pointer: line {number} holds the address {address!r}, which does not start with {ADDRESS_START}"
-                     for address in ADDRESS.findall(line) if not address.startswith(ADDRESS_START)]
+        for run in line.split(" "):
+            rest = WHOLE_ADDRESS.sub("", run).lower()
+            problems += [f"pointer: line {number} holds {run!r}, with {mark} outside an address that this gate "
+                         f"records ({', '.join(ADDRESSES)}); a recorded address stands whole, with nothing after it "
+                         "but closing punctuation" for mark in ADDRESS_MARKS if mark in rest]
+            if MD_NAME.search(rest):
+                problems.append(f"pointer: line {number} holds {run!r}, a file name that ends in .md")
     if "references/" in lowered:
         problems.append("pointer: the text names references/")
     problems += [f"pointer: the text names the reference file {name}" for name in names if name.lower() in lowered]

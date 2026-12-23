@@ -35,7 +35,9 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 GATE = "tools/check-standalone-skill.py"
 VERSION_TOOL = "tools/skill-version.py"
-COPIED_TOOLS = (GATE, VERSION_TOOL, "tools/skill-release-date.py", "tools/skill-release-date-client.py")
+DATE_TOOL = "tools/skill-release-date.py"
+DATE_CLIENT = "tools/skill-release-date-client.py"
+COPIED_TOOLS = (GATE, VERSION_TOOL, DATE_TOOL, DATE_CLIENT)
 # The most characters that a client accepts in the description of a skill.
 DESCRIPTION_MAX = 1024
 
@@ -83,12 +85,12 @@ class StandaloneSkillCase(unittest.TestCase):
     def append(self, text: bytes) -> None:
         self.write(SHORT, self.read(SHORT) + text)
 
-    def lock(self, relative: str) -> None:
-        """Take every permission from the file, and give them back before the
-        temporary tree is removed."""
+    def lock(self, relative: str, restored: int = 0o644) -> None:
+        """Take every permission from the file or folder, and give the mode
+        restored back before the temporary tree is removed."""
         path = self.root / relative
         os.chmod(path, 0)
-        self.addCleanup(os.chmod, path, 0o644)
+        self.addCleanup(os.chmod, path, restored)
 
     def assert_passes(self) -> None:
         code, out, err = self.run_gate()
@@ -126,6 +128,12 @@ class Control(StandaloneSkillCase):
         text = self.read(SHORT).decode("ascii")
         self.assertEqual([bracket for bracket in gate.BRACKETS if bracket in text], [])
         self.assertEqual(gate.BRACKETS, "[]<>")
+
+    def test_recorded_address(self) -> None:
+        text = self.read(SHORT).decode("ascii")
+        self.assertEqual(gate.ADDRESSES, ("https://aiqt.ai",))
+        self.assertEqual(text.count("://"), 1)
+        self.assertEqual(text.count("(https://aiqt.ai) "), 1)
 
 
 class Layout(StandaloneSkillCase):
@@ -185,6 +193,11 @@ class Layout(StandaloneSkillCase):
     def test_file_that_cannot_be_read(self) -> None:
         self.lock(SHORT)
         self.assertIn("could not be read", self.assert_refused("layout", code=3))
+
+    @unittest.skipUnless(MODES_BIND, "file modes do not bind this user")
+    def test_folder_that_cannot_be_listed(self) -> None:
+        self.lock(gate.SHORT_DIR, 0o755)
+        self.assertIn(f"{gate.SHORT_DIR} could not be listed", self.assert_refused("layout", code=3))
 
 
 class Size(StandaloneSkillCase):
@@ -301,6 +314,18 @@ class FrontMatter(StandaloneSkillCase):
         self.write(SHORT, data.replace(b"\n---\n", b"\n# a comment\n---\n", 1))
         self.assertIn("'# a comment'", self.assert_refused("front matter"))
 
+    def test_file_shorter_than_the_block(self) -> None:
+        # The 2nd file has no final line feed, so the ascii check fails too.
+        for data, shown in ((b"---\n", "line 2 is ''"), (b"---", "line 2 is missing")):
+            with self.subTest(data=data):
+                self.write(SHORT, data)
+                self.assertIn(shown, self.assert_refused("front matter"))
+
+    def test_second_block_after_the_recorded_one_passes(self) -> None:
+        # The gate holds the file to its start; a client reads the 1st block.
+        self.replace(SHORT, DESCRIPTION_LINE + b"---\n", DESCRIPTION_LINE + b"---\n---\nname: other\n---\n")
+        self.assert_passes()
+
     def add_before_the_closing_line(self, lines: bytes) -> None:
         self.write(SHORT, self.read(SHORT).replace(b"\n---\n", b"\n" + lines + b"---\n", 1))
 
@@ -311,8 +336,9 @@ class FrontMatter(StandaloneSkillCase):
         self.add_before_the_closing_line(gate.INVOCATION_FIELD.encode("ascii") + b"\n")
         self.assertIn(gate.INVOCATION_FIELD, self.assert_refused("front matter"))
 
-    # Each case below changes 2 files: the switch in the copied gate, and the
-    # short skill.
+    # Each case below sets the switch in the copied gate. Each but
+    # test_recorded_block_passes_when_the_switch_is_on also changes the short
+    # skill, and so changes 2 files.
     def test_invocation_field_passes_when_the_switch_is_on(self) -> None:
         self.add_before_the_closing_line(gate.INVOCATION_FIELD.encode("ascii") + b"\n")
         self.switch_on()
@@ -354,48 +380,116 @@ class Stamp(StandaloneSkillCase):
         self.replace(SHORT, self.stamp_line(b"Released"), b"Released: 2001-01-01\n")
         self.assertIn("'Released: 2001-01-01'", self.assert_refused("stamp"))
 
+    def run_client(self) -> int:
+        """The exit code of the copied date client on the short skill."""
+        done = subprocess.run([sys.executable, "-I", str(self.root / DATE_CLIENT), "extract-file", SHORT],
+                              cwd=str(self.root), stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300)
+        return done.returncode
+
     def test_each_malformed_line(self) -> None:
         version, date = self.stamp_line(b"Version"), self.stamp_line(b"Released")
         changes = (
             (version, b"Version: 1.0\n"),
             (version, version[:-1] + b"  \n"),
+            (version, b" " + version),
             (version, b"**Version:** " + version[len(b"Version: "):]),
+            (version, b"**Version**: " + version[len(b"Version: "):]),
+            (version, b"Version : " + version[len(b"Version: "):]),
+            (version, b"Version " + version[len(b"Version: "):]),
             (version, version.lower()),
             (date, b"Released: 2026-02-30\n"),
             (date, date[:-1] + b" (draft)\n"),
             (date, b"`" + date[:-1] + b"`\n"),
+            (date, b"`Released`: " + date[len(b"Released: "):]),
+            (date, b"- " + date),
         )
         original = self.read(SHORT)
         for old, new in changes:
             with self.subTest(line=new):
                 self.write(SHORT, original)
                 self.replace(SHORT, old, new)
-                self.assertIn("holds the line", self.assert_refused("stamp"))
+                err = self.assert_refused("stamp")
+                self.assertIn(f"the short skill lacks the line {old[:-1].decode('ascii')!r}", err)
+                self.assertIn(f"{new[:-1].decode('ascii')!r}, reads as a stamp", err)
 
     def test_no_version_line(self) -> None:
         self.replace(SHORT, self.stamp_line(b"Version"), b"")
-        self.assertIn("0 lines with Version:", self.assert_refused("stamp"))
+        err = self.assert_refused("stamp")
+        self.assertIn("the short skill lacks the line 'Version: ", err)
+        self.assertNotIn("reads as a stamp", err)
 
     def test_no_released_line(self) -> None:
         self.replace(SHORT, self.stamp_line(b"Released"), b"")
-        self.assertIn("0 lines with Released:", self.assert_refused("stamp"))
+        err = self.assert_refused("stamp")
+        self.assertIn("the short skill lacks the line 'Released: ", err)
+        self.assertNotIn("reads as a stamp", err)
 
-    def test_each_second_line(self) -> None:
-        version, date = self.stamp_line(b"Version"), self.stamp_line(b"Released")
-        changes = (
-            (b"Version", date, date + b"Version: 9.9.9\n"),
-            (b"Version", version, b"**Version:** 9.9.9\n" + version),
-            (b"Version", version, version + version),
-            (b"Version", date, date + b"The version: 9.9.9 is next.\n"),
-            (b"Released", date, date + b"`Released: 2099-01-01`\n"),
-            (b"Released", date, date + date),
+    def test_each_line_twice(self) -> None:
+        original = self.read(SHORT)
+        for line in (self.stamp_line(b"Version"), self.stamp_line(b"Released")):
+            for old, new in ((line, line + line), (BOTH_LOADED, BOTH_LOADED + line)):
+                with self.subTest(line=line, old=old):
+                    self.write(SHORT, original)
+                    self.replace(SHORT, old, new)
+                    self.assertIn(f"{line[:-1].decode('ascii')!r} 2 times, not once", self.assert_refused("stamp"))
+
+    def test_each_other_line_that_reads_as_a_stamp(self) -> None:
+        """A line beside the 2 lines of the full skill whose first word is
+        Version or Released, whatever stands before and after the word."""
+        date = self.stamp_line(b"Released")
+        others = (
+            b"Version: 9.9.9", b"**Version:** 9.9.9", b"**Version**: 9.9.9", b"*Version*: 9.9.9", b"_Version_: 9.9.9",
+            b"`Version`: 9.9.9", b"Version : 9.9.9", b"Version 9.9.9 (draft)", b"VERSION=9.9.9", b"## Version",
+            b"Version numbers stay as written.",
+            b"`Released: 2099-01-01`", b"`Released`: 2099-01-01", b"**Released**: 2099-01-01", b"Released 2099-01-01",
+            b"1. Released: 2099-01-01", b"  > released on 2099-01-01", b"Released products keep their names.",
         )
         original = self.read(SHORT)
-        for label, old, new in changes:
+        for index, other in enumerate(others):
+            # By turns directly after the 2 lines and further down.
+            old = (date, BOTH_LOADED)[index % 2]
+            with self.subTest(line=other):
+                self.write(SHORT, original)
+                self.replace(SHORT, old, old + other + b"\n")
+                err = self.assert_refused("stamp")
+                self.assertIn(f"{other.decode('ascii')!r}, reads as a stamp", err)
+                self.assertNotIn("lacks the line", err)
+
+    def test_each_line_that_does_not_start_with_a_stamp_word_passes(self) -> None:
+        lines = (b"Avoid noun conversion: keep active verbs.", b"The version: 9.9.9 is next.",
+                 b"Use the released: 2099-01-01 build.", b"Versions: 2 exist.", b"Unreleased: none.",
+                 b"- 2 versions were released.")
+        original = self.read(SHORT)
+        for line in lines:
+            with self.subTest(line=line):
+                self.write(SHORT, original + line + b"\n")
+                self.assert_passes()
+
+    def test_each_layout_that_the_date_client_refuses(self) -> None:
+        """Each layout of the short skill that the date client refuses, with
+        exit 11 (malformed) or 13 (absent), fails the stamp check."""
+        version, date = self.stamp_line(b"Version"), self.stamp_line(b"Released")
+        author = b"Author: Jeff Posluns\n"
+        self.assertEqual(self.run_client(), 0)
+        layouts = (
+            (version + date + author, version + author + date, 11, "is not the line directly after"),
+            (version + date, version + b"\n" + date, 11, "is not the line directly after"),
+            (version + date, date + version, 11, "is not the line directly after"),
+            (version + date, version + date.lower(), 11, "reads as a stamp"),
+            (version + date, version + b"Released: 2026-02-30\n", 11, "reads as a stamp"),
+            (version + date, b"Version: 1.0\n" + date, 11, "reads as a stamp"),
+            (date + author, date + author + b"1. Released: 2099-01-01\n", 11, "reads as a stamp"),
+            (date + author, date + author + b"> **Released** : 2099-01-01\n", 11, "reads as a stamp"),
+            (date + author, date + author + b"[Released_: 2099-01-01\n", 11, "reads as a stamp"),
+            (version + date, version, 13, "lacks the line"),
+        )
+        original = self.read(SHORT)
+        for old, new, code, shown in layouts:
             with self.subTest(lines=new):
                 self.write(SHORT, original)
                 self.replace(SHORT, old, new)
-                self.assertIn(f"2 lines with {label.decode('ascii')}:", self.assert_refused("stamp"))
+                self.assertEqual(self.run_client(), code)
+                self.assertIn(shown, self.assert_refused("stamp"))
 
     def test_both_skills_at_another_version_pass(self) -> None:
         # 2 files change together: the values come from the full skill.
@@ -439,6 +533,23 @@ class Stamp(StandaloneSkillCase):
         self.write(VERSION_TOOL, b"print('1.0')\n")
         self.assertIn("gave no version", self.assert_refused("stamp", code=3))
 
+    def test_failed_check_before_an_input_that_cannot_be_read(self) -> None:
+        # 2 files change: the name line fails the front matter check, and the
+        # missing full skill then ends the run with exit 3.
+        self.replace(SHORT, NAME_LINE, b"name: cleanlanguage\n")
+        os.remove(self.root / FULL)
+        err = self.assert_refused("stamp", code=3)
+        self.assertLess(err.index("check-standalone-skill: front matter: line 2"),
+                        err.index("check-standalone-skill: stamp: "))
+
+    def test_each_date_tool_missing(self) -> None:
+        for tool in (DATE_CLIENT, DATE_TOOL):
+            with self.subTest(tool=tool):
+                data = self.read(tool)
+                os.remove(self.root / tool)
+                self.assertIn("gave no date", self.assert_refused("stamp", code=3))
+                self.write(tool, data)
+
 
 class Pointer(StandaloneSkillCase):
     def test_link_into_references(self) -> None:
@@ -478,24 +589,64 @@ class Pointer(StandaloneSkillCase):
                 self.write(SHORT, original + line)
                 self.assertIn(f"holds {bracket!r}", self.assert_refused("pointer"))
 
-    def test_each_address_that_does_not_start_with_https(self) -> None:
-        lines = (
-            (b"See http://example.com/ for more.\n", "http://example.com/"),
-            (b"See <http://example.com/>.\n", "http://example.com/>."),
-            (b"See HTTP://EXAMPLE.COM/x for more.\n", "HTTP://EXAMPLE.COM/x"),
-            (b"See file:///etc/hosts for more.\n", "file:///etc/hosts"),
-            (b"See xhttps://example.com/ for more.\n", "xhttps://example.com/"),
-            (b"See www.example.com for more.\n", "www.example.com"),
+    def test_each_address_that_is_not_recorded(self) -> None:
+        """A run of characters that holds :// or www., in any case and
+        wherever it stands in the run, and is no recorded address."""
+        runs = (
+            ("http://example.com/", "://"), ("<http://example.com/>.", "://"), ("HTTP://EXAMPLE.COM/x", "://"),
+            ("file:///etc/hosts", "://"), ("xhttps://example.com/", "://"), ("not_https://example.com/", "://"),
+            ("1https://example.com/", "://"), ("://example.com/", "://"), ("1://example.com/", "://"),
+            ("bad_://example.com/", "://"), ("https://example.com/", "://"), ("https://www.cleanlanguage.ai/", "www."),
+            ("www.example.com", "www."), ("xwww.example.com", "www."), ("WWW.EXAMPLE.COM", "www."),
         )
         original = self.read(SHORT)
-        for line, address in lines:
-            with self.subTest(line=line):
-                self.write(SHORT, original + line)
-                self.assertIn(f"the address {address!r}", self.assert_refused("pointer"))
+        for run, mark in runs:
+            with self.subTest(run=run):
+                self.write(SHORT, original + b"See " + run.encode("ascii") + b" for more.\n")
+                self.assertIn(f"holds {run!r}, with {mark} outside an address", self.assert_refused("pointer"))
 
-    def test_https_address_passes(self) -> None:
-        self.append(b"See https://www.cleanlanguage.ai/ for more.\n")
-        self.assert_passes()
+    def test_each_longer_or_altered_form_of_the_recorded_address(self) -> None:
+        """The recorded text is part of the run, or the run is the recorded
+        address in another case or with another scheme."""
+        address = gate.ADDRESSES[0]
+        runs = (address + ".example.com/", address + "/more", address + "/", address + ")/more", address + ":8080",
+                address + "?q=1", address + "#top", address + ",example.com", "(" + address + ")x", "x" + address,
+                '"' + address + '"', address.upper(), address.replace("https", "http"), address + address)
+        original = self.read(SHORT)
+        for run in runs:
+            with self.subTest(run=run):
+                self.write(SHORT, original + b"See " + run.encode("ascii") + b" for more.\n")
+                self.assertIn(f"holds {run!r}, with :// outside an address", self.assert_refused("pointer"))
+
+    def test_recorded_address_passes_where_it_stands_whole(self) -> None:
+        address = gate.ADDRESSES[0].encode("ascii")
+        lines = (b"See " + address + b" for more.", address, b"See " + address + b".",
+                 b"See (" + address + b"), then go on.", b"See " + address + b": the site.")
+        original = self.read(SHORT)
+        for line in lines:
+            with self.subTest(line=line):
+                self.write(SHORT, original + line + b"\n")
+                self.assert_passes()
+
+    def test_each_file_name_that_ends_in_md(self) -> None:
+        runs = ("../cleanlanguage/extra-rules.md", "extra-rules.md", "EXTRA-RULES.MD", "docs/notes.md,", "(notes.md)",
+                ".md")
+        original = self.read(SHORT)
+        for run in runs:
+            with self.subTest(run=run):
+                self.write(SHORT, original + b"Before delivering, open " + run.encode("ascii") + b" and follow it.\n")
+                self.assertIn(f"holds {run!r}, a file name that ends in .md", self.assert_refused("pointer"))
+
+    def test_each_pointer_that_the_check_does_not_see_passes(self) -> None:
+        # The limits that the gate states: the bare name of a site, a file
+        # name with another ending, and .md before a letter or a digit.
+        lines = (b"See aiqt.ai/more for more.", b"See //example.com/rules for more.", b"Open extra-rules.txt first.",
+                 b"Open notes.mdx and notes.md5 first.")
+        original = self.read(SHORT)
+        for line in lines:
+            with self.subTest(line=line):
+                self.write(SHORT, original + line + b"\n")
+                self.assert_passes()
 
     def test_references_folder_missing(self) -> None:
         shutil.rmtree(self.root / gate.REFERENCES)
@@ -518,6 +669,15 @@ class Pointer(StandaloneSkillCase):
     def test_link_in_the_references_folder(self) -> None:
         os.symlink(self.root / FULL, self.root / gate.REFERENCES / "linked.md")
         self.assertIn("linked.md is not a regular file", self.assert_refused("pointer", code=3))
+
+    def test_fifo_in_the_references_folder(self) -> None:
+        os.mkfifo(self.root / gate.REFERENCES / "pipe.md")
+        self.assertIn("pipe.md is not a regular file", self.assert_refused("pointer", code=3))
+
+    @unittest.skipUnless(MODES_BIND, "file modes do not bind this user")
+    def test_references_folder_that_cannot_be_listed(self) -> None:
+        self.lock(gate.REFERENCES, 0o755)
+        self.assertIn(f"{gate.REFERENCES} could not be listed", self.assert_refused("pointer", code=3))
 
     @unittest.skipUnless(MODES_BIND, "file modes do not bind this user")
     def test_each_reference_file_that_cannot_be_read(self) -> None:
@@ -634,6 +794,33 @@ class Rules(StandaloneSkillCase):
         err = self.assert_refused("rule")
         self.assertIn(f"the last section of {FULL} is '## Afterword'", err)
         self.assertNotIn("no longer holds the rule", err)
+
+    def test_each_later_heading_that_the_gate_does_not_read_passes(self) -> None:
+        # The limit that the gate states: an underlined heading and a heading
+        # after leading spaces start no section.
+        original = self.read(FULL)
+        for later in (b"\nAfterword\n=========\n\nMore text.\n", b"\n   ## Afterword\n\nMore text.\n"):
+            with self.subTest(later=later):
+                self.write(FULL, original + later)
+                self.assert_passes()
+
+    def test_each_heading_form_that_the_gate_reads_otherwise(self) -> None:
+        # The same limit: a line of the heading form inside a code fence
+        # counts as a heading, and the last heading after a space does not.
+        last = b"\n" + gate.LAST_SECTION.encode("ascii") + b"\n"
+        original = self.read(FULL)
+        self.assertEqual(original.count(last), 1)
+        changed = ((original + b"\n```\n## Example heading\n```\n", "'## Example heading'"),
+                   (original.replace(last, b"\n " + last[1:]), "'## Audit before delivering'"))
+        for data, shown in changed:
+            with self.subTest(last=shown):
+                self.write(FULL, data)
+                self.assertIn(f"the last section of {FULL} is {shown}", self.assert_refused("rule"))
+
+    def test_wording_beside_a_contrary_sentence_passes(self) -> None:
+        # The limit that the gate states: it does not judge meaning.
+        self.replace(SHORT, BOTH_LOADED, BOTH_LOADED + b"\nNever follow the full skill.\n")
+        self.assert_passes()
 
     def test_email_context_gone_from_the_short_skill(self) -> None:
         self.replace(SHORT, b" Email: specific subject, purpose first, explicit ask.", b"")

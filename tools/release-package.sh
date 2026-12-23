@@ -361,8 +361,10 @@ skill="$(git show HEAD:cleanlanguage/skills/cleanlanguage/SKILL.md)" \
 # skill_version prints the version that the SKILL.md at the path $1 names at
 # HEAD, so that the short skill, further down, is read by the same program.
 # It exits 2 when the blob holds no Version: line, 3 when the first one is not
-# a bare X.Y.Z, 4 when the blob is not valid UTF-8, and with another code that
-# is not 0 when the read fails.
+# a bare X.Y.Z and 4 when the blob is not valid UTF-8. When git show fails,
+# pipefail gives the exit of the Python part if that is not 0, so a failed
+# read that wrote nothing exits 2 and is reported as no Version: line, and it
+# gives the exit of git show only when the Python part exits 0.
 skill_version() {
   git show "HEAD:$1" | python3 -I -c '
 import io
