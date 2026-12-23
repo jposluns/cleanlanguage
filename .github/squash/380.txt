@@ -24,8 +24,8 @@ What a reader of the site finds in each slot:
   Use CleanLanguage.
 - Use CleanLanguage, under the bar label Use it, at /use/, is the Try
   it page, moved from /demo/. It keeps the example and the prompt to
-  try before installing, and gains a note for phone use and, from the
-  install page, the test with its specimen, the ways to apply the
+  try before installing, and gains, from the install page, the note
+  for phone use, the test with its specimen, the ways to apply the
   skill and the spelling options. Its title and the label above its
   heading read Use CleanLanguage.
 - Details, at /details/, is the standard, moved from /standard/. The
@@ -143,10 +143,10 @@ Gate changes:
   fold the family pages, and it requires all 10. It normalizes the
   path of a pattern before it compares it. The gate reads no plain
   prose of the page for a checksum or a version. It holds the skill
-  download byte for byte to site-src/release.json, the checksum
-  element of each Markdown download to its file, and the zip name of
-  each check command; a checksum or another version in any other
-  text passes it.
+  download byte for byte to site-src/release.json and the checksum
+  element of each Markdown download to its file, and of each check
+  command it tests only that the zip name stands somewhere in its
+  text; a checksum or another version in any other text passes it.
 - tools/check-page-metadata.py accepts a published date that is the
   day git shows the page was added, or an earlier day after the date
   of the 1 parent of the commit that added it. It records the first
@@ -168,11 +168,12 @@ Gate changes:
 - tools/build-site.py also writes 3 sentences of the install page
   from the state of site-src/release.json, as it writes the verify
   page's: the lead of the downloads and the 2 comparison sentences
-  of the check procedure. With a published checksum the page is
-  built as before. While the record holds the zero placeholder, the
-  skill download shows no checksum, so the 3 sentences claim a shown
-  checksum for the 3 instructions files alone. tools/test-build-site.py
-  holds the 3 sentences in each state.
+  of the check procedure. With a published checksum each of the 4
+  downloads shows a checksum, and the 3 sentences say so. While the
+  record holds the zero placeholder, the skill download shows no
+  checksum, so the 3 sentences claim a shown checksum for the 3
+  instructions files alone. tools/test-build-site.py holds the 3
+  sentences in each state.
 - tools/set-release-links.py refuses a site-src/site.json with a
   member name written twice in 1 object, as tools/build-site.py does.
 
@@ -194,25 +195,32 @@ tools/test-install-page.py holds a refusal case for each of 9 wrong
 parent links: a link to another page, a second class on the p, a link
 to another site, a link with no address and no text, a link to the
 install page itself, text beside the link in its p, an element in
-the link, a hidden link and a hidden p. It gains 27 cases, each a
-refusal. 11 are for a moved id: an onward link that holds only a
-second link, a second link beside the onward link, and 9 inputs
+the link, a hidden link and a hidden p. It holds refusal cases for
+the moved ids, the form of a Markdown download and the place of the
+downloads, by kind of input. For a moved id: an id that is missing,
+an onward link that is missing, hidden or outside the element of
+the id, an onward link that holds only a second link, a second link
+beside the onward link, and inputs
 outside the 1 form, which are the link 1 level deeper, a class on
 the p with the link 2 levels deeper, a div before the link, a class
 on the p, a class on the link, an element in the link, an element
 after the link, the id on a heading, and the p inside another
-element of div.doc. 9 are for a Markdown download: an element in
-the checksum element in 2 ways, white space round the digest, an
+element of div.doc. For the form of a Markdown download: a checksum
+that is not the SHA-256 of its file, an element in the checksum
+element, white space round the digest, an
 element between the size line and the checksum, the checksum before
 the size line, a second class on the div, a second class on the
-file line, a class on the link, and an element in the closing p. 7
-are for the place of the downloads: in the bar in 2 ways, above the
+file line, a class on the link, and an element in the closing p.
+For the place of the downloads: in the bar, above the
 heading with the id get, under the plugin heading, inside another
 element of div.doc, in a second div.doc that opens after the
-heading, and with the heading in a div that is not div.doc. It
-loses 2 cases of a run of 61 hex digits, which passed whatever the
-gate did: no check reads the text that they planted. The gate loses
-the code that no check used. tools/test-page-metadata.py gains the
+heading, and with the heading in a div that is not div.doc. With
+the fold the gate reads 1 page where it read 6: its checks of a
+family page go with the 5 pages or move to the route sections of
+the install page, and the check of a link from a family page back
+to the downloads goes, since the downloads stand on the same page.
+The cases of the suite for a family page go or move with those
+checks. tools/test-page-metadata.py gains the
 value 20260101, a date with no hyphen, among the published and
 modified stamps that the gate must report as malformed.
 tools/test-release-dry-run-refs.py gains a case
