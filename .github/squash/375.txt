@@ -7,34 +7,48 @@ integer nor null makes the whole reading unreadable. The earlier
 fixtures of tools/test-ci-status.sh built the app part of a run as 1
 fixed piece, so most pairings of a slug with an id were never read.
 
-This change adds 171 lines to tools/test-ci-status.sh and removes none.
-They hold 263 new cases, and no earlier case is changed.
-tools/ci-status.py is not changed either.
+This change adds 174 lines to tools/test-ci-status.sh and removes 2.
+171 of the added lines hold 263 new cases and their comments. The
+other 3 replace the 2 removed lines, a comment on the 2 earlier cases
+that refuse a duplicate id or slug in the app object. That comment
+said that a second id, like a second slug, could make a run of another
+app read as the pinned one. No required check is matched by id, so a
+second id could only hide a malformed first one, and the new comment
+says so. No earlier case is changed, and tools/ci-status.py is not
+changed either.
 
 255 of the cases are a matrix, 85 at each of 3 positions of the Plugin
 manifests run in the reading: first, middle and last. It crosses:
 
-- the app: absent, null, 4 values that are not an object, or an object;
+- the app: absent, null, 4 values that are neither an object nor null,
+  or an object;
 - the slug: absent, null, the exact github-actions slug, or 1 of 4 near
   forms that differ from it in case or in a space at 1 end;
 - the id: absent, null, the github-actions app id 15368, another
   integer, 0, an integer above 2 to the 63, a negative integer, a
   numeric string, true, false or a float.
 
-At each position, 2 of the 85 cases give a slug that is not a string,
-the number 7, with 2 ids only.
+At each position, 2 of the 85 cases give a slug that is neither a
+string nor null, the number 7, with 2 ids only.
 
-The expected verdicts come from the written contract of
-tools/ci-status.py, not from its output:
+The expected verdicts come from the rules that the comments state, not
+from the output of tools/ci-status.py. Not every rule stands in the
+header of that tool, its written contract: the paragraph after this
+list names 3 that rest on the header of the test file, on the code or
+on the interpreter. In every case of the matrix the other 5 runs of
+the reading pass. On that condition:
 
-- the exact slug counts with each integer, null or absent id, and the
-  reading is green (exit 0);
-- an absent, null or near slug, or an absent or null app, does not
-  count, so the reading is not green (exit 2) and names Plugin manifests
-  as not registered;
-- an app that is not an object, a slug that is neither a string nor
-  null, or an id that is neither an integer nor null makes the reading
-  unreadable (exit 3).
+- the exact slug counts with a null or absent id and with an integer
+  id within the digit limit below, and the reading is green (exit 0);
+- an absent or null app does not count, and neither does an absent,
+  null or near slug whose id is null, absent or such an integer, so
+  the reading is not green (exit 2) and names Plugin manifests as not
+  registered;
+- an app that is neither an object nor null, a slug that is neither a
+  string nor null, or an id that is neither an integer nor null makes
+  the reading unreadable (exit 3), whatever the rest of the app part
+  holds. 72 cases of the matrix pair such an id with an absent, null
+  or near slug.
 
 The comments name the place where each rule is written. That the slug is
 compared as a whole string stands in the header of the test file and in
@@ -50,10 +64,10 @@ with a near slug.
 The last 2 hold the behaviour of the Python that runs the tool, not a
 rule of the tool. By default, CPython 3.11 and later convert a decimal
 string of up to 4300 digits to an integer and refuse a longer one. The
-largest id of 4300 digits reads green, and the smallest id of 4301
-digits makes the reading unreadable. On a Python without that default
-the second case fails although the tool is unchanged, and the workflow
-that runs this suite does not pin a Python version.
+largest id of 4300 digits reads green, and the smallest positive id of
+4301 digits makes the reading unreadable. On a Python without that
+default the second case fails although the tool is unchanged, and the
+workflow that runs this suite does not pin a Python version.
 
 What the new cases do not hold:
 
@@ -61,9 +75,14 @@ What the new cases do not hold:
   of that comparison, so 2 readings that differ only in an app id
   confirm each other. No case holds this.
 - Every fixture with a malformed id serves it on the first reading, so
-  no case holds the check of the id on a later reading.
+  no case holds the check of the id on a later reading. The same is
+  true of an app that is neither an object nor null and of a slug that
+  is neither a string nor null: no case of the suite holds either
+  check on a reading after the first.
 - No new case gives a required run an id that is an array or an object.
-  Earlier cases do so on the Cloudflare Pages run and on an extra run.
+  Earlier cases give the ids [], {} and [85455] to the Cloudflare Pages
+  run and the ids [], {} and [9] to a github-actions run named extra.
+  Neither is a required run.
 - No new case gives a slug that is neither a string nor null an id other
   than 15368 and the string "15368". An earlier case pairs such a slug
   with the id 85455 on the Cloudflare Pages run.
@@ -72,6 +91,13 @@ What the new cases do not hold:
 - The needle of the 4301-digit case ends at the exception type,
   ValueError, which a duplicate JSON key would raise too. The payload of
   the case holds no duplicate key.
+- The tool reads a skipped or neutral conclusion as a failure only on
+  a run that carries a required display name under the github-actions
+  slug. Under another slug such a run passes, and beside the 5 real
+  runs the reading is green. No case of the suite holds this.
+- The tool reads the slug and the id of the app object and accepts
+  every other key in it. No case of the suite gives the app object
+  another key.
 
 bash tools/test-ci-status.sh, run on this text of the file, exits 0 and
 prints 1693 ok lines.
