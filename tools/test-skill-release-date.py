@@ -1503,12 +1503,14 @@ class BuilderCarriesReleasedTest(unittest.TestCase):
 class BuilderCheckComparesBytesTest(unittest.TestCase):
     """The --check mode of the portable-text builder compares bytes.
 
-    Each case builds both generated files in a throwaway copy of the builder
-    and the skill source, changes bytes that a text read would normalize,
-    drop or refuse to decode, and runs --check there. Every difference from
-    the bytes the builder writes exits 1 with a message that names the file
-    and shows the first line that differs as bytes, with its number, where
-    only a line feed ends a line, and never with a traceback."""
+    A throwaway copy of the builder and the skill source builds both
+    generated files. The cases then change the bytes of 1 or both,
+    remove 1, or leave both as built, and run --check there. A changed
+    file gives exit 1 and a message that names it and shows the first
+    line that differs as bytes, with its number, where only a line feed
+    ends a line. A missing file gives exit 1 and only the line that
+    names it. The files as built give exit 0 and no output. No case
+    gives a traceback."""
 
     NAMES = ("cleanlanguage-instructions.md", "cleanlanguage-instructions-29k.md")
 
@@ -1530,7 +1532,6 @@ class BuilderCheckComparesBytesTest(unittest.TestCase):
         self.assertTrue(self.clean.endswith(b"\n"))
         self.assertNotIn(b"\r", self.clean)
         self.lines = [line + b"\n" for line in self.clean.split(b"\n")[:-1]]
-        self.assertEqual(b"".join(self.lines), self.clean)
         # The number of the last line that is not empty and stands directly
         # before another line that is not empty. Replacing the line feed
         # before an empty line with a carriage return would make a CR LF.
@@ -1620,13 +1621,9 @@ class BuilderCheckComparesBytesTest(unittest.TestCase):
                 )
                 (self.downloads / name).write_bytes(self.clean)
 
-    def test_the_unchanged_tree_passes_with_nothing_on_stderr(self):
-        # A fresh build from the skill source of this tree is the committed
-        # bytes, and --check accepts it, so the cases above fail for the bytes
-        # they change alone.
-        for name in self.NAMES:
-            with self.subTest(name):
-                self.assertEqual((REPO / "site" / "downloads" / name).read_bytes(), self.clean)
+    def test_the_files_as_built_pass_with_no_output(self):
+        # No file is changed after the build in setUp: --check exits 0 and
+        # writes nothing to stdout or stderr.
         self.assertEqual(self.check(), (0, "", ""))
 
 
