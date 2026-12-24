@@ -1,8 +1,8 @@
 # /flow (cleanlanguage, interim local command)
 
 INTERIM. This command's own inlined text below is authoritative for cleanlanguage, under the fleet
-standards as this paragraph sets out below (except for the
-tiers and the QA cycle, which the machine-local "Working method" section governs, apart from the 2
+standards as this paragraph sets out below (except for the tiers and the project rules
+of the QA cycle, which the machine-local "Working method" section governs, apart from the 2
 tier rules that it names as kept here, the escalation rule of cycle step 4 (GRADE) and the AIQT
 HOLD; that section and the OPENAI ROLE LIMIT below both state the floor that a critical change is
 never graded light, and the OPENAI ROLE LIMIT grades it sensitive) and is reviewed
@@ -210,7 +210,8 @@ for the per-request cap, trim or split the brief and re-send on the same model; 
 the retry or the backup; if a brief cannot be cut under the per-request cap without dropping
 required content, hold that step and surface it, with no vendor substitution. A cost-cap stop
 is a run that a spend-window cap or the per-request cap ended; a run that ends `EXHAUSTED`
-with neither cap reached is a failed leg under (1).
+with neither cap reached is a failed leg under (1). As a project reading, a run whose
+output does not show that a cap ended it counts as ended by neither cap.
 
 OPENAI ROLE LIMIT: an OpenAI model may review ONLY; it NEVER seeds, plan-combines, drafts the
 implementation, or fixes, and it NEVER reviews security, guard, hook, gate, check, gate-runner
@@ -239,18 +240,19 @@ The definitions of a critical change and of a security-control review below, and
 below, bind every change, whatever family reviews it.
 A CRITICAL change is a change to anything on the critical tier's fleet-wide list, which fleet
 standard 18 sets; this project keeps no critical scope of its own. A security-control review
-is a review of a change that touches a guard, hook, sandbox, filter or permission check,
-whether or not that list names it; as a project rule, such a change takes the last row of
-the table of fleet standard 18 and the grade of a critical change.
+is a review of a change that touches a guard, hook, sandbox, security filter or permission
+check, whether or not that list names it; as a project reading of security-boundary, such a
+change takes the row of the table of fleet standard 18 for guard, hook and security-boundary
+changes, and the grade of a critical change.
 A critical change is never graded light:
 it is of the sensitive tier,
 and it runs on the terms that the machine-local "Working method" section gives the
 sensitive tier, whatever that section's own entry conditions for that tier say. VERIFIER
 DIVERSITY sets its panel by pointer to that table. The orchestrator classifies each change by
 reading its diff: it names the row of that table, the stricter row where it is in doubt, with
-its reason recorded; it classifies each review at brief time, checks that no
+its reason recorded; at brief time it checks that no
 leg of an OpenAI model is sent on code that this limit bars and that the wording of each
-brief for such a leg keeps this limit, and records the classifications and the check in the
+brief for such a leg keeps this limit, and records the classification and the check in the
 item QA record (the QA notes on the item's entry in the backlog file, carried into the
 ledger file at CLOSE).
 
@@ -264,8 +266,9 @@ AIQT HOLD: plan-production throughput NEVER shortens a change's per-tier QA.
 The tiers (light, substantive, and sensitive) and the project rules of the per-change QA
 cycle are defined in that file's "Working method" section,
 under fleet standards 13 and 18 and the project verifier-panel rule; do not restate them
-here, except that FAILED LEG above defines a failed leg of every family, the
-OPENAI ROLE LIMIT above defines a critical change, bars a light grade for it
+here, except that FAILED LEG above defines a failed leg of every family and states the
+cost-cap rule, the OPENAI ROLE LIMIT above defines a security-control review and a
+critical change, bars a light grade for it
 (and further grades it sensitive), and binds every leg of an OpenAI model, and VERIFIER
 DIVERSITY below sets the panel and the rounds by pointer to fleet standards 13 and 18 and to
 the project verifier-panel rule, and what the run does while a QA STEP waits for a leg;

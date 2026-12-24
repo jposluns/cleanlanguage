@@ -11,7 +11,7 @@ that subject. Both files therefore follow the 2 standards by pointer,
 in place of a copy of that older text, so a
 reader follows the governing text at its source and not a local copy
 that can fall behind it. The rule file, which
-loads in each session, goes from 12,703 to 5,578 bytes.
+loads in each session, goes from 12,703 to 5,827 bytes.
 
 The review rules now read as follows.
 
@@ -26,8 +26,9 @@ The review rules now read as follows.
   recorded before its leg is sent.
 - Fleet standard 13 sets the rounds and when QA has converged. The
   machine-local "Working method" section keeps the tiers and the
-  project rules of the QA cycle, under the 2 standards, and no round
-  budget of its own.
+  project rules of the QA cycle, under the 2 standards. No round
+  budget of the old kind stays; its rule on a LOW finding of the
+  converged round keeps its cap of 3 repair rounds on a fix.
 - Fleet standard 18 is the governing text for which family a model
   is, which legs count and which deliver no verdict, what follows a
   failed leg, the single-family fallback and the patch-id exception
@@ -37,10 +38,12 @@ The review rules now read as follows.
   names the row of the table for each change, and the stricter row
   where it is in doubt.
 - A security-control review is a review of a change that touches a
-  guard, hook, sandbox, filter or permission check, whether or not
-  that list names it. As a project rule, such a change takes the last
-  row of the table and the grade of a critical change. flow.md states
-  this once, and verifier-panel.md points there.
+  guard, hook, sandbox, security filter or permission check, whether
+  or not that list names it. As a project reading of
+  security-boundary, such a change takes the row of the table for
+  guard, hook and security-boundary changes, and the grade of a
+  critical change. flow.md states this once, and verifier-panel.md
+  points there.
 - An OpenAI model reviews only, and never security, guard, hook, gate,
   check, gate-runner or self-test code. Its brief is worded neutrally.
 - Where the pinned AIQT pack says otherwise about review families,
@@ -54,7 +57,10 @@ DIVERSITY. The claims block and its checker are for the legs that
 orch-verify dispatches, and neither is asked of a Qwen leg on a Spark.
 verifier-panel.md says where the fleet standards file is found on the
 host, and it defines the blind refute lens and the release-integrity
-re-derivation, each in 1 sentence.
+re-derivation, each in 1 sentence. As project readings, since the 2
+standards settle neither, the lens is a leg of the panel with that
+brief, never a further leg, and the re-derivation is a duty of a leg
+of the panel on a change to release tooling or the release cut.
 
 The cost-cap rule is no longer an interim reading. Maintainer Prime
 decided on 2026-12-24 to make it final, so it is now settled project
@@ -67,10 +73,12 @@ the same model. For the per-request cap, the brief is trimmed or split
 and sent again on the same model. Neither uses the retry or the backup
 that fleet standard 18 sets for a failed leg. A brief that cannot be
 cut under the per-request cap without dropping required content holds
-its step and is surfaced, with no vendor substitution. 1 sentence is
-new: a cost-cap stop is a run that a spend-window cap or the
-per-request cap ended, and a run that ends out of quota with neither
-cap reached is a failed leg. flow.md states
+its step and is surfaced, with no vendor substitution. 2 sentences
+are new. A cost-cap stop is a run that a spend-window cap or the
+per-request cap ended, and a run that ends EXHAUSTED (rate-limited or
+out of quota) with neither cap reached is a failed leg. As a project
+reading, a run whose output does not show that a cap ended it counts
+as ended by neither cap. flow.md states
 the rule once, under FAILED LEG, and its seeding paragraph and
 verifier-panel.md point there.
 
@@ -122,6 +130,6 @@ What no tool checks:
   orchestrator follows and records.
 - The machine-local "Working method" section is outside this
   repository, so neither tool reads it or checks that it agrees with
-  these 2 files. A machine-local file of that section is replaced when
-  this change lands.
+  these 2 files. The 2 machine-local files of that section are
+  replaced or changed when this change lands.
 - Neither tool measures the size of these files.

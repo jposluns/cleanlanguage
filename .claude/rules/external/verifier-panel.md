@@ -40,6 +40,9 @@ each change in the table of fleet standard 18; this file restates none of it.
   is a reviewer that is not told the conclusions of the others and is asked to show that the
   change is wrong. A release-integrity re-derivation is a review in which a reviewer works
   out the digests and the content of a release from its sources and compares them with it.
+  As project readings, since fleet standards 13 and 18 settle neither: the lens is a leg of
+  the panel with that brief, never a further leg, and the re-derivation is a duty of a leg
+  of the panel on a change to release tooling or the release cut.
 - Fleet standard 18 is the governing text for which family a model is, which legs count and
   which deliver no verdict, a static-only leg, the re-grade of a DEGRADED leg, a refused
   codex-route leg, what follows a failed leg of the pair or of a required third family, the

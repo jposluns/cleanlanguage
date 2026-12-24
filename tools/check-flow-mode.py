@@ -187,17 +187,17 @@ WHITE_SPACE = re.compile(r"\s+")
 # an edit that leaves a paragraph found once is the 1-line update that the report gives.
 PARAGRAPHS = [
     ("the header", "INTERIM. This command's own inlined text",
-     "d6c8ce8af74a4fb5c875f1fa232716c4ac4d68d751a6f82ee2b37211be82a95b"),
+     "b9808e355be735a714a88b691c34f31dffde39231421f95200b049387b5fa93f"),
     ("the cycle steps", "1. REFRESH: ",
      "3b4cece11253187064af8fd318e2fc241bfdaf1e3cc45df8670336ca697feff6"),
     ("the seeding paragraph", "Per item (the machine-local",
      "47cffeac68a4ce86e2c9fa0d6d8e1bed30289f2401f572efde9de96c9d3af7ec"),
     ("FAILED LEG", "FAILED LEG (every family, every tier):",
-     "a53e16df620a1138fa617e05a2e1e2256a3e828a85157107b4c57052d97e6b70"),
+     "50ed686e7642e305401eb54d3e1829a2023cdf8cfe033c732ec8552ad60029a9"),
     ("the OPENAI ROLE LIMIT", "OPENAI ROLE LIMIT: ",
-     "8fabe5c3b1fa01a7d437f4e2e410f21abb4fc7b1e87586c21dbfa64e3b9331b4"),
+     "f0bb9ead9a3516f52a8b212bf6f0d59cfa089f5cbaac657984670e1a54202aec"),
     ("the tiers paragraph", "The tiers (light, substantive, and sensitive)",
-     "e5b5a345f2b180d8888b56793ab9a498118959e58fb1d223de864987777c92d5"),
+     "bb6feb8bdadd2f10b1722b4b0b24079cab7619e415c98549050556880272e227"),
     ("VERIFIER DIVERSITY", "VERIFIER DIVERSITY (QA, every tier):",
      "ca0462e6a7303f7d7647441397e2486f6cc92373bee28de6a6bb3c445d9af812"),
 ]

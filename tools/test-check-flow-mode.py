@@ -128,6 +128,7 @@ The panel and round text in the pinned paragraphs has no rule-change rows of its
 is the sha256 of each pinned paragraph, and test_each_word_of_each_pinned_paragraph_changed_fails
 below shows, for each word of each pinned paragraph of flow.md and of verifier-panel.md, that the
 text with that 1 word changed fails.
+
 The committed flow.md with 1 change each fails when its
 MODE line names a third value, repeats a value, names a value with capital letters, drops either
 value, uses a comma as the separator or puts its values inside double quotes, when the MODE line
@@ -567,7 +568,7 @@ PANEL_PARAGRAPHS = [
     ("the critical tier", "A critical change is a change to",
      "f4ee7ada1ff72fa65ec21d2cbf6341713ce2b621bf1f72a67a323e447891b2b0"),
     ("the panel rules", "- The panel is the pair of fleet standard 18,",
-     "1bc38ec3b5a3389276016ff6ffb874fbf33740184863e072cd6ea913f55de741"),
+     "84e8105ec90debd3bd1a561bfcbb531cda0e090cecb82f3327d8cbd1a7f682c0"),
     ("the flow pointer", "`.claude/commands/flow.md` (FAILED LEG,",
      "d4d0ee851b78e62c64f6383496f7d4ac90b69e70d7baa584b91928fdc569c5c9"),
 ]
@@ -579,7 +580,7 @@ PANEL_PARAGRAPHS = [
 # alone on its line in the form of PANEL_FILE_LINE, so the update that clears its report is the
 # 1-line update that the report gives.
 PANEL_FILE_LINE = "PANEL_FILE_SHA256 = \"{}\""
-PANEL_FILE_SHA256 = "a953b6b245738f841c48622df1301a981210566d793984a6876fd43eb4b0fccf"
+PANEL_FILE_SHA256 = "01b6a4383044b309edf9aebcee56cc45d53badc1c112bc2446d5be35cad13acf"
 FILE_CHANGED = "the whole file has changed: its sha256 is now "
 
 
@@ -2772,7 +2773,7 @@ class Panel(unittest.TestCase):
 
     def test_a_paragraph_added_to_the_panel_file_fails(self):
         text = panel_text()
-        added = "A critical change adds a third family from its first DISCOVERY round."
+        added = "A critical change adds a third family from its first full review."
         for place, edited in (("at the end", text + "\n" + added + "\n"),
                               ("after the heading",
                                replaced(text, "# Verifier panel\n",
