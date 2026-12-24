@@ -594,7 +594,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "ce4fcde596567c066361528cb73bf73bd54e7884c4559b5c2d8f1869752426dd"
+GATE_SHA256 = "199f1e334adbaee5337794b7f07458ac184b331cc2cbbe38e9403d50f64d1738"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -685,12 +685,21 @@ SITE_CSP = f"  Content-Security-Policy: {SHARED_CSP}" + NEXT_RULE
 DRAFT_RULE = f"\n/draft/*\n  ! Content-Security-Policy\n  Content-Security-Policy: {SHARED_CSP}\n  X-Robots-Tag: noindex\n"
 OTHER_LINK = '<a class="btn inline" href="#other-ai">Other AI systems</a>'
 CLAUDE_LINK = '<a class="btn inline" href="#claude">Claude</a>'
+# The callout link of the committed page, the link of the "No page for skills?" callout to the route for other AI
+# systems, the start tag of that callout with that of its paragraph, and the words that open each problem of the
+# gate's rule for that link (its callout_link_problems()), which name it.
+CALLOUT_LINK = '<a href="#other-ai">Other AI systems</a>'
+CALLOUT_START = '<div class="callout"><p>'
+CALLOUT_WHAT = ('the callout link (the link to #other-ai in a div with the class "callout", the link of the general '
+                "part's callout to the route for Other AI systems)")
+CALLOUT_FORM = CALLOUT_WHAT + " is not in its 1 form and place"
+CALLOUT_TEXT = CALLOUT_WHAT + ' reads as hidden, or its visible text is not "Other AI systems"'
 SELECT = f"/assets/baseline/select.js?v={BASELINE}"
 ROW = '<p><a class="btn inline" href="#claude"'
 ROW_END = OTHER_LINK + "</p>"
 # The hero's heading, the "pick" label and the whole button row that follows it, each a line of the committed
 # install page.
-HERO = "<h1>Install Clean Language</h1>"
+HERO = "<h1>Install CleanLanguage</h1>"
 PICK = '<p class="lbl blk" id="pick">Pick your AI</p>'
 ROW_LINE = "<p>" + " ".join(f'<a class="btn inline" href="#{fam.lower()}">{fam}</a>'
                             for fam in ("Claude", "ChatGPT", "Gemini", "Copilot")) + " " + ROW_END
@@ -1282,6 +1291,20 @@ def test_link(change):
     return apply
 
 
+# The start tag of the p that keeps the moved "test" id, which holds its onward link and nothing else.
+MOVED_TEST = '<p id="test">'
+
+
+def moved_test(change):
+    """Write change(link) over the onward link of the moved "test" id: all that its p holds, from the start tag of
+    that p to its end tag, whatever words the link holds now."""
+    def apply(root: Path) -> None:
+        line = span_of(root, PAGE, MOVED_TEST, "</p>")
+        link = line[len(MOVED_TEST):-len("</p>")]
+        edit(PAGE, line, MOVED_TEST + change(link) + "</p>")(root)
+    return apply
+
+
 def move_test_link(place):
     """Take the general part's link to the test out of its paragraph, leaving the word it there, and apply
     place(link), a fault that writes the link elsewhere on the page."""
@@ -1373,8 +1396,15 @@ SITE_VERSION = re.search(r"sha256sum cleanlanguage-((?:0|[1-9][0-9]*)\.(?:0|[1-9
 # paragraph of its skill_download_div(). The forged-block cases write them around a release-state block away from
 # the token's one place.
 SKILL_LABEL = '<p class="lbl blk">The skill</p>\n'
-SKILL_TAIL = ('<p>For AI assistants that can use skills, like Claude, ChatGPT, and Copilot Studio. It installs the '
+SKILL_TAIL = ('<p>For AI assistants that can use skills, like Claude, ChatGPT, Gemini, and Copilot Studio. It installs the '
               'full standard so it is available in any chat.</p></div>')
+# The closing sentence that the skill download held before it named Gemini, and the visible text that its zip link
+# held before it said what a click does: the gate's byte pin refuses each, so its case fails unless that pin holds
+# the new sentence and the new link text.
+OLD_SKILL_SENTENCE = "like Claude, ChatGPT, and Copilot Studio."
+NEW_SKILL_SENTENCE = "like Claude, ChatGPT, Gemini, and Copilot Studio."
+ZIP_LINK_TEXT = f"Download the skill (cleanlanguage-{SITE_VERSION}.zip)<span"
+OLD_ZIP_LINK_TEXT = f"cleanlanguage-{SITE_VERSION}.zip<span"
 
 
 def skill_file(version: str = SUM_VERSION) -> str:
@@ -1383,7 +1413,7 @@ def skill_file(version: str = SUM_VERSION) -> str:
     as the opening of the token's one place."""
     return (f'<div class="download"><p class="file"><a href="https://github.com/jposluns/cleanlanguage/releases/'
             f'download/v{version}/cleanlanguage-{version}.zip" target="_blank" rel="noopener noreferrer">'
-            f'cleanlanguage-{version}.zip<span class="vh"> (opens in a new tab)</span></a></p>')
+            f'Download the skill (cleanlanguage-{version}.zip)<span class="vh"> (opens in a new tab)</span></a></p>')
 
 
 def release_sum(version: str = SUM_VERSION, checksum: str = SUM_CHECKSUM) -> str:
@@ -1630,7 +1660,7 @@ def move_line(marker: str, before: str | None):
         if before is not None:
             lines.insert(next(index for index, line in enumerate(lines) if before in line), moved)
         else:
-            lines.insert(next(index for index, line in enumerate(lines) if 'href="#other-ai"' in line) + 1, moved)
+            lines.insert(next(index for index, line in enumerate(lines) if OTHER_LINK in line) + 1, moved)
         path.write_text("\n".join(lines), encoding="utf-8")
     return apply
 
@@ -1668,6 +1698,73 @@ CASES = [
     # A button needs both classes, so a family link with btn alone fails.
     ("a family link with the class btn only", edit(PAGE, '<a class="btn inline" href="#copilot"', '<a class="btn" href="#copilot"'),
         (1, "the copilot family link is not a button (the classes btn and inline)")),
+    # The callout link (the gate's callout_link_problems()): beside the 5 family links the page holds exactly 1 more
+    # link to a route heading, the link to #other-ai in the "No page for skills?" callout, in 1 form and place and
+    # with that family's name as its text. A gate without a part of that rule gives none of its words, so the cases
+    # of that part fail on it. The first is the page as it stood before the words became a link. A link to
+    # #other-ai outside a callout, and a link to another family's route heading in a callout, still count as family
+    # links.
+    ("the callout without its link, its words plain", edit(PAGE, CALLOUT_LINK, "Other AI systems"),
+        (1, CALLOUT_WHAT + " appears 0 times")),
+    ("the callout with its link twice", edit(PAGE, CALLOUT_LINK, CALLOUT_LINK + " and " + CALLOUT_LINK),
+        (1, CALLOUT_WHAT + " appears 2 times")),
+    ("the callout link moved out of the callout into a paragraph of its own",
+        both(edit(PAGE, CALLOUT_LINK, "Other AI systems"),
+             edit(PAGE, CALLOUT_LABEL, "<p>" + CALLOUT_LINK + "</p>\n" + CALLOUT_LABEL)),
+        (1, "the other-ai family link appears 2 times")),
+    ("a 2nd link to the other-ai route outside the callout, beside the callout link",
+        edit(PAGE, CALLOUT_LABEL, "<p>" + CALLOUT_LINK + "</p>\n" + CALLOUT_LABEL),
+        (1, "the other-ai family link appears 2 times")),
+    ("a link to another family's route heading in the callout, beside the callout link",
+        edit(PAGE, CALLOUT_LINK, CALLOUT_LINK + ' or <a href="#gemini">Gemini</a>'),
+        (1, "the gemini family link appears 2 times")),
+    ("the callout link pointing to another family's route heading",
+        edit(PAGE, CALLOUT_LINK, '<a href="#gemini">Other AI systems</a>'),
+        (1, "the gemini family link appears 2 times")),
+    ("the callout link with the classes of a button",
+        edit(PAGE, CALLOUT_LINK, '<a class="btn inline" href="#other-ai">Other AI systems</a>'), (1, CALLOUT_FORM)),
+    ("the callout link with an element in it",
+        edit(PAGE, CALLOUT_LINK, '<a href="#other-ai"><strong>Other AI systems</strong></a>'), (1, CALLOUT_FORM)),
+    ("the callout link 1 level deeper in its paragraph",
+        edit(PAGE, CALLOUT_LINK, "<strong>" + CALLOUT_LINK + "</strong>"), (1, CALLOUT_FORM)),
+    ("the callout link in a paragraph with a class",
+        edit(PAGE, CALLOUT_START, '<div class="callout"><p class="fresh">'), (1, CALLOUT_FORM)),
+    ("the callout link in a callout with a 2nd class",
+        edit(PAGE, CALLOUT_START, '<div class="callout fresh"><p>'), (1, CALLOUT_FORM)),
+    ("the callout link in a callout inside another element of div.doc",
+        change_line(CALLOUT_START, lambda line: BOX[0] + line + BOX[1]), (1, CALLOUT_FORM)),
+    ("the callout and its label moved into the first route section, after the first route heading",
+        move(PAGE, CALLOUT_LABEL, PICK, CHATGPT_H3), (1, CALLOUT_FORM)),
+    ("the callout and its label moved above the plugin label, before the chat-assistant heading",
+        move(PAGE, CALLOUT_LABEL, PICK, PLUGIN_LABEL), (1, CALLOUT_FORM)),
+    ("the callout link with other words as its text",
+        edit(PAGE, CALLOUT_LINK, '<a href="#other-ai">the last section</a>'), (1, CALLOUT_TEXT)),
+    ("the callout link with a further word in its text",
+        edit(PAGE, CALLOUT_LINK, '<a href="#other-ai">Other AI systems below</a>'), (1, CALLOUT_TEXT)),
+    ("the callout link emptied, its words after it",
+        edit(PAGE, CALLOUT_LINK, '<a href="#other-ai"></a>Other AI systems'), (1, CALLOUT_TEXT)),
+    ("the callout link whose only text is in a vh span",
+        edit(PAGE, CALLOUT_LINK, '<a href="#other-ai"><span class="vh">Other AI systems</span></a>'),
+        (1, CALLOUT_TEXT)),
+    # A hiding body start tag anywhere hides the whole page, the callout link with its text and form as they were.
+    ("the callout link hidden by a later body start tag", edit(PAGE, "</main>", "</main><body hidden>"),
+        (1, CALLOUT_TEXT)),
+    ("the callout link with a right-to-left override in its text",
+        edit(PAGE, CALLOUT_LINK, '<a href="#other-ai">Other AI&#x202E; systems</a>'),
+        (1, CALLOUT_WHAT + " holds a bidi control")),
+    ("the callout link with a bdo around its text",
+        edit(PAGE, CALLOUT_LINK, '<a href="#other-ai"><bdo dir="rtl">Other AI systems</bdo></a>'),
+        (1, CALLOUT_WHAT + " holds a bidi control")),
+    # The callout link's text is compared as a family link's label is, without regard to case.
+    ("the callout link's text in another letter case",
+        edit(PAGE, CALLOUT_LINK, '<a href="#other-ai">other AI systems</a>'), 0),
+    # The skill download's byte pin (the gate's skill_download_div()) holds the zip link's visible text, which says
+    # what a click does and keeps the zip's name, and the closing sentence, which names Gemini too: the page as it
+    # stood before each change fails.
+    ("the skill zip link with the bare zip name as its text", edit(PAGE, ZIP_LINK_TEXT, OLD_ZIP_LINK_TEXT),
+        (1, NOT_RECORDED)),
+    ("the skill download's closing sentence without Gemini", edit(PAGE, NEW_SKILL_SENTENCE, OLD_SKILL_SENTENCE),
+        (1, NOT_RECORDED)),
     # HTML splits class names on ASCII whitespace only: btn U+00A0 inline is 1 class, and x U+00A0 vh is not vh.
     ("a family link whose btn and inline are joined by a no-break space",
         edit(PAGE, '<a class="btn inline" href="#copilot"', '<a class="btn inline" href="#copilot"'), 1),
@@ -2339,7 +2436,7 @@ CASES = [
     ("the check fold with its summary hidden", edit(PAGE, FOLD_START, '<details><summary class="vh">'),
         (1, "the check fold (the details directly after the check procedure's label) holds no summary")),
     ("the check fold with an empty summary",
-        change_line(FOLD_START, lambda line: re.sub(r"<summary>.*?</summary>", "<summary></summary>", line, count=1)),
+        lambda root: edit(PAGE, span_of(root, PAGE, FOLD_START, "</summary>"), FOLD_START + "</summary>")(root),
         (1, "the check fold (the details directly after the check procedure's label) holds no summary")),
     ("a check command in the check fold with the class vh",
         edit(PAGE, '<pre id="check-mac" class="hascopy">', '<pre id="check-mac" class="hascopy vh">'),
@@ -3266,15 +3363,13 @@ CASES = [
     # place on either side, and a command that does not name the recorded version's zip.
     ("the 3 Markdown links crowded into 1 download beside 2 empty downloads", crowd_markdown,
         (1, "sit in 1 download (div.download)")),
+    # Each finds the file line by its start tags, whatever words its link holds now.
     ("a Markdown download emptied of its file line",
-        edit(PAGE, '<p class="file"><a href="/downloads/cleanlanguage-instructions-8k.md">'
-             'cleanlanguage-instructions-8k.md</a></p>', ""),
+        lambda root: edit(PAGE, span_of(root, PAGE, '<p class="file">' + MD_8K, "</a></p>"), "")(root),
         (1, "offers none of the 4 files")),
     ("a 2nd checksum in a Markdown download", double_sum, (1, "not exactly 1")),
     ("a download link outside a p with the class file",
-        edit(PAGE, '<p class="file"><a href="/downloads/cleanlanguage-instructions-8k.md">'
-             'cleanlanguage-instructions-8k.md</a></p>',
-             '<p><a href="/downloads/cleanlanguage-instructions-8k.md">cleanlanguage-instructions-8k.md</a></p>'),
+        edit(PAGE, '<p class="file">' + MD_8K, "<p>" + MD_8K),
         (1, 'does not sit in a p with the class "file"')),
     # A check command outside the check fold fails wherever it stands: before the check label, after the "pick"
     # label, and directly in div.doc between the fold and the plugin label, after the check label and before the
@@ -3319,33 +3414,27 @@ CASES = [
     *[(f"the moved section id {gid} removed", edit(PAGE, f'<p id="{gid}">', "<p>"),
        (1, f'the id "{gid}" is missing'))
       for gid in ("test", "specimen", "how-to-use", "spelling", "assurance")],
-    ("a moved section id without its onward link",
-        edit(PAGE, 'page: <a href="/use/#test">Test it</a>.', "page: Test it."), (1, MOVED_LINK)),
+    ("a moved section id without its onward link", moved_test(lambda link: "Test it"), (1, MOVED_LINK)),
     ("a moved section id whose onward link is hidden",
-        edit(PAGE, 'page: <a href="/use/#test">Test it</a>.',
-             'page: <span class="vh"><a href="/use/#test">Test it</a></span>.'), (1, MOVED_LINK)),
+        moved_test(lambda link: '<span class="vh">' + link + "</span>"), (1, MOVED_LINK)),
     ("a moved section id whose onward link sits outside its element",
-        edit(PAGE, '<p id="specimen">The specimen moved to the Use CleanLanguage page: '
-             '<a href="/use/#specimen">The specimen</a>.</p>',
-             '<p id="specimen">The specimen moved.</p><p><a href="/use/#specimen">The specimen</a></p>'),
+        change_line('<p id="specimen">', lambda line: line.replace(
+            '<p id="specimen">', '<p id="specimen">The specimen moved.</p><p>')),
         (1, MOVED_LINK)),
     # The onward link is read as a browser builds it: an a that starts inside an open a ends the first one, so an
     # onward link that holds only a 2nd link is empty, and its reader follows the 2nd link's address. Each moved id
     # holds its 1 onward link alone, so a 2nd link beside it fails too.
     ("a moved section id whose onward link holds only a 2nd link, which ends it",
-        edit(PAGE, 'page: <a href="/use/#test">Test it</a>.', 'page: <a href="/use/#test"><a href="/">Home</a></a>.'),
-        (1, MOVED_LINK)),
+        moved_test(lambda link: TEST_LINK + '<a href="/">Home</a></a>'), (1, MOVED_LINK)),
     ("a moved section id with a 2nd link beside its onward link",
-        edit(PAGE, 'page: <a href="/use/#test">Test it</a>.',
-             'page: <a href="/use/#test">Test it</a>, or go <a href="/">Home</a>.'), (1, MOVED_EXTRA)),
+        moved_test(lambda link: link + ', or go <a href="/">Home</a>.'), (1, MOVED_EXTRA)),
     # The 1 form of a moved id (moved_id_problems): a p whose only attribute is the id, directly in the element
     # that holds the downloads heading, which holds 1 a, directly in it, and no other element; the a carries
     # href alone and holds no element. Each case below breaks 1 part of that form and no other rule of the moved
     # ids, but the first 2 after the link 1 level deeper, which are whole inputs of a review: a class on the p with
     # the link 2 levels deeper, and a div before the link.
     ("a moved section id whose onward link sits 1 level deeper in its element",
-        edit(PAGE, 'page: <a href="/use/#test">Test it</a>.',
-             'page: <strong><a href="/use/#test">Test it</a></strong>.'), (1, MOVED_FORM)),
+        moved_test(lambda link: "<strong>" + link + "</strong>"), (1, MOVED_FORM)),
     ("a moved section id whose p carries a class and holds its onward link 2 levels deeper",
         change_line('<p id="test">', lambda line: '<p id="test" class="figure"><span class="stack"><span class="wide">'
                     '<a href="/use/#test">Test it</a></span></span></p>'), (1, MOVED_FORM)),
@@ -3355,14 +3444,12 @@ CASES = [
     ("a moved section id whose p carries a class",
         edit(PAGE, '<p id="test">', '<p id="test" class="fresh">'), (1, MOVED_FORM)),
     ("a moved section id whose onward link carries a class",
-        edit(PAGE, 'page: <a href="/use/#test">Test it</a>.', 'page: <a class="fresh" href="/use/#test">Test it</a>.'),
-        (1, MOVED_FORM)),
+        moved_test(lambda link: link.replace(TEST_LINK, '<a class="fresh" href="/use/#test">')), (1, MOVED_FORM)),
     ("a moved section id with an element in its onward link",
-        edit(PAGE, 'page: <a href="/use/#test">Test it</a>.', 'page: <a href="/use/#test"><span>Test it</span></a>.'),
+        moved_test(lambda link: link.replace(TEST_LINK, TEST_LINK + "<span>").replace("</a>", "</span></a>")),
         (1, MOVED_FORM)),
     ("a moved section id with an element after its onward link",
-        edit(PAGE, 'page: <a href="/use/#test">Test it</a>.', 'page: <a href="/use/#test">Test it</a><span>.</span>'),
-        (1, MOVED_FORM)),
+        moved_test(lambda link: link + "<span>.</span>"), (1, MOVED_FORM)),
     ("a moved section id on a heading in place of its p",
         change_line('<p id="spelling">',
                     lambda line: line.replace('<p id="spelling">', '<h2 id="spelling">').replace("</p>", "</h2>")),

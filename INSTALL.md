@@ -105,7 +105,7 @@ Follow these writing rules for this conversation.
 
 Not tried yet. The steps follow Google's help pages as read on 24 December 2026.
 
-On a computer, open gemini.google.com, then click **Customize**, then **Skills**, then **Create**, then **Upload**. Choose [the skill you downloaded](https://github.com/jposluns/cleanlanguage/releases/latest/download/cleanlanguage.zip) and click **Create** at the top; Google is still changing this page, so see [Google's help on skills in Gemini](https://support.google.com/gemini/answer/17094296). With no Skills page in your account, click **Settings** at the bottom, then **Gems**, then **New Gem**, paste the text of the [instructions file](https://cleanlanguage.ai/downloads/cleanlanguage-instructions.md) into the **Instructions** box, and click **Save**.
+On a computer, open gemini.google.com, then click **Customize**, then **Skills**, then **Create**, then **Upload**. Choose [the skill you downloaded](https://github.com/jposluns/cleanlanguage/releases/latest/download/cleanlanguage.zip) and click **Create** at the top; Google is still changing this page, so see [Google's help on skills in Gemini](https://support.google.com/gemini/answer/17094296). No Skills page, or the upload is refused? Click **Settings** at the bottom, then **Gems**, then **New Gem**, paste the text of the [instructions file](https://cleanlanguage.ai/downloads/cleanlanguage-instructions.md) into the **Instructions** box, and click **Save**.
 
 ## Copilot
 

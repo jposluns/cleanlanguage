@@ -45,8 +45,10 @@ deliberately NOT a CSS engine or a browser.
 What it verifies
 ----------------
 
-1. On ``/install/``, each family has exactly 1 link, ``<a href="#X">``, the
-   in-page address of its route heading (``FAMILY_TARGETS``),
+1. On ``/install/``, each family has exactly 1 family link, an
+   ``<a href="#X">``, the in-page address of its route heading
+   (``FAMILY_TARGETS``), that is not the callout link (the end of this
+   check),
    with the classes ``btn`` and ``inline`` and visible text (as check 4 defines
    it) that is exactly the family's name in ``FAMILY_NAMES``, compared as
    check 4 compares a heading's name (so another family's name, or its own
@@ -137,7 +139,28 @@ What it verifies
    any depth in that ``head`` outside those a head may hold (``HEAD_TAGS``,
    check 6), and no text other than whitespace outside every element,
    directly in that ``html`` or ``head``, or in an element in that ``head``
-   other than ``title``, ``script`` or ``style``.
+   other than ``title``, ``script`` or ``style``. Beside the 5 family links
+   the page holds exactly 1 more link to a route heading, the callout link
+   (``CALLOUT_LINK``, ``callout_link_problems``): the link to ``#other-ai``
+   in the "No page for skills?" callout of the general part, which sends a
+   reader whose assistant has no page for skills on to the route for other
+   AI systems. A link to ``#other-ai`` counts as the callout link, and not
+   as a family link, only while the parser holds it inside a ``div`` with
+   the class ``callout`` (``callout_links``). The page holds exactly 1, in 1
+   exact form and place: an ``a`` whose only attribute is ``href`` and which
+   holds no element, directly in a ``p`` with no attribute, directly in a
+   ``div`` whose only attribute is the class ``callout``, exactly, which
+   stands directly in the element that holds the chat-assistant heading
+   (the ``h2`` with the ``chat`` id), after that heading, the link before
+   the first route heading (the first ``h3``); it is not hidden, and its
+   visible text is exactly that family's name in ``FAMILY_NAMES``, "Other AI
+   systems", compared as a family link's label is, with no bidi control,
+   ``bdo`` or ``dir``. So a 2nd link to ``#other-ai`` outside a callout
+   fails as a 2nd family link, a link to another family's route heading in a
+   callout fails as that family's 2nd link, and a page without the callout
+   link, with 2 of them, with the link in another form or place, or with
+   other words as its text fails. The callout link is no checked element of
+   check 8, as the callout and its other links are none.
 2. No element on the page carries the retired selector attributes
    ``data-picker``, ``data-family-link``, ``data-family-section``,
    ``data-picker-reset`` or ``data-picker-status``.
@@ -621,8 +644,10 @@ What it verifies
    (``skill_download_at``), so an HTML comment, another attribute order or
    other spacing cannot move or stand in for it, must be, byte for byte, the
    whole skill download in the one state the record names
-   (``skill_download_div``: the zip link, the block and the closing
-   paragraph for the recorded version, with the recorded checksum in the
+   (``skill_download_div``: the zip link, whose visible text is "Download
+   the skill (cleanlanguage-<version>.zip)", the block and the closing
+   paragraph, which names Claude, ChatGPT, Gemini and Copilot Studio, for
+   the recorded version, with the recorded checksum in the
    release state, the tag segment of both links exactly ``v`` then that
    version), so the placeholder state passes only while the record holds the
    placeholder, and the release state only with the recorded checksum and
@@ -970,7 +995,8 @@ command has folded text that names the recorded zip, whether text sits above
 the downloads heading or directly in the family links' paragraph, whether the visible text of
 the hero's ``h1``, a route heading, the "Pick your AI" label or a family
 link holds a bidi control, whether a route heading's visible text holds
-its family's name, and whether each family link's visible text is its family's
+its family's name, and whether each family link's visible text, and the callout
+link's, is its family's
 name, so a ``p.verified`` with the wrong date passes, as does a heading that
 names another family beside its own; it checks that a step list has at least 1
 step with visible text, not its steps or their wording, which
@@ -1079,7 +1105,7 @@ an element open.
 
 Exit codes:
   0  every check above passes
-  1  a family link, route section, section order, general steps, download or check-procedure placement, id,
+  1  a family link, the callout link, route section, section order, general steps, download or check-procedure placement, id,
      retired attribute, inline code, asset token, stylesheet, load path, pinned load,
      class pin, pinned attribute, attribute pin, tag pin, page attribute pin, page tag pin, html or body attribute,
      doctype, end tag order, header, redirect, meta, link or base discipline, or server entry point regressed; or
@@ -1128,6 +1154,12 @@ FAMILIES = ["claude", "chatgpt", "gemini", "copilot", "other-ai"]
 FAMILY_NAMES = {"claude": "Claude", "chatgpt": "ChatGPT", "gemini": "Gemini", "copilot": "Copilot", "other-ai": "Other AI systems"}
 # The in-page address each family link must have: the route heading's id on /install/ (check 1).
 FAMILY_TARGETS = {f"#{fam}": fam for fam in FAMILIES}
+# Check 1 (callout_link_problems): the href of the 1 link to a route heading that is no family link, the callout
+# link: the link of the "No page for skills?" callout of the general part to the route for other AI systems. A link
+# with this href counts as the callout link, and not as a family link, only while the parser holds it inside a div
+# with the class "callout" (callout_links); the page holds exactly 1, in 1 exact form and place, whose visible text
+# is that family's name in FAMILY_NAMES. A link to any other route heading counts as a family link wherever it sits.
+CALLOUT_LINK = "#other-ai"
 # Check 7: the only rules of site/_redirects whose source can match an install page, and the only rules whose
 # destination reaches_install reads, failing closed, as able to reach the install page or a path under it: the 301 of
 # each folded family page in each of its 2 spellings, exactly "/install/<family> /install/ 301" and
@@ -2121,11 +2153,14 @@ def reorderers(where: str, parser: PageParser, last: dict, what: str) -> list[st
 def install_kinds(parser: PageParser) -> list[tuple[str, dict]]:
     """Check 8: the checked elements of /install/, each with its kind in CLASS_PIN, but the links to the test, of
     which route_checked() holds only the required link back, the 1 link of the general part: the first h1 (the
-    hero's), the element with the "pick" id, each family link (an a whose href is 1 of FAMILY_TARGETS) and each
+    hero's), the element with the "pick" id, each family link (an a whose href is 1 of FAMILY_TARGETS and which is
+    no callout link, callout_links) and each
     element that holds 1, each route heading (an h3 whose id is a family's), each p.verified, each ol.steps and
-    each li whose nearest open list is an ol.steps."""
+    each li whose nearest open list is an ol.steps. The callout link is no checked element: callout_link_problems()
+    holds it to its own exact form."""
     by_order = {element["order"]: element for element in parser.elements}
-    links = [anchor for anchor in parser.anchors if anchor["href"] in FAMILY_TARGETS]
+    asides = {anchor["order"] for anchor in callout_links(parser)}
+    links = [anchor for anchor in parser.anchors if anchor["href"] in FAMILY_TARGETS and anchor["order"] not in asides]
     kinds = [("the hero's h1", element) for element in parser.elements if element["tag"] == "h1"][:1]
     kinds += [('the "pick" label', element) for element in parser.elements if element["id"] == "pick"][:1]
     rows = dict.fromkeys(link["parent"][1] for link in links if link["parent"])
@@ -2624,6 +2659,74 @@ def row_problems(where: str, parser: PageParser, found: list[dict]) -> list[str]
     return problems + reorderers(where, parser, row, "the paragraph of family links")
 
 
+def callout_links(parser: PageParser) -> list[dict]:
+    """Check 1: each link whose href is CALLOUT_LINK and which the parser holds inside a div with the class
+    "callout", at any depth, shown or hidden, inside an element of INERT_ELEMENTS or not, as its anchor record.
+    check_install_page() and install_kinds() leave these links, and no other, out of the family links, and
+    callout_link_problems() holds them to exactly 1 link in its 1 form. A link with that href anywhere else counts
+    as a family link, so a 2nd one outside a callout fails as a 2nd family link."""
+    by_order = {element["order"]: element for element in parser.elements}
+
+    def in_callout(order: int) -> bool:
+        parent = by_order[order]["parent"]
+        while parent is not None:
+            if by_order[parent]["tag"] == "div" and "callout" in by_order[parent]["classes"]:
+                return True
+            parent = by_order[parent]["parent"]
+        return False
+
+    return [anchor for anchor in parser.anchors if anchor["href"] == CALLOUT_LINK and in_callout(anchor["order"])]
+
+
+def callout_link_problems(where: str, parser: PageParser) -> list[str]:
+    """Check 1's rule for the callout link, the link of the "No page for skills?" callout of the general part to the
+    route for other AI systems: the page holds exactly 1 link whose href is CALLOUT_LINK inside a div with the class
+    "callout" (callout_links), and it has 1 exact form and place. It is an a whose only attribute is href and which
+    holds no element; it stands directly in a p with no attribute, which stands directly in a div whose only
+    attribute is the class "callout", exactly; that div stands directly in the element that holds the
+    chat-assistant heading (the h2 with the "chat" id), which opening_problems() pins as div.doc, after that
+    heading, and the link comes before the first route heading (the first h3), so the callout sends the reader on
+    from the chat-assistant part, above the routes. The link does not read as hidden, and its visible text, read as
+    a browser builds the link (the anchor records of PageParser), is exactly the family's name in FAMILY_NAMES,
+    "Other AI systems", compared by name_text as a family link's label is, with no bidi control, bdo or dir. Any
+    other form fails: a class or another attribute on the link, on its p or on the callout, an element in the link
+    or between it and the callout, a callout inside another element of div.doc, 2 such links, none, and other words
+    as its text. It reads no other word of the callout."""
+    links = callout_links(parser)
+    name = FAMILY_NAMES[FAMILY_TARGETS[CALLOUT_LINK]]
+    what = (f'the callout link (the link to {CALLOUT_LINK} in a div with the class "callout", the link of the '
+            f'general part\'s callout to the route for {name})')
+    if len(links) != 1:
+        return [f"{where}: {what} appears {len(links)} times; it must appear exactly once."]
+    link = links[0]
+    by_order = {element["order"]: element for element in parser.elements}
+    held = sum(1 for element in parser.elements if element["parent"] == link["order"])
+    element = by_order[link["order"]]
+    paragraph = by_order[element["parent"]] if element["parent"] is not None else None
+    callout = by_order[paragraph["parent"]] if paragraph is not None and paragraph["parent"] is not None else None
+    chat = next((other for other in parser.elements if other["tag"] == "h2" and other["id"] == "chat"), None)
+    routes_at = min((other["order"] for other in parser.elements if other["tag"] == "h3"), default=None)
+    form = (element["attrs"], held, paragraph is not None and (paragraph["tag"], paragraph["attrs"]),
+            callout is not None and (callout["tag"], callout["values"]))
+    placed = (callout is not None and chat is not None and chat["parent"] is not None
+              and callout["parent"] == chat["parent"] and chat["order"] < callout["order"]
+              and routes_at is not None and link["order"] < routes_at)
+    problems: list[str] = []
+    if form != (("href",), 0, ("p", ()), ("div", {"class": "callout"})) or not placed:
+        problems.append(f"{where}: {what} is not in its 1 form and place: an a whose only attribute is href and which "
+                        "holds no element, directly in a p with no attribute, directly in a div whose only attribute "
+                        'is the class "callout", which stands directly in the element that holds the chat-assistant '
+                        'heading (the h2 with the "chat" id), after that heading, the link before the first route '
+                        "heading (the first h3).")
+    if link["hidden"] or not link["text"] or name_text(link["chars"]) != name_text(name):
+        problems.append(f'{where}: {what} reads as hidden, or its visible text is not "{name}", that family\'s name '
+                        "in FAMILY_NAMES, read as a browser builds the link.")
+    if any(char in BIDI_CONTROLS for char in link["chars"]) or link["bidi"]:
+        problems.append(f"{where}: {what} holds a bidi control, a bdo element or a dir attribute, which may show its "
+                        "letters in another order.")
+    return problems
+
+
 def enclosing_download(by_order: dict, element: dict) -> dict | None:
     """Checks 1 and 8: the download (div.download) that the parser holds open around element, or None outside every
     download, read by the parent orders of by_order; download_problems() places each download line with it, and
@@ -3061,7 +3164,8 @@ def markdown_checksums() -> dict[str, str | None]:
 
 def skill_download_div(version: str, checksum: str) -> str:
     """Check 8: the whole skill download, byte for byte as tools/build-site.py writes it for these release values,
-    from its div.download start tag to its own </div>: the file line with the skill zip link, the
+    from its div.download start tag to its own </div>: the file line with the skill zip link, whose visible text
+    says what a click does and keeps the zip's name, "Download the skill (cleanlanguage-<version>.zip)", the
     {{release.sum_block}} token in the placeholder state (PLACEHOLDER_SUM_BLOCK) where checksum is the all-zero
     placeholder and in the release state otherwise, and the download's closing paragraph. The tag segment of the
     zip link and of the checksum-file link is exactly v then the version, so the page built for
@@ -3081,8 +3185,8 @@ def skill_download_div(version: str, checksum: str) -> str:
         )
     return (
         f'<div class="download"><p class="file"><a href="{zip_url}" target="_blank" rel="noopener noreferrer">'
-        f'{zip_name}<span class="vh"> (opens in a new tab)</span></a></p>' + block
-        + '<p>For AI assistants that can use skills, like Claude, ChatGPT, and Copilot Studio. '
+        f'Download the skill ({zip_name})<span class="vh"> (opens in a new tab)</span></a></p>' + block
+        + '<p>For AI assistants that can use skills, like Claude, ChatGPT, Gemini, and Copilot Studio. '
           'It installs the full standard so it is available in any chat.</p></div>'
     )
 
@@ -3166,8 +3270,10 @@ def check_install_page(text: str) -> list[str]:
     chat_at = parser.id_first.get("chat")
     routes_at = min((element["order"] for element in parser.elements if element["tag"] == "h3"), default=None)
     found: list[dict] = []
+    # A link to a route heading is a family link unless it is a callout link, which callout_link_problems() holds.
+    asides = {anchor["order"] for anchor in callout_links(parser)}
     for fam in FAMILIES:
-        mine = [anchor for anchor in parser.anchors if anchor["href"] == f"#{fam}"]
+        mine = [anchor for anchor in parser.anchors if anchor["href"] == f"#{fam}" and anchor["order"] not in asides]
         if len(mine) != 1:
             problems.append(f"{where}: the {fam} family link appears {len(mine)} times; it must appear exactly once.")
             continue
@@ -3195,7 +3301,8 @@ def check_install_page(text: str) -> list[str]:
                             "row leads into the routes.")
     if len(parser.h1) != 1:
         problems.append(f"{where}: {len(parser.h1)} <h1> elements; exactly 1 is required.")
-    problems += row_problems(where, parser, found) + section_problems(where, parser) + download_problems(where, parser)
+    problems += row_problems(where, parser, found) + callout_link_problems(where, parser)
+    problems += section_problems(where, parser) + download_problems(where, parser)
     problems += rendered_problems(where, parser) + moved_id_problems(where, parser)
     problems += opening_problems(where, parser) + outside_problems(where, parser)
     backs, held = route_checked(where, parser)
@@ -3515,7 +3622,9 @@ def main() -> int:
         "exactly one h1 on the page, the "
         "h1 and that label with text read as visible, neither read as hidden and neither with a bidi control, bdo or "
         "dir, each link with its family's name as the text read as visible and no bidi control, bdo or dir, none of "
-        "them read as hidden, and keeps its ids; the 4 downloads sit on the page, read as shown and "
+        "them read as hidden, holds exactly 1 callout link, the link to #other-ai in the general part's callout, in "
+        "its 1 form and place, read as shown with that family's name as its text, and keeps its ids; the 4 downloads "
+        "sit on the page, read as shown and "
         "in no details, directly in div.doc after the downloads heading and before the next h2, "
         "the skill zip and each of the 3 Markdown files offered by exactly 1 shown link in a p.file "
         "in a download, each download holding exactly 1 of the 4 offered files, so no download is empty or shared, "
