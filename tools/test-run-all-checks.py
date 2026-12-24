@@ -227,6 +227,22 @@ note added to a read interrupt, which propagates in its place with its cause and
 untouched; a kill or reap interrupt propagates itself, the read's exception its context; and a
 kill that fails is never followed by the unbounded wait for a script that was never killed.
 
+Cleanup waits. 15 cleanup wait cases compare the script with CLEANUP_TEXT, the whole text of its
+cleanup function as this test records it, since a bare wait there can loop forever after a
+trapped signal. The committed script must pass cleanup_wait_failures, which states the 3
+conditions and what still passes: the script holds the recorded text exactly once, starting at
+the start of a line; it holds exactly 1 definition of cleanup, in any spelling that the check
+counts; and the line trap cleanup EXIT stands in it exactly once, after that text. Nothing inside
+the function is parsed, so a change to cleanup fails until CLEANUP_TEXT changes with it. 14
+altered copies of the script, each written to a temporary folder, must each fail: a bare wait in
+place of the reaping loop, no reaping loop, the reaping loop before the loops that send TERM and
+KILL, a bare wait after a brace group whose first line ends in a comment that holds "; }" and
+whose closing brace stands in column 0, a bare wait after an expansion over 2 lines with a quoted
+closing brace on its first line and its own closing brace in column 0, a second cleanup function
+in each of 3 spellings, no cleanup function, a script cut off inside cleanup, the recorded text
+after false && on its first line, no line trap cleanup EXIT, that line twice, and that line
+before the function alone.
+
 The cases pin the commands, not the script's other shell text, so the test also fails unless the
 sha256 of the committed script is SCRIPT_SHA256. To change the script, read the whole change,
 confirm that it still runs every command line unpiped and exactly once, keeps going after a failure,
@@ -278,7 +294,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "tools" / "run_all_checks.sh"
 # The sha256 of the committed bytes of SCRIPT; a reviewer records a new digest only after reading
 # the change to SCRIPT.
-SCRIPT_SHA256 = "e197e5ce16374d13e6bac578f8ff31ca071ffb50d5a5c0aa320fc07e3a168144"
+SCRIPT_SHA256 = "e58e7b3a8fad131a836922c4a429d2ab42655268f35bf4485612099d99016f38"
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 PIN_WORKFLOW = WORKFLOWS / "plugin-validate.yml"
 STAGED_RUN = "\n".join((
@@ -681,6 +697,191 @@ def serial_class_lines(path: Path = SCRIPT) -> list:
     if match is None:
         return []
     return re.findall(r'  "([^"\n]*)"', match.group(1))
+
+
+# The whole text of the cleanup function of the script, every byte from the line cleanup() { to
+# its closing brace, a comment in it included, as cleanup_wait_failures requires the script to
+# hold it. This text reaps each recorded job leader with a wait that names its pid, since a bare
+# wait can loop forever after a trapped signal interrupts the pool's wait -n -p. A change to
+# cleanup in the script needs a reviewed change of this text in the same pull request.
+CLEANUP_TEXT = """cleanup() {
+  trap '' HUP INT TERM QUIT PIPE
+  local pid
+  for pid in $(jobs -p); do
+    live[$pid]=1
+  done
+  for pid in "${!live[@]}"; do
+    kill -s TERM -- "-$pid" 2>/dev/null
+    kill -s CONT -- "-$pid" 2>/dev/null
+  done
+  if [ "${#live[@]}" -gt 0 ]; then
+    python3 -I -c 'import time; time.sleep(1)' 2>/dev/null
+  fi
+  for pid in "${!live[@]}"; do
+    kill -s KILL -- "-$pid" 2>/dev/null
+    kill -s CONT -- "-$pid" 2>/dev/null
+  done
+  for pid in "${!live[@]}"; do
+    wait -- "$pid" 2>/dev/null
+  done
+  if [ -n "${work:-}" ]; then
+    chmod -R u+rwx "$work" 2>/dev/null
+    rm -rf "$work" || { echo "run_all_checks: the work folder could not be removed" >&2; exit 1; }
+  fi
+}
+"""
+# The line of the script that sets the exit trap to cleanup.
+CLEANUP_TRAP = "trap cleanup EXIT"
+# What a failure of cleanup_wait_failures ends with: one on the recorded text or on the count of
+# the definitions with CLEANUP_WHY, one on the line of the exit trap with CLEANUP_TRAP_WHY.
+CLEANUP_WHY = ("the recorded text reaps each recorded job leader with a wait that names its pid, "
+               "since a bare wait can loop forever after a trapped signal, so a change to cleanup "
+               "needs a reviewed change of CLEANUP_TEXT in tools/test-run-all-checks.py too")
+CLEANUP_TRAP_WHY = ("this check passes only a script that sets its exit trap to cleanup with that "
+                    "1 line, so a change to it needs a reviewed change of this check too")
+# The reaping loop of CLEANUP_TEXT and the lines before it that send the signals;
+# CLEANUP_WAIT_EDITS alters them.
+CLEANUP_LOOP = (
+    '  for pid in "${!live[@]}"; do\n'
+    '    wait -- "$pid" 2>/dev/null\n'
+    '  done\n'
+)
+CLEANUP_SIGNALS = (
+    '  for pid in "${!live[@]}"; do\n'
+    '    kill -s TERM -- "-$pid" 2>/dev/null\n'
+    '    kill -s CONT -- "-$pid" 2>/dev/null\n'
+    '  done\n'
+    '  if [ "${#live[@]}" -gt 0 ]; then\n'
+    "    python3 -I -c 'import time; time.sleep(1)' 2>/dev/null\n"
+    '  fi\n'
+    '  for pid in "${!live[@]}"; do\n'
+    '    kill -s KILL -- "-$pid" 2>/dev/null\n'
+    '    kill -s CONT -- "-$pid" 2>/dev/null\n'
+    '  done\n'
+)
+# The altered copies of the script that cleanup_wait_cases requires to fail. Each entry is a
+# label, the edits that make the copy, applied in order, and a text that 1 failure of the copy
+# must hold. An edit is a text that the script must hold exactly once and the text that replaces
+# it in the copy, or None for a copy cut off after that text.
+CLEANUP_DIFFERS = "differs from the recorded text, which the script holds 0 times"
+CLEANUP_SECOND = "holds 2 definitions of a cleanup function"
+CLEANUP_HEAD_LINE = "\ncleanup() {\n"
+CLEANUP_TRAP_LINE = "\n" + CLEANUP_TRAP + "\n"
+CLEANUP_WAIT_EDITS = (
+    ("a bare wait in place of the reaping loop", ((CLEANUP_LOOP, "  wait\n"),), CLEANUP_DIFFERS),
+    ("no reaping loop", ((CLEANUP_LOOP, ""),), CLEANUP_DIFFERS),
+    ("the reaping loop before the loops that send TERM and KILL",
+     ((CLEANUP_SIGNALS + CLEANUP_LOOP, CLEANUP_LOOP + CLEANUP_SIGNALS),), CLEANUP_DIFFERS),
+    ("a bare wait after a brace group whose first line ends in a comment that holds a "
+     "semicolon and a closing brace", ((CLEANUP_LOOP, CLEANUP_LOOP + "  { : # ; }\n}\n  wait\n"),),
+     CLEANUP_DIFFERS),
+    ("a bare wait after an expansion over 2 lines with a quoted closing brace on its first line",
+     ((CLEANUP_LOOP, CLEANUP_LOOP + "  : ${x:-'}'\n}\n  wait\n"),), CLEANUP_DIFFERS),
+    ("a second cleanup function later in the script",
+     ((CLEANUP_TRAP_LINE, "\ncleanup () {\n  wait\n}" + CLEANUP_TRAP_LINE),), CLEANUP_SECOND),
+    ("a second cleanup function after the word function",
+     ((CLEANUP_TRAP_LINE, "\nfunction cleanup {\n  wait\n}" + CLEANUP_TRAP_LINE),), CLEANUP_SECOND),
+    ("a second cleanup function whose name a backslash and a line feed split",
+     ((CLEANUP_TRAP_LINE, "\nclean\\\nup() {\n  wait\n}" + CLEANUP_TRAP_LINE),), CLEANUP_SECOND),
+    ("no cleanup function", ((CLEANUP_HEAD_LINE, "\ntidy() {\n"),),
+     "holds 0 definitions of a cleanup function"),
+    ("a script cut off inside cleanup", ((CLEANUP_LOOP, None),), CLEANUP_DIFFERS),
+    ("the recorded text after false && on its first line",
+     ((CLEANUP_HEAD_LINE, "\nfalse && cleanup() {\n"),), "but not from the start of a line"),
+    ("no line that sets the exit trap to cleanup", ((CLEANUP_TRAP_LINE, "\n"),),
+     f"holds the line {CLEANUP_TRAP} 0 times"),
+    ("the line that sets the exit trap to cleanup twice",
+     ((CLEANUP_TRAP_LINE, CLEANUP_TRAP_LINE + CLEANUP_TRAP + "\n"),),
+     f"holds the line {CLEANUP_TRAP} 2 times"),
+    ("the line that sets the exit trap to cleanup before the function alone",
+     ((CLEANUP_TRAP_LINE, "\n"), (CLEANUP_HEAD_LINE, CLEANUP_TRAP_LINE + "cleanup() {\n")),
+     "before the end of the recorded text"),
+)
+
+
+def cleanup_wait_failures(path: Path = SCRIPT) -> list:
+    """The ways in which the script at path fails the comparison of its cleanup function with
+    CLEANUP_TEXT, as a list of failure texts, empty when it passes. A bare wait, which names no
+    pid, can loop forever after a trapped signal interrupts the pool's wait -n -p, printing that
+    a pid is not a child of this shell and never returning, so the recorded text reaps each
+    recorded job leader with a wait of its own. tools/test-run-all-checks-term-stress.py is the
+    manual tool that can reproduce that hang; this check is the deterministic guard that the
+    battery runs. It compares text and parses nothing inside the function. The script passes
+    only when all 3 of these hold:
+
+    - It holds CLEANUP_TEXT, the whole function from the line cleanup() { to its closing brace,
+      exactly once, and that 1 copy starts at the start of a line.
+    - It holds exactly 1 definition of cleanup. Once each backslash that a line feed follows is
+      taken out with that line feed, a definition is counted wherever the word function, white
+      space and the word cleanup stand, or the word cleanup and a pair of parentheses, with or
+      without white space.
+    - The line trap cleanup EXIT stands in it exactly once, after that copy.
+
+    A failure of the first 2 conditions says how cleanup differs from the recorded text, why
+    that text waits for each named pid, and that a change to cleanup needs a reviewed change of
+    CLEANUP_TEXT too; a failure of the third names the count or the place of that line.
+
+    Residual: the check closes a change to the text that it compares and nothing else. Text
+    outside the function that changes what runs still passes, such as a later definition of
+    cleanup that a sourced file makes, or that eval makes from text in which the count above
+    finds no definition, another exit trap, or a redefined kill or wait."""
+    name = path.name
+    text = path.read_bytes().decode("utf-8")
+    found = []
+    held = text.count(CLEANUP_TEXT)
+    start = text.find(CLEANUP_TEXT)
+    if held != 1:
+        found.append(f"cleanup in {name} differs from the recorded text, which the script holds "
+                     f"{held} times, not exactly once; {CLEANUP_WHY}")
+    elif start > 0 and text[start - 1] != "\n":
+        found.append(f"cleanup in {name} differs from the recorded text, which the script holds "
+                     f"once, but not from the start of a line; {CLEANUP_WHY}")
+    spelled = len(re.findall(r"\bfunction\s+cleanup\b|\bcleanup\s*\(\s*\)",
+                             text.replace("\\\n", "")))
+    if spelled != 1:
+        found.append(f"{name} holds {spelled} definitions of a cleanup function, not the 1 of the "
+                     f"recorded text; {CLEANUP_WHY}")
+    traps = [match.start() for match in re.finditer(f"^{re.escape(CLEANUP_TRAP)}$", text, re.M)]
+    if len(traps) != 1:
+        found.append(f"{name} holds the line {CLEANUP_TRAP} {len(traps)} times, not exactly once "
+                     f"after the recorded text of cleanup; {CLEANUP_TRAP_WHY}")
+    elif held == 1 and traps[0] < start + len(CLEANUP_TEXT):
+        found.append(f"{name} holds the line {CLEANUP_TRAP} before the end of the recorded text "
+                     f"of cleanup, not after it; {CLEANUP_TRAP_WHY}")
+    return found
+
+
+def cleanup_wait_cases(failures: list) -> int:
+    """The cleanup wait cases. The committed script must pass cleanup_wait_failures, and each
+    altered copy of CLEANUP_WAIT_EDITS, written in turn to a temporary folder, must fail it with
+    the failure that its entry names; a copy that cannot be made, because the script no longer
+    holds a text to alter exactly once, fails its case too. Returns the count of the cases, 1 for
+    the committed script and 1 for each altered copy, whatever they find."""
+    failures.extend(cleanup_wait_failures())
+    text = SCRIPT.read_bytes().decode("utf-8")
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = Path(tmp) / SCRIPT.name
+        for label, edits, want in CLEANUP_WAIT_EDITS:
+            altered = text
+            for old, new in edits:
+                if text.count(old) != 1 or altered.count(old) != 1:
+                    failures.append(f"cleanup wait, {label}: tools/run_all_checks.sh holds the text "
+                                    f"{old!r} {text.count(old)} times, not once, or an earlier "
+                                    "edit of the entry changed that, so no altered copy was made")
+                    altered = None
+                    break
+                if new is None:
+                    altered = altered[:altered.index(old) + len(old)]
+                else:
+                    altered = altered.replace(old, new)
+            if altered is None:
+                continue
+            copy.write_bytes(altered.encode("utf-8"))
+            found = cleanup_wait_failures(copy)
+            if not any(want in failure for failure in found):
+                failures.append(f"cleanup wait, {label}: the altered copy gave the failures "
+                                f"{found!r}, none of which holds {want!r}")
+    return 1 + len(CLEANUP_WAIT_EDITS)
 
 
 def coverage(failures: list) -> tuple:
@@ -2750,6 +2951,7 @@ def main() -> int:
         digest = hashlib.sha256(SCRIPT.read_bytes()).hexdigest()
         if digest != SCRIPT_SHA256:
             failures.append(f"tools/run_all_checks.sh has sha256 {digest}, not the reviewed {SCRIPT_SHA256}")
+        waits = cleanup_wait_cases(failures)
         reads = reading(failures)
         installs = install_cases(failures)
         count, steps, lines = coverage(failures)
@@ -2765,7 +2967,7 @@ def main() -> int:
         return 1
     print(f"OK: {count} workflows, {steps} run steps, {len(lines)} command lines in tools/run_all_checks.sh, "
           f"{cases} behaviour cases, {reads} reading cases, {installs} install step cases, "
-          f"{evidence} hung evidence cases")
+          f"{evidence} hung evidence cases, {waits} cleanup wait cases")
     return 0
 
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the structural integrity of `.aiqt/orchestration.json`.
+"""Validate the structure of `.aiqt/orchestration.json`.
 
 The AIQT orchestration hooks read `.aiqt/orchestration.json` (or the machine-local
 `.aiqt/orchestration.local.json`) and classify it `ok` only when it is a JSON object
@@ -52,9 +52,33 @@ be a regular file, so a FIFO, a device, or a directory at either path fails prom
 than blocking or reading as empty.
 
 Usage: check-orchestration-registry.py [registry-path]
-The path defaults to `<repo-root>/.aiqt/orchestration.json`. Exit 0 when the registry is
-genuinely absent (it is optional) or valid; exit 1 on a structural defect or an unreadable
-present registry.
+The one optional operand is the registry path, defaulting to `<repo-root>/.aiqt/orchestration.json`.
+The gate takes no options: an operand that begins with "-" (such as "-c", "--help", or "-") is
+refused with exit 1 naming the operand, never read as the path of an absent registry, and so is
+every operand beyond the first, an empty operand (the usual residue of an unset shell variable),
+an operand containing a NUL character (no filesystem path can contain one, and os.lstat raises
+ValueError on it; main() and validate() each refuse one, so an in-process call ends in a verdict,
+not in a traceback), an operand whose first character is a Unicode dash (category Pd, or the minus sign
+U+2212: the mangled spelling of an ASCII option), a RELATIVE operand naming a path that does not
+exist from the current directory (the in-tree callers pass ".aiqt/orchestration.json" from the
+repository root, where it exists, so a missing relative operand means the gate ran in the wrong
+directory, not that the registry is absent), an ABSOLUTE operand that ends with "/", "/.", or
+"/.." and names no existing path (that spelling can never name a regular file, so it is a mangled
+caller line, never a deliberately named absent registry), and an ABSOLUTE operand that contains a
+".." component and names no existing path (the literal path lstat walks and the path the spelling
+textually resolves to differ, so "absent" is undecidable from the lstat alone: /x/missing/../y
+fails lstat on the missing hop even when /x/y is a present registry that would then go
+unvalidated). Exit 0 when the registry is genuinely
+absent (it is optional) or valid; exit 1 on a refused operand, a structural defect, or an
+unreadable present registry. A plain ABSOLUTE operand naming a path that does not exist still
+passes as absent, as does the absolute default path: absence keeps the suite inert by design,
+and the committed
+registry's continued presence is pinned by the gate tests, not here. Every message that names the
+registry path or an operand echoes it verbatim only when it is safe to print; a path carrying a
+control (0x00 to 0x1f, or 0x7f to 0x9f), format (any character of category Cf), line or paragraph
+separator (U+2028, U+2029), or surrogate character is printed repr-escaped (the spelling the operand
+refusals use), so no operand can put raw terminal control bytes, a line break a log viewer honours,
+or visually reordering characters into gate output.
 """
 import json
 import math
@@ -64,6 +88,7 @@ import posixpath
 import re
 import stat
 import sys
+import unicodedata
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_REGISTRY = os.path.join(ROOT, ".aiqt", "orchestration.json")
@@ -180,9 +205,11 @@ RECORD_KEYS = {"findings", "pending_decisions", "handoff"}
 # declares 24.
 LEASE_KEYS = {"path", "max_age_hours"}
 # A gate-side sanity bound on `lease.max_age_hours`, STRICTER than the hook. The hook's lease-freshness
-# read (aiqt_hooks.py:22619-22630) checks only `max_age_hours > 0` and applies NO upper bound to it (the
-# freshness window is `max_age * 3600`). _ORCH_MAX_HORIZON_HOURS = 8760 (aiqt_hooks.py:23213) bounds the
-# STALENESS schema's task_hours/external_hours (aiqt_hooks.py:23246-23247), NOT the lease. Capping the
+# read (aiqt_hooks.py:22619-22630) takes a null horizon as no horizon (22620) and classifies any other
+# through `_orch_lease_age_class` (22578-22581), which refuses a boolean, zero, negative, NaN, Infinity,
+# and any other non-number as cannot-evaluate, but applies NO upper bound to a valid positive horizon
+# (the freshness window is `max_age * 3600`). _ORCH_MAX_HORIZON_HOURS = 8760 (aiqt_hooks.py:23213) bounds
+# the STALENESS schema's task_hours/external_hours (aiqt_hooks.py:23246-23247), NOT the lease. Capping the
 # committed lease at one year here is stricter than the hook, which is fail-safe for a committed artefact.
 MAX_AGE_HOURS_MAX = 8760
 # POSIX filesystem length limits, applied as a pure commit-time string check to every declared path.
@@ -234,17 +261,81 @@ def _is_windows_shaped(text):
 
 
 def _has_unsafe_char(text):
-    # A control character (below 0x20 or 0x7f DEL) OR a lone surrogate code point (0xD800 to 0xDFFF) in a
-    # declared path is load-bearing to reject, not cosmetic. Both crash the same PreToolUse path.
+    # Refuses a control character (below 0x20 or 0x7f DEL) and a lone surrogate code point (0xD800 to
+    # 0xDFFF). Part of that set is load-bearing to reject, not cosmetic: it can crash a PreToolUse path.
     # Control character: a NUL in a record path reaches os.path.realpath inside orch_resume_barrier
-    # (aiqt_hooks.py:33588), which raises ValueError. Surrogate: a lone surrogate CANNOT be UTF-8 encoded
-    # (it is unpaired), so when the hook resolves the declared path (os.path.realpath / open in
-    # orch_resume_barrier, aiqt_hooks.py:33588-33590, a PreToolUse event) the encode to the filesystem
-    # encoding raises UnicodeEncodeError. Either crash makes the PreToolUse dispatcher fail closed exit 2
-    # (aiqt_hooks.py:38262-38334) -- the one route by which a stage-1 key could reach a blocking outcome.
-    # Rejecting surrogates here closes exactly the route the control-char rejection claims to close.
+    # (aiqt_hooks.py:33590, the allow-prefix resolution), which raises ValueError. Surrogate: when the
+    # hook resolves the declared path (os.path.realpath in orch_resume_barrier, aiqt_hooks.py:33590, a
+    # PreToolUse event), the encode to the filesystem encoding raises UnicodeEncodeError for a lone
+    # surrogate OUTSIDE 0xDC80 to 0xDCFF; on a POSIX host the surrogateescape handler encodes 0xDC80
+    # to 0xDCFF to single bytes without raising. Either crash makes the PreToolUse dispatcher fail
+    # closed exit 2 (aiqt_hooks.py:38262-38334) -- the one route by which a stage-1 key could reach a
+    # blocking outcome.
+    # The gate still refuses EVERY surrogate (the 0xD800 to 0xDFFF test below), a conservative choice:
+    # the refused set is strictly wider than the crash set, so the crash route stays closed whatever
+    # error handler the host's filesystem encoding uses.
     # The gate closes it for the committed file (matching _wrtscp/companion_stores).
     return any(ord(ch) < 0x20 or ord(ch) == 0x7f or 0xD800 <= ord(ch) <= 0xDFFF for ch in text)
+
+
+def _has_display_unsafe_char(text):
+    # The display-only companion to _has_unsafe_char, deliberately a SEPARATE predicate:
+    # _has_unsafe_char is the registry CONTENT rule (declared paths, enumerator argv, tool names, and
+    # the escape name, at its call sites below). It covers the characters that crash the hook and some
+    # that do not, so widening it further would reject more registries that the hook handles. Output
+    # safety needs a wider net than that rule: category Cc covers the whole control range, 0x00 to 0x1f AND
+    # 0x7f to 0x9f (including 0x9b, the 8-bit CSI some UTF-8 terminals honour), category Cf covers
+    # the bidirectional controls (U+202A to U+202E, U+2066 to U+2069, U+200E, U+200F, U+061C)
+    # and the zero-width characters (U+200B to U+200D, U+2060, U+FEFF) that can visually
+    # reorder or hide parts of a printed path in a log, and category Cs covers the lone
+    # surrogates that can crash print itself. Categories Zl and Zp are their single members
+    # U+2028 (line separator) and U+2029 (paragraph separator): a terminal does not break on
+    # them, but a Unicode-conformant log viewer renders either as a mandatory line break
+    # (UAX #14 class BK), the same forged-log-line class as a raw CR, so they must not print
+    # raw. The other separator category, Zs, stays verbatim: its members are visible-width
+    # spaces that cannot forge a line boundary, and escaping them would quote legitimately
+    # named paths.
+    # Known residual, accepted: an invisible character OUTSIDE these five categories still
+    # prints raw. Measured against the Unicode Default_Ignorable_Code_Point set (the code
+    # points a conformant renderer may show with no visible glyph), the classes that still
+    # print raw are Mn (among them U+034F COMBINING GRAPHEME JOINER and the variation
+    # selectors, 0xFE00 to 0xFE0F and 0xE0100 to 0xE01EF), Lo (the Hangul fillers U+115F,
+    # U+1160, U+3164, and U+FFA0), and Cn (the reserved code points inside the
+    # default-ignorable ranges); beyond that set, blank-rendering visible-category
+    # characters (U+2800 BRAILLE PATTERN BLANK, So) and cross-script homoglyph letters
+    # render deceptively too. All of these are the display-spoofing class only, the same
+    # class as Zs: none is a UAX #14 class BK mandatory break, so none can forge a log
+    # line boundary, none can put a raw terminal control byte on the wire for a reader
+    # that decodes the gate's UTF-8 output as UTF-8 (the UTF-8 form of many of these
+    # characters holds bytes in the 8-bit control range 0x80 to 0x9F; U+115F encodes as e1 85 9f,
+    # so a reader that mis-decodes the stream as a single-byte set such as Latin-1
+    # reads those bytes as 8-bit controls; that mis-decoding reader is outside this
+    # claim), and none crashes print. They can only make two distinct paths render
+    # alike, and no escape
+    # predicate closes that class (a homoglyph is a fully visible letter). Widening to the
+    # default-ignorable set would quote legitimately named paths, because U+FE0F is the
+    # emoji presentation selector that ordinary emoji file names carry, and would pin a
+    # hand-copied range table to one Unicode version (Python exposes no
+    # Default_Ignorable_Code_Point query), so the residual is accepted instead. Note the
+    # version dependence runs the other way for two examples often cited with this class:
+    # U+180E and the tag characters (U+E0001, U+E0020 to U+E007F) are category Cf on
+    # current Unicode data (16.0 here) and already escape.
+    # Every character _has_unsafe_char rejects is Cc or Cs,
+    # so this predicate holds for every character that rule refuses.
+    return any(unicodedata.category(ch) in ("Cc", "Cf", "Cs", "Zl", "Zp") for ch in text)
+
+
+def _display(path):
+    # Name a registry path or operand in gate output. A safe path is echoed verbatim, so the
+    # caller-facing messages keep their long-standing spelling; a path carrying a control (0x00
+    # to 0x1f, or 0x7f to 0x9f), format (any character of category Cf), line or paragraph
+    # separator (U+2028, U+2029), or surrogate character is
+    # repr-escaped instead, the same spelling the operand refusals in main() print with {!r}.
+    # Formatted with plain {}, a crafted
+    # operand puts raw terminal control bytes (or a CR that can forge a log line) into gate stdout
+    # and stderr, and a lone surrogate crashes print or, on a surrogateescape stream, leaves as a raw byte.
+    text = str(path)
+    return repr(text) if _has_display_unsafe_char(text) else text
 
 
 def _norm_pathspell(p):
@@ -275,8 +366,8 @@ def _contains_or_equal(child, parent):
 
 def _check_declared_path(label, value):
     # A registry-declared path (a record surface, the lease, the state dir, a companion store) must be a
-    # non-empty absolute string with no control or surrogate character, the same shape the hook's _orch_path
-    # plus its realpath walk need.
+    # non-empty absolute string with no control or surrogate character. That is stricter than what the hook's
+    # _orch_path plus its realpath walk need: _has_unsafe_char states which characters crash that walk.
     if not isinstance(value, str) or not value:
         _fail("`{}` must be a non-empty string, got {!r}".format(label, value))
     if _is_windows_shaped(value):
@@ -323,26 +414,26 @@ def _read_regular_text(path, label):
     try:
         fd = os.open(path, flags)
     except OSError as exc:
-        _fail("{} ({}) is present but unreadable: {}".format(label, path, exc))
+        _fail("{} ({}) is present but unreadable: {}".format(label, _display(path), exc))
     chunks = []
     try:
         st = os.fstat(fd)
         if not stat.S_ISREG(st.st_mode):
             _fail("{} ({}) is not a regular file (file mode {:o}); a FIFO, a device, or a directory is "
-                  "refused rather than read".format(label, path, stat.S_IFMT(st.st_mode)))
+                  "refused rather than read".format(label, _display(path), stat.S_IFMT(st.st_mode)))
         while True:
             chunk = os.read(fd, 65536)
             if not chunk:
                 break
             chunks.append(chunk)
     except OSError as exc:
-        _fail("{} ({}) is present but unreadable: {}".format(label, path, exc))
+        _fail("{} ({}) is present but unreadable: {}".format(label, _display(path), exc))
     finally:
         os.close(fd)
     try:
         return b"".join(chunks).decode("utf-8")
     except UnicodeDecodeError as exc:
-        _fail("{} ({}) is not valid UTF-8: {}".format(label, path, exc))
+        _fail("{} ({}) is not valid UTF-8: {}".format(label, _display(path), exc))
 
 
 def _hook_matcher_tools(event, hook_name, key):
@@ -380,7 +471,20 @@ def _hook_matcher_tools(event, hook_name, key):
     return names
 
 
-def validate(path):
+def validate(path, absent_refusal=None):
+    # `absent_refusal`, when given, is the refusal text an operand-shape rule in main() prepared
+    # for the case that `path` does not exist: main() does not lstat the operand itself, so the
+    # lstat below is the ONE presence decision (no shape rule has an lstat of its own that could
+    # disagree with this one), and a missing path fails with that text instead of passing as absent.
+    # A NUL cannot appear in any filesystem path: os.lstat raises ValueError (not OSError) on one,
+    # which the handlers below deliberately do not catch, so refuse it here as a clean FAIL. The
+    # kernel refuses a NUL inside argv at exec time, and main() refuses a NUL operand before it
+    # calls validate(), so only an in-process validate() call can carry one this far; without this
+    # check that call would end in an uncaught traceback rather than a verdict.
+    if "\0" in str(path):
+        _fail("registry path {!r} contains a NUL character; no filesystem path can contain one, so "
+              "it is refused rather than raised out of os.lstat as an uncaught "
+              "ValueError".format(str(path)))
     # Presence, matching the hook: a genuine FileNotFoundError on lstat is absence (pass); any other
     # stat fault (a permission error, a symlink loop) or a read failure (a dangling symlink follows to a
     # missing target) is a present-but-unreadable registry, which the hook classifies `bad`, so fail
@@ -388,10 +492,13 @@ def validate(path):
     try:
         os.lstat(path)
     except FileNotFoundError:
-        print("check-orchestration-registry: no {} (optional); nothing to validate.".format(path))
+        if absent_refusal is not None:
+            _fail(absent_refusal)
+        print("check-orchestration-registry: no {} (optional); nothing to "
+              "validate.".format(_display(path)))
         return
     except OSError as exc:
-        _fail("cannot stat {}: {}".format(path, exc))
+        _fail("cannot stat {}: {}".format(_display(path), exc))
     # The registry is read through _read_regular_text: a non-blocking open plus an fstat
     # S_ISREG check, so a FIFO, a device, or a directory at the registry path fails promptly instead of
     # blocking the gate or reading as empty, and a non-UTF-8 registry is a clean FAIL, not a traceback.
@@ -404,9 +511,9 @@ def validate(path):
         # ValueError covers ordinary malformed JSON; RecursionError (NOT a ValueError) covers deeply
         # nested JSON (e.g. many thousands of open brackets) that overflows json's recursive scanner.
         # Catching it keeps the gate a clean FAIL rather than an uncaught traceback (still fail-closed).
-        _fail("{} is not valid JSON: {}".format(path, exc))
+        _fail("{} is not valid JSON: {}".format(_display(path), exc))
     if not isinstance(obj, dict):
-        _fail("{} top level must be a JSON object, got {}".format(path, type(obj).__name__))
+        _fail("{} top level must be a JSON object, got {}".format(_display(path), type(obj).__name__))
     # `version` must be exactly the integer 1. bool is a subclass of int, so exclude it explicitly;
     # this mirrors the hook's `type(version) is int and version == 1` classification.
     version = obj.get("version")
@@ -559,6 +666,14 @@ def validate(path):
         # (env, nice, timeout, a shell, a renamed script, or any other executable) is admitted:
         #   - argv[0] is resolved with os.path.realpath(strict=True); one that cannot be resolved (absent, a
         #     dangling link, a link loop, or unreadable) is a cannot-evaluate and fails closed;
+        #   - the RESOLVED argv[0] must be a regular file: the hook execs it at run time (`subprocess.run`
+        #     at aiqt_hooks.py:22833) and fails closed on a directory, a FIFO, or a device there, so the
+        #     gate refuses a non-regular argv[0] rather than admit it on its resolved name;
+        #   - the mode of the RESOLVED argv[0] must carry at least one execute bit (user, group, or
+        #     other): execve of a regular file whose mode has no execute bit fails for EVERY caller, so
+        #     the hook cannot run it. The gate judges the MODE BITS, never os.access for its own user:
+        #     the gate (a CI runner, a host clone) and the hook can run as different users, and an
+        #     os.access verdict would depend on which of them asks;
         #   - the RESOLVED basename must fully match ENUM_PYTHON_NAME (python, python3, or python3.N with an
         #     optional one-letter build suffix); the declared spelling is not consulted, so a symlink alias
         #     is judged by its target;
@@ -567,16 +682,39 @@ def validate(path):
         #     nor "-m", nor any further interpreter option can take the place of the script, and it is
         #     pinned to a canonical RELATIVE path inside the repository (see the operand rule below).
         # Disclosed residual: a Python interpreter installed under a name outside the allowlist (pypy3, for
-        # example) is rejected, not admitted; a non-Python executable installed under an allowlisted name is
-        # admitted on that name, because the gate judges the resolved name and never executes argv[0]; and a
-        # script that itself spawns an unisolated child process is not inspected. Resolution is judged at
-        # gate time, on the machine running the gate; the hook resolves argv[0] again when it runs it
-        # (`subprocess.run` at aiqt_hooks.py:22833).
+        # example) is rejected, not admitted; a non-Python REGULAR FILE installed under an allowlisted name
+        # with an execute bit is admitted on that name, because the gate judges the resolved name, the file
+        # type, and the mode execute bits, and never executes or reads argv[0] (executing it at gate time
+        # would run registry-named code in CI, and content inspection would misjudge a legitimate
+        # interpreter shim, a script, on hosts that use one); a file that SOME user can execute but the
+        # hook's user cannot (an owner-only mode under another owner, for example) is admitted, because
+        # which user the hook runs as is a runtime property this gate cannot see; and a script that itself
+        # spawns an unisolated child process is not inspected. Resolution is judged at gate time, on the
+        # machine running the gate; the hook resolves argv[0] again when it runs it (`subprocess.run` at
+        # aiqt_hooks.py:22833).
         try:
             real_argv0 = os.path.realpath(argv[0], strict=True)
         except (OSError, ValueError) as exc:
             _fail("`enumerator.argv[0]` ({!r}) cannot be resolved at gate time ({}); whether it is a Python "
                   "interpreter that needs \"-I\" cannot be evaluated, so it is rejected".format(argv[0], exc))
+        try:
+            _argv0_st = os.stat(real_argv0)
+        except OSError as exc:
+            _fail("`enumerator.argv[0]` ({!r}) resolves to {!r} but cannot be inspected at gate time ({}); "
+                  "whether it is a regular file cannot be evaluated, so it is rejected".format(
+                      argv[0], real_argv0, exc))
+        if not stat.S_ISREG(_argv0_st.st_mode):
+            _fail("`enumerator.argv[0]` ({!r}) resolves to {!r}, which is not a regular file (file mode "
+                  "{:o}); the hook execs argv[0] at run time (`subprocess.run` at aiqt_hooks.py:22833) and "
+                  "fails closed on a directory, a FIFO, or a device there, so the gate refuses it rather "
+                  "than pass a registry the hook cannot run".format(
+                      argv[0], real_argv0, stat.S_IFMT(_argv0_st.st_mode)))
+        if not _argv0_st.st_mode & 0o111:
+            _fail("`enumerator.argv[0]` ({!r}) resolves to {!r}, a regular file whose mode ({:o}) has no "
+                  "execute bit; execve of such a file fails for every caller, so the hook cannot run it "
+                  "(`subprocess.run` at aiqt_hooks.py:22833) and the gate refuses it rather than pass a "
+                  "registry the hook cannot run".format(
+                      argv[0], real_argv0, stat.S_IMODE(_argv0_st.st_mode)))
         if not ENUM_PYTHON_NAME.fullmatch(os.path.basename(real_argv0)):
             _fail("`enumerator.argv[0]` ({!r}) resolves to {!r}, which is not a Python interpreter (python, "
                   "python3, or python3.N); the gate admits only an isolated Python interpreter running a "
@@ -787,8 +925,8 @@ def validate(path):
     # by an explicit `state_dir`. When `state_dir` is OMITTED the hooks do NOT stop using a state dir --
     # _state_dir_from_registry (aiqt_hooks.py:22133-22146) falls back to
     # ${XDG_STATE_HOME:-~/.local/state}/aiqt-guardrails/orch/<repo-key>/, and orch_resume_audit still replaces
-    # `<state_dir>/resume-barrier.json` there through _orch_barrier_write, which writes a temporary file
-    # beside it and then calls os.replace (aiqt_hooks.py:33324-33325). A record/lease path
+    # `<state_dir>/resume-barrier.json` there through _orch_barrier_write (called at aiqt_hooks.py:33324-33325),
+    # which writes a temporary file beside it and calls os.replace (aiqt_hooks.py:33256). A record/lease path
     # landing inside that DEFAULT dir is clobbered exactly as in a declared-state_dir collision, but
     # the collision check below runs only `if "state_dir" in obj`, so the default-dir sibling slips through
     # (reproduced: gate exit 0, then the hook clobbers the declared record). Requiring
@@ -977,11 +1115,103 @@ def validate(path):
     arming = [k for k in ("record", "lease", "state_dir", "dispatch_tools", "enumerator", "yield_tools",
                           "mode", "attestations", "mistakes_register", "staleness", "escape") if k in obj]
     summary += ", arming keys: {}".format(", ".join(arming)) if arming else ", no arming keys"
-    print("check-orchestration-registry: OK ({}: {})".format(path, summary))
+    print("check-orchestration-registry: OK ({}: {})".format(_display(path), summary))
 
 
 def main(argv):
-    validate(argv[1] if len(argv) > 1 else DEFAULT_REGISTRY)
+    # The registry path is the gate's only operand and the gate takes no options. Reading argv[1]
+    # unconditionally made an option-shaped operand such as "-c" or "--help" the path of an absent
+    # optional registry, so the gate printed "no -c (optional); nothing to validate." and exited 0:
+    # one flag added to a caller's command line silently disabled the gate while reporting success,
+    # and a second operand was silently ignored. Both shapes are refused, naming the operand.
+    # Six further operand shapes that no caller deliberately names as a registry are refused the
+    # same way, each one otherwise the same silent-disable route (the gate prints "no <operand>
+    # (optional); nothing to validate." and exits 0 while the committed registry goes unvalidated),
+    # except the NUL shape, for which validate() has a refusal of its own wording (see its bullet):
+    #   - an empty operand, which cannot name a file (the kernel rejects an empty path with ENOENT)
+    #     and is usually the residue of an unset or empty shell variable, as in `... "$REG"`;
+    #   - an operand containing a NUL character, which no filesystem path can contain: os.lstat
+    #     raises ValueError (not OSError) on it. Without this refusal validate() refuses it instead, but only
+    #     as the single operand, with no leading dash and, if relative, from a folder that exists. The kernel
+    #     refuses a NUL inside argv at exec time, so only an in-process main() call can carry one here;
+    #   - an operand whose first character is a Unicode dash (category Pd, such as an en dash, or
+    #     the minus sign U+2212): the copy-paste-mangled spelling of an ASCII option, which the
+    #     startswith("-") rule above cannot see;
+    #   - a RELATIVE operand naming a path that does not exist from the current directory. The
+    #     in-tree callers (.github/workflows/orchestration-registry.yml:181 and
+    #     tools/run_all_checks.sh:366) pass the relative ".aiqt/orchestration.json" from the
+    #     repository root, where the committed registry exists, so a missing relative operand means
+    #     the gate was started from the wrong directory, never a deliberately named absent registry;
+    #   - an ABSOLUTE operand that ends with "/", "/.", or "/.." and names no existing path: that
+    #     spelling can never name a regular file (a registry is a regular file), so it is a mangled
+    #     caller line, such as a "$DIR/" join whose tail went missing, never a deliberately named
+    #     absent registry. An EXISTING path spelled that way still reaches validate(), which
+    #     classifies it (a directory is not a regular file; a regular file with a trailing slash
+    #     fails lstat with ENOTDIR), so this rule changes none of those verdicts or messages;
+    #   - an ABSOLUTE operand that contains a ".." component and names no existing path: lstat
+    #     walks the LITERAL spelling and fails ENOENT on the first missing hop, while the spelling
+    #     textually resolves somewhere else, so "absent" cannot be decided from that lstat.
+    #     <root>/no-such-dir/../.aiqt/orchestration.json resolves to the committed registry, which
+    #     would pass unvalidated while the gate reports it absent with exit 0: the same
+    #     silent-disable class as the option-shaped operands above. An EXISTING path spelled
+    #     through ".." (every hop present) still reaches validate() unchanged, and the in-tree
+    #     callers pass no ".." spelling. Refusal, not normalize-and-retarget: normpath is lexical
+    #     (it ignores symlinks), so quietly validating the normalized path could validate a
+    #     different file than the one a resolving open would read.
+    # A plain ABSOLUTE operand naming a nonexistent path still passes as absent, as does the
+    # absolute DEFAULT_REGISTRY: absence keeps the suite inert by design, and an absolute spelling
+    # does not depend on where the caller sits.
+    operands = argv[1:]
+    for operand in operands:
+        if not operand:
+            _fail("operand {!r} is empty; an empty operand cannot name a registry (it is usually "
+                  "the residue of an unset shell variable), so it is refused rather than read as "
+                  "the path of an absent optional registry".format(operand))
+        if "\0" in operand:
+            _fail("operand {!r} contains a NUL character; no filesystem path can contain one "
+                  "(os.lstat raises ValueError on one), so "
+                  "the operand is refused rather than read as the path of an absent optional "
+                  "registry".format(operand))
+        if operand.startswith("-"):
+            _fail("operand {!r} begins with \"-\"; this gate takes no options, so an option-shaped "
+                  "operand is refused rather than read as the path of an absent optional "
+                  "registry".format(operand))
+        if unicodedata.category(operand[0]) == "Pd" or operand[0] == "\u2212":
+            _fail("operand {!r} begins with the Unicode dash {!r} (U+{:04X}); this gate takes no "
+                  "options, and a dash-like first character is the mangled spelling of an option, "
+                  "so the operand is refused rather than read as the path of an absent optional "
+                  "registry".format(operand, operand[0], ord(operand[0])))
+    if len(operands) > 1:
+        _fail("unexpected extra operand {!r}; this gate takes at most one operand, the registry "
+              "path".format(operands[1]))
+    # The three absence-refusing shape rules below are purely TEXTUAL here: none of them calls
+    # lstat. A rule that looked at the operand itself and let validate() lstat it again would read
+    # an operand present at its own look but removed before validate()'s as an absent optional
+    # registry with exit 0 (check-then-use). Presence is decided by the single lstat in validate(),
+    # which receives the shape-specific refusal text and fails with it on FileNotFoundError instead
+    # of passing the operand as absent; a present operand, and a present-but-faulting one (any other
+    # OSError), reach the verdicts and messages validate() gives any path. Rule precedence is the
+    # order of the chain below: relative beats trailing beats "..".
+    absent_refusal = None
+    if operands and not os.path.isabs(operands[0]):
+        absent_refusal = ("relative operand {!r} does not exist from the current directory ({!r}); the "
+                          "in-tree callers pass a relative registry path from the repository root, so a "
+                          "missing relative operand means the gate ran in the wrong directory, and it is "
+                          "refused rather than read as the path of an absent optional "
+                          "registry".format(operands[0], os.getcwd()))
+    elif operands and (
+            operands[0].endswith("/") or operands[0].endswith("/.") or operands[0].endswith("/..")):
+        absent_refusal = ("absolute operand {!r} ends with \"/\", \"/.\", or \"/..\" and names no existing "
+                          "path; that spelling can never name a regular registry file, so the operand is "
+                          "refused rather than read as the path of an absent optional "
+                          "registry".format(operands[0]))
+    elif operands and ".." in operands[0].split("/"):
+        absent_refusal = ("absolute operand {!r} contains a \"..\" component and names no existing path; "
+                          "the path it textually resolves to ({!r}) may name a present registry that "
+                          "would then go unvalidated, so the operand is refused rather than read as the "
+                          "path of an absent optional registry".format(
+                              operands[0], os.path.normpath(operands[0])))
+    validate(operands[0] if operands else DEFAULT_REGISTRY, absent_refusal)
 
 
 if __name__ == "__main__":
