@@ -187,8 +187,9 @@ a quote of only part of a line, text more than 1 line off, changed or missing wo
 a dropped comment marker, or any other changed character fails it.
 These quote and leg-failure conditions bind review legs only, not seed or drafter output, whose
 cited evidence is checked at source (coordinator ruling under Maintainer Prime's delegation,
-2026-11-15). Every QA brief states this rule in the same words for every family and asks for the
-same claims block, and 1 checker applies it to the legs of every family. While a QA STEP waits
+2026-11-15). Every QA brief states this rule in the same words for every family. The brief of
+each `orch-verify` leg asks for the same claims block, and 1 checker applies it to those
+legs; neither is asked of a Qwen leg on a Spark. While a QA STEP waits
 for a leg of the pair or for a required third leg (VERIFIER DIVERSITY below), a failed leg
 does not end that wait, whatever the family. Fleet standard 18 is the governing text for what
 follows every failed review leg, whatever its family, a required third-family leg included:
@@ -207,7 +208,9 @@ decision of 2026-12-24), stated once, here: a cost-cap stop is not a failed leg 
 the seat or reduces the families; for a spend-window cap, wait and re-send on the same model;
 for the per-request cap, trim or split the brief and re-send on the same model; neither uses
 the retry or the backup; if a brief cannot be cut under the per-request cap without dropping
-required content, hold that step and surface it, with no vendor substitution.
+required content, hold that step and surface it, with no vendor substitution. A cost-cap stop
+is a run that a spend-window cap or the per-request cap ended; a run that ends `EXHAUSTED`
+with neither cap reached is a failed leg under (1).
 
 OPENAI ROLE LIMIT: an OpenAI model may review ONLY; it NEVER seeds, plan-combines, drafts the
 implementation, or fixes, and it NEVER reviews security, guard, hook, gate, check, gate-runner
@@ -236,17 +239,16 @@ The definitions of a critical change and of a security-control review below, and
 below, bind every change, whatever family reviews it.
 A CRITICAL change is a change to anything on the critical tier's fleet-wide list, which fleet
 standard 18 sets; this project keeps no critical scope of its own. A security-control review
-(a review of a change on that list that touches, in whole or in part, a guard, hook, sandbox,
-filter, or permission check) is a review of a critical change, and a change whose
-classification is doubtful counts as critical, the heavier tier
-when in doubt. A critical change is never graded light:
+is a review of a change that touches a guard, hook, sandbox, filter or permission check,
+whether or not that list names it; as a project rule, such a change takes the last row of
+the table of fleet standard 18 and the grade of a critical change.
+A critical change is never graded light:
 it is of the sensitive tier,
 and it runs on the terms that the machine-local "Working method" section gives the
 sensitive tier, whatever that section's own entry conditions for that tier say. VERIFIER
-DIVERSITY sets its panel by pointer to the table of fleet standard 18, in which the
-classification selects the row, the stricter one where 2 fit. The orchestrator classifies
-each item as critical or not by reading its diff, and counts a doubtful classification as
-critical, with its reason recorded; it classifies each review at brief time, checks that no
+DIVERSITY sets its panel by pointer to that table. The orchestrator classifies each change by
+reading its diff: it names the row of that table, the stricter row where it is in doubt, with
+its reason recorded; it classifies each review at brief time, checks that no
 leg of an OpenAI model is sent on code that this limit bars and that the wording of each
 brief for such a leg keeps this limit, and records the classifications and the check in the
 item QA record (the QA notes on the item's entry in the backlog file, carried into the
@@ -259,8 +261,8 @@ AIQT HOLD: plan-production throughput NEVER shortens a change's per-tier QA.
 
 ## Tiers and the QA cycle (per the machine-local /opt/cleanlanguage/.claude/CLAUDE.md)
 
-The tiers (light, substantive, and sensitive) and the per-change QA cycle (the round budget,
-failed rounds, convergence, and parking) are defined in that file's "Working method" section,
+The tiers (light, substantive, and sensitive) and the project rules of the per-change QA
+cycle are defined in that file's "Working method" section,
 under fleet standards 13 and 18 and the project verifier-panel rule; do not restate them
 here, except that FAILED LEG above defines a failed leg of every family, the
 OPENAI ROLE LIMIT above defines a critical change, bars a light grade for it
@@ -288,8 +290,7 @@ stricter than that table, its row for pure bookkeeping is not used: every change
 item included, has the pair. The classification that the OPENAI ROLE LIMIT sets selects the
 row and the tier. A change whose row has no third family gets one only for a need recorded
 in the item QA record before its leg is sent; no standing class or rule adds one. Fleet
-standard 13 sets the rounds and when QA has converged; the machine-local "Working method"
-section holds this project's round budget under it. Fleet standard 18 sets which family a
+standard 13 sets the rounds and when QA has converged. Fleet standard 18 sets which family a
 model is, which legs count, the Qwen route and the record of a Qwen review, what follows a
 failed leg, the single-family fallback, which never accepts or converges a change, and the
 patch-id exception at landing. The project verifier-panel rule

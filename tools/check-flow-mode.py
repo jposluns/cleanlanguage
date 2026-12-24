@@ -31,8 +31,9 @@ fails when any of them is missing:
 - the file must hold the sentence that an absent mode record is read as unattended, in the words
   "reads an absent mode record as unattended" or "an absent mode record is read as unattended",
   in any letter case and matched across line breaks;
-- each of the 7 paragraphs of flow.md into which this change writes rule text, outside the mode
-  section, must be in the file once and unchanged: the header, the cycle steps (cycle step 4,
+- each of the 7 paragraphs of flow.md that PARAGRAPHS names, all outside the mode section and
+  not every paragraph that holds rule text, must be in the file once and unchanged: the
+  header, the cycle steps (cycle step 4,
   GRADE, among them), the seeding paragraph, FAILED LEG (the count of the decisions of its whole-line
   rule among its text), the OPENAI ROLE LIMIT, the tiers paragraph and
   VERIFIER DIVERSITY. A line ends at a line feed, a carriage return, or a carriage return and a
@@ -178,7 +179,8 @@ ABSENT_RULE = re.compile(r"(?i)\breads an absent mode record as unattended\b"
 LINE_END = re.compile(r"\r\n|\r|\n")
 WHITE_SPACE = re.compile(r"\s+")
 
-# The 7 paragraphs of flow.md into which this change writes rule text, outside the mode section,
+# The 7 pinned paragraphs of flow.md, all outside the mode section and not every paragraph that
+# holds rule text,
 # each with the name the report gives it, the text it starts with, and the sha256 of its text
 # with its white space collapsed. flow.md is the only copy of their text. Each sha256
 # stands alone on its line in the form of DIGEST_LINE, so the update that clears the report of
@@ -191,13 +193,13 @@ PARAGRAPHS = [
     ("the seeding paragraph", "Per item (the machine-local",
      "47cffeac68a4ce86e2c9fa0d6d8e1bed30289f2401f572efde9de96c9d3af7ec"),
     ("FAILED LEG", "FAILED LEG (every family, every tier):",
-     "3ab38b81a4c36543fb644f3f53da1eb2c31d9b90b605174bc290f29fe9e4a98d"),
+     "a53e16df620a1138fa617e05a2e1e2256a3e828a85157107b4c57052d97e6b70"),
     ("the OPENAI ROLE LIMIT", "OPENAI ROLE LIMIT: ",
-     "d322aad601a728ea66027401c78117ceec0c805cad46b58e0797e55b33d914ec"),
+     "8fabe5c3b1fa01a7d437f4e2e410f21abb4fc7b1e87586c21dbfa64e3b9331b4"),
     ("the tiers paragraph", "The tiers (light, substantive, and sensitive)",
-     "7cc1c447ec3a392a25e4c74cc9c3dae4bc71efee9ed0c56ebce55c8cf7fd4623"),
+     "e5b5a345f2b180d8888b56793ab9a498118959e58fb1d223de864987777c92d5"),
     ("VERIFIER DIVERSITY", "VERIFIER DIVERSITY (QA, every tier):",
-     "ca07ade3d6f814ff893b20044855330443a2111a8131093e6d657585f3672d91"),
+     "ca0462e6a7303f7d7647441397e2486f6cc92373bee28de6a6bb3c445d9af812"),
 ]
 DIGEST_LINE = "     \"{}\"),"
 TABLE_FILE = "tools/check-flow-mode.py"
