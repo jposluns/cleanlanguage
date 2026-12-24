@@ -180,8 +180,11 @@ defence against a tool written to evade them. Residuals, each a path that passes
   test's environment and with GIT_CEILING_DIRECTORIES naming the folder that holds the copy, which, as
   git's documentation states (not checked here), stops git's search for a repository above the copy,
   so a precondition that reads git, such as the refusal of tools/check-portable-text-sync.sh --update
-  to record a new skill-source hash while a hand-maintained file is unchanged, cannot fire in the copy,
-  and that command can pass here and still be refused in a working tree.
+  to record a new skill-source hash while a hand-maintained file or the short skill is unchanged, cannot
+  fire in the copy. That command asks git only when the recorded hash differs from the skill source:
+  while the 2 agree it passes here, and when they differ it fails here, since git finds no commit at
+  HEAD, whatever a working tree would answer. tools/test-portable-text-release-date.sh tests the
+  question in a repository of its own.
 - Observation sees what a run reads with the repository as it stands: a file that a tool reads only on
   another branch of its code, a file that a tool only tests for with os.path.exists, os.stat or a
   similar call that opens nothing, and a file that does not exist yet are not observed.
@@ -400,10 +403,12 @@ FURTHER_INPUTS = (
 # launches it makes, the paths that the script reads itself or through the programs it runs that are not
 # python3, as path filters: tools/check-portable-text-sync.sh --update hashes SKILL.md and the .md files that
 # find lists under references/, reads the recorded hash with tr, and reads the 4 size-labelled files with head,
-# cmp and wc.
+# cmp and wc; when the source hash has changed and --force is not given, git diff reads the 2 hand-maintained
+# files and the short skill.
 PINNED_READS = {
     "tools/check-portable-text-sync.sh": (
         "cleanlanguage/skills/cleanlanguage/SKILL.md",
+        "cleanlanguage/skills/cleanlanguage-8k/SKILL.md",
         "cleanlanguage/skills/cleanlanguage/references/**",
         "tools/portable-text-skill-source.sha256",
         "site/downloads/cleanlanguage-instructions.md",
@@ -519,6 +524,7 @@ UNDECLARED_READS = {
     "tools/portable-text-skill-source.sha256": (
         *SITE_BUILD_READS,
         *HAND_EDITED,
+        "cleanlanguage/skills/cleanlanguage-8k/SKILL.md",
         "tools/portable-text-skill-source.sha256",
         "tools/build-portable-text.py",
         "tools/skill-version.py",

@@ -19,14 +19,35 @@
 # check-instructions-page.py verify the embed.
 # The hand-maintained files cannot be compared byte for byte, so this gate records
 # a hash of the skill source (SKILL.md and every reference); when the skill changes
-# the hash no longer matches and the gate fails until a maintainer reconciles both
-# hand-maintained files and re-records with --update. It also checks that every
-# file opens with the canonical first line, that the Version agrees across the
-# skill and all files, that the skill carries a well-formed Released line when
-# its version sorts above the undated baseline and that every file carries the
-# same Released value as the skill (or none when the skill has none), that
+# the hash no longer matches and the gate fails until a maintainer re-records it
+# with --update, which is the moment to reconcile both hand-maintained files and
+# the short skill of the plugin with the skill. The hash does not cover those 3
+# files, and no check here compares what they say with the skill; that is left
+# to human review. The check does not read the short skill at all; --update
+# does, as the next paragraph says. The check also verifies that each of the 4
+# files above opens with the canonical first line, that the Version agrees
+# across the skill and those 4 files, that the skill carries a well-formed
+# Released line when its version sorts above the undated baseline and that each
+# of the 4 files carries the same Released value as the skill (or none when the
+# skill has none), that
 # cleanlanguage-instructions.md and cleanlanguage-instructions-29k.md are byte-equal, and that every
 # size-labelled file is within its label.
+#
+# --update regenerates the generated files and the site pages, runs the checks
+# of the paragraph above with the short skill added, which must exist and carry
+# the Version and the Released value of the skill (or no Released line when the
+# skill has none), checks the generated files byte for byte, and only then
+# records the hash. Before all of that, when a recorded hash exists and differs
+# from the skill source, it asks git whether each of the 2 hand-maintained files
+# and the short skill differs from HEAD: git diff exit 0 (the file does not
+# differ) refuses, exit 1 (it differs) goes on, and any other exit fails; so
+# does a repository root that is not in a git work tree whose HEAD names a
+# commit, where git diff would compare 2 paths and exit 1. Nothing is recorded
+# in any of those failures. --update --force skips that question to git and
+# nothing else, for a change of the skill that needs no change in those 3
+# files, or for a copy with no repository; the checks of the short skill run
+# with or without it. A file that differs from HEAD is not thereby reconciled:
+# the question catches a file that was left untouched, no more.
 #
 # Last, after the source hash, it checks the release notes of the skill's
 # version: release-notes/<version>.md, which the release workflow publishes
@@ -55,6 +76,8 @@
 # Usage:
 #   tools/check-portable-text-sync.sh            Check; exit non-zero on drift.
 #   tools/check-portable-text-sync.sh --update   Regenerate, verify, record the hash.
+#   tools/check-portable-text-sync.sh --update --force
+#                                                The same, without the question to git.
 
 set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -65,8 +88,14 @@ canonical="site/downloads/cleanlanguage-instructions.md"
 twin29="site/downloads/cleanlanguage-instructions-29k.md"
 eleven="site/downloads/cleanlanguage-instructions-11k.md"
 eight="site/downloads/cleanlanguage-instructions-8k.md"
-hand_maintained=("${eleven}" "${eight}")
+# The short skill of the plugin, hand-maintained from the skill as the 2 files above are.
+short_skill="cleanlanguage/skills/cleanlanguage-8k/SKILL.md"
+hand_maintained=("${eleven}" "${eight}" "${short_skill}")
 all_files=("${canonical}" "${twin29}" "${eleven}" "${eight}")
+# The files that check_common requires to exist and to carry the Version and the
+# Released value of the skill: the 4 files above, and under --update the short
+# skill as well.
+stamped_files=("${all_files[@]}")
 opening="This is the Clean Language skill, written out as rules. Apply it to the writing in this conversation unless I tell you not to."
 
 # The first Version: line is authoritative and must be a bare X.Y.Z, the same
@@ -143,10 +172,14 @@ check_common() {
       echo "${f} does not open with the canonical first line." >&2; return 1
     fi
   done
+  # Under --update the short skill must exist too; it has its own first line.
+  for f in "${stamped_files[@]}"; do
+    [ -f "${f}" ] || { echo "Missing ${f}." >&2; return 1; }
+  done
   local sv
   sv="$(version_of cleanlanguage/skills/cleanlanguage/SKILL.md)"
   [ -n "${sv}" ] || { echo "No valid bare X.Y.Z Version: line in cleanlanguage/skills/cleanlanguage/SKILL.md." >&2; return 1; }
-  for f in "${all_files[@]}"; do
+  for f in "${stamped_files[@]}"; do
     if [ "$(version_of "${f}")" != "${sv}" ]; then
       echo "Version disagreement: SKILL.md=${sv}, ${f}=$(version_of "${f}")." >&2; return 1
     fi
@@ -156,10 +189,11 @@ check_common() {
   # extractor declares (the last undated release), and may omit it at or below
   # that baseline; the extractor decides that comparison (its
   # requires_release_date op), so
-  # no copy of the rule lives here. G2: every rendering carries the same parsed
-  # value as the skill, or none when the skill has none; parsed values are
-  # compared because the hand-maintained files carry no trailing hard-break
-  # spaces. The client is probed first (baseline), so a missing or broken tool
+  # no copy of the rule lives here. G2: every rendering, and under --update the
+  # short skill, carries the same parsed value as the skill, or none when the
+  # skill has none; parsed values are compared because the hand-maintained
+  # files and the short skill carry no trailing hard-break spaces. The client
+  # is probed first (baseline), so a missing or broken tool
   # is reported as unavailable before any content is judged.
   local sr baseline requirement fr prc=0
   baseline="$(python3 -I tools/skill-release-date-client.py baseline 2>&1)" || prc=$?
@@ -189,7 +223,7 @@ check_common() {
       return 1
     fi
   fi
-  for f in "${all_files[@]}"; do
+  for f in "${stamped_files[@]}"; do
     fr="$(released_of "${f}")" || return 1
     if [ "${fr}" != "${sr}" ]; then
       echo "Released disagreement: SKILL.md=${sr:-absent}, ${f}=${fr:-absent}." >&2; return 1
@@ -220,22 +254,49 @@ for f in "${skill_files[@]}"; do [ -f "${f}" ] || { echo "Missing skill file: ${
 computed="$(for f in "${skill_files[@]}"; do printf '%s  %s\n' "$(sha256sum "${f}" | cut -d' ' -f1)" "${f}"; done | sha256sum | cut -d' ' -f1)"
 
 if [ "${1:-}" = "--update" ]; then
+  # check_common holds the short skill to the skill as well, with or without
+  # --force.
+  stamped_files+=("${short_skill}")
   # Refuse to bless stale condensed files: if the source hash changed but a
-  # hand-maintained rendering was not touched, the reconciliation did not happen.
-  if [ -f "${recorded_file}" ] && [ "${computed}" != "$(tr -d '[:space:]' < "${recorded_file}")" ]; then
+  # hand-maintained rendering or the short skill does not differ from HEAD, the
+  # reconciliation did not happen. --force skips this question to git and
+  # nothing else. git diff answers it by its exit: 0 for a file that does not
+  # differ, 1 for one that does, and anything else when it could not compare,
+  # which fails here and is never read as a difference. Outside a git work
+  # tree git diff does not fail: it compares 2 paths, HEAD and the file, and
+  # exits 1. So git rev-parse is asked first whether HEAD names a commit, which
+  # fails outside a repository and on a HEAD that names none.
+  if [ "${2:-}" != "--force" ] && [ -f "${recorded_file}" ] && [ "${computed}" != "$(tr -d '[:space:]' < "${recorded_file}")" ]; then
+    git_rc=0
+    git_out="$(git -C "${repo_root}" rev-parse --verify "HEAD^{commit}" 2>&1)" || git_rc=$?
+    if [ "${git_rc}" -ne 0 ]; then
+      [ -z "${git_out}" ] || printf '%s\n' "${git_out}" >&2
+      echo "The skill source changed but ${repo_root} is not in a git work tree whose HEAD names a commit (git rev-parse exited ${git_rc}), so git cannot say whether the hand-maintained files and the short skill were modified; nothing was recorded. Run --update in a work tree of the repository, or pass --force if no change is needed." >&2
+      exit 1
+    fi
     for f in "${hand_maintained[@]}"; do
-      if git -C "${repo_root}" diff --quiet HEAD -- "${f}" 2>/dev/null && [ "${2:-}" != "--force" ]; then
-        echo "The skill source changed but ${f} was not modified; reconcile it, or pass --force if no change is needed." >&2
-        exit 1
-      fi
+      git_rc=0
+      git_out="$(git -C "${repo_root}" diff --quiet HEAD -- "${f}" 2>&1)" || git_rc=$?
+      case "${git_rc}" in
+        0)
+          echo "The skill source changed but ${f} was not modified; reconcile it, or pass --force if no change is needed." >&2
+          exit 1
+          ;;
+        1) ;;
+        *)
+          [ -z "${git_out}" ] || printf '%s\n' "${git_out}" >&2
+          echo "The skill source changed but git diff exited ${git_rc}, neither 0 nor 1, so it did not say whether ${f} was modified; nothing was recorded." >&2
+          exit 1
+          ;;
+      esac
     done
   fi
   python3 -I tools/build-portable-text.py >/dev/null
   python3 -I tools/build-site.py >/dev/null
-  check_common || { echo "Refusing to record: the portable files failed a common check." >&2; exit 1; }
+  check_common || { echo "Refusing to record: the portable files or the short skill failed a common check." >&2; exit 1; }
   python3 -I tools/build-portable-text.py --check || { echo "Refusing to record: a generated file is out of date." >&2; exit 1; }
   printf '%s\n' "${computed}" > "${recorded_file}"
-  echo "Recorded skill-source hash ${computed}. Reconcile the condensed files with the skill before committing."
+  echo "Recorded skill-source hash ${computed}. Reconcile the condensed files and the short skill with the skill before committing."
   exit 0
 fi
 
@@ -247,7 +308,7 @@ recorded="$(tr -d '[:space:]' < "${recorded_file}")"
 if [ "${computed}" != "${recorded}" ]; then
   cat >&2 <<EOF
 The skill source changed but the condensed portable files were not reconciled.
-Review ${eleven} and ${eight}, bring them into line with the skill, then re-record:
+Review ${eleven}, ${eight} and ${short_skill}, bring them into line with the skill, then re-record:
   tools/check-portable-text-sync.sh --update
 Recorded: ${recorded}
 Computed: ${computed}

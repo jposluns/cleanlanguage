@@ -260,8 +260,8 @@ def notes_recovery(version: str, remote_tag: str = "", released: str = "2026-11-
                  " stops at this notes check again unless an earlier check stops it first. On a later UTC day an"
                  " earlier check stops it before this one: the Released date check, or, once the release is"
                  f" published on {released}, the check of the published release." + recover,
-                 f"If you will publish on a UTC day other than {released}, re-stamp the Released line (and"
-                 " the renderings) for that day in the same commit."]
+                 f"If you will publish on a UTC day other than {released}, re-stamp the Released line of SKILL.md"
+                 " and of the short skill (and the renderings) for that day in the same commit."]
     else:
         lines = [f"A re-run of this run builds the same commit {COMMIT} and stops at this notes check again unless"
                  " an earlier check stops it first." + recover]
@@ -3260,8 +3260,8 @@ class ValidateStepTest(WorkflowStepTest):
         self.assertEqual(code, 1, err)
         self.assertIn("SKILL.md version (1.0.15) does not match the release tag (v1.0.14).", err)
         self.assertIn("This step does not check whether v1.0.14 is already published. If it is not, set the"
-                      " Version line in cleanlanguage/skills/cleanlanguage/SKILL.md to match the tag, or cut"
-                      " the matching tag.", err)
+                      " Version line in cleanlanguage/skills/cleanlanguage/SKILL.md, and with it the short skill"
+                      " and the 2 plugin manifests, to match the tag, or cut the matching tag.", err)
         self.assertIn("If it is, do not change the Version line: this workflow never republishes a published release."
                       " See the description of the force input of this workflow.", err)
         self.assert_superseded_advice(err, 0)

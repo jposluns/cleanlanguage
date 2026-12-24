@@ -703,7 +703,8 @@ and, in the fault case, the grep stand-in first on PATH.
 2 more cases, the source cases, run no script: each builds the hosted tree once more, in the same
 way, from a source other than the checkout, a clone of the hosted tree on a branch of its own. The
 pre-tag source case commits there the version bump of the dry-run version: the Version line of
-SKILL.md and the version of both plugin manifests set to it, its Released line set to the day of
+SKILL.md and of the short skill and the version of both plugin manifests set to it, the Released
+line of both skills set to the day of
 the run, the real writer run with the zero placeholder, and generate-sitemap.py --write, after
 which check-release-links must pass, with the hosted release's plugin zip still tracked there and
 the dry-run version's not yet. The hosted tree built from it, with no synthetic kept pair asked
@@ -984,6 +985,8 @@ STAMPS = '<meta property="article:modified_time" content="2026-01-01">\n"dateMod
 FILES = {
     "file": "base\n",
     "cleanlanguage/skills/cleanlanguage/SKILL.md": "# Skill\n\nVersion: 1.0.0  \n\nBody.\n",
+    # The short skill, which the script stamps with SKILL.md: its Released line has no hard break.
+    "cleanlanguage/skills/cleanlanguage-8k/SKILL.md": "# Short\n\nVersion: 1.0.0\nReleased: 2026-01-01\n\nBody.\n",
     "cleanlanguage/.claude-plugin/plugin.json": '{\n  "version": "1.0.0"\n}\n',
     "site-src/site.json": '{"id": "install", "modified": "2026-01-01"}\n{"id": "verify", "modified": "2026-01-01"}\n',
     "site-src/release.json": '{"version": "1.0.0"}\n',
@@ -1714,11 +1717,16 @@ class RefComparisonCases(unittest.TestCase):
                          f"committer {DRY_IDENTITY} {stamp}\n\nDry run: version 1.0.1\n",
                          f"case {name}: the dry run's commit is not the child of {base} it must make")
         self.assertEqual(fixture.git("diff-tree", "-r", "--name-only", checked, dry).split(),
-                         ["cleanlanguage/.claude-plugin/plugin.json", "cleanlanguage/skills/cleanlanguage/SKILL.md"],
+                         ["cleanlanguage/.claude-plugin/plugin.json",
+                          "cleanlanguage/skills/cleanlanguage-8k/SKILL.md",
+                          "cleanlanguage/skills/cleanlanguage/SKILL.md"],
                          f"case {name}: the dry run's commit changes other files than the version bump")
         self.assertEqual(fixture.git("show", f"{dry}:cleanlanguage/skills/cleanlanguage/SKILL.md"),
                          f"# Skill\n\nVersion: 1.0.1  \nReleased: {DRY_DATE}  \n\nBody.\n",
                          f"case {name}: the dry run's commit does not hold the version bump")
+        self.assertEqual(fixture.git("show", f"{dry}:cleanlanguage/skills/cleanlanguage-8k/SKILL.md"),
+                         f"# Short\n\nVersion: 1.0.1\nReleased: {DRY_DATE}\n\nBody.\n",
+                         f"case {name}: the dry run's commit does not hold the version bump of the short skill")
         self.assertEqual(fixture.git("show", f"{dry}:cleanlanguage/.claude-plugin/plugin.json"),
                          '{\n  "version": "1.0.1"\n}\n',
                          f"case {name}: the dry run's commit does not hold the plugin version bump")
@@ -3907,18 +3915,23 @@ class HostedStateCases(unittest.TestCase):
 
     def test_a_source_in_the_pre_tag_window_is_hosted_with_its_previous_zip_removed(self):
         # The docstring describes this case. The source is the hosted tree with the version bump of the next
-        # release committed: SKILL.md and both plugin manifests at that version, its Released line the day
-        # of the run, and the writer run with the zero placeholder, so the hosted plugin side keeps the zip
-        # of the hosted release, which check-release-links must pass as the pre-tag window.
+        # release committed: SKILL.md, the short skill and both plugin manifests at that version, the Released
+        # line of both skills the day of the run, and the writer run with the zero placeholder, so the hosted
+        # plugin side keeps the zip of the hosted release, which check-release-links must pass as the pre-tag
+        # window.
         git = real_git(self.env)
         source = self.source_clone("pre-tag-source")
-        skill = source / "cleanlanguage/skills/cleanlanguage/SKILL.md"
-        lines = skill.read_bytes().decode("utf-8").split("\n")
-        at = next(index for index, line in enumerate(lines) if line.startswith("Version:"))
-        lines[at] = re.sub(r"[0-9][0-9.]*", self.dry_version, lines[at], count=1)
-        self.assertTrue(lines[at + 1].startswith("Released:"), "SKILL.md holds no Released: line after Version:")
-        lines[at + 1] = f"Released: {self.today}  "
-        skill.write_bytes("\n".join(lines).encode("utf-8"))
+        # The packager holds the short skill to the version and the Released date of SKILL.md, so the bump
+        # stamps both; the Released line of SKILL.md ends in a hard break of 2 spaces, the short skill's in none.
+        for name, line_end in (("cleanlanguage/skills/cleanlanguage/SKILL.md", "  "),
+                               ("cleanlanguage/skills/cleanlanguage-8k/SKILL.md", "")):
+            skill = source / name
+            lines = skill.read_bytes().decode("utf-8").split("\n")
+            at = next(index for index, line in enumerate(lines) if line.startswith("Version:"))
+            lines[at] = re.sub(r"[0-9][0-9.]*", self.dry_version, lines[at], count=1)
+            self.assertTrue(lines[at + 1].startswith("Released:"), f"{name} holds no Released: line after Version:")
+            lines[at + 1] = f"Released: {self.today}{line_end}"
+            skill.write_bytes("\n".join(lines).encode("utf-8"))
         for manifest in ("cleanlanguage/.claude-plugin/plugin.json", "cleanlanguage/plugin.json"):
             data = json.loads((source / manifest).read_text(encoding="utf-8"))
             data["version"] = self.dry_version

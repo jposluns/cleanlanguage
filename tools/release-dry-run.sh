@@ -603,9 +603,43 @@ esac
 [ "${stamped}" = "${dry_date}" ] \
   || fail "could not set the dry-run Released date in SKILL.md (read ${stamped}, wanted ${dry_date})"
 
+# The short skill of the plugin names the version and the release day too,
+# and the packager refuses a build whose short skill names another version
+# or another day than SKILL.md, when the Claude Code manifest declares the
+# short skill. A real bump stamps both skills, so the dry run stamps the
+# short skill as it stamps SKILL.md: the number of its Version: line in
+# place, and its Released line directly after that line, replaced in place
+# with the rest of the line kept, or inserted when none stands there. 2
+# greps then confirm the 2 stamped values; the packager of step 1 reads the
+# Released line through the shared extractor. A short skill that is absent
+# at HEAD is left absent, so the packager refuses the build when the
+# manifest declares it.
+short_skill="cleanlanguage/skills/cleanlanguage-8k/SKILL.md"
+if [ -e "${short_skill}" ]; then
+  sed -i -E "s/^(Version:[[:space:]]*)[0-9][0-9.]*/\1${dry_version}/" "${short_skill}"
+  grep -qE "^Version:[[:space:]]*${dry_version}([[:space:]]|\$)" "${short_skill}" \
+    || fail "could not set the dry-run version in ${short_skill}"
+  python3 -I - "${dry_date}" "${short_skill}" <<'PY8K'
+import re
+import sys
+from pathlib import Path
+d, p = sys.argv[1], Path(sys.argv[2])
+lines = p.read_bytes().decode("utf-8").split("\n")
+vi = next(i for i, l in enumerate(lines) if l.startswith("Version:"))
+if vi + 1 < len(lines) and lines[vi + 1].startswith("Released:"):
+    lines[vi + 1] = re.sub(r"^Released:[ \t]*[^ \t]*", lambda m: "Released: " + d, lines[vi + 1])
+else:
+    lines.insert(vi + 1, "Released: " + d)
+p.write_bytes("\n".join(lines).encode("utf-8"))
+PY8K
+  grep -qE "^Released:[[:space:]]*${dry_date}[[:space:]]*\$" "${short_skill}" \
+    || fail "could not set the dry-run Released date in ${short_skill}"
+fi
+
 # The 2 plugin manifests, the Claude Code manifest and the Agent Plugins
 # manifest, carry the same version, and release-package.sh asserts that each
-# agrees with SKILL.md. A real release bumps all 3 together, so the dry run
+# agrees with SKILL.md. A real release bumps SKILL.md, the short skill and
+# the 2 manifests together, so the dry run
 # must too, or it would fail on a mismatch it created itself. A manifest that
 # is absent at HEAD is left absent, so the packager refuses it.
 python3 -I - "${dry_version}" <<'PYVER'

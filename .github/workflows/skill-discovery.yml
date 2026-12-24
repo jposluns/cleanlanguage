@@ -2,7 +2,9 @@ name: Skill discovery
 
 # Verify that the skill stays discoverable through its manifests, so a rename,
 # relocation, or metadata drift cannot reach main. Structural, offline, and
-# fail-closed; also runs the gate's own unit tests.
+# fail-closed; also runs the gate's own unit tests. Then checks, with
+# tools/check-standalone-skill.py and its tests, that the short skill of the
+# plugin can be loaded alone.
 #
 # Neither trigger carries a paths filter, so the triggers ask GitHub for a run
 # of this gate on each pull request event of the default activity types and on
@@ -41,3 +43,9 @@ jobs:
       - name: Validate skill discovery
         shell: bash
         run: python3 -I tools/check-skill-discovery.py
+      - name: Run the standalone-skill tests
+        shell: bash
+        run: python3 -I tools/test-check-standalone-skill.py
+      - name: Check the short skill
+        shell: bash
+        run: python3 -I tools/check-standalone-skill.py

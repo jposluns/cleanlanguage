@@ -1,0 +1,75 @@
+Add a short skill for clients that cut at 8,000 bytes (#379)
+
+Codex CLI 0.172.0 and 0.180.0 pass only the first 8,000 bytes of a
+skill of this plugin that is called by name, and give the model no
+sign of the cut. The full skill holds 11,921 bytes, so its context
+defaults, its restructuring rule, its audit and its AIQT rule never
+arrive there.
+
+The plugin therefore gets a second skill,
+cleanlanguage/skills/cleanlanguage-8k/SKILL.md: a short form of
+the standard in 1 file of 7,945 bytes, plain ASCII, with no reference
+file. It leaves out some rules of the full skill and, of what the
+reference files hold, all but 1 rule of the quality checklist. The
+full skill keeps its text and stays the authority and the default.
+The description of the short skill limits it to a call by name. Its
+body says what a session that holds both skills does: it follows the
+full skill when the last section of that skill, Defer to AIQT on
+conduct, is there, and the short form otherwise, because a copy that
+is cut at 8,000 bytes ends before that section.
+
+- The Claude Code manifest declares the short skill.
+- tools/check-standalone-skill.py and its test join the required
+  check Skill discovery and the local battery. The gate holds the
+  short skill to 1 regular file of at most 8,000 bytes of ASCII, with
+  no link in its path; to the front matter block that the gate
+  records, line for line; to a Version line and, directly after it,
+  a Released line, each once and with the value of the full skill,
+  and to no other line whose first word is Version or Released; to
+  no square bracket, no angle bracket, no :// and no www. outside
+  the 1 address that the gate records, no file name that ends in
+  .md, no references/ and no name of a file in that folder; and
+  to 28 fixed wordings. Of these, 26 must also stand in their
+  section of the full skill and 1 in the quality checklist among its
+  references; 1, the rule for a session that holds both skills,
+  stands in the short skill alone. The gate also requires that the
+  last section of the full skill is the one that this rule names. It
+  compares wordings and does not judge meaning. It reads a heading
+  only as a line that starts with 1 to 6 number signs, then 1 or more
+  spaces or tabs, then a character that is not white space, and knows
+  no code fence and no underlined heading. A line of that form inside
+  an HTML comment counts. Where the gate looks for headings, it ends a
+  line only at a line feed, so a heading after a lone carriage return
+  is not read.
+- The strict validation of front matter stages every skill, not only
+  the full one.
+- The packager admits the short skill and keeps it out of the skill
+  zip; the plugin zip holds it. When the Claude Code manifest at HEAD
+  declares the short skill, the build requires it at HEAD and in the
+  plugin zip, and refuses it when its Version or Released line
+  differs from that of the full skill at HEAD; a tree whose manifest
+  does not declare it builds as before. The packaging test adapts its
+  reference packager in 3 more edits.
+- The release dry run stamps the short skill with the full skill and
+  the 2 manifests in its trial commit, and the messages of the
+  release workflow name the short skill among the files to stamp.
+- The portable text gate names the short skill among the files that a
+  maintainer reconciles when the skill changes. Its --update mode
+  refuses a short skill that is missing or whose Version or Released
+  value differs from that of the full skill. When the skill source
+  has changed and --force is not given, it also refuses a short skill
+  that does not differ from HEAD, and fails when git finds no commit
+  at HEAD or cannot compare a file with it.
+- The workflow .github/workflows/gensrc-regenerate.yml now also starts
+  for a change of the short skill.
+- README.md and INSTALL.md state what the plugin holds.
+
+The version does not change, and no release, no change of the website
+and no change of the shared marketplace is part of this commit. The
+short skill reaches users with the next release.
+
+Checks: bash tools/run_all_checks.sh exits 0 on the branch with the
+pinned Claude Code CLI.
+
+Not checked by this commit: that Codex loads the short skill whole,
+and how each client calls it. Both are tested before the release.

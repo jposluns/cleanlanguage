@@ -19,6 +19,11 @@ endings, in case or by a trailing space at HEAD, and must refuse each; it must
 refuse such a copy at HEAD even when the worktree's file equals the root file,
 and build when the copy at HEAD is equal even though the worktree's file
 differs or is missing.
+The Claude Code manifest at HEAD declares the short skill, so the packager is
+also built with the short skill missing at HEAD, or naming there another
+version or another Released date than SKILL.md, and must refuse each even
+when the worktree's file is the one at HEAD of the checkout; it must build
+when only the worktree's file differs.
 """
 
 from __future__ import annotations
@@ -106,6 +111,7 @@ PACKAGER_CLIENT_MENTIONS = (
     '  git show HEAD:cleanlanguage/skills/cleanlanguage/SKILL.md | python3 -I tools/skill-release-date-client.py extract-stdin 2>&1',
     '    fail "the Released line in cleanlanguage/skills/cleanlanguage/SKILL.md at HEAD is malformed: $(git show HEAD:cleanlanguage/skills/cleanlanguage/SKILL.md | python3 -I tools/skill-release-date-client.py extract-stdin 2>&1 >/dev/null || true)"',
     '  requirement="$(python3 -I tools/skill-release-date-client.py requires-date "${version}" 2>&1)" || req_rc=$?',
+    '    git show "HEAD:${short_skill}" | python3 -I tools/skill-release-date-client.py extract-stdin 2>&1',
 )
 DRY_RUN_CLIENT_MENTIONS = (
     '# The client, tools/skill-release-date-client.py, runs the extractor in its',
@@ -390,6 +396,40 @@ def gate_verdict(gate, skill_text: str):
     return (True, match.group(1)) if match else (False, None)
 
 
+# The short skill of the plugin, and its text at HEAD, or None when HEAD holds
+# none. Whenever the Claude Code manifest at HEAD declares the short skill,
+# the packager refuses a build whose short skill names another version or
+# another Released date than SKILL.md, so run_packager gives the short skill
+# of each fixture the stamp of the fixture's SKILL.md.
+SKILL_8K = "cleanlanguage/skills/cleanlanguage-8k/SKILL.md"
+HEAD_8K_READ = subprocess.run(["git", "-C", str(REPO), "show", "HEAD:" + SKILL_8K],
+                                 capture_output=True, text=True)
+HEAD_8K = HEAD_8K_READ.stdout if HEAD_8K_READ.returncode == 0 else None
+
+
+def short_skill_with(skill_text: str) -> str:
+    """The short skill at HEAD with its ``Version:`` and ``Released:`` lines
+    made to name what the SKILL.md text ``skill_text`` names: the version
+    that the gates read from it, and the value of its first ``Released:``
+    line, or no ``Released:`` line when it holds none. When the gates read no
+    version from ``skill_text``, the packager refuses SKILL.md before it
+    reads the short skill, and the text at HEAD is returned unchanged."""
+    matched, version = gate_verdict(LINKS, skill_text)
+    if not matched:
+        return HEAD_8K
+    dates = [line.split(":", 1)[1].strip() for line in skill_text.replace("\r", "\n").split("\n")
+             if line.startswith("Released:")]
+    out = []
+    for line in HEAD_8K.splitlines(keepends=True):
+        if line.startswith("Version:"):
+            out.append(f"Version: {version}\n")
+            if dates:
+                out.append(f"Released: {dates[0]}\n")
+        elif not line.startswith("Released:"):
+            out.append(line)
+    return "".join(out)
+
+
 # Seconds a run of a script under test may take. A packager that
 # reads the whole blob before the client (for example blob="$(git show ...)")
 # never ends under LONG_BLOB_GIT, whose writer stops only when its reader has
@@ -500,7 +540,9 @@ def run_packager(version_block: str | None, plugin_version: str, locale: str | N
     CHECKOUT's release-package.sh, tools/skill-release-date.py and
     tools/skill-release-date-client.py (so the code under test, not HEAD's
     copy, is exercised), passing ``--release-date`` when ``release_date`` is
-    given and then ``extra_args``. ``tree_edit``, when given, is called with
+    given and then ``extra_args``. Unless ``raw_skill`` is given or HEAD
+    holds no short skill, the fixture's short skill is ``short_skill_with``
+    of the fixture's SKILL.md. ``tree_edit``, when given, is called with
     the worktree's path before the fixture commit, so the change it makes to
     a tracked file, a deletion included, is at HEAD when the packager runs.
     ``checkout_edit``, when given, is called with the worktree's path after
@@ -532,6 +574,9 @@ def run_packager(version_block: str | None, plugin_version: str, locale: str | N
                 data = json.loads(pj.read_text(encoding="utf-8"))
                 data["version"] = plugin_version
                 pj.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+            # The short skill carries the stamp too, and the packager holds it to SKILL.md.
+            if HEAD_8K is not None and raw_skill is None:
+                (wt / SKILL_8K).write_text(short_skill_with(skill), encoding="utf-8")
             if tree_edit is not None:
                 tree_edit(wt)
             # core.autocrlf=false commits each file's bytes as written, so a
@@ -817,6 +862,70 @@ class PackagerLicenceCopyTest(unittest.TestCase):
                 self.assertEqual(code, 1, stderr)
                 self.assertIn(f"release-package: archived cleanlanguage/{name} differs from its git blob "
                               f"(HEAD:cleanlanguage/{name})", stderr)
+
+
+@unittest.skipIf(HEAD_8K is None, "HEAD holds no short skill")
+class PackagerShortSkillTest(unittest.TestCase):
+    """The Claude Code manifest at HEAD declares the short skill, so the
+    packager requires it at HEAD and holds its Version and Released lines to
+    those of SKILL.md. It reads HEAD, never the worktree's files."""
+
+    @staticmethod
+    def restore(wt: Path) -> None:
+        (wt / SKILL_8K).write_text(HEAD_8K, encoding="utf-8")
+
+    @staticmethod
+    def restamp(wt: Path, key: str, line: str) -> None:
+        """Replace the only line of the short skill that starts with ``key``
+        by ``line``, or drop it when ``line`` is empty."""
+        path = wt / SKILL_8K
+        lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+        found = [index for index, text in enumerate(lines) if text.startswith(key)]
+        if len(found) != 1:
+            raise AssertionError(f"the short skill does not hold exactly 1 {key} line")
+        lines[found[0]:found[0] + 1] = [line + "\n"] if line else []
+        path.write_text("".join(lines), encoding="utf-8")
+
+    def test_a_stamp_that_differs_at_head_fails_whatever_the_worktree_holds(self):
+        date = next(line for line in HEAD_SKILL.splitlines()
+                    if line.startswith("Released:")).split(":", 1)[1].strip()
+        for key, line, reason in (
+                ("Version:", "Version: 0.0.1",
+                 f"{SKILL_8K} version (0.0.1) does not match SKILL.md ({HEAD_VERSION})"),
+                ("Released:", "Released: 2001-02-03",
+                 f"{SKILL_8K} Released date (2001-02-03) at HEAD does not match SKILL.md ({date})"),
+                ("Released:", "", f"{SKILL_8K} Released date (none) at HEAD does not match SKILL.md ({date})"),
+                ("Released:", "Released: soon", f"the Released line in {SKILL_8K} at HEAD is malformed")):
+            with self.subTest(line or f"no {key} line"):
+                code, stderr = run_packager(None, HEAD_VERSION, tree_edit=lambda wt: self.restamp(wt, key, line),
+                                            checkout_edit=self.restore)
+                self.assertEqual(code, 1, stderr)
+                self.assertIn(f"release-package: {reason}", stderr)
+
+    def test_a_short_skill_missing_at_head_fails_whatever_the_worktree_holds(self):
+        code, stderr = run_packager(None, HEAD_VERSION, tree_edit=lambda wt: (wt / SKILL_8K).unlink(),
+                                    checkout_edit=self.restore)
+        self.assertEqual(code, 1, stderr)
+        self.assertIn(f"release-package: {SKILL_8K} is missing at HEAD, but "
+                      "cleanlanguage/.claude-plugin/plugin.json declares ./skills/cleanlanguage-8k", stderr)
+
+    def test_a_stamp_that_differs_in_the_worktree_only_builds(self):
+        code, stderr = run_packager(None, HEAD_VERSION,
+                                    checkout_edit=lambda wt: self.restamp(wt, "Version:", "Version: 0.0.1"))
+        self.assertEqual(code, 0, stderr)
+
+    def test_a_fixture_version_and_date_reach_the_short_skill(self):
+        # run_packager stamps the short skill as its SKILL.md fixture, so a
+        # build at a fixture version and date passes the comparison, and the
+        # same fixture with the short skill left as HEAD has it is refused.
+        fixture = {"version_block": "Version: 1.2.3  ", "plugin_version": "1.2.3",
+                   "released_block": "Released: 2026-11-15  "}
+        code, stderr = run_packager(**fixture)
+        self.assertEqual(code, 0, stderr)
+        code, stderr = run_packager(tree_edit=self.restore, **fixture)
+        self.assertEqual(code, 1, stderr)
+        self.assertIn(f"release-package: {SKILL_8K} version ({HEAD_VERSION}) does not match SKILL.md (1.2.3)",
+                      stderr)
 
 
 class PackagerReleaseDateTest(unittest.TestCase):
@@ -1645,7 +1754,7 @@ class CallerLaunchTest(unittest.TestCase):
 
     def test_every_launch_goes_through_the_client(self):
         self.assertNotIn(EXTRACTOR_NAME, "tools/skill-release-date-client.py")
-        for path, mentions, client, launches in ((PACKAGER, PACKAGER_MENTIONS, PACKAGER_CLIENT_MENTIONS, 5),
+        for path, mentions, client, launches in ((PACKAGER, PACKAGER_MENTIONS, PACKAGER_CLIENT_MENTIONS, 6),
                                                  (DRY_RUN, DRY_RUN_MENTIONS, DRY_RUN_CLIENT_MENTIONS, 2)):
             with self.subTest(path.name):
                 text = path.read_text(encoding="utf-8")
