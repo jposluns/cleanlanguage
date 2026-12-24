@@ -1,0 +1,30 @@
+Read odd operands of the registry gate without a traceback (#385)
+
+tools/check-orchestration-registry.py called os.getcwd() with no
+handler while it prepared the refusal of a missing relative operand.
+From a folder that had been removed, every relative operand, a valid
+one included, therefore ended in a traceback. The refusal now has
+words for a folder that cannot be named, and validate() judges the
+operand as from any other folder. Its single lstat call stays the
+only look at the operand.
+
+validate() looked for a NUL character in str(path), and the messages
+printed str(path). A bytes path with a 0 byte, or a path object whose
+str() hides the NUL, raised ValueError in os.lstat, and a bytes path
+printed as its repr. Both places now use 1 helper, _path_text, which
+decodes the path as the file system does. The output for str and
+pathlib paths is unchanged.
+
+Both faults ended the gate with exit 1, so neither let an invalid
+registry pass.
+
+Tests: 6 new cases in tools/test-orchestration-registry.py, 3 for
+the removed folder and 3 for bytes and path object paths. The 2
+cases for an accepted operand now also require OK and the operand
+in the output. The cases on a path that vanishes count a look by
+os.lstat, os.stat, os.access, os.path.exists or os.path.lexists on
+any spelling of the same file, and their comment lists what they
+still do not see. The suite holds 224 cases.
+
+The citation of the gate in tools/test-orch-stage2-hooks.py follows
+the lines that moved, now 745 to 747.
