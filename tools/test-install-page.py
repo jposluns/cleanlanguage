@@ -403,7 +403,7 @@ a fragment that parse() does not hide as a whole, if a fragment that parse()
 hides as a whole has no h1 or an h1 that does not read as hidden, or if loading
 the gate or reading the fragments raises an exception. It reads only the
 anchors, h1 elements and page_hidden of the parser that parse() returns, and
-never calls the gate's route_checked(), which holds the 2 filters of the links
+never calls the gate's route_checked(), which holds the 2 filters of the link
 back, on not hidden and on visible text. hidden_link_exit_problems() fails
 unless hidden_link_problems(), given a stand-in for the gate whose parse()
 raises SystemExit(3), as the gate's die() does, returns the problem that names
@@ -461,10 +461,10 @@ parser keeps any element but an li directly in an li open around a sibling
 (check 8). The checks of CLASS_PIN, ATTRIBUTE_PIN and TAG_PIN read the checked
 elements through the gate's install_kinds() and route_checked()
 (checked_kinds()), as the gate holds them, so of the links to /use/#test they
-read, per route section, only the required link back, the first that reads as
-shown, with visible text, and passes the pins of a link back, and they must
+read only the required link back, the 1 link of the general part, which reads
+as shown, with visible text, and passes the pins of a link back, and they must
 also pass with a further link to the downloads in a
-Gemini step, which the gate passes (STEP_LINK). And it fails unless
+general step, which the gate passes (STEP_LINK). And it fails unless
 each of the 2 path lists of .github/workflows/install-page.yml covers every
 file the gate, this test and that workflow read (site_read_paths() among
 them: every file under site/, the path of each committed source of
@@ -594,7 +594,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "016793f860e7da35e1ba36b9366f4279cd8e073319f569c8534c1e4df9d11306"
+GATE_SHA256 = "ce4fcde596567c066361528cb73bf73bd54e7884c4559b5c2d8f1869752426dd"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -698,10 +698,21 @@ ROW_LINE = "<p>" + " ".join(f'<a class="btn inline" href="#{fam.lower()}">{fam}<
 # each problem of that rule (the gate's parent_link_problems()), which name the pinned element.
 UP_LINK = '<p class="up"><a href="/">Home</a></p>'
 UP_RULE = f"the parent link is not {UP_LINK}, read as shown and holding no other element or text: "
-# The label that starts the "Scope" block above the "pick" label, and the chat-assistant label of the pinned opening,
-# before the h2 with the "get" id.
-SCOPE = '<p class="lbl blk">Scope</p>'
-GET_LABEL = '<p class="lbl sec">Chat assistants</p>'
+# Anchors of the committed page, each a start tag or a short label, so that a change of the page's sentences moves
+# no case: the downloads label of the pinned opening, before the h2 with the "get" id, and the start tag of that
+# h2; the labels of the plugin, of the chat assistants and of the other ways, each before its h2, with the start
+# tags of the h2 elements with the "plugin" and the "chat" id; the start tag of the 1 callout label of the page,
+# which stands in the general part with its callout, between the link to the test and the "pick" label, and is no
+# checked element; and a label that the committed page does not hold, for the cases that add 1.
+GET_LABEL = '<p class="lbl sec">Downloads</p>'
+GET_START = '<h2 id="get">'
+PLUGIN_LABEL = '<p class="lbl sec">Plugin</p>'
+PLUGIN_START = '<h2 id="plugin">'
+CHAT_LABEL = '<p class="lbl sec">Chat assistants</p>'
+CHAT_START = '<h2 id="chat">'
+WAYS_LABEL = '<p class="lbl sec">Other ways</p>'
+CALLOUT_LABEL = '<p class="lbl accent blk">'
+NOTE_LABEL = '<p class="lbl blk">Note</p>'
 MAIN = '<main id="main-content">\n'
 STEPS = '<ol class="steps">'
 # The gate's messages for a bdo or a dir that starts before the button row ends, and for an html or body start tag
@@ -833,8 +844,9 @@ PAGE_TAG = "a tag that the committed page does not use (PAGE_TAGS)"
 WRONG_LABEL = "the claude family link's visible label is not \"Claude\""
 SWITCH = "the page carries the light and dark switch 0 times"
 MISNESTED = "open inside it; a browser may keep that element open, reopen it or ignore the end tag"
-# The words of a Gemini step, which a case extends with a link; the step stays found when it holds 1 already.
-GEMINI_STEP = "<strong>Upload</strong>"
+# The start tag of the check fold with that of its summary: the first details of the page that carries no
+# attribute, which stands directly after the check label and holds the 3 check commands.
+FOLD_START = "<details><summary>"
 VERIFIED = '<p class="verified">'
 MODIFIED = '<meta property="article:modified_time" content="'
 REFRESH = '<meta http-equiv="refresh" content="0; url=/">'
@@ -1248,22 +1260,90 @@ def flip_probe(name: str):
     return apply
 
 
-# The claude route section's link to /use/#test in its prose, its required link back to the test; the first
-# '<a href="/use/#test">Test it</a>' of the page is claude's, so an unanchored edit of PROSE_TEST changes it.
-PROSE_TEST = '<a href="/use/#test">Test it</a>'
-# The route headings of the folded page, each an h3 with its family's id, and the other-ai route's first step.
+# The start tag of a link to /use/#test: the first on the page is the general part's, its required link back to the
+# test, so an unanchored edit of TEST_LINK changes it; the 2nd is the onward link of the moved "test" id.
+TEST_LINK = '<a href="/use/#test">'
+# The route headings of the folded page, each an h3 with its family's id.
 CLAUDE_H3 = '<h3 id="claude">Claude</h3>'
 CHATGPT_H3 = '<h3 id="chatgpt">ChatGPT</h3>'
 GEMINI_H3 = '<h3 id="gemini">Gemini</h3>'
 COPILOT_H3 = '<h3 id="copilot">Copilot</h3>'
 OTHER_H3 = '<h3 id="other-ai">Other AI systems</h3>'
-GET_HEADING = '<h2 id="get">Install the skill or the instructions file in your AI chat assistant</h2>'
-OTHER_STEP = ('<li><span>Save the file, or copy everything from the <a href="/for-ai/">instructions page</a>.'
-              '</span></li>')
-# A further link to the downloads in a Gemini step, which the gate passes, held by the pins of a step; the
-# inventories of the pins pass with it too (inventory_case_problems): the other-ai route's first step already puts
-# an a with only href inside a step.
-STEP_LINK = edit(PAGE, GEMINI_STEP, GEMINI_STEP + ', from <a href="#get">the downloads above</a>')
+# A step list in the form of the committed general steps, for the cases that add 1.
+ONE_STEP = STEPS + "<li><span>Save the file.</span></li></ol>"
+
+
+def test_link(change):
+    """Write change(link) over the general part's link to the test: the first link to /use/#test of the page, from
+    its start tag to its end tag, whatever words it holds now."""
+    def apply(root: Path) -> None:
+        link = span_of(root, PAGE, TEST_LINK, "</a>")
+        edit(PAGE, link, change(link))(root)
+    return apply
+
+
+def move_test_link(place):
+    """Take the general part's link to the test out of its paragraph, leaving the word it there, and apply
+    place(link), a fault that writes the link elsewhere on the page."""
+    def apply(root: Path) -> None:
+        link = span_of(root, PAGE, TEST_LINK, "</a>")
+        edit(PAGE, link, "it")(root)
+        place(link)(root)
+    return apply
+
+
+def in_steps(change):
+    """Write change(steps) over the general steps: the first step list of the page (steps_of), whatever its steps
+    say now."""
+    def apply(root: Path) -> None:
+        steps = steps_of(root, PAGE)
+        edit(PAGE, steps, change(steps))(root)
+    return apply
+
+
+def move_steps(root: Path) -> None:
+    """Move the general steps to the end of the gemini route section: the form of a page whose routes hold their
+    own step lists, with no step list in the general part."""
+    steps = steps_of(root, PAGE)
+    edit(PAGE, steps, "")(root)
+    edit(PAGE, COPILOT_H3, steps + "\n" + COPILOT_H3)(root)
+
+
+def after_get(markup: str):
+    """Insert markup directly after the downloads heading, the h2 with the "get" id, whatever words it holds now."""
+    def apply(root: Path) -> None:
+        heading = span_of(root, PAGE, GET_START, "</h2>")
+        edit(PAGE, heading, heading + markup)(root)
+    return apply
+
+
+def claude_paragraphs(new: str):
+    """Write new over each paragraph of the claude route section, each a line of the page that is a p with no
+    attribute, between the claude and the chatgpt route heading; the heading and the verified line stay. With an
+    empty new the line goes too. A backslash and a digit in new give the paragraph that the line held."""
+    def apply(root: Path) -> None:
+        section = span_of(root, PAGE, CLAUDE_H3, CHATGPT_H3)
+        changed = re.sub(r"(?m)^(<p>.*</p>)\n", new + "\n" if new else "", section)
+        edit(PAGE, section, changed)(root)
+    return apply
+
+
+def unfold_check(root: Path) -> None:
+    """Take the check fold away and keep what it holds: its summary becomes a paragraph, and the 3 check commands
+    stand shown, directly in div.doc, after the check label and before the plugin heading, the form of a page that
+    does not fold its check procedure."""
+    path = root / PAGE
+    text = path.read_text(encoding="utf-8")
+    at = text.index(FOLD_START)
+    rest = text[at:].replace(FOLD_START, "<p>", 1).replace("</summary>", "</p>", 1).replace("</details>", "", 1)
+    path.write_text(text[:at] + rest, encoding="utf-8")
+
+
+# A further link to the downloads in the last general step, which the gate passes, held by the pins of a step; the
+# inventories of the pins pass with it too (inventory_case_problems): the first general step already puts an a
+# with only href inside a step.
+STEP_LINK = in_steps(lambda steps: steps.replace("</span></li></ol>",
+                                                 ' See <a href="#get">the downloads above</a>.</span></li></ol>'))
 # The 2 states of the {{release.sum_block}} token of the download block, for stand-in release values: the exact
 # release state, as sum_tokens() of tools/build-site.py writes it when site-src/release.json carries a published
 # checksum, and the placeholder state. The gate binds the page to site-src/release.json (its release_record and
@@ -1403,7 +1483,7 @@ NOT_RECORDED = "byte for byte the skill download in the"
 FORGED_MD_SUM = "the SHA-256 of site/downloads/cleanlanguage-instructions.md"
 # The gate's messages for the kept sum-element allow rules, for a moved section's old id without its onward link,
 # for one that holds a 2nd link and for one that is not in the 1 form of a moved id (moved_id_problems), for a
-# download that does not stand directly in div.doc, after the chat-assistant heading and before the next h2, and
+# download that does not stand directly in div.doc, after the downloads heading and before the next h2, and
 # for a Markdown download that is not in its 1 form (download_problems).
 SUM_NOT_CODE = 'carries the class "sum" but is not a code'
 SUM_HIDDEN = 'a checksum element (a code with the class "sum") reads as hidden'
@@ -1411,7 +1491,7 @@ SUM_OUTSIDE = 'sits outside every download (div.download)'
 MOVED_LINK = "holds no link onward to"
 MOVED_EXTRA = "links (a elements), not the 1 link onward to"
 MOVED_FORM = "is not in the 1 form of a moved id"
-DOWNLOAD_PLACE = "a download (div.download) does not stand directly in div.doc, after the chat-assistant heading"
+DOWNLOAD_PLACE = "a download (div.download) does not stand directly in div.doc, after the downloads heading"
 MD_FORM = "is not in the 1 form of a Markdown download"
 # The start tag of each Markdown download's link, which the page holds exactly once, and the checksum element of a
 # Markdown download as a pattern; the cases of the 1 form of a Markdown download find a download by them.
@@ -1540,8 +1620,8 @@ def double_sum(root: Path) -> None:
 
 def move_line(marker: str, before: str | None):
     """Move the page line that holds marker: to directly before the line that holds before, or, with None, to
-    directly after the family-links row, for the cases that each check command sits between the check label and the
-    "Pick your AI" label."""
+    directly after the family-links row, for the cases that each check command stands directly in the check fold
+    and nowhere else, and for the cases of the order of the page's parts."""
     def apply(root: Path) -> None:
         path = root / PAGE
         lines = path.read_text(encoding="utf-8").split("\n")
@@ -1559,7 +1639,7 @@ def move_downloads(count: int, before: str, also: tuple[str, ...] = ()):
     """Move the skill download's label, the first count downloads (each a line of the page that starts with its
     div.download start tag) and each line that holds a marker of also, in their order and each on a line of its
     own, to directly before the first place where the page holds before, for the cases that each download stands
-    directly in div.doc, after the chat-assistant heading and before the next h2. The label stays directly before the
+    directly in div.doc, after the downloads heading and before the next h2. The label stays directly before the
     skill download, so the byte pin of check 8 holds wherever the 2 land."""
     def apply(root: Path) -> None:
         path = root / PAGE
@@ -1608,16 +1688,22 @@ CASES = [
     ("a family link outside the button row", both(
         edit(PAGE, " " + OTHER_LINK, ""), edit(PAGE, OTHER_H3, f"<p>{OTHER_LINK}</p>\n" + OTHER_H3)),
         (1, "comes after the first route heading")),
-    # The downloads and the check come first: a family link before the "get" id fails. The opening pin holds every
-    # element of div.doc up to the chat-assistant heading, so the link sits in the nav, which the pin does not read.
-    ("a family link before the get id", both(
+    # The downloads, the check, the plugin and the chat-assistant heading come first: a family link before the
+    # "chat" id fails. The opening pin holds every element of div.doc up to the downloads heading, so the link sits
+    # in the nav, which the pin does not read. The 2nd case holds the changed demand apart: the label and the row,
+    # moved up together to the end of the plugin part, stand after the "get" id and before the "chat" id.
+    ("a family link before the chat id", both(
         edit(PAGE, CLAUDE_LINK + " ", ""),
         edit(PAGE, '<nav class="nav" aria-label="Site">', '<nav class="nav" aria-label="Site">' + CLAUDE_LINK)),
-        (1, 'comes before the "get" id')),
+        (1, 'comes before the "chat" id')),
+    ("the pick label and the button row moved up together to the end of the plugin part, before the chat id",
+        both(edit(PAGE, PICK + "\n" + ROW_LINE + "\n", ""),
+             edit(PAGE, CHAT_LABEL, PICK + "\n" + ROW_LINE + "\n" + CHAT_LABEL)),
+        (1, 'the claude family link comes before the "chat" id')),
     # The opening of the page's content is pinned (the gate's BODY_OPENING, MAIN_OPENING and DOC_OPENING), so any
     # element moved or added there fails, shown or hidden, whatever its class.
     ("the h1 moved after the get id", both(edit(PAGE, HERO + "\n", ""),
-        edit(PAGE, GET_HEADING, GET_HEADING + "\n" + HERO)), 1),
+        after_get("\n" + HERO)), 1),
     # The parent link (p.up) is the first pinned element of DOC_OPENING, so a page without it, or with a second
     # one, fails the opening pin.
     ("the parent link removed", edit(PAGE, '<p class="up"><a href="/">Home</a></p>', ""), 1),
@@ -1646,16 +1732,17 @@ CASES = [
         (1, UP_RULE + "its link reads as hidden in the static markup.")),
     ("the parent link's p hidden", edit(PAGE, UP_LINK, '<p class="up" hidden><a href="/">Home</a></p>'),
         (1, UP_RULE + "its p reads as hidden in the static markup.")),
-    ("Scope and its paragraph moved above the h1", move(PAGE, SCOPE, PICK, HERO), 1),
-    ("Scope moved above the h1, its label given the class first", both(
-        move(PAGE, SCOPE, PICK, HERO), edit(PAGE, SCOPE, SCOPE.replace("lbl blk", "lbl blk first"))), 1),
+    ("the callout label and its callout moved above the h1", move(PAGE, CALLOUT_LABEL, PICK, HERO), 1),
+    ("the callout label moved above the h1 with its callout, the label given the class first", both(
+        move(PAGE, CALLOUT_LABEL, PICK, HERO),
+        edit(PAGE, CALLOUT_LABEL, CALLOUT_LABEL.replace("lbl accent blk", "lbl accent blk first"))), 1),
     ("a second label with the class first above the h1", edit(PAGE, HERO, '<p class="lbl first">Scope</p>\n' + HERO), 1),
     ("a callout without a label above the h1", edit(PAGE, HERO, '<div class="callout"><p>Note.</p></div>\n' + HERO), 1),
     ("a paragraph in main before div.wrap", edit(PAGE, MAIN, MAIN + "<p>Note.</p>\n"), 1),
     ("a paragraph between div.wrap and div.doc", edit(PAGE, '<div class="wrap"><div class="doc">',
         '<div class="wrap"><p>Note.</p><div class="doc">'), 1),
     ("a heading inside the meta paragraph", edit(PAGE, '<p class="meta">', '<p class="meta"><h2>Scope</h2>'), 1),
-    ("a label inside div.rail", edit(PAGE, '<div class="rail">', '<div class="rail">' + SCOPE), 1),
+    ("a label inside div.rail", edit(PAGE, '<div class="rail">', '<div class="rail">' + NOTE_LABEL), 1),
     ("a heading above the h1, outside main", edit(PAGE, "<main", "<h2>Install</h2>\n<main"), 1),
     ("main opened after the h1", both(edit(PAGE, MAIN, ""), edit(PAGE, HERO + "\n", HERO + "\n" + MAIN)), 1),
     ("a label above the h1, outside main", edit(PAGE, MAIN, '<p class="lbl">Install</p>\n' + MAIN), 1),
@@ -1719,7 +1806,7 @@ CASES = [
     # A route heading sits after the row ends, so a dir near it is refused by PAGE_ATTRIBUTES (no element of the
     # committed page carries dir) and a bdo by PAGE_TAGS, beside the heading's own bidi refusal below.
     ("a dir attribute on a label after the first route heading",
-        edit(PAGE, '<p class="lbl accent blk">Organization</p>', '<p class="lbl accent blk" dir="rtl">Organization</p>'),
+        edit(PAGE, WAYS_LABEL, WAYS_LABEL.replace('">', '" dir="rtl">')),
         (1, "a p carries the attribute 'dir', " + NONE_GIVEN)),
     # A browser may add the attributes of a later html or body start tag to the page's own element.
     ("a later body start tag with a dir attribute", edit(PAGE, "</main>", '</main><body dir="rtl">'), (1, PAGE_DIR)),
@@ -1749,7 +1836,7 @@ CASES = [
         (1, 'the "pick" label has no text that reads as visible')),
     ("the pick label of only U+200B", edit(PAGE, PICK, PICK.replace(">Pick your AI<", ">" + chr(0x200B) + "<")),
         (1, 'the "pick" label has no text that reads as visible')),
-    # Text sitting directly in div.doc, div.wrap, main or the body before the chat-assistant heading sits above the
+    # Text sitting directly in div.doc, div.wrap, main or the body before the downloads heading sits above the
     # pinned opening; below that heading, bare text between the pick label and the button row fails (row_problems),
     # while bare text after the row passes.
     ("bare text above the h1", edit(PAGE, HERO, "Note.\n" + HERO), (1, "text sits directly in the body")),
@@ -1790,15 +1877,20 @@ CASES = [
         (1, "the opening of the page's content is not")),
     ("main replaced by a div", both(edit(PAGE, MAIN, '<div id="main-content">\n'), edit(PAGE, "</main>", "</div>")), 1),
     # The "pick" id on another element: the row no longer directly follows the element with the id.
-    ("the pick id moved to the Scope label", both(edit(PAGE, PICK, PICK.replace(' id="pick"', "")),
-        edit(PAGE, SCOPE, SCOPE.replace('">', '" id="pick">'))), (1, 'does not come directly after the "pick" label')),
+    ("the pick id moved to the callout label", both(edit(PAGE, PICK, PICK.replace(' id="pick"', "")),
+        edit(PAGE, CALLOUT_LABEL, CALLOUT_LABEL.replace('">', '" id="pick">'))),
+        (1, 'does not come directly after the "pick" label')),
     ("the button row moved down, past the first route heading", both(edit(PAGE, "\n" + ROW_LINE, ""),
         edit(PAGE, CLAUDE_H3, CLAUDE_H3 + "\n" + ROW_LINE)), (1, "comes after the first route heading")),
-    # Moved up together above the Scope block, the label and the row stay after the get id and before the first route
-    # heading, with the row directly after the label, so the gate passes them there.
-    ("the pick label and the button row moved up together, still after the get id",
-        both(edit(PAGE, PICK + "\n" + ROW_LINE + "\n", ""), edit(PAGE, SCOPE,
-             PICK + "\n" + ROW_LINE + "\n" + SCOPE)), 0),
+    # Moved up together above the callout label, the label and the row stay after the general steps and the link to
+    # the test and before the first route heading, with the row directly after the label, so the gate passes them
+    # there. Moved up above the general steps, they leave the general part without its step list and its link.
+    ("the pick label and the button row moved up together, still after the general steps and the link to the test",
+        both(edit(PAGE, PICK + "\n" + ROW_LINE + "\n", ""), edit(PAGE, CALLOUT_LABEL,
+             PICK + "\n" + ROW_LINE + "\n" + CALLOUT_LABEL)), 0),
+    ("the pick label and the button row moved up together above the general steps",
+        both(edit(PAGE, PICK + "\n" + ROW_LINE + "\n", ""), edit(PAGE, STEPS, PICK + "\n" + ROW_LINE + "\n" + STEPS)),
+        (1, "holds 0 step lists")),
     ("the pick label and the button row moved above the h1",
         both(edit(PAGE, PICK + "\n" + ROW_LINE + "\n", ""), edit(PAGE, HERO, PICK + "\n" + ROW_LINE + "\n" + HERO)), 1),
     # The gate must say that the h1 is missing: a crash on the missing h1 also exits 1. Exactly 1 h1 is required,
@@ -1868,11 +1960,69 @@ CASES = [
     ("the claude and chatgpt route headings' ids swapped", both(
         edit(PAGE, CLAUDE_H3, '<h3 id="chatgpt">Claude</h3>'), edit(PAGE, CHATGPT_H3, '<h3 id="claude">ChatGPT</h3>')),
         (1, "route heading does not name")),
-    ("a route section with no setup steps", edit(PAGE, STEPS, "<ol>"),
-        (1, 'the claude route section has no <ol class="steps"> setup steps')),
-    ("a route section with an empty step list", edit(PAGE, STEPS, STEPS + "</ol><ol>"),
+    # The general part, from the chat-assistant heading to the "pick" label, holds exactly 1 step list, the general
+    # steps, directly in div.doc (route_checked). A route section needs none and may hold 1.
+    ("the general part with no step list", edit(PAGE, STEPS, "<ol>"),
+        (1, "holds 0 step lists")),
+    ("the general part with a 2nd step list", edit(PAGE, STEPS, ONE_STEP + STEPS),
+        (1, "holds 2 step lists")),
+    ("the general steps moved into a route section", move_steps,
+        (1, "holds 0 step lists")),
+    ("the general steps inside a div", wrap(PAGE, STEPS, "</ol>", "<div>", "</div>"),
+        (1, "does not stand directly in the element that holds that heading")),
+    ("a further step list in a route section", edit(PAGE, COPILOT_H3, ONE_STEP + "\n" + COPILOT_H3), 0),
+    ("the general part with an empty step list", edit(PAGE, STEPS, STEPS + "</ol><ol>"),
         (1, "a step list has no step (li) with text that reads as visible")),
-    ("a step list whose 1 setup step is empty",
+    # Each route section has at least 1 paragraph, a p with no class, read as shown with visible text
+    # (route_checked): a section with none, with only a hidden or only an empty paragraph, with its paragraphs in
+    # a closed details or with a label in their place fails.
+    ("a route section with no paragraph", claude_paragraphs(""),
+        (1, "the claude route section has no paragraph (a p with no class)")),
+    ("a route section whose paragraphs are hidden", claude_paragraphs("<p hidden>Use the skill.</p>"),
+        (1, "the claude route section has no paragraph (a p with no class)")),
+    ("a route section whose paragraphs are empty", claude_paragraphs("<p></p>"),
+        (1, "the claude route section has no paragraph (a p with no class)")),
+    ("a route section whose paragraphs sit in a closed details",
+        claude_paragraphs(r"<details><summary>More</summary>\1</details>"),
+        (1, "the claude route section has no paragraph (a p with no class)")),
+    ("a route section with a label in place of its paragraphs",
+        claude_paragraphs('<p class="lbl blk">Use the skill.</p>'),
+        (1, "the claude route section has no paragraph (a p with no class)")),
+    ("a route section with 1 short paragraph in place of its paragraphs",
+        claude_paragraphs("<p>Use the skill.</p>"), 0),
+    # The h2 elements of the page carry exactly the ids of the gate's SECTION_IDS, each once and in that order, each
+    # directly in div.doc, shown and with visible text; the technical fold stands between the last 2, each moved id
+    # after the last, and each route heading before the heading of the other ways (section_problems,
+    # moved_id_problems and route_checked).
+    ("an h2 without its id", edit(PAGE, PLUGIN_START, "<h2>"), (1, "the h2 elements of the page carry the ids")),
+    ("a further h2 in a route section", edit(PAGE, COPILOT_H3, "<h2>Notes</h2>\n" + COPILOT_H3),
+        (1, "the h2 elements of the page carry the ids")),
+    ("the plugin and the chat h2 with their ids exchanged", both(
+        edit(PAGE, PLUGIN_START, '<h2 id="qztmp">'), edit(PAGE, CHAT_START, PLUGIN_START),
+        edit(PAGE, '<h2 id="qztmp">', CHAT_START)), (1, "the h2 elements of the page carry the ids")),
+    ("the chat id on the label before its h2", both(
+        edit(PAGE, CHAT_START, "<h2>"), edit(PAGE, CHAT_LABEL, CHAT_LABEL.replace('">', '" id="chat">'))),
+        (1, "the h2 elements of the page carry the ids")),
+    *[(f"the page without the {gid} id", edit(PAGE, f' id="{gid}"', ""),
+        (1, f'the id "{gid}" is missing outside every element of INERT_ELEMENTS'))
+        for gid in ("check", "plugin", "chat", "other-ways", "moved")],
+    ("the check id inside a noscript only", both(
+        edit(PAGE, ' id="check"', ""),
+        edit(PAGE, "</main>", '<noscript><p id="check">Check</p></noscript></main>')),
+        (1, 'the id "check" is missing outside every element of INERT_ELEMENTS')),
+    ("the plugin h2 inside a div", change_line(PLUGIN_START, lambda line: "<div>" + line + "</div>"),
+        (1, 'the h2 with the "plugin" id does not stand directly in the element that holds the downloads heading')),
+    ("the other-ways h2 hidden", edit(PAGE, '<h2 id="other-ways">', '<h2 id="other-ways" hidden>'),
+        (1, 'the h2 with the "other-ways" id reads as hidden in the static markup')),
+    ("the moved h2 emptied", change_line('<h2 id="moved">', lambda line: '<h2 id="moved"></h2>'),
+        (1, 'the h2 with the "moved" id has no text that reads as visible')),
+    ("the technical fold moved before the other-ways heading", move_line('<details id="technical">', WAYS_LABEL),
+        (1, 'the element with the "technical" id does not come after the heading of the other ways')),
+    ("a moved section id moved before the moved heading", move_line('<p id="test">', '<h2 id="moved">'),
+        (1, 'the element with the id "test" comes before the heading of the moved sections')),
+    ("a route heading moved after the other-ways heading", move_line(OTHER_H3, '<details id="technical">'),
+        (1, "the other-ai route heading comes after the heading of the other ways")),
+    ("a step list whose 1 step is empty",
         lambda root: edit(PAGE, steps_of(root, PAGE), STEPS + "<li><span></span></li></ol>")(root), 1),
     ("a step list whose steps are only in a hidden li",
         lambda root: edit(PAGE, steps_of(root, PAGE), STEPS + "<li hidden><span>Save the file.</span></li></ol>")(root), 1),
@@ -1912,17 +2062,26 @@ CASES = [
         (1, "a step list carries the class 'fresh'")),
     ("a step with a class", edit(PAGE, STEPS + "<li>", STEPS + '<li class="fresh">'),
         (1, "a step carries the class 'fresh'")),
-    # The pins hold, for each route section, the required link back to the test, which on the committed page is a link
-    # with no class in a paragraph; a link that fails the pins of a link back cannot be it, and the first that passes
-    # is, so a replacement link in the committed form passes.
-    ("a link back with a class", edit(PAGE, PROSE_TEST, PROSE_TEST.replace("<a ", '<a class="fresh" ')),
+    # The pins hold the required link back to the test, the 1 link to /use/#test of the general part, which on the
+    # committed page is a link with no class in a paragraph; a link that fails the pins of a link back cannot be it,
+    # and a replacement link in the committed form passes. A 2nd link to the test in the general part fails, in a
+    # paragraph or in a step; a link to the test in a route section is outside that part and passes.
+    ("a link back with a class", test_link(lambda link: link.replace("<a ", '<a class="fresh" ')),
         (1, "a link back carries the class 'fresh'")),
-    ("a link back holding a span", edit(PAGE, PROSE_TEST, PROSE_TEST.replace(">Test it<", "><span>Test it</span><")),
+    ("a link back holding a span",
+        test_link(lambda link: link.replace(TEST_LINK, TEST_LINK + "<span>").replace("</a>", "</span></a>")),
         (1, "a span inside a link back is a span, " + TAG_GIVEN)),
-    ("a further link to the test in a route section", edit(PAGE, PROSE_TEST + ",",
-        PROSE_TEST + ', <a href="/use/#test">or test it later</a>,'), 0),
-    ("the claude test link replaced by a later plain one", edit(PAGE, PROSE_TEST + ",",
-        'Test it later: <a href="/use/#test">run the test</a>,'), 0),
+    ("a further link to the test in the general part",
+        test_link(lambda link: link + ', <a href="/use/#test">or test it later</a>'),
+        (1, "holds 2 links to /use/#test")),
+    ("a further link to the test in a general step",
+        in_steps(lambda steps: steps.replace(
+            "</span></li></ol>", ' <a href="/use/#test">Test it</a>.</span></li></ol>')),
+        (1, "holds 2 links to /use/#test")),
+    ("a further link to the test in a route section",
+        edit(PAGE, COPILOT_H3, '<p><a href="/use/#test">Test it</a></p>\n' + COPILOT_H3), 0),
+    ("the link back replaced by another plain link",
+        test_link(lambda link: 'later: <a href="/use/#test">run the test</a>'), 0),
     # Nor may any of them carry an attribute that a pinned rule names (the gate's RULE_ATTRIBUTES): the print rules of
     # baseline.css set display: none for [data-preset] and [data-col-toggles].
     ("a route heading with data-preset", edit(PAGE, CHATGPT_H3, '<h3 id="chatgpt" data-preset>ChatGPT</h3>'),
@@ -1956,7 +2115,7 @@ CASES = [
     # its tag (the gate's PAGE_ATTRIBUTES): a presentation attribute can size a box that moves a checked element.
     ("the rail's img with a height", edit(PAGE, '<div class="rail"><img ', '<div class="rail"><img height="3000" '),
         (1, "an img carries the attribute 'height', " + NONE_GIVEN)),
-    ("a dir attribute on the Scope label", edit(PAGE, SCOPE, SCOPE.replace('">', '" dir="rtl">')),
+    ("a dir attribute on the plugin label", edit(PAGE, PLUGIN_LABEL, PLUGIN_LABEL.replace('">', '" dir="rtl">')),
         (1, "a p carries the attribute 'dir', " + NONE_GIVEN)),
     ("a step list after <span hidden><div></span>", edit(PAGE, STEPS, "<span hidden><div></span>" + STEPS),
         (1, "a span carries the attribute 'hidden', " + NONE_GIVEN)),
@@ -1976,22 +2135,25 @@ CASES = [
     ("a step list in a table with a width",
         wrap(PAGE, STEPS, "</ol>", '<table width="1"><tr><td>', "</td></tr></table>"),
         (1, "a table around a step list carries the attribute 'width', " + GIVEN)),
-    ("a link back with a target", edit(PAGE, PROSE_TEST, PROSE_TEST.replace("<a ", '<a target="_x" ')),
+    ("a link back with a target", test_link(lambda link: link.replace("<a ", '<a target="_x" ')),
         (1, "a link back carries the attribute 'target', " + GIVEN)),
     ("a step with a link to the downloads with an id",
-        edit(PAGE, '<a href="/for-ai/">instructions page</a>.</span></li>',
-             '<a href="/for-ai/" id="fresh">instructions page</a>.</span></li>'),
+        in_steps(lambda steps: steps.replace('<a href="#get">', '<a href="#get" id="fresh">', 1)),
         (1, "an a inside a step carries the attribute 'id', " + GIVEN)),
+    # The committed general steps hold no strong, so 1 in a step fails the tag pin; a route section's paragraph,
+    # which is no checked element, may hold a strong.
+    ("a strong in a step", in_steps(lambda steps: steps.replace("<li><span>", "<li><span><strong>Now</strong> ", 1)),
+        (1, "a strong inside a step is a strong, " + TAG_GIVEN)),
     # A hidden step, and a dir on a verified line, which a browser can show in another order, each fail as an attribute
     # that the committed page does not give that element.
-    ("a route section with 1 setup step hidden", edit(PAGE, STEPS + "<li>", STEPS + "<li hidden>"),
+    ("a step list with 1 step hidden", edit(PAGE, STEPS + "<li>", STEPS + "<li hidden>"),
         (1, "a step carries the attribute 'hidden', " + GIVEN)),
     ("a verified line with a dir attribute",
         edit(PAGE, VERIFIED, '<p class="verified" dir="ltr">'),
         (1, "a verified line carries the attribute 'dir', " + GIVEN)),
-    # A step list that any hiding but a closed details hides is veiled, and fails: a reader cannot reach its steps.
+    # A step list that any hiding hides fails, a closed details included: a reader cannot see its steps.
     ("a step list hidden", edit(PAGE, STEPS, '<ol class="steps" hidden>'),
-        (1, "a step list reads as hidden in the static markup; only a closed details, an openable fold, may hold one")),
+        (1, "a step list reads as hidden in the static markup or sits in a closed details")),
     ("a step list with the class vh", edit(PAGE, STEPS, '<ol class="steps vh">'), 1),
     ("a step list with the class only-dark", edit(PAGE, STEPS, '<ol class="steps only-dark">'), 1),
     ("a step list with the class skip", edit(PAGE, STEPS, '<ol class="skip steps">'), 1),
@@ -2088,13 +2250,21 @@ CASES = [
         wrap(PAGE, COPILOT_H3, COPILOT_H3, "<details><summary>More</summary>", "</details>"), 1),
     ("a route heading inside an open dialog", wrap(PAGE, OTHER_H3, OTHER_H3, '<dialog open="">', "</dialog>"),
         (1, "a dialog around a route heading carries the attribute 'open', " + RULE_NAMED)),
-    # A closed details is an openable fold, which template line 171 gives only to Copilot routes: the committed
-    # Copilot route keeps its step lists inside closed details and passes (the committed tree, above), while a fold
-    # around any other route's step list fails, every other hiding fails one as veiled, and a details with open
-    # carries an attribute that a pinned stylesheet rule names.
-    ("a step list inside a closed details with a summary, outside the copilot route",
+    # The committed page folds no step list, so a step list in a closed details fails wherever it stands, in the
+    # general part and in the copilot route section alike, a step whose only text sits in a closed details has no
+    # text that reads as visible, and a details with open carries an attribute that a pinned stylesheet rule names.
+    ("the general steps inside a closed details with a summary",
         wrap(PAGE, STEPS, "</ol>", "<details><summary>Steps</summary>", "</details>"),
-        (1, "a step list sits in a closed details outside the copilot route section")),
+        (1, "a step list reads as hidden in the static markup or sits in a closed details")),
+    ("a step list inside a closed details with a summary, in the copilot route section",
+        edit(PAGE, OTHER_H3, "<details><summary>Steps</summary>" + ONE_STEP + "</details>\n" + OTHER_H3),
+        (1, "a step list reads as hidden in the static markup or sits in a closed details")),
+    ("a details around a step list",
+        edit(PAGE, OTHER_H3, "<details><summary>Steps</summary>" + ONE_STEP + "</details>\n" + OTHER_H3),
+        (1, "a details around a step list is a details, " + TAG_GIVEN)),
+    ("a step whose only text sits in a closed details",
+        in_steps(lambda steps: STEPS + "<li><details>Save the file.</details></li></ol>"),
+        (1, "a step list has no step (li) with text that reads as visible")),
     ("a step list with popover", edit(PAGE, STEPS, '<ol class="steps" popover>'), 1),
     ("a step list inside a dialog without open", wrap(PAGE, STEPS, "</ol>", "<dialog>", "</dialog>"), 1),
     ("a step list inside a datalist", wrap(PAGE, STEPS, "</ol>", "<datalist>", "</datalist>"), 1),
@@ -2108,13 +2278,14 @@ CASES = [
         (1, "a details around a step list carries the attribute 'open', " + RULE_NAMED)),
     ("a step list with data-popover", edit(PAGE, STEPS, '<ol class="steps" data-popover="auto">'),
         (1, "a step list carries the attribute 'data-popover', " + GIVEN)),
-    # Template line 171 puts the downloads outside any fold, each with its checksum value directly under it, with
-    # the one check procedure directly under the download lines: a download or the check procedure's label in a
-    # details, open or closed, hidden, or removed fails, and so do a page without the skill download and the 3
-    # Markdown downloads, each offered by exactly 1 shown link in a p.file in a download, a Markdown download
-    # without a shown checksum (code.sum), a check label that does not come directly after the last download, and a
-    # check command (a pre of CHECK_COMMANDS) that is missing, hidden, folded, before the label or after the pick
-    # label (download_problems).
+    # The downloads stand outside any fold, each with its checksum value directly under it, with the check
+    # procedure's label directly under the download lines: a download or that label in a details, open or closed,
+    # hidden, or removed fails, and so do a page without the skill download and the 3 Markdown downloads, each
+    # offered by exactly 1 shown link in a p.file in a download, a Markdown download without a shown checksum
+    # (code.sum), and a check label that does not come directly after the last download. The check fold, 1 closed
+    # details with a shown summary, comes directly after that label, and each check command (a pre of
+    # CHECK_COMMANDS) stands directly in it, exactly once, with text whose only hiding is that fold, which names
+    # the recorded zip (download_problems).
     ("the skill download inside a closed details",
         wrap(PAGE, '<div class="download">', "available in any chat.</p></div>",
              "<details><summary>Downloads</summary>", "</details>"),
@@ -2151,9 +2322,35 @@ CASES = [
     ("an element between the downloads and the check label",
         edit(PAGE, '<p class="lbl blk" id="check">', '<p class="lbl blk">Note</p><p class="lbl blk" id="check">'),
         (1, "does not come directly after the last download")),
-    ("a check command inside a closed details",
+    ("a check command inside a 2nd closed details in the check fold",
         wrap(PAGE, '<pre id="check-win"', "</pre>", "<details><summary>Windows</summary>", "</details>"),
-        (1, "the check procedure's check-win command reads as hidden in the static markup, sits in a details")),
+        (1, "the check procedure's check-win command does not stand directly in the check fold")),
+    ("the check procedure with no fold, its commands shown", unfold_check,
+        (1, "is not the check fold")),
+    ("the check fold with open", edit(PAGE, FOLD_START, "<details open><summary>"),
+        (1, "is not the check fold")),
+    ("the check fold hidden", edit(PAGE, FOLD_START, '<details class="vh"><summary>'),
+        (1, "is not the check fold")),
+    ("an element between the check label and the check fold", edit(PAGE, FOLD_START, NOTE_LABEL + FOLD_START),
+        (1, "is not the check fold")),
+    ("the check fold with a paragraph in place of its summary",
+        both(edit(PAGE, FOLD_START, "<details><p>"), edit(PAGE, "</summary>", "</p>")),
+        (1, "the check fold (the details directly after the check procedure's label) holds no summary")),
+    ("the check fold with its summary hidden", edit(PAGE, FOLD_START, '<details><summary class="vh">'),
+        (1, "the check fold (the details directly after the check procedure's label) holds no summary")),
+    ("the check fold with an empty summary",
+        change_line(FOLD_START, lambda line: re.sub(r"<summary>.*?</summary>", "<summary></summary>", line, count=1)),
+        (1, "the check fold (the details directly after the check procedure's label) holds no summary")),
+    ("a check command in the check fold with the class vh",
+        edit(PAGE, '<pre id="check-mac" class="hascopy">', '<pre id="check-mac" class="hascopy vh">'),
+        (1, "the check procedure's check-mac command has no text that a reader sees once the check fold is opened")),
+    ("a check command in the check fold with no text but its button's",
+        change_line('<pre id="check-mac"', lambda line: re.sub(r"</button>.*</pre>", "</button></pre>", line)),
+        (1, "the check procedure's check-mac command has no text that a reader sees once the check fold is opened")),
+    ("a check command naming the recorded zip in a hidden span only",
+        change_line('<pre id="check-linux"', lambda line: line.replace(
+            f"cleanlanguage-{SITE_VERSION}.zip", f"<span hidden>cleanlanguage-{SITE_VERSION}.zip</span>download.zip")),
+        (1, "the check procedure's check-linux command does not name cleanlanguage-")),
     ("a check command removed", strip_command,
         (1, 'the check procedure\'s check-linux command (a pre with the id "check-linux") appears 0 times')),
     # The gate ignores "/>" on an element that is not void, as a browser may, but for an svg and a shape (SVG_SHAPES)
@@ -2225,29 +2422,36 @@ CASES = [
     ("the gate reading markup inside a title as elements, without tools/check-inline-code.py",
         both(edit(f"tools/{GATE.name}", '"<title><h1>Probe</h1></title>", 0)', '"<div><h1>Probe</h1></div>", 0)'),
              remove(INLINE_GATE)), (3, "reads markup inside a title otherwise")),
-    # Each route section needs a link to /use/#test that is shown, has visible text and passes the pins of a link
-    # back; the first edit hits the claude route's, the page's first.
-    ("a route section without its link to the test", edit(PAGE, 'href="/use/#test"', 'href="/use/"'),
-        (1, "the claude route section has no link to /use/#test")),
-    ("a route section whose only test link is inside a noscript",
-        edit(PAGE, PROSE_TEST + ",", '<noscript><a href="/use/#test">Test it</a></noscript>,'),
-        (1, "the claude route section has no link to /use/#test")),
-    ("a route section whose test link is hidden", edit(PAGE, 'href="/use/#test"', 'href="/use/#test" hidden'),
-        (1, "every link to /use/#test in the claude route section reads as hidden or has no text")),
-    ("a route section whose test link is empty", edit(PAGE, PROSE_TEST, '<a href="/use/#test"></a>'),
-        (1, "every link to /use/#test in the claude route section reads as hidden or has no text")),
-    ("a route section whose test link is labelled only U+034F",
-        edit(PAGE, PROSE_TEST, '<a href="/use/#test">' + chr(0x034F) + "</a>"),
-        (1, "every link to /use/#test in the claude route section reads as hidden or has no text")),
-    ("a route section whose only test link fails the pins of a link back",
-        edit(PAGE, PROSE_TEST, PROSE_TEST.replace("<a ", '<a class="start" ')),
-        (1, "no link to /use/#test in the claude route section that reads as shown, with visible text, passes the "
-            "pins of a link back")),
-    # A further link to the downloads in a step passes, held by the step's pins (STEP_LINK; the other-ai route's
-    # first step holds such a link as committed), and a link with a class there fails the pins of a step.
+    # The general part needs exactly 1 link to /use/#test, which is shown, has visible text and passes the pins of a
+    # link back; the first edit of the address hits it, the page's first.
+    ("the general part without its link to the test", edit(PAGE, 'href="/use/#test"', 'href="/use/"'),
+        (1, "holds 0 links to /use/#test")),
+    ("the general part whose only test link is inside a noscript",
+        test_link(lambda link: "<noscript>" + link + "</noscript>"),
+        (1, "holds 0 links to /use/#test")),
+    ("the link to the test moved from the general part into a route section",
+        move_test_link(lambda link: edit(PAGE, COPILOT_H3, f"<p>{link}</p>\n" + COPILOT_H3)),
+        (1, "holds 0 links to /use/#test")),
+    ("the general part whose test link is hidden", edit(PAGE, 'href="/use/#test"', 'href="/use/#test" hidden'),
+        (1, "reads as hidden or has no text that reads as visible")),
+    ("the general part whose test link is empty", test_link(lambda link: TEST_LINK + "</a>"),
+        (1, "reads as hidden or has no text that reads as visible")),
+    ("the general part whose test link is labelled only U+034F",
+        test_link(lambda link: TEST_LINK + chr(0x034F) + "</a>"),
+        (1, "reads as hidden or has no text that reads as visible")),
+    ("the general part whose test link fails the pins of a link back",
+        test_link(lambda link: link.replace("<a ", '<a class="start" ')),
+        (1, "a link back carries the class 'start', " + PINNED)),
+    ("the general part whose only test link sits in a step",
+        move_test_link(lambda link: in_steps(
+            lambda steps: steps.replace("</span></li></ol>", f" Then {link}.</span></li></ol>"))),
+        (1, "a li around a link back is a li, " + TAG_GIVEN)),
+    # A further link to the downloads in a step passes, held by the step's pins (STEP_LINK; the first general step
+    # holds such a link as committed), and a link with a class there fails the pins of a step.
     ("a step that links to the downloads", STEP_LINK, 0),
-    ("a step that links to the downloads with a class", edit(PAGE, GEMINI_STEP,
-        GEMINI_STEP + ', from <a class="start" href="#get">the downloads above</a>'),
+    ("a step that links to the downloads with a class",
+        in_steps(lambda steps: steps.replace(
+            "</span></li></ol>", ' See <a class="start" href="#get">the downloads above</a>.</span></li></ol>')),
         (1, "an a inside a step carries the class 'start', " + PINNED)),
     # Each family link's visible label is its family's name in the gate's FAMILY_NAMES.
     ("a family link with another family's label", edit(PAGE, CLAUDE_LINK, CLAUDE_LINK.replace(">Claude<", ">ChatGPT<")),
@@ -2800,12 +3004,13 @@ CASES = [
              'src="/assets/baseline/logos/cleanlanguage-favicon.svg" alt="A document'), 0),
     # Every element on the page, checked or not, shown or hidden, is of a tag that the committed page uses (the gate's
     # PAGE_TAGS).
-    ("a marquee around the Scope label", wrap(PAGE, SCOPE, SCOPE, "<marquee>", "</marquee>"),
+    ("a marquee around the plugin label", wrap(PAGE, PLUGIN_LABEL, PLUGIN_LABEL, "<marquee>", "</marquee>"),
         (1, "the page holds a marquee, " + PAGE_TAG)),
-    ("a bdi in the Scope label", edit(PAGE, SCOPE, SCOPE.replace(">Scope<", "><bdi>Scope</bdi><")),
+    ("a bdi in the plugin label", edit(PAGE, PLUGIN_LABEL, PLUGIN_LABEL.replace(">Plugin<", "><bdi>Plugin</bdi><")),
         (1, "the page holds a bdi, " + PAGE_TAG)),
-    ("a bdo without dir in the Scope label",
-        edit(PAGE, SCOPE, SCOPE.replace(">Scope<", "><bdo>Scope</bdo><")), (1, "the page holds a bdo, " + PAGE_TAG)),
+    ("a bdo without dir in the plugin label",
+        edit(PAGE, PLUGIN_LABEL, PLUGIN_LABEL.replace(">Plugin<", "><bdo>Plugin</bdo><")),
+        (1, "the page holds a bdo, " + PAGE_TAG)),
     ("a section below the routes", edit(PAGE, "</main>", "<section></section></main>"),
         (1, "the page holds a section, " + PAGE_TAG)),
     # Check 5 allows only the 2 svg elements of the exact light and dark switch, so a larger width on 1 fails.
@@ -2884,7 +3089,7 @@ CASES = [
         (1, NOT_RECORDED)),
     ("a forged release-state skill download after the get heading, beside the placeholder state",
         both(sum_block(PLACEHOLDER_SUM, version=SITE_VERSION),
-             edit(PAGE, GET_HEADING, GET_HEADING + skill_file(SITE_VERSION) + release_sum(SITE_VERSION) + SKILL_TAIL)),
+             after_get(skill_file(SITE_VERSION) + release_sum(SITE_VERSION) + SKILL_TAIL)),
         (1, "a code carries the attribute 'id', " + NONE_GIVEN)),
     # A forged whole release-state download with its own label, before the committed label, makes the page offer the
     # skill zip twice and hold a 5th download, which download_problems refuses, and puts a download that is not the
@@ -2903,7 +3108,7 @@ CASES = [
     ("a release-state sum block naming 9.9.9 beside a commented check command and a reordered live one",
         both(both(sum_block(release_sum("9.9.9", FORGED_CHECKSUM), version="9.9.9"),
                   edit(PAGE, '<pre id="check-linux" class="hascopy">', '<pre class="hascopy" id="check-linux">')),
-             edit(PAGE, GET_HEADING, GET_HEADING + '<!-- <pre id="check-linux" class="hascopy"><button class="copy" '
+             after_get('<!-- <pre id="check-linux" class="hascopy"><button class="copy" '
                   'type="button" data-copy="check-linux" hidden>Copy</button>sha256sum cleanlanguage-9.9.9.zip</pre> -->')),
         (1, NOT_RECORDED)),
     ("an element added inside the skill download after the release-state block",
@@ -2933,7 +3138,7 @@ CASES = [
         both(RELEASE_STATE, sum_block(release_sum(SITE_VERSION) + release_sum(SITE_VERSION), version=SITE_VERSION)),
         (1, NOT_RECORDED)),
     ("the published-checksum code element outside the sum block",
-        edit(PAGE, GET_HEADING, GET_HEADING + f'<code class="sum" id="published-checksum">{SUM_CHECKSUM}</code>'),
+        after_get(f'<code class="sum" id="published-checksum">{SUM_CHECKSUM}</code>'),
         (1, "a code carries the attribute 'id', " + NONE_GIVEN)),
     ("a release-state sum block whose checksum-file link climbs to another repository",
         both(RELEASE_STATE, sum_block(release_sum(SITE_VERSION).replace(
@@ -2963,7 +3168,7 @@ CASES = [
         sum_block(release_sum("01.0.99"), version="01.0.99"),
         (1, NOT_RECORDED)),
     ("a release-state sum block outside the skill download, beside the placeholder state",
-        both(sum_block(PLACEHOLDER_SUM, version=SITE_VERSION), edit(PAGE, GET_HEADING, GET_HEADING + RELEASE_SUM)),
+        both(sum_block(PLACEHOLDER_SUM, version=SITE_VERSION), after_get(RELEASE_SUM)),
         (1, "a code carries the attribute 'id', " + NONE_GIVEN)),
     # The forgeries that check 8 refuses outside the token's place: a checksum in an element with the class sum
     # outside every download, after a copy of the published-checksum sentence or in a forged download box, and a
@@ -3071,10 +3276,16 @@ CASES = [
              'cleanlanguage-instructions-8k.md</a></p>',
              '<p><a href="/downloads/cleanlanguage-instructions-8k.md">cleanlanguage-instructions-8k.md</a></p>'),
         (1, 'does not sit in a p with the class "file"')),
+    # A check command outside the check fold fails wherever it stands: before the check label, after the "pick"
+    # label, and directly in div.doc between the fold and the plugin label, after the check label and before the
+    # "pick" label, where a command stood on a page with no fold.
     ("a check command moved before the check label", move_line('<pre id="check-win"', '<p class="lbl blk" id="check">'),
-        (1, "comes before the check label")),
+        (1, "the check procedure's check-win command does not stand directly in the check fold")),
     ("a check command moved after the Pick your AI label", move_line('<pre id="check-linux"', None),
-        (1, 'comes after the "Pick your AI" label')),
+        (1, "the check procedure's check-linux command does not stand directly in the check fold")),
+    ("a check command moved out of the check fold, before the plugin label",
+        move_line('<pre id="check-linux"', PLUGIN_LABEL),
+        (1, "the check procedure's check-linux command does not stand directly in the check fold")),
     ("a check command naming no version",
         edit(PAGE, f"sha256sum cleanlanguage-{SITE_VERSION}.zip", "sha256sum download.zip"),
         (1, "does not name cleanlanguage-")),
@@ -3128,7 +3339,7 @@ CASES = [
         edit(PAGE, 'page: <a href="/use/#test">Test it</a>.',
              'page: <a href="/use/#test">Test it</a>, or go <a href="/">Home</a>.'), (1, MOVED_EXTRA)),
     # The 1 form of a moved id (moved_id_problems): a p whose only attribute is the id, directly in the element
-    # that holds the chat-assistant heading, which holds 1 a, directly in it, and no other element; the a carries
+    # that holds the downloads heading, which holds 1 a, directly in it, and no other element; the a carries
     # href alone and holds no element. Each case below breaks 1 part of that form and no other rule of the moved
     # ids, but the first 2 after the link 1 level deeper, which are whole inputs of a review: a class on the p with
     # the link 2 levels deeper, and a div before the link.
@@ -3185,7 +3396,7 @@ CASES = [
     ("an element in a Markdown download's closing paragraph",
         change_line(MD_11K, lambda line: line.replace("</p></div>", '<span class="vh">x</span></p></div>')),
         (1, MD_FORM)),
-    # The place of the downloads (download_problems): directly in the div.doc that holds the chat-assistant heading
+    # The place of the downloads (download_problems): directly in the div.doc that holds the downloads heading
     # (the h2 with the get id), after that heading and before the next h2. In the bar the downloads stand above the
     # h1 and outside div.doc, with the rest of the page in order; above the heading and under the plugin heading
     # they stand in div.doc, out of place on either side. The last 3 cases hold the other parts of the rule: a
@@ -3196,18 +3407,18 @@ CASES = [
     ("every download, the check label and the 3 check commands moved into the bar",
         move_downloads(4, "</nav>", ('id="check"', '<pre id="check-win"', '<pre id="check-mac"', '<pre id="check-linux"')),
         (1, DOWNLOAD_PLACE)),
-    ("every download and the check label moved above the chat-assistant heading",
+    ("every download and the check label moved above the downloads heading",
         move_downloads(4, GET_LABEL, ('id="check"',)), (1, DOWNLOAD_PLACE)),
     ("every download and the check label moved under the plugin heading",
-        move_downloads(4, "<p>In Claude Code, add the shared jposluns plugin marketplace", ('id="check"',)),
+        move_downloads(4, '<pre id="plugin-install"', ('id="check"',)),
         (1, DOWNLOAD_PLACE)),
     ("a Markdown download inside another element of div.doc",
         change_line(MD_11K, lambda line: BOX[0] + line + BOX[1]), (1, DOWNLOAD_PLACE)),
-    ("div.doc closed and opened again after the chat-assistant heading",
-        edit(PAGE, GET_HEADING, GET_HEADING + '</div><div class="doc">'), (1, DOWNLOAD_PLACE)),
-    ("the chat-assistant heading, the downloads and the check label in a div that is not div.doc",
-        both(edit(PAGE, GET_HEADING, '<div class="callout">' + GET_HEADING),
-             change_line('<pre id="check-win"', lambda line: "</div>" + line)), (1, DOWNLOAD_PLACE)),
+    ("div.doc closed and opened again after the downloads heading",
+        after_get('</div><div class="doc">'), (1, DOWNLOAD_PLACE)),
+    ("the downloads heading, the downloads and the check label in a div that is not div.doc",
+        both(edit(PAGE, GET_START, '<div class="callout">' + GET_START),
+             edit(PAGE, PLUGIN_LABEL, "</div>" + PLUGIN_LABEL)), (1, DOWNLOAD_PLACE)),
     # The empty-interior-segment rule of path_segment(): an interior // fails closed on either side of a redirect
     # rule and in a header pattern, because a slash-collapsing normalizer may read /about//../install/ as /install/.
     ("a redirect whose source holds an interior double slash before a dot segment",
@@ -3223,8 +3434,8 @@ CASES = [
 # Faults the gate passes, and the words of the gate's docstring that name each (compared with runs of whitespace
 # read as 1 space).
 RESIDUALS = [
-    ("a route section with 1 setup step dropped",
-        edit(PAGE, OTHER_STEP, ""),
+    ("the general steps with their first step dropped",
+        in_steps(lambda steps: re.sub(r"<li>.*?</li>", "", steps, count=1)),
         "not its steps or their wording"),
     # A box that is neither a checked element, an ancestor nor an element it holds can cover or move 1, so the class
     # pin does not reach a class on it.
@@ -3605,8 +3816,8 @@ def diff_problems(pin: list[str], held: list[tuple[str, str]]) -> list[str]:
 
 def checked_kinds(gate, relative: str, parser) -> list:
     """The checked elements of the folded install page, each with its kind, as the gate's pins hold them:
-    install_kinds(), and the links back of route_checked(), which holds, per route section, only the first link to
-    /use/#test that reads as shown, with visible text, and passes the pins of a link back."""
+    install_kinds(), and the link back of route_checked(), which holds only the 1 link to /use/#test of the general
+    part, where it reads as shown, with visible text, and passes the pins of a link back."""
     return gate.install_kinds(parser) + gate.route_checked(gate.WHERE, parser)[0]
 
 
@@ -3637,13 +3848,13 @@ def class_pin_problems(pin: str = "CLASS_PIN", field: str = "classes", root: Pat
 
 def inventory_case_problems() -> list[str]:
     """The inventories of the gate's CLASS_PIN, ATTRIBUTE_PIN and TAG_PIN pass on a copy of the page with STEP_LINK,
-    a further link to the downloads in a Gemini step, which the gate passes too (CASES): each reads, as the gate does,
-    only the required link back of each route section."""
+    a further link to the downloads in a general step, which the gate passes too (CASES): each reads, as the gate
+    does, only the required link back of the general part."""
     with tempfile.TemporaryDirectory() as scratch:
         root = make_root(Path(scratch))
         STEP_LINK(root)
         found = class_pin_problems(root=root) + class_pin_problems("ATTRIBUTE_PIN", "attrs", root) + tag_pin_problems(root)
-    return [f"with a further link to the downloads in a Gemini step: {problem}" for problem in found]
+    return [f"with a further link to the downloads in a general step: {problem}" for problem in found]
 
 
 def head_pin_problems(loader=load_gate) -> list[str]:
@@ -7946,7 +8157,7 @@ MAIN_CHECKS = (("all {cases_run} cases", ("failures += looped",)),
                 ("class_pin_problems()", "class_pin_problems('ATTRIBUTE_PIN', 'attrs')", "head_pin_problems()",
                  "attribute_pin_problems()", "header_pin_problems()", "tag_pin_problems()",
                  "page_attribute_pin_problems()", "page_tag_pin_problems()")),
-               ("the inventories with a further link back in a step", ("inventory_case_problems()",)),
+               ("the inventories with a further link to the downloads in a step", ("inventory_case_problems()",)),
                ("the name reading", ("name_reading_problems()",)),
                ("the hidden links and their exit", ("hidden_link_problems()", "hidden_link_exit_problems()")),
                ("the exits of the gate and of its copy", ("gate_exit_problems()", "copy_exit_problems()")),
@@ -8151,9 +8362,9 @@ def main() -> int:
           f"ALLOWED_SCRIPTS, the scan of this file for literal versions, version_binding_problems(), "
           f"the scratch copy, the checks of CLASS_PIN, ATTRIBUTE_PIN, "
           f"HEAD_PIN, RULE_ATTRIBUTES, INSTALL_HEADERS, TAG_PIN, "
-          f"PAGE_ATTRIBUTES, PAGE_TAGS, the inventories with a further link back in a step, the name reading, "
-          f"the hidden links and their exit, the exits of the gate and of its copy, the in-process runs and their "
-          f"rule, the probe names, "
+          f"PAGE_ATTRIBUTES, PAGE_TAGS, the inventories with a further link to the downloads in a step, "
+          f"the name reading, the hidden links and their exit, the exits of the gate and of its copy, "
+          f"the in-process runs and their rule, the probe names, "
           f"the end tags, LOADED_SEGMENTS and the pinned loads, the {len(BREAK_CHARACTERS)} characters of "
           f"redirect_break(), the sha256 of tools/{GATE.name} and its checked load, "
           f"the reader pin of {len(READER_NAMES)} functions and {len(READER_GLOBALS)} other names "

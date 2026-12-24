@@ -1,13 +1,19 @@
 #!/usr/bin/env python3
 """Check the install page keeps its route sections, family links, step lists, and ids, and does not hide them.
 
-``site/install/index.html`` is the one install page, in the order of the site
-template 1.2 install-page rules (its lines 168 to 178): the downloads with
-their checksum values and the one check procedure first, under the
-chat-assistant heading (the ``get`` id), then each AI family's setup route as
-its own section under an ``h3`` with the family's id (Claude, ChatGPT,
-Gemini, Copilot, and other AI systems), led into by a "Pick your AI" row of
-in-page buttons, then the plugin and the folded other ways. The five old
+``site/install/index.html`` is the one install page, which follows the site
+template 1.2 install-page rules (its lines 168 to 178; the template's text
+is not in this repository). Its parts stand in this order, each under an
+``h2`` with its id (``SECTION_IDS``): the downloads with their checksum
+values and the one check procedure first, under the downloads heading (the
+``get`` id), the procedure's commands in 1 closed ``details``, the check
+fold, directly after the check label; then the plugin (the ``plugin`` id);
+then the chat assistants (the ``chat`` id): the general steps, 1 step list
+that serves every route, with the link to the test, then a "Pick your AI"
+row of in-page buttons that leads into each AI family's setup route, its
+own section under an ``h3`` with the family's id (Claude, ChatGPT, Gemini,
+Copilot, and other AI systems); then the folded other ways (the
+``other-ways`` id) and the moved sections (the ``moved`` id). The 5 old
 ``site/install/<family>/index.html`` pages are folded into it, each path
 301-redirecting to ``/install/`` (the CleanLanguage row of the site table;
 the migration rules keep the 301s indefinitely). The test, the specimen, how
@@ -26,8 +32,8 @@ and ``/install/#<family>`` land on ``/install/``, where each family id sits
 on its route heading: the opening of the page's content
 is pinned as the page builds it, so in that content only the parent link, the
 opening label, the hero's ``h1``, ``div.rail``, the meta line and the
-chat-assistant label
-sit above the chat-assistant heading, with no other element or text, and no
+downloads label
+sit above the downloads heading, with no other element or text, and no
 element or text
 sits outside the head and the body, or in the head where a head may not hold
 it, which a browser can move into the body above them, as the parser reads
@@ -59,8 +65,9 @@ What it verifies
    content except its first ``summary`` child); the 5 links
    have 1 ``p`` as their parent, as the parser reads it (see below), and sit in
    the order Claude, ChatGPT, Gemini, Copilot, other AI systems, after the
-   ``get`` id (the downloads and the check come first, as the template orders
-   the page) and before the first route heading (the first ``h3``); that
+   ``chat`` id (the downloads, the check, the plugin and the chat-assistant
+   heading come first, as the page orders its parts, check 4) and before the
+   first route heading (the first ``h3``); that
    ``p`` holds no element but the 5 family links and no text other than
    whitespace, and comes directly after the "Pick your AI" label (``p.lbl``
    with the ``pick`` id) among their parent's elements. The opening of the
@@ -76,11 +83,11 @@ What it verifies
    ``<p class="up"><a href="/">Home</a></p>``, the link to the home page,
    which is the parent of the install page), the opening label
    (``p.lbl``, "Install"), the hero's ``h1``, ``div.rail``, ``p.meta``, the
-   chat-assistant label (``p.lbl``) and the chat-assistant heading (``h2``
+   downloads label (``p.lbl``) and the downloads heading (``h2``
    with the ``get`` id), with
    or without the class ``first`` on the opening label,
-   ``div.rail``, ``p.meta`` or the chat-assistant label (check 8 refuses it
-   on the ``h1`` and on the chat-assistant heading, and the pin of the
+   ``div.rail``, ``p.meta`` or the downloads label (check 8 refuses it
+   on the ``h1`` and on the downloads heading, and the pin of the
    parent link refuses it there). The parent link is held whole
    (``parent_link_problems()``): its ``p`` carries the class attribute ``up``,
    exactly, and no other attribute, is not hidden, by the rules above, and
@@ -123,7 +130,7 @@ What it verifies
    may add its attributes to the page's own element. The pin of elements and
    text reads every element and text there, shown or hidden, and nothing
    inside ``header.mast``, whose markup the generator's validator pins (see
-   below), or after the chat-assistant heading. Because a browser can move into the body,
+   below), or after the downloads heading. Because a browser can move into the body,
    above its first element, what the pin of the body does not read, the page
    holds, shown or hidden, no element outside every element but ``html``, no
    element directly in that ``html`` but its ``head`` and body, no element at
@@ -134,7 +141,9 @@ What it verifies
 2. No element on the page carries the retired selector attributes
    ``data-picker``, ``data-family-link``, ``data-family-section``,
    ``data-picker-reset`` or ``data-picker-status``.
-3. On ``/install/``, the ids ``pick``, ``get``, ``technical``, the 5 family
+3. On ``/install/``, the ids ``pick``, ``technical``, ``check``, the ids of
+   the 5 ``h2`` elements (``SECTION_IDS``: ``get``, ``plugin``, ``chat``,
+   ``other-ways`` and ``moved``), the 5 family
    ids and the 5 old ids of the moved sections (``MOVED_IDS``: ``test``,
    ``specimen``, ``how-to-use``, ``spelling`` and ``assurance``) exist
    (existing deep links, such as ``/install/#pick``, ``/install/#claude``
@@ -145,11 +154,13 @@ What it verifies
    each on an element outside every element of ``INERT_ELEMENTS`` (see
    below), and no id is duplicated. The first element carrying each id of
    ``MOVED_IDS`` has 1 exact form: a ``p`` whose only attribute is that id,
-   directly in the element that holds the chat-assistant heading (the
+   directly in the element that holds the downloads heading (the
    ``div.doc`` that check 1 pins), which holds 1 ``a``, directly in it, and
    no other element; that ``a`` carries ``href`` as its only attribute and
    holds no element. So a class on that ``p``, an element around its link
-   and an element around the ``p`` itself each fail. The ``a`` is a link
+   and an element around the ``p`` itself each fail. Each such ``p`` comes
+   after the heading of the moved sections (the ``h2`` with the ``moved``
+   id), the last ``h2`` of the page. The ``a`` is a link
    onward to that section's new address, not hidden and with visible text
    of its own (``moved_id_problems``). That text is read as a browser builds the
    tree, in which an ``a`` start tag inside an open ``a`` ends the first
@@ -179,43 +190,64 @@ What it verifies
    elsewhere on the page check 8 refuses ``dir`` on any element
    (``PAGE_ATTRIBUTES``) and a ``bdo`` anywhere (``PAGE_TAGS``),
    and no ``html`` or ``body`` start tag on the page carries ``dir``
-   (check 1). A route section runs from its heading to the next ``h2`` or
-   ``h3`` start tag. Each route section has at least 1
+   (check 1). The ``h2`` elements of the page, shown or hidden, carry
+   exactly the ids of ``SECTION_IDS``, each once and in that order (``get``,
+   ``plugin``, ``chat``, ``other-ways`` and ``moved``), so the page runs
+   downloads and check, plugin, chat assistants, other ways, moved sections,
+   and no further ``h2`` divides a part; each stands directly in the
+   ``div.doc`` that holds the downloads heading, is not hidden and has
+   visible text; and the element with the ``technical`` id, the fold of the
+   other ways, comes after the ``other-ways`` heading and before the
+   ``moved`` heading (``section_problems``). The general part runs from the
+   chat-assistant heading (the ``h2`` with the ``chat`` id) to the "Pick
+   your AI" label. It holds exactly 1 ``ol.steps``, the general steps that
+   serve every route, directly in the element that holds that heading, and
+   exactly 1 link to ``/use/#test`` outside every element of
+   ``INERT_ELEMENTS``, the required link back, which is not hidden by itself
+   or an ancestor, has visible text and passes the pins of a link back
+   (check 8). ``/use/#test`` is the moved test section's address (check 3);
+   the next step after the general steps is that test, so the link to it
+   leads the reader on. A 2nd link to the test in that part fails, in a
+   step too, and so does a part whose only link to it sits in a step,
+   because a step is not an ancestor that the pins of a link back allow. A
+   link to the test outside that part is held only by the rules for any
+   element where it stands. A route section runs from its heading to the
+   next ``h2`` or ``h3`` start tag, and each route heading comes before the
+   ``other-ways`` heading. Each route section has at least 1
    ``p.verified``, not hidden and with visible text, and at least 1
-   ``ol.steps``; page-wide, no ``p.verified`` is hidden or without visible
-   text, and no ``ol.steps`` is veiled, that is, hidden by anything but a
-   closed ``details``: a closed ``details`` is an openable fold, which the
-   committed Copilot route uses for its 2 paths, and template line 171 gives
-   path folds only to Copilot routes, so a
-   step list whose only hiding is one passes only in the Copilot route
-   section, while one folded in any other section, and ``hidden``, a hiding
-   class or any other hider on it or an ancestor, fails (most also fail the
-   pins of check 8). The downloads (``div.download``) and the check
+   paragraph, a ``p`` with no class, not hidden and with visible text; it
+   needs no step list and no link to the test, which the general part
+   holds for all 5 routes. Page-wide, no ``p.verified`` is hidden or without
+   visible text, and no ``ol.steps`` is hidden, by ``hidden``, a hiding
+   class or any other hider on it or an ancestor, a closed ``details``
+   included: the committed page folds no step list (most hidden ones also
+   fail the pins of check 8). The downloads (``div.download``) and the check
    procedure's label (the ``check`` id) are present, and none of them is
    hidden or sits in any ``details``, open or closed: template line 171 puts
    the downloads outside any fold, with the one check procedure under the
    download lines (check 1's scope, ``download_problems``). Each download
-   stands directly in the ``div.doc`` that holds the chat-assistant heading
+   stands directly in the ``div.doc`` that holds the downloads heading
    (the ``h2`` with the ``get`` id), after that heading and before the next
    ``h2`` start tag on the page, so a download in the bar, under a later
    heading or inside another element of that ``div.doc`` fails
-   (``download_problems``). Each ``ol.steps`` has at least 1 ``li`` with visible
-   text, where text whose only hiding is a closed ``details`` counts (text
-   counts for
-   every step it sits in, so text in a list inside an ``li`` counts for it).
-   Each route section also has, to ``/use/#test``, at least 1 link
-   outside every element of ``INERT_ELEMENTS``, not hidden by itself or an
-   ancestor, with visible text, and passing the pins of a link back (check
-   8); the first such link is the required link back. Check 8 holds only the
-   required link back, so further links to the test, hidden or not, may
-   appear anywhere that the rules for any element there allow: in a step,
-   which the pins of a step hold, a further link with no
-   class passes. ``/use/#test`` is the moved test section's address (check 3);
-   each route's next step is that test, so the link to it leads the
-   reader on. A section whose only links to it sit in steps fails,
-   because a step is not an ancestor that the pins of a link back allow. The
-   downloads sit on the same page, under the ``get`` id, so the routes link
-   them in-page (``#get``), plain links that no check here reads.
+   (``download_problems``). The element directly after the check label,
+   among the elements of the label's parent, is the check fold: 1
+   ``details`` without ``open``, not hidden, with a ``summary`` directly in
+   it that is not hidden and has visible text. Each of the 3 check commands
+   (a ``pre`` with an id of ``CHECK_COMMANDS``, exactly once each on the
+   page) stands directly in that fold, so in no other ``details`` and
+   nowhere else, has folded text, the text whose only hiding is that
+   closed ``details``, which a reader sees once the fold is opened, so a
+   command that is empty or that another hider hides fails, and names the
+   recorded version's zip in that text (``download_problems``). The check is optional, so the page folds its
+   commands; whether template line 171 allows that fold is not checked
+   here, since the template's text is not in this repository. Each
+   ``ol.steps`` has at least 1 ``li`` with visible text (text counts for
+   every step it sits in, so text in a list inside an ``li`` counts for it;
+   text in a closed ``details`` counts for none). The
+   downloads sit on the same page, under the ``get`` id, so the general
+   steps link them in-page (``#get``), plain links that the pins of a step
+   hold.
 5. No inline code and no refused markup on the page, as checks 1 to
    10 of ``tools/check-inline-code.py`` define them for an HTML page, with that
    gate's own code: among them, no ``<script>`` without ``src`` other than a
@@ -503,8 +535,8 @@ What it verifies
    hero's ``h1``, the "Pick your AI" label, the paragraph of family links and
    each family link, each route heading (an ``h3`` with a family's id), each
    ``p.verified`` and ``ol.steps``, each step (an ``li`` whose nearest list is
-   an ``ol.steps``) and, per route section,
-   the required link back to ``/use/#test`` (check 4), not a further link to it, which the pins
+   an ``ol.steps``) and, in the general part,
+   the required link back to ``/use/#test`` (check 4), not a link to it outside that part, which the pins
    of a checked element that holds it hold. A link back passes its pins only
    as an ``a`` with no class, no attribute but ``href`` and no element
    inside, whose ancestors are an ``html``, a body, a ``main``, ``div``
@@ -513,7 +545,7 @@ What it verifies
    the committed page, a link in
    a paragraph in ``div.doc``. ``div.next``, which holds
    no paragraph link on the committed page, is not allowed, and an
-   ``a.start`` that is a section's only link to the test fails. An element of a tag that the
+   ``a.start`` that is the general part's link to the test fails. An element of a tag that the
    committed page does not give a class there may carry none, so
    ``<h1 class="fresh">`` on the hero, a ``<section class="fresh">``
    around a route heading, a ``<span class="fresh">`` in it and an ``ol.steps`` in a step
@@ -545,8 +577,9 @@ What it verifies
    (``<font color="#f6f4e7">``, the light background colour, around a route
    heading, ``bgcolor`` on the body or ``align`` on the "Pick your AI"
    label), and ``hidden``, ``open``, ``dir`` and ``title`` among them; the
-   closed ``details`` of the committed Copilot folds carry no attribute, so
-   ``open`` on one, which unfolds it, fails these pins too.
+   committed page puts no ``details`` around a checked element, and
+   ``open`` on any ``details`` of the page, the check fold included, which
+   unfolds it, fails the page attribute pin below (``PAGE_ATTRIBUTES``).
    ``tools/test-install-page.py`` fails unless ``ATTRIBUTE_PIN`` holds exactly
    the attributes the committed page gives. A correct new attribute there (a
    ``title`` on a family link, say) fails until ``ATTRIBUTE_PIN`` changes with
@@ -555,9 +588,9 @@ What it verifies
    class or an attribute: a ``marquee`` around a checked element, which a
    browser can scroll in and out of view, a ``font`` or a ``details`` around a
    route heading, and a ``span``, a ``br``, a ``div`` or a ``bdi``
-   inside a family link or a route heading; a ``details`` is allowed only
-   around a step list and its steps, where the committed Copilot folds put
-   one.
+   inside a family link or a route heading; a ``details`` is allowed
+   around no checked element, a step list and its steps included, since
+   the committed page folds none.
    ``tools/test-install-page.py`` fails unless ``TAG_PIN`` holds exactly the
    tags the committed page gives. A correct new tag there (a ``br`` in a
    route heading, say) fails until ``TAG_PIN`` changes with the page.
@@ -920,7 +953,7 @@ that change to a stylesheet. Check 8 reads the names of the attributes of such
 a box (``PAGE_ATTRIBUTES``) and its tag (``PAGE_TAGS``), but not the values of
 its attributes or its classes, so another value of an attribute that the
 committed page gives its tag passes, and so does a further class (see
-``p.meta`` above); a ``marquee`` around ``Scope``'s label fails ``PAGE_TAGS``.
+``p.meta`` above); a ``marquee`` around the plugin label fails ``PAGE_TAGS``.
 Check 5 allows only the 2 ``svg`` elements of the exact light and dark switch,
 so a larger ``width`` on 1 of them fails. The test reads comments and strings
 as CSS does, a backslash in a string escaping the character after it, so a
@@ -930,9 +963,11 @@ model, such as a backslash outside a string, a line break in a string, a
 comment, or a run of adjacent comments, between 2 characters of names in a
 selector, a brace inside brackets, a rule inside a rule or an unlisted at-rule.
 Of text it reads only whether the headings, the "Pick your AI" label, each
-family link, each ``p.verified``, each step list's steps and the required links
-to the test have visible text, whether text sits above
-the chat-assistant heading or directly in the family links' paragraph, whether the visible text of
+family link, each ``p.verified``, each step list's steps, the required link
+to the test, each ``h2``, the summary of the check fold and at least 1
+paragraph of each route section have visible text, whether each check
+command has folded text that names the recorded zip, whether text sits above
+the downloads heading or directly in the family links' paragraph, whether the visible text of
 the hero's ``h1``, a route heading, the "Pick your AI" label or a family
 link holds a bidi control, whether a route heading's visible text holds
 its family's name, and whether each family link's visible text is its family's
@@ -1044,8 +1079,8 @@ an element open.
 
 Exit codes:
   0  every check above passes
-  1  a family link, route section, download or check-procedure placement, id, retired attribute, inline code, asset
-     token, stylesheet, load path, pinned load,
+  1  a family link, route section, section order, general steps, download or check-procedure placement, id,
+     retired attribute, inline code, asset token, stylesheet, load path, pinned load,
      class pin, pinned attribute, attribute pin, tag pin, page attribute pin, page tag pin, html or body attribute,
      doctype, end tag order, header, redirect, meta, link or base discipline, or server entry point regressed; or
      the committed file of a Markdown download under site/downloads/ could not be read (markdown_checksums), or a
@@ -1143,17 +1178,24 @@ SKILL_ZIP = re.compile(r"https://github\.com/jposluns/cleanlanguage/releases/dow
 # Check 3 (moved_id_problems): the id of each section that the split moved off /install/, with the address it moved
 # to. A split target keeps every old id, linking each departed section onward (template line 165), so each of these
 # ids stays on /install/, on an element in 1 exact form: a p whose only attribute is that id, which stands directly
-# in the element that holds the chat-assistant heading and holds 1 a, directly in it, and no other element; that a
+# in the element that holds the downloads heading and holds 1 a, directly in it, and no other element; that a
 # carries href as its only attribute and holds no element, and it is a shown link to that address with visible text
 # of its own.
 MOVED_IDS = {
     "assurance": "/about/#assurance", "how-to-use": "/use/#how-to-use", "specimen": "/use/#specimen",
     "spelling": "/use/#spelling", "test": "/use/#test",
 }
-# Check 1 (download_problems): the ids of the check procedure's 3 commands, 1 per system, which sit after the check
-# label and before the "Pick your AI" label, outside any fold.
+# Check 1 (download_problems): the ids of the check procedure's 3 commands, 1 per system, each of which stands
+# directly in the check fold, the 1 closed details that directly follows the check label, and nowhere else. The
+# commands are no checked elements of check 8: the class, attribute and tag pins do not read them or the fold.
 CHECK_COMMANDS = ("check-win", "check-mac", "check-linux")
-TEMPLATE_IDS = ["pick", "get", "technical"]
+# Check 4 (section_problems): the id of each h2 of the page, in the order of the page: the downloads with the check,
+# the plugin, the chat assistants (the general steps, then the 5 route sections), the other ways and the moved
+# sections. The page holds these 5 h2 elements and no other.
+SECTION_IDS = ("get", "plugin", "chat", "other-ways", "moved")
+# Check 3: the ids that the id loop of check_install_page() requires outside every element of INERT_ELEMENTS, beside
+# the family ids and MOVED_IDS: the "Pick your AI" label, the "technical" fold, the check label and the 5 h2 elements.
+TEMPLATE_IDS = ["pick", "technical", "check", *SECTION_IDS]
 RETIRED_ATTRS = ("data-picker", "data-family-link", "data-family-section", "data-picker-reset", "data-picker-status")
 ALLOWED_SCRIPTS = ("copy.js", "search.js", "rail.js")
 # The scheme.js tag must be written in exactly this form, with no defer, before the stylesheet links (specification
@@ -1277,8 +1319,8 @@ INVISIBLE = "".join(chr(code) for first, last in (
 UNSEEN = dict.fromkeys(map(ord, ZERO_WIDTH + INVISIBLE + "\0"))
 # The opening of /install/'s content, as site-src/pages/install.html builds it (check 1): the body's first elements
 # and the first elements of main > div.wrap > div.doc, each a tag and a class it carries (None: any), the
-# chat-assistant heading with the "get" id. Each element of DOC_OPENING holds exactly the elements named in its last
-# item, so after the parent link, the opening label, the hero's h1, div.rail and p.meta the chat-assistant section
+# downloads heading with the "get" id. Each element of DOC_OPENING holds exactly the elements named in its last
+# item, so after the parent link, the opening label, the hero's h1, div.rail and p.meta the downloads section
 # opens at once, as the template orders the page (its line 171): the downloads and the check first, then the routes.
 BODY_OPENING = (("a", "skip"), ("header", "mast"), ("main", None))
 MAIN_OPENING = (("div", "wrap"), ("div", "doc"))
@@ -1440,8 +1482,8 @@ TAG_PIN = {
     "a family link": (("a",), (*PIN_ANCESTOR_TAGS, "p"), ()),
     "a route heading": (("h3",), PIN_ANCESTOR_TAGS, ()),
     "a verified line": (("p",), PIN_ANCESTOR_TAGS, ()),
-    "a step list": (("ol",), (*PIN_ANCESTOR_TAGS, "details"), ("a", "code", "li", "span", "strong")),
-    "a step": (("li",), (*PIN_ANCESTOR_TAGS, "details", "ol"), ("a", "code", "span", "strong")),
+    "a step list": (("ol",), PIN_ANCESTOR_TAGS, ("a", "code", "li", "span")),
+    "a step": (("li",), (*PIN_ANCESTOR_TAGS, "ol"), ("a", "code", "span")),
     "a link back": (("a",), (*PIN_ANCESTOR_TAGS, "p"), ()),
 }
 # Check 8: the attributes that the committed page gives an element of each tag, anywhere on it, checked or not; a
@@ -1619,9 +1661,8 @@ class PageParser(HTMLParser):
         self.anchors: list[dict] = []
         self.hrefs: list[str] = []
         self.h1: list[dict] = []
-        # Each ol.steps, with "hidden" as the hiding rules of check 1 read it, a closed details included, and
-        # "veiled" without the closed details: a step list whose only hiding is a closed details is an openable
-        # fold, which the committed Copilot routes use, so check 4 refuses only a veiled list.
+        # Each ol.steps, with "hidden" as the hiding rules of check 1 read it, a closed details included: the
+        # committed page folds no step list, so check 4 refuses each that reads as hidden.
         self.steps: list[dict] = []
         # Each element, in the order of self.order, with the order of the element the parser holds open around it,
         # for the pin of /install/'s opening (check 1).
@@ -1661,7 +1702,8 @@ class PageParser(HTMLParser):
                     frame["opened"] = False
         hiding = is_hiding_element(tag, attrs) or any(frame["hiding"] for frame in self.stack)
         # Hiding without the closed-details rule: an element whose only hiding is a closed details sits in an
-        # openable fold, which only the step-list check of check 4 reads apart (self.steps).
+        # openable fold, and handle_data() keeps the text of such an element apart ("folded"), which only the rule
+        # for the check commands of check 1 reads (download_problems).
         veiled = is_hiding_element(tag, attrs) or any(frame["veiled"] for frame in self.stack)
         # A browser may add the attributes of a later html or body start tag to the page's own html or body element,
         # so a hiding one can hide the whole page, the markup before it included. A browser that honours a frameset
@@ -1715,14 +1757,16 @@ class PageParser(HTMLParser):
             }
             self.anchors.append(anchor)
         # "dir" records a bdo element or a dir attribute on the element itself, shown or hidden (reorderers), "attrs"
-        # the names of its attributes (check 8), "values" its attributes with their values (check 9), and "at" the
-        # offset of its start tag in the text that parse() fed (check 8, skill_download_at).
+        # the names of its attributes (check 8), "values" its attributes with their values (check 9), "at" the
+        # offset of its start tag in the text that parse() fed (check 8, skill_download_at), and "folded" the text
+        # in it whose only hiding is a closed details, which a reader sees once the fold is opened (check 1,
+        # download_problems).
         line, column = self.getpos()
         at = self.line_starts[line - 1] + column if line - 1 < len(self.line_starts) else -1
         self.elements.append(
             {"tag": tag, "classes": classes, "id": attrs.get("id"), "hidden": hiding, "order": self.order,
              "parent": parent["order"] if parent else None, "text": False, "chars": "", "bidi": False,
-             "dir": tag == "bdo" or "dir" in attrs, "attrs": tuple(attrs), "values": attrs, "at": at}
+             "dir": tag == "bdo" or "dir" in attrs, "attrs": tuple(attrs), "values": attrs, "at": at, "folded": ""}
         )
         heading = None
         if tag == "h1":
@@ -1749,7 +1793,7 @@ class PageParser(HTMLParser):
                     record["chars"] += " "
         steps = None
         if tag == "ol" and "steps" in classes:
-            steps = {"hidden": hiding, "veiled": veiled, "text": False, "order": self.order}
+            steps = {"hidden": hiding, "text": False, "order": self.order}
             self.steps.append(steps)
         # An li counts as a step of the step list that is its nearest open list, and an li of any other list counts
         # for none. Text counts for every open step (handle_data), so text in a list inside a step counts for it.
@@ -1801,7 +1845,8 @@ class PageParser(HTMLParser):
     def handle_data(self, data: str) -> None:
         # Text counts for the h1, the innermost open link and every open step (so a step whose text is in a nested step
         # list has text too) only when no element around it hides it: a hiding element (by itself or an ancestor) or
-        # a details without open, whose text outside its first summary the gate reads as hidden. The h1 also keeps
+        # a details without open, whose text outside its first summary the gate reads as hidden, so text in a fold
+        # counts for no step. The h1 also keeps
         # that text, to be searched for its family's name, and the innermost open link and every open element keep
         # it, to be searched for a bidi control.
         heading = next((frame["h1"] for frame in reversed(self.stack) if frame["h1"] is not None), None)
@@ -1821,11 +1866,12 @@ class PageParser(HTMLParser):
             for record in (heading, anchor, *items, *(frame["element"] for frame in self.stack)):
                 if record is not None:
                     record["text"] = True
-        elif not (self.stack and self.stack[-1]["veiled"]) and has_visible_text(data):
-            # Text whose only hiding is a closed details sits in an openable fold, so it still counts for a step
-            # (check 4 reads a folded step list as reachable); it counts for nothing else.
-            for record in items:
-                record["text"] = True
+        elif hidden and not self.stack[-1]["veiled"]:
+            # Text whose only hiding is a closed details sits in an openable fold: every open element keeps it apart
+            # ("folded"), for the check commands of check 1, which stand in the check fold (download_problems). It
+            # counts as visible text for nothing, a step included.
+            for frame in self.stack:
+                frame["element"]["folded"] += data
 
 
 class LoadScan(HTMLParser):
@@ -1905,7 +1951,6 @@ def parse(text: str, inert_tags: tuple[str, ...] | None = None) -> PageParser:
             record["hidden"] = True
         for record in parser.steps:
             record["hidden"] = True
-            record["veiled"] = True
     return parser
 
 
@@ -2074,11 +2119,11 @@ def reorderers(where: str, parser: PageParser, last: dict, what: str) -> list[st
 
 
 def install_kinds(parser: PageParser) -> list[tuple[str, dict]]:
-    """Check 8: the checked elements of /install/, each with its kind in CLASS_PIN, but the links back to the test,
-    of which route_checked() holds, per route section, only the required link back: the first h1 (the hero's), the
-    element with the "pick" id, each family link (an a whose href is 1 of FAMILY_TARGETS) and each element that holds
-    1, each route heading (an h3 whose id is a family's), each p.verified, each ol.steps and each li whose nearest
-    open list is an ol.steps."""
+    """Check 8: the checked elements of /install/, each with its kind in CLASS_PIN, but the links to the test, of
+    which route_checked() holds only the required link back, the 1 link of the general part: the first h1 (the
+    hero's), the element with the "pick" id, each family link (an a whose href is 1 of FAMILY_TARGETS) and each
+    element that holds 1, each route heading (an h3 whose id is a family's), each p.verified, each ol.steps and
+    each li whose nearest open list is an ol.steps."""
     by_order = {element["order"]: element for element in parser.elements}
     links = [anchor for anchor in parser.anchors if anchor["href"] in FAMILY_TARGETS]
     kinds = [("the hero's h1", element) for element in parser.elements if element["tag"] == "h1"][:1]
@@ -2476,7 +2521,7 @@ def parent_link_problems(where: str, parser: PageParser, children: dict, up: dic
 def opening_problems(where: str, parser: PageParser) -> list[str]:
     """Check 1's pin of the opening of /install/'s content: BODY_OPENING, then MAIN_OPENING, then DOC_OPENING, whose
     first element is the parent link, held whole by parent_link_problems(), and whose last element is the
-    chat-assistant heading with the "get" id, with the hero's h1 shown and with visible text.
+    downloads heading with the "get" id, with the hero's h1 shown and with visible text.
     Every element counts, shown or hidden, so only the page's own opening passes."""
     children: dict = {}
     for element in parser.elements:
@@ -2494,14 +2539,14 @@ def opening_problems(where: str, parser: PageParser) -> list[str]:
         return [
             f"{where}: the opening of the page's content is not a.skip, header.mast and main, then div.wrap and "
             "div.doc inside it, and, first in that div.doc, the parent link (p.up), the opening label (p.lbl), the "
-            "h1, div.rail, p.meta, the chat-assistant label (p.lbl) and the chat-assistant heading (h2); the "
+            "h1, div.rail, p.meta, the downloads label (p.lbl) and the downloads heading (h2); the "
             "downloads and the check sit right under that heading, as the template orders the page."
         ]
     problems: list[str] = []
     for element, (_, _, gid, inside) in zip(doc, DOC_OPENING):
         held = tuple(child["tag"] for child in children.get(element["order"], []))
         if gid is not None and element["id"] != gid:
-            problems.append(f'{where}: the heading that opens the chat-assistant section does not carry the "{gid}" '
+            problems.append(f'{where}: the heading that opens the downloads section does not carry the "{gid}" '
                             "id.")
         if held != inside:
             problems.append(
@@ -2509,11 +2554,11 @@ def opening_problems(where: str, parser: PageParser) -> list[str]:
                 f"{list(inside)}; the opening of the page's content is pinned."
             )
     problems += parent_link_problems(where, parser, children, doc[0])
-    # Text directly in the body, main, div.wrap or div.doc before the chat-assistant heading sits above the opening.
+    # Text directly in the body, main, div.wrap or div.doc before the downloads heading sits above the opening.
     holders = {body["order"], *(element["order"] for element in path[len(BODY_OPENING) - 1:])}
     if any(parent in holders and before < doc[-1]["order"] for parent, before in parser.texts):
         problems.append(
-            f"{where}: text sits directly in the body, main, div.wrap or div.doc before the chat-assistant heading; "
+            f"{where}: text sits directly in the body, main, div.wrap or div.doc before the downloads heading; "
             "the opening of the page's content is pinned."
         )
     hero = next((record for record in parser.h1 if record["order"] == doc[2]["order"]), None)
@@ -2642,7 +2687,7 @@ def rendered_problems(where: str, parser: PageParser) -> list[str]:
 def moved_id_problems(where: str, parser: PageParser) -> list[str]:
     """Check 3's rule for the ids of the moved sections (template line 165: a split target keeps every old id,
     linking each departed section onward): the first element carrying each id of MOVED_IDS has 1 exact form. It is
-    a p whose only attribute is that id; it stands directly in the element that holds the chat-assistant heading
+    a p whose only attribute is that id; it stands directly in the element that holds the downloads heading
     (the h2 with the "get" id), which opening_problems() pins as div.doc; it holds 1 a, directly in it, and no
     other element; and that a carries href as its only attribute and holds no element. Any other form fails: a
     class or another attribute on the p or on its link, an element between the p and its link or beside the link, an
@@ -2652,22 +2697,30 @@ def moved_id_problems(where: str, parser: PageParser) -> list[str]:
     as a browser builds the tree: an a start tag inside an open a ends the first one, so only text before the next
     a start tag counts for a link (the anchor records of PageParser, not the element records, whose text counts
     what a nested a holds too). An empty link fails, and so does a 2nd a in the holder, nested in the first or
-    beside it, whatever its href. The id loop of check_install_page() names an id of MOVED_IDS that is missing
-    outside every element of INERT_ELEMENTS, as it names a missing id of TEMPLATE_IDS."""
+    beside it, whatever its href. Each such element comes after the heading of the moved sections (the h2 with the
+    "moved" id), the last h2 of the page (section_problems). The id loop of check_install_page() names an id of
+    MOVED_IDS that is missing outside every element of INERT_ELEMENTS, as it names a missing id of TEMPLATE_IDS."""
     by_order = {element["order"]: element for element in parser.elements}
     anchors = {anchor["order"]: anchor for anchor in parser.anchors}
     children: dict = {}
     for element in parser.elements:
         children.setdefault(element["parent"], []).append(element)
     get = next((element for element in parser.elements if element["tag"] == "h2" and element["id"] == "get"), None)
+    moved = next((element for element in parser.elements if element["tag"] == "h2" and element["id"] == "moved"), None)
     problems: list[str] = []
     for gid, target in MOVED_IDS.items():
         holder = next((element for element in parser.elements if element["id"] == gid), None)
         if holder is None:
             continue
+        # The moved sections stand last on the page, under their own heading; section_problems() names a page
+        # without that heading.
+        if moved is not None and holder["order"] < moved["order"]:
+            problems.append(f"{where}: the element with the id \"{gid}\" comes before the heading of the moved "
+                            'sections (the h2 with the "moved" id); the moved sections stand last on the page, '
+                            "under that heading.")
         # The holder as its tag, the names of its attributes and, for each element directly in it, that element's
         # tag, the names of its attributes and the number of elements directly in it. The holder is in its place
-        # when the element around it is the element around the chat-assistant heading; with no element around
+        # when the element around it is the element around the downloads heading; with no element around
         # either, it is not, failing closed.
         form = (holder["tag"], holder["attrs"], tuple(
             (child["tag"], child["attrs"], len(children.get(child["order"], [])))
@@ -2675,7 +2728,7 @@ def moved_id_problems(where: str, parser: PageParser) -> list[str]:
         placed = get is not None and get["parent"] is not None and holder["parent"] == get["parent"]
         if form != ("p", ("id",), (("a", ("href",), 0),)) or not placed:
             problems.append(f"{where}: the element with the id \"{gid}\" is not in the 1 form of a moved id: a p "
-                            "whose only attribute is that id, directly in the element that holds the chat-assistant "
+                            "whose only attribute is that id, directly in the element that holds the downloads "
                             'heading (the h2 with the "get" id), which holds 1 a, directly in it, and no other '
                             "element, that a with href as its only attribute and with no element in it.")
         links = []
@@ -2700,11 +2753,52 @@ def moved_id_problems(where: str, parser: PageParser) -> list[str]:
     return problems
 
 
+def section_problems(where: str, parser: PageParser) -> list[str]:
+    """Check 4's rule for the order of the page: the h2 elements of the page, shown or hidden, carry exactly the
+    ids of SECTION_IDS, each once and in that order (get, plugin, chat, other-ways, moved), so the page runs
+    downloads and check, plugin, chat assistants, other ways, moved sections, and no further h2 divides a part;
+    each stands directly in the element that holds the downloads heading (the h2 with the "get" id), which
+    opening_problems() pins as div.doc, does not read as hidden and has text that reads as visible; and the first
+    element with the "technical" id, the fold of the other ways, comes after the heading with the "other-ways" id
+    and before the heading with the "moved" id. The other rules place what each part holds by these headings:
+    download_problems() the downloads, the check label and the check fold before the plugin heading,
+    route_checked() the general steps, the link to the test, the "Pick your AI" row and the 5 route sections
+    between the chat-assistant heading (the h2 with the "chat" id) and the heading of the other ways, and
+    moved_id_problems() the moved ids after the heading of the moved sections. It reads no words of a heading."""
+    problems: list[str] = []
+    headings = [element for element in parser.elements if element["tag"] == "h2"]
+    found = [element["id"] for element in headings]
+    if found != list(SECTION_IDS):
+        problems.append(f"{where}: the h2 elements of the page carry the ids {found}, not {list(SECTION_IDS)}, each "
+                        "once and in that order; the page runs downloads and check, plugin, chat assistants, other "
+                        "ways, moved sections.")
+    get = next((element for element in headings if element["id"] == "get"), None)
+    for element in headings:
+        if element["id"] not in SECTION_IDS:
+            continue
+        if get is None or get["parent"] is None or element["parent"] != get["parent"]:
+            problems.append(f'{where}: the h2 with the "{element["id"]}" id does not stand directly in the element '
+                            'that holds the downloads heading (the h2 with the "get" id); each part of the page '
+                            "opens with its heading there.")
+        if element["hidden"]:
+            problems.append(f'{where}: the h2 with the "{element["id"]}" id reads as hidden in the static markup.')
+        elif not element["text"]:
+            problems.append(f'{where}: the h2 with the "{element["id"]}" id has no text that reads as visible.')
+    ways = next((element["order"] for element in headings if element["id"] == "other-ways"), None)
+    moved = next((element["order"] for element in headings if element["id"] == "moved"), None)
+    technical = parser.id_first.get("technical")
+    if technical is not None and ways is not None and moved is not None and not ways < technical < moved:
+        problems.append(f'{where}: the element with the "technical" id does not come after the heading of the other '
+                        'ways (the h2 with the "other-ways" id) and before the heading of the moved sections (the '
+                        'h2 with the "moved" id); the other ways stand under their own heading.')
+    return problems
+
+
 def download_problems(where: str, parser: PageParser) -> list[str]:
     """Check 1's rule for the downloads and the check procedure (template line 171: the downloads outside any fold,
     each with its checksum value directly under it, and the one check procedure directly under the download lines):
     the page holds exactly 4 downloads (div.download), each neither hidden, by the rules of check 1, nor inside any
-    details, open or closed; each download stands directly in the div.doc that holds the chat-assistant heading
+    details, open or closed; each download stands directly in the div.doc that holds the downloads heading
     (the h2 with the "get" id) as its child, after that heading and before the next h2 start tag on the page, so a
     download in the bar, above the h1, under a later heading or inside another element of that div.doc fails, and so
     does every download on a page without such a heading in a div.doc; the skill download and the 3 Markdown
@@ -2728,14 +2822,19 @@ def download_problems(where: str, parser: PageParser) -> list[str]:
     the state of site-src/release.json); a link outside a download is not read here for a download shape (the
     module docstring, check 8, states that residual); the check procedure's label (the element with the "check" id) is neither
     hidden nor inside any details and comes directly after the last download among the elements of that download's
-    parent, with no element between; and each of the check procedure's 3 commands (a pre with an id of
-    CHECK_COMMANDS, exactly once each) comes after that label and before the first "pick" id, read as shown with
-    visible text, inside no details, and names cleanlanguage-<version>.zip for the version that
-    site-src/release.json records (release_record) in text that reads as visible, so the one check procedure checks
-    the offered download. Only the Copilot route folds its paths (route_checked). It does not read the procedure's
-    prose, the labels between the commands, or the rest of the commands' wording, which tools/build-site.py --check
-    ties to site-src/pages; check 6 of tools/check-release-links.py holds every bare zip name on a page to the
-    release, and no scan here reads the page for another version string."""
+    parent, with no element between; the element directly after that label, among the elements of the label's
+    parent, is the check fold: 1 details without open, a closed details, which does not read as hidden and holds a
+    summary, directly in it, read as shown with visible text, by which a reader opens it; and each of the check
+    procedure's 3 commands (a pre with an id of CHECK_COMMANDS, exactly once each on the page) stands directly in
+    that fold, so in no other details and nowhere else, has folded text, the text whose only hiding is that closed
+    details, which a reader sees once the fold is opened, so a command that is empty or that another hider hides
+    fails, and names cleanlanguage-<version>.zip for the version that site-src/release.json records
+    (release_record) in that text, so the one check procedure checks the offered download. The check is optional,
+    so the page folds its procedure; the label that names it stays outside any fold. It does not read the
+    procedure's prose, the labels between the commands, or the rest of the commands' wording, which
+    tools/build-site.py --check ties to site-src/pages;
+    check 6 of tools/check-release-links.py holds every bare zip name on a page to the release, and no scan here
+    reads the page for another version string."""
     by_order = {element["order"]: element for element in parser.elements}
 
     def folded(element: dict) -> bool:
@@ -2761,7 +2860,7 @@ def download_problems(where: str, parser: PageParser) -> list[str]:
         if element["hidden"] or folded(element):
             problems.append(f"{where}: a download (div.download) reads as hidden in the static markup or sits in a "
                             "details; the downloads sit outside any fold (template line 171).")
-    # The place of the downloads: directly in the div.doc that holds the chat-assistant heading (the h2 with the
+    # The place of the downloads: directly in the div.doc that holds the downloads heading (the h2 with the
     # "get" id) as its child, after that heading and before the next h2 start tag on the page. Where the page has
     # no such heading in a div.doc, no download is in its place, failing closed.
     get = next((element for element in parser.elements if element["tag"] == "h2" and element["id"] == "get"), None)
@@ -2774,7 +2873,7 @@ def download_problems(where: str, parser: PageParser) -> list[str]:
         if doc is None or element["parent"] != doc["order"] or element["order"] < get["order"] \
                 or (later is not None and element["order"] > later):
             problems.append(f"{where}: a download (div.download) does not stand directly in div.doc, after the "
-                            'chat-assistant heading (the h2 with the "get" id) and before the next h2; the '
+                            'downloads heading (the h2 with the "get" id) and before the next h2; the '
                             "downloads come first under that heading, as the template orders the page.")
     children: dict = {}
     for element in parser.elements:
@@ -2844,11 +2943,12 @@ def download_problems(where: str, parser: PageParser) -> list[str]:
     check = next((element for element in parser.elements if element["id"] == "check"), None)
     if check is None:
         problems.append(f'{where}: the check procedure\'s label (the element with the "check" id) is missing; the '
-                        "one check procedure sits under the download lines, outside any fold (template line 171).")
+                        "one check procedure sits under the download lines, its label outside any fold (template "
+                        "line 171).")
     elif check["hidden"] or folded(check):
         problems.append(f'{where}: the check procedure\'s label (the element with the "check" id) reads as hidden in '
-                        "the static markup or sits in a details; the one check procedure sits outside any fold "
-                        "(template line 171).")
+                        "the static markup or sits in a details; the label of the one check procedure sits outside "
+                        "any fold (template line 171).")
     if check is not None and downloads:
         last = max(downloads, key=lambda element: element["order"])
         between = any(element["parent"] == last["parent"] and last["order"] < element["order"] < check["order"]
@@ -2857,7 +2957,23 @@ def download_problems(where: str, parser: PageParser) -> list[str]:
             problems.append(f'{where}: the check procedure\'s label (the element with the "check" id) does not come '
                             "directly after the last download among the elements of that download's parent; the one "
                             "check procedure sits directly under the download lines (template line 171).")
-    pick = parser.id_first.get("pick")
+    # The check fold: the element directly after the check label among the elements of the label's parent, a
+    # details without open that does not read as hidden. With no such element no command is in its place, failing
+    # closed.
+    check_fold = None
+    if check is not None:
+        after = [element for element in children.get(check["parent"], []) if element["order"] > check["order"]]
+        if after and after[0]["tag"] == "details" and "open" not in after[0]["values"] and not after[0]["hidden"]:
+            check_fold = after[0]
+    if check_fold is None:
+        problems.append(f"{where}: the element directly after the check procedure's label (the element with the "
+                        '"check" id), among the elements of that label\'s parent, is not the check fold: 1 details '
+                        "without open, a closed details, that does not read as hidden in the static markup; the "
+                        "commands of the one check procedure sit in that fold, directly under its label.")
+    elif not any(child["tag"] == "summary" and child["text"] for child in children.get(check_fold["order"], [])):
+        problems.append(f"{where}: the check fold (the details directly after the check procedure's label) holds no "
+                        "summary, directly in it, with text that reads as visible; a reader opens the fold by its "
+                        "summary.")
     for cid in CHECK_COMMANDS:
         commands = [element for element in parser.elements if element["tag"] == "pre" and element["id"] == cid]
         if len(commands) != 1:
@@ -2866,22 +2982,19 @@ def download_problems(where: str, parser: PageParser) -> list[str]:
                             "under the download lines (template line 171).")
             continue
         command = commands[0]
-        if command["hidden"] or folded(command) or not command["text"]:
-            problems.append(f"{where}: the check procedure's {cid} command reads as hidden in the static markup, "
-                            "sits in a details or has no text that reads as visible; the one check procedure sits "
-                            "outside any fold (template line 171).")
-        elif check is not None and command["order"] < check["order"]:
-            problems.append(f"{where}: the check procedure's {cid} command comes before the check label; the "
-                            "procedure follows its label (template line 171).")
-        elif pick is not None and command["order"] > pick:
-            problems.append(f"{where}: the check procedure's {cid} command comes after the \"Pick your AI\" label; "
-                            "the one check procedure sits directly under the download lines, before the routes "
-                            "(template line 171).")
-        elif f"cleanlanguage-{release_record()[0]}.zip" not in command["chars"]:
+        if check_fold is None or command["parent"] != check_fold["order"]:
+            problems.append(f"{where}: the check procedure's {cid} command does not stand directly in the check "
+                            "fold, the 1 closed details that directly follows the check procedure's label; the 3 "
+                            "commands stand in that fold and nowhere else.")
+        elif not has_visible_text(command["folded"]):
+            problems.append(f"{where}: the check procedure's {cid} command has no text that a reader sees once the "
+                            "check fold is opened: it is empty, or it reads as hidden in the static markup by more "
+                            "than that fold.")
+        elif f"cleanlanguage-{release_record()[0]}.zip" not in command["folded"]:
             problems.append(f"{where}: the check procedure's {cid} command does not name "
                             f"cleanlanguage-{release_record()[0]}.zip, the zip of the version that "
-                            "site-src/release.json records, in text that reads as visible; the one check procedure "
-                            "checks the offered download (template line 171).")
+                            "site-src/release.json records, in the text that a reader sees once the check fold is "
+                            "opened; the one check procedure checks the offered download (template line 171).")
     return problems
 
 
@@ -3050,7 +3163,7 @@ def check_install_page(text: str) -> list[str]:
     parser = parse(text)
     where = WHERE
     problems += common_checks(where, text, parser) + served_id_problems(where, served, parser)
-    get_at = parser.id_first.get("get")
+    chat_at = parser.id_first.get("chat")
     routes_at = min((element["order"] for element in parser.elements if element["tag"] == "h3"), default=None)
     found: list[dict] = []
     for fam in FAMILIES:
@@ -3074,15 +3187,15 @@ def check_install_page(text: str) -> list[str]:
         if any(char in BIDI_CONTROLS for char in link["chars"]) or link["bidi"]:
             problems.append(f"{where}: the {fam} family link's label holds a bidi control, a bdo element or a dir "
                             "attribute, which may show its letters in another order.")
-        if get_at is not None and link["order"] < get_at:
-            problems.append(f'{where}: the {fam} family link comes before the "get" id; the downloads and the check '
-                            "come first, as the template orders the page.")
+        if chat_at is not None and link["order"] < chat_at:
+            problems.append(f'{where}: the {fam} family link comes before the "chat" id; the downloads, the check, '
+                            "the plugin and the chat-assistant heading come first, as the page orders its parts.")
         if routes_at is not None and link["order"] > routes_at:
             problems.append(f'{where}: the {fam} family link comes after the first route heading; the "Pick your AI" '
                             "row leads into the routes.")
     if len(parser.h1) != 1:
         problems.append(f"{where}: {len(parser.h1)} <h1> elements; exactly 1 is required.")
-    problems += row_problems(where, parser, found) + download_problems(where, parser)
+    problems += row_problems(where, parser, found) + section_problems(where, parser) + download_problems(where, parser)
     problems += rendered_problems(where, parser) + moved_id_problems(where, parser)
     problems += opening_problems(where, parser) + outside_problems(where, parser)
     backs, held = route_checked(where, parser)
@@ -3098,23 +3211,30 @@ def check_install_page(text: str) -> list[str]:
 
 
 def route_checked(where: str, parser: PageParser) -> tuple[list[tuple[str, dict]], list[str]]:
-    """Checks 4 and 8: the required link back of each route section, with the kind "a link back", and the problems of
-    the route sections and of the links back. A route section runs from its heading, the 1 h3 with the family's id, to
-    the next h2 or h3 start tag; each has a shown p.verified with visible text, an ol.steps that is not veiled (hidden
-    other than by a closed details: the committed Copilot route folds its step lists, and a reader can open a fold),
-    and a link to /use/#test, of which the required link back is the first that is not hidden, has visible text and
-    passes the pins of a link back (check 8 holds only it; a further link to the test may sit anywhere the rules for
-    any element there allow). Page-wide, every h3 carries a family id, the headings sit in FAMILIES order, a veiled
-    step list fails, a step list whose only hiding is a closed details passes only in the copilot route section
-    (template line 171 gives path folds only to Copilot routes), and a step list without a step whose text reads as
-    visible fails, text whose only hiding is a closed details counting. tools/test-install-page.py reads the checked elements through install_kinds() and this,
-    so its inventories of the pins have this scope. The refusal of the links back names both filters, and on a page
-    that parse() does not hide as a whole the filter on not hidden is implied by the filter on visible text: the
-    parser never counts text inside a hiding element, so there a link that it reads as hidden has no visible text,
-    which hidden_link_problems() of tools/test-install-page.py checks on the fragments of its HIDDEN_LINKS. Only on a
-    page that parse() hides as a whole (by a frameset start tag, or a hiding html or body start tag, anywhere) may a
-    link that reads as hidden keep its text, and there every h1 and route heading reads as hidden too, so checks 1 and
-    4 refuse the page."""
+    """Checks 4 and 8: the required link back, with the kind "a link back", and the problems of the general steps,
+    of that link and of the route sections. The general part runs from the chat-assistant heading (the h2 with the
+    "chat" id) to the "Pick your AI" label (the first element with the "pick" id). It holds exactly 1 step list
+    (ol.steps), the general steps, which stands directly in the element that holds that heading; and exactly 1
+    link to /use/#test outside every element of INERT_ELEMENTS, the required link back, which is not hidden and
+    has visible text, so a 2nd link to the test in that part fails, in a step too; this returns that link, and
+    check_install_page() holds it to the pins of a link back (check 8) with the other checked elements, so a link
+    that fails them fails the page. A page without that heading is named by section_problems(), a page without
+    that label by the id loop of check_install_page(), and a label before that heading by the rule for the family
+    links there, so a page without the general part fails. A route section runs from its heading, the 1 h3 with
+    the family's id, to the next h2 or h3 start tag; each has a shown p.verified with visible text and at least 1
+    paragraph, a p with no class, read as shown with visible text, and its heading comes before the heading of
+    the other ways (the h2 with the "other-ways" id). A route section needs no step list and no link to the test:
+    the general steps and their link serve all 5 routes. Page-wide, every h3 carries a family id, the headings
+    sit in FAMILIES order, a
+    step list that reads as hidden fails, a closed details included, since the committed page folds no step list,
+    and a step list without a step whose text reads as visible fails. tools/test-install-page.py reads the checked
+    elements through install_kinds() and this, so its inventories of the pins have this scope. The refusal of the
+    link back names both filters, and on a page that parse() does not hide as a whole the filter on not hidden is
+    implied by the filter on visible text: the parser never counts text inside a hiding element, so there a link
+    that it reads as hidden has no visible text, which hidden_link_problems() of tools/test-install-page.py checks
+    on the fragments of its HIDDEN_LINKS. Only on a page that parse() hides as a whole (by a frameset start tag, or
+    a hiding html or body start tag, anywhere) may a link that reads as hidden keep its text, and there every h1 and
+    route heading reads as hidden too, so checks 1 and 4 refuse the page."""
     by_order = {element["order"]: element for element in parser.elements}
     problems: list[str] = []
     kinds: list[tuple[str, dict]] = []
@@ -3134,22 +3254,38 @@ def route_checked(where: str, parser: PageParser) -> tuple[list[tuple[str, dict]
             elif not element["text"]:
                 problems.append(f"{where}: a verified line has no text that reads as visible.")
     boundaries = sorted(element["order"] for element in parser.elements if element["tag"] in ("h2", "h3"))
-    # The Copilot route section, the 1 place whose step lists a closed details, an openable fold, may hold
-    # (template line 171 gives path folds only to Copilot routes).
-    copilot = [element for element in headings if element["id"] == "copilot"]
-    folds_at = copilot[0]["order"] if len(copilot) == 1 else None
-    folds_end = (min((order for order in boundaries if order > folds_at), default=parser.order + 1)
-                 if folds_at is not None else None)
     for record in parser.steps:
-        if record["veiled"]:
-            problems.append(f"{where}: a step list reads as hidden in the static markup; only a closed details, an "
-                            "openable fold, may hold one, and only in the copilot route section.")
-        elif record["hidden"] and not (folds_at is not None and folds_at < record["order"] < folds_end):
-            problems.append(f"{where}: a step list sits in a closed details outside the copilot route section; only "
-                            "the Copilot route folds its paths (template line 171).")
+        if record["hidden"]:
+            problems.append(f"{where}: a step list reads as hidden in the static markup or sits in a closed details; "
+                            "the committed page folds no step list, so each is shown, outside any fold.")
         elif not record["text"]:
             problems.append(f"{where}: a step list has no step (li) with text that reads as visible.")
-    anchors = {anchor["order"]: anchor for anchor in parser.anchors}
+    # The general part: from the chat-assistant heading to the "Pick your AI" label. Where the page has no such
+    # part, section_problems(), the id loop or the rule for the family links names what is missing or out of place.
+    chat = next((element for element in parser.elements if element["tag"] == "h2" and element["id"] == "chat"), None)
+    pick = parser.id_first.get("pick")
+    if chat is not None and pick is not None and chat["order"] < pick:
+        part = 'the general part, between the chat-assistant heading (the h2 with the "chat" id) and the "pick" label,'
+        lists = [element for element in parser.elements if element["tag"] == "ol" and "steps" in element["classes"]
+                 and chat["order"] < element["order"] < pick]
+        if len(lists) != 1:
+            problems.append(f'{where}: {part} holds {len(lists)} step lists (<ol class="steps">), not exactly 1, '
+                            "the general steps that serve every route.")
+        elif lists[0]["parent"] != chat["parent"]:
+            problems.append(f"{where}: the step list of {part} does not stand directly in the element that holds "
+                            "that heading; the general steps stand in the page's content, in no other element.")
+        links = [anchor for anchor in parser.anchors if anchor["href"] == "/use/#test" and not anchor["inert"]
+                 and chat["order"] < anchor["order"] < pick]
+        if len(links) != 1:
+            problems.append(f"{where}: {part} holds {len(links)} links to /use/#test outside every element of "
+                            "INERT_ELEMENTS, not exactly 1; the next step after the general steps is the test.")
+        elif links[0]["hidden"] or not links[0]["text"]:
+            problems.append(f"{where}: the link to /use/#test in {part} reads as hidden or has no text that reads "
+                            "as visible.")
+        else:
+            kinds.append(("a link back", by_order[links[0]["order"]]))
+    ways = next((element["order"] for element in parser.elements
+                 if element["tag"] == "h2" and element["id"] == "other-ways"), None)
     orders: list[int] = []
     for fam in FAMILIES:
         mine = [element for element in headings if element["id"] == fam]
@@ -3172,6 +3308,10 @@ def route_checked(where: str, parser: PageParser) -> tuple[list[tuple[str, dict]
         if heading["bidi"]:
             problems.append(f"{where}: the {fam} route heading holds a bdo element or a dir attribute, which may "
                             "show its letters in another order.")
+        if ways is not None and heading["order"] > ways:
+            problems.append(f'{where}: the {fam} route heading comes after the heading of the other ways (the h2 '
+                            'with the "other-ways" id); the 5 route sections stand under the chat-assistant '
+                            "heading, before the other ways.")
         end = min((order for order in boundaries if order > heading["order"]), default=parser.order + 1)
         section = f"the {fam} route section"
         verified = [element for element in parser.elements if element["tag"] == "p"
@@ -3179,25 +3319,10 @@ def route_checked(where: str, parser: PageParser) -> tuple[list[tuple[str, dict]
         if not any(not element["hidden"] and element["text"] for element in verified):
             problems.append(f'{where}: {section} has no <p class="verified"> line, read as shown with visible text, '
                             "saying when its steps were last verified.")
-        if not any(heading["order"] < record["order"] < end for record in parser.steps):
-            problems.append(f'{where}: {section} has no <ol class="steps"> setup steps.')
-        section_links = [anchor for anchor in parser.anchors if anchor["href"] == "/use/#test"
-                         and not anchor["inert"] and heading["order"] < anchor["order"] < end]
-        shown = [("a link back", by_order[anchor["order"]]) for anchor in section_links
-                 if not anchor["hidden"] and anchor["text"]]
-        found = [class_pin_problems(where, parser, [back]) for back in shown]
-        if not section_links:
-            problems.append(f"{where}: {section} has no link to /use/#test outside every element of INERT_ELEMENTS; "
-                            "the route's next step is the test.")
-        elif not shown:
-            problems.append(f"{where}: every link to /use/#test in {section} reads as hidden or has no text that "
-                            "reads as visible.")
-        elif [] in found:
-            kinds.append(shown[found.index([])])
-        else:
-            problems.append(f"{where}: no link to /use/#test in {section} that reads as shown, with visible text, "
-                            "passes the pins of a link back; each such link fails them:")
-            problems += dict.fromkeys(problem for held in found for problem in held)
+        if not any(element["tag"] == "p" and not element["classes"] and not element["hidden"] and element["text"]
+                   and heading["order"] < element["order"] < end for element in parser.elements):
+            problems.append(f"{where}: {section} has no paragraph (a p with no class), read as shown with visible "
+                            "text, that says how to set that assistant up.")
     if orders != sorted(orders):
         problems.append(f"{where}: the route headings are not in the order {', '.join(FAMILIES)}.")
     return kinds, problems
@@ -3382,16 +3507,16 @@ def main() -> int:
 
     print(
         "The install page opens as pinned (the parent link, held whole as the link Home to the home page, label, h1, "
-        "rail, meta, the chat-assistant label, then the chat-assistant heading with "
+        "rail, meta, the downloads label, then the downloads heading with "
         "the get id), with nothing outside its head and body or out of place in its head, links all five routes in "
         "order in one paragraph directly after the pick label, with no bare text between them and that label keeping "
-        "its lbl class, after the get id and before the first route heading, "
+        "its lbl class, after the chat id and before the first route heading, "
         "that row holding only the family links, no element that starts before that row ends a bdo or with dir, "
         "exactly one h1 on the page, the "
         "h1 and that label with text read as visible, neither read as hidden and neither with a bidi control, bdo or "
         "dir, each link with its family's name as the text read as visible and no bidi control, bdo or dir, none of "
         "them read as hidden, and keeps its ids; the 4 downloads sit on the page, read as shown and "
-        "in no details, directly in div.doc after the chat-assistant heading and before the next h2, "
+        "in no details, directly in div.doc after the downloads heading and before the next h2, "
         "the skill zip and each of the 3 Markdown files offered by exactly 1 shown link in a p.file "
         "in a download, each download holding exactly 1 of the 4 offered files, so no download is empty or shared, "
         "each Markdown download with exactly the elements, classes and attributes of its committed form, in that "
@@ -3403,17 +3528,23 @@ def main() -> int:
         "its label (this gate does not scan the page's other text and links for forged checksums, sentence copies, "
         "zip names, versions or download offers), the "
         "check label directly "
-        "after the last download, and the 3 check commands after it and before the pick label, read as shown and in "
-        "no details, each naming the recorded version's zip; each route section has 1 h3 with its family's id that names its "
+        "after the last download, the check fold, 1 closed details with a shown summary, directly after that label, "
+        "and the 3 check commands directly in that fold and nowhere else, each naming the recorded version's zip "
+        "in text whose only hiding is that fold; the page's h2 elements are exactly those with the ids get, "
+        "plugin, chat, other-ways and moved, in that order, each directly in div.doc, read as shown with text read "
+        "as visible, the technical fold between the last 2; the general part, from the chat heading to the pick "
+        "label, holds exactly 1 step list, directly in div.doc, and exactly 1 link to the test, read as shown with "
+        "text read as visible, that passes the pins of a link back; each route section has 1 h3 with its family's "
+        "id, before the other-ways heading, that names its "
         "family in text read as visible with no bidi control, bdo or dir, a verified line read as shown with text "
-        "read as visible, a step list outside hidden markup (a closed details, an openable fold, in the Copilot "
-        "route alone, aside), each step "
-        "list with a step whose text reads as visible, counting text whose only hiding is a closed details, and a "
-        "link with text read as visible to the test that passes the pins of a link back, and no h3 carries an id "
+        "read as visible and a paragraph with no class read as shown with text read as visible, no step list on "
+        "the page reads as hidden or sits in a closed details, each step "
+        "list has a step whose text reads as visible, and no h3 carries an id "
         "outside the five families or no id; ids "
         "are unique, the moved sections' old ids stay on the page, each on a p directly in div.doc whose only "
-        "attribute is that id and which holds 1 link alone, directly in it, with href as its only attribute and no "
-        "element in it, a shown link onward to its section's new address with visible text of its own, "
+        "attribute is that id, after the moved heading, and which holds 1 link alone, directly in it, with href as "
+        "its only attribute and no element in it, a shown link onward to its section's new address with visible "
+        "text of its own, "
         "every checked element, its ancestors and what it holds are of the tags and carry only the classes "
         "and attributes the committed page gives them there and no attribute that a pinned stylesheet rule names, "
         "every element on the page is of a tag the committed page uses and carries only attributes the committed "
