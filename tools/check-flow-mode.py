@@ -31,10 +31,11 @@ fails when any of them is missing:
 - the file must hold the sentence that an absent mode record is read as unattended, in the words
   "reads an absent mode record as unattended" or "an absent mode record is read as unattended",
   in any letter case and matched across line breaks;
-- each of the 7 paragraphs of flow.md into which this change writes rule text, outside the mode
-  section, must be in the file once and unchanged: the header, the cycle steps (cycle step 4,
+- each of the 7 paragraphs of flow.md that PARAGRAPHS names, all outside the mode section and
+  not every paragraph that holds rule text, must be in the file once and unchanged: the
+  header, the cycle steps (cycle step 4,
   GRADE, among them), the seeding paragraph, FAILED LEG (the count of the decisions of its whole-line
-  rule among its text), the CODEX ROLE LIMIT, the tiers paragraph and
+  rule among its text), the OPENAI ROLE LIMIT, the tiers paragraph and
   VERIFIER DIVERSITY. A line ends at a line feed, a carriage return, or a carriage return and a
   line feed, as Python's universal newlines read a file, and the check splits standard input by
   the same rule; no other character ends a line. White space is what Python's str.isspace()
@@ -178,26 +179,27 @@ ABSENT_RULE = re.compile(r"(?i)\breads an absent mode record as unattended\b"
 LINE_END = re.compile(r"\r\n|\r|\n")
 WHITE_SPACE = re.compile(r"\s+")
 
-# The 7 paragraphs of flow.md into which this change writes rule text, outside the mode section,
+# The 7 pinned paragraphs of flow.md, all outside the mode section and not every paragraph that
+# holds rule text,
 # each with the name the report gives it, the text it starts with, and the sha256 of its text
 # with its white space collapsed. flow.md is the only copy of their text. Each sha256
 # stands alone on its line in the form of DIGEST_LINE, so the update that clears the report of
 # an edit that leaves a paragraph found once is the 1-line update that the report gives.
 PARAGRAPHS = [
     ("the header", "INTERIM. This command's own inlined text",
-     "5232b6bdf3c4f7080a811a9b4cc62bfea65ab3dc199f525a3229d91e9f334fea"),
+     "b9808e355be735a714a88b691c34f31dffde39231421f95200b049387b5fa93f"),
     ("the cycle steps", "1. REFRESH: ",
-     "40aad1277e3a1500be34857b02c3a08e2600c4eca76a6d6e826bd792fd158888"),
+     "3b4cece11253187064af8fd318e2fc241bfdaf1e3cc45df8670336ca697feff6"),
     ("the seeding paragraph", "Per item (the machine-local",
-     "06e3695f750df2ae5e5aef23c2ac7ca76a29d7faf5423cb0d884ff563bad036f"),
+     "47cffeac68a4ce86e2c9fa0d6d8e1bed30289f2401f572efde9de96c9d3af7ec"),
     ("FAILED LEG", "FAILED LEG (every family, every tier):",
-     "bb42ece9753ff68c1a00039440da9047d3b550c6fbd8544c0f6f1d13dc31f9d0"),
-    ("the CODEX ROLE LIMIT", "CODEX ROLE LIMIT: ",
-     "255cfd238a932876855fbb5b58fe7b456d3b24c8bb767dc55f99d8ba503e9cfa"),
+     "50ed686e7642e305401eb54d3e1829a2023cdf8cfe033c732ec8552ad60029a9"),
+    ("the OPENAI ROLE LIMIT", "OPENAI ROLE LIMIT: ",
+     "f0bb9ead9a3516f52a8b212bf6f0d59cfa089f5cbaac657984670e1a54202aec"),
     ("the tiers paragraph", "The tiers (light, substantive, and sensitive)",
-     "d12a35c89a5984e0727625923335e88b07cfc9f9c90d9775ce54434169b908ce"),
+     "bb6feb8bdadd2f10b1722b4b0b24079cab7619e415c98549050556880272e227"),
     ("VERIFIER DIVERSITY", "VERIFIER DIVERSITY (QA, every tier):",
-     "a49f6643b8ed4ef6e12f955f6df6c9ceae7596171bf023fdcae323ea62e65c16"),
+     "ca0462e6a7303f7d7647441397e2486f6cc92373bee28de6a6bb3c445d9af812"),
 ]
 DIGEST_LINE = "     \"{}\"),"
 TABLE_FILE = "tools/check-flow-mode.py"
