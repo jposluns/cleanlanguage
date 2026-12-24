@@ -186,12 +186,9 @@ Gate changes:
   gives it, in that order and nesting, each with exactly the
   attributes and values of the committed form. Its checksum element
   holds no element, and its text is exactly the SHA-256 of its file.
-  The form has a known limit. Where no p is open, the gate's parser
-  does not read the end tag of a p, so such a stray tag passes in
-  the checksum element, directly in the div of a download, and
-  directly in div.doc, after the p of a moved id or before the p of
-  the parent link. Inside the p of a moved id the tag ends the p,
-  and the page fails. Of the rules of site/_redirects that reach an
+  The gate refuses the end tag of a p where its parser holds no p
+  open, anywhere on the page, since a browser can make an empty p
+  element from it. Of the rules of site/_redirects that reach an
   install page, the gate passes exactly the 10 lines that fold the
   family pages, and it requires all 10. In a rule whose source it
   judged no further before, it refuses a destination that reaches
@@ -278,7 +275,8 @@ the order of the h2 headings, the place of the downloads, the form
 of a Markdown download, the check fold and its commands, the step
 list and the link to the test of the general part, the callout
 link, the verified line and the paragraph of a route section, the
-form and the place of a moved id, and the 10 lines of
+form and the place of a moved id, the end tag of a p with no p open,
+and the 10 lines of
 site/_redirects. With the fold the gate reads 1 page where it read
 6, and the cases of the suite for a family page go or move with its
 checks. tools/test-build-site.py gains a case for the hidden text of

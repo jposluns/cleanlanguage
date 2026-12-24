@@ -662,8 +662,8 @@ What it verifies
    text is exactly its own file's SHA-256, the value
    ``tools/build-site.py`` writes there, with no other character
    (``download_problems``), and
-   each check command names the recorded version's
-   zip in text that reads as visible (``download_problems``). Every element
+   each check command names the recorded version's zip in its folded text,
+   which the closed check fold hides (``download_problems``). Every element
    carrying the class ``sum``, shown or hidden, must be a shown ``code`` in
    a download (``div.download``), so the sum elements are an enumerated
    allow list (each Markdown one holds exactly its own file's SHA-256, by
@@ -771,6 +771,10 @@ What it verifies
    counts, because the parser keeps the first element open around the next, so
    ``<ul><li><p>a<li>b</ul>``, ``<div><p>a<p>b</div>``, ``<dl><dd>a<dd>b</dl>``
    and ``<table><tr><td>a<td>b</table>`` fail, though each is valid HTML.
+   A ``</p>`` where the parser holds no ``p`` open fails wherever it stands,
+   in a ``code.sum``, directly in a download and directly in ``div.doc``
+   included: the parser reads nothing there, while a browser can make an
+   empty ``p`` element from such an end tag (``stray``).
 9. On the page, every ``meta``, ``link`` and ``base`` element, at any
    depth, shown or hidden, and every ``meta``, ``link`` and ``base`` start tag
    that a text match finds, a tag in a comment included, is 1 that the
@@ -1108,7 +1112,7 @@ Exit codes:
   1  a family link, the callout link, route section, section order, general steps, download or check-procedure placement, id,
      retired attribute, inline code, asset token, stylesheet, load path, pinned load,
      class pin, pinned attribute, attribute pin, tag pin, page attribute pin, page tag pin, html or body attribute,
-     doctype, end tag order, header, redirect, meta, link or base discipline, or server entry point regressed; or
+     doctype, end tag order, stray </p>, header, redirect, meta, link or base discipline, or server entry point regressed; or
      the committed file of a Markdown download under site/downloads/ could not be read (markdown_checksums), or a
      folder under site/ could not be listed (occupied): each of the 2 is reported as a problem, failing closed
   3  site/install/index.html, site/_headers, site/_redirects or site-src/release.json is missing or could not be
@@ -1487,7 +1491,7 @@ RULE_ATTRIBUTES = (
 )
 # Check 8: for each kind of checked element, the attributes the committed page gives, by tag, that element (the first
 # map), each of its ancestors (the second) and each element it holds (the third); any other tag there carries no
-# attribute on those pages, so it may carry none. A presentation attribute (color, bgcolor, align, width) or any other
+# attribute on that page, so it may carry none. A presentation attribute (color, bgcolor, align, width) or any other
 # attribute there fails, whatever the element. tools/test-install-page.py fails unless these are exactly the sets the
 # committed page gives.
 PIN_ANCESTOR_ATTRS = {"html": ("class", "lang"), "main": ("id",), "div": ("class",)}
@@ -1522,7 +1526,7 @@ TAG_PIN = {
 # tag not listed carries none there, so it may carry none. Any other attribute on any element of the page fails, so a
 # presentation attribute that sizes a box outside the checked scope (height on the rail's img) fails, and so do dir and
 # hidden on any element but those listed. tools/test-install-page.py fails unless this is exactly what the committed
-# pages give.
+# page gives.
 PAGE_ATTRIBUTES = {
     "a": ("aria-current", "aria-label", "class", "href", "rel", "target"),
     "button": ("aria-pressed", "class", "data-copy", "data-scheme-toggle", "hidden", "type"),
@@ -1554,7 +1558,7 @@ PAGE_ATTRIBUTES = {
     "ul": ("aria-label", "class"),
 }
 # Check 8: the tags of every element of the committed page, checked or not; an element of any other tag there fails,
-# shown or hidden, so a marquee, a bdo or a bdi anywhere on them fails. tools/test-install-page.py fails unless this is
+# shown or hidden, so a marquee, a bdo or a bdi anywhere on it fails. tools/test-install-page.py fails unless this is
 # exactly what the committed page gives.
 PAGE_TAGS = (
     "a", "body", "button", "circle", "code", "details", "div", "footer", "h1", "h2", "h3", "head", "header", "html",
@@ -1669,7 +1673,7 @@ def name_text(data: str) -> str:
 
 
 class PageParser(HTMLParser):
-    """Collects the static markup the install pages are checked against."""
+    """Collects the static markup the install page is checked against."""
 
     def __init__(self, inert_tags: tuple[str, ...] | None = None) -> None:
         super().__init__()
@@ -1710,6 +1714,9 @@ class PageParser(HTMLParser):
         # Each end tag that closes an open element other than the innermost, with the elements it would close inside
         # it, which a browser can keep open, reopen or close differently (check 8), unless IMPLIED_ENDS holds each.
         self.misnested: list[str] = []
+        # The line of each </p> that the parser meets while it holds no p open: a browser can make an empty p
+        # element from such an end tag, which this parser does not read (check 8).
+        self.stray: list[int] = []
 
     def handle_starttag(self, tag: str, attrs_list) -> None:
         # A browser may keep the first of 2 attributes with the same name, so here <p class="vh" class="x"> hides.
@@ -1733,8 +1740,8 @@ class PageParser(HTMLParser):
                 for frame in self.stack[holder:]:
                     frame["opened"] = False
         hiding = is_hiding_element(tag, attrs) or any(frame["hiding"] for frame in self.stack)
-        # Hiding without the closed-details rule: an element whose only hiding is a closed details sits in an
-        # openable fold, and handle_data() keeps the text of such an element apart ("folded"), which only the rule
+        # Hiding without the closed-details rule: an element whose only hiding is closed details sits in a fold, and
+        # handle_data() keeps the text that exactly 1 closed details hides apart ("folded"), which only the rule
         # for the check commands of check 1 reads (download_problems).
         veiled = is_hiding_element(tag, attrs) or any(frame["veiled"] for frame in self.stack)
         # A browser may add the attributes of a later html or body start tag to the page's own html or body element,
@@ -1791,7 +1798,7 @@ class PageParser(HTMLParser):
         # "dir" records a bdo element or a dir attribute on the element itself, shown or hidden (reorderers), "attrs"
         # the names of its attributes (check 8), "values" its attributes with their values (check 9), "at" the
         # offset of its start tag in the text that parse() fed (check 8, skill_download_at), and "folded" the text
-        # in it whose only hiding is a closed details, which a reader sees once the fold is opened (check 1,
+        # in it whose only hiding is 1 closed details, which a reader sees once that fold is opened (check 1,
         # download_problems).
         line, column = self.getpos()
         at = self.line_starts[line - 1] + column if line - 1 < len(self.line_starts) else -1
@@ -1873,6 +1880,11 @@ class PageParser(HTMLParser):
                     self.misnested.append(f"</{tag}> closes <{self.stack[i]['tag']}> with <{inside[0]}> open inside it")
                 del self.stack[i:]
                 break
+        else:
+            # No open element has that name, so the parser reads nothing here; a browser can make an empty p element
+            # from a </p> there, so check 8 refuses it.
+            if tag == "p":
+                self.stray.append(self.getpos()[0])
 
     def handle_data(self, data: str) -> None:
         # Text counts for the h1, the innermost open link and every open step (so a step whose text is in a nested step
@@ -1898,9 +1910,10 @@ class PageParser(HTMLParser):
             for record in (heading, anchor, *items, *(frame["element"] for frame in self.stack)):
                 if record is not None:
                     record["text"] = True
-        elif hidden and not self.stack[-1]["veiled"]:
-            # Text whose only hiding is a closed details sits in an openable fold: every open element keeps it apart
-            # ("folded"), for the check commands of check 1, which stand in the check fold (download_problems). It
+        elif hidden and not self.stack[-1]["veiled"] and sum(frame["closed"] for frame in self.stack) == 1:
+            # Text whose only hiding is 1 closed details sits in an openable fold: every open element keeps it apart
+            # ("folded"), for the check commands of check 1, which stand in the check fold (download_problems). Text
+            # in a closed details inside another stays hidden when the outer one is opened, so it is not kept. It
             # counts as visible text for nothing, a step included.
             for frame in self.stack:
                 frame["element"]["folded"] += data
@@ -1988,8 +2001,8 @@ def parse(text: str, inert_tags: tuple[str, ...] | None = None) -> PageParser:
 
 def common_checks(where: str, text: str, parser: PageParser) -> list[str]:
     """Checks 2, 3 (duplicates), 5 and 6, and check 8's refusals of a page without the doctype, of an end tag that
-    closes an element other than the innermost and of a later html or body start tag with attributes, which hold on the
-    page."""
+    closes an element other than the innermost, of a </p> where no p is open and of a later html or body start tag
+    with attributes, which hold on the page."""
     problems: list[str] = []
     for carrier in parser.retired:
         problems.append(f"{where}: the retired selector attribute appears on {carrier}; this site no longer uses select.js.")
@@ -2006,6 +2019,9 @@ def common_checks(where: str, text: str, parser: PageParser) -> list[str]:
         problems.append(f"{where}: {closure}; a browser may keep that element open, reopen it or ignore the end tag, "
                         "so what it hides may not be what this gate reads, and tools/build-site.py refuses it too, "
                         "unless a self-closing tag in an svg opened that element.")
+    for line in parser.stray:
+        problems.append(f"{where}: </p> on line {line} closes no open p, as the parser holds them; a browser can make "
+                        "an empty p element from such an end tag, which this gate does not read.")
     loads = LoadScan(text)
     loads.feed(text)
     loads.close()
@@ -3522,14 +3538,14 @@ def reaches_install(pattern: str) -> bool:
 
 def reaches_page(pattern: str) -> bool:
     """Whether this gate reads a URL pattern of site/_headers, failing closed, as able to match an install page or a
-    file the pages load (check 7): reaches_install, or a first segment of its path that is 1 of LOADED_SEGMENTS in any
+    file the page loads (check 7): reaches_install, or a first segment of its path that is 1 of LOADED_SEGMENTS in any
     letter case. Every rule of site/_headers is read with it; site/_redirects is read by redirect_problems()."""
     return reaches_install(pattern) or path_segment(pattern).lower() in LOADED_SEGMENTS
 
 
 def check_headers(headers: str) -> list[str]:
     """Check 7: the site-wide policy and the headers under each URL pattern that reaches_page() reads as able to match
-    an install page or a file the pages load, read with the parser of tools/check-headers.py."""
+    an install page or a file the page loads, read with the parser of tools/check-headers.py."""
     problems: list[str] = []
     entries = load_tool("check-headers.py").parse(headers)
     site_csp = [
@@ -3663,7 +3679,8 @@ def main() -> int:
         "body start tag on "
         "the page carries dir, and none carries an attribute unless it is the first of each and an ancestor of "
         "every checked element, the page begins with the doctype, no end tag closes an element other than the "
-        "innermost open one but 1 whose end tag the page may omit there, no retired selector attribute "
+        "innermost open one but 1 whose end tag the page may omit there, no </p> stands where the parser holds no "
+        "p open, no retired selector attribute "
         "remains, the page passes the inline-code checks, the "
         "light and dark switch included, holds the links of the baseline's versioned stylesheets and the copy.js tag "
         "in the only forms in which the gate reads them as loaded, holds the scheme.js tag once in the head before the "

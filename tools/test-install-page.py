@@ -594,7 +594,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "199f1e334adbaee5337794b7f07458ac184b331cc2cbbe38e9403d50f64d1738"
+GATE_SHA256 = "e26b6bf606dd99bbc8c49d3f6e9b26861f0e3f5bd69092aae9a779afed850ba1"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -853,6 +853,8 @@ PAGE_TAG = "a tag that the committed page does not use (PAGE_TAGS)"
 WRONG_LABEL = "the claude family link's visible label is not \"Claude\""
 SWITCH = "the page carries the light and dark switch 0 times"
 MISNESTED = "open inside it; a browser may keep that element open, reopen it or ignore the end tag"
+# The gate's words for a </p> that the parser meets while it holds no p open.
+STRAY_P = "closes no open p, as the parser holds them; a browser can make an empty p element from such an end tag"
 # The start tag of the check fold with that of its summary: the first details of the page that carries no
 # attribute, which stands directly after the check label and holds the 3 check commands.
 FOLD_START = "<details><summary>"
@@ -2422,6 +2424,13 @@ CASES = [
     ("a check command inside a 2nd closed details in the check fold",
         wrap(PAGE, '<pre id="check-win"', "</pre>", "<details><summary>Windows</summary>", "</details>"),
         (1, "the check procedure's check-win command does not stand directly in the check fold")),
+    # A 2nd closed details inside a check command keeps its text hidden once the check fold is opened, so that
+    # text is no folded text of the command.
+    *[(f"the text of the {cid} command inside a 2nd closed details in its pre",
+       change_line(f'<pre id="{cid}"', lambda line: re.sub(r"</button>(.*)</pre>",
+                                                           r"</button><details>\1</details></pre>", line)),
+       (1, f"the check procedure's {cid} command has no text that a reader sees once the check fold is opened"))
+      for cid in ("check-win", "check-mac", "check-linux")],
     ("the check procedure with no fold, its commands shown", unfold_check,
         (1, "is not the check fold")),
     ("the check fold with open", edit(PAGE, FOLD_START, "<details open><summary>"),
@@ -3022,6 +3031,17 @@ CASES = [
         edit(PAGE, STEPS, '<span class="vh"><div></span>' + STEPS), (1, "</span> closes <span> with <div> " + MISNESTED)),
     ("a step list after <p><div class=\"vh\"></p>", edit(PAGE, STEPS, '<p><div class="vh"></p>' + STEPS),
         (1, "</p> closes <p> with <div> " + MISNESTED)),
+    # A </p> where the parser holds no p open: a browser can make an empty p element from it, which the parser does
+    # not read, so it fails in each place: in a Markdown checksum, directly in a download, and directly in div.doc,
+    # after the p of a moved id and before the p of the parent link.
+    ("a </p> with no p open in a Markdown checksum", sum_as('<code class="sum">{digest}</p></code>'), (1, STRAY_P)),
+    ("a </p> with no p open directly in a Markdown download",
+        change_line(MD_11K, lambda line: line.replace('<div class="download">', '<div class="download"></p>')),
+        (1, STRAY_P)),
+    ("a </p> with no p open directly in div.doc after the p of a moved id",
+        change_line('<p id="test">', lambda line: line + "</p>"), (1, STRAY_P)),
+    ("a </p> with no p open directly in div.doc before the p of the parent link",
+        edit(PAGE, '<p class="up">', '</p><p class="up">'), (1, STRAY_P)),
     # A browser may close <svg/> at once, so the div after it is not in an svg, and keep the span open past </span>.
     ("a step list after <span class=\"vh\"><svg/><div/></span>",
         edit(PAGE, STEPS, '<span class="vh"><svg/><div/></span>' + STEPS),
@@ -4010,7 +4030,7 @@ def header_pin_problems(loader=load_gate) -> list[str]:
             != {pattern: sorted(held, key=repr) for pattern, held in found.items()}):
         return [f"INSTALL_HEADERS of tools/{GATE.name} holds {recorded}; the committed {HEADERS} sets {found} under "
                 "the URL patterns that reaches_page() reads as able to match an install page or a file the install "
-                "pages load."]
+                "page loads."]
     return []
 
 
@@ -4034,7 +4054,7 @@ def tag_pin_problems(root: Path = REPO_ROOT, loader=load_gate) -> list[str]:
 
 def page_attribute_pin_problems(loader=load_gate) -> list[str]:
     """The gate's PAGE_ATTRIBUTES holds, for each tag, exactly the attributes that the committed page gives an element
-    of that tag, anywhere on them, and no tag whose elements carry none, so that the pin cannot be widened unnoticed.
+    of that tag, anywhere on it, and no tag whose elements carry none, so that the pin cannot be widened unnoticed.
     The page is read through the gate's sum_block_text(), as the gate reads it, so the pin holds in both states of the
     committed {{release.sum_block}} token: the release state's code element carries the id published-checksum, which
     the pin gives no code."""
