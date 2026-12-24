@@ -42,7 +42,7 @@ name: Orchestration registry
 # holds a bare "attended" outside the text between straight double quotes that the check
 # pairs left to right on that line, when the sentence that an absent mode record is read as
 # unattended is missing, or when any of the 7 pinned paragraphs (the header, the cycle steps,
-# the seeding paragraph, FAILED LEG, the CODEX ROLE LIMIT, the tiers paragraph and VERIFIER
+# the seeding paragraph, FAILED LEG, the OPENAI ROLE LIMIT, the tiers paragraph and VERIFIER
 # DIVERSITY) is not found once or differs from the sha256 that the check holds for it in
 # anything but the white space between its words or after its last word, inside its opening
 # text too; a blank line put inside 1 of them fails too, though it changes only white space.

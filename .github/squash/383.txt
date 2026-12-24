@@ -1,0 +1,133 @@
+Follow fleet standards 13 and 18 in the review rules (#383)
+
+The review rules of this project stand in the command file
+.claude/commands/flow.md and in the rule file
+.claude/rules/external/verifier-panel.md. Both still carried older
+fleet text on the review panel: the listed backup and the secondary
+pair of the earlier fleet family rule, and a round scheme that
+verifier-panel.md stated in a bullet, as the squash messages of pull
+requests 347 and 349 describe. Fleet standards 13 and 18 now govern
+that subject. Both files therefore follow the 2 standards by pointer,
+in place of a copy of that older text, so a
+reader follows the governing text at its source and not a local copy
+that can fall behind it. The rule file, which
+loads in each session, goes from 12,703 to 5,827 bytes.
+
+The review rules now read as follows.
+
+- Every review and every repair round has the pair of fleet standard
+  18, Claude and Qwen on the Sparks, on 1 pinned revision.
+- The table of that standard sets, by kind of change, the third family
+  of a full review and of a repair round and the family that never
+  reviews. Where a change fits 2 rows, the stricter row holds.
+- As a project rule, stricter than that table, its row for pure
+  bookkeeping is not used: every change has the pair.
+- A change whose row has no third family gets one only for a need
+  recorded before its leg is sent.
+- Fleet standard 13 sets the rounds and when QA has converged. The
+  machine-local "Working method" section keeps the tiers and the
+  project rules of the QA cycle, under the 2 standards. No round
+  budget of the old kind stays; its rule on a LOW finding of the
+  converged round keeps its cap of 3 repair rounds on a fix.
+- Fleet standard 18 is the governing text for which family a model
+  is, which legs count and which deliver no verdict, what follows a
+  failed leg, the single-family fallback and the patch-id exception
+  at landing.
+- A critical change is a change to anything on the fleet-wide critical
+  list of fleet standard 18. It is graded sensitive. The orchestrator
+  names the row of the table for each change, and the stricter row
+  where it is in doubt.
+- A security-control review is a review of a change that touches a
+  guard, hook, sandbox, security filter or permission check, whether
+  or not that list names it. As a project reading of
+  security-boundary, such a change takes the row of the table for
+  guard, hook and security-boundary changes, and the grade of a
+  critical change. flow.md states this once, and verifier-panel.md
+  points there.
+- An OpenAI model reviews only, and never security, guard, hook, gate,
+  check, gate-runner or self-test code. Its brief is worded neutrally.
+- Where the pinned AIQT pack says otherwise about review families,
+  fleet standard 18 governs. A local clause in verifier-panel.md says
+  so, and neither vendored copy is edited.
+
+These parts stay local in flow.md and bind every tier: the GEMINI ROLE
+LIMIT, FAILED LEG with its whole-line quote rule and its project
+readings of dispatch results, the OPENAI ROLE LIMIT and VERIFIER
+DIVERSITY. The claims block and its checker are for the legs that
+orch-verify dispatches, and neither is asked of a Qwen leg on a Spark.
+verifier-panel.md says where the fleet standards file is found on the
+host, and it defines the blind refute lens and the release-integrity
+re-derivation, each in 1 sentence. As project readings, since the 2
+standards settle neither, the lens is a leg of the panel with that
+brief, never a further leg, and the re-derivation is a duty of a leg
+of the panel on a change to release tooling or the release cut.
+
+The cost-cap rule is no longer an interim reading. Maintainer Prime
+decided on 2026-12-24 to make it final, so it is now settled project
+rule text. Its content stays as it was. A stop at a
+cost cap is not a failed leg and never moves the seat or reduces the
+families. For a spend-window cap, the leg waits and is sent again on
+the same model. For the per-request cap, the brief is trimmed or split
+and sent again on the same model. Neither uses the retry or the backup
+that fleet standard 18 sets for a failed leg. A brief that cannot be
+cut under the per-request cap without dropping required content holds
+its step and is surfaced, with no vendor substitution. 2 sentences
+are new. A cost-cap stop is a run that a spend-window cap or the
+per-request cap ended, and a run that ends EXHAUSTED (rate-limited or
+out of quota) with neither cap reached is a failed leg. As a project
+reading, a run whose output does not show that a cap ended it counts
+as ended by neither cap. flow.md states
+the rule once, under FAILED LEG, and its seeding paragraph and
+verifier-panel.md point there.
+
+What each changed file does:
+
+- .claude/commands/flow.md is the text of the /flow command. It holds
+  the loop, the pipeline, the role limits, FAILED LEG and VERIFIER
+  DIVERSITY, and it points to fleet standards 13 and 18 and to the
+  verifier-panel rule.
+- .claude/rules/external/verifier-panel.md is the adopter-owned rule
+  on the verifier panel, which loads as an instruction file. It holds
+  the local clause on the pinned AIQT pack and what this project adds
+  to the 2 standards.
+- tools/check-flow-mode.py is a literal regression check of flow.md.
+  It reads the mode text and pins 7 paragraphs, each by sha256. The
+  orchestration registry workflow and tools/run_all_checks.sh run it.
+- tools/test-check-flow-mode.py holds the tests of that check. It also
+  pins 5 paragraphs of verifier-panel.md, and that whole file, by
+  sha256.
+- .github/workflows/orchestration-registry.yml has 1 changed word in a
+  comment: it names the OPENAI ROLE LIMIT as flow.md does.
+- .github/squash/383.txt is this message.
+
+The pinned sha256 values of both tools match the edited texts and the
+code of the check. The moved values are rows of PARAGRAPHS in
+tools/check-flow-mode.py and, in tools/test-check-flow-mode.py, rows
+of PANEL_PARAGRAPHS, PANEL_FILE_SHA256 and CODE_SHA256, the digest of
+the code of the check. Each is updated from the report of the
+tool that holds it.
+
+What no tool checks:
+
+- No tool here reads the fleet standards, which this repository does
+  not hold. So no tool checks that a pointer to standard 13 or 18
+  names a rule that the standard holds, or that these 2 files agree
+  with the 2 standards. That rests on review.
+- tools/check-flow-mode.py reads text literally. It does not read what
+  a sentence means, text outside the 7 pinned paragraphs is not
+  pinned, and a paragraph elsewhere that contradicts a pinned one
+  passes.
+- No check reads the rule text of verifier-panel.md. The test pins it,
+  so an edit fails until its new sha256 is committed.
+- A pin shows that a text changed, not that the change is right. An
+  edit passes once its new sha256 is committed, and the changed line
+  in the diff is what shows it to a reviewer.
+- Neither tool of this change checks that a review ran with the panel
+  that these rules set, or that a stop at a cost cap was handled as
+  the cost-cap rule states. These are instructions that the
+  orchestrator follows and records.
+- The machine-local "Working method" section is outside this
+  repository, so neither tool reads it or checks that it agrees with
+  these 2 files. The 2 machine-local files of that section are
+  replaced or changed when this change lands.
+- Neither tool measures the size of these files.
