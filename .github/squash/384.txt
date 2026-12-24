@@ -1,4 +1,4 @@
-Regroup the site into 5 page slots and fold the install pages (#380)
+Regroup the site into 5 page slots and fold the install pages (#384)
 
 The site bar now holds 5 page slots: About, Install, Use
 CleanLanguage, Details and For AI. They replace The standard,
@@ -61,6 +61,14 @@ file and the canonical text, and the parts under their own terms, in
 place of the plain-language summary. The 404 page names the 5 slots,
 the third as the Use CleanLanguage prompt. The pages load the shared
 template files of baseline 1.18.0 in place of 1.17.0.
+
+The disclosure page, in its section on data handling, now says that
+the skill download comes from Cloudflare or from GitHub, depending on
+the link, where it said that GitHub serves it. With the launch the
+short addresses /download, /claude/download and
+/downloads/cleanlanguage-skill-latest.zip deliver the zip from this
+site, while the skill download link of the install page leads to
+GitHub.
 
 The Next block. 10 of the 12 inner pages end without the Next block:
 /about/, /details/, /examples/, /patterns/, /for-ai/, /channels/,
