@@ -90,6 +90,12 @@ import stat
 import sys
 import unicodedata
 
+# A known limit: os.path.abspath calls os.getcwd() when __file__ is relative, and that call has no
+# handler here. Python makes the script path absolute at start-up when it can, so __file__ stays
+# relative only when the gate is started by a relative script path from a folder that cannot be named
+# (a removed one, or one deeper than PATH_MAX under a folder that cannot be read; both were run on
+# Linux). The gate then ends here in a traceback with exit 1, before main() and before any operand
+# is read, so it never passes. An absolute script path has no such limit.
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_REGISTRY = os.path.join(ROOT, ".aiqt", "orchestration.json")
 # The vendored hook definitions. The orch_yield_tool PreToolUse matcher there bounds what a `yield_tools`
@@ -326,16 +332,22 @@ def _has_display_unsafe_char(text):
 
 
 def _path_text(path):
-    # The 1 place that turns a registry path into text, for the NUL rule in validate() and for
-    # every message that names the path (_display). os.fspath gives the str or bytes spelling that
+    # The 1 place that turns a registry path into text. validate() calls it once, at its start,
+    # and uses only that text from then on; _display, given that text, gets it back unchanged.
+    # os.fspath gives the str or bytes spelling that
     # the os calls themselves use: str() of a bytes path gives its repr instead (the b prefix and
     # the quotes, with a 0 byte spelled as the 4 characters \x00, so no NUL to find), and str() of
     # a path object gives whatever its __str__ returns. os.fsdecode then decodes a bytes spelling
     # with the filesystem encoding and its error handler, so on POSIX a byte that is not valid
-    # there arrives as a lone surrogate, which _display escapes. A str path and a pathlib path
-    # come back as str() gave them. A value that is no path at all (os.fspath raises TypeError on
+    # there arrives as a lone surrogate, which _display escapes and which the os calls encode
+    # back to the same byte. A plain str path comes back as it is, and a pathlib path as str()
+    # gave it. An instance of a str subclass comes back as a plain str of its own characters, the
+    # ones the os calls use, whatever its __str__, __repr__, or __format__ returns: os.fspath and
+    # os.fsdecode hand such an instance on as it is, and a message formatted from it would print
+    # what those methods return. A value that is no path at all (os.fspath raises TypeError on
     # it, as os.lstat does) is not turned into a refusal here.
-    return os.fsdecode(os.fspath(path))
+    text = os.fsdecode(os.fspath(path))
+    return text if type(text) is str else str.__str__(text)
 
 
 def _display(path):
@@ -498,11 +510,26 @@ def validate(path, absent_refusal=None):
     # check that call would end in an uncaught traceback rather than a verdict. The NUL is looked
     # for in the text _path_text gives, the spelling os.lstat itself receives, so a bytes path
     # holding a 0 byte and a path object whose str() does not show the NUL are refused as well.
-    text = _path_text(path)
-    if "\0" in text:
+    # From this line on `path` is that text and nothing else: the lstat, the open, and every
+    # message below receive it, so a path object is asked for its spelling exactly once, and the
+    # path that is judged is the path that is opened and the path that is named.
+    path = _path_text(path)
+    if "\0" in path:
         _fail("registry path {!r} contains a NUL character; no filesystem path can contain one, so "
               "it is refused rather than raised out of os.lstat as an uncaught "
-              "ValueError".format(text))
+              "ValueError".format(path))
+    # A str path can hold a lone surrogate that the filesystem encoding cannot encode (on POSIX
+    # every surrogate except 0xDC80 to 0xDCFF, the form os.fsdecode gives a byte that is not
+    # valid). os.lstat raises UnicodeEncodeError on it, a ValueError as for the NUL, so it is
+    # refused the same way. os.fsencode is the encoding the os calls apply, and no look at the
+    # path. A bytes spelling always passes: it encodes back to the bytes it came from. An operand
+    # read from the command line passes too, so only an in-process call can carry such a path.
+    try:
+        os.fsencode(path)
+    except UnicodeEncodeError as exc:
+        _fail("registry path {!r} cannot be encoded for the file system ({}); no filesystem path "
+              "can be spelled that way, so it is refused rather than raised out of os.lstat as an "
+              "uncaught UnicodeEncodeError".format(path, exc.reason))
     # Presence, matching the hook: a genuine FileNotFoundError on lstat is absence (pass); any other
     # stat fault (a permission error, a symlink loop) or a read failure (a dangling symlink follows to a
     # missing target) is a present-but-unreadable registry, which the hook classifies `bad`, so fail
@@ -1157,7 +1184,7 @@ def main(argv):
     #     startswith("-") rule above cannot see;
     #   - a RELATIVE operand naming a path that does not exist from the current directory. The
     #     in-tree callers (.github/workflows/orchestration-registry.yml:181 and
-    #     tools/run_all_checks.sh:366) pass the relative ".aiqt/orchestration.json" from the
+    #     tools/run_all_checks.sh:369) pass the relative ".aiqt/orchestration.json" from the
     #     repository root, where the committed registry exists, so a missing relative operand means
     #     the gate was started from the wrong directory, never a deliberately named absent registry;
     #   - an ABSOLUTE operand that ends with "/", "/.", or "/.." and names no existing path: that

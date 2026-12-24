@@ -2,29 +2,51 @@ Read odd operands of the registry gate without a traceback (#385)
 
 tools/check-orchestration-registry.py called os.getcwd() with no
 handler while it prepared the refusal of a missing relative operand.
-From a folder that had been removed, every relative operand, a valid
-one included, therefore ended in a traceback. The refusal now has
-words for a folder that cannot be named, and validate() judges the
-operand as from any other folder. Its single lstat call stays the
-only look at the operand.
+From a folder that had been removed, a relative operand that reached
+that call, a valid one included, therefore ended in a traceback. The
+rules on an empty operand, a NUL, a leading dash and a second operand
+ran before that call and refused cleanly. The refusal of a missing
+relative operand now has words for a folder that cannot be named,
+and validate() judges the operand as from any other folder. Its
+single lstat call stays the only look at the operand.
 
 validate() looked for a NUL character in str(path), and the messages
 printed str(path). A bytes path with a 0 byte, or a path object whose
 str() hides the NUL, raised ValueError in os.lstat, and a bytes path
-printed as its repr. Both places now use 1 helper, _path_text, which
-decodes the path as the file system does. The output for str and
-pathlib paths is unchanged.
+printed as its repr. validate() now turns the path into text once, at
+its start, with 1 helper, _path_text, which decodes the path as the
+file system does, and uses only that text from then on: for the
+lstat, for the open and for every message. So the text of an OSError
+names a bytes path as it names the str path, a path object is asked
+for its spelling 1 time, and a byte that is not valid in the encoding
+of the file system still reaches its file. An instance of a str
+subclass is read by its own characters, not by what its str()
+returns.
 
-Both faults ended the gate with exit 1, so neither let an invalid
-registry pass.
+A str path with a lone surrogate that the file system cannot encode
+raised UnicodeEncodeError, a ValueError, in os.lstat. validate() now
+refuses it with exit 1, as it refuses the NUL. The output for every
+other str path and for pathlib paths is unchanged.
 
-Tests: 6 new cases in tools/test-orchestration-registry.py, 3 for
-the removed folder and 3 for bytes and path object paths. The 2
-cases for an accepted operand now also require OK and the operand
-in the output. The cases on a path that vanishes count a look by
-os.lstat, os.stat, os.access, os.path.exists or os.path.lexists on
-any spelling of the same file, and their comment lists what they
-still do not see. The suite holds 224 cases.
+Each traceback ended the gate with exit 1, so none let an invalid
+registry pass. A bytes path that printed as its repr changed the
+words of a message only, never the verdict.
+
+A limit stays. Started by a relative script path from a folder that
+cannot be named, the gate still ends in a traceback with exit 1: it
+calls os.path.abspath(__file__) at import, before main(). A run on
+Linux gave that for a removed folder and for a folder deeper than
+PATH_MAX under a folder that cannot be read. An absolute script path
+has no such limit. A comment at that call says so.
+
+Tests: 9 new cases in tools/test-orchestration-registry.py, 3 for
+the removed folder and 6 for bytes, path object and surrogate paths.
+The 2 cases for an accepted operand now also require OK and the
+operand in the output. The cases on a path that vanishes count a
+look by os.lstat, os.stat, os.access, os.path.exists or
+os.path.lexists on any spelling of the same file, and their comment
+lists what they still do not see. The suite holds 227 cases.
 
 The citation of the gate in tools/test-orch-stage2-hooks.py follows
-the lines that moved, now 745 to 747.
+the lines that moved, now 772 to 774, and the gate cites the call in
+tools/run_all_checks.sh at its present line, 369.
