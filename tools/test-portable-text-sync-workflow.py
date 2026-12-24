@@ -32,7 +32,7 @@ place in the file that holds it, leading spaces included, even inside a
 comment or partway along a line, and fails if that text is missing. So the
 suite also fails unless the text of each of these 7 lines of that workflow is
 in it as written: "pull_request:", "- main", "jobs:",
-"runs-on: ubuntu-latest", "timeout-minutes: 30", the "steps:" line straight
+"runs-on: ubuntu-latest", "timeout-minutes: 45", the "steps:" line straight
 after it, and "- name: Run the release dry run". These lines change only
 together with this test. An earlier place that holds the whole text an edit
 looks for changes where that edit lands, so what the suite then does is not
@@ -142,8 +142,8 @@ LAUNCH = {"shell": "bash", "run": "python3 -I tools/test-portable-text-sync-work
 STEP = "        shell: bash\n        run: python3 -I tools/test-portable-text-sync-workflow.py"
 DRY_RUN_TRIGGERS = {"pull_request": None, "push": {"branches": ["main"]}, "workflow_dispatch": None}
 # The time limit of the dry-run job in minutes. The comment above timeout-minutes in release-dry-run.yml
-# says why the job has a limit and that the value is an estimate.
-DRY_RUN_TIMEOUT = 30
+# says why the job has a limit and that the value is a choice above the longest measured run time.
+DRY_RUN_TIMEOUT = 45
 
 
 def read(path: Path) -> str:
