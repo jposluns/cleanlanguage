@@ -357,6 +357,24 @@ def redirects_body(zip_url: str, sum_url: str, hosted: str | None = None, paired
         f"/downloads/cleanlanguage-11k.md /downloads/cleanlanguage-instructions-11k.md 302\n"
         f"/downloads/cleanlanguage-8k.md /downloads/cleanlanguage-instructions-8k.md 302\n"
         f"{plugin}"
+        # Each moved or folded page address in both spellings, as /privacy below: no folder is left at the old
+        # address for Pages to add the trailing slash for, and a rule matches only its exact source.
+        f"/standard /details/ 301\n"
+        f"/standard/ /details/ 301\n"
+        f"/demo /use/ 301\n"
+        f"/demo/ /use/ 301\n"
+        f"/instructions /for-ai/ 301\n"
+        f"/instructions/ /for-ai/ 301\n"
+        f"/install/claude /install/ 301\n"
+        f"/install/claude/ /install/ 301\n"
+        f"/install/chatgpt /install/ 301\n"
+        f"/install/chatgpt/ /install/ 301\n"
+        f"/install/gemini /install/ 301\n"
+        f"/install/gemini/ /install/ 301\n"
+        f"/install/copilot /install/ 301\n"
+        f"/install/copilot/ /install/ 301\n"
+        f"/install/other-ai /install/ 301\n"
+        f"/install/other-ai/ /install/ 301\n"
         f"/privacy https://posluns.ca/privacy/ 301\n"
         f"/privacy/ https://posluns.ca/privacy/ 301\n"
         f"/favicon.svg /assets/baseline/logos/cleanlanguage-favicon.svg 301\n"
@@ -1027,6 +1045,19 @@ def output_name(page: dict) -> str:
     return page["path"] if page["path"].endswith(".html") else page["path"] + "index.html"
 
 
+def unique_members(pairs: list[tuple[str, object]]) -> dict:
+    """The object that site-src/site.json writes as pairs, refusing a member name written twice in it, as
+    unique_members() of tools/build-site.py does for the file it reads itself: json.loads() keeps the last of 2
+    members with 1 name, and site_pages() gives build() the parsed file, so build() does not read the file and its
+    own refusal does not run. The ValueError is json.loads()'s to pass on; site_pages() reports it (exit 2)."""
+    found: dict = {}
+    for name, value in pairs:
+        if name in found:
+            raise ValueError(f"the member name {name!r} appears twice in 1 object")
+        found[name] = value
+    return found
+
+
 def site_pages(release: dict, date: str, hosted: str | None = None,
                versions: list[str] | None = None) -> dict[Path, str | bytes]:
     """The generated pages with this release's values, and site.json with the hosted entries of static_files (every
@@ -1043,14 +1074,15 @@ def site_pages(release: dict, date: str, hosted: str | None = None,
         die("site-src/site.json could not be read: it does not exist")
     try:
         original = data.decode("utf-8")
-        pages = json.loads(original)["pages"]
+        pages = json.loads(original, object_pairs_hook=unique_members)["pages"]
         names = [(page["id"], output_name(page), bool(page.get("noindex"))) for page in pages]
     except (OSError, UnicodeError, ValueError, KeyError, TypeError) as error:
         die(f"site-src/site.json could not be read: {error}")
     planned: dict[Path, str | bytes] = {}
     statics = hosted_statics(original, hosted, versions)
     try:
-        out, outputs, _ = module.build(REPO_ROOT, release=release, config=json.loads(statics))
+        out, outputs, _ = module.build(REPO_ROOT, release=release,
+                                       config=json.loads(statics, object_pairs_hook=unique_members))
         text = statics
         for page_id, name, noindex in names:
             path = REPO_ROOT / out / name
@@ -1058,7 +1090,8 @@ def site_pages(release: dict, date: str, hosted: str | None = None,
             if not noindex and outputs[name] != current:
                 text = stamp_modified(text, page_id, date)
         if text != statics:
-            out, outputs, _ = module.build(REPO_ROOT, release=release, config=json.loads(text))
+            out, outputs, _ = module.build(REPO_ROOT, release=release,
+                                           config=json.loads(text, object_pairs_hook=unique_members))
         if text != original:
             planned[site_json] = text
     except (module.BuildError, module.Unreadable) as error:

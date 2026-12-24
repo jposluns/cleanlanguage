@@ -671,20 +671,22 @@ tree_drivers="$(git "${git_off[@]}" ls-tree -r --name-only "${dry_commit}" \
 turn_off_filters "${tree_drivers%.}"
 
 # Seed the modified-date fields with an old sentinel so the writer must restamp
-# them for the gates and assertions to pass: the modified dates of the install
-# and verify pages in site-src/site.json, which the generator stamps into the
-# pages, and the same stamps in the committed pages and the sitemap. Publish
-# dates are left untouched.
+# them for the gates and assertions to pass: the modified dates of the install,
+# verify and instructions pages in site-src/site.json, which the generator
+# stamps into the pages, and the same stamps in the committed pages and the
+# sitemap. The instructions page (site/for-ai/index.html) is seeded like the
+# other 2 because a release always changes its embedded text, so the writer
+# must restamp it too. Publish dates are left untouched.
 python3 -I - "${seed_date}" <<'PYSEED'
 import sys, re, pathlib
 d = sys.argv[1]
 sj = pathlib.Path("site-src/site.json"); t = sj.read_text(encoding="utf-8")
-for page_id in ("install", "verify"):
+for page_id in ("install", "verify", "instructions"):
     t, n = re.subn(r'(\{"id": "' + page_id + r'", [^\n]*?"modified": ")\d{4}-\d{2}-\d{2}(")', rf'\g<1>{d}\g<2>', t, count=1)
     if n != 1:
         sys.exit(f"seed: expected 1 modified date for {page_id} in site-src/site.json, got {n}")
 sj.write_text(t, encoding="utf-8")
-for f in ("site/install/index.html", "site/verify/index.html"):
+for f in ("site/install/index.html", "site/verify/index.html", "site/for-ai/index.html"):
     p = pathlib.Path(f); t = p.read_text(encoding="utf-8")
     t, a = re.subn(r'(<meta property="article:modified_time" content=")\d{4}-\d{2}-\d{2}(")', rf'\g<1>{d}\g<2>', t, count=1)
     t, b = re.subn(r'("dateModified":\s*")\d{4}-\d{2}-\d{2}(")', rf'\g<1>{d}\g<2>', t, count=1)
@@ -692,7 +694,7 @@ for f in ("site/install/index.html", "site/verify/index.html"):
         sys.exit(f"seed: expected 1 modified stamp and 1 dateModified in {f}, got {a} and {b}")
     p.write_text(t, encoding="utf-8")
 sm = pathlib.Path("site/sitemap.xml"); t = sm.read_text(encoding="utf-8")
-for slug in ("install", "verify"):
+for slug in ("install", "verify", "for-ai"):
     t, n = re.subn(r'(<loc>https://cleanlanguage\.ai/' + slug + r'/</loc>\s*<lastmod>)\d{4}-\d{2}-\d{2}(</lastmod>)', rf'\g<1>{d}\g<2>', t, count=1)
     if n != 1:
         sys.exit(f"seed: expected 1 sitemap lastmod for /{slug}/, got {n}")
@@ -700,6 +702,8 @@ sm.write_text(t, encoding="utf-8")
 PYSEED
 grep -q "article:modified_time\" content=\"${seed_date}\"" site/install/index.html \
   || fail "the sentinel seed did not take on the install page"
+grep -q "article:modified_time\" content=\"${seed_date}\"" site/for-ai/index.html \
+  || fail "the sentinel seed did not take on the instructions page"
 grep -q "\"id\": \"install\", .*\"modified\": \"${seed_date}\"" site-src/site.json \
   || fail "the sentinel seed did not take in site-src/site.json"
 
@@ -913,6 +917,109 @@ for output in cleanlanguage.zip cleanlanguage.zip.sha256 \
     || fail "the refused build left dist/${output} in place"
 done
 
+# 1c. The human version-bump commit that the synthetic bump stands in for
+#     also reconciles the 4 portable renderings under site/downloads/ with
+#     the bumped skill, which tools/check-portable-text-sync.sh holds a real
+#     bump to: tools/build-portable-text.py regenerates the 2 generated
+#     renderings, and the maintainer brings the 2 hand-maintained condensed
+#     ones into line, whose Version and Released lines the stamp below
+#     rewrites in place, keeping whatever follows them on each line. The
+#     writer of step 2 then regenerates every page whose output changes, so
+#     site/for-ai/index.html embeds the regenerated text and names the
+#     dry-run version, as the site does once a real bump lands. Without this
+#     reconciliation, that page and the renderings keep the version the bump
+#     replaced, so the gates of step 3 would read a tree that no release
+#     produces.
+#     This reconciliation runs in the working tree after the synthetic bump
+#     commit rather than inside it, and that split is faithful to a real
+#     release: every gate of step 3 reads the working tree, where this step
+#     has been applied, and the release packager archives only the
+#     cleanlanguage/ directory of HEAD (git archive HEAD cleanlanguage in
+#     tools/release-package.sh), so nothing under site/downloads/ is ever a
+#     packaging input and the split cannot make the packaged artefacts and
+#     the gated tree diverge.
+python3 -I tools/build-portable-text.py
+python3 -I - "${dry_version}" "${dry_date}" <<'PYCOND'
+import re
+import sys
+from pathlib import Path
+version, date = sys.argv[1], sys.argv[2]
+for name in ("site/downloads/cleanlanguage-instructions-11k.md",
+             "site/downloads/cleanlanguage-instructions-8k.md"):
+    p = Path(name)
+    lines = p.read_bytes().decode("utf-8").split("\n")
+    vi = next((i for i, l in enumerate(lines) if l.startswith("Version:")), None)
+    if vi is None:
+        sys.exit(f"stamp: {name} has no Version: line")
+    lines[vi], n = re.subn(r"^(Version:[ \t]*)[0-9][0-9.]*", r"\g<1>" + version,
+                           lines[vi], count=1)
+    if n != 1:
+        sys.exit(f"stamp: the Version: line of {name} holds no number to replace")
+    if vi + 1 < len(lines) and lines[vi + 1].startswith("Released:"):
+        lines[vi + 1], n = re.subn(r"^(Released:[ \t]*)[0-9]{4}-[0-9]{2}-[0-9]{2}",
+                                   r"\g<1>" + date, lines[vi + 1], count=1)
+        if n != 1:
+            sys.exit(f"stamp: the Released: line of {name} holds no date to replace")
+    else:
+        lines.insert(vi + 1, "Released: " + date)
+    p.write_bytes("\n".join(lines).encode("utf-8"))
+PYCOND
+for rendering in site/downloads/cleanlanguage-instructions.md \
+  site/downloads/cleanlanguage-instructions-29k.md \
+  site/downloads/cleanlanguage-instructions-11k.md \
+  site/downloads/cleanlanguage-instructions-8k.md; do
+  grep -qE "^Version:[[:space:]]*${dry_version}([[:space:]]|\$)" "${rendering}" \
+    || fail "could not set the dry-run version in the rendering ${rendering}"
+done
+
+# 1d. The pre-tag placeholder state. A version-bump pull request ships the
+#     bumped skill, the reconciled renderings and the zero-placeholder
+#     record, with every page regenerated from them, and the required gates
+#     read that tree in CI, so the dry run holds the same gates to the same
+#     state here: in a throwaway copy of the worktree, with the zips of
+#     step 1a removed (a bump pull request commits no artefact) and dist/
+#     and the .git link removed (no gate below reads history, and the copy
+#     must never act on the repository), the real writer is run with the
+#     zero placeholder and the pages and sitemap are regenerated, then each
+#     gate of step 3 that reads the release-dependent surfaces must pass.
+#     3 gates of step 3 are not run here. check-page-metadata reads each
+#     page's git history, which the copy deliberately lacks. The check mode
+#     of generate-sitemap is left out because this step writes the sitemap
+#     itself, with --write, so that check would compare the file with the
+#     output of the generator that has just written it. check-baseline-pin
+#     is left out because the pin and the files that it pins are untouched:
+#     neither the writer nor the sitemap generator writes them, so step 3
+#     checks them once for the whole run. The flip of step 2 then
+#     continues from the worktree itself, which this step never touches.
+placeholder_checksum="0000000000000000000000000000000000000000000000000000000000000000"
+pretag_dir="$(mktemp -d)" || fail "could not make a folder for the pre-tag placeholder state"
+cp -R . "${pretag_dir}/tree" || fail "could not copy the worktree for the pre-tag placeholder state"
+rm -rf "${pretag_dir}/tree/.git" "${pretag_dir}/tree/dist"
+rm -f "${pretag_dir}/tree/site/downloads/cleanlanguage-${dry_version}.zip" \
+  "${pretag_dir}/tree/site/downloads/cleanlanguage-plugin-${dry_version}.zip" \
+  "${pretag_dir}/tree/site/downloads/cleanlanguage-${dry_version}.zip.sha256" \
+  "${pretag_dir}/tree/site/downloads/cleanlanguage-plugin-${dry_version}.zip.sha256"
+# Inside the ( ) below set -e is suspended, because the subshell's status is
+# tested by the || that follows it, so the steps are chained with && and the
+# first failing one ends the subshell with its own status.
+pretag_rc=0
+(
+  cd "${pretag_dir}/tree" \
+    && python3 -I tools/set-release-links.py --version "${dry_version}" --tag "${dry_tag}" \
+      --checksum "${placeholder_checksum}" --date "${dry_date}" \
+    && python3 -I tools/generate-sitemap.py --write \
+    && grep -q "\"checksum\": \"${placeholder_checksum}\"" site-src/release.json \
+    && python3 -I tools/check-release-links.py \
+    && python3 -I tools/check-links.py \
+    && python3 -I tools/check-install-page.py \
+    && python3 -I tools/build-site.py --check \
+    && python3 -I tools/check-instructions-page.py \
+    && python3 -I tools/check-headers.py
+) || pretag_rc=$?
+rm -rf "${pretag_dir}"
+[ "${pretag_rc}" -eq 0 ] \
+  || fail "a gate refused the pre-tag placeholder state (exit ${pretag_rc}), which a version-bump pull request ships"
+
 # 2. Point the site at the dry-run release, exactly as the orchestrator's
 #    post-release flip does,
 #    including the real checksum of the skill zip built in step 1, read
@@ -930,12 +1037,12 @@ python3 -I tools/generate-sitemap.py --write
 # 3. The writer's own gate, then these gates that the site pull request
 #    also triggers: link check, page metadata, the sitemap, and the install
 #    page. The portable text gate runs on every pull request, the site pull
-#    request included, but it is not run here: the synthetic
-#    version bump above changes the skill without the portable renderings
-#    that gate compares, and stands in for a human commit that gate already
-#    covers in real pull requests; the Released date agreement across the
-#    renderings is likewise proved by that gate on the real bump pull
-#    request. Of that workflow's steps, only the instructions page gate runs
+#    request included, but it is not run here: it compares a recorded
+#    skill-source hash that the maintainer re-records with its --update on a
+#    real bump, and the dry run records no hash under tools/, so step 1c
+#    stamps and regenerates the renderings that the gates below read, while
+#    that gate's own proof stays with the real bump pull request. Of that
+#    workflow's steps, only the instructions page gate runs
 #    below. check-page-metadata can only pass if the writer restamped the
 #    sentinel dates seeded above.
 python3 -I tools/check-release-links.py
@@ -996,12 +1103,12 @@ assert_contains site/verify/index.html "sha256sum cleanlanguage-${dry_version}.z
 for page in site/install/index.html site/verify/index.html; do
   assert_lacks "${page}" "${page} still names version ${version} after the flip" "version ${version}\b"
 done
-for page in site/install/index.html site/verify/index.html; do
+for page in site/install/index.html site/verify/index.html site/for-ai/index.html; do
   assert_contains "${page}" "article:modified_time\" content=\"${dry_date}\""
   assert_contains "${page}" "\"dateModified\": \"${dry_date}\""
   assert_lacks "${page}" "the sentinel date survived in ${page}; stamping did not run" "${seed_date}"
 done
-for name in install verify; do
+for name in install verify instructions; do
   assert_contains site-src/site.json "\"id\": \"${name}\", .*\"modified\": \"${dry_date}\""
 done
 assert_lacks site-src/site.json "the sentinel date survived in site-src/site.json; stamping did not run" "${seed_date}"
@@ -1011,6 +1118,39 @@ assert_contains site/_redirects "^/privacy https://posluns.ca/privacy/ 301$"
 assert_contains site/_redirects "^/privacy/ https://posluns.ca/privacy/ 301$"
 assert_contains site/_redirects "^/favicon.svg /assets/baseline/logos/cleanlanguage-favicon.svg 301$"
 assert_contains site/_redirects "^/apple-touch-icon.png /assets/baseline/logos/cleanlanguage-touch.png 301$"
+# The 8 moved and folded page addresses keep their 301 lines across the
+# flip, each with and without its trailing slash, so no recorded move is
+# lost when the writer rewrites the file whole.
+for line in "/standard /details/ 301" \
+  "/standard/ /details/ 301" \
+  "/demo /use/ 301" \
+  "/demo/ /use/ 301" \
+  "/instructions /for-ai/ 301" \
+  "/instructions/ /for-ai/ 301" \
+  "/install/claude /install/ 301" \
+  "/install/claude/ /install/ 301" \
+  "/install/chatgpt /install/ 301" \
+  "/install/chatgpt/ /install/ 301" \
+  "/install/gemini /install/ 301" \
+  "/install/gemini/ /install/ 301" \
+  "/install/copilot /install/ 301" \
+  "/install/copilot/ /install/ 301" \
+  "/install/other-ai /install/ 301" \
+  "/install/other-ai/ /install/ 301"; do
+  moved_line_rc=0
+  grep -qxF -- "${line}" site/_redirects || moved_line_rc=$?
+  case "${moved_line_rc}" in
+    0) ;;
+    1) fail "expected site/_redirects to hold the moved-page line: ${line}" ;;
+    *) fail "could not search site/_redirects for a moved-page line (grep exit ${moved_line_rc})" ;;
+  esac
+done
+# The instructions page was rebuilt from the renderings of step 1c, so its
+# embedded text names the dry-run version and no longer the replaced one.
+assert_contains site/for-ai/index.html "Version: ${dry_version}\b"
+assert_lacks site/for-ai/index.html \
+  "site/for-ai/index.html still embeds version ${version} after the bump" \
+  "Version: ${version}\b"
 # The hosted side after the flip: the plugin latest line, and
 # site/downloads/SHA256SUMS byte for byte the dist/SHA256SUMS of the build,
 # compared by the sha256 held before 1b.
@@ -1077,7 +1217,7 @@ done
 # grep -q exits on its first match, so the entry is captured first and read
 # from a here-string: a pipe into it would rest on the writer making only 1
 # write, and any later write would take a SIGPIPE that pipefail reports.
-for name in install verify; do
+for name in install verify for-ai; do
   entry="$(grep -A1 "<loc>https://cleanlanguage.ai/${name}/</loc>" site/sitemap.xml)" \
     && grep -q "<lastmod>${dry_date}</lastmod>" <<< "${entry}" \
     || fail "the sitemap lastmod for /${name}/ was not stamped to ${dry_date}"
