@@ -11,7 +11,8 @@ absence (exit 3) is distinct from malformed (exit 1), and an internal error
 of the extractor has its own exit (6), distinct from an unreadable input (4).
 They also pin the one function that interprets a release ``published_at``
 value, that the portable-text builder carries the line into the generated
-rendering, and the ``--json`` mode the live checksum gate runs as a
+rendering and that its ``--check`` mode compares the generated files as
+bytes, and the ``--json`` mode the live checksum gate runs as a
 separate child: its exact replies, its bad requests (exit 2), its internal
 error (exit 6), and its agreement with the functions and the other modes,
 including the ops parse_date, publish_window and confirm_published
@@ -1497,6 +1498,136 @@ class BuilderCarriesReleasedTest(unittest.TestCase):
                     self.assertEqual(out.count("Released:"), 1)
                     self.assertIn(version_line + "\nReleased: 2026-11-15  \nAuthor:", out)
                     self.assertEqual(srd.extract(out), "2026-11-15")
+
+
+class BuilderCheckComparesBytesTest(unittest.TestCase):
+    """The --check mode of the portable-text builder compares bytes.
+
+    Each case builds both generated files in a throwaway copy of the builder
+    and the skill source, changes bytes that a text read would normalize,
+    drop or refuse to decode, and runs --check there. Every difference from
+    the bytes the builder writes exits 1 with a message that names the file
+    and shows the first line that differs as bytes, with its number, where
+    only a line feed ends a line, and never with a traceback."""
+
+    NAMES = ("cleanlanguage-instructions.md", "cleanlanguage-instructions-29k.md")
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        (self.root / "tools").mkdir()
+        self.builder = self.root / "tools" / "build-portable-text.py"
+        shutil.copy2(REPO / "tools" / "build-portable-text.py", self.builder)
+        shutil.copytree(REPO / "cleanlanguage" / "skills", self.root / "cleanlanguage" / "skills")
+        self.downloads = self.root / "site" / "downloads"
+        self.downloads.mkdir(parents=True)
+        proc = subprocess.run([sys.executable, "-I", str(self.builder)], capture_output=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.clean = (self.downloads / self.NAMES[0]).read_bytes()
+        self.assertEqual((self.downloads / self.NAMES[1]).read_bytes(), self.clean)
+        # The lines of the build, each with the line feed that ends it.
+        self.assertTrue(self.clean.endswith(b"\n"))
+        self.assertNotIn(b"\r", self.clean)
+        self.lines = [line + b"\n" for line in self.clean.split(b"\n")[:-1]]
+        self.assertEqual(b"".join(self.lines), self.clean)
+        # The number of the last line that is not empty and stands directly
+        # before another line that is not empty. Replacing the line feed
+        # before an empty line with a carriage return would make a CR LF.
+        self.late = max(
+            number for number in range(1, len(self.lines))
+            if self.lines[number - 1] != b"\n" and self.lines[number] != b"\n"
+        )
+        self.assertGreater(self.late, len(self.lines) // 2)
+
+    def check(self):
+        proc = subprocess.run([sys.executable, "-I", str(self.builder), "--check"], capture_output=True)
+        return proc.returncode, proc.stdout.decode("utf-8", "replace"), proc.stderr.decode("utf-8", "replace")
+
+    def assertDrift(self, changed: dict, number: int, shown: bytes):
+        """Write each file of ``changed`` (name to bytes), run --check, and
+        expect exit 1 and, for each changed file in the order the builder
+        checks them, the line that names it and line ``number`` as bytes:
+        ``shown`` as the file holds it, then the line as generated."""
+        expected = ""
+        for name in self.NAMES:
+            if name in changed:
+                self.assertNotEqual(changed[name], self.clean)
+                (self.downloads / name).write_bytes(changed[name])
+                expected += (
+                    f"build-portable-text: {self.downloads / name} is out of date; regenerate it.\n"
+                    f"  first diff, line {number}, as bytes:\n  - {shown!r}\n  + {self.lines[number - 1]!r}\n"
+                )
+        code, out, err = self.check()
+        self.assertNotIn("Traceback", err)
+        self.assertEqual(code, 1, err)
+        self.assertEqual(out, "")
+        for name in self.NAMES:
+            named = f"build-portable-text: {self.downloads / name} is out of date; regenerate it.\n"
+            self.assertEqual(err.count(named), 1 if name in changed else 0, err)
+        self.assertEqual(err, expected)
+
+    def test_crlf_on_every_line_of_the_canonical_file_is_a_difference(self):
+        first = self.lines[0][:-1] + b"\r\n"
+        self.assertDrift({self.NAMES[0]: self.clean.replace(b"\n", b"\r\n")}, 1, first)
+
+    def test_crlf_on_every_line_of_the_29k_twin_alone_is_a_difference(self):
+        # The canonical file is as built, so only the twin is named.
+        first = self.lines[0][:-1] + b"\r\n"
+        self.assertDrift({self.NAMES[1]: self.clean.replace(b"\n", b"\r\n")}, 1, first)
+
+    def test_one_crlf_on_a_late_line_of_both_files_is_a_difference(self):
+        # The 2 files stay equal to each other and keep their first line, so
+        # only a comparison with the generated bytes sees the change.
+        line = self.lines[self.late - 1][:-1] + b"\r\n"
+        changed = b"".join(self.lines[:self.late - 1] + [line] + self.lines[self.late:])
+        self.assertEqual(changed.count(b"\r"), 1)
+        self.assertDrift({name: changed for name in self.NAMES}, self.late, line)
+
+    def test_one_lone_cr_between_two_lines_that_are_not_empty_is_a_difference(self):
+        # A carriage return ends no line, so the 2 lines are shown as 1.
+        joined = self.lines[self.late - 1][:-1] + b"\r" + self.lines[self.late]
+        changed = b"".join(self.lines[:self.late - 1] + [joined] + self.lines[self.late + 1:])
+        self.assertEqual((changed.count(b"\r"), changed.count(b"\r\n")), (1, 0))
+        self.assertEqual(len(changed), len(self.clean))
+        self.assertDrift({self.NAMES[0]: changed}, self.late, joined)
+
+    def test_a_byte_order_mark_is_a_difference(self):
+        mark = b"\xef\xbb\xbf"
+        self.assertDrift({self.NAMES[0]: mark + self.clean}, 1, mark + self.lines[0])
+
+    def test_a_byte_that_is_not_utf8_is_a_difference(self):
+        # The file no longer decodes; the byte is shown, with no traceback.
+        line = self.lines[self.late - 1][:1] + b"\xff" + self.lines[self.late - 1][1:]
+        changed = b"".join(self.lines[:self.late - 1] + [line] + self.lines[self.late:])
+        with self.assertRaises(UnicodeDecodeError):
+            changed.decode("utf-8")
+        self.assertDrift({self.NAMES[0]: changed}, self.late, line)
+
+    def test_a_missing_last_line_feed_is_a_difference(self):
+        self.assertDrift({self.NAMES[0]: self.clean[:-1]}, len(self.lines), self.lines[-1][:-1])
+
+    def test_a_missing_file_is_a_difference(self):
+        # Each file in turn: the 1 line that names it, and no line to show.
+        for name in self.NAMES:
+            with self.subTest(name):
+                (self.downloads / name).unlink()
+                code, out, err = self.check()
+                self.assertNotIn("Traceback", err)
+                self.assertEqual(
+                    (code, out, err),
+                    (1, "", f"build-portable-text: {self.downloads / name} is out of date; regenerate it.\n"),
+                )
+                (self.downloads / name).write_bytes(self.clean)
+
+    def test_the_unchanged_tree_passes_with_nothing_on_stderr(self):
+        # A fresh build from the skill source of this tree is the committed
+        # bytes, and --check accepts it, so the cases above fail for the bytes
+        # they change alone.
+        for name in self.NAMES:
+            with self.subTest(name):
+                self.assertEqual((REPO / "site" / "downloads" / name).read_bytes(), self.clean)
+        self.assertEqual(self.check(), (0, "", ""))
 
 
 if __name__ == "__main__":
