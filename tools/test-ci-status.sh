@@ -799,8 +799,9 @@ run_err_case "a check run that is not an object is named" '{"check_runs":["compl
 run_deep_case "deeply nested payload is rejected fail-closed" 3
 # Duplicate JSON members must not hide a check -> fail-closed.
 run_case "duplicate JSON keys are rejected fail-closed" "$DUP_KEY" "" "" 3
-# The same holds inside the app object: a second id or slug would otherwise
-# replace the first and could make a run of another app read as the pinned one.
+# The same holds inside the app object. No required check is matched by id
+# today, so a second id that replaced the first could only hide a malformed
+# one; only a second slug could make a run read as one of another app.
 run_err_case "duplicate id inside app is rejected fail-closed" \
   "$(runs "$REQ_GA" '{"status":"completed","conclusion":"success","name":"Cloudflare Pages","app":{"slug":"cloudflare-workers-and-pages","id":85456,"id":85455}}')" 3 \
   "duplicate JSON key 'id'"
@@ -1889,6 +1890,177 @@ for app_id in '"85455"' true false 85455.0 85455e0 '[]' '{}' '[85455]'; do
     "$(runs "$REQ_GA" "{\"status\":\"completed\",\"conclusion\":\"success\",\"name\":\"Cloudflare Pages\",\"app\":{\"slug\":\"cloudflare-workers-and-pages\",\"id\":${app_id}}}")" 3 \
     "check read failed for 0000000000000000000000000000000000000000: check run app.id is not an integer"
 done
+# The app part of a required run, crossed as a matrix rather than case by case:
+# container class (absent, null, other type, object), slug class (absent, null,
+# the exact github-actions slug, near forms with a case or whitespace change),
+# id class (absent, null, the github-actions app id 15368, another integer,
+# zero, an integer above 2 to the 63, a negative integer, a numeric string,
+# either boolean, a float), and the position of the run in the reading (first,
+# middle, last). Earlier fixtures built the app part as one fixed piece: an
+# explicit id met an absent or null slug only in the 2 cases above that put
+# the non-integer string id "9" on an extra run, a slug of the wrong type met an
+# explicit id only where the bad_at slug mutation hit the Cloudflare run,
+# keeping its accepted id 85455 beside the slug 7, and no fixture crossed
+# an explicit id with a near slug, or an accepted explicit id with an
+# absent or null slug, so such gaps were found one at a time. The
+# expected verdicts are fixed in the cases, not read from the tool's own
+# output. Rules behind them follow, some with the place where each is written.
+# The ci-status.py header states 4 of them: each Actions job is matched by
+# its exact display name (case-sensitive and untrimmed) together with the
+# github-actions app slug; the app id is not compared; an app id that is
+# neither an integer nor null makes the whole reading unreadable; and so
+# does a slug that is neither a string nor null. That header states
+# exactness only for the display name. The rule that the slug too is
+# compared as the whole string, with no trimming or case folding, is
+# written in the header of this file and in _actions_job in ci-status.py,
+# which compares the slug with == to github-actions. That null and an
+# integer id are accepted is an inference of this comment from the 2 header
+# statements about the id, not header text, and for an integer, of either
+# sign, it holds only up to a bound on the number of its digits. The gate
+# parses the response with the json module of the Python that runs it, and
+# CPython 3.11 and later refuse by default to convert a decimal string of
+# more than 4300 digits to an integer (sys.int_info.default_max_str_digits;
+# the wrapper runs python3 -I, which ignores PYTHONINTMAXSTRDIGITS, and
+# ci-status.py does not change the limit). So an integer id of up to 4300
+# digits is accepted, and a longer one fails the parse of the whole
+# response, which read_checks reports as an unparseable check-runs payload
+# (exit 3): a fail-closed result that neither header states, pinned on both
+# sides by the limit case after the matrix. Last, the fail-closed reading in
+# read_checks rejects an app that is neither an object nor null (it must
+# not coerce to a null slug), a rule the ci-status.py header carries only
+# in its general phrase "any field of the wrong type", whose parenthetical
+# list does not name the app member. In every case of the matrix each of the 6
+# runs is completed with success, only the app part of the Plugin manifests run
+# varies and the base is main. At every position: the exact slug with an absent
+# or null id or 1 of the 5 integer ids below, none over 19 digits, reads green
+# (exit 0); no app, a null app, or an absent, null or near slug with 1 of those
+# 7 ids, reads pending (exit 2) and names Plugin manifests as not registered;
+# and an app of another type, 1 of the 4 other ids under any slug of the slug
+# loop, or the slug 7 with either of its 2 ids, is unreadable (exit 3).
+# app_matrix_runs APP POS: the 5 required checks and CF, green, with the Plugin
+# manifests run carrying the raw JSON app part APP ("-" for no app member) at
+# position POS (first, mid or last) in the reading.
+app_matrix_runs() {
+  local pm
+  if [ "$1" = "-" ]; then
+    pm='{"status":"completed","conclusion":"success","name":"Plugin manifests"}'
+  else
+    pm="{\"status\":\"completed\",\"conclusion\":\"success\",\"name\":\"Plugin manifests\",\"app\":$1}"
+  fi
+  case "$2" in
+    first) runs "$pm" "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF" ;;
+    mid) runs "$SD_OK" "$APM_OK" "$pm" "$CST_OK" "$DG_OK" "$CF" ;;
+    last) runs "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF" "$pm" ;;
+  esac
+}
+# app_part SLUG ID: the raw JSON app object whose slug member is the raw JSON
+# SLUG and whose id member is the raw JSON ID, "-" meaning no such member, so
+# "-" "-" gives the empty object.
+app_part() {
+  local members=()
+  if [ "$1" != "-" ]; then members+=("\"slug\":$1"); fi
+  if [ "$2" != "-" ]; then members+=("\"id\":$2"); fi
+  local IFS=,
+  printf '{%s}' "${members[*]-}"
+}
+for pos in first mid last; do
+  CASE_NEEDLE="required check(s) Plugin manifests not registered" \
+    run_case "app matrix: no app on the $pos required run -> not green" \
+    "$(app_matrix_runs - "$pos")" "" "" 2
+  CASE_NEEDLE="required check(s) Plugin manifests not registered" \
+    run_case "app matrix: null app on the $pos required run -> not green" \
+    "$(app_matrix_runs null "$pos")" "" "" 2
+  for app in '[]' '"github-actions"' 7 true; do
+    run_err_case "app matrix: non-object app [$app] on the $pos required run -> unreadable" \
+      "$(app_matrix_runs "$app" "$pos")" 3 "$read_failed: check run app is not an object"
+  done
+  for slug in - null '"github-actions"' '"GitHub-Actions"' '"GITHUB-ACTIONS"' \
+    '" github-actions"' '"github-actions "'; do
+    for id in - null 15368 85455 0 9223372036854775809 -1; do
+      if [ "$slug" = '"github-actions"' ]; then
+        CASE_ABSENT="not registered" \
+          run_case "app matrix: exact slug with the id [$id] on the $pos required run -> green" \
+          "$(app_matrix_runs "$(app_part "$slug" "$id")" "$pos")" "" "" 0
+      else
+        CASE_NEEDLE="required check(s) Plugin manifests not registered" \
+          run_case "app matrix: slug [$slug] with the id [$id] on the $pos required run -> not green" \
+          "$(app_matrix_runs "$(app_part "$slug" "$id")" "$pos")" "" "" 2
+      fi
+    done
+    for id in '"15368"' true false 15368.0; do
+      run_err_case "app matrix: slug [$slug] with the non-integer id [$id] on the $pos required run -> unreadable" \
+        "$(app_matrix_runs "$(app_part "$slug" "$id")" "$pos")" 3 \
+        "$read_failed: check run app.id is not an integer"
+    done
+  done
+  # A slug that is neither a string nor null is unreadable (exit 3, per the
+  # ci-status.py header, which lists it as a field of the wrong type).
+  # The 2 cases below cross the slug 7, a number, with 2 ids only, the
+  # integer 15368 and the non-integer string "15368"; the matrix crosses
+  # such a slug with no other id class.
+  # Which error is named when the id is malformed too follows the reading
+  # order of read_checks in ci-status.py, not the header: the id is
+  # type-checked while the app object is read, the slug only when the check
+  # record is built, so the id error comes first, and the second case pins
+  # that order.
+  run_err_case "app matrix: non-string slug [7] with the id [15368] on the $pos required run -> unreadable" \
+    "$(app_matrix_runs "$(app_part 7 15368)" "$pos")" 3 \
+    "$read_failed: non-string check field app.slug"
+  run_err_case "app matrix: non-string slug [7] with the non-integer id [\"15368\"] on the $pos required run -> unreadable, the id named first" \
+    "$(app_matrix_runs "$(app_part 7 '"15368"')" "$pos")" 3 \
+    "$read_failed: check run app.id is not an integer"
+done
+# The exact-slug rule covers every required check, not only Plugin manifests:
+# each of the other 4 required runs, once with a near slug and the integer id
+# 15368, does not count, so the reading is pending and names that check.
+for k in 1 2 3 4; do
+  near_run="{\"status\":\"completed\",\"conclusion\":\"success\",\"name\":\"${req_names[k]}\",\"app\":{\"slug\":\"GitHub-Actions\",\"id\":15368}}"
+  near_reading=()
+  for j in 0 1 2 3 4; do
+    if [ "$j" -eq "$k" ]; then near_reading+=("$near_run"); else near_reading+=("${req_json[j]}"); fi
+  done
+  CASE_NEEDLE="required check(s) ${req_names[k]} not registered" \
+    run_case "app matrix: near slug [GitHub-Actions] with the id [15368] on the ${req_names[k]} run -> not green" \
+    "$(runs "${near_reading[@]}" "$CF")" "" "" 2
+done
+# The matrix reads one page; these 2 cases put its Plugin manifests run on
+# page 2 of 2. The whole paginated response is parsed, so the page changes no
+# verdict: the exact slug counts there (green) and a near slug does not
+# (pending, and the check is named).
+PM_PAGE2='{"status":"completed","conclusion":"success","name":"Plugin manifests","app":{"slug":"github-actions","id":15368}}'
+PM_PAGE2_NEAR='{"status":"completed","conclusion":"success","name":"Plugin manifests","app":{"slug":"GitHub-Actions","id":15368}}'
+CASE_ABSENT="not registered" \
+  run_case "app matrix: exact slug with the id [15368] on page 2 of 2 -> green" \
+  "$(runs "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF")
+$(runs "$PM_PAGE2")" "" "" 0
+CASE_NEEDLE="required check(s) Plugin manifests not registered" \
+  run_case "app matrix: near slug [GitHub-Actions] with the id [15368] on page 2 of 2 -> not green" \
+  "$(runs "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF")
+$(runs "$PM_PAGE2_NEAR")" "" "" 2
+# The limit case: the size bound on an accepted integer id, pinned on both
+# sides, at 1 position, by 2 runs of the gate, since a run gives 1 verdict.
+# The bound is not a rule of ci-status.py: it is the limit of the Python
+# that runs the gate on converting a decimal string to an integer, 4300
+# digits by default (see the matrix comment above). The 2 ids are adjacent
+# integers. 4300 nines, the largest integer of 4300 digits, is accepted
+# under the exact slug, and the reading is green (exit 0). 1 followed by
+# 4300 zeros, the smallest positive integer of 4301 digits, fails the parse of
+# the whole response, which the gate reports as an unparseable check-runs
+# payload (exit 3). The needle ends at the exception type: the conversion
+# limit raises ValueError itself, while a JSON syntax error raises the
+# subclass JSONDecodeError and would be printed under that name. A gate
+# that lifted the limit would read the second id green; one that lowered
+# it, or put a smaller bound of its own on the id, would not read the first
+# green. The case names give the digit counts, not the ids.
+printf -v limit_zeros '%0*d' 4300 0
+limit_under="${limit_zeros//0/9}"
+limit_over="1${limit_zeros}"
+CASE_ABSENT="not registered" \
+  run_case "app matrix: exact slug with the largest id of 4300 digits on the mid required run -> green" \
+  "$(app_matrix_runs "$(app_part '"github-actions"' "$limit_under")" mid)" "" "" 0
+run_err_case "app matrix: exact slug with the smallest positive id of 4301 digits on the mid required run -> unreadable" \
+  "$(app_matrix_runs "$(app_part '"github-actions"' "$limit_over")" mid)" 3 \
+  "$read_failed: unparseable check-runs payload: ValueError("
 # Every required check missing: the message names all 5, in their declared order,
 # then the commit read, and nothing else, so a sixth required name (such as
 # Cloudflare Pages) after Draft guard fails the case.
