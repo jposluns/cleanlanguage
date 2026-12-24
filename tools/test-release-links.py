@@ -77,8 +77,13 @@ PLUGIN_URL = "https://github.com/jposluns/cleanlanguage/releases/download/v{v}/c
 SUMS_URL = "https://github.com/jposluns/cleanlanguage/releases/download/v{v}/SHA256SUMS"
 # The install page carries 1 GitHub plugin zip link and 1 SHA256SUMS link naming the release (check 8).
 PLUGIN_LINKS = '<a href="' + PLUGIN_URL + '">cleanlanguage-plugin-{v}.zip</a><a href="' + SUMS_URL + '">SHA256SUMS</a>'
+# The sentence on what the plugin install command installs, which INSTALL.md and the install page each carry exactly
+# once, naming the release (check 10).
+SENTENCE = ("The install command installs the plugin from the exact commit of release {v} that the shared marketplace "
+            "names, so the installed copy matches that release.")
+INSTALL_DOC = "# Install CleanLanguage\n\n" + SENTENCE + "\n"
 INSTALL = ('<a href="' + URL + '">cleanlanguage-{v}.zip</a><p class="lbl size">zip, version {v}</p><p>for example <code>cleanlanguage-{v}.zip</code></p>'
-           + PLUGIN_LINKS)
+           + PLUGIN_LINKS + "<p>" + SENTENCE + "</p>")
 ZEROS = "0" * 64
 OTHER = "0123456789abcdef" * 4
 
@@ -152,6 +157,8 @@ class ReleaseSourceTest(unittest.TestCase):
                    + "/download/checksum " + URL.format(v="1.0.14") + ".sha256 302\n")
         self.write(gate.RELEASE_JSON, '{"version": "1.0.14", "tag": "v1.0.14", "checksum": "%s"}' % SUM)
         self.write(gate.INSTALL_PAGE, INSTALL.format(v="1.0.14"))
+        # INSTALL.md, which check 10 reads below REPO_ROOT, beside the install page.
+        self.write(root / "INSTALL.md", INSTALL_DOC.format(v="1.0.14"))
         self.write(gate.VERIFY_PAGE, VERIFY.format(v="1.0.14", sum=SUM))
 
     def tearDown(self):
@@ -682,6 +689,105 @@ class ReleaseSourceTest(unittest.TestCase):
         self.assertEqual(code, 3)
 
 
+class PluginSentenceTest(unittest.TestCase):
+    """Check 10: INSTALL.md and the built install page each carry the sentence on what the plugin install command
+    installs exactly once, naming the SKILL.md version, on the fixture of ReleaseSourceTest (SKILL.md 1.0.14). Each
+    failure names the file, the number found and the number wanted."""
+
+    NAMES = ReleaseSourceTest.NAMES
+    setUp = ReleaseSourceTest.setUp
+    tearDown = ReleaseSourceTest.tearDown
+    write = staticmethod(ReleaseSourceTest.write)
+    run_gate = ReleaseSourceTest.run_gate
+
+    WANTED = ("it must carry this sentence once: The install command installs the plugin from the exact commit of "
+              "release 1.0.14 that the shared marketplace names, so the installed copy matches that release.\n")
+
+    def files(self) -> tuple:
+        """Each file the rule reads, as the name the gate reports it by, its path and its fixture text."""
+        return (("INSTALL.md", gate.REPO_ROOT / "INSTALL.md", INSTALL_DOC.format(v="1.0.14")),
+                ("site/install/index.html", gate.INSTALL_PAGE, INSTALL.format(v="1.0.14")))
+
+    def test_the_right_state_passes(self):
+        for name, path, text in self.files():
+            self.assertEqual(path.read_text(encoding="utf-8"), text)
+            self.assertEqual(text.count(SENTENCE.format(v="1.0.14")), 1, name)
+        code, output = self.run_gate()
+        self.assertEqual(code, 0, output)
+        self.assertNotIn("the plugin install command installs", output)
+
+    def test_a_wrong_number_in_either_file_fails(self):
+        # The number typed by hand and left behind by a release, and a number in another form: each is read and
+        # reported with the file, the number found and the number wanted, and the other file is not reported.
+        for index in range(2):
+            for number in ("1.0.13", "1.0.15", "1.0", "v1.0.14", "1.0.14-rc1"):
+                self.tearDown()
+                self.setUp()
+                name, path, text = self.files()[index]
+                with self.subTest(name=name, number=number):
+                    self.write(path, text.replace(SENTENCE.format(v="1.0.14"), SENTENCE.format(v=number)))
+                    code, output = self.run_gate()
+                    self.assertEqual(code, 1, output)
+                    self.assertIn(f"  - {name} says that the plugin install command installs the commit of release "
+                                  f"{number}, but SKILL.md says 1.0.14\n", output)
+                    self.assertEqual(output.count("the plugin install command installs"), 1, output)
+
+    def test_a_missing_sentence_in_either_file_fails(self):
+        # The sentence taken out, and the sentence reworded, which the rule reads as missing.
+        for index in range(2):
+            for label, old, new in (("taken out", SENTENCE.format(v="1.0.14"), ""),
+                                    ("reworded", "the exact commit of release", "release")):
+                self.tearDown()
+                self.setUp()
+                name, path, text = self.files()[index]
+                changed = text.replace(old, new)
+                with self.subTest(name=name, label=label):
+                    self.assertNotEqual(changed, text)
+                    self.write(path, changed)
+                    code, output = self.run_gate()
+                    self.assertEqual(code, 1, output)
+                    self.assertIn(f"  - {name} carries 0 sentences on the release that the plugin install command "
+                                  f"installs, not 1; " + self.WANTED, output)
+                    self.assertEqual(output.count("the plugin install command installs"), 1, output)
+
+    def test_a_sentence_that_stands_twice_in_either_file_fails(self):
+        # Twice with the right number, and once with the right number beside once with another: the second form is
+        # reported as 2 sentences and as the other number.
+        for index in range(2):
+            for other in ("1.0.14", "1.0.13"):
+                self.tearDown()
+                self.setUp()
+                name, path, text = self.files()[index]
+                with self.subTest(name=name, other=other):
+                    self.write(path, text + "\n" + SENTENCE.format(v=other) + "\n")
+                    code, output = self.run_gate()
+                    self.assertEqual(code, 1, output)
+                    self.assertIn(f"  - {name} carries 2 sentences on the release that the plugin install command "
+                                  f"installs, not 1; " + self.WANTED, output)
+                    self.assertEqual(f"  - {name} says that the plugin install command installs the commit of "
+                                     f"release 1.0.13, but SKILL.md says 1.0.14\n" in output, other == "1.0.13",
+                                     output)
+
+    def test_a_missing_install_doc_fails_closed(self):
+        (gate.REPO_ROOT / "INSTALL.md").unlink()
+        code, output = self.run_gate()
+        self.assertEqual(code, 3, output)
+        self.assertIn("check-release-links: INSTALL.md does not exist", output)
+
+    def test_the_committed_files_carry_the_sentence_for_the_committed_release(self):
+        # The committed tree: INSTALL.md and the built install page carry the sentence once with the version of
+        # site-src/release.json, and the page source carries it once with the release.version token, never with a
+        # number typed by hand, so tools/build-site.py writes the number of the built page.
+        repo = WriterTest.REPO
+        version = json.loads((repo / "site-src/release.json").read_text(encoding="utf-8"))["version"]
+        for name in ("INSTALL.md", "site/install/index.html"):
+            with self.subTest(name):
+                self.assertEqual(gate.PLUGIN_SENTENCE.findall((repo / name).read_text(encoding="utf-8")), [version])
+        source = (repo / "site-src/pages/install.html").read_text(encoding="utf-8")
+        self.assertEqual(gate.PLUGIN_SENTENCE.findall(source), ["{{release.version}}"])
+        self.assertEqual(source.count("<p>" + SENTENCE.format(v="{{release.version}}") + "</p>\n"), 1)
+
+
 class VersionParseTest(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -700,7 +806,10 @@ class VersionParseTest(unittest.TestCase):
         gate.RELEASE_JSON.write_text(
             '{"version": "1.0.14", "tag": "v1.0.14", "checksum": "%s"}' % ("a" * 64), encoding="utf-8"
         )
-        gate.INSTALL_PAGE.write_text("<p>zip, version 1.0.14</p>" + PLUGIN_LINKS.format(v="1.0.14"), encoding="utf-8")
+        gate.INSTALL_PAGE.write_text("<p>zip, version 1.0.14</p>" + PLUGIN_LINKS.format(v="1.0.14")
+                                     + "<p>" + SENTENCE.format(v="1.0.14") + "</p>", encoding="utf-8")
+        # INSTALL.md, which check 10 reads below REPO_ROOT, agrees with them too.
+        (root / "INSTALL.md").write_text(INSTALL_DOC.format(v="1.0.14"), encoding="utf-8")
         gate.REPO_ROOT = root
         gate.SITE_ROOT = root / "site"
         gate.SKILL = root / "SKILL.md"
@@ -1082,6 +1191,7 @@ class WriterTest(unittest.TestCase):
     INPUTS = (
         "tools/build-site.py",
         "tools/check-install-page.py",
+        "INSTALL.md",
         "site-src",
         "cleanlanguage/skills/cleanlanguage/SKILL.md",
         "cleanlanguage/skills/cleanlanguage/references",
@@ -1148,7 +1258,8 @@ class WriterTest(unittest.TestCase):
 
     def test_a_staged_draft_gets_the_redirects_and_no_live_page(self):
         # While a draft is staged, the writer writes what the offline gate's draft advice says: site/_redirects,
-        # release.json, the modified dates and the hosted static_files entries in site.json, the draft's pages and, on
+        # release.json, INSTALL.md, the modified dates and the hosted static_files entries in site.json, the draft's
+        # pages and, on
         # the hosted zip side, site/_headers, site/downloads/SHA256SUMS and, on a flip, the 2 .zip.sha256 sidecars;
         # no live page.
         site_json = self.root / "site-src/site.json"
@@ -1162,7 +1273,52 @@ class WriterTest(unittest.TestCase):
         self.assertEqual([name for name in planned if name.startswith("site/") and not name.startswith("site/draft/")],
                          ["site/_redirects"])
         self.assertEqual(sorted(name for name in planned if not name.startswith("site/")),
-                         ["site-src/release.json", "site-src/site.json"])
+                         ["INSTALL.md", "site-src/release.json", "site-src/site.json"])
+
+    def test_the_install_doc_sentence_gets_the_new_release(self):
+        # The writer sets the release number of the sentence of INSTALL.md to --version and keeps every other byte,
+        # and the gate passes the tree it leaves; a second run changes nothing.
+        doc = self.root / "INSTALL.md"
+        before = doc.read_text(encoding="utf-8")
+        self.assertEqual(writer.PLUGIN_SENTENCE.findall(before), [self.current])
+        self.assertEqual(self.plan()["INSTALL.md"],
+                         before.replace(SENTENCE.format(v=self.current), SENTENCE.format(v=self.next)))
+        self.apply(ZEROS)
+        after = doc.read_bytes()
+        self.assertEqual(writer.PLUGIN_SENTENCE.findall(after.decode("utf-8")), [self.next])
+        self.assertEqual(self.gate_code(), 0)
+        self.apply(ZEROS)
+        self.assertEqual(doc.read_bytes(), after)
+
+    def test_an_install_doc_without_exactly_1_sentence_is_refused(self):
+        # INSTALL.md without the sentence, with the sentence twice, or missing: the run is refused (exit 2) before
+        # any write, in --check mode as in a write, since check 10 of the gate would fail the tree it left.
+        doc = self.root / "INSTALL.md"
+        text = doc.read_text(encoding="utf-8")
+        sentence = SENTENCE.format(v=self.current)
+        release = self.root / "site-src/release.json"
+        committed = release.read_bytes()
+        for label, changed, message in (
+            ("no sentence", text.replace(sentence, ""), "INSTALL.md carries 0 sentences on the release"),
+            ("the sentence twice", text + "\n" + sentence + "\n", "INSTALL.md carries 2 sentences on the release"),
+            ("no file", None, "INSTALL.md could not be read: it does not exist"),
+        ):
+            for check in (False, True):
+                with self.subTest(label=label, check=check):
+                    if changed is None:
+                        doc.unlink(missing_ok=True)
+                    else:
+                        doc.write_text(changed, encoding="utf-8")
+                    argv = ["set-release-links.py", "--version", self.next, "--checksum", ZEROS, "--date",
+                            "2026-11-04", *(["--check"] if check else [])]
+                    err = io.StringIO()
+                    with unittest.mock.patch("sys.argv", argv), contextlib.redirect_stdout(io.StringIO()), \
+                            contextlib.redirect_stderr(err):
+                        with self.assertRaises(SystemExit) as stop:
+                            writer.main()
+                    self.assertEqual(stop.exception.code, 2, err.getvalue())
+                    self.assertIn(message, err.getvalue())
+                    self.assertEqual(release.read_bytes(), committed)
 
     def apply(self, checksum: str) -> str:
         """Write what the writer plans for ``checksum`` into the copy, returning the verify page."""
@@ -3028,9 +3184,9 @@ class WholePageTest(unittest.TestCase):
         # and still fails a wrong live page. Without a draft, it still says to run tools/build-site.py.
         # The advice says what each tool writes and points to the whole promotion.
         staged = ("site-src/site.json names base /draft/, so a draft is staged: tools/build-site.py writes only the "
-                  "draft, and tools/set-release-links.py writes site/_redirects, site-src/release.json, the modified "
-                  "dates and the hosted static_files entries in site-src/site.json, the draft's pages and, on the "
-                  "hosted zip side, site/_headers, site/downloads/SHA256SUMS and, on a flip, the 2 .zip.sha256 "
+                  "draft, and tools/set-release-links.py writes site/_redirects, site-src/release.json, INSTALL.md, the "
+                  "modified dates and the hosted static_files entries in site-src/site.json, the draft's pages and, on "
+                  "the hosted zip side, site/_headers, site/downloads/SHA256SUMS and, on a flip, the 2 .zip.sha256 "
                   "sidecars of the release's pair, so neither writes the live verify page, and this gate renders "
                   "that page at base / from the sources, the draft's changes included.")
         remedy = ("Promotion after the owner approves it is the remedy: the pull request of step 5 under \"Staging at "
@@ -3108,6 +3264,7 @@ class WorkflowPathsTest(unittest.TestCase):
     COVERING = {
         "tools/build-site.py": "tools/build-site.py",
         "tools/check-install-page.py": "tools/check-install-page.py",
+        "INSTALL.md": "*.md",
         "site-src": "site-src/**",
         "cleanlanguage/skills/cleanlanguage/SKILL.md": "cleanlanguage/**/*.md",
         "cleanlanguage/skills/cleanlanguage/references": "cleanlanguage/**/*.md",
@@ -4522,6 +4679,15 @@ class SharedTextTest(unittest.TestCase):
                  for relative in ("tools/set-release-links.py", "tools/check-release-links.py",
                                   "tools/check-release-checksum-live.py")}
         self.assertEqual(len(set(texts.values())), 1, texts)
+
+    def test_the_plugin_sentence_pattern_is_1_text_in_the_writer_and_the_gate(self):
+        # The writer sets the number that check 10 reads, so both read 1 sentence: the pattern is 1 text in the 2
+        # tools, it reads the sentence of the fixtures, and its 1 group is the release number.
+        texts = {relative: assignment_pattern(relative, "PLUGIN_SENTENCE")
+                 for relative in ("tools/set-release-links.py", "tools/check-release-links.py")}
+        self.assertEqual(len(set(texts.values())), 1, texts)
+        self.assertEqual(writer.PLUGIN_SENTENCE.pattern, gate.PLUGIN_SENTENCE.pattern)
+        self.assertEqual(gate.PLUGIN_SENTENCE.findall(SENTENCE.format(v="1.0.14")), ["1.0.14"])
 
     def test_the_owned_rule_pattern_is_1_text_in_the_writer_and_check_7(self):
         self.assertEqual(writer.OWNED_RULE_PATH.pattern, headers_gate.OWNED_PATTERN.pattern)

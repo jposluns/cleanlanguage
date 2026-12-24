@@ -21,6 +21,11 @@ What it updates
   full-colour logo of its own project, so a release never drops them.
 * ``site-src/release.json``: the version, tag and checksum that every version
   string of the generated pages comes from.
+* ``INSTALL.md``: the release number in its sentence on what the plugin
+  install command installs (install_doc), which check 10 of
+  ``tools/check-release-links.py`` holds to the SKILL.md version; no other
+  byte of the file. An ``INSTALL.md`` that is missing or does not carry the
+  sentence exactly once is refused (exit 2) before any write.
 * The generated pages under ``site/``, regenerated in-process by
   ``tools/build-site.py`` with those values: the download blocks of the install
   and verify pages, their version labels, the displayed checksum and the
@@ -188,6 +193,13 @@ SHA256 = re.compile(r"^[0-9a-f]{64}$")
 # and tools/check-release-links.py refuse it; a real SHA-256 has that many with a probability of about 10^-58.
 PLACEHOLDER = "0" * 64
 NEAR_PLACEHOLDER_ZEROS = 56
+# The sentence of INSTALL.md on what the plugin install command installs, with the release number as its 1 group,
+# which install_doc sets to --version and check 10 of tools/check-release-links.py holds to the SKILL.md version, in
+# INSTALL.md and on the built install page; the comment at this pattern in that gate says what the rule does not
+# see. tools/set-release-links.py and tools/check-release-links.py carry this pattern with the same text;
+# tools/test-release-links.py holds the 2 equal.
+PLUGIN_SENTENCE = re.compile(r"The install command installs the plugin from the exact commit of release (\S+) that "
+                             r"the shared marketplace names, so the installed copy matches that release\.")
 # site/downloads/SHA256SUMS, the record of the hosted version and its checksums: 2 lines in sha256sum form, the skill
 # zip line first and then the plugin zip line (their LC_ALL=C name order), both naming the 1 hosted version. Each
 # version component is canonical (no leading zero), so no 2 spellings name 1 version.
@@ -994,6 +1006,7 @@ def rewrite(version: str, tag: str, checksum: str, date: str,
                                                                             versions is not None)}
     release = {"version": version, "tag": tag, "checksum": checksum}
     planned[REPO_ROOT / "site-src" / "release.json"] = json.dumps(release, indent=2) + "\n"
+    planned[REPO_ROOT / "INSTALL.md"] = install_doc(version)
     # site/_headers is planned only when its owned rules change, as site-src/site.json is only when it changes. The
     # writer removes owned rules by its own block reading (owned_headers), refusing a file that holds a carriage
     # return or a block that a header line opens; main then runs check 7's own code on the text the run leaves,
@@ -1012,6 +1025,27 @@ def rewrite(version: str, tag: str, checksum: str, date: str,
                 f"{plugin_checksum}  cleanlanguage-plugin-{version}.zip\n")
     planned.update(site_pages(release, date, hosted, versions))
     return planned
+
+
+def install_doc(version: str) -> bytes:
+    """INSTALL.md with the release number of its sentence on what the plugin install command installs
+    (PLUGIN_SENTENCE) set to version, and every other byte kept. An INSTALL.md that is missing, is not UTF-8 or does
+    not carry the sentence exactly once is refused (exit 2), in --check mode as in a write: check 10 of
+    tools/check-release-links.py fails such a file, and the writer does not guess where the sentence belongs."""
+    data = regular_bytes(REPO_ROOT / "INSTALL.md")
+    if data is None:
+        die("INSTALL.md could not be read: it does not exist")
+    try:
+        text = data.decode("utf-8")
+    except UnicodeError as error:
+        die(f"INSTALL.md could not be read: {error}")
+    found = list(PLUGIN_SENTENCE.finditer(text))
+    if len(found) != 1:
+        die(f"INSTALL.md carries {len(found)} sentences on the release that the plugin install command installs, not "
+            f"1, so check 10 of tools/check-release-links.py would fail; it must carry this sentence once: The install "
+            f"command installs the plugin from the exact commit of release {version} that the shared marketplace "
+            f"names, so the installed copy matches that release.")
+    return (text[:found[0].start(1)] + version + text[found[0].end(1):]).encode("utf-8")
 
 
 def load_generator():

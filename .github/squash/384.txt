@@ -84,6 +84,36 @@ end of every inner page. This message gives no reason for the
 difference: the text of the site template is not in this repository,
 so what it says on the block is not checked here.
 
+The licence page. Section 7.16 of the baseline specification
+(.baseline/SPECIFICATION.md) asks for a licence page whose h1 is the
+name of the licence and which holds, in order, the scope sentence,
+the list Parts under a different licence, the part What you may do,
+the owner's note in a callout and the Next block. The licence page
+of this site departs from it. Its h1 reads Licence, where the page
+before was headed Apache License, Version 2.0. It leaves out the
+part What you may do, which is the plain-language summary of the
+conditions and limits of the licence with its clause numbers. It
+leaves out the template's fonts and the GitHub, LinkedIn and ORCID
+marks, which the section asks every site to list among the parts
+under a different licence: its part Parts under their own terms
+names vendored third-party material alone, by the NOTICE file. It
+leaves out the Next block. Its callout holds the licensing policy,
+not the owner's note that the section quotes, and stands first, not
+after the summary. This message gives no reason for the difference,
+as for the Next block.
+
+The plugin sentence. The install page and INSTALL.md carry a new
+sentence on what the plugin install command installs: the plugin
+from the exact commit of release 1.0.19 that the shared marketplace
+names. It takes the place of the sentence that said that the command
+installs the release zip that the marketplace lists, pinned by its
+SHA-256 checksum. The release notes of 1.0.19, in
+release-notes/1.0.19.md and CHANGELOG.md, are not changed: they
+describe that release as it shipped, with the plugin pinned by its
+checksum to a release zip. A rule now holds the number of the
+sentence: check 10 of tools/check-release-links.py, under Gate
+changes below.
+
 Redirects. Each old address has a 301 rule, with and without its
 trailing slash, in 16 lines of site/_redirects: /standard to
 /details/, /demo to /use/, /instructions to /for-ai/, and each of
@@ -210,6 +240,27 @@ Gate changes:
   tools/test-build-site.py holds the 3 passages in each state.
 - tools/set-release-links.py refuses a site-src/site.json with a
   member name written twice in 1 object, as tools/build-site.py does.
+- tools/check-release-links.py gains check 10. INSTALL.md and the
+  built install page must each carry the sentence on what the plugin
+  install command installs exactly once, with the version of SKILL.md
+  as its release number. A file that carries it with another number,
+  not at all or twice fails, and the message names the file, the
+  number found and the number wanted. The page source,
+  site-src/pages/install.html, takes the number from the
+  release.version token, so tools/build-site.py writes it, and
+  tools/set-release-links.py writes the number of INSTALL.md and
+  refuses an INSTALL.md that does not carry the sentence exactly
+  once. The rule reads the number only, not which commit the shared
+  marketplace names. So from a version bump until the marketplace
+  names the commit of the new release, the sentence runs ahead.
+  tools/test-release-links.py holds the rule: a wrong number, a
+  missing sentence and a sentence that stands twice in each file,
+  the right state, the pattern as 1 text in the gate and the writer,
+  and the writer's part. The draft advice of the gate names
+  INSTALL.md among the files that the writer writes,
+  tools/test-gensrc-regenerate.py names it among the reads of the
+  run for site/_redirects, and the workflow of that suite,
+  .github/workflows/gensrc-regenerate.yml, runs on a change to it.
 
 The suites of these tools change with them. The digests that
 tools/test-build-site.py pins for the verify page and the licence
@@ -305,6 +356,12 @@ Not established by this change:
   the baseline specification puts the checksum of a download inside
   the hash check of section 7.41, a closed fold, while this page
   shows each checksum in the open, under its download.
+- Whether the site template allows the licence page to depart from
+  section 7.16 of the baseline specification, as named under The
+  licence page above. Its text is not in the repository.
+- Which commit the shared marketplace names for the plugin. No check
+  in this tree reads the marketplace, so the sentence on what the
+  plugin install command installs is held for its number alone.
 - How a screen reader announces the 2 bar links that carry hidden
   text, Install it and Use it. The hidden text is read from the built
   markup, and that the class vh hides it from sight alone is read

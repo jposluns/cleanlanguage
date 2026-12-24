@@ -495,6 +495,7 @@ UNDECLARED_READS = {
         "site/404.html",
         "site/_redirects",
         "site/_headers",
+        "INSTALL.md",
         "tools/check-headers.py",
         "cleanlanguage/skills/cleanlanguage/SKILL.md",
         "cleanlanguage/skills/cleanlanguage/references/examples.md",
