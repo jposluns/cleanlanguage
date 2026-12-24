@@ -3362,8 +3362,10 @@ ROUTE_IDS = ("claude", "chatgpt", "gemini", "copilot", "other-ai")
 
 
 def check_install_routes(failures: list[str]) -> int:
-    """The folded install page builds with its 5 assistant route sections, each an h3 with its id, each section
-    holding a link to /use/#test before the next heading, and the home page counts them (5 assistants); a copy whose
+    """The folded install page builds with its 5 assistant route sections, each an h3 with its id, and with exactly 1
+    link to /use/#test in its general part, from the chat-assistant heading (the h2 with the chat id) to the "Pick
+    your AI" label (the element with the pick id), since the general steps and their link serve all 5 routes, as
+    check 4 of tools/check-install-page.py holds them, and the home page counts them (5 assistants); a copy whose
     install.html holds no h3 with an id is refused with the generator's count refusal; and assistant_sections reads
     the source with html.parser, as tools/check-install-page.py reads the built page, so an h3 inside an HTML
     comment, an h3 without an id, and an "id=" inside an attribute value count for no section."""
@@ -3378,13 +3380,10 @@ def check_install_routes(failures: list[str]) -> int:
         headings = re.findall(r'<h3 id="([^"]*)">', text)
         if headings != list(ROUTE_IDS):
             failures.append(f"install routes: install/index.html holds the h3 ids {headings}, expected {list(ROUTE_IDS)}")
-        else:
-            for route in ROUTE_IDS:
-                at = text.index(f'<h3 id="{route}">')
-                after = text[at:]
-                section = after[:re.search(r"<h[23]\b", after[1:]).start() + 1] if re.search(r"<h[23]\b", after[1:]) else after
-                if 'href="/use/#test"' not in section:
-                    failures.append(f"install routes: the {route} section of install/index.html lacks a /use/#test link")
+        general = text.split('<h2 id="chat">', 1)[-1].split('id="pick"', 1)
+        if text.count('<h2 id="chat">') != 1 or len(general) != 2 or general[0].count('href="/use/#test"') != 1:
+            failures.append("install routes: the general part of install/index.html, from the chat-assistant heading "
+                            'to the "Pick your AI" label, does not hold exactly 1 /use/#test link')
         home = (out / "index.html").read_text(encoding="utf-8")
         if '<span class="n">5 assistants</span>' not in home:
             failures.append("install routes: the home page does not count 5 assistants")
@@ -3719,7 +3718,7 @@ def check_release_flip(failures: list[str]) -> int:
             if needed not in verify:
                 failures.append(f"release flip: verify page lacks {needed!r}")
         install = (out / "install/index.html").read_text(encoding="utf-8")
-        for needed in ("zip, version 9.8.7", "for example <code>cleanlanguage-9.8.7.zip</code>"):
+        for needed in ("zip, version 9.8.7", "Download the skill (cleanlanguage-9.8.7.zip)"):
             if needed not in install:
                 failures.append(f"release flip: install page lacks {needed!r}")
         if "appears here after" in verify:
