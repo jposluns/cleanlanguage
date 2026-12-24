@@ -64,9 +64,7 @@ of the panel on a change to release tooling or the release cut.
 
 The cost-cap rule is no longer an interim reading. Maintainer Prime
 decided on 2026-12-24 to make it final, so it is now settled project
-rule text: a review that stops at a cost limit waits and is sent again
-on the same model; it is never dropped to save money and never moved
-to another model for cost. Its content stays as it was. A stop at a
+rule text. Its content stays as it was. A stop at a
 cost cap is not a failed leg and never moves the seat or reduces the
 families. For a spend-window cap, the leg waits and is sent again on
 the same model. For the per-request cap, the brief is trimmed or split
