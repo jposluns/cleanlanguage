@@ -16,8 +16,8 @@ What a reader of the site finds in each slot:
   rules work, and 7 of the 8 trust and assurance points of the
   install page, which move there. The first of the 7 is shorter: the
   paragraph on how the rules work now says that nothing runs on the
-  computer and nothing connects to the internet. The eighth, on the
-  licence, goes.
+  computer and nothing connects to the internet. The fourth of the
+  8, on the licence, goes.
 - Install, under the bar label Install it, is 1 page, headed Install
   CleanLanguage. Its parts stand in this order. The 4 downloads come
   first, the skill zip and the instructions file in 3 sizes, each
@@ -221,8 +221,11 @@ Gate changes:
   under site/downloads/ into line with the bumped skill. Its step 1d
   runs 6 of the gates that read the release-dependent pages on the
   pre-tag state, with the zero checksum, in a throwaway copy of the
-  worktree. tools/check-page-metadata.py is not among them, since it
-  reads the git history, which that copy lacks. Among the texts that
+  worktree. That copy holds the hosted files as a version-bump pull
+  request ships them: step 1d puts back into it each file that step
+  1a evicts from the worktree. tools/check-page-metadata.py is not
+  among the 6 gates, since it reads the git history, which that copy
+  lacks. Among the texts that
   step 4 requires in the install page, the label of the skill
   download, Download the skill with the name of the zip in round
   brackets, takes the place of the example file name, which the page
@@ -288,7 +291,8 @@ moved pages out of the sitemap. tools/test-page-metadata.py gains
 the value 20260101, a date with no hyphen, among the published and
 modified stamps that the gate must report as malformed.
 tools/test-release-dry-run-refs.py gains a case for each of the 6
-gates of step 1d and a case for each of the 16 lines of
+gates of step 1d, a case that fails when the copy of step 1d lacks
+an evicted pair and a case for each of the 16 lines of
 site/_redirects named above, and its list of the texts of step 4
 follows the script. tools/test-release-links.py and
 tools/test-release-checksum-live.py give the install entry of their

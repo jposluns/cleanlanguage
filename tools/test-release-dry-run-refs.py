@@ -305,8 +305,8 @@ given both the text and the file that the run names, and otherwise runs grep. St
 searches for a text that must be absent, at its 5 calls of assert_lacks, 3 of them in loops: 2
 loops over the 2 release pages and 1 over those 2 and the instructions page. The 9 runs name, in
 turn, each of those 9 searches: the old zip name and the old version in each of the 2 release
-pages, the sentinel date in each of the 3 pages, the old skill version in the instructions
-page, and the sentinel date in site-src/site.json.
+pages, the sentinel date in each of the 3 pages, the sentinel date in site-src/site.json, and
+the old skill version in the instructions page.
 Each run must fail with exit 1 at that search, after the version line, with the script's message
 that it could not search that file, and record nothing after it other than the exit cleanup's git
 worktree remove.
@@ -698,7 +698,7 @@ message "fatal: not a git repository" fails the second run, so the top-folder ca
 .git, with a bound of 1 second and with first on PATH a git stand-in that sleeps for 30 seconds.
 The question must fail with the message that the stand-in ran longer than its bound and was killed.
 
-2 more cases, the hosted-state cases, run the script with the real tools on a hosted tree that they
+3 more cases, the hosted-state cases, run the script with the real tools on a hosted tree that they
 build once, in a temporary folder. That tree is a clone of the checkout, made with git clone
 --no-local, since the page metadata gate reads the history of each page, with the tracked files of
 the checkout written over it and committed when they differ, so the code under test is the
@@ -737,9 +737,18 @@ that zip to
 site/_headers, site/_redirects or site-src/site.json. Each run must exit 1 without the success
 message, with the script's message that the zip is still in place after the flip, or that the file
 still names the removed zip, as its last line. A script without that check goes on to step 5, so
-it fails each of the 4 runs. These 2 cases are the exception to the first sentence of the residual
-of the test below: they run the real packaging, gates and site rewrite, with only the git wrapper
-and, in the fault case, the grep stand-in first on PATH.
+it fails each of the 4 runs. The hosted copy case runs the script once with another grep stand-in,
+first on PATH, that runs grep for every call and, when it is given exactly -q, the record line that
+holds the zero placeholder and site-src/release.json, the read that the pre-tag placeholder step
+makes in its throwaway copy once the writer has run there, first records the folder that it runs in
+and the entries of site/downloads/ there. The run must exit 0 with the success message, the stand-in
+must have made that record once, in a folder named tree, as the throwaway copy is, and those entries
+must be those of the hosted tree: the copy holds the 4 files of the oldest pair, which step 1a
+evicts from the worktree and a version-bump pull request still ships, and no file of the dry-run
+version's pair. A script whose copy lacks an evicted pair fails this case. These 3 cases are the
+exception to the first sentence of the residual of the test below: they run the real packaging,
+gates and site rewrite, with only the git wrapper and, in the fault case and the copy case, a grep
+stand-in first on PATH.
 
 2 more cases, the source cases, run no script: each builds the hosted tree once more, in the same
 way, from a source other than the checkout, a clone of the hosted tree on a branch of its own. The
@@ -3882,6 +3891,16 @@ if [ "$#" -eq 3 ] && [ "$1" = -qxF ] && [ "$2" = {latest} ] && [ "$3" = site/_re
 fi
 exec {real} "$@"
 """
+# The grep stand-in of the copy case. At the read of the zero placeholder, which the pre-tag placeholder
+# step makes in its throwaway copy, it records, in the case's folder, the folder that it runs in and the
+# entries of site/downloads/ there, and it runs the real grep for every call.
+HOSTED_COPY_GREP = """#!/bin/sh
+if [ "$#" -eq 3 ] && [ "$1" = -q ] && [ "$2" = {record} ] && [ "$3" = site-src/release.json ]; then
+  pwd >> {case}/copy-folder || exit 97
+  ls -A site/downloads > {case}/copy-downloads || exit 97
+fi
+exec {real} "$@"
+"""
 
 
 def hosted_tree(tmp: Path, env: dict, today: str, source: Path = REPO_ROOT, name: str = "hosted",
@@ -4005,10 +4024,10 @@ class HostedStateCases(unittest.TestCase):
         return [f"cleanlanguage-{version}.zip", f"cleanlanguage-{version}.zip.sha256",
                 f"cleanlanguage-plugin-{version}.zip", f"cleanlanguage-plugin-{version}.zip.sha256"]
 
-    def dry_run(self, name: str, fault: str = ""):
+    def dry_run(self, name: str, fault: str = "", copy: bool = False):
         """Run the hosted tree's own copy of the script with the git wrapper and, given fault, the grep
-        stand-in, both written to a folder named name, first on PATH, and return that folder and what
-        run_bounded returns."""
+        stand-in of the fault case or, given copy, that of the copy case, both written to a folder named
+        name, first on PATH, and return that folder and what run_bounded returns."""
         case = self.tmp / name
         case.mkdir()
         (case / "git").write_text(HOSTED_GIT.format(case=shlex.quote(str(case)),
@@ -4023,10 +4042,45 @@ class HostedStateCases(unittest.TestCase):
                                                           fault=fault, real=shlex.quote(real_grep)),
                                        encoding="utf-8")
             (case / "grep").chmod(0o755)
+        if copy:
+            real_grep = shutil.which("grep", path=self.env["PATH"])
+            self.assertIsNotNone(real_grep, "no grep on PATH")
+            record = '"checksum": "' + "0" * 64 + '"'
+            (case / "grep").write_text(HOSTED_COPY_GREP.format(record=shlex.quote(record),
+                                                               case=shlex.quote(str(case)),
+                                                               real=shlex.quote(real_grep)), encoding="utf-8")
+            (case / "grep").chmod(0o755)
         env = dict(self.env)
         env["PATH"] = str(case) + os.pathsep + env["PATH"]
         return case, run_bounded(["bash", "--noprofile", "--norc", "tools/release-dry-run.sh"], env, self.root,
                                  HOSTED_TIMEOUT)
+
+    def test_the_copy_of_the_pre_tag_state_holds_the_evicted_pair(self):
+        # The docstring describes this case. The hosted tree holds 5 pairs, the cap, so step 1a evicts the
+        # oldest from the worktree, while the copy of step 1d must hold what a version-bump pull request
+        # ships: every hosted entry, that pair included, and not the dry-run version's pair.
+        before = sorted(entry.name for entry in (self.root / "site" / "downloads").iterdir())
+        for name in self.pair_of(self.oldest):
+            self.assertIn(name, before)
+        for name in self.pair_of(self.dry_version):
+            self.assertNotIn(name, before)
+        case, (code, out, err) = self.dry_run("copy", copy=True)
+        self.assertEqual(code, 0, f"the dry run of the hosted tree exited {code}\n{out}{err}")
+        self.assertIn(self.success, out, f"the dry run of the hosted tree printed no success line\n{out}{err}")
+        self.assertTrue((case / "copy-folder").exists(), f"the grep stand-in made no record\n{out}{err}")
+        folders = lines_of(case / "copy-folder")
+        self.assertEqual(len(folders), 1, f"the read of the zero placeholder ran {len(folders)} times")
+        self.assertEqual(Path(folders[0]).name, "tree",
+                         f"the read of the zero placeholder ran in {folders[0]}, not in the throwaway copy")
+        held = sorted(lines_of(case / "copy-downloads"))
+        for name in self.pair_of(self.oldest):
+            self.assertIn(name, held,
+                          f"site/downloads/ of the copy of step 1d lacks {name}, a file of the pair of "
+                          f"{self.oldest}, which step 1a evicts from the worktree and a version-bump pull "
+                          "request still ships")
+        self.assertEqual(held, before,
+                         "site/downloads/ of the copy of step 1d does not hold the entries of the hosted tree, "
+                         "which a version-bump pull request ships as they are")
 
     def test_a_hosted_tree_passes_with_the_oldest_pair_evicted_and_the_cap_kept(self):
         # The docstring describes this case. The committed hosted tree holds 5 pairs, the cap, and names the

@@ -890,7 +890,20 @@ if [ "${#complete_versions[@]}" -gt 4 ]; then
     done
   done
 fi
+# Step 1d reads the hosted files as a version-bump pull request ships them,
+# the evicted ones included, so each evicted file is copied, before it goes,
+# into a folder that is made here in the worktree, and step 1d moves that
+# folder out of the worktree before it copies the worktree. mkdir fails the
+# run when an entry of that name is there already. On an exit of the run
+# before that move, the folder goes with the worktree that holds it, which
+# the exit cleanup tries to remove.
+evicted_hold=".release-dry-run-evicted"
+if [ "${#evicted_files[@]}" -gt 0 ]; then
+  mkdir -- "${evicted_hold}" || fail "could not make the folder ${evicted_hold} for the evicted files"
+fi
 for previous in "${evicted_files[@]}"; do
+  cp -- "${previous}" "${evicted_hold}/${previous##*/}" \
+    || fail "could not keep a copy of the previously hosted ${previous} for step 1d"
   rm -f -- "${previous}" || fail "could not remove the previously hosted ${previous}"
 done
 cp -- "dist/cleanlanguage-${dry_version}.zip" "site/downloads/cleanlanguage-${dry_version}.zip" \
@@ -977,7 +990,9 @@ done
 #     record, with every page regenerated from them, and the required gates
 #     read that tree in CI, so the dry run holds the same gates to the same
 #     state here: in a throwaway copy of the worktree, with the zips of
-#     step 1a removed (a bump pull request commits no artefact) and dist/
+#     step 1a removed (a bump pull request commits no artefact), the files
+#     that step 1a evicted from the worktree put back, each at its path (a
+#     bump pull request deletes no hosted file), and dist/
 #     and the .git link removed (no gate below reads history, and the copy
 #     must never act on the repository), the real writer is run with the
 #     zero placeholder and the pages and sitemap are regenerated, then each
@@ -990,15 +1005,33 @@ done
 #     is left out because the pin and the files that it pins are untouched:
 #     neither the writer nor the sitemap generator writes them, so step 3
 #     checks them once for the whole run. The flip of step 2 then
-#     continues from the worktree itself, which this step never touches.
+#     continues from the worktree itself, in which this step changes 1
+#     thing, and only when step 1a evicted a file: before it copies the
+#     worktree, it moves the folder of the evicted files, which step 1a
+#     made there, into its own temporary folder, so that the worktree is
+#     without that folder again. It then moves each evicted file from
+#     there into the copy. When 1 of these moves fails, the run tries to
+#     remove that temporary folder before it fails.
 placeholder_checksum="0000000000000000000000000000000000000000000000000000000000000000"
 pretag_dir="$(mktemp -d)" || fail "could not make a folder for the pre-tag placeholder state"
+if [ "${#evicted_files[@]}" -gt 0 ]; then
+  if ! mv -- "${evicted_hold}" "${pretag_dir}/evicted"; then
+    rm -rf "${pretag_dir}"
+    fail "could not move the folder ${evicted_hold} of the evicted files out of the worktree"
+  fi
+fi
 cp -R . "${pretag_dir}/tree" || fail "could not copy the worktree for the pre-tag placeholder state"
 rm -rf "${pretag_dir}/tree/.git" "${pretag_dir}/tree/dist"
 rm -f "${pretag_dir}/tree/site/downloads/cleanlanguage-${dry_version}.zip" \
   "${pretag_dir}/tree/site/downloads/cleanlanguage-plugin-${dry_version}.zip" \
   "${pretag_dir}/tree/site/downloads/cleanlanguage-${dry_version}.zip.sha256" \
   "${pretag_dir}/tree/site/downloads/cleanlanguage-plugin-${dry_version}.zip.sha256"
+for previous in "${evicted_files[@]}"; do
+  if ! mv -- "${pretag_dir}/evicted/${previous##*/}" "${pretag_dir}/tree/${previous}"; then
+    rm -rf "${pretag_dir}"
+    fail "could not put the evicted ${previous} into the copy for the pre-tag placeholder state"
+  fi
+done
 # Inside the ( ) below set -e is suspended, because the subshell's status is
 # tested by the || that follows it, so the steps are chained with && and the
 # first failing one ends the subshell with its own status.
