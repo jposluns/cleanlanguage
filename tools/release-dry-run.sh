@@ -1085,19 +1085,19 @@ assert_contains site/verify/index.html "cleanlanguage-${dry_version}.zip.sha256"
 assert_contains site/verify/index.html "${checksum}"
 assert_contains site/verify/index.html "published checksum for version ${dry_version} is"
 # No page may still name the release it replaced, in a URL or written out bare
-# (the install page's example download name, the verify page's hash commands).
+# (the install page's download label and hash commands, the verify page's hash commands).
 for page in site/install/index.html site/verify/index.html; do
   assert_lacks "${page}" "${page} still names cleanlanguage-${version}.zip after the rewrite" \
     -F "cleanlanguage-${version}.zip"
 done
 # The generated pages name the new version everywhere: the download block, the
-# version labels, the checksum, the hash commands, and the install page's example
-# filename (the version text the old writer left behind), and no old version.
+# version labels, the checksum, the hash commands, and the label of the install
+# page's skill download, which names the zip outside a URL, and no old version.
 assert_contains site-src/release.json "\"version\": \"${dry_version}\""
 assert_contains site-src/release.json "\"checksum\": \"${checksum}\""
 assert_contains site/install/index.html "releases/download/${dry_tag}/cleanlanguage-${dry_version}.zip"
 assert_contains site/install/index.html "zip, version ${dry_version}"
-assert_contains site/install/index.html "for example <code>cleanlanguage-${dry_version}.zip</code>"
+assert_contains site/install/index.html "Download the skill (cleanlanguage-${dry_version}.zip)"
 assert_contains site/verify/index.html "<code class=\"sum\" id=\"published-checksum\">${checksum}</code>"
 assert_contains site/verify/index.html "sha256sum cleanlanguage-${dry_version}.zip"
 for page in site/install/index.html site/verify/index.html; do

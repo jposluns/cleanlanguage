@@ -852,7 +852,7 @@ PRESENT_SEARCHES = (
     (f'"checksum": "{DRY_CHECKSUM}"', "site-src/release.json"),
     ("releases/download/v1.0.1/cleanlanguage-1.0.1.zip", "site/install/index.html"),
     ("zip, version 1.0.1", "site/install/index.html"),
-    ("for example <code>cleanlanguage-1.0.1.zip</code>", "site/install/index.html"),
+    ("Download the skill (cleanlanguage-1.0.1.zip)", "site/install/index.html"),
     (f'<code class="sum" id="published-checksum">{DRY_CHECKSUM}</code>', "site/verify/index.html"),
     ("sha256sum cleanlanguage-1.0.1.zip", "site/verify/index.html"),
     (f'article:modified_time" content="{DRY_DATE}"', "site/install/index.html"),
@@ -990,7 +990,7 @@ def pages(found):
                            "/install/other-ai /install/ 301\n"
                            "/install/other-ai/ /install/ 301\n",
         "site/install/index.html": stamps + f'<a href="{url}">zip, version {version}</a>\n'
-                                   f"for example <code>cleanlanguage-{version}.zip</code>\n",
+                                   f"Download the skill (cleanlanguage-{version}.zip)\n",
         "site/verify/index.html": stamps + f"cleanlanguage-{version}.zip.sha256\n"
                                   f"published checksum for version {version} is "
                                   f'<code class="sum" id="published-checksum">{checksum}</code>\n'
