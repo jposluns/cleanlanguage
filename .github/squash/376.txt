@@ -1,0 +1,88 @@
+Refuse registry gate operands that read as an absent registry (#376)
+
+tools/check-orchestration-registry.py checks .aiqt/orchestration.json,
+the registry that arms the orchestrator hooks. The registry is optional,
+so the gate prints that there is nothing to validate and exits 0 when
+the path does not exist. It took its first operand as that path whatever
+the operand was, and ignored any further operand. A call with -c, with
+an empty shell variable or from the wrong folder therefore passed
+without checking the registry.
+
+The gate now ends with exit 1 and names the operand in these cases. The
+first 4 rules judge every operand:
+
+- an empty operand;
+- an operand that holds a NUL character, which only a call from Python
+  can pass and which ended in a traceback before;
+- an operand that begins with "-", since the gate takes no options;
+- an operand that begins with a Unicode dash (category Pd) or with the
+  minus sign U+2212;
+- a second operand;
+- a relative path that does not exist from the current folder;
+- an absolute path that ends in "/", "/." or "/.." and does not exist;
+- an absolute path that has a ".." component and does not exist.
+
+The last 3 rules only prepare the text of the refusal. validate() makes
+1 lstat call on the path, as before, and that call alone decides whether
+the path is missing. A path that exists goes on to the usual checks in
+each of these spellings, so a valid registry named through an existing
+folder and ".." still passes.
+
+The 10 places in the gate that print the registry path print it with
+Python's repr when it holds a character of 1 of 5 Unicode categories:
+control (Cc), format (Cf), surrogate (Cs), line separator (Zl) or
+paragraph separator (Zp). A path without such a character prints as
+before. Invisible characters outside these categories, such as the
+variation selector U+FE0F, still print as they are; the comment on the
+check names them. What a declared path in the registry may hold has not
+changed.
+
+2 new rules cover the first element of a declared enumerator command.
+Once its links are resolved, it must be a regular file, and its mode
+must have at least 1 execute bit, since the hook could not run it
+otherwise. The gate reads the mode and does not ask whether its own user
+may run the file, because the hook can run as another user. The
+committed registry declares no enumerator, so neither rule affects it
+today.
+
+Comments and citations:
+
+- the lease comment now cites the function that judges the age limit and
+  lists the values it refuses;
+- the comment on control and surrogate characters cites the line of the
+  hook that raises the error, and says that 128 of the surrogates do not
+  raise it on a POSIX host, though the gate still refuses them; the
+  comment on declared paths and 1 in the suite now agree with it;
+- the comment on the default state folder cites the call that writes the
+  barrier file and the line that replaces it;
+- the citation of the gate in tools/test-orch-stage2-hooks.py follows
+  the rule that requires a script to the lines where it now stands;
+- the gate and .github/workflows/orchestration-registry.yml say that the
+  gate validates the structure of the registry, not its structural
+  integrity.
+
+tools/test-orchestration-registry.py gains 40 test methods: 18 on
+operands, 2 on NUL, 15 on the printed path, 3 on the single lstat call,
+and 2 on the first element of an enumerator command. Of its earlier
+lines, only the 5 of the comment on lone surrogates change.
+
+What this change does not cover:
+
+- An absolute path that is missing and has none of the forms above still
+  passes as absent, and so does the default path. An absolute path with
+  a space or a carriage return after it is an example: the gate exits 0
+  although the registry is there. The workflow and
+  tools/run_all_checks.sh pass no absolute path.
+- If the current folder no longer exists, a relative operand ends in a
+  traceback with exit 1, not in a refusal that names it.
+- An executable file that is not Python still passes under an allowed
+  interpreter name, and so does a file that only another user may run.
+- The suite pins the unquoted print of a safe path for the success
+  message only, not for the other 8 places that can print one (the
+  10th prints only a path that holds a NUL character).
+- No case removes a registry during a run. The cases on the single lstat
+  call count the calls and make every later call on the path fail.
+
+python3 -I tools/test-orchestration-registry.py, run on this text of the
+files, exits 0 after 218 tests, and python3 -I
+tools/test-orch-stage2-hooks.py exits 0 after 167 tests.
