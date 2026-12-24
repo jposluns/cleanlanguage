@@ -121,10 +121,10 @@ whole-line test replaced; the found clause reverted to "on its cited line"; the 
 quote widened to 2 lines; the allowances made alternatives only; a quote of part of a line
 allowed; the quote conditions bound to every leg; a checker for each family; a clause negated;
 the tier floor replaced and in other words; the header naming 3 tier rules; the statement of the
-tier rules kept here cut; the header and the tiers paragraph saying that only the CODEX ROLE
+tier rules kept here cut; the header and the tiers paragraph saying that only the OPENAI ROLE
 LIMIT states the floor; the floor reversed in cycle step 4; and every statement of the floor
 removed from the header, from cycle step 4 and from the tiers paragraph, which states it twice.
-The fleet family ruling text in the pinned paragraphs has no rule-change rows of its own: its guard
+The panel and round text in the pinned paragraphs has no rule-change rows of its own: its guard
 is the sha256 of each pinned paragraph, and test_each_word_of_each_pinned_paragraph_changed_fails
 below shows, for each word of each pinned paragraph of flow.md and of verifier-panel.md, that the
 text with that 1 word changed fails.
@@ -420,7 +420,7 @@ NAMED = [
     ("the cycle steps", "1. REFRESH: "),
     ("the seeding paragraph", "Per item (the machine-local"),
     ("FAILED LEG", "FAILED LEG (every family, every tier):"),
-    ("the CODEX ROLE LIMIT", "CODEX ROLE LIMIT: "),
+    ("the OPENAI ROLE LIMIT", "OPENAI ROLE LIMIT: "),
     ("the tiers paragraph", "The tiers (light, substantive, and sensitive)"),
     ("VERIFIER DIVERSITY", "VERIFIER DIVERSITY (QA, every tier):"),
 ]
@@ -518,34 +518,34 @@ RULE_CHANGES = [
     ("FAILED LEG", "conditions bind review legs only", "conditions bind every leg"),
     ("FAILED LEG", "and 1 checker applies it", "and a checker for each family applies it"),
     ("FAILED LEG", "(2) a quote in it is absent", "(2) it is false that a quote in it is absent"),
-    ("the CODEX ROLE LIMIT", "A critical change is never graded light:",
+    ("the OPENAI ROLE LIMIT", "A critical change is never graded light:",
      "A critical change may be graded light:"),
-    ("the CODEX ROLE LIMIT", "A critical change is never graded light:",
+    ("the OPENAI ROLE LIMIT", "A critical change is never graded light:",
      "A critical change is never given the light tier:"),
     ("the header", "governs, apart from the 2", "governs, apart from the 3"),
-    ("the header", "HOLD; that section and the CODEX ROLE LIMIT below both state",
-     "HOLD; the CODEX ROLE LIMIT below states"),
+    ("the header", "HOLD; that section and the OPENAI ROLE LIMIT below both state",
+     "HOLD; the OPENAI ROLE LIMIT below states"),
     ("the cycle steps", "which never grades a critical", "which may grade a critical"),
     ("the tiers paragraph",
      "escalation is immediate and de-escalation needs a maintainer decision and a",
      "escalation is immediate and de-escalation needs a"),
-    ("the tiers paragraph", "The CODEX ROLE LIMIT and that section both state the",
-     "The CODEX ROLE LIMIT states the"),
+    ("the tiers paragraph", "The OPENAI ROLE LIMIT and that section both state the",
+     "The OPENAI ROLE LIMIT states the"),
 ]
 
 # The floor that a critical change is never graded light, removed from each of the 3 pinned
-# paragraphs outside the CODEX ROLE LIMIT that state it, each as the paragraph and the changes,
+# paragraphs outside the OPENAI ROLE LIMIT that state it, each as the paragraph and the changes,
 # applied in turn, that remove every statement of the floor in it.
 FLOOR_REMOVALS = [
-    ("the header", [("HOLD; that section and the CODEX ROLE LIMIT below both state the floor that"
-                     " a critical change is\nnever graded light, and the CODEX ROLE LIMIT grades"
-                     " it sensitive) and is reviewed", "HOLD) and is reviewed")]),
-    ("the cycle steps", [("section, which never grades a critical\n   change light; the CODEX ROLE"
-                          " LIMIT below further grades a critical change sensitive, and\n   the"
+    ("the header", [("HOLD; that section and the OPENAI ROLE LIMIT below both state the floor"
+                     " that a critical change is\nnever graded light, and the OPENAI ROLE LIMIT"
+                     " grades it sensitive) and is reviewed", "HOLD) and is reviewed")]),
+    ("the cycle steps", [("section, which never grades a critical\n   change light; the OPENAI"
+                          " ROLE LIMIT below further grades a critical change sensitive, and\n   the"
                           " heavier rule governs. Record", "section. Record")]),
     ("the tiers paragraph", [
         (" bars a light grade for it\n(and further grades it sensitive),", ""),
-        (" The CODEX ROLE LIMIT and that section both state the\nfloor that a critical change is"
+        (" The OPENAI ROLE LIMIT and that section both state the\nfloor that a critical change is"
          " never graded light.", "")]),
 ]
 
@@ -561,15 +561,15 @@ PANEL_FILE = "tools/test-check-flow-mode.py"
 # report of an edit that leaves a paragraph found once is the 1-line update that the report gives.
 PANEL_PARAGRAPHS = [
     ("the front matter", "--- name: verifier-panel",
-     "14f3ab5e1be7425195b412a3280b914c16b10c1ce88266722f71f9080773d403"),
+     "495852f2c50d07cf8b89569207177c2ad07aa715649cca26c7ee4620663ffc83"),
     ("the local clause", "Adopter-owned, under the reserved",
-     "7204bc8bfac2ce18f537615aca64c6b48293b6cb3595ef868de8717bb22d8e12"),
+     "9277b174118a936d07abac1532d698fcfbb70edab9972d46451e4bc85a78bb68"),
     ("the critical tier", "A critical change is a change to",
-     "f9a5165777d0ac00770f422c5ca82970a563b7c6dbe987b33488282cc1746f3f"),
-    ("the panel rules", "- A family is the model's vendor,",
-     "f063e121332061767e3a1b20f4289c592e178b186f4cd5d149ca8efa79621ff6"),
+     "e6b95c9d50eb7c7bf787a586b559f4722c5af831427e72aee4236b396c3bfdee"),
+    ("the panel rules", "- The panel is the pair of fleet standard 18,",
+     "7c388b2892dbbccef5221dd7710b39ef338862a88280c7be9844f56dd535d405"),
     ("the flow pointer", "`.claude/commands/flow.md` (FAILED LEG,",
-     "ace83c370aadb229c59dcd3838b9cab4a090a9f3bb60e9d39f200138b4d8cd3b"),
+     "d4d0ee851b78e62c64f6383496f7d4ac90b69e70d7baa584b91928fdc569c5c9"),
 ]
 # The sha256 of the whole of verifier-panel.md, its exact text with no white space collapsed and no
 # line end translated, which is the sha256 of its raw bytes. The paragraph sha256s above collapse
@@ -579,7 +579,7 @@ PANEL_PARAGRAPHS = [
 # alone on its line in the form of PANEL_FILE_LINE, so the update that clears its report is the
 # 1-line update that the report gives.
 PANEL_FILE_LINE = "PANEL_FILE_SHA256 = \"{}\""
-PANEL_FILE_SHA256 = "16ff48f508b17cdce1273fa45100baa36cd0b2bbb5622056c58d20c3f099bac1"
+PANEL_FILE_SHA256 = "79bd290f8be4ec2f9d5cc4f0a89e88fcd357a00d2213d59fc1352757fcea0857"
 FILE_CHANGED = "the whole file has changed: its sha256 is now "
 
 
@@ -881,7 +881,7 @@ def space_at(paragraph, opening):
 # as it is, and each of those kinds of edit can also change it; the edits that change it form a
 # class, and the docstring of code_form() names examples of it, not a complete list. The value
 # depends on how the Python that runs the test unparses a syntax tree.
-CODE_SHA256 = "bca3b3045e2fc6f5039f7baa0da7d0d3abcf371c5a82fd255bc68d4093dce27f"
+CODE_SHA256 = "953517620ea91079567c88716af3bf5172a36f435c113bd251b24aa3910f75f1"
 # The value that code_form() puts in place of each sha256 of PARAGRAPHS that it leaves out. It is
 # 64 lowercase hexadecimal digits, as each value that it replaces is. A constant that code_form()
 # keeps can equal it, such as the third item of a row of a PARAGRAPHS that code_form() does not
@@ -2786,8 +2786,8 @@ class Panel(unittest.TestCase):
         text = panel_text()
         joined = replaced(text, "---\nname: verifier-panel\ndescription:",
                           "--- name: verifier-panel description:")
-        joined = replaced(joined, "'.\n---\n", "'. ---\n")
-        bullet = replaced(text, "\n- The panel is claude", " - The panel is claude")
+        joined = replaced(joined, "families.\n---\n", "families. ---\n")
+        bullet = replaced(text, "\n- Fleet standard 13 sets", " - Fleet standard 13 sets")
         for change, edited in (("the front matter lines joined", joined),
                                ("a bullet break made a space", bullet)):
             with self.subTest(change=change):

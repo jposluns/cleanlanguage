@@ -4,13 +4,13 @@ INTERIM. This command's own inlined text below is authoritative for cleanlanguag
 standards as this paragraph sets out below (except for the
 tiers and the QA cycle, which the machine-local "Working method" section governs, apart from the 2
 tier rules that it names as kept here, the escalation rule of cycle step 4 (GRADE) and the AIQT
-HOLD; that section and the CODEX ROLE LIMIT below both state the floor that a critical change is
-never graded light, and the CODEX ROLE LIMIT grades it sensitive) and is reviewed
+HOLD; that section and the OPENAI ROLE LIMIT below both state the floor that a critical change is
+never graded light, and the OPENAI ROLE LIMIT grades it sensitive) and is reviewed
 through this repository's PR gate. It adapts the fleet /flow standard. The fleet standards
 govern this project by default: a departure from one stands only while the fleet register
 records it (the local merge battery under Gates and merge below is one), and a later fleet
 ruling governs over the installed standard text until that text carries it. Beside the 2 tier
-rules, the GEMINI ROLE LIMIT, FAILED LEG, the CODEX ROLE LIMIT and VERIFIER DIVERSITY below
+rules, the GEMINI ROLE LIMIT, FAILED LEG, the OPENAI ROLE LIMIT and VERIFIER DIVERSITY below
 also stay local and bind every tier. The reference copy of the fleet /flow
 standard is the host's deployed `/usr/local/share/orch/operating-model.md`, a render of lab_infra's
 `docs/operating-model.md`; that source is NORMATIVE and governs wherever the deployed copy differs
@@ -62,7 +62,7 @@ on disk and the blocker is tracked, never skipped.
 3. SELECT the top actionable item.
 4. GRADE the tier (light | substantive | sensitive), per the machine-local
    `/opt/cleanlanguage/.claude/CLAUDE.md` "Working method" section, which never grades a critical
-   change light; the CODEX ROLE LIMIT below further grades a critical change sensitive, and
+   change light; the OPENAI ROLE LIMIT below further grades a critical change sensitive, and
    the heavier rule governs. Record the grade.
    Escalation is immediate; de-escalation needs a maintainer decision + a recorded basis.
 5. AUTHORIZE within the standing grant. Not covered: attended-autonomous -> surface a work-naming go
@@ -91,17 +91,19 @@ on disk and the blocker is tracked, never skipped.
 Pool workers (dispatched by `orch-verify`) run READ-ONLY in the repo workdir and CAN read this
 repository, but CANNOT read the private store, `/opt/inbox`, or the machine-local CLAUDE.md. So a seed or
 QA brief that depends on any of those must EMBED that context, and the orchestrator self-verifies every
-private-context reference at source.
+private-context reference at source. The Qwen leg of a review, on the route that fleet standard 18
+names for it, reads only the folder that it is given, an export of the pinned revision with its
+brief, so its brief embeds that context in the same way.
 
 Per item (the machine-local "Working method" section sets which of these steps a tier skips):
 (a) SEED BRIEF: 1 self-contained brief embedding all needed context (problem, exact file/line facts,
     constraints, deliverable shape, acceptance criteria).
 (b) SEEDS: `orch-verify claude <brief> /opt/cleanlanguage/cleanlanguage --expensive` and
-    `orch-verify codex <brief> /opt/cleanlanguage/cleanlanguage --model <google-model>
-    --openrouter-seats-only`, the same brief to both in parallel; gemini, run only as codex
-    --model on OpenRouter, is the second seed family; fleet standard 18,
-    as amended by the Google-model ruling of 2026-12-12 that the project verifier-panel rule
-    states, sets which Google model it runs as `<google-model>`; and no
+    `orch-verify codex <brief> /opt/cleanlanguage/cleanlanguage --model <gemini-model>
+    --openrouter-seats-only`, the same brief to both in parallel; Gemini, run only through the
+    Codex client in that form, is the other seed family; fleet standard 18 sets which Gemini
+    model it runs as `<gemini-model>`, and the project verifier-panel rule states this
+    project's default; and no
     seed or re-issue for it uses the `orch-verify gemini` route. A family genuinely
     unreachable OR at its cost cap is skip-and-note, never a block to seeding: the family that can
     run seeds, the skipped family's seed is OWED, and no second seed from the family that ran takes
@@ -112,18 +114,17 @@ Per item (the machine-local "Working method" section sets which of these steps a
     leaves its seed OWED for a cost cap. A seed owed because its family is at its cost cap, before
     or during its leg, is OWED for a cost cap.
     Every other owed seed, whatever its family and whether the family was unreachable or its
-    seed leg failed, goes through the order that fleet standard 18 sets for a failed leg; this
-    file does not restate that order. It does so at each later FEED THE PIPELINE step (cycle
-    step 2); for that step, the seed's model is reachable when `orch-verify --pick` for claude,
-    or for the codex route that gemini uses, succeeds. A backup seeds only where the role limits
-    below let it (an OpenAI-family backup never seeds, so the seed stays OWED), and an owed seed
-    is never replaced by a second seed from the other seed family.
-    A seed owed for a cost cap follows the OP-6 reading under FAILED
-    LEG, as a cost-cap stop does, and never goes to the retry or the listed backup that fleet
-    standard 18 sets for a failed leg: for a spend-window cap, it waits and is re-sent on the
-    same model; for the per-request cap, its brief is trimmed or split and re-sent on the
-    same model; if the brief cannot be cut under the per-request cap without dropping
-    required content, that step is held and surfaced, with no vendor substitution. The
+    seed leg failed, goes through the order that fleet standard 18 sets for a failed leg: as a
+    project reading, the order of a leg of the pair for the claude seed and the order of a
+    required third-family leg for the Gemini seed; this file restates neither order. It does
+    so at each later FEED THE PIPELINE step (cycle step 2); for that step, the seed's model is
+    reachable when `orch-verify --pick` for claude, or for the codex route that Gemini uses,
+    succeeds. A backup seeds only where the role limits below let it (a backup that is an
+    OpenAI model never seeds, so the seed stays OWED), and an owed seed is never replaced by a
+    second seed from the other seed family.
+    A seed owed for a cost cap follows the cost-cap rule under FAILED LEG, as a cost-cap stop
+    does, and never goes to the retry or the backup that fleet standard 18 sets for a failed
+    leg; this file states that rule once, there. The
     COMBINE step stays HELD until the owed seed arrives. When neither combiner in (c) can
     combine, the COMBINE step is still HELD, as (c) states. If no seed
     family can run (each is unreachable or at its cost cap), the SEED step is HELD in the same way that
@@ -134,9 +135,9 @@ Per item (the machine-local "Working method" section sets which of these steps a
 (c) COMBINE with Fable: `orch-verify claude <combine-brief> ... --super-expensive` (claude-fable-5 at
     high effort). The combiner ADJUDICATES (state settled design; name disagreements + recommend;
     do not average into mush; discard hallucinated claims, verify at source). Fallback when Fable is
-    exhausted or unreachable: `orch-verify claude <combine-brief> ... --expensive` (claude-opus-5-5 at
-    xhigh effort).
-    NEVER codex or gemini as a combiner, of record or otherwise;
+    exhausted or unreachable: `orch-verify claude <combine-brief> ... --expensive` (the Opus model
+    that `--expensive` selects, at xhigh effort, named in the record as the run states it).
+    NEVER an OpenAI model, Gemini or Qwen as a combiner, of record or otherwise;
     NEVER orchestrator self-synthesis as the combiner.
     The ONLY lawful combiners are Fable and that fallback (NEVER any other claude tier);
     when neither can combine, the COMBINE step is HELD: the item is not execution-ready, the hold is
@@ -152,7 +153,8 @@ Per item (the machine-local "Working method" section sets which of these steps a
     writer/merger. Commit BEFORE dispatching QA (QA pins a revision); then run the tier's QA
     and merge only as the machine-local "Working method" section allows.
 
-GEMINI ROLE LIMIT: gemini may SEED and QA but NEVER plan-combines or drafts the implementation.
+GEMINI ROLE LIMIT: Gemini may SEED, and may review where the table of fleet standard 18 or a
+recorded need gives it a leg, but NEVER plan-combines or drafts the implementation.
 
 FAILED LEG (every family, every tier): this is the 1 definition of a failed leg, and every other
 place in this file that names a failed leg, except the failed seed leg of step (b), refers to it.
@@ -160,17 +162,17 @@ A review leg of any family, whatever its vendor, is a failed leg, NOT an unreach
 family, when it ends in any of these 3 ways (a maintainer decision):
 (1) it delivers no verdict: fleet standard 18 sets which deliveries count and which count as
 no verdict, its completion-marker, observed-model, delivery-check, DEGRADED, UNATTESTED,
-advisory and refusal-scan clauses included, as amended by the fleet ruling of
-2026-12-12 on a DEGRADED re-grade; the project verifier-panel rule states that ruling,
-and this file restates neither the counting list nor it. Project readings of dispatch
+advisory and refusal-scan clauses included, with its re-grade of a DEGRADED leg and, for a
+Qwen leg on a Spark, its part on whether a Qwen leg counts; this file restates none of
+them. Project readings of dispatch
 results, which the fleet standard does not state: a leg that ends `FAILOVER_LIMIT`
 (exit 4) at the failover bound of its own dispatch, ends `EXHAUSTED` (exit 5,
 rate-limited or out of quota) or fails on dispatch auth delivers no verdict line and
 completion marker, so it delivers no verdict; an UNVERIFIABLE result is a delivered
 verdict, not a failed leg. Beside these project readings and the project reading of
-`orch-verify --pick` below, the 1 addition to fleet standard 18 here, marked interim
-and pending Maintainer Prime under OP-6 below: a stop at a cost cap is none of these
-ways, whatever its exit status or its delivery, and the OP-6 reading below governs it;
+`orch-verify --pick` below, the 1 addition to fleet standard 18 here is the cost-cap rule
+below, a project rule: a stop at a cost cap is none of these
+ways, whatever its exit status or its delivery, and that rule governs it;
 (2) a quote in it is absent from its source;
 (3) a quote in it breaches the whole-line rule that the same maintainer decision states, the rule
 of 4 earlier maintainer decisions (a coordinator's correction gives the rule's decisions as
@@ -187,68 +189,68 @@ These quote and leg-failure conditions bind review legs only, not seed or drafte
 cited evidence is checked at source (coordinator ruling under Maintainer Prime's delegation,
 2026-11-15). Every QA brief states this rule in the same words for every family and asks for the
 same claims block, and 1 checker applies it to the legs of every family. While a QA STEP waits
-for a second family (VERIFIER DIVERSITY below), a failed leg does not end that wait, whatever
-the family. Fleet standard 18, as amended by the fleet family ruling of 2026-12-11, its hold
-when no claude login seat is available included, and by the fleet ruling of 2026-12-12 on a
-refused codex-route leg, each of which the project verifier-panel rule states, is the
-governing text for what follows every failed review leg, whatever its vendor, a required
-third-family leg included: the retry, the listed backup, the secondary pair and the
-second-family hold; this file does not restate them, and this project additionally records
-each failed leg and waits between the attempts that fleet standard 18 sets. As a project
-reading, not fleet standard text, a failed `orch-verify
---pick` for the leg's route is 1 way that the leg's model is unreachable, unless the family
-is at its cost cap, which the OP-6 reading below governs. Unavailable means unreachable, not
-unbudgeted (fleet standard 18). Interim fleet reading under open point OP-6,
-pending Maintainer Prime, not settled rule text: a cost-cap stop is not a failed leg and never moves
+for a leg of the pair or for a required third leg (VERIFIER DIVERSITY below), a failed leg
+does not end that wait, whatever the family. Fleet standard 18 is the governing text for what
+follows every failed review leg, whatever its family, a required third-family leg included:
+the 1 re-issue, what follows a second failure, a refused codex-route leg, and the wait
+until the missing leg delivers a counted verdict; this file does not restate them. This
+project additionally records each failed leg, waits between the attempts that fleet standard
+18 sets, and holds an item for which no claude login seat is available, as the project
+verifier-panel rule states. As a project reading, not fleet standard text, a failed
+`orch-verify --pick` for the leg's route is 1 way that the leg's model is unreachable, unless
+the family is at its cost cap, which the cost-cap rule below governs; the Qwen route has no
+such test short of a run, and a run that it refuses because no Spark seat is up is likewise
+a way that the model is unreachable, not a failed leg, and it loses no round (a reading that
+lab_infra, which keeps the fleet text, confirmed). Unavailable means unreachable, not
+unbudgeted (fleet standard 18). The cost-cap rule, a settled project rule (Maintainer Prime's
+decision of 2026-12-24), stated once, here: a cost-cap stop is not a failed leg and never moves
 the seat or reduces the families; for a spend-window cap, wait and re-send on the same model;
 for the per-request cap, trim or split the brief and re-send on the same model; neither uses
 the retry or the backup; if a brief cannot be cut under the per-request cap without dropping
-required content, hold that step and surface it, with no vendor substitution. The interim
-reading ends here.
+required content, hold that step and surface it, with no vendor substitution.
 
-CODEX ROLE LIMIT: codex may QA ONLY; it NEVER seeds, plan-combines, drafts the implementation, or fixes.
-These role and brief limits bind OpenAI-family legs, the legs whose model is from the vendor
-OpenAI, an `openai/…` model on OpenRouter or a native OpenAI model on a codex seat, on any
-route: a leg is briefed and dispatched by its requested model and held to them by its observed
-`model=`; a leg whose observed `model=` is a `google/` model sits in the gemini
-seat, under the GEMINI ROLE LIMIT, not this one. The definitions of a critical change and of a
-security-control review below, and the floor below, bind every change, whatever family reviews
-it. Fleet standard 18 sets the seat order for `openai/…` legs; this file does not restate
-it. The only security constraint, a fleet ruling of 2026-12-11, is that no security brief
-goes to an OpenAI-family leg, judged by its observed model, as the neutral-brief limit below
-states, and a security leg is not tied to OpenRouter seats. `--openrouter-seats-only` stays a
-routing need for a codex-route leg with an OpenRouter model id until the routing fix deploys.
-Every OpenAI-family leg is dispatched with `ORCH_MAX_FAILOVERS=1` (1 account, no failover),
-which is the failover bound of its dispatch under FAILED LEG; a leg of another vendor on the
-codex route keeps the failover bound of its own dispatch. An OpenAI-family leg that fails in
-any of the ways FAILED LEG sets is a failed leg, NOT an unreachable family, whatever
-`orch-verify` advises about the family; what follows it is as fleet standard 18 sets, as
-amended by the fleet rulings that FAILED LEG names, the same as for every family.
-An OpenAI-family leg may review any change, including a change to a guard, hook, sandbox, filter,
-or permission check, but only through a brief worded neutrally as a review for any issues to fix
-before release, for example "review this code for any issues that should be fixed before release":
-no wording that sets it against the change, asks it to disprove the change, or frames the review
-as a security review (maintainer decision, 2026-11-14; the neutral-brief and no-security-wording
-limits apply to OpenAI-family legs, per fleet standard 18, and another vendor on the codex
-route gets a brief that states the real scope). Where 1 brief would serve several families, the
-OpenAI-family leg gets its own neutral brief, and the other families may keep the review framing.
+OPENAI ROLE LIMIT: an OpenAI model may review ONLY; it NEVER seeds, plan-combines, drafts the
+implementation, or fixes, and it NEVER reviews security, guard, hook, gate, check, gate-runner
+or self-test code, in any client or on any seat: its verdict on such code does not count
+(fleet standard 18). These limits bind every leg whose observed `model=` is a model of the
+vendor OpenAI, an `openai/…` model on OpenRouter or a native OpenAI model on a codex seat, on
+any route: a leg is briefed and dispatched by its requested model and held to them by its
+observed `model=`; a leg whose observed `model=` is a `google/` model is of the Gemini family,
+under the GEMINI ROLE LIMIT, not this one. Where the table of fleet standard 18 or a recorded
+need gives an OpenAI model a leg, its brief is worded neutrally as a review for any issues to
+fix before release, for example "review this code for any issues that should be fixed before
+release": no wording that sets it against the change, asks it to disprove the change, or frames
+the review as a security review (the neutral-brief and no-security-wording limits of fleet
+standard 18, in this project's wording), and no security brief goes to it, judged by its
+observed model. Where 1 brief would serve several families, the leg of an OpenAI model gets
+its own neutral brief, and a leg of another vendor on the codex route gets a brief that states
+the real scope. Fleet standard 18 sets the seat order for `openai/…` legs and what
+`--openrouter-seats-only` is for; this file does not restate them.
+Every leg of an OpenAI model is dispatched with `ORCH_MAX_FAILOVERS=1` (1 account, no
+failover), which is the failover bound of its dispatch under FAILED LEG; a leg of another
+vendor on the codex route keeps the failover bound of its own dispatch. A leg of an OpenAI
+model that fails in any of the ways FAILED LEG sets is a failed leg, NOT an unreachable
+family, whatever `orch-verify` advises about the family; what follows it is as fleet standard
+18 sets, the same as for every family.
+The definitions of a critical change and of a security-control review below, and the floor
+below, bind every change, whatever family reviews it.
 A CRITICAL change is a change to anything on the critical tier's fleet-wide list, which fleet
-standard 18 sets; this project keeps no critical scope of its own (a decision of Maintainer
-Prime, 2026-12-12). A security-control review (a review of a change on that list that
-touches, in whole or in part, a guard, hook, sandbox, filter, or permission check) is a
-review of a critical change, and a change whose classification is doubtful counts as critical, the heavier tier
+standard 18 sets; this project keeps no critical scope of its own. A security-control review
+(a review of a change on that list that touches, in whole or in part, a guard, hook, sandbox,
+filter, or permission check) is a review of a critical change, and a change whose
+classification is doubtful counts as critical, the heavier tier
 when in doubt. A critical change is never graded light:
-it is of the sensitive tier, the one tier that fleet standard 18 names critical (sensitive),
+it is of the sensitive tier,
 and it runs on the terms that the machine-local "Working method" section gives the
 sensitive tier, whatever that section's own entry conditions for that tier say. VERIFIER
-DIVERSITY sets its panel, two families as for every change, in the rounds that the project
-verifier-panel rule sets; the critical classification adds no
-family. The orchestrator classifies each item as
-critical or not by reading its diff, and counts a doubtful classification as critical, with its
-reason recorded; it classifies each review at brief time, checks each OpenAI-family brief's
-wording against this limit, and records the classifications and the check in the item QA
-record (the QA notes on the item's entry in the backlog file, carried into the ledger file
-at CLOSE).
+DIVERSITY sets its panel by pointer to the table of fleet standard 18, in which the
+classification selects the row, the stricter one where 2 fit. The orchestrator classifies
+each item as critical or not by reading its diff, and counts a doubtful classification as
+critical, with its reason recorded; it classifies each review at brief time, checks that no
+leg of an OpenAI model is sent on code that this limit bars and that the wording of each
+brief for such a leg keeps this limit, and records the classifications and the check in the
+item QA record (the QA notes on the item's entry in the backlog file, carried into the
+ledger file at CLOSE).
 
 PROHIBITED: dispatch seeds in the background then END THE TURN before collecting them. STATE, DO NOT
 PROMISE: collect through the tracked background mechanism that survives to completion.
@@ -261,71 +263,44 @@ The tiers (light, substantive, and sensitive) and the per-change QA cycle (the r
 failed rounds, convergence, and parking) are defined in that file's "Working method" section,
 under fleet standards 13 and 18 and the project verifier-panel rule; do not restate them
 here, except that FAILED LEG above defines a failed leg of every family, the
-CODEX ROLE LIMIT above defines a critical change, bars a light grade for it
-(and further grades it sensitive), and binds OpenAI-family legs, and VERIFIER DIVERSITY below
-sets the two-family panel, the recorded-need third family, the round scheme by pointer to
-the project verifier-panel rule, what the run does while a QA STEP waits for a second
-family, and convergence; FAILED LEG and VERIFIER DIVERSITY both point to fleet standard 18
-for the retry, the listed backup, the secondary pair and the second-family hold. Pool workers
+OPENAI ROLE LIMIT above defines a critical change, bars a light grade for it
+(and further grades it sensitive), and binds every leg of an OpenAI model, and VERIFIER
+DIVERSITY below sets the panel and the rounds by pointer to fleet standards 13 and 18 and to
+the project verifier-panel rule, and what the run does while a QA STEP waits for a leg;
+FAILED LEG and VERIFIER DIVERSITY both point to fleet standard 18 for what follows a failed
+leg. Pool workers
 cannot read it, so a brief that depends on it EMBEDS the parts a leg needs (see the pipeline
-section above). The GEMINI ROLE LIMIT, FAILED LEG, CODEX ROLE LIMIT, and
+section above). The GEMINI ROLE LIMIT, FAILED LEG, OPENAI ROLE LIMIT, and
 VERIFIER DIVERSITY stay here and bind every tier; so do the 2 tier rules
 kept here, which the "Working method" section names: in cycle step 4 (GRADE),
 escalation is immediate and de-escalation needs a maintainer decision and a
-recorded basis; and the AIQT HOLD above. The CODEX ROLE LIMIT and that section both state the
+recorded basis; and the AIQT HOLD above. The OPENAI ROLE LIMIT and that section both state the
 floor that a critical change is never graded light.
 That section also sets when a light item is regraded and how a regraded item
 enters the QA cycle.
 
-VERIFIER DIVERSITY (QA, every tier): every change's QA has two model families, in the rounds
-that the project verifier-panel rule sets (fleet standard 18; project rule
-`.claude/rules/external/verifier-panel.md`). A family is the model's
-vendor: take the vendor from the observed `model=` in the leg's status header; the requested
-model, the route, the seat and the header's `family=` field do not decide it. A `google/…`
-model run through `codex --model` is the Google family, and an `anthropic/…` model on an
-OpenRouter seat is the same family as native Claude. The panel is claude (Anthropic) and
-gemini (Google, run only as `codex --model` on OpenRouter), an accepted model-list
-exception, in every tier, a critical change and a security-control review included, unless a
-seat is replaced as fleet standard 18 sets; the critical classification sets the tier and
-adds no family. The rounds run as the fleet family ruling of 2026-12-11 and its gap rulings
-of 2026-12-12 set, which the project verifier-panel rule states (round 1 with both families
-and any recorded third family, claude-only fix rounds on login seats, the gate on the
-cumulative diff with those same families, the exceptions, the HOLD when no claude login
-seat is available, and the merge record); this file does not restate them. Fleet standard
-18, as amended by the Google-model ruling of 2026-12-12 that the project verifier-panel
-rule states, sets which Google model a Google leg runs; fleet standard 18, as amended by
-the fleet family ruling of 2026-12-11, its hold when no claude login seat is available
-included, and by the refused-codex-route ruling of 2026-12-12, each of which the same rule
-states, is the governing text for the retry, the listed backup, the secondary pair and the
-second-family hold; a switch to the secondary pair is recorded with its reason and the
-reviewed SHA (the fleet coordinator's reading of fleet standard 18, 2026-12-11). A third
-family is added only for a named change whose need is recorded in the item QA record
-before its leg is sent, as a separate leg from a vendor not already seated, on the fleet
-model list's third-family picks (a Google model, which fleet standard 18 as amended sets, or
-`x-ai/grok-4.7`, or Sol where that list says so); no standing
-class or rule adds one. A second leg from a family that already holds a seat never counts as
-another family, however it is primed; a backup fills a seat only when its vendor differs
-from the vendors of the other required legs, as fleet standard 18 sets, so Astra may replace
-Sol beside Anthropic. A drafting session is not a review leg; a separate review leg from the
-drafter's family counts. Both legs must come back properly on the same pinned revision,
-except where the patch-id exception of fleet standard 18 applies at landing. A static-only
-(UNEXECUTED) leg counts as fleet standard 18 sets, its executable-change, wording-only,
-cheap render or link check and counting clauses included, and a static PASS never outweighs
-another counted leg's FAIL; this file restates no other of those clauses. A required family
-is never dropped, for cost or for any other reason; what follows a failed leg or an
-unreachable model, the second-family hold included, is as fleet standard 18 sets, as amended
-by the fleet family ruling of 2026-12-11, its hold when no claude login seat is available
-included, and by the refused-codex-route ruling of 2026-12-12, and its text governs. The
-single-family fallback of fleet standard 18 may keep work moving in an outage and is
-recorded, and it never accepts or converges a change; an already authorized
-build may proceed during a family outage. While a QA STEP waits for a second family it is a
-?HOLD (a proposal, per Blocked-verification) on that STEP, and the run continues other
-authorized work as cycle step 9 and the serial-apply rule of the loop section allow. A round
-converges only when every required family, any recorded third family included, reports no
-MEDIUM or higher finding on the same pinned revision; a partial review never converges; fix
-rounds, the gate and a post-convergence LOW-only fix run as the fleet family ruling of
-2026-12-11 and its gap rulings of 2026-12-12 set, which the project verifier-panel rule states. QA is
-dispatched read-only via `orch-verify`; judge by the result signal, not by grepping worker output.
+VERIFIER DIVERSITY (QA, every tier): fleet standards 13 and 18 govern every change's QA, and
+this file copies neither. Every review and every repair round has the pair, Claude and Qwen
+on the Sparks, on 1 pinned revision; the table of fleet standard 18 sets, by kind of
+change, the third family of a full review and of a repair round and the family that never
+reviews, and where a change fits 2 rows the stricter one holds. As a project rule,
+stricter than that table, its row for pure bookkeeping is not used: every change, a light
+item included, has the pair. The classification that the OPENAI ROLE LIMIT sets selects the
+row and the tier. A change whose row has no third family gets one only for a need recorded
+in the item QA record before its leg is sent; no standing class or rule adds one. Fleet
+standard 13 sets the rounds and when QA has converged; the machine-local "Working method"
+section holds this project's round budget under it. Fleet standard 18 sets which family a
+model is, which legs count, the Qwen route and the record of a Qwen review, what follows a
+failed leg, the single-family fallback, which never accepts or converges a change, and the
+patch-id exception at landing. The project verifier-panel rule
+(`.claude/rules/external/verifier-panel.md`) holds what this project adds to them. A
+required family is never dropped, for cost or for any other reason. While a QA STEP waits
+for a leg of the pair or for a required third leg it is a ?HOLD (a proposal, per
+Blocked-verification) on that STEP, and the run continues other authorized work as cycle
+step 9 and the serial-apply rule of the loop section allow; an already authorized build may
+proceed during a family outage. Every graded finding is checked at source. QA is dispatched
+read-only, the Qwen leg on the route that fleet standard 18 names for it and every other leg
+via `orch-verify`; judge by the result signal, not by grepping worker output.
 
 ## Gates and merge (cleanlanguage)
 
