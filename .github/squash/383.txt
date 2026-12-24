@@ -1,4 +1,4 @@
-Follow fleet standards 13 and 18 in the review rules (#NEXT)
+Follow fleet standards 13 and 18 in the review rules (#383)
 
 The review rules of this project stand in the command file
 .claude/commands/flow.md and in the rule file
@@ -78,7 +78,7 @@ What each changed file does:
   sha256.
 - .github/workflows/orchestration-registry.yml has 1 changed word in a
   comment: it names the OPENAI ROLE LIMIT as flow.md does.
-- .github/squash/NEXT.txt is this message.
+- .github/squash/383.txt is this message.
 
 The pinned sha256 values of both tools match the edited texts.
 Settling the cost-cap rule moves 4 of them: the rows of the seeding
