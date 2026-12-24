@@ -1450,6 +1450,20 @@ def _load_gate_module():
     return module
 
 
+class _SpelledPath:
+    """A path object (os.PathLike) whose str() says nothing of its path: os.fspath returns the
+    spelling it was given, a str or a bytes, and str() returns a plain name."""
+
+    def __init__(self, spelling):
+        self._spelling = spelling
+
+    def __fspath__(self):
+        return self._spelling
+
+    def __str__(self):
+        return "plain.json"
+
+
 class EnumeratorOperandShape(unittest.TestCase):
     # The gate no longer joins a relative enumerator operand onto a root it guesses from the
     # registry location, because the hook joins it onto the HOST session root
@@ -1714,12 +1728,98 @@ class CommandLineOperands(unittest.TestCase):
     def test_relative_operand_existing_still_accepted(self):
         # The relative caller shape (the workflow's explicit step and run_all_checks.sh, both run
         # from the repository root) must keep passing when the operand exists from the current
-        # directory.
+        # directory. Exit 0 alone does not show that: a gate that read the operand as an absent
+        # optional registry, or that validated another file in its place, exits 0 too. The output
+        # must say OK and name the operand as it was passed.
         with tempfile.TemporaryDirectory() as d:
-            _write(d, {"version": 1})
-            r = subprocess.run([sys.executable, "-I", str(VALIDATOR), "orchestration.json"],
+            operand = _write(d, {"version": 1}).name
+            self.assertFalse(os.path.isabs(operand))
+            r = subprocess.run([sys.executable, "-I", str(VALIDATOR), operand],
                                capture_output=True, text=True, cwd=d)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("check-orchestration-registry: OK ({}: ".format(operand), r.stdout)
+            self.assertNotIn("nothing to validate", r.stdout)
+
+    # The refusal of a missing relative operand names the current directory, and os.getcwd()
+    # raises when that directory cannot be named, as it does once the directory was removed. The
+    # gate used to call it with no handler while it prepared the refusal text, before validate()
+    # looked at the operand, so every relative operand ended in an uncaught traceback there. The
+    # 3 cases below hold that the name of the directory decides nothing: an operand that exists
+    # is judged by validate(), and a missing one is refused by name, with words for the directory
+    # that cannot be named. An uncaught exception also exits 1, so each case requires its own
+    # message and no traceback, not the exit alone.
+    def _run_from_removed_folder(self, operand):
+        # Run the gate as a child whose current directory was removed before the child started.
+        # The child inherits the current directory of this process, which moves into a new empty
+        # folder, removes it, and moves back on every path out.
+        d = tempfile.mkdtemp()
+        before = os.getcwd()
+        os.chdir(d)
+        try:
+            os.rmdir(d)
+            with self.assertRaises(OSError, msg="precondition: the removed folder cannot be named"):
+                os.getcwd()
+            return subprocess.run([sys.executable, "-I", str(VALIDATOR), operand],
+                                  capture_output=True, text=True)
+        finally:
+            os.chdir(before)
+            shutil.rmtree(d, ignore_errors=True)
+
+    def test_removed_current_folder_dot_operand_judged_by_validate(self):
+        # "." is relative and names the removed folder itself, which lstat on Linux still finds
+        # for as long as a process stays in it, so the operand exists and validate() must judge
+        # it: a folder is not a regular file. That is the verdict "." gets from a folder that can
+        # be named. Whether lstat finds such a folder on another system was not observed.
+        r = self._run_from_removed_folder(".")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("FAIL: the registry (.) is not a regular file", r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
+        self.assertNotIn("nothing to validate", r.stdout)
+
+    def test_removed_current_folder_missing_operand_refused_by_name(self):
+        # Nothing can exist in the removed folder, so each relative name is missing from it. The
+        # gate must refuse the operand by name as a wrong-directory launch, and say that the
+        # current directory cannot be named where it would otherwise print its path.
+        for operand in (".aiqt/orchestration.json", "orchestration.json"):
+            with self.subTest(operand=operand):
+                r = self._run_from_removed_folder(operand)
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("FAIL: relative operand {!r} does not exist from the current directory "
+                              "(which cannot be named: ".format(operand), r.stderr)
+                self.assertIn("wrong directory", r.stderr)
+                self.assertNotIn("Traceback", r.stderr)
+                self.assertNotIn("nothing to validate", r.stdout)
+
+    def test_existing_relative_operand_validated_when_folder_cannot_be_named(self):
+        # No regular file can be put into a removed folder, so the verdict on a valid registry
+        # named by a relative operand is held in-process instead: this process moves into a
+        # folder that holds the registry, and os.getcwd raises FileNotFoundError, the error a
+        # removed folder gives, for as long as the gate runs. The registry must be read and
+        # validated, exit 0 with an output that says OK and names the operand.
+        gate = _load_gate_module()
+        real_getcwd = os.getcwd
+
+        def failing_getcwd():
+            raise FileNotFoundError(2, "No such file or directory")
+
+        out, err = io.StringIO(), io.StringIO()
+        with tempfile.TemporaryDirectory() as d:
+            operand = _write(d, {"version": 1}).name
+            before = real_getcwd()
+            os.chdir(d)
+            gate.os.getcwd = failing_getcwd
+            try:
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    try:
+                        gate.main(["check-orchestration-registry.py", operand])
+                        code = 0
+                    except SystemExit as exc:
+                        code = exc.code if exc.code is not None else 0
+            finally:
+                gate.os.getcwd = real_getcwd
+                os.chdir(before)
+        self.assertEqual(code, 0, out.getvalue() + err.getvalue())
+        self.assertIn("check-orchestration-registry: OK ({}: ".format(operand), out.getvalue())
 
     def test_absolute_nonexistent_operand_still_absent(self):
         # A plain ABSOLUTE operand naming a nonexistent path keeps passing as an absent optional
@@ -1783,9 +1883,15 @@ class CommandLineOperands(unittest.TestCase):
                     self._assert_cli_refused([good, bad, good], needle, named=bad)
 
     def test_one_plain_operand_still_accepted(self):
-        # The single-path caller shape (the workflow and run_all_checks.sh) must keep passing.
+        # The single-path caller shape (the workflow and run_all_checks.sh) must keep passing: exit
+        # 0, with an output that says OK and names the operand as it was passed. Exit 0 alone
+        # would also pass a gate that validated another file in place of the operand.
         with tempfile.TemporaryDirectory() as d:
-            self.assertEqual(_run(_write(d, {"version": 1})), 0)
+            operand = str(_write(d, {"version": 1}))
+            r = _run_full(operand)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("check-orchestration-registry: OK ({}: ".format(operand), r.stdout)
+            self.assertNotIn("nothing to validate", r.stdout)
 
     def test_absolute_missing_trailing_slash_operand_refused(self):
         # An absolute nonexistent operand ending with "/", "/.", or "/.." can never name a regular
@@ -1854,6 +1960,27 @@ class NulOperand(unittest.TestCase):
     def test_nul_path_refused_cleanly_by_validate(self):
         gate = _load_gate_module()
         self._assert_clean_nul_refusal(lambda: gate.validate("a\0b.json"), "registry path")
+
+    # validate() takes every kind of path os.lstat takes, and os.lstat raises the same ValueError
+    # for a NUL in each. The 2 cases below feed the kinds whose str() does not show the NUL: a
+    # gate that looked for it in str(path) would let both through to os.lstat. The refusal names
+    # the path as the str path of the same spelling is named.
+    def test_nul_bytes_path_refused_cleanly_by_validate(self):
+        # str() of a bytes path is its repr, which spells the 0 byte with the 4 characters \x00.
+        gate = _load_gate_module()
+        self.assertNotIn("\0", str(b"a\0b.json"), "precondition: str() hides the 0 byte")
+        self._assert_clean_nul_refusal(lambda: gate.validate(b"a\0b.json"), "registry path")
+
+    def test_nul_path_object_refused_cleanly_by_validate(self):
+        # A path object is read through os.fspath, not through str(): _SpelledPath answers str()
+        # with a plain name, and carries the NUL in a str spelling and in a bytes spelling. The
+        # pathlib path, whose str() does show the NUL, keeps the refusal it had.
+        gate = _load_gate_module()
+        for kind, path in (("str spelling", _SpelledPath("a\0b.json")),
+                           ("bytes spelling", _SpelledPath(b"a\0b.json")),
+                           ("pathlib", Path("a\0b.json"))):
+            with self.subTest(kind=kind):
+                self._assert_clean_nul_refusal(lambda: gate.validate(path), "registry path")
 
 
 class ControlCharacterMessages(unittest.TestCase):
@@ -2076,6 +2203,47 @@ class ControlCharacterMessages(unittest.TestCase):
             self.assertIn("OK ({}: ".format(good), r.stdout)
             self.assertNotIn(repr(str(good)), r.stdout)
 
+    def test_bytes_and_path_object_paths_print_as_the_str_path(self):
+        # validate() takes every kind of path the os calls take, and each message must name the
+        # path as it names the str path of the same spelling. A gate that printed str(path) named
+        # a bytes path by its repr, with the b prefix and the quotes, and a path object by
+        # whatever its str() returns. For the OK message, the absence message, and a refusal on
+        # stderr, the exit and both outputs of a pathlib path, a bytes path, and a path object
+        # with a str or a bytes spelling must equal those of the str path, character for
+        # character; the pathlib path held that before and must keep it.
+        gate = _load_gate_module()
+
+        def outcome(path):
+            out, err = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                try:
+                    gate.validate(path)
+                    code = 0
+                except SystemExit as exc:
+                    code = exc.code if exc.code is not None else 0
+            return code, out.getvalue(), err.getvalue()
+
+        with tempfile.TemporaryDirectory() as d:
+            good = str(_write(d, {"version": 1}))
+            missing = str(Path(d) / "no-such-registry.json")
+            bad = str(Path(d) / "bad.json")
+            Path(bad).write_text("{", encoding="utf-8")
+            for message, text, code, needle in (
+                    ("OK", good, 0, "check-orchestration-registry: OK ({}: ".format(good)),
+                    ("absence", missing, 0,
+                     "check-orchestration-registry: no {} (optional); ".format(missing)),
+                    ("refusal", bad, 1,
+                     "check-orchestration-registry: FAIL: {} is not valid JSON".format(bad))):
+                expected = outcome(text)
+                self.assertEqual(expected[0], code, expected)
+                self.assertIn(needle, expected[1] + expected[2])
+                for kind, path in (("pathlib", Path(text)),
+                                   ("bytes", os.fsencode(text)),
+                                   ("path object, str spelling", _SpelledPath(text)),
+                                   ("path object, bytes spelling", _SpelledPath(os.fsencode(text)))):
+                    with self.subTest(message=message, kind=kind):
+                        self.assertEqual(outcome(path), expected)
+
 
 class OperandPresenceRace(unittest.TestCase):
     # The relative, trailing, and ".." operand rules do not lstat the operand themselves. A rule that did,
@@ -2083,28 +2251,81 @@ class OperandPresenceRace(unittest.TestCase):
     # but removed before validate()'s as an absent optional registry with exit 0, the silent-disable
     # outcome those rules exist to refuse. Presence is decided by 1 lstat of the operand, the one
     # in validate(), so there is no second look that could differ from the first. Nothing is
-    # removed in these cases. They simulate a second look in-process: os.lstat is the real one for
-    # the first call on the operand and raises FileNotFoundError on every later call, so a second
-    # look, if the gate took one, would find nothing. _run_racing requires exactly 1 lstat of the
-    # operand, so on the real gate the injected error is never raised, and it requires that the
-    # output never holds "nothing to validate". An operand that really vanished after that 1 lstat
-    # is not simulated here: the gate would fail at the open, with "is present but unreadable" and
-    # exit 1.
+    # removed in these cases. They simulate a second look in-process. A look is a call of
+    # os.lstat, os.stat, os.access, os.path.exists, or os.path.lexists on the operand: on a path
+    # spelled as the operand, or on any other spelling behind which the real os.lstat or os.stat
+    # finds the same file (the same st_dev and st_ino), such as the absolute or the normalized
+    # form of the operand. The first look is answered by the real function; every later one
+    # finds nothing (FileNotFoundError from os.lstat and os.stat, False from the other 3), so a
+    # second look, if the gate took one, would differ from the first. _run_racing requires
+    # exactly 1 look, by os.lstat on the spelling that was passed, so on the real gate nothing is
+    # injected, and it requires that the output never holds "nothing to validate". The gate
+    # module is loaded after the 5 names are replaced, so a name it binds at import is replaced
+    # too. A call made by one of the 5 functions for its own work is part of that look, not a
+    # further one.
+    # What these cases still do not see:
+    #   - a look that reaches the file through none of the 5 names: os.open (the gate opens the
+    #     operand to read it after the decision, so an open is not counted, and neither is an
+    #     open that probed for presence before it), os.scandir or os.listdir on the folder that
+    #     holds the operand, os.readlink, a function of the posix module called directly, a
+    #     helper that kept its own reference to one of the real functions, or a child process;
+    #   - a look by a file descriptor, or by a path relative to a directory descriptor (dir_fd);
+    #   - a look by another spelling at a moment when the file is not there: another spelling
+    #     is known only by the file found behind it;
+    #   - an operand that really vanished after the 1 lstat: the gate would fail at the open,
+    #     with "is present but unreadable" and exit 1.
     def _run_racing(self, operand):
-        gate = _load_gate_module()
-        real_lstat = os.lstat
-        calls = []
+        real_lstat, real_stat = os.lstat, os.stat
+        target = real_lstat(operand)
+        looks = []
+        answering = []
 
-        def racing_lstat(path, *args, **kwargs):
-            if str(path) == operand:
-                calls.append(str(path))
-                if len(calls) > 1:
-                    raise FileNotFoundError(2, "No such file or directory", str(path))
-            return real_lstat(path, *args, **kwargs)
+        def names_operand(path):
+            if isinstance(path, int):
+                return False
+            try:
+                if os.fsdecode(os.fspath(path)) == operand:
+                    return True
+            except TypeError:
+                return False
+            for probe in (real_lstat, real_stat):
+                try:
+                    if os.path.samestat(probe(path), target):
+                        return True
+                except (OSError, ValueError):
+                    pass
+            return False
 
+        def gone_error(path):
+            raise FileNotFoundError(2, "No such file or directory", os.fsdecode(os.fspath(path)))
+
+        def gone_false(path):
+            return False
+
+        def racing(name, real_call, gone):
+            def look(path, *args, **kwargs):
+                if answering or not names_operand(path):
+                    return real_call(path, *args, **kwargs)
+                looks.append((name, os.fsdecode(os.fspath(path))))
+                if len(looks) > 1:
+                    return gone(path)
+                answering.append(name)
+                try:
+                    return real_call(path, *args, **kwargs)
+                finally:
+                    answering.pop()
+            return look
+
+        replaced = [(os, "lstat", gone_error), (os, "stat", gone_error), (os, "access", gone_false),
+                    (os.path, "exists", gone_false), (os.path, "lexists", gone_false)]
+        real = [(holder, attr, getattr(holder, attr)) for holder, attr, _ in replaced]
         out, err = io.StringIO(), io.StringIO()
-        gate.os.lstat = racing_lstat
+        for (holder, attr, gone), (_, _, real_call) in zip(replaced, real):
+            name = ("os." if holder is os else "os.path.") + attr
+            setattr(holder, attr, racing(name, real_call, gone))
         try:
+            gate = _load_gate_module()
+            self.assertIs(gate.os, os, "precondition: the gate uses the os module replaced here")
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
                 try:
                     gate.main(["check-orchestration-registry.py", operand])
@@ -2112,9 +2333,11 @@ class OperandPresenceRace(unittest.TestCase):
                 except SystemExit as exc:
                     code = exc.code if exc.code is not None else 0
         finally:
-            gate.os.lstat = real_lstat
-        self.assertEqual(len(calls), 1,
-                         "the operand must be lstat'ed exactly once, or the rules race validate()")
+            for holder, attr, real_call in real:
+                setattr(holder, attr, real_call)
+        self.assertEqual(looks, [("os.lstat", operand)],
+                         "the gate must look at the operand exactly once, by os.lstat on the spelling "
+                         "it was passed, or the rules race validate()")
         self.assertNotIn("nothing to validate", out.getvalue(),
                          "a second look at the operand found nothing, and the gate read the operand "
                          "as an absent optional registry")
@@ -2136,8 +2359,8 @@ class OperandPresenceRace(unittest.TestCase):
         # A valid registry named by a RELATIVE operand. The gate looks at the operand once, so the
         # simulated second look, which would find nothing, is never taken: the registry is read
         # and validated, exit 0 with OK. The gate reads a relative operand from the current
-        # directory of this process, and _run_racing counts the os.lstat calls whose path is
-        # spelled exactly as the operand, so the case moves into the temporary folder and passes
+        # directory of this process, and _run_racing requires the 1 look to be spelled exactly
+        # as the operand, so the case moves into the temporary folder and passes
         # the bare file name. The earlier current directory is restored on every path out, before
         # the temporary folder is removed.
         with tempfile.TemporaryDirectory() as d:

@@ -325,6 +325,19 @@ def _has_display_unsafe_char(text):
     return any(unicodedata.category(ch) in ("Cc", "Cf", "Cs", "Zl", "Zp") for ch in text)
 
 
+def _path_text(path):
+    # The 1 place that turns a registry path into text, for the NUL rule in validate() and for
+    # every message that names the path (_display). os.fspath gives the str or bytes spelling that
+    # the os calls themselves use: str() of a bytes path gives its repr instead (the b prefix and
+    # the quotes, with a 0 byte spelled as the 4 characters \x00, so no NUL to find), and str() of
+    # a path object gives whatever its __str__ returns. os.fsdecode then decodes a bytes spelling
+    # with the filesystem encoding and its error handler, so on POSIX a byte that is not valid
+    # there arrives as a lone surrogate, which _display escapes. A str path and a pathlib path
+    # come back as str() gave them. A value that is no path at all (os.fspath raises TypeError on
+    # it, as os.lstat does) is not turned into a refusal here.
+    return os.fsdecode(os.fspath(path))
+
+
 def _display(path):
     # Name a registry path or operand in gate output. A safe path is echoed verbatim, so the
     # caller-facing messages keep their long-standing spelling; a path carrying a control (0x00
@@ -334,7 +347,9 @@ def _display(path):
     # Formatted with plain {}, a crafted
     # operand puts raw terminal control bytes (or a CR that can forge a log line) into gate stdout
     # and stderr, and a lone surrogate crashes print or, on a surrogateescape stream, leaves as a raw byte.
-    text = str(path)
+    # The text is the one _path_text gives, so a bytes path prints as the str path of the same
+    # spelling does, without the b prefix and the quotes of its repr.
+    text = _path_text(path)
     return repr(text) if _has_display_unsafe_char(text) else text
 
 
@@ -480,11 +495,14 @@ def validate(path, absent_refusal=None):
     # which the handlers below deliberately do not catch, so refuse it here as a clean FAIL. The
     # kernel refuses a NUL inside argv at exec time, and main() refuses a NUL operand before it
     # calls validate(), so only an in-process validate() call can carry one this far; without this
-    # check that call would end in an uncaught traceback rather than a verdict.
-    if "\0" in str(path):
+    # check that call would end in an uncaught traceback rather than a verdict. The NUL is looked
+    # for in the text _path_text gives, the spelling os.lstat itself receives, so a bytes path
+    # holding a 0 byte and a path object whose str() does not show the NUL are refused as well.
+    text = _path_text(path)
+    if "\0" in text:
         _fail("registry path {!r} contains a NUL character; no filesystem path can contain one, so "
               "it is refused rather than raised out of os.lstat as an uncaught "
-              "ValueError".format(str(path)))
+              "ValueError".format(text))
     # Presence, matching the hook: a genuine FileNotFoundError on lstat is absence (pass); any other
     # stat fault (a permission error, a symlink loop) or a read failure (a dangling symlink follows to a
     # missing target) is a present-but-unreadable registry, which the hook classifies `bad`, so fail
@@ -1132,7 +1150,7 @@ def main(argv):
     #     and is usually the residue of an unset or empty shell variable, as in `... "$REG"`;
     #   - an operand containing a NUL character, which no filesystem path can contain: os.lstat
     #     raises ValueError (not OSError) on it. Without this refusal validate() refuses it instead, but only
-    #     as the single operand, with no leading dash and, if relative, from a folder that exists. The kernel
+    #     as the single operand and with no leading dash. The kernel
     #     refuses a NUL inside argv at exec time, so only an in-process main() call can carry one here;
     #   - an operand whose first character is a Unicode dash (category Pd, such as an en dash, or
     #     the minus sign U+2212): the copy-paste-mangled spelling of an ASCII option, which the
@@ -1194,11 +1212,19 @@ def main(argv):
     # order of the chain below: relative beats trailing beats "..".
     absent_refusal = None
     if operands and not os.path.isabs(operands[0]):
-        absent_refusal = ("relative operand {!r} does not exist from the current directory ({!r}); the "
+        # The refusal names the current directory for its reader. That is no look at the operand,
+        # and os.getcwd() raises OSError when the directory cannot be named (it was removed, for
+        # example). The failure decides nothing: the text is prepared with words for that case,
+        # and validate() judges the operand by its lstat as it does from any other directory.
+        try:
+            where = repr(os.getcwd())
+        except OSError as exc:
+            where = "which cannot be named: {}".format(exc)
+        absent_refusal = ("relative operand {!r} does not exist from the current directory ({}); the "
                           "in-tree callers pass a relative registry path from the repository root, so a "
                           "missing relative operand means the gate ran in the wrong directory, and it is "
                           "refused rather than read as the path of an absent optional "
-                          "registry".format(operands[0], os.getcwd()))
+                          "registry".format(operands[0], where))
     elif operands and (
             operands[0].endswith("/") or operands[0].endswith("/.") or operands[0].endswith("/..")):
         absent_refusal = ("absolute operand {!r} ends with \"/\", \"/.\", or \"/..\" and names no existing "
