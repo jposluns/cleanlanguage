@@ -556,7 +556,7 @@ the builds that a case runs in a 2nd clone of its own:
     cleanlanguage/ less both manifests and the short skill, with
     skills/cleanlanguage/ flattened.
 43. In a 2nd clone, a commit that removes the short skill,
-    cleanlanguage/skills/cleanlanguage-short/SKILL.md, and leaves the
+    cleanlanguage/skills/cleanlanguage-8k/SKILL.md, and leaves the
     Claude Code manifest declaring it is refused with a message that names
     the file and leaves no output in dist/.
 44. In a 2nd clone each, a commit that leaves the short skill at a version
@@ -709,13 +709,13 @@ REFERENCE_EDITS = (
      b"    cleanlanguage/references/*) blob=\"HEAD:cleanlanguage/skills/cleanlanguage/${entry#cleanlanguage/}\" ;;\n"
      b"    *) blob=\"HEAD:${entry}\" ;;\n"),
     (b"'^cleanlanguage/(LICENSE|NOTICE\\.md|plugin\\.json|",
-     b"'^cleanlanguage/(LICENSE|NOTICE\\.md|plugin\\.json|skills/cleanlanguage-short/SKILL\\.md|"),
+     b"'^cleanlanguage/(LICENSE|NOTICE\\.md|plugin\\.json|skills/cleanlanguage-8k/SKILL\\.md|"),
     (b"      | grep -Fvx 'cleanlanguage/NOTICE.md' \\\n",
      b"      | grep -Fvx 'cleanlanguage/NOTICE.md' \\\n"
-     b"      | grep -Fvx 'cleanlanguage/skills/cleanlanguage-short/SKILL.md' \\\n"),
+     b"      | grep -Fvx 'cleanlanguage/skills/cleanlanguage-8k/SKILL.md' \\\n"),
     (b"rmdir \"${staging}/cleanlanguage/skills\"\n",
-     b"rm \"${staging}/cleanlanguage/skills/cleanlanguage-short/SKILL.md\"\n"
-     b"rmdir \"${staging}/cleanlanguage/skills/cleanlanguage-short\"\n"
+     b"rm \"${staging}/cleanlanguage/skills/cleanlanguage-8k/SKILL.md\"\n"
+     b"rmdir \"${staging}/cleanlanguage/skills/cleanlanguage-8k\"\n"
      b"rmdir \"${staging}/cleanlanguage/skills\"\n"),
 )
 KEEP = "keep.txt"
@@ -1602,7 +1602,7 @@ class DistTests(unittest.TestCase):
             self.assertEqual(sorted(names), sorted(self.tree_files))
             for required in ("cleanlanguage/.claude-plugin/plugin.json", "cleanlanguage/plugin.json",
                              "cleanlanguage/skills/cleanlanguage/SKILL.md",
-                             "cleanlanguage/skills/cleanlanguage-short/SKILL.md"):
+                             "cleanlanguage/skills/cleanlanguage-8k/SKILL.md"):
                 self.assertIn(required, names)
             for name in names:
                 self.assertEqual(archive.read(name), git("-C", str(self.clone), "cat-file", "blob", "HEAD:" + name),
@@ -1892,7 +1892,7 @@ class DistTests(unittest.TestCase):
             if name.startswith("cleanlanguage/skills/cleanlanguage/") else name
             for name in self.tree_files
             if name not in ("cleanlanguage/.claude-plugin/plugin.json", "cleanlanguage/plugin.json",
-                            "cleanlanguage/skills/cleanlanguage-short/SKILL.md"))
+                            "cleanlanguage/skills/cleanlanguage-8k/SKILL.md"))
         for zip_name in ("cleanlanguage.zip", "cleanlanguage-%s.zip" % self.version):
             with self.subTest(zip_name), zipfile.ZipFile(self.dist / zip_name) as archive:
                 names = archive.namelist()
@@ -2046,7 +2046,7 @@ class DistTests(unittest.TestCase):
                               % (manifest, self.version), proc.stderr)
                 self.assertEqual(outputs(clone / "dist"), [], "a refused build left output in dist/")
 
-    SHORT_SKILL = "cleanlanguage/skills/cleanlanguage-short/SKILL.md"
+    SKILL_8K = "cleanlanguage/skills/cleanlanguage-8k/SKILL.md"
 
     def build_after_commit(self, folder: str, change, message: str) -> tuple:
         """In a 2nd clone of its own named folder, call change with the
@@ -2072,11 +2072,11 @@ class DistTests(unittest.TestCase):
         and leaves the Claude Code manifest declaring it is refused with a
         message that names the file, and leaves no output in dist/."""
         clone, proc = self.build_after_commit("missing-short-clone",
-                                              lambda clone: (clone / self.SHORT_SKILL).unlink(),
+                                              lambda clone: (clone / self.SKILL_8K).unlink(),
                                               "short skill case: file removed")
         self.assertEqual(proc.returncode, 1, proc.stderr)
         self.assertIn("release-package: %s is missing at HEAD, but cleanlanguage/.claude-plugin/plugin.json "
-                      "declares ./skills/cleanlanguage-short" % self.SHORT_SKILL, proc.stderr)
+                      "declares ./skills/cleanlanguage-8k" % self.SKILL_8K, proc.stderr)
         self.assertEqual(outputs(clone / "dist"), [], "a refused build left output in dist/")
 
     def test_stale_short_skill_stamp_refusal(self):
@@ -2097,7 +2097,7 @@ class DistTests(unittest.TestCase):
                  "Released date (none) at HEAD does not match SKILL.md (%s)" % dates[0])):
             with self.subTest(label):
                 def change(clone: Path):
-                    path = clone / self.SHORT_SKILL
+                    path = clone / self.SKILL_8K
                     text = path.read_text(encoding="utf-8").split("\n")
                     found = [index for index, line in enumerate(text) if line.startswith(key)]
                     self.assertEqual(len(found), 1, "the short skill does not hold exactly 1 %s line" % key)
@@ -2105,7 +2105,7 @@ class DistTests(unittest.TestCase):
                     path.write_text("\n".join(text), encoding="utf-8")
                 clone, proc = self.build_after_commit("stale-short-clone", change, "short skill case: %s" % label)
                 self.assertEqual(proc.returncode, 1, proc.stderr)
-                self.assertIn("release-package: %s %s" % (self.SHORT_SKILL, reason), proc.stderr)
+                self.assertIn("release-package: %s %s" % (self.SKILL_8K, reason), proc.stderr)
                 self.assertEqual(outputs(clone / "dist"), [], "a refused build left output in dist/")
 
     def test_undeclared_short_skill_builds(self):
@@ -2119,10 +2119,10 @@ class DistTests(unittest.TestCase):
                 def change(clone: Path):
                     manifest = clone / "cleanlanguage" / ".claude-plugin" / "plugin.json"
                     text = manifest.read_text(encoding="utf-8")
-                    declared = ', "./skills/cleanlanguage-short"'
+                    declared = ', "./skills/cleanlanguage-8k"'
                     self.assertEqual(text.count(declared), 1, "the manifest does not declare the short skill once")
                     manifest.write_text(text.replace(declared, ""), encoding="utf-8")
-                    path = clone / self.SHORT_SKILL
+                    path = clone / self.SKILL_8K
                     if removed:
                         path.unlink()
                     else:
@@ -2136,7 +2136,7 @@ class DistTests(unittest.TestCase):
                 self.assertEqual(outputs(clone / "dist"), self.names)
                 tree = git("-C", str(clone), "ls-tree", "-r", "--name-only", "HEAD", "--",
                            "cleanlanguage").decode("utf-8").splitlines()
-                self.assertEqual(self.SHORT_SKILL in tree, not removed)
+                self.assertEqual(self.SKILL_8K in tree, not removed)
                 with zipfile.ZipFile(clone / "dist" / self.plugin_name) as archive:
                     self.assertEqual(sorted(n for n in archive.namelist() if not n.endswith("/")), sorted(tree))
 
@@ -2146,10 +2146,10 @@ class DistTests(unittest.TestCase):
         plugin zip is refused by the required-entry check, which requires
         the short skill since the Claude Code manifest declares it."""
         self.assert_refusal_after_revert("plugin-required-short-clone", (
-            (self.PLUGIN_EXTRACT, self.PLUGIN_EXTRACT + 'rm "${work}/plugin/%s"\n' % self.SHORT_SKILL),
+            (self.PLUGIN_EXTRACT, self.PLUGIN_EXTRACT + 'rm "${work}/plugin/%s"\n' % self.SKILL_8K),
             (self.PLUGIN_EXPECTED, self.PLUGIN_EXPECTED.replace(
-                "| LC_ALL=C sort", "| grep -Fvx '%s' | LC_ALL=C sort" % self.SHORT_SKILL)),
-        ), "release-package: the plugin archive is missing %s" % self.SHORT_SKILL)
+                "| LC_ALL=C sort", "| grep -Fvx '%s' | LC_ALL=C sort" % self.SKILL_8K)),
+        ), "release-package: the plugin archive is missing %s" % self.SKILL_8K)
 
     def test_refused_tag_leaves_nothing(self):
         self.assert_refused_leaves_nothing("--tag", "v0.0.0", reason="does not match the tag (v0.0.0)")
@@ -4944,7 +4944,7 @@ class TraceReaderTests(unittest.TestCase):
                       "test_plugin_required_entry_refusal_after_revert", "test_sums_grammar_refusal",
                       "test_sums_malformed_digest_refusal", "PLUGIN_BLOB_CMP",
                       "test_cross_archive_refusal_after_revert", "test_stale_manifest_version_refusal",
-                      "SHORT_SKILL", "build_after_commit", "test_missing_short_skill_refusal",
+                      "SKILL_8K", "build_after_commit", "test_missing_short_skill_refusal",
                       "test_stale_short_skill_stamp_refusal", "test_undeclared_short_skill_builds",
                       "test_plugin_required_short_skill_refusal_after_revert",
                       "test_refused_tag_leaves_nothing",

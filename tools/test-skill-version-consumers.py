@@ -401,10 +401,10 @@ def gate_verdict(gate, skill_text: str):
 # the packager refuses a build whose short skill names another version or
 # another Released date than SKILL.md, so run_packager gives the short skill
 # of each fixture the stamp of the fixture's SKILL.md.
-SHORT_SKILL = "cleanlanguage/skills/cleanlanguage-short/SKILL.md"
-HEAD_SHORT_READ = subprocess.run(["git", "-C", str(REPO), "show", "HEAD:" + SHORT_SKILL],
+SKILL_8K = "cleanlanguage/skills/cleanlanguage-8k/SKILL.md"
+HEAD_8K_READ = subprocess.run(["git", "-C", str(REPO), "show", "HEAD:" + SKILL_8K],
                                  capture_output=True, text=True)
-HEAD_SHORT = HEAD_SHORT_READ.stdout if HEAD_SHORT_READ.returncode == 0 else None
+HEAD_8K = HEAD_8K_READ.stdout if HEAD_8K_READ.returncode == 0 else None
 
 
 def short_skill_with(skill_text: str) -> str:
@@ -416,11 +416,11 @@ def short_skill_with(skill_text: str) -> str:
     reads the short skill, and the text at HEAD is returned unchanged."""
     matched, version = gate_verdict(LINKS, skill_text)
     if not matched:
-        return HEAD_SHORT
+        return HEAD_8K
     dates = [line.split(":", 1)[1].strip() for line in skill_text.replace("\r", "\n").split("\n")
              if line.startswith("Released:")]
     out = []
-    for line in HEAD_SHORT.splitlines(keepends=True):
+    for line in HEAD_8K.splitlines(keepends=True):
         if line.startswith("Version:"):
             out.append(f"Version: {version}\n")
             if dates:
@@ -575,8 +575,8 @@ def run_packager(version_block: str | None, plugin_version: str, locale: str | N
                 data["version"] = plugin_version
                 pj.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
             # The short skill carries the stamp too, and the packager holds it to SKILL.md.
-            if HEAD_SHORT is not None and raw_skill is None:
-                (wt / SHORT_SKILL).write_text(short_skill_with(skill), encoding="utf-8")
+            if HEAD_8K is not None and raw_skill is None:
+                (wt / SKILL_8K).write_text(short_skill_with(skill), encoding="utf-8")
             if tree_edit is not None:
                 tree_edit(wt)
             # core.autocrlf=false commits each file's bytes as written, so a
@@ -864,7 +864,7 @@ class PackagerLicenceCopyTest(unittest.TestCase):
                               f"(HEAD:cleanlanguage/{name})", stderr)
 
 
-@unittest.skipIf(HEAD_SHORT is None, "HEAD holds no short skill")
+@unittest.skipIf(HEAD_8K is None, "HEAD holds no short skill")
 class PackagerShortSkillTest(unittest.TestCase):
     """The Claude Code manifest at HEAD declares the short skill, so the
     packager requires it at HEAD and holds its Version and Released lines to
@@ -872,13 +872,13 @@ class PackagerShortSkillTest(unittest.TestCase):
 
     @staticmethod
     def restore(wt: Path) -> None:
-        (wt / SHORT_SKILL).write_text(HEAD_SHORT, encoding="utf-8")
+        (wt / SKILL_8K).write_text(HEAD_8K, encoding="utf-8")
 
     @staticmethod
     def restamp(wt: Path, key: str, line: str) -> None:
         """Replace the only line of the short skill that starts with ``key``
         by ``line``, or drop it when ``line`` is empty."""
-        path = wt / SHORT_SKILL
+        path = wt / SKILL_8K
         lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
         found = [index for index, text in enumerate(lines) if text.startswith(key)]
         if len(found) != 1:
@@ -891,11 +891,11 @@ class PackagerShortSkillTest(unittest.TestCase):
                     if line.startswith("Released:")).split(":", 1)[1].strip()
         for key, line, reason in (
                 ("Version:", "Version: 0.0.1",
-                 f"{SHORT_SKILL} version (0.0.1) does not match SKILL.md ({HEAD_VERSION})"),
+                 f"{SKILL_8K} version (0.0.1) does not match SKILL.md ({HEAD_VERSION})"),
                 ("Released:", "Released: 2001-02-03",
-                 f"{SHORT_SKILL} Released date (2001-02-03) at HEAD does not match SKILL.md ({date})"),
-                ("Released:", "", f"{SHORT_SKILL} Released date (none) at HEAD does not match SKILL.md ({date})"),
-                ("Released:", "Released: soon", f"the Released line in {SHORT_SKILL} at HEAD is malformed")):
+                 f"{SKILL_8K} Released date (2001-02-03) at HEAD does not match SKILL.md ({date})"),
+                ("Released:", "", f"{SKILL_8K} Released date (none) at HEAD does not match SKILL.md ({date})"),
+                ("Released:", "Released: soon", f"the Released line in {SKILL_8K} at HEAD is malformed")):
             with self.subTest(line or f"no {key} line"):
                 code, stderr = run_packager(None, HEAD_VERSION, tree_edit=lambda wt: self.restamp(wt, key, line),
                                             checkout_edit=self.restore)
@@ -903,11 +903,11 @@ class PackagerShortSkillTest(unittest.TestCase):
                 self.assertIn(f"release-package: {reason}", stderr)
 
     def test_a_short_skill_missing_at_head_fails_whatever_the_worktree_holds(self):
-        code, stderr = run_packager(None, HEAD_VERSION, tree_edit=lambda wt: (wt / SHORT_SKILL).unlink(),
+        code, stderr = run_packager(None, HEAD_VERSION, tree_edit=lambda wt: (wt / SKILL_8K).unlink(),
                                     checkout_edit=self.restore)
         self.assertEqual(code, 1, stderr)
-        self.assertIn(f"release-package: {SHORT_SKILL} is missing at HEAD, but "
-                      "cleanlanguage/.claude-plugin/plugin.json declares ./skills/cleanlanguage-short", stderr)
+        self.assertIn(f"release-package: {SKILL_8K} is missing at HEAD, but "
+                      "cleanlanguage/.claude-plugin/plugin.json declares ./skills/cleanlanguage-8k", stderr)
 
     def test_a_stamp_that_differs_in_the_worktree_only_builds(self):
         code, stderr = run_packager(None, HEAD_VERSION,
@@ -924,7 +924,7 @@ class PackagerShortSkillTest(unittest.TestCase):
         self.assertEqual(code, 0, stderr)
         code, stderr = run_packager(tree_edit=self.restore, **fixture)
         self.assertEqual(code, 1, stderr)
-        self.assertIn(f"release-package: {SHORT_SKILL} version ({HEAD_VERSION}) does not match SKILL.md (1.2.3)",
+        self.assertIn(f"release-package: {SKILL_8K} version ({HEAD_VERSION}) does not match SKILL.md (1.2.3)",
                       stderr)
 
 

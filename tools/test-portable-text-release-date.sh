@@ -82,7 +82,7 @@ work="${scratch}/work"
 skill="cleanlanguage/skills/cleanlanguage/SKILL.md"
 eleven="site/downloads/cleanlanguage-instructions-11k.md"
 eight="site/downloads/cleanlanguage-instructions-8k.md"
-short="cleanlanguage/skills/cleanlanguage-short/SKILL.md"
+short="cleanlanguage/skills/cleanlanguage-8k/SKILL.md"
 
 fresh() {
   rm -rf "${work}"
@@ -97,7 +97,7 @@ fresh() {
   cp -R "${repo_root}/tools/vendor" "${work}/tools/vendor"
   cp -R "${repo_root}/cleanlanguage/skills/cleanlanguage" "${work}/cleanlanguage/skills/cleanlanguage"
   # --update, which record runs, requires the short skill of the plugin.
-  cp -R "${repo_root}/cleanlanguage/skills/cleanlanguage-short" "${work}/cleanlanguage/skills/cleanlanguage-short"
+  cp -R "${repo_root}/cleanlanguage/skills/cleanlanguage-8k" "${work}/cleanlanguage/skills/cleanlanguage-8k"
   cp -p "${repo_root}"/site/downloads/*.md "${work}/site/downloads/"
   cp -R "${repo_root}/site-src" "${work}/site-src"
   cp -p "${repo_root}/.baseline/pin.toml" "${work}/.baseline/pin.toml"

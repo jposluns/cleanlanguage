@@ -614,12 +614,12 @@ esac
 # Released line through the shared extractor. A short skill that is absent
 # at HEAD is left absent, so the packager refuses the build when the
 # manifest declares it.
-short_skill="cleanlanguage/skills/cleanlanguage-short/SKILL.md"
+short_skill="cleanlanguage/skills/cleanlanguage-8k/SKILL.md"
 if [ -e "${short_skill}" ]; then
   sed -i -E "s/^(Version:[[:space:]]*)[0-9][0-9.]*/\1${dry_version}/" "${short_skill}"
   grep -qE "^Version:[[:space:]]*${dry_version}([[:space:]]|\$)" "${short_skill}" \
     || fail "could not set the dry-run version in ${short_skill}"
-  python3 -I - "${dry_date}" "${short_skill}" <<'PYSHORT'
+  python3 -I - "${dry_date}" "${short_skill}" <<'PY8K'
 import re
 import sys
 from pathlib import Path
@@ -631,7 +631,7 @@ if vi + 1 < len(lines) and lines[vi + 1].startswith("Released:"):
 else:
     lines.insert(vi + 1, "Released: " + d)
 p.write_bytes("\n".join(lines).encode("utf-8"))
-PYSHORT
+PY8K
   grep -qE "^Released:[[:space:]]*${dry_date}[[:space:]]*\$" "${short_skill}" \
     || fail "could not set the dry-run Released date in ${short_skill}"
 fi

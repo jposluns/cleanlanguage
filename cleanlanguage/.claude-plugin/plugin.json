@@ -13,5 +13,5 @@
   "license": "Apache-2.0",
   "keywords": ["writing", "editing", "prose", "style", "editorial-standard"],
   "icon": "./assets/CL_icon.png",
-  "skills": ["./skills/cleanlanguage", "./skills/cleanlanguage-short"]
+  "skills": ["./skills/cleanlanguage", "./skills/cleanlanguage-8k"]
 }

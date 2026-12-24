@@ -29,8 +29,8 @@
 #      baseline, whether or not --release-date is given; --release-date adds
 #      the check that the line is present, at any version, and names that date.
 #      When the Claude Code manifest at HEAD declares the short skill, by
-#      ./skills/cleanlanguage-short in its skills list, also requires
-#      cleanlanguage/skills/cleanlanguage-short/SKILL.md at HEAD and fails
+#      ./skills/cleanlanguage-8k in its skills list, also requires
+#      cleanlanguage/skills/cleanlanguage-8k/SKILL.md at HEAD and fails
 #      unless its Version and Released lines, read in the same 2 ways, name
 #      the version and the date of cleanlanguage/skills/cleanlanguage/SKILL.md.
 #   2. Requires every git entry under cleanlanguage/ to carry mode 100644,
@@ -38,7 +38,7 @@
 #      submodules (160000) in 1 comparison.
 #   3. Requires every path to match the package allowlist by shape:
 #      skills/cleanlanguage/SKILL.md, the short skill at
-#      skills/cleanlanguage-short/SKILL.md, the Claude manifest at
+#      skills/cleanlanguage-8k/SKILL.md, the Claude manifest at
 #      .claude-plugin/plugin.json, the Agent Plugins manifest at plugin.json,
 #      agent configuration in agents/, the CL_icon files in assets/, Markdown
 #      references in skills/cleanlanguage/references/, and the licence files
@@ -576,9 +576,9 @@ for manifest in cleanlanguage/.claude-plugin/plugin.json cleanlanguage/plugin.js
     || fail "${manifest} version (${manifest_version}) does not match SKILL.md (${version})"
 done
 
-# The short skill, cleanlanguage/skills/cleanlanguage-short/SKILL.md, ships
+# The short skill, cleanlanguage/skills/cleanlanguage-8k/SKILL.md, ships
 # in the plugin zip and names a version and a release date of its own. The
-# Claude Code manifest declares it by ./skills/cleanlanguage-short in its
+# Claude Code manifest declares it by ./skills/cleanlanguage-8k in its
 # skills list. When the manifest at HEAD declares it, it must be at HEAD,
 # and its Version and Released lines must name the version and the date that
 # SKILL.md names there, so a build whose short skill a version bump or a
@@ -589,13 +589,13 @@ done
 # arms below do not name fails the build, after the line in which the
 # client names its reason. A tree whose manifest does not declare the short
 # skill builds without these checks, whether or not HEAD holds that file.
-short_skill="cleanlanguage/skills/cleanlanguage-short/SKILL.md"
+short_skill="cleanlanguage/skills/cleanlanguage-8k/SKILL.md"
 short_declared="$(git show HEAD:cleanlanguage/.claude-plugin/plugin.json \
-  | python3 -I -c 'import json,sys; s=json.load(sys.stdin).get("skills"); print("yes" if isinstance(s,list) and "./skills/cleanlanguage-short" in s else "no")')" \
+  | python3 -I -c 'import json,sys; s=json.load(sys.stdin).get("skills"); print("yes" if isinstance(s,list) and "./skills/cleanlanguage-8k" in s else "no")')" \
   || fail "could not read the skills list of cleanlanguage/.claude-plugin/plugin.json at HEAD"
 if [ "${short_declared}" = "yes" ]; then
   git cat-file -e "HEAD:${short_skill}" 2>/dev/null \
-    || fail "${short_skill} is missing at HEAD, but cleanlanguage/.claude-plugin/plugin.json declares ./skills/cleanlanguage-short"
+    || fail "${short_skill} is missing at HEAD, but cleanlanguage/.claude-plugin/plugin.json declares ./skills/cleanlanguage-8k"
   if short_version="$(skill_version "${short_skill}")"; then
     :
   else
@@ -660,7 +660,7 @@ files="$(git ls-tree -r HEAD --name-only -- cleanlanguage)"
 grep -Eq '^cleanlanguage/skills/cleanlanguage/references/[a-z0-9]([a-z0-9-]*[a-z0-9])?\.md$' <<< "${files}" \
   || fail "cleanlanguage/skills/cleanlanguage/references holds no Markdown reference at HEAD"
 unexpected="$(printf '%s\n' "${files}" | grep -Ev \
-  '^cleanlanguage/(LICENSE|NOTICE\.md|plugin\.json|skills/cleanlanguage/SKILL\.md|skills/cleanlanguage-short/SKILL\.md|\.claude-plugin/plugin\.json|agents/[a-z0-9]([a-z0-9-]*[a-z0-9])?\.yaml|assets/CL_icon\.(png|svg)|skills/cleanlanguage/references/[a-z0-9]([a-z0-9-]*[a-z0-9])?\.md)$' \
+  '^cleanlanguage/(LICENSE|NOTICE\.md|plugin\.json|skills/cleanlanguage/SKILL\.md|skills/cleanlanguage-8k/SKILL\.md|\.claude-plugin/plugin\.json|agents/[a-z0-9]([a-z0-9-]*[a-z0-9])?\.yaml|assets/CL_icon\.(png|svg)|skills/cleanlanguage/references/[a-z0-9]([a-z0-9-]*[a-z0-9])?\.md)$' \
   || true)"
 if [ -n "${unexpected}" ]; then
   printf 'release-package: paths outside the package allowlist:\n%s\n' "${unexpected}" >&2
@@ -759,9 +759,9 @@ rmdir "${work}/src/cleanlanguage/.claude-plugin"
 # The short skill ships in the plugin zip only, so it leaves src/ here. A
 # tree without it, which reaches this step only when the Claude Code
 # manifest does not declare the short skill, skips the removal.
-if [ -e "${work}/src/cleanlanguage/skills/cleanlanguage-short" ]; then
-  rm "${work}/src/cleanlanguage/skills/cleanlanguage-short/SKILL.md"
-  rmdir "${work}/src/cleanlanguage/skills/cleanlanguage-short"
+if [ -e "${work}/src/cleanlanguage/skills/cleanlanguage-8k" ]; then
+  rm "${work}/src/cleanlanguage/skills/cleanlanguage-8k/SKILL.md"
+  rmdir "${work}/src/cleanlanguage/skills/cleanlanguage-8k"
 fi
 mv "${work}/src/cleanlanguage/skills/cleanlanguage/SKILL.md" "${work}/src/cleanlanguage/SKILL.md"
 mv "${work}/src/cleanlanguage/skills/cleanlanguage/references" "${work}/src/cleanlanguage/references"
@@ -819,7 +819,7 @@ expected="$(
     printf '%s\n' "${files}" \
       | grep -Fvx 'cleanlanguage/.claude-plugin/plugin.json' \
       | grep -Fvx 'cleanlanguage/plugin.json' \
-      | grep -Fvx 'cleanlanguage/skills/cleanlanguage-short/SKILL.md' \
+      | grep -Fvx 'cleanlanguage/skills/cleanlanguage-8k/SKILL.md' \
       | sed 's#^cleanlanguage/skills/cleanlanguage/#cleanlanguage/#'
   } | LC_ALL=C sort
 )"

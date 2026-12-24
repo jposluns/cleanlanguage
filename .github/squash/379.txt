@@ -7,8 +7,8 @@ defaults, its restructuring rule, its audit and its AIQT rule never
 arrive there.
 
 The plugin therefore gets a second skill,
-cleanlanguage/skills/cleanlanguage-short/SKILL.md: a short form of
-the standard in 1 file of 7,948 bytes, plain ASCII, with no reference
+cleanlanguage/skills/cleanlanguage-8k/SKILL.md: a short form of
+the standard in 1 file of 7,945 bytes, plain ASCII, with no reference
 file. It leaves out some rules of the full skill and, of what the
 reference files hold, all but 1 rule of the quality checklist. The
 full skill keeps its text and stays the authority and the default.

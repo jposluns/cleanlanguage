@@ -3,7 +3,7 @@
 
 The plugin carries 2 skills. cleanlanguage/skills/cleanlanguage/SKILL.md is the
 full skill and the authority. The short skill is 1 file, SKILL.md in the
-folder that SHORT_NAME names, for a client that passes only the first 8,000
+folder that NAME_8K names, for a client that passes only the first 8,000
 bytes of a skill or that cannot open a reference file. This gate holds the
 short skill to the properties that make it safe to load alone. It reads the
 work tree, offline, with the standard library, and fails closed. It reads
@@ -122,9 +122,9 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-SHORT_NAME = "cleanlanguage-short"
-SHORT_DIR = "cleanlanguage/skills/" + SHORT_NAME
-SHORT_SKILL = SHORT_DIR + "/SKILL.md"
+NAME_8K = "cleanlanguage-8k"
+DIR_8K = "cleanlanguage/skills/" + NAME_8K
+SKILL_8K = DIR_8K + "/SKILL.md"
 FULL_SKILL = "cleanlanguage/skills/cleanlanguage/SKILL.md"
 REFERENCES = "cleanlanguage/skills/cleanlanguage/references"
 CHECKLIST = REFERENCES + "/qa-checklist.md"
@@ -137,7 +137,7 @@ LIMIT = 8000
 # compares it as text, and a change to it is made here and reviewed.
 FRONT_MATTER = (
     "---",
-    "name: " + SHORT_NAME,
+    "name: " + NAME_8K,
     "description: Short form of the Clean Language standard for a client that cuts a skill at 8,000 bytes or cannot "
     "open reference files. Use it only when the user calls this skill by name; otherwise use the cleanlanguage skill.",
 )
@@ -263,7 +263,7 @@ def released_of_full_skill(root: Path) -> str:
 
 
 def check_layout(root: Path) -> list:
-    parts = SHORT_DIR.split("/")
+    parts = DIR_8K.split("/")
     for depth in range(1, len(parts) + 1):
         relative = "/".join(parts[:depth])
         try:
@@ -274,21 +274,21 @@ def check_layout(root: Path) -> list:
             raise Unreadable(f"layout: {relative} could not be inspected: {error}") from None
         if not stat.S_ISDIR(info.st_mode):
             return [f"layout: {relative} is not a real folder"]
-    folder = root / SHORT_DIR
+    folder = root / DIR_8K
     try:
         entries = sorted(os.listdir(folder))
     except OSError as error:
-        raise Unreadable(f"layout: {SHORT_DIR} could not be listed: {error}") from None
-    problems = [f"layout: {SHORT_DIR} holds {entry}, but may hold only SKILL.md" for entry in entries
+        raise Unreadable(f"layout: {DIR_8K} could not be listed: {error}") from None
+    problems = [f"layout: {DIR_8K} holds {entry}, but may hold only SKILL.md" for entry in entries
                 if entry != "SKILL.md"]
     if "SKILL.md" not in entries:
-        return problems + [f"layout: {SHORT_SKILL} is missing"]
+        return problems + [f"layout: {SKILL_8K} is missing"]
     try:
         file_info = os.lstat(folder / "SKILL.md")
     except OSError as error:
-        raise Unreadable(f"layout: {SHORT_SKILL} could not be inspected: {error}") from None
+        raise Unreadable(f"layout: {SKILL_8K} could not be inspected: {error}") from None
     if not stat.S_ISREG(file_info.st_mode):
-        problems.append(f"layout: {SHORT_SKILL} is not a regular file")
+        problems.append(f"layout: {SKILL_8K} is not a regular file")
     return problems
 
 
@@ -460,7 +460,7 @@ def collect(root: Path, problems: list) -> int:
     problems += check_layout(root)
     if problems:
         return 0
-    data = read_bytes(root, SHORT_SKILL, "layout")
+    data = read_bytes(root, SKILL_8K, "layout")
     problems += check_size(data) + check_ascii(data)
     if not data or any(problem.startswith("ascii: line") for problem in problems):
         return len(data)
@@ -486,7 +486,7 @@ def main() -> int:
         print(f"check-standalone-skill: {problem}", file=sys.stderr)
     if problems:
         return code or 1
-    print(f"check-standalone-skill: {SHORT_SKILL} passes ({size} bytes of at most {LIMIT}, {len(RULES)} rules).")
+    print(f"check-standalone-skill: {SKILL_8K} passes ({size} bytes of at most {LIMIT}, {len(RULES)} rules).")
     return 0
 
 

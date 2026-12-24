@@ -56,7 +56,7 @@ A release of the current version provides the assets below. Earlier releases dif
 
 - `cleanlanguage.zip`, containing the upload-ready Skill under a stable name, with every file inside 1 `cleanlanguage/` folder;
 - `cleanlanguage-<version>.zip`, the same bytes under a version-named copy, which the site's download buttons serve;
-- `cleanlanguage-plugin-<version>.zip`, the plugin, which holds the same skill files in the plugin layout with its manifests and, in releases after version 1.0.19, the short skill `cleanlanguage-short`;
+- `cleanlanguage-plugin-<version>.zip`, the plugin, which holds the same skill files in the plugin layout with its manifests and, in releases after version 1.0.19, the short skill `cleanlanguage-8k`;
 - a `.sha256` checksum for each of those 3 zips;
 - `SHA256SUMS`, which holds the checksums of the 2 version-named zips in 1 file.
 

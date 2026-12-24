@@ -986,7 +986,7 @@ FILES = {
     "file": "base\n",
     "cleanlanguage/skills/cleanlanguage/SKILL.md": "# Skill\n\nVersion: 1.0.0  \n\nBody.\n",
     # The short skill, which the script stamps with SKILL.md: its Released line has no hard break.
-    "cleanlanguage/skills/cleanlanguage-short/SKILL.md": "# Short\n\nVersion: 1.0.0\nReleased: 2026-01-01\n\nBody.\n",
+    "cleanlanguage/skills/cleanlanguage-8k/SKILL.md": "# Short\n\nVersion: 1.0.0\nReleased: 2026-01-01\n\nBody.\n",
     "cleanlanguage/.claude-plugin/plugin.json": '{\n  "version": "1.0.0"\n}\n',
     "site-src/site.json": '{"id": "install", "modified": "2026-01-01"}\n{"id": "verify", "modified": "2026-01-01"}\n',
     "site-src/release.json": '{"version": "1.0.0"}\n',
@@ -1718,13 +1718,13 @@ class RefComparisonCases(unittest.TestCase):
                          f"case {name}: the dry run's commit is not the child of {base} it must make")
         self.assertEqual(fixture.git("diff-tree", "-r", "--name-only", checked, dry).split(),
                          ["cleanlanguage/.claude-plugin/plugin.json",
-                          "cleanlanguage/skills/cleanlanguage-short/SKILL.md",
+                          "cleanlanguage/skills/cleanlanguage-8k/SKILL.md",
                           "cleanlanguage/skills/cleanlanguage/SKILL.md"],
                          f"case {name}: the dry run's commit changes other files than the version bump")
         self.assertEqual(fixture.git("show", f"{dry}:cleanlanguage/skills/cleanlanguage/SKILL.md"),
                          f"# Skill\n\nVersion: 1.0.1  \nReleased: {DRY_DATE}  \n\nBody.\n",
                          f"case {name}: the dry run's commit does not hold the version bump")
-        self.assertEqual(fixture.git("show", f"{dry}:cleanlanguage/skills/cleanlanguage-short/SKILL.md"),
+        self.assertEqual(fixture.git("show", f"{dry}:cleanlanguage/skills/cleanlanguage-8k/SKILL.md"),
                          f"# Short\n\nVersion: 1.0.1\nReleased: {DRY_DATE}\n\nBody.\n",
                          f"case {name}: the dry run's commit does not hold the version bump of the short skill")
         self.assertEqual(fixture.git("show", f"{dry}:cleanlanguage/.claude-plugin/plugin.json"),
@@ -3924,7 +3924,7 @@ class HostedStateCases(unittest.TestCase):
         # The packager holds the short skill to the version and the Released date of SKILL.md, so the bump
         # stamps both; the Released line of SKILL.md ends in a hard break of 2 spaces, the short skill's in none.
         for name, line_end in (("cleanlanguage/skills/cleanlanguage/SKILL.md", "  "),
-                               ("cleanlanguage/skills/cleanlanguage-short/SKILL.md", "")):
+                               ("cleanlanguage/skills/cleanlanguage-8k/SKILL.md", "")):
             skill = source / name
             lines = skill.read_bytes().decode("utf-8").split("\n")
             at = next(index for index, line in enumerate(lines) if line.startswith("Version:"))

@@ -89,7 +89,7 @@ twin29="site/downloads/cleanlanguage-instructions-29k.md"
 eleven="site/downloads/cleanlanguage-instructions-11k.md"
 eight="site/downloads/cleanlanguage-instructions-8k.md"
 # The short skill of the plugin, hand-maintained from the skill as the 2 files above are.
-short_skill="cleanlanguage/skills/cleanlanguage-short/SKILL.md"
+short_skill="cleanlanguage/skills/cleanlanguage-8k/SKILL.md"
 hand_maintained=("${eleven}" "${eight}" "${short_skill}")
 all_files=("${canonical}" "${twin29}" "${eleven}" "${eight}")
 # The files that check_common requires to exist and to carry the Version and the

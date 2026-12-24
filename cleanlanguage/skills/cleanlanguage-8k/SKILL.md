@@ -1,5 +1,5 @@
 ---
-name: cleanlanguage-short
+name: cleanlanguage-8k
 description: Short form of the Clean Language standard for a client that cuts a skill at 8,000 bytes or cannot open reference files. Use it only when the user calls this skill by name; otherwise use the cleanlanguage skill.
 ---
 

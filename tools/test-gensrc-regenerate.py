@@ -408,7 +408,7 @@ FURTHER_INPUTS = (
 PINNED_READS = {
     "tools/check-portable-text-sync.sh": (
         "cleanlanguage/skills/cleanlanguage/SKILL.md",
-        "cleanlanguage/skills/cleanlanguage-short/SKILL.md",
+        "cleanlanguage/skills/cleanlanguage-8k/SKILL.md",
         "cleanlanguage/skills/cleanlanguage/references/**",
         "tools/portable-text-skill-source.sha256",
         "site/downloads/cleanlanguage-instructions.md",
@@ -524,7 +524,7 @@ UNDECLARED_READS = {
     "tools/portable-text-skill-source.sha256": (
         *SITE_BUILD_READS,
         *HAND_EDITED,
-        "cleanlanguage/skills/cleanlanguage-short/SKILL.md",
+        "cleanlanguage/skills/cleanlanguage-8k/SKILL.md",
         "tools/portable-text-skill-source.sha256",
         "tools/build-portable-text.py",
         "tools/skill-version.py",
