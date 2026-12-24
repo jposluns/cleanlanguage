@@ -1,6 +1,6 @@
 name: Orchestration registry
 
-# Validate .aiqt/orchestration.json structural integrity. The AIQT orchestration hooks
+# Validate the structure of .aiqt/orchestration.json. The AIQT orchestration hooks
 # read this file and classify it "ok" only when it is a JSON object whose version is the
 # integer 1. A "bad" registry keeps the write-scope companion exemption empty (writes
 # deny, which is fail-safe), but the scope-gated guards react divergently: orch_stop_guard
