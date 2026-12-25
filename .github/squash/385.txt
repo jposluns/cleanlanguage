@@ -25,7 +25,8 @@ and main() refuses each such operand before any other rule judges it,
 both with exit 1. That covers bytes, a pathlib path, every other path
 object and an instance of a subclass of str or of bytes. The refusal
 names the type, by the name the interpreter holds for it, and never the
-object.
+object. The type test is there against a mistaken call, not against
+hostile code in the same process.
 
 A str path that the file system encoding cannot encode raised
 UnicodeEncodeError, a ValueError, in os.lstat. On Linux that is, with
@@ -55,23 +56,24 @@ gave that for a removed folder and for a folder deeper than PATH_MAX
 under a folder that cannot be read. An absolute script path has no such
 limit. A comment at that call says so.
 
-Tests: 5 new cases in tools/test-orchestration-registry.py: 3 for the
+Tests: 6 new cases in tools/test-orchestration-registry.py: 3 for the
 removed folder, 1 for a str path with a lone surrogate that cannot be
-encoded, and 1 for the refusal by type. That last case hands bytes, a
-pathlib path, a path object, an instance of a str subclass and an
-instance of a bytes subclass with its own decode() to validate() and to
-main(), each naming a valid registry. It requires exit 1, the words of
-the refusal, no os.lstat, no os.open and no call of a method of the
-object, and it fails with the refusal taken out of validate(). No case
-sets an ASCII encoding. In a run of the whole suite under ASCII on
-Linux, 5 older cases fail, each because it puts a character outside
-ASCII on a command line; their comments now say what they need. The 2
-cases for an accepted operand now also require OK and the operand in the
-output. The cases on a path that vanishes count a look by os.lstat,
-os.stat, os.access, os.path.exists or os.path.lexists on any spelling of
-the same file, and their comment lists what they still do not see. The
-suite holds 223 cases.
+encoded, 1 for a str path to a file whose name holds the byte 0xff, and
+1 for the refusal by type. That last case hands bytes, a pathlib path, a
+path object, an instance of a str subclass and an instance of a bytes
+subclass with its own decode() to validate() and to main(), each naming
+a valid registry. It requires exit 1, the words of the refusal, no
+os.lstat, no os.open and no call of a method that its own classes
+record, the only methods that it sees, and it fails with the refusal
+taken out of validate(). No case sets an ASCII encoding. In a run of the
+whole suite under ASCII on Linux, 5 older cases fail, each because it
+puts a character outside ASCII on a command line; their comments now say
+what they need. The 2 cases for an accepted operand now also require OK
+and the operand in the output. The cases on a path that vanishes count a
+look by os.lstat, os.stat, os.access, os.path.exists or os.path.lexists
+on any spelling of the same file, and their comment lists what they
+still do not see. The suite holds 224 cases.
 
 The citation of the gate in tools/test-orch-stage2-hooks.py follows the
-lines that moved, now 778 to 780, and the gate cites the call in
+lines that moved, now 780 to 782, and the gate cites the call in
 tools/run_all_checks.sh at its present line, 369.

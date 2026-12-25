@@ -495,12 +495,14 @@ def validate(path, absent_refusal=None):
     # A registry path is a plain str and nothing else. The callers hand one: main() passes an
     # operand it has put to the same test, or DEFAULT_REGISTRY; the workflow and
     # tools/run_all_checks.sh start the gate as a process; and the in-process calls of the suite
-    # pass a plain str. Any other object is refused here, first, before any look at a file and
+    # pass a plain str wherever they expect a verdict, and another object only in the case on
+    # this refusal. Any other object is refused here, first, before any look at a file and
     # before the object is asked anything. Bytes, a pathlib path, an object with __fspath__, and
     # an instance of a subclass of str or of bytes can each answer str(), repr(), format(),
     # os.fspath(), or decode() with a text that names another file than the one the os calls
     # read, so a rule below would judge one path while the gate opened or named another. The test
-    # is on the type itself: isinstance would let an instance of a str subclass through. The
+    # is on the type itself: isinstance would let an instance of a str subclass through. It is
+    # there against a mistaken call, not against hostile code in the same process. The
     # refusal names the type and never the object. From here on `path` is a plain str: the rules,
     # the lstat, the open, and every message below receive that 1 value.
     if type(path) is not str:
@@ -1212,7 +1214,9 @@ def main(argv):
     # A plain ABSOLUTE operand naming a nonexistent path still passes as absent, as does the
     # absolute DEFAULT_REGISTRY: absence keeps the suite inert by design, and an absolute spelling
     # does not depend on where the caller sits.
-    operands = argv[1:]
+    # The operands are taken out of argv once, into a plain list, so the rules, the refusal text,
+    # and validate() all use the same values.
+    operands = list(argv[1:])
     for operand in operands:
         # An operand is the text of a command-line argument, a plain str. The rules below, and
         # the refusal text prepared further down, test an operand with its own methods and print

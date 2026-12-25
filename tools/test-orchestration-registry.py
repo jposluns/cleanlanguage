@@ -1772,8 +1772,8 @@ class CommandLineOperands(unittest.TestCase):
         self.assertNotIn("nothing to validate", r.stdout)
 
     def test_removed_current_folder_missing_operand_refused_by_name(self):
-        # A removed folder holds nothing and takes no new entry, so each relative name that does
-        # not leave it through ".." is missing from it. The gate must refuse the operand by name
+        # A removed folder holds nothing and takes no new entry, so the 2 relative names that this
+        # case uses are missing from it. The gate must refuse the operand by name
         # as a wrong-directory launch, and say that the current directory cannot be named where
         # it would otherwise print its path.
         for operand in (".aiqt/orchestration.json", "orchestration.json"):
@@ -2008,6 +2008,38 @@ class NulOperand(unittest.TestCase):
             self.assertEqual((code, err), (0, ""), out + err)
             self.assertIn("no {!r} (optional); nothing to validate.".format(escaped), out)
 
+    def test_plain_str_path_with_the_byte_0xff_reaches_its_own_file(self):
+        # A file name can hold the byte 0xff, which is not valid UTF-8. os.fsdecode gives the
+        # plain str for such a name, and the os calls encode that str back to the same bytes.
+        # 2 such files sit in 1 folder, a valid registry and a broken one, and validate() must
+        # give each path the verdict of its own content: OK with exit 0, and not valid JSON
+        # with exit 1. The case is skipped, with a message, only where the file system takes no
+        # file of such a name.
+        gate = _load_gate_module()
+        with tempfile.TemporaryDirectory() as d:
+            for stem, content, verdict, needle in (
+                    (b"valid", json.dumps({"version": 1}), 0, "check-orchestration-registry: OK ("),
+                    (b"broken", "{", 1, "is not valid JSON")):
+                raw = os.path.join(os.fsencode(d), stem + b"\xff.json")
+                try:
+                    with open(raw, "w", encoding="utf-8") as handle:
+                        handle.write(content)
+                except OSError as exc:
+                    self.skipTest("the file system takes no file name with the byte 0xff: "
+                                  "{}".format(exc))
+                path = os.fsdecode(raw)
+                self.assertIs(type(path), str)
+                with self.subTest(file=stem.decode("ascii")):
+                    out, err = io.StringIO(), io.StringIO()
+                    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                        try:
+                            gate.validate(path)
+                            code = 0
+                        except SystemExit as exc:
+                            code = exc.code if exc.code is not None else 0
+                    self.assertEqual(code, verdict, out.getvalue() + err.getvalue())
+                    self.assertIn(needle, out.getvalue() + err.getvalue())
+
 
 class PlainStrOnly(unittest.TestCase):
     # validate() takes its registry path, and main() each operand, as a plain str and nothing
@@ -2023,12 +2055,19 @@ class PlainStrOnly(unittest.TestCase):
         # str(), repr(), format(), and decode() with the path of a broken registry. Every one
         # must be refused: exit 1, nothing on stdout, and on stderr the wording of the rule of
         # that entry point with the name of the type, and with neither path. No os.lstat and no
-        # os.open may be made, and no method of the object may be called. The plain str of the
+        # os.open may be made, and no method that the classes of this case record may be
+        # called: __fspath__, __str__, __repr__, __format__, decode(), and __name__ on the
+        # metaclass. The case sees no other method of an object. Each object is also handed to
+        # main() as the second operand, after the plain str of the valid registry, and the
+        # refusal by type must then be for the second. The plain str of the
         # same path is run first as the precondition: it is accepted, and the watch sees its
         # lstat and its open, so an empty list is not the answer of a watch that sees nothing.
         # 2 more objects hold the name itself: one whose metaclass answers __name__ with "str",
         # and one whose class was named by an instance of a str subclass holding an ESC. The
         # refusal must give the name the interpreter holds, with the ESC escaped.
+        # Last, main() gets an argv of a list subclass whose slice iterates as the valid
+        # registry and indexes as the broken one. The gate must judge and open 1 path: exit 0,
+        # OK for the valid registry, 1 lstat and 1 open.
         gate = _load_gate_module()
         self.assertIs(gate.os, os, "precondition: the gate uses the os module watched here")
         asked, looks = [], []
@@ -2113,7 +2152,9 @@ class PlainStrOnly(unittest.TestCase):
                      "'Odd\\x1bName'")):
                 for entry, call, subject in (
                         ("validate", lambda: gate.validate(path), "registry path"),
-                        ("main", lambda: gate.main(["gate", path]), "operand")):
+                        ("main", lambda: gate.main(["gate", path]), "operand"),
+                        ("main, second operand", lambda: gate.main(["gate", good, path]),
+                         "operand")):
                     with self.subTest(kind=kind, entry=entry):
                         code, out, err, seen, called = outcome(call)
                         self.assertEqual(code, 1, out + err)
@@ -2126,6 +2167,20 @@ class PlainStrOnly(unittest.TestCase):
                         self.assertNotIn("\x1b", err)
                         self.assertEqual(seen, [], "the gate looked at a file before it refused")
                         self.assertEqual(called, [], "the gate asked the object for its text")
+
+            class TwoFaced(list):
+                def __getitem__(self, index):
+                    if isinstance(index, slice):
+                        return TwoFaced(list.__getitem__(self, index))
+                    return bad
+
+            argv = TwoFaced(["gate", good])
+            self.assertEqual((list(argv[1:]), argv[1:][0]), ([good], bad),
+                             "precondition: the slice iterates as 1 path and indexes as another")
+            code, out, err, seen, _ = outcome(lambda: gate.main(argv))
+            self.assertEqual((code, err), (0, ""), out + err)
+            self.assertIn("check-orchestration-registry: OK ({}: ".format(good), out)
+            self.assertEqual(seen, ["os.lstat", "os.open"])
 
 
 class ControlCharacterMessages(unittest.TestCase):
