@@ -31,50 +31,57 @@ ORCH_CAPACITY_WAIT_SECS=7200; orch-verify with 1 of the 2 family words claude an
 google/gemini-4-carbon --openrouter-seats-only for the second; --brief-verdict 2 times, with PASS
 then FAIL or with the done and partial words in capitals, in that order; then exactly 1 stdout
 redirect, a bare redirect sign, into /opt/cleanlanguage/tmp/dispatch-NAME.out and 1 stderr redirect,
-on descriptor 2, into /opt/cleanlanguage/tmp/d-NAME.log. The limit of 320 minutes is the
-dispatcher's own: orch-verify refuses a longer timeout, its hard cap of 330 minutes less a margin of
-10, and exits before any dispatch, so a change of the limit there needs a change of the range here
-(cases 512 to 514). The environment prefix is optional by choice, not from the recorded use, in
-which every dispatch holds it: a dispatch without the prefix is a form that the dispatcher accepts
-(case 472). NAME is the same word in the brief, the export folder, the capture and the log: no place
-may hold another name (cases 461, 475 and 515 to 517), a longer name that starts with it (cases 476,
-508, 518 and 519) or ends with it (cases 520 to 523), or another letter case of it (cases 496 and
-524 to 526). This makes the exempt set smaller than the recorded use, in which the brief and export
-names may differ from the capture name: such a dispatch is judged as it was before the allow list,
-so it stays denied behind the load read (case 461). Without the load read it stays allowed (case
-536), unless its export folder has the name of a listed reader word, such as cat: then it stays
-denied (case 551). Each name holds ASCII letters, digits and hyphens and starts with a letter or a
-digit (cases 527 to 532), and exactly 1 space parts the words. The shape holds no other family word,
-option, option value, verdict word or environment assignment, no other redirect, no descriptor
-number but 2, no quote, no expansion sign, no backslash, no glob, no here string, no pipe and no
-further segment, and each word keeps its letter case (cases 495 and 506). Every other command is
-judged as it was before the allow list: a capture word anywhere in the text, with a listed reader, a
-wc list read or a find list read, is denied, unless the text is the feed example of the first
-exemption. So a capture named only as a redirect target stays denied beside a reader of /dev/fd/N,
-/dev/stdin, /dev/stderr or /proc/self/fd/N (cases 382 to 391), beside a tee into a stream (cases 404
-to 406) and before a second command that reads by a glob or a split name (cases 407 and 408). A
-capture that the command reads, and that is no redirect target, stays denied as well where it
-follows a redirect sign that redirects nothing, because the sign stands inside quotes, a parameter
-expansion, a here string or a script (cases 392 to 403). A write-only command of any other spelling
-that holds a listed reader stays denied too, as a capture-shaped-word over-deny (cases 415 to 424
-and 428), and so does a command that writes nothing and only holds a capture after a redirect-shaped
-sign: a redirect that bash rejects, a comparison sign in a test, or a line of a here-document body
-(cases 380, 381 and 425 to 427). The exemption is from form 1 alone. The code runs forms 2 to 4 on
-an exempt text as on any other, but no text of the shape matches 1 of them, since the shape holds no
-pristine path, no bundles path and no diff command word, so no case can show that they run. The
-allow list leaves 3 residuals, each pinned by a KNOWN_RESIDUAL case: the text does not show what the
-dispatch run itself reads, which the brief that it names decides (case 462); a repeated dispatch
-under the same name empties the capture and the log that the earlier one left, and the shell does so
-before the dispatcher checks anything, so a dispatch that the dispatcher refuses leaves an empty
-capture (case 533); and the stderr log is not a capture, so a later command can read it (case 463).
-The guard did not hold that emptying back before the allow list either. The shape without the load
-read was allowed then (case 534), unless its name was a listed reader word: cases 459 and 474 were
-denied then and are allowed now. A bare truncation of a capture, the colon command with a redirect
-into it, is allowed as it was, a scope limit that a KNOWN_RESIDUAL case pins too (case 535). Beside
-these, 3 limits hold: NAME has no length limit of its own (case 464); orch-verify is a bare word, so
-the shell decides which program runs; and a dispatch under the name of one that still runs empties
-its capture while it is written. All 3 were possible before the allow list, in the shape without the
-load read.
+on descriptor 2, into /opt/cleanlanguage/tmp/d-NAME.log. The shape enforces no role: the guard takes
+each of the 2 family words with each of the 2 verdict pairs (cases 368, 470, 471 and 533), and which
+family may run a review or a fix is set by the review rules, not by this guard. The limit of 320
+minutes is the dispatcher's own: orch-verify refuses a longer timeout, its hard cap of 330 minutes
+less a margin of 10, and exits before any dispatch, so a change of the limit there needs a change of
+the range here (cases 512 to 514). The environment prefix is optional by choice, not from the
+recorded use, in which every dispatch holds it: a dispatch without the prefix is a form that the
+dispatcher accepts, which no case shows, since no test runs the dispatcher. The guard lets such a
+text pass (case 472). NAME is the same word in the brief, the export folder, the capture and the
+log: no place may hold another name (cases 461, 475 and 515 to 517), a longer name that starts with
+it (cases 476, 508, 518 and 519) or ends with it (cases 520 to 523), or another letter case of it
+(cases 496 and 524 to 526). This makes the exempt set smaller than the recorded use, in which the
+brief and export names may differ from the capture name: such a dispatch is judged as it was before
+the allow list, so it stays denied behind the load read (case 461). Without the load read it stays
+allowed (case 536), unless its export folder has the name of a listed reader word, such as cat: then
+it stays denied (case 551). Each name holds ASCII letters, digits and hyphens and starts with a
+letter or a digit (cases 527 to 532), and exactly 1 space parts the words. The shape holds no other
+family word, option, option value, verdict word or environment assignment, no other redirect, no
+descriptor number but 2, no quote, no expansion sign, no backslash, no glob, no here string, no pipe
+and no further segment, and each word keeps its letter case (cases 495 and 506). Every other command
+is judged as it was before the allow list: a capture word anywhere in the text, with a listed
+reader, a wc list read or a find list read, is denied, unless the text is the feed example of the
+first exemption. So a capture named only as a redirect target stays denied beside a reader of
+/dev/fd/N, /dev/stdin, /dev/stderr or /proc/self/fd/N (cases 382 to 391), beside a tee into a stream
+(cases 404 to 406) and before a second command that reads by a glob or a split name (cases 407 and
+408). A capture that the command reads, and that is no redirect target, stays denied as well where
+it follows a redirect sign that redirects nothing, because the sign stands inside quotes, a
+parameter expansion, a here string or a script (cases 392 to 403). A write-only command of any other
+spelling that holds a listed reader stays denied too, as a capture-shaped-word over-deny (cases 415
+to 424 and 428), and so does a command that writes nothing and only holds a capture after a
+redirect-shaped sign: a redirect that bash rejects, a comparison sign in a test, or a line of a
+here-document body (cases 380, 381 and 425 to 427). The exemption is from form 1 alone. The code
+runs forms 2 to 4 on an exempt text as on any other, but no text of the shape matches 1 of them,
+since the shape holds no pristine path, no bundles path and no diff command word, so no case can
+show that they run. The allow list leaves 3 residuals, each pinned by a KNOWN_RESIDUAL case: the
+text does not show what the dispatch run itself reads, which the brief that it names decides (case
+462); a repeated dispatch under the same name empties the capture and the log that the earlier one
+left, and the shell does so before the dispatcher checks anything, so a dispatch that the dispatcher
+refuses leaves an empty capture (case 533); and the stderr log is not a capture, so a later command
+can read it (case 463). The guard did not hold that emptying back before the allow list either. The
+shape without the load read was allowed then (case 534), unless its name was a listed reader word:
+cases 459 and 474 were denied then and are allowed now. A bare truncation of a capture, the colon
+command with a redirect into it, is allowed as it was, a scope limit that a KNOWN_RESIDUAL case pins
+too (case 535). Beside these, 3 limits hold: NAME has no length limit of its own (case 464);
+orch-verify is a bare word, so the shell decides which program runs; and a dispatch under the name
+of one that still runs empties its capture while it is written. All 3 were possible before the allow
+list, in the shape without the load read. Nor does the text show a link or the origin of a file: the
+shell empties the target of a capture or log path that is a symbolic link, and a file at the log
+path that no dispatch left, and a brief or an export folder that is a link leads the run to what the
+link names. This was possible before the allow list as well, in the shape without the load read
+(case 534), unless the name was a listed reader word.
 
 The find list rule pins find spellings in the expansion, name-or-position, option-spelling,
 capture-shaped-word and option-shaped-word classes. The other classes have no find case, each for
@@ -275,7 +282,7 @@ Form 1, dispatch capture read:
 - 461: capture-shaped-word over-deny: a dispatch write whose brief and export hold 2 other names
 - 465: a long brief name in a dispatch write, then a cat of its capture, in the time bound
 - 466: a long run of redirect signs and capture globs, then a capture, in the time bound
-- 468: capture-shaped-word over-deny: a dispatch write whose brief name holds U+00E9
+- 468: capture-shaped-word over-deny: a dispatch write whose brief name alone holds U+00E9
 - 469: capture-shaped-word over-deny: a dispatch write joined to its cd by a semicolon
 - 475: capture-shaped-word over-deny: a dispatch write whose log name differs from its capture name
 - 476: capture-shaped-word over-deny: a dispatch write whose capture name extends its log name
@@ -311,8 +318,8 @@ Form 1, dispatch capture read:
 - 506: capture-shaped-word over-deny: a dispatch write after a cd to a folder name in capitals
 - 507: capture-shaped-word over-deny: a long run of hyphens and no brief ending, in the time bound
 - 508: capture-shaped-word over-deny: a dispatch write whose log name extends its capture name
-- 509: capture-shaped-word over-deny: a dispatch write whose export name holds a dot
-- 510: capture-shaped-word over-deny: a dispatch write whose export name starts with a hyphen
+- 509: capture-shaped-word over-deny: a dispatch write whose export name alone holds a dot
+- 510: capture-shaped-word over-deny: a dispatch write whose export name alone starts with a hyphen
 - 511: capture-shaped-word over-deny: a dispatch write after a cat of another proc file
 - 513: capture-shaped-word over-deny: a dispatch write with a timeout of 321 minutes
 - 514: capture-shaped-word over-deny: a dispatch write with a timeout of 999 minutes

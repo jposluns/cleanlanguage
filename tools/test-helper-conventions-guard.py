@@ -1291,7 +1291,7 @@ LABELS = {
     465: (DENIED, "1", False, "a long brief name in a dispatch write, then a cat of its capture, in the time bound"),
     466: (DENIED, "1", False, "a long run of redirect signs and capture globs, then a capture, in the time bound"),
     467: (CHECK, None, False, ""),
-    468: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose brief name holds U+00E9"),
+    468: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose brief name alone holds U+00E9"),
     469: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write joined to its cd by a semicolon"),
     470: (ALLOWED, None, False, ""),
     471: (ALLOWED, None, False, ""),
@@ -1332,8 +1332,8 @@ LABELS = {
     506: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write after a cd to a folder name in capitals"),
     507: (DENIED, "1", False, "capture-shaped-word over-deny: a long run of hyphens and no brief ending, in the time bound"),
     508: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose log name extends its capture name"),
-    509: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose export name holds a dot"),
-    510: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose export name starts with a hyphen"),
+    509: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose export name alone holds a dot"),
+    510: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose export name alone starts with a hyphen"),
     511: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write after a cat of another proc file"),
     512: (ALLOWED, None, False, ""),
     513: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with a timeout of 321 minutes"),
@@ -1806,9 +1806,10 @@ class Design(unittest.TestCase):
                         self.assertNotEqual(len(operand.value), 1, where)
 
     def test_case_467(self):
-        # Every name stands in 4 places, so no single edit inside a name keeps the shape, and this
-        # case holds nothing of the characters of a name; cases 527 to 532 hold those. The edits
-        # that keep the shape are edits of the timeout.
+        # Every name stands in 4 places, so no single edit inside a name keeps the shape. Of the
+        # characters of a name this case holds only those of the name w7, which its 2 texts bear:
+        # it fails when the guard's pattern takes no w as the first character of a name or no 7 as
+        # a later character. The edits that keep the shape are edits of the timeout.
         guard = self.guard
         texts = {n: c for n, c, _ in COMMAND_CASES}
         for number in (368, 470):

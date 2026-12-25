@@ -76,6 +76,17 @@ name was a listed reader word: cases 459 and 474 were denied and now
 pass. A bare truncation of a capture was allowed and still is (case
 535).
 
+Beside these, the guard states 3 limits: a name has no length limit of
+its own (case 464); orch-verify is a bare word, so the shell decides
+which program runs; and a dispatch under the name of one that still
+runs empties its capture while it is written. Nor does the text show a
+link or the origin of a file: the shell empties the target of a capture
+or log path that is a symbolic link, and a file at the log path that no
+dispatch left, and a brief or an export folder that is a link leads the
+run to what the link names. All of this was possible before this change
+as well, in the dispatch without the load read whose name is no listed
+reader word.
+
 tools/test-helper-conventions-guard.py goes from 367 to 562 cases. No
 earlier case changes: the change removes no line of the suite, and the
 358 earlier rows keep their text and their expected output. Cases 217
