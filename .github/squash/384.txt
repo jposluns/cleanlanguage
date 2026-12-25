@@ -188,7 +188,13 @@ Gate changes:
   holds no element, and its text is exactly the SHA-256 of its file.
   The gate refuses the end tag of a p where its parser holds no p
   open, anywhere on the page, since a browser can make an empty p
-  element from it. Of the rules of site/_redirects that reach an
+  element from it. A browser ends an open p at the start tag of a
+  block element, where the parser of the gate keeps it open, so the
+  gate also refuses, anywhere on the page, each start tag at which
+  the HTML standard closes an open p while its parser holds a p
+  open. It reads no bound of that scope, so it also refuses such a
+  start tag inside a button in an open p, failing closed.
+  Of the rules of site/_redirects that reach an
   install page, the gate passes exactly the 10 lines that fold the
   family pages, and it requires all 10. In a rule whose source it
   judged no further before, it refuses a destination that reaches
@@ -276,7 +282,7 @@ of a Markdown download, the check fold and its commands, the step
 list and the link to the test of the general part, the callout
 link, the verified line and the paragraph of a route section, the
 form and the place of a moved id, the end tag of a p with no p open,
-and the 10 lines of
+a start tag that ends an open p, and the 10 lines of
 site/_redirects. With the fold the gate reads 1 page where it read
 6, and the cases of the suite for a family page go or move with its
 checks. tools/test-build-site.py gains a case for the hidden text of

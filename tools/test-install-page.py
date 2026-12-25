@@ -28,8 +28,8 @@ query, fragment or further field, with a case for each of those
 conditions, the statuses 200, 201, 300 and 302 to 308, 404, 0301, 3010,
 301.0, +301 and 301! each in a case of its own, a placeholder :d, :x or :zz
 or the splat ** as the 3rd segment, and a splat * that ends a segment of 21
-characters, in place of part of the path of the font that the install pages
-load, each in a case of its own, and that a header rule
+characters, in place of part of the path of the font that the install page
+loads, each in a case of its own, and that a header rule
 for such a path still fails; in this process it also calls the gate's redirect_break()
 on 1 character of each class that it refuses or allows
 (BREAK_CHARACTERS), the line feed among
@@ -594,7 +594,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "e26b6bf606dd99bbc8c49d3f6e9b26861f0e3f5bd69092aae9a779afed850ba1"
+GATE_SHA256 = "60e578f28c92ee605efd18de24d1b75f9218144f74761f5a4eddefb5873e58c2"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -741,7 +741,7 @@ OTHER_SHEET = "the only stylesheets that the rule pin reads"
 NOT_ANCESTOR = "an html or body start tag that is not an ancestor of every checked element carries attributes"
 NO_DOCTYPE = "the page does not begin with <!doctype html>"
 LINK_SET = "sets a Link header"
-INSTALL_HEADER = "which this gate reads, failing closed, as able to match an install page"
+INSTALL_HEADER = "which this gate reads, failing closed, as able to match the install page"
 # The gate's messages for an attribute outside its ATTRIBUTE_PIN, a meta, link or base element outside its HEAD_PIN,
 # and a rule of site/_redirects whose source the gate reads, failing closed, as able to match an install page or a file
 # the page loads.
@@ -855,6 +855,7 @@ SWITCH = "the page carries the light and dark switch 0 times"
 MISNESTED = "open inside it; a browser may keep that element open, reopen it or ignore the end tag"
 # The gate's words for a </p> that the parser meets while it holds no p open.
 STRAY_P = "closes no open p, as the parser holds them; a browser can make an empty p element from such an end tag"
+P_ENDED = "starts inside an open p, as the parser holds them; a browser ends the p at that start tag"
 # The start tag of the check fold with that of its summary: the first details of the page that carries no
 # attribute, which stands directly after the check label and holds the 3 check commands.
 FOLD_START = "<details><summary>"
@@ -1546,6 +1547,25 @@ def change_line(marker: str, change):
         if len(at) != 1 or change(lines[at[0]]) == lines[at[0]]:
             raise AssertionError(f"{len(at)} lines of {PAGE} hold {marker!r}, not exactly 1 that the case changes")
         lines[at[0]] = change(lines[at[0]])
+        path.write_text("\n".join(lines), encoding="utf-8")
+    return apply
+
+
+def by_plugin_pre(change):
+    """Write the lines that change(lead, top, end, first, second) gives over 5 lines of the page: the p before the
+    pre of the plugin's install command, the 2 lines of that pre and the 2 p elements after it, found by the start
+    tag of the pre, whatever words the lines hold now. It raises unless exactly 1 line starts with that start tag,
+    the pre ends on its 2nd line and each of the 3 p elements is 1 line from <p> to </p>."""
+    def apply(root: Path) -> None:
+        path = root / PAGE
+        lines = path.read_text(encoding="utf-8").split("\n")
+        at = [index for index, line in enumerate(lines) if line.startswith('<pre id="plugin-install"')]
+        part = lines[at[0] - 1:at[0] + 4] if len(at) == 1 else []
+        if len(part) != 5 or not part[2].endswith("</pre>") or not all(
+                line.startswith("<p>") and line.endswith("</p>") for line in (part[0], part[3], part[4])):
+            raise AssertionError(f"{PAGE} does not hold the pre of the plugin's install command on 2 lines between "
+                                 "a p and 2 more, each on 1 line")
+        lines[at[0] - 1:at[0] + 4] = change(*part)
         path.write_text("\n".join(lines), encoding="utf-8")
     return apply
 
@@ -2966,7 +2986,7 @@ CASES = [
     ("a redirect with a .. segment", append(REDIRECTS, "/assets/baseline/logos/../aiqt-old.svg /x.svg 301\n"),
         (1, 'it has the segment ".."')),
     # An interior empty segment fails path_segment() itself, so the source is read, failing closed, as able to
-    # match an install page or a file the pages load, before the exact-path reading sees it.
+    # match the install page or a file the page loads, before the exact-path reading sees it.
     ("a redirect with an empty segment", append(REDIRECTS, "/assets//baseline/logos/aiqt-old.svg /x.svg 301\n"),
         (1, "able to match an install page or a file the install pages load")),
     ("a redirect with a percent sign", append(REDIRECTS, "/assets/baseline/logos/aiqt%2Dold.svg /x.svg 301\n"),
@@ -3042,6 +3062,23 @@ CASES = [
         change_line('<p id="test">', lambda line: line + "</p>"), (1, STRAY_P)),
     ("a </p> with no p open directly in div.doc before the p of the parent link",
         edit(PAGE, '<p class="up">', '</p><p class="up">'), (1, STRAY_P)),
+    # A browser ends an open p at the start tag of a block element, where the parser keeps it open, so a </p> after
+    # it is stray for a browser and not for the parser. The gate refuses that start tag inside an open p (P_CLOSERS):
+    # a p, whose own </p> then closes it and leaves the 2nd </p> stray; a pre; a ul, with its li; and a div.
+    ("a p left open before the next p, with a 2nd </p> after that one",
+        by_plugin_pre(lambda lead, top, end, first, second: [lead, top, end, first[:-len("</p>")], second + "</p>"]),
+        (1, P_ENDED)),
+    ("the </p> of a p moved behind the pre after it",
+        by_plugin_pre(lambda lead, top, end, first, second: [lead[:-len("</p>")], top, end + "</p>", first, second]),
+        (1, P_ENDED)),
+    ("a ul with 1 li inside a p",
+        by_plugin_pre(lambda lead, top, end, first, second:
+                      [lead, top, end, "<p><ul><li>Note</li></ul>" + first[len("<p>"):], second]),
+        (1, P_ENDED)),
+    ("a div inside a p",
+        by_plugin_pre(lambda lead, top, end, first, second:
+                      [lead, top, end, "<p><div>Note</div>" + first[len("<p>"):], second]),
+        (1, P_ENDED)),
     # A browser may close <svg/> at once, so the div after it is not in an svg, and keep the span open past </span>.
     ("a step list after <span class=\"vh\"><svg/><div/></span>",
         edit(PAGE, STEPS, '<span class="vh"><svg/><div/></span>' + STEPS),
@@ -4014,7 +4051,7 @@ def attribute_pin_problems() -> list[str]:
 
 def header_pin_problems(loader=load_gate) -> list[str]:
     """The gate's INSTALL_HEADERS holds, for each URL pattern of the committed site/_headers that the gate's
-    reaches_page() reads as able to match an install page or a file the pages load, exactly the headers and values
+    reaches_page() reads as able to match the install page or a file the page loads, exactly the headers and values
     that the file sets there, and no detach, so that the header pin cannot be widened unnoticed."""
     try:
         gate = loader()

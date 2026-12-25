@@ -369,8 +369,8 @@ What it verifies
    header, which a browser can read as a stylesheet load that check 6 and the
    rule pin do not see; it refuses every ``Link`` header, one that only
    preloads included, because it does not read the header's value. Under a
-   URL pattern that the gate reads, failing closed, as able to match an
-   install page or a file the pages load (``reaches_page``, below), ``/*``
+   URL pattern that the gate reads, failing closed, as able to match the
+   install page or a file the page loads (``reaches_page``, below), ``/*``
    included, only the
    headers and values that the committed file sets there may appear
    (``INSTALL_HEADERS``: under ``/*``, ``X-Frame-Options``,
@@ -413,7 +413,7 @@ What it verifies
    ``/downloads/cleanlanguage-instructions.md``, ``/images/cleanlanguage-card.png``,
    ``/sitemap.xml``, ``/install/../about/*`` and ``/draft/*`` cannot.
    ``reaches_page`` reads a
-   pattern the same way, and also as able to match a file the pages load
+   pattern the same way, and also as able to match a file the page loads
    when the first segment of its normalized path is 1 of ``LOADED_SEGMENTS``
    (check 6)
    in any letter case: ``/assets/*``, ``/ASSETS/baseline/copy.js`` and
@@ -526,8 +526,8 @@ What it verifies
    function reads by name, with the module-level names that those
    functions read; a function reached in another way, such as through an
    alias, ``functools.partial`` or a class, is outside that second layer.
-   These residuals are accepted: a rule of either file that reaches an
-   install page or a file the pages load through any matching behaviour
+   These residuals are accepted: a rule of either file that reaches the
+   install page or a file the page loads through any matching behaviour
    of Pages beyond that reading passes, such as a handling of letter case,
    of a trailing slash, of percent-encoding or of ``.html`` other than the
    one read here; a path that a page, script or stylesheet loads but that
@@ -539,7 +539,7 @@ What it verifies
    judges only ``REQUESTED_FILES`` among such paths; and a rule of
    ``site/_headers`` for ``/favicon.ico`` is held only to the checks that
    apply to every rule, since ``reaches_page`` does not read it as able to
-   match an install page or a file the pages load.
+   match the install page or a file the page loads.
    ``tools/test-release-links.py`` pins ``site/_redirects`` to
    the release writer's output, so a hand edit that adds such a rule fails that
    test, but a change to the writer, with the file written again, does not. Nor
@@ -775,6 +775,30 @@ What it verifies
    in a ``code.sum``, directly in a download and directly in ``div.doc``
    included: the parser reads nothing there, while a browser can make an
    empty ``p`` element from such an end tag (``stray``).
+   That rule reads the parser's open elements, and a browser ends an open
+   ``p`` at the start tag of a block element, where the parser keeps it open.
+   So a start tag at which the HTML standard closes an open ``p``
+   (``P_CLOSERS``: another ``p``, a ``div``, ``ul``, ``ol``, ``li``, ``pre``,
+   ``details``, ``summary``, ``table``, ``hr``, a heading and the rest of
+   that list) fails wherever the parser holds a ``p`` open, at any depth
+   (``p_ended``), as ``tools/build-site.py`` refuses it in a page source: in
+   ``<p>a<p>b</p></p>``, ``<p>a<pre>b</pre></p>`` and
+   ``<p>a<ul><li>b</li></ul></p>`` the last ``</p>`` is stray for a browser
+   and not for the parser. The standard keeps the ``p`` open where a
+   ``button``, ``caption``, ``table``, ``td``, ``th`` or another element that
+   bounds its button scope stands between the ``p`` and that start tag; the
+   gate does not read those bounds, so ``<p><button><div>x</div></button></p>``
+   fails too, failing closed, and the committed page has no such markup.
+   What this rule does not see: a ``p`` that a browser ends by other means
+   than 1 of those start tags or an end tag that the parser reads, at an
+   ``rb``, ``rp``, ``rt`` or ``rtc`` start tag in a ``ruby``
+   (``<ruby><p>x<rt>y</rt></p></ruby>``) or at the start tag of a table part
+   in a table
+   (``<table><tr><td><p>x<td>y</td></p></td></tr></table>``), after which a
+   ``</p>`` is stray for a browser and not for the parser. Each of those tags
+   fails ``PAGE_TAGS`` on the page. ``P_CLOSERS`` is written from the
+   standard's rules for a start tag in the body and is not compared with a
+   browser here.
 9. On the page, every ``meta``, ``link`` and ``base`` element, at any
    depth, shown or hidden, and every ``meta``, ``link`` and ``base`` start tag
    that a text match finds, a tag in a comment included, is 1 that the
@@ -825,7 +849,7 @@ What it verifies
     choose its Python (``site/README.md``), and ``requirements.txt``,
     ``Pipfile`` and ``Gemfile`` there, from which it can install
     dependencies before the build command. Each of the first 6 can redirect,
-    rewrite or replace an install page or a file the pages load, or change
+    rewrite or replace the install page or a file the page loads, or change
     what Pages serves, each of the last 4 can change what the build image
     runs before the build command, and no check here reads what any of them
     does; ``tools/build-site.py --check`` refuses none of those at the
@@ -1267,7 +1291,7 @@ SHARED_CSP = (
     "frame-ancestors 'none'"
 )
 # The headers, by name in lower case, and the values that the committed site/_headers sets under each URL pattern
-# that reaches_page reads, failing closed, as able to match an install page or a file the pages load (check 7). Under
+# that reaches_page reads, failing closed, as able to match the install page or a file the page loads (check 7). Under
 # such a pattern any other
 # header, another value or a detach fails. tools/test-install-page.py fails unless this holds exactly what the
 # committed file sets there.
@@ -1307,6 +1331,18 @@ IMPLIED_ENDS = {
     "optgroup": ("select",), "option": ("datalist", "optgroup", "select"), "tbody": ("table",), "tfoot": ("table",),
     "tr": ("table", "tbody", "tfoot", "thead"), "td": ("tr",), "th": ("tr",),
 }
+# Check 8: every start tag at which the tree builder of the HTML standard closes a p element that is open in button
+# scope (its rules for a start tag in the body), the whole list and not only the tags of a page source that the
+# P_CLOSERS of tools/build-site.py holds, because the gate reads a built page, which may hold any tag. The gate refuses
+# each of them while its parser holds a p open at any depth; it does not read the bounds of that scope (a button, a
+# caption, a table, a td or a th among them), so inside such an element in an open p, where a browser keeps the p
+# open, it refuses the start tag too, failing closed. The committed page has no such start tag inside an open p.
+P_CLOSERS = (
+    "address", "article", "aside", "blockquote", "center", "dd", "details", "dialog", "dir", "div", "dl", "dt",
+    "fieldset", "figcaption", "figure", "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hgroup", "hr",
+    "li", "listing", "main", "menu", "nav", "ol", "p", "plaintext", "pre", "search", "section", "summary", "table",
+    "ul", "xmp",
+)
 # Check 8: each table part, with the parents in which the parser counts it as opened, where that parent counts as
 # opened too. Anywhere else, in a template too, the part does not count as opened, so IMPLIED_ENDS holds nothing in it
 # and the gate refuses an end tag that closes it with an element left open inside.
@@ -1717,6 +1753,10 @@ class PageParser(HTMLParser):
         # The line of each </p> that the parser meets while it holds no p open: a browser can make an empty p
         # element from such an end tag, which this parser does not read (check 8).
         self.stray: list[int] = []
+        # The tag and line of each start tag of P_CLOSERS that the parser meets while it holds a p open: a browser
+        # ends the open p there, where this parser keeps it open, so a later </p> can be stray for a browser alone
+        # (check 8).
+        self.p_ended: list[tuple[str, int]] = []
 
     def handle_starttag(self, tag: str, attrs_list) -> None:
         # A browser may keep the first of 2 attributes with the same name, so here <p class="vh" class="x"> hides.
@@ -1728,6 +1768,10 @@ class PageParser(HTMLParser):
         # The parser closes a heading that is the current node at a heading start tag: <h1><h2>x leaves the h1 empty.
         if tag in HEADINGS and self.stack and self.stack[-1]["tag"] in HEADINGS:
             del self.stack[-1]
+        # A browser ends an open p at a start tag of P_CLOSERS, and the parser keeps it open, so check 8 refuses that
+        # start tag wherever the parser holds a p open, as tools/build-site.py does in a page source.
+        if tag in P_CLOSERS and any(frame["tag"] == "p" for frame in self.stack):
+            self.p_ended.append((tag, self.getpos()[0]))
         parent = self.stack[-1] if self.stack else None
         # At a table start tag whose nearest enclosing caption, table, td or th, as the parser holds them, is a table,
         # that table and everything the parser holds inside it stop counting as opened (check 8). The search reads
@@ -2001,8 +2045,8 @@ def parse(text: str, inert_tags: tuple[str, ...] | None = None) -> PageParser:
 
 def common_checks(where: str, text: str, parser: PageParser) -> list[str]:
     """Checks 2, 3 (duplicates), 5 and 6, and check 8's refusals of a page without the doctype, of an end tag that
-    closes an element other than the innermost, of a </p> where no p is open and of a later html or body start tag
-    with attributes, which hold on the page."""
+    closes an element other than the innermost, of a </p> where no p is open, of a start tag of P_CLOSERS inside an
+    open p and of a later html or body start tag with attributes, which hold on the page."""
     problems: list[str] = []
     for carrier in parser.retired:
         problems.append(f"{where}: the retired selector attribute appears on {carrier}; this site no longer uses select.js.")
@@ -2022,6 +2066,10 @@ def common_checks(where: str, text: str, parser: PageParser) -> list[str]:
     for line in parser.stray:
         problems.append(f"{where}: </p> on line {line} closes no open p, as the parser holds them; a browser can make "
                         "an empty p element from such an end tag, which this gate does not read.")
+    for tag, line in parser.p_ended:
+        problems.append(f"{where}: <{tag}> on line {line} starts inside an open p, as the parser holds them; a browser "
+                        "ends the p at that start tag, so a later </p> can make an empty p element that this gate does "
+                        "not read, and tools/build-site.py refuses such a start tag in a page source too.")
     loads = LoadScan(text)
     loads.feed(text)
     loads.close()
@@ -2480,8 +2528,8 @@ def redirect_problems(redirects: str) -> list[str]:
 def server_entry_problems() -> list[str]:
     """Check 10: each of SERVER_ENTRIES that exists, as a file, a directory or a link."""
     return [f"{name} exists; Cloudflare Pages may run it, or read it as the project's configuration or, by an "
-            "inference not verified here, before the build command, and so may change what Pages serves at an install "
-            "page or for a file the pages load, which no check here reads."
+            "inference not verified here, before the build command, and so may change what Pages serves at the install "
+            "page or for a file the page loads, which no check here reads."
             for name in SERVER_ENTRIES if (REPO_ROOT / name).exists() or (REPO_ROOT / name).is_symlink()]
 
 
@@ -3589,7 +3637,7 @@ def check_headers(headers: str) -> list[str]:
         if reaches_page(pattern) and (name.lower(), value) not in INSTALL_HEADERS.get(pattern, ()):
             problems.append(
                 f"site/_headers line {number} {'sets' if kind == 'set' else 'detaches'} {name} under {pattern}, which "
-                "this gate reads, failing closed, as able to match an install page or a file the install pages load; "
+                "this gate reads, failing closed, as able to match the install page or a file the install page loads; "
                 "there only the headers and values of INSTALL_HEADERS may appear."
             )
     return problems

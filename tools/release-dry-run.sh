@@ -426,10 +426,16 @@ turn_off_filters "${filter_drivers}${attributes_drivers}"
 # the exit cleanup then has no name to remove; the run's own removal of the
 # file, below, has a window of the same kind, and so has the record that git
 # worktree add has succeeded, since a signal that ends the run after that git
-# call and before that record leaves the registration behind.
+# call and before that record leaves the registration behind. The exit
+# cleanup also tries to remove the temporary folder of step 1d, which holds
+# the copy of the worktree and the copies of the evicted files, with the same
+# care: only once the script holds its name, which only the mktemp of step 1d
+# gives it, so the folder is one that this run made. It names that folder too
+# when it could not remove it.
 attr_source_log=""
 worktree=""
 worktree_added=""
+pretag_dir=""
 cleanup() {
   local status=$? left=""
   if [ -n "${attr_source_log}" ]; then
@@ -443,6 +449,10 @@ cleanup() {
     fi
     rm -rf "${worktree}" \
       || left+="release-dry-run: the exit cleanup could not remove the folder ${worktree}"$'\n'
+  fi
+  if [ -n "${pretag_dir}" ]; then
+    rm -rf "${pretag_dir}" \
+      || left+="release-dry-run: the exit cleanup could not remove the folder ${pretag_dir}"$'\n'
   fi
   if [ -n "${left}" ]; then
     # These names are written as fail writes its message (see fail).
@@ -1050,6 +1060,7 @@ pretag_rc=0
     && python3 -I tools/check-headers.py
 ) || pretag_rc=$?
 rm -rf "${pretag_dir}"
+pretag_dir=""
 [ "${pretag_rc}" -eq 0 ] \
   || fail "a gate refused the pre-tag placeholder state (exit ${pretag_rc}), which a version-bump pull request ships"
 
