@@ -2011,12 +2011,13 @@ class NulOperand(unittest.TestCase):
     def test_plain_str_path_with_the_byte_0xff_reaches_its_own_file(self):
         # A file name can hold the byte 0xff, which is not valid UTF-8. os.fsdecode gives the
         # plain str for such a name, and the os calls encode that str back to the same bytes.
-        # 2 such files sit in 1 folder, a valid registry and a broken one, and validate() must
-        # give each path the verdict of its own content: OK with exit 0, and not valid JSON
-        # with exit 1. The case is skipped, with a message, only where the file system takes no
-        # file of such a name.
+        # 2 such files, a valid registry and a broken one, are written into 1 folder before
+        # either path is judged, and validate() must give each path the verdict of its own
+        # content: OK with exit 0, and not valid JSON with exit 1. The case is skipped, with a
+        # message, when writing either file raises OSError.
         gate = _load_gate_module()
         with tempfile.TemporaryDirectory() as d:
+            written = []
             for stem, content, verdict, needle in (
                     (b"valid", json.dumps({"version": 1}), 0, "check-orchestration-registry: OK ("),
                     (b"broken", "{", 1, "is not valid JSON")):
@@ -2025,10 +2026,12 @@ class NulOperand(unittest.TestCase):
                     with open(raw, "w", encoding="utf-8") as handle:
                         handle.write(content)
                 except OSError as exc:
-                    self.skipTest("the file system takes no file name with the byte 0xff: "
+                    self.skipTest("writing a file whose name holds the byte 0xff raised OSError: "
                                   "{}".format(exc))
                 path = os.fsdecode(raw)
                 self.assertIs(type(path), str)
+                written.append((stem, path, verdict, needle))
+            for stem, path, verdict, needle in written:
                 with self.subTest(file=stem.decode("ascii")):
                     out, err = io.StringIO(), io.StringIO()
                     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
@@ -2066,8 +2069,8 @@ class PlainStrOnly(unittest.TestCase):
         # and one whose class was named by an instance of a str subclass holding an ESC. The
         # refusal must give the name the interpreter holds, with the ESC escaped.
         # Last, main() gets an argv of a list subclass whose slice iterates as the valid
-        # registry and indexes as the broken one. The gate must judge and open 1 path: exit 0,
-        # OK for the valid registry, 1 lstat and 1 open.
+        # registry and indexes as the broken one. The case then requires exit 0, the OK line
+        # that names the valid registry, 1 lstat and 1 open.
         gate = _load_gate_module()
         self.assertIs(gate.os, os, "precondition: the gate uses the os module watched here")
         asked, looks = [], []
