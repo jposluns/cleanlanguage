@@ -1,9 +1,9 @@
 name: Install page
 
-# Checks that the install page links each AI family's setup page with visible
-# buttons, and that each family page keeps its setup steps static, visible, and
-# complete, with no script involved. See tools/check-install-page.py for what it
-# proves and does not prove.
+# Checks that the install page links each AI family's route section with visible
+# buttons, that its general part holds the 1 step list, not hidden, and that each
+# route section holds a verified line and a paragraph, all in the static markup.
+# See tools/check-install-page.py for what it proves and does not prove.
 
 on:
   pull_request:
@@ -12,6 +12,7 @@ on:
       - "site/**"
       - "site/_headers"
       - "site/_redirects"
+      - "site-src/release.json"
       - "site/_worker.js"
       - "site/_worker.js/**"
       - "functions"
@@ -51,6 +52,7 @@ on:
       - "site/**"
       - "site/_headers"
       - "site/_redirects"
+      - "site-src/release.json"
       - "site/_worker.js"
       - "site/_worker.js/**"
       - "functions"
@@ -101,6 +103,6 @@ jobs:
         shell: bash
         run: python3 -I tools/test-install-page.py
 
-      - name: Check the install pages stay static and complete
+      - name: Run the install page gate
         shell: bash
         run: python3 -I tools/check-install-page.py

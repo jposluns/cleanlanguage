@@ -122,7 +122,7 @@ SUITE = Path(__file__).resolve()
 # Given to a copy of this suite, so that the copy leaves out SUITE_CASES and never runs a copy of itself.
 INNER = "--inner"
 SUITE_TIMEOUT = 600
-PAGE = "site/instructions/index.html"
+PAGE = "site/for-ai/index.html"
 FILES = ["site/downloads/cleanlanguage-instructions.md", PAGE, "tools/check-inline-code.py"]
 BUTTON = '<button class="copy" type="button" data-copy="instructions-text" hidden>Copy</button>'
 # Runs the gate under a faked version tuple outside SUPPORTED_PYTHONS of tools/check-inline-code.py.

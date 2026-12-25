@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Tests for tools/check-install-page.py: the install pages' contract and the site-wide policy.
+"""Tests for tools/check-install-page.py: the install page's contract and the site-wide policy.
 
 Each case copies the gate and the files it reads into a temporary repository
 (under $TMPDIR) and, the committed tree aside, applies 1 fault there: it
-changes or removes the install page, a family page, site/_headers,
+changes or removes the install page, site/_headers,
 site/_redirects, .baseline/pin.toml, the copy of the gate,
 tools/check-headers.py or tools/check-inline-code.py (in 2 cases as another
-user and 1 as root, adding a cached file of it too), swaps 2 family pages, or
+user and 1 as root, adding a cached file of it too), or
 adds a file that Cloudflare Pages may run or read: package.json,
 functions/_middleware.js, site/_worker.js, site/_worker.js/index.js,
 wrangler.json, wrangler.jsonc, wrangler.toml, runtime.txt, requirements.txt,
@@ -28,8 +28,8 @@ query, fragment or further field, with a case for each of those
 conditions, the statuses 200, 201, 300 and 302 to 308, 404, 0301, 3010,
 301.0, +301 and 301! each in a case of its own, a placeholder :d, :x or :zz
 or the splat ** as the 3rd segment, and a splat * that ends a segment of 21
-characters, in place of part of the path of the font that the install pages
-load, each in a case of its own, and that a header rule
+characters, in place of part of the path of the font that the install page
+loads, each in a case of its own, and that a header rule
 for such a path still fails; in this process it also calls the gate's redirect_break()
 on 1 character of each class that it refuses or allows
 (BREAK_CHARACTERS), the line feed among
@@ -373,7 +373,7 @@ holds twins or a folder that cannot be listed and a case of it whose copy
 holds none, so that main()'s reading of the skip and of twins is held
 where main() makes it. 3 cases put
 a ``</ script>``, markup in a ``title`` and a comment
-ended by ``--!>`` on a family page, and 3 run a copy of the gate that expects
+ended by ``--!>`` on the page, and 3 run a copy of the gate that expects
 the other reading of 1 of its ``READING_PROBES``, expecting exit 3 and the
 probe's name, as the gate gives them on a Python that reads that probe's
 fragment otherwise. 2 more each run a copy in which the probe of a
@@ -403,7 +403,7 @@ a fragment that parse() does not hide as a whole, if a fragment that parse()
 hides as a whole has no h1 or an h1 that does not read as hidden, or if loading
 the gate or reading the fragments raises an exception. It reads only the
 anchors, h1 elements and page_hidden of the parser that parse() returns, and
-never calls the gate's family_checked(), which holds the 2 filters of the links
+never calls the gate's route_checked(), which holds the 2 filters of the link
 back, on not hidden and on visible text. hidden_link_exit_problems() fails
 unless hidden_link_problems(), given a stand-in for the gate whose parse()
 raises SystemExit(3), as the gate's die() does, returns the problem that names
@@ -420,7 +420,7 @@ what the gate checks; it must exit 0, and the gate's docstring must name it, so
 that what the gate says it checks cannot outgrow its code unnoticed.
 
 It also fails unless the gate's CLASS_PIN (check 8) holds exactly the classes
-that the 6 committed pages give each kind of checked element, each of its
+that the committed page gives each kind of checked element, each of its
 ancestors and each element it holds, by tag, so that the class pin cannot be
 widened unnoticed, and unless the gate's RULE_ATTRIBUTES (check 8) holds
 exactly the attributes, ``hidden`` aside (HIDING_ATTRIBUTE), that the
@@ -429,21 +429,21 @@ name with its strings blanked, so that the gate cannot drop one unnoticed,
 and unless the gate's INSTALL_HEADERS (check 7) holds exactly the headers
 and values that the committed site/_headers sets under each URL pattern that
 the gate's reaches_page() reads as able to match an install page or a file
-the pages load, so that the header pin cannot be widened unnoticed. It also
+the page loads, so that the header pin cannot be widened unnoticed. It also
 fails unless the gate's
-ATTRIBUTE_PIN (check 8) holds exactly the attributes that the 6 committed
-pages give each kind of checked element, each of its ancestors and each
+ATTRIBUTE_PIN (check 8) holds exactly the attributes that the committed
+page gives each kind of checked element, each of its ancestors and each
 element it holds, by tag, and unless the gate's HEAD_PIN (check 9) holds
-exactly the meta, link and base elements that the 6 committed pages carry, by
+exactly the meta, link and base elements that the committed page carries, by
 the gate's head_key(), each with its attributes and their values, None only
 where FREE_HEAD_VALUES below leaves a value free, so that neither pin can be
 widened unnoticed. It also fails unless the gate's TAG_PIN (check 8) holds
-exactly the tags that the 6 committed pages give each kind of checked
+exactly the tags that the committed page gives each kind of checked
 element, each of its ancestors and each element it holds; unless its
-PAGE_ATTRIBUTES (check 8) holds exactly the attributes that they give an
-element of each tag anywhere on them, and its PAGE_TAGS (check 8) exactly the
-tags of their elements; unless its LOADED_SEGMENTS (checks
-6 and 7) holds exactly the first path segments of every file they load (each
+PAGE_ATTRIBUTES (check 8) holds exactly the attributes that it gives an
+element of each tag anywhere on it, and its PAGE_TAGS (check 8) exactly the
+tags of its elements; unless its LOADED_SEGMENTS (checks
+6 and 7) holds exactly the first path segments of every file it loads (each
 src, each href of a link other than the canonical link, and each url() of
 the 3 stylesheets, read from the stylesheet's address), and its load_path()
 reads each of those as 1 of the files that tools/check-baseline-pin.py pins
@@ -458,15 +458,13 @@ element that the parser closes, where a table part sits outside the parents of
 its TABLE_PARTS, where a table start tag ends the table around it, where a
 self-closing tag in an svg is not 1 of SVG_SHAPES directly in it, or where the
 parser keeps any element but an li directly in an li open around a sibling
-(check 8). On a family
-page the checks of CLASS_PIN, ATTRIBUTE_PIN and TAG_PIN read the checked
-elements through the gate's family_checked(), as the gate holds them, so of
-the links to #get and #test they read the required link back to each and,
-for the pins of a link back, each other link that can become it once the
-links before it are gone (paragraph_links(): shown, with visible text and no
-class, and in no li, such as the ChatGPT page's link to #get in its
-div.callout), and they must also pass with a further link back to #get in a
-Gemini step, which the gate passes. And it fails unless
+(check 8). The checks of CLASS_PIN, ATTRIBUTE_PIN and TAG_PIN read the checked
+elements through the gate's install_kinds() and route_checked()
+(checked_kinds()), as the gate holds them, so of the links to /use/#test they
+read only the required link back, the 1 link of the general part, which reads
+as shown, with visible text, and passes the pins of a link back, and they must
+also pass with a further link to the downloads in a
+general step, which the gate passes (STEP_LINK). And it fails unless
 each of the 2 path lists of .github/workflows/install-page.yml covers every
 file the gate, this test and that workflow read (site_read_paths() among
 them: every file under site/, the path of each committed source of
@@ -488,7 +486,7 @@ functions/** in 1 list or in both, double-quoted, single-quoted, escaped as
 passes it with a blank line and a comment line after functions/** in both, or
 with functions/** or site/** single-quoted or followed by a comment.
 
-It also pins the stylesheets every install page loads (fonts.css,
+It also pins the stylesheets the install page loads (fonts.css,
 palettes.css and baseline.css under site/assets/baseline/): it fails unless
 the rules that rule_pins() holds are exactly those of RULE_PIN
 (tools/install-page-rules.txt), in its order, naming each rule added, changed,
@@ -528,7 +526,7 @@ checked element, then run
 pin of the rules rule_pins() holds, 1 per line, write its output to
 tools/install-page-rules.txt, and review the diff of that file in the same pull
 request. A new class on a checked element, an ancestor or an element it holds
-needs CLASS_PIN of the gate and the committed pages changed together, which
+needs CLASS_PIN of the gate and the committed page changed together, which
 widens the rule pin in turn.
 
 The reader is deliberately small. It reads comments and strings as CSS does,
@@ -596,7 +594,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "38ff72b3e3789f106254bf3c47fd711b07a46e9c4789a38cb9151fa04f9511f8"
+GATE_SHA256 = "24a7ad995e292a91930ba9a0f8980056346c52a164c6aa6c5437401a555bdca1"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -648,19 +646,18 @@ KEPT_TOKENS = {
 }
 VERSION_LITERAL = re.compile(r"\?v=[0-9][^\"'\s<>]*")
 PAGE = "site/install/index.html"
-CLAUDE = "site/install/claude/index.html"
-CHATGPT = "site/install/chatgpt/index.html"
-GEMINI = "site/install/gemini/index.html"
-COPILOT = "site/install/copilot/index.html"
-OTHER = "site/install/other-ai/index.html"
 HEADERS = "site/_headers"
 REDIRECTS = "site/_redirects"
-# The 3 stylesheets are copied too, so that the copy holds the files under site/assets/baseline/ that the pages link,
-# and occupied() of check 7 finds them. The gate does not read their url(), and a stylesheet that a page links and the
-# copy lacks does not fail it.
-FILES = [PAGE, CLAUDE, CHATGPT, GEMINI, COPILOT, OTHER, HEADERS, REDIRECTS, "tools/check-headers.py",
+# The 3 stylesheets are copied too, so that the copy holds the files under site/assets/baseline/ that the page links,
+# and occupied() of check 7 finds them. The gate does not read their url(), and a stylesheet that the page links and
+# the copy lacks does not fail it.
+FILES = [PAGE, HEADERS, REDIRECTS, "site-src/release.json", "tools/check-headers.py",
          "tools/check-inline-code.py", "tools/check-baseline-pin.py", ".baseline/pin.toml",
-         "site/assets/baseline/fonts.css", "site/assets/baseline/palettes.css", "site/assets/baseline/baseline.css"]
+         "site/assets/baseline/fonts.css", "site/assets/baseline/palettes.css", "site/assets/baseline/baseline.css",
+         # The 3 Markdown downloads' files, whose SHA-256 the gate's markdown_checksums() compares with the
+         # checksum each Markdown download shows (check 8).
+         "site/downloads/cleanlanguage-instructions.md", "site/downloads/cleanlanguage-instructions-11k.md",
+         "site/downloads/cleanlanguage-instructions-8k.md"]
 # The meta and link elements, by the gate's head_key(), whose attribute here the gate's HEAD_PIN leaves free (None):
 # the page's own text, address and dates, which the gate treats as metadata only and which change with each page and
 # release, and the address of a stylesheet, which check 6 holds to its exact form. Any other value is pinned.
@@ -686,31 +683,55 @@ NEXT_RULE = "\n\n/downloads/cleanlanguage-instructions.md"
 SITE_LINE = "/*\n  X-Frame-Options: DENY"
 SITE_CSP = f"  Content-Security-Policy: {SHARED_CSP}" + NEXT_RULE
 DRAFT_RULE = f"\n/draft/*\n  ! Content-Security-Policy\n  Content-Security-Policy: {SHARED_CSP}\n  X-Robots-Tag: noindex\n"
-OTHER_LINK = '<a class="btn inline" id="other-ai" href="/install/other-ai/">Other AI systems</a>'
-CLAUDE_LINK = '<a class="btn inline" id="claude" href="/install/claude/">Claude</a>'
+OTHER_LINK = '<a class="btn inline" href="#other-ai">Other AI systems</a>'
+CLAUDE_LINK = '<a class="btn inline" href="#claude">Claude</a>'
+# The callout link of the committed page, the link of the "No page for skills?" callout to the route for other AI
+# systems, the start tag of that callout with that of its paragraph, and the words that open each problem of the
+# gate's rule for that link (its callout_link_problems()), which name it.
+CALLOUT_LINK = '<a href="#other-ai">Other AI systems</a>'
+CALLOUT_START = '<div class="callout"><p>'
+CALLOUT_WHAT = ('the callout link (the link to #other-ai in a div with the class "callout", the link of the general '
+                "part's callout to the route for Other AI systems)")
+CALLOUT_FORM = CALLOUT_WHAT + " is not in its 1 form and place"
+CALLOUT_TEXT = CALLOUT_WHAT + ' reads as hidden, or its visible text is not "Other AI systems"'
 SELECT = f"/assets/baseline/select.js?v={BASELINE}"
-ROW = '<p><a class="btn inline" id="claude"'
+ROW = '<p><a class="btn inline" href="#claude"'
 ROW_END = OTHER_LINK + "</p>"
 # The hero's heading, the "pick" label and the whole button row that follows it, each a line of the committed
 # install page.
-HERO = "<h1>Pick the AI you use and follow the steps</h1>"
+HERO = "<h1>Install CleanLanguage</h1>"
 PICK = '<p class="lbl blk" id="pick">Pick your AI</p>'
-ROW_LINE = "<p>" + " ".join(f'<a class="btn inline" id="{fam.lower()}" href="/install/{fam.lower()}/">{fam}</a>'
+ROW_LINE = "<p>" + " ".join(f'<a class="btn inline" href="#{fam.lower()}">{fam}</a>'
                             for fam in ("Claude", "ChatGPT", "Gemini", "Copilot")) + " " + ROW_END
-# The labels that start the "Scope" section, below the button row, and the "Get Clean Language" section after it.
-SCOPE = '<p class="lbl blk">Scope</p>'
-GET_LABEL = '<p class="lbl sec">Get Clean Language</p>'
+# The parent link of the committed install page, which the gate holds whole (its PARENT_LINK), and the words that open
+# each problem of that rule (the gate's parent_link_problems()), which name the pinned element.
+UP_LINK = '<p class="up"><a href="/">Home</a></p>'
+UP_RULE = f"the parent link is not {UP_LINK}, read as shown and holding no other element or text: "
+# Anchors of the committed page, each a start tag or a short label, so that a change of the page's sentences moves
+# no case: the downloads label of the pinned opening, before the h2 with the "get" id, and the start tag of that
+# h2; the labels of the plugin, of the chat assistants and of the other ways, each before its h2, with the start
+# tags of the h2 elements with the "plugin" and the "chat" id; the start tag of the 1 callout label of the page,
+# which stands in the general part with its callout, between the link to the test and the "pick" label, and is no
+# checked element; and a label that the committed page does not hold, for the cases that add 1.
+GET_LABEL = '<p class="lbl sec">Downloads</p>'
+GET_START = '<h2 id="get">'
+PLUGIN_LABEL = '<p class="lbl sec">Plugin</p>'
+PLUGIN_START = '<h2 id="plugin">'
+CHAT_LABEL = '<p class="lbl sec">Chat assistants</p>'
+CHAT_START = '<h2 id="chat">'
+WAYS_LABEL = '<p class="lbl sec">Other ways</p>'
+CALLOUT_LABEL = '<p class="lbl accent blk">'
+NOTE_LABEL = '<p class="lbl blk">Note</p>'
 MAIN = '<main id="main-content">\n'
 STEPS = '<ol class="steps">'
-# The gate's messages for a bdo or a dir that starts before the button row or a family page's h1 ends, and for an
-# html or body start tag with dir.
+# The gate's messages for a bdo or a dir that starts before the button row ends, and for an html or body start tag
+# with dir.
 ROW_DIR = "an element that starts before the paragraph of family links ends is a bdo or carries dir"
-H1_DIR = "an element that starts before the <h1> ends is a bdo or carries dir"
 PAGE_DIR = "an html or body start tag carries dir"
-# The gate's messages for a class outside its CLASS_PIN, an attribute of its RULE_ATTRIBUTES, a later html or body
-# start tag with attributes, and a stylesheet other than the 3 the rule pin reads.
-PINNED = "which the committed pages do not give"
-RULE_NAMED = "which a pinned stylesheet rule names"
+# The gate's messages for a class outside its CLASS_PIN, a later html or body start tag with attributes, and a
+# stylesheet other than the 3 the rule pin reads (RULE_NAMED, below, holds the message for an attribute of its
+# RULE_ATTRIBUTES).
+PINNED = "which the committed page does not give"
 LATER_TAG = "a later html or body start tag carries attributes"
 OTHER_SHEET = "the only stylesheets that the rule pin reads"
 # The gate's messages for an html or body start tag with attributes that is not an ancestor of every checked element,
@@ -720,18 +741,37 @@ OTHER_SHEET = "the only stylesheets that the rule pin reads"
 NOT_ANCESTOR = "an html or body start tag that is not an ancestor of every checked element carries attributes"
 NO_DOCTYPE = "the page does not begin with <!doctype html>"
 LINK_SET = "sets a Link header"
-INSTALL_HEADER = "which this gate reads, failing closed, as able to match an install page"
+INSTALL_HEADER = "which this gate reads, failing closed, as able to match the install page"
 # The gate's messages for an attribute outside its ATTRIBUTE_PIN, a meta, link or base element outside its HEAD_PIN,
 # and a rule of site/_redirects whose source the gate reads, failing closed, as able to match an install page or a file
-# the pages load.
-GIVEN = "which the committed pages do not give"
+# the page loads.
+GIVEN = "which the committed page does not give"
+# The gate's message for an attribute of its RULE_ATTRIBUTES, which an attribute selector of a pinned stylesheet rule
+# names: from baseline 1.18.0 those rules name 'open' (.navmenu[open] > summary::after) and 'data-th'
+# (table.stack td[data-th]::before), so a checked element that carries either is refused by this branch, before ATTRIBUTE_PIN.
+RULE_NAMED = "which a pinned stylesheet rule names (RULE_ATTRIBUTES)"
 HEAD_PINNED = "(HEAD_PIN)"
 REDIRECT = ("which this gate reads, failing closed, as able to match an install page or a file the install pages load; "
             "a rule that matches such a path can send the reader away")
+# The gate's words, after REDIRECT, for the only rules that pass although reaches_install reads their source as able
+# to match an install page: the exact 301 of each folded family page, with and without its trailing slash, each
+# exactly once (INSTALL_REDIRECTS; the gate also requires all 10 and refuses any other rule whose destination
+# reaches_install reads as able to reach the install page or a path under it).
+ONLY_FOLDED = ('Only the 301 of each folded family page passes, exactly "/install/<family> /install/ 301" or '
+               '"/install/<family>/ /install/ 301" and each exactly once (INSTALL_REDIRECTS)')
+# The gate's words for a rule whose source does not reach an install page but whose destination reaches_install
+# reads, failing closed, as able to reach the install page or a path under it, in any spelling: no trailing slash,
+# a fragment or a query, a subpath, a 200 rewrite of a path under it, a full URL on a host, another letter case and
+# a double slash among them (redirect_problems).
+DEST = ("which this gate reads, failing closed, as able to reach the install page or a path under it; only the 301 "
+        "of each folded family page may send a source there")
+# The gate's words, after the destination, for a rule whose source does not reach an install page but whose
+# destination dot_segment() reads as holding a dot segment (redirect_problems).
+DOT_SEGMENT = 'which holds a dot segment, "." or ".."'
 # The gate's words for a source of site/_redirects under LOADED_SEGMENTS that is not an exact path, that a file of the
 # tree occupies or lies beneath, and that cannot be evaluated; for a rule there that does not send its source to a
-# pinned logo with the status 301, before the reason that target_problem() gives; and the 14 release lines of the
-# committed file, before its logo redirects.
+# pinned logo with the status 301, before the reason that target_problem() gives; and the 30 release lines of the
+# committed file, the 10 301 lines of the 5 folded family pages among them, before its logo redirects.
 NOT_EXACT = REDIRECT + " from the page or serve other content. Under a loaded segment only an exact path passes"
 OCCUPIED = "compared in any letter case; under a loaded segment only a path that no file, folder or link"
 UNEVALUATED = "which could not be evaluated: "
@@ -784,11 +824,11 @@ def unhosted_text(relative: str) -> str:
     return text
 
 
-RELEASE_LINES = "".join(unhosted_text(REDIRECTS).splitlines(keepends=True)[:14])
+RELEASE_LINES = "".join(unhosted_text(REDIRECTS).splitlines(keepends=True)[:30])
 # The gate's words for a line of site/_redirects that holds a character other than the line feed at which a reading
 # may end a line or a field, and each such character, named: str.splitlines() ends a line at each of the first 10, and
 # str.split() a field at each but the last 3, which are other control characters and a byte order mark.
-BREAK = ("site/_redirects line 37 holds the character U+{:04X}; a line of site/_redirects may hold no control "
+BREAK = ("site/_redirects line 53 holds the character U+{:04X}; a line of site/_redirects may hold no control "
          "character, line or paragraph separator, byte order mark or whitespace but the space")
 BREAKS = (
     ("a lone carriage return", "\r"), ("a carriage return before a line feed", "\r\n"), ("a vertical tab", "\x0b"),
@@ -801,20 +841,23 @@ REQUESTED = ("which this gate reads, failing closed, as able to match /favicon.i
              "from the site's root without a link for any page")
 # The gate's messages for a tag outside its TAG_PIN, an attribute outside its PAGE_ATTRIBUTES, a src outside its
 # LOADED_SEGMENTS and 1 of its SERVER_ENTRIES that exists.
-TAG_GIVEN = "a tag that the committed pages do not give an element there (TAG_PIN)"
-NONE_GIVEN = "which the committed pages give no"
+TAG_GIVEN = "a tag that the committed page does not give an element there (TAG_PIN)"
+NONE_GIVEN = "which the committed page gives no"
 OUTSIDE_LOADS = "(LOADED_SEGMENTS)"
 SERVER_ENTRY = "exists; Cloudflare Pages may run it, or read it"
 PIN_UNREAD = "check-install-page: tools/check-baseline-pin.py could not read the baseline pin"
-# The gate's words for a load outside the baseline pin, an element of a tag that the committed pages do not use, a
+# The gate's words for a load outside the baseline pin, an element of a tag that the committed page does not use, a
 # family link whose label is not its family's name, and a switch that is not exactly the template's.
 OUTSIDE_PIN = "which is not 1 of the files tools/check-baseline-pin.py pins"
-PAGE_TAG = "a tag that the committed pages do not use (PAGE_TAGS)"
+PAGE_TAG = "a tag that the committed page does not use (PAGE_TAGS)"
 WRONG_LABEL = "the claude family link's visible label is not \"Claude\""
 SWITCH = "the page carries the light and dark switch 0 times"
 MISNESTED = "open inside it; a browser may keep that element open, reopen it or ignore the end tag"
-# The words of a Gemini step, which a case extends with a link; the step stays found when it holds 1 already.
-GEMINI_STEP = "<strong>New Gem</strong>"
+# The gate's words for a </p> that the parser meets while it holds no p open.
+STRAY_P = "closes no open p, as the parser holds them; a browser can make an empty p element from such an end tag"
+# The start tag of the check fold with that of its summary: the first details of the page that carries no
+# attribute, which stands directly after the check label and holds the 3 check commands.
+FOLD_START = "<details><summary>"
 VERIFIED = '<p class="verified">'
 MODIFIED = '<meta property="article:modified_time" content="'
 REFRESH = '<meta http-equiv="refresh" content="0; url=/">'
@@ -1228,73 +1271,584 @@ def flip_probe(name: str):
     return apply
 
 
-# The ChatGPT page's link to #test in its prose, its required link back to #test; dropped, its a.start is its only
-# link to #test.
-PROSE_TEST = '<a href="/install/#test">Test it</a>'
-ONLY_START = edit(CHATGPT, PROSE_TEST, "Test it")
-# A further link back to #get in a Gemini step, which the gate passes, held by the pins of a step; the inventories of
-# the pins pass with it too (inventory_case_problems).
-STEP_LINK = edit(GEMINI, GEMINI_STEP, GEMINI_STEP + ', from <a href="/install/#get">Get Clean Language</a>')
+# The start tag of a link to /use/#test: the first on the page is the general part's, its required link back to the
+# test, so an unanchored edit of TEST_LINK changes it; the 2nd is the onward link of the moved "test" id.
+TEST_LINK = '<a href="/use/#test">'
+# The route headings of the folded page, each an h3 with its family's id.
+CLAUDE_H3 = '<h3 id="claude">Claude</h3>'
+CHATGPT_H3 = '<h3 id="chatgpt">ChatGPT</h3>'
+GEMINI_H3 = '<h3 id="gemini">Gemini</h3>'
+COPILOT_H3 = '<h3 id="copilot">Copilot</h3>'
+OTHER_H3 = '<h3 id="other-ai">Other AI systems</h3>'
+# A step list in the form of the committed general steps, for the cases that add 1.
+ONE_STEP = STEPS + "<li><span>Save the file.</span></li></ol>"
+
+
+def test_link(change):
+    """Write change(link) over the general part's link to the test: the first link to /use/#test of the page, from
+    its start tag to its end tag, whatever words it holds now."""
+    def apply(root: Path) -> None:
+        link = span_of(root, PAGE, TEST_LINK, "</a>")
+        edit(PAGE, link, change(link))(root)
+    return apply
+
+
+# The start tag of the p that keeps the moved "test" id, which holds its onward link and nothing else.
+MOVED_TEST = '<p id="test">'
+
+
+def moved_test(change):
+    """Write change(link) over the onward link of the moved "test" id: all that its p holds, from the start tag of
+    that p to its end tag, whatever words the link holds now."""
+    def apply(root: Path) -> None:
+        line = span_of(root, PAGE, MOVED_TEST, "</p>")
+        link = line[len(MOVED_TEST):-len("</p>")]
+        edit(PAGE, line, MOVED_TEST + change(link) + "</p>")(root)
+    return apply
+
+
+def move_test_link(place):
+    """Take the general part's link to the test out of its paragraph, leaving the word it there, and apply
+    place(link), a fault that writes the link elsewhere on the page."""
+    def apply(root: Path) -> None:
+        link = span_of(root, PAGE, TEST_LINK, "</a>")
+        edit(PAGE, link, "it")(root)
+        place(link)(root)
+    return apply
+
+
+def in_steps(change):
+    """Write change(steps) over the general steps: the first step list of the page (steps_of), whatever its steps
+    say now."""
+    def apply(root: Path) -> None:
+        steps = steps_of(root, PAGE)
+        edit(PAGE, steps, change(steps))(root)
+    return apply
+
+
+def move_steps(root: Path) -> None:
+    """Move the general steps to the end of the gemini route section: the form of a page whose routes hold their
+    own step lists, with no step list in the general part."""
+    steps = steps_of(root, PAGE)
+    edit(PAGE, steps, "")(root)
+    edit(PAGE, COPILOT_H3, steps + "\n" + COPILOT_H3)(root)
+
+
+def after_get(markup: str):
+    """Insert markup directly after the downloads heading, the h2 with the "get" id, whatever words it holds now."""
+    def apply(root: Path) -> None:
+        heading = span_of(root, PAGE, GET_START, "</h2>")
+        edit(PAGE, heading, heading + markup)(root)
+    return apply
+
+
+def claude_paragraphs(new: str):
+    """Write new over each paragraph of the claude route section, each a line of the page that is a p with no
+    attribute, between the claude and the chatgpt route heading; the heading and the verified line stay. With an
+    empty new the line goes too. A backslash and a digit in new give the paragraph that the line held."""
+    def apply(root: Path) -> None:
+        section = span_of(root, PAGE, CLAUDE_H3, CHATGPT_H3)
+        changed = re.sub(r"(?m)^(<p>.*</p>)\n", new + "\n" if new else "", section)
+        edit(PAGE, section, changed)(root)
+    return apply
+
+
+def unfold_check(root: Path) -> None:
+    """Take the check fold away and keep what it holds: its summary becomes a paragraph, and the 3 check commands
+    stand shown, directly in div.doc, after the check label and before the plugin heading, the form of a page that
+    does not fold its check procedure."""
+    path = root / PAGE
+    text = path.read_text(encoding="utf-8")
+    at = text.index(FOLD_START)
+    rest = text[at:].replace(FOLD_START, "<p>", 1).replace("</summary>", "</p>", 1).replace("</details>", "", 1)
+    path.write_text(text[:at] + rest, encoding="utf-8")
+
+
+# A further link to the downloads in the last general step, which the gate passes, held by the pins of a step; the
+# inventories of the pins pass with it too (inventory_case_problems): the first general step already puts an a
+# with only href inside a step.
+STEP_LINK = in_steps(lambda steps: steps.replace("</span></li></ol>",
+                                                 ' See <a href="#get">the downloads above</a>.</span></li></ol>'))
+# The 2 states of the {{release.sum_block}} token of the download block, for stand-in release values: the exact
+# release state, as sum_tokens() of tools/build-site.py writes it when site-src/release.json carries a published
+# checksum, and the placeholder state. The gate binds the page to site-src/release.json (its release_record and
+# sum_block_problems): the page's first div.download, read as a parsed element in document order, must be byte for
+# byte the whole skill download in the one state that record names, directly after the skill download's label and
+# its line feed, on the page read through its sum_block_text() no code element may carry an id (PAGE_ATTRIBUTES),
+# the id published-checksum included, and each check command names the recorded version's zip (download_problems).
+# The gate reads no other text, link or comment of the page for the words published-checksum, a checksum or a zip
+# name of another version (its docstring states that residual; check 6 of tools/check-release-links.py holds the
+# bare zip names). So the code element carrying the
+# published checksum passes only in the exact release form at that one place, with the recorded version and
+# checksum, and only while the record carries one; sum_block() writes the skill zip link
+# and a case's markup over the committed link and block, whichever state the committed page holds, and set_release()
+# writes the record a case needs, so these cases
+# hold in both states of the committed page. SUM_VERSION is a version that neither the committed page nor its
+# record names, for the cases of a block or a zip name naming another version; every case that must pass names
+# SITE_VERSION, the committed page's version, and RELEASE_STATE puts the record in the release state with
+# SUM_CHECKSUM, so each near miss of the release state fails on the byte-for-byte binding itself, not on a version
+# the page does not name.
+SUM_VERSION = "1.0.99"
+SUM_CHECKSUM = "0123456789abcdef" * 4
+FORGED_CHECKSUM = "deadbeef" * 8
+SITE_VERSION = re.search(r"sha256sum cleanlanguage-((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))\.zip</pre>",
+                         (REPO_ROOT / PAGE).read_text(encoding="utf-8")).group(1)
+# The skill download's label with its line feed, and the rest of the skill download's div after the token (its
+# closing paragraph and end tag), as the committed page holds them: the gate's SKILL_LABEL and the closing
+# paragraph of its skill_download_div(). The forged-block cases write them around a release-state block away from
+# the token's one place.
+SKILL_LABEL = '<p class="lbl blk">The skill</p>\n'
+SKILL_TAIL = ('<p>For AI assistants that can use skills, like Claude, ChatGPT, Gemini, and Copilot Studio. It installs the '
+              'full standard so it is available in any chat.</p></div>')
+# The closing sentence that the skill download held before it named Gemini, and the visible text that its zip link
+# held before it said what a click does: the gate's byte pin refuses each, so its case fails unless that pin holds
+# the new sentence and the new link text.
+OLD_SKILL_SENTENCE = "like Claude, ChatGPT, and Copilot Studio."
+NEW_SKILL_SENTENCE = "like Claude, ChatGPT, Gemini, and Copilot Studio."
+ZIP_LINK_TEXT = f"Download the skill (cleanlanguage-{SITE_VERSION}.zip)<span"
+OLD_ZIP_LINK_TEXT = f"cleanlanguage-{SITE_VERSION}.zip<span"
+
+
+def skill_file(version: str = SUM_VERSION) -> str:
+    """The skill download's opening and file line for a stand-in version, byte for byte as tools/build-site.py writes
+    it: the download's div and the p.file that holds the skill zip link, which the gate's skill_download_div() pins
+    as the opening of the token's one place."""
+    return (f'<div class="download"><p class="file"><a href="https://github.com/jposluns/cleanlanguage/releases/'
+            f'download/v{version}/cleanlanguage-{version}.zip" target="_blank" rel="noopener noreferrer">'
+            f'Download the skill (cleanlanguage-{version}.zip)<span class="vh"> (opens in a new tab)</span></a></p>')
+
+
+def release_sum(version: str = SUM_VERSION, checksum: str = SUM_CHECKSUM) -> str:
+    """The release state of the {{release.sum_block}} token for stand-in values, as sum_tokens() writes it."""
+    return (
+        f'<p class="lbl size">zip, version {version}, SHA-256</p>'
+        f'<p>The published checksum for version {version} is:</p>'
+        f'<code class="sum" id="published-checksum">{checksum}</code>'
+        f'<p>The same value is in the <a href="https://github.com/jposluns/cleanlanguage/releases/download/'
+        f'v{version}/cleanlanguage-{version}.zip.sha256" target="_blank" rel="noopener noreferrer">published '
+        f'checksum file<span class="vh"> (opens in a new tab)</span></a>, if you would rather compare files than read.</p>'
+    )
+
+
+RELEASE_SUM = release_sum()
+PLACEHOLDER_SUM = (
+    f'<p class="lbl size">zip, version {SITE_VERSION}</p><p>The checksum for version {SITE_VERSION} appears here after '
+    'that version is published, once a separate site update adds it; compare the checksum of your file with it then.</p>'
+)
+# The release record of a case, written over site-src/release.json in the copy, in the shape
+# tools/set-release-links.py writes it; RELEASE_STATE is the release state every release-state case that binds to
+# the record uses, with the committed page's version.
+RELEASE_JSON = "site-src/release.json"
+
+
+def set_release(version: str, checksum: str):
+    def apply(root: Path) -> None:
+        (root / RELEASE_JSON).write_text(
+            f'{{\n  "version": "{version}",\n  "tag": "v{version}",\n  "checksum": "{checksum}"\n}}\n',
+            encoding="utf-8")
+    return apply
+
+
+RELEASE_STATE = set_release(SITE_VERSION, SUM_CHECKSUM)
+
+
+def strip_downloads(root: Path) -> None:
+    """Remove every download (each div.download line) from the page, for the case that the downloads are required."""
+    path = root / PAGE
+    lines = [line for line in path.read_text(encoding="utf-8").split("\n") if '<div class="download">' not in line]
+    path.write_text("\n".join(lines), encoding="utf-8")
+
+
+def strip_download(marker: str):
+    """Remove each download (a div.download line) whose line holds marker, for the cases that each of the 4
+    downloads is required."""
+    def apply(root: Path) -> None:
+        path = root / PAGE
+        lines = [line for line in path.read_text(encoding="utf-8").split("\n")
+                 if not ('<div class="download">' in line and marker in line)]
+        path.write_text("\n".join(lines), encoding="utf-8")
+    return apply
+
+
+def strip_sums(root: Path) -> None:
+    """Remove every Markdown checksum (each code.sum with its 64 hex digits) from the page, for the case that each
+    Markdown download shows its checksum."""
+    path = root / PAGE
+    text = re.sub(r'<code class="sum">[0-9a-f]{64}</code>', "", path.read_text(encoding="utf-8"))
+    path.write_text(text, encoding="utf-8")
+
+
+def strip_command(root: Path) -> None:
+    """Remove the check procedure's Linux command (the check-linux pre line) from the page, for the case that each
+    command of the gate's CHECK_COMMANDS is required."""
+    path = root / PAGE
+    lines = [line for line in path.read_text(encoding="utf-8").split("\n") if '<pre id="check-linux"' not in line]
+    path.write_text("\n".join(lines), encoding="utf-8")
+
+
+def strip_install_redirects(root: Path) -> None:
+    """Remove the 10 301 lines of the 5 folded family pages from site/_redirects, for the case that all 10 are
+    required."""
+    path = root / REDIRECTS
+    lines = [line for line in path.read_text(encoding="utf-8").split("\n") if " /install/ 301" not in line]
+    path.write_text("\n".join(lines), encoding="utf-8")
+
+
+def sum_block(markup: str, version: str = SUM_VERSION):
+    """Write the skill download's file line for ``version`` (skill_file) and ``markup`` in place of the committed
+    skill zip link and {{release.sum_block}}, whichever state the copy holds: the rewritten region runs from the
+    skill download's div to the paragraph that follows the token in site-src/pages/install.html, so a case controls
+    the zip link whose version the release-state pin ties the block's to."""
+    def apply(root: Path) -> None:
+        path = root / PAGE
+        text = path.read_text(encoding="utf-8")
+        start = text.index('<div class="download">')
+        end = text.index("<p>For AI assistants", start)
+        path.write_text(text[:start] + skill_file(version) + markup + text[end:], encoding="utf-8")
+    return apply
+
+
+# The gate's messages for a first download that is not the recorded state of the sum block at its one place, and
+# for a Markdown checksum that is not its own file's SHA-256. The gate runs no scan of forged text and links
+# anywhere else on the page, so no case here plants one there.
+NOT_RECORDED = "byte for byte the skill download in the"
+FORGED_MD_SUM = "the SHA-256 of site/downloads/cleanlanguage-instructions.md"
+# The gate's messages for the kept sum-element allow rules, for a moved section's old id without its onward link,
+# for one that holds a 2nd link and for one that is not in the 1 form of a moved id (moved_id_problems), for a
+# download that does not stand directly in div.doc, after the downloads heading and before the next h2, and
+# for a Markdown download that is not in its 1 form (download_problems).
+SUM_NOT_CODE = 'carries the class "sum" but is not a code'
+SUM_HIDDEN = 'a checksum element (a code with the class "sum") reads as hidden'
+SUM_OUTSIDE = 'sits outside every download (div.download)'
+MOVED_LINK = "holds no link onward to"
+MOVED_EXTRA = "links (a elements), not the 1 link onward to"
+MOVED_FORM = "is not in the 1 form of a moved id"
+DOWNLOAD_PLACE = "a download (div.download) does not stand directly in div.doc, after the downloads heading"
+MD_FORM = "is not in the 1 form of a Markdown download"
+# The start tag of each Markdown download's link, which the page holds exactly once, and the checksum element of a
+# Markdown download as a pattern; the cases of the 1 form of a Markdown download find a download by them.
+MD_FULL = '<a href="/downloads/cleanlanguage-instructions.md">'
+MD_11K = '<a href="/downloads/cleanlanguage-instructions-11k.md">'
+MD_8K = '<a href="/downloads/cleanlanguage-instructions-8k.md">'
+MD_SUM = re.compile(r'<code class="sum">([0-9a-f]{64})</code>')
+# The 2 elements, 1 in the other, in which the cases of the place of a download and of a moved id put it.
+BOX = ('<div class="figure"><div class="stack wide">', "</div></div>")
+
+
+def change_line(marker: str, change):
+    """Write change(line) over the 1 line of the page that holds marker, so that a case finds an element by its
+    start tag, whatever words the line holds now. It raises unless exactly 1 line holds marker and change() gives
+    another line."""
+    def apply(root: Path) -> None:
+        path = root / PAGE
+        lines = path.read_text(encoding="utf-8").split("\n")
+        at = [index for index, line in enumerate(lines) if marker in line]
+        if len(at) != 1 or change(lines[at[0]]) == lines[at[0]]:
+            raise AssertionError(f"{len(at)} lines of {PAGE} hold {marker!r}, not exactly 1 that the case changes")
+        lines[at[0]] = change(lines[at[0]])
+        path.write_text("\n".join(lines), encoding="utf-8")
+    return apply
+
+
+def sum_as(markup: str):
+    """Write markup over the checksum element of the first Markdown download, with that download's own SHA-256, as
+    the page shows it, in place of each {digest}."""
+    return change_line(MD_FULL, lambda line: MD_SUM.sub(lambda match: markup.format(digest=match.group(1)), line, 1))
+
+
+def forge_markdown_sum(value: str):
+    """Write value over the first Markdown download's checksum (its code.sum with 64 hex digits), for the cases
+    that each Markdown checksum must be the SHA-256 of its own committed file."""
+    def apply(root: Path) -> None:
+        path = root / PAGE
+        text = path.read_text(encoding="utf-8")
+        match = re.search(r'(<code class="sum">)[0-9a-f]{64}(</code>)', text)
+        path.write_text(text[:match.start()] + match.group(1) + value + match.group(2) + text[match.end():],
+                        encoding="utf-8")
+    return apply
+
+
+# A forged download box, outside any div.download, that shows a checksum-shaped value in a code.sum, which the kept
+# sum-element allow rule refuses wherever it sits.
+FORGED_BOX = ('<div class="callout"><p class="file"><a href="https://evil.example/cleanlanguage-{version}.zip" '
+              'target="_blank" rel="noopener noreferrer">cleanlanguage-{version}.zip'
+              '<span class="vh"> (opens in a new tab)</span></a></p>'
+              '<p class="lbl size">zip, version {version}, SHA-256</p>'
+              '<p>The published checksum for version {version} is:</p>'
+              '<code class="sum">{checksum}</code></div>')
+
+
+def after_skill(markup: str):
+    """Insert markup directly after the skill download's closing tail, below the downloads and outside every one."""
+    return edit(PAGE, SKILL_TAIL, SKILL_TAIL + markup)
+
+
+def md_digest(root: Path) -> str:
+    """The first Markdown download's own SHA-256 in the copy."""
+    return hashlib.sha256((root / "site/downloads/cleanlanguage-instructions.md").read_bytes()).hexdigest()
+
+
+def stray_sum(root: Path) -> None:
+    """A shown code.sum outside every download, carrying the first Markdown download's own SHA-256: the value is a
+    true digest and no check reads the text around it, so only the sum-element allow rule of rendered_problems()
+    refuses it."""
+    after_skill(f'<code class="sum">{md_digest(root)}</code>')(root)
+
+
+def hidden_sum(root: Path) -> None:
+    """A hidden 2nd code.sum inside the first Markdown download, carrying that download's own SHA-256: the shown
+    checksum count of download_problems() skips it, so of the rules for a sum element only the hidden-sum rule of
+    rendered_problems() refuses it, which is the message that its case expects; the 1 form of a Markdown download
+    refuses the added element too."""
+    digest = md_digest(root)
+    edit(PAGE, f'<code class="sum">{digest}</code>',
+         f'<code class="sum">{digest}</code><code class="sum vh">{digest}</code>')(root)
+
+
+def skill_download_fourth(root: Path) -> None:
+    """Move the whole skill download, label aside, behind the 3 Markdown downloads, and open each Markdown
+    download's div with a spaced class ('<div class="download ">'), which the parser still reads as div.download;
+    the page's first div.download is then a Markdown one, so the skill download is away from the token's one
+    place."""
+    path = root / PAGE
+    text = path.read_text(encoding="utf-8")
+    start = text.index(SKILL_LABEL)
+    end = text.index(SKILL_TAIL, start) + len(SKILL_TAIL)
+    skill = text[start:end]
+    text = text[:start] + text[end + 1:]
+    text = text.replace('<div class="download"><p class="file"><a href="/downloads/',
+                        '<div class="download "><p class="file"><a href="/downloads/')
+    text = text.replace('<p class="lbl blk" id="check">', skill + '\n<p class="lbl blk" id="check">', 1)
+    path.write_text(text, encoding="utf-8")
+
+
+def crowd_markdown(root: Path) -> None:
+    """Crowd the 3 Markdown download links into 1 div.download with 1 shared checksum, and follow it with 2 empty
+    div.download elements, so the page still holds 4 downloads and each link sits in a p.file in a download."""
+    path = root / PAGE
+    text = path.read_text(encoding="utf-8")
+    kept, files, sum_line = [], [], None
+    for line in text.split("\n"):
+        if '<div class="download"><p class="file"><a href="/downloads/' in line:
+            files.append(re.search(r'<p class="file">.*?</p>', line).group(0))
+            if sum_line is None:
+                sum_line = re.search(r'<code class="sum">[0-9a-f]{64}</code>', line).group(0)
+            continue
+        kept.append(line)
+    crowd = ('<div class="download">' + "".join(files) + sum_line
+             + '</div><div class="download"></div><div class="download"></div>')
+    text = "\n".join(kept).replace('<p class="lbl blk" id="check">', crowd + '\n<p class="lbl blk" id="check">', 1)
+    path.write_text(text, encoding="utf-8")
+
+
+def double_sum(root: Path) -> None:
+    """Write the first Markdown download's checksum (its code.sum with 64 hex digits) twice, for the case that each
+    Markdown download holds exactly 1."""
+    path = root / PAGE
+    text = path.read_text(encoding="utf-8")
+    match = re.search(r'<code class="sum">[0-9a-f]{64}</code>', text)
+    path.write_text(text[:match.end()] + match.group(0) + text[match.end():], encoding="utf-8")
+
+
+def move_line(marker: str, before: str | None):
+    """Move the page line that holds marker: to directly before the line that holds before, or, with None, to
+    directly after the family-links row, for the cases that each check command stands directly in the check fold
+    and nowhere else, and for the cases of the order of the page's parts."""
+    def apply(root: Path) -> None:
+        path = root / PAGE
+        lines = path.read_text(encoding="utf-8").split("\n")
+        moved = next(line for line in lines if marker in line)
+        lines.remove(moved)
+        if before is not None:
+            lines.insert(next(index for index, line in enumerate(lines) if before in line), moved)
+        else:
+            lines.insert(next(index for index, line in enumerate(lines) if OTHER_LINK in line) + 1, moved)
+        path.write_text("\n".join(lines), encoding="utf-8")
+    return apply
+
+
+def move_downloads(count: int, before: str, also: tuple[str, ...] = ()):
+    """Move the skill download's label, the first count downloads (each a line of the page that starts with its
+    div.download start tag) and each line that holds a marker of also, in their order and each on a line of its
+    own, to directly before the first place where the page holds before, for the cases that each download stands
+    directly in div.doc, after the downloads heading and before the next h2. The label stays directly before the
+    skill download, so the byte pin of check 8 holds wherever the 2 land."""
+    def apply(root: Path) -> None:
+        path = root / PAGE
+        lines = path.read_text(encoding="utf-8").split("\n")
+        downloads = [line for line in lines if line.startswith('<div class="download">')][:count]
+        moved = [line for line in lines
+                 if line + "\n" == SKILL_LABEL or line in downloads or any(marker in line for marker in also)]
+        if len(downloads) != count or len(moved) != 1 + count + len(also):
+            raise AssertionError(f"the page does not hold the label, {count} downloads and {also!r} on lines of "
+                                 "their own")
+        text = "\n".join(line for line in lines if line not in moved)
+        if before not in text:
+            raise AssertionError(f"{before!r} is not in {PAGE}")
+        path.write_text(text.replace(before, "\n".join(moved) + "\n" + before, 1), encoding="utf-8")
+    return apply
+
+
 CASES = [
     ("the committed tree", None, 0),
-    ("a family link pointing elsewhere", edit(PAGE, 'id="chatgpt" href="/install/chatgpt/"', 'id="chatgpt" href="/install/gemini/"'), 1),
-    ("a family link removed", edit(PAGE, '<a class="btn inline" id="claude" href="/install/claude/">Claude</a> ', ""), 1),
-    ("a family id removed", edit(PAGE, 'id="gemini" href="/install/gemini/"', 'href="/install/gemini/"'), 1),
-    ("a family link duplicated", edit(PAGE, OTHER_LINK, OTHER_LINK + ' <a class="btn inline" id="copilot" href="/install/copilot/">Copilot</a>'), 1),
-    ("a family link that is not a button", edit(PAGE, '<a class="btn inline" id="copilot"', '<a id="copilot"'), 1),
+    ("a family link pointing elsewhere", edit(PAGE, 'href="#chatgpt"', 'href="#gemini"'),
+        (1, "the gemini family link appears 2 times")),
+    ("a family link removed", edit(PAGE, CLAUDE_LINK + " ", ""), (1, "the claude family link appears 0 times")),
+    ("a family link duplicated", edit(PAGE, OTHER_LINK, OTHER_LINK + ' <a class="btn inline" href="#copilot">Copilot</a>'),
+        (1, "the copilot family link appears 2 times")),
+    ("a family link that is not a button", edit(PAGE, '<a class="btn inline" href="#copilot"', '<a href="#copilot"'), 1),
     # A button needs both classes, so a family link with btn alone fails.
-    ("a family link with the class btn only", edit(PAGE, '<a class="btn inline" id="copilot"', '<a class="btn" id="copilot"'),
+    ("a family link with the class btn only", edit(PAGE, '<a class="btn inline" href="#copilot"', '<a class="btn" href="#copilot"'),
         (1, "the copilot family link is not a button (the classes btn and inline)")),
+    # The callout link (the gate's callout_link_problems()): beside the 5 family links the page holds exactly 1 more
+    # link to a route heading, the link to #other-ai in the "No page for skills?" callout, in 1 form and place and
+    # with that family's name as its text. A gate without a part of that rule gives none of its words, so the cases
+    # of that part fail on it. The first is the page as it stood before the words became a link. A link to
+    # #other-ai outside a callout, and a link to another family's route heading in a callout, still count as family
+    # links.
+    ("the callout without its link, its words plain", edit(PAGE, CALLOUT_LINK, "Other AI systems"),
+        (1, CALLOUT_WHAT + " appears 0 times")),
+    ("the callout with its link twice", edit(PAGE, CALLOUT_LINK, CALLOUT_LINK + " and " + CALLOUT_LINK),
+        (1, CALLOUT_WHAT + " appears 2 times")),
+    ("the callout link moved out of the callout into a paragraph of its own",
+        both(edit(PAGE, CALLOUT_LINK, "Other AI systems"),
+             edit(PAGE, CALLOUT_LABEL, "<p>" + CALLOUT_LINK + "</p>\n" + CALLOUT_LABEL)),
+        (1, "the other-ai family link appears 2 times")),
+    ("a 2nd link to the other-ai route outside the callout, beside the callout link",
+        edit(PAGE, CALLOUT_LABEL, "<p>" + CALLOUT_LINK + "</p>\n" + CALLOUT_LABEL),
+        (1, "the other-ai family link appears 2 times")),
+    ("a link to another family's route heading in the callout, beside the callout link",
+        edit(PAGE, CALLOUT_LINK, CALLOUT_LINK + ' or <a href="#gemini">Gemini</a>'),
+        (1, "the gemini family link appears 2 times")),
+    ("the callout link pointing to another family's route heading",
+        edit(PAGE, CALLOUT_LINK, '<a href="#gemini">Other AI systems</a>'),
+        (1, "the gemini family link appears 2 times")),
+    ("the callout link with the classes of a button",
+        edit(PAGE, CALLOUT_LINK, '<a class="btn inline" href="#other-ai">Other AI systems</a>'), (1, CALLOUT_FORM)),
+    ("the callout link with an element in it",
+        edit(PAGE, CALLOUT_LINK, '<a href="#other-ai"><strong>Other AI systems</strong></a>'), (1, CALLOUT_FORM)),
+    ("the callout link 1 level deeper in its paragraph",
+        edit(PAGE, CALLOUT_LINK, "<strong>" + CALLOUT_LINK + "</strong>"), (1, CALLOUT_FORM)),
+    ("the callout link in a paragraph with a class",
+        edit(PAGE, CALLOUT_START, '<div class="callout"><p class="fresh">'), (1, CALLOUT_FORM)),
+    ("the callout link in a callout with a 2nd class",
+        edit(PAGE, CALLOUT_START, '<div class="callout fresh"><p>'), (1, CALLOUT_FORM)),
+    ("the callout link in a callout inside another element of div.doc",
+        change_line(CALLOUT_START, lambda line: BOX[0] + line + BOX[1]), (1, CALLOUT_FORM)),
+    ("the callout and its label moved into the first route section, after the first route heading",
+        move(PAGE, CALLOUT_LABEL, PICK, CHATGPT_H3), (1, CALLOUT_FORM)),
+    ("the callout and its label moved above the plugin label, before the chat-assistant heading",
+        move(PAGE, CALLOUT_LABEL, PICK, PLUGIN_LABEL), (1, CALLOUT_FORM)),
+    ("the callout link with other words as its text",
+        edit(PAGE, CALLOUT_LINK, '<a href="#other-ai">the last section</a>'), (1, CALLOUT_TEXT)),
+    ("the callout link with a further word in its text",
+        edit(PAGE, CALLOUT_LINK, '<a href="#other-ai">Other AI systems below</a>'), (1, CALLOUT_TEXT)),
+    ("the callout link emptied, its words after it",
+        edit(PAGE, CALLOUT_LINK, '<a href="#other-ai"></a>Other AI systems'), (1, CALLOUT_TEXT)),
+    ("the callout link whose only text is in a vh span",
+        edit(PAGE, CALLOUT_LINK, '<a href="#other-ai"><span class="vh">Other AI systems</span></a>'),
+        (1, CALLOUT_TEXT)),
+    # A hiding body start tag anywhere hides the whole page, the callout link with its text and form as they were.
+    ("the callout link hidden by a later body start tag", edit(PAGE, "</main>", "</main><body hidden>"),
+        (1, CALLOUT_TEXT)),
+    ("the callout link with a right-to-left override in its text",
+        edit(PAGE, CALLOUT_LINK, '<a href="#other-ai">Other AI&#x202E; systems</a>'),
+        (1, CALLOUT_WHAT + " holds a bidi control")),
+    ("the callout link with a bdo around its text",
+        edit(PAGE, CALLOUT_LINK, '<a href="#other-ai"><bdo dir="rtl">Other AI systems</bdo></a>'),
+        (1, CALLOUT_WHAT + " holds a bidi control")),
+    # The callout link's text is compared as a family link's label is, without regard to case.
+    ("the callout link's text in another letter case",
+        edit(PAGE, CALLOUT_LINK, '<a href="#other-ai">other AI systems</a>'), 0),
+    # The skill download's byte pin (the gate's skill_download_div()) holds the zip link's visible text, which says
+    # what a click does and keeps the zip's name, and the closing sentence, which names Gemini too: the page as it
+    # stood before each change fails.
+    ("the skill zip link with the bare zip name as its text", edit(PAGE, ZIP_LINK_TEXT, OLD_ZIP_LINK_TEXT),
+        (1, NOT_RECORDED)),
+    ("the skill download's closing sentence without Gemini", edit(PAGE, NEW_SKILL_SENTENCE, OLD_SKILL_SENTENCE),
+        (1, NOT_RECORDED)),
     # HTML splits class names on ASCII whitespace only: btn U+00A0 inline is 1 class, and x U+00A0 vh is not vh.
     ("a family link whose btn and inline are joined by a no-break space",
-        edit(PAGE, '<a class="btn inline" id="copilot"', '<a class="btn\u00a0inline" id="copilot"'), 1),
-    ("a family page heading whose 1 class joins x and vh by a no-break space", edit(CLAUDE, "<h1>", '<h1 class="x\u00a0vh">'),
-        (1, "the <h1> carries the class 'x\\xa0vh'")),
-    ("header.mast with a no-break space in its class on a family page",
-        edit(CLAUDE, '<header class="mast">', '<header class="mast\u00a0x">'), 1),
-    ("a family link with aria-current", edit(PAGE, 'id="claude" href="/install/claude/"', 'id="claude" href="/install/claude/" aria-current="page"'), 1),
-    ("a family link hidden", edit(PAGE, 'id="gemini" href="/install/gemini/"', 'id="gemini" href="/install/gemini/" hidden'), 1),
-    ("a family link aria-hidden", edit(PAGE, 'id="gemini" href="/install/gemini/"', 'id="gemini" href="/install/gemini/" aria-hidden="TRUE"'), 1),
-    ("a family link with the class vh", edit(PAGE, '<a class="btn inline" id="gemini"', '<a class="btn inline vh" id="gemini"'), 1),
-    ("the button row with the class vh", edit(PAGE, '<p><a class="btn inline" id="claude"', '<p class="vh"><a class="btn inline" id="claude"'), 1),
+        edit(PAGE, '<a class="btn inline" href="#copilot"', '<a class="btn inline" href="#copilot"'), 1),
+    ("a route heading whose 1 class joins x and vh by a no-break space",
+        edit(PAGE, CLAUDE_H3, '<h3 id="claude" class="x vh">Claude</h3>'),
+        (1, "a route heading carries the class 'x\\xa0vh'")),
+    ("header.mast with a no-break space in its class",
+        edit(PAGE, '<header class="mast">', '<header class="mast x">'), 1),
+    ("a family link with aria-current", edit(PAGE, 'href="#claude">Claude', 'href="#claude" aria-current="page">Claude'), 1),
+    ("a family link hidden", edit(PAGE, 'href="#gemini">Gemini', 'href="#gemini" hidden>Gemini'), 1),
+    ("a family link aria-hidden", edit(PAGE, 'href="#gemini">Gemini', 'href="#gemini" aria-hidden="TRUE">Gemini'), 1),
+    ("a family link with the class vh", edit(PAGE, '<a class="btn inline" href="#gemini"', '<a class="btn inline vh" href="#gemini"'), 1),
+    ("the button row with the class vh", edit(PAGE, ROW, '<p class="vh"><a class="btn inline" href="#claude"'), 1),
     ("the button row with the class only-dark",
-        edit(PAGE, '<p><a class="btn inline" id="claude"', '<p class="only-dark"><a class="btn inline" id="claude"'), 1),
+        edit(PAGE, ROW, '<p class="only-dark"><a class="btn inline" href="#claude"'), 1),
     ("the button row with the class skip",
-        edit(PAGE, '<p><a class="btn inline" id="claude"', '<p class="skip"><a class="btn inline" id="claude"'), 1),
+        edit(PAGE, ROW, '<p class="skip"><a class="btn inline" href="#claude"'), 1),
     ("a family link outside the button row", both(
-        edit(PAGE, " " + OTHER_LINK, ""), edit(PAGE, '<p class="lbl blk">Scope</p>', f"<p>{OTHER_LINK}</p>\n" + '<p class="lbl blk">Scope</p>')), 1),
-    ("a family link after Get Clean Language", both(
-        edit(PAGE, " " + OTHER_LINK, ""), edit(PAGE, '<h2 id="get">Get Clean Language</h2>', f'<h2 id="get">Get Clean Language</h2>\n<p>{OTHER_LINK}</p>')), 1),
-    # With the get id moved above the pick label, the h1, the label and the row stay in place, so only the order
-    # check refuses.
-    ("the get id moved above the pick label", both(edit(PAGE, '<h2 id="get">', "<h2>"),
-        edit(PAGE, '<p class="meta">', '<p class="meta" id="get">')), (1, 'comes after the "get" id')),
-    ("the h1, the pick label and the button row after the get id", both(edit(PAGE, HERO + "\n", ""),
-        edit(PAGE, PICK + "\n" + ROW_LINE + "\n", ""), edit(PAGE, '<h2 id="get">Get Clean Language</h2>',
-        '<h2 id="get">Get Clean Language</h2>\n' + HERO + "\n" + PICK + "\n" + ROW_LINE)), 1),
+        edit(PAGE, " " + OTHER_LINK, ""), edit(PAGE, OTHER_H3, f"<p>{OTHER_LINK}</p>\n" + OTHER_H3)),
+        (1, "comes after the first route heading")),
+    # The downloads, the check, the plugin and the chat-assistant heading come first: a family link before the
+    # "chat" id fails. The opening pin holds every element of div.doc up to the downloads heading, so the link sits
+    # in the nav, which the pin does not read. The 2nd case holds the changed demand apart: the label and the row,
+    # moved up together to the end of the plugin part, stand after the "get" id and before the "chat" id.
+    ("a family link before the chat id", both(
+        edit(PAGE, CLAUDE_LINK + " ", ""),
+        edit(PAGE, '<nav class="nav" aria-label="Site">', '<nav class="nav" aria-label="Site">' + CLAUDE_LINK)),
+        (1, 'comes before the "chat" id')),
+    ("the pick label and the button row moved up together to the end of the plugin part, before the chat id",
+        both(edit(PAGE, PICK + "\n" + ROW_LINE + "\n", ""),
+             edit(PAGE, CHAT_LABEL, PICK + "\n" + ROW_LINE + "\n" + CHAT_LABEL)),
+        (1, 'the claude family link comes before the "chat" id')),
     # The opening of the page's content is pinned (the gate's BODY_OPENING, MAIN_OPENING and DOC_OPENING), so any
     # element moved or added there fails, shown or hidden, whatever its class.
-    ("the h1, the pick label and the button row moved down together, still before the get id",
-        both(edit(PAGE, HERO + "\n", ""), edit(PAGE, PICK + "\n" + ROW_LINE + "\n", ""),
-             edit(PAGE, GET_LABEL, HERO + "\n" + PICK + "\n" + ROW_LINE + "\n" + GET_LABEL)), 1),
-    ("Scope and On a phone moved above the h1", move(PAGE, SCOPE, GET_LABEL, HERO), 1),
-    ("Scope and On a phone moved above the h1, their labels given the class first", both(
-        move(PAGE, SCOPE, GET_LABEL, HERO), edit(PAGE, SCOPE, SCOPE.replace("lbl blk", "lbl blk first")),
-        edit(PAGE, '<p class="lbl accent blk">', '<p class="lbl accent blk first">')), 1),
+    ("the h1 moved after the get id", both(edit(PAGE, HERO + "\n", ""),
+        after_get("\n" + HERO)), 1),
+    # The parent link (p.up) is the first pinned element of DOC_OPENING, so a page without it, or with a second
+    # one, fails the opening pin.
+    ("the parent link removed", edit(PAGE, '<p class="up"><a href="/">Home</a></p>', ""), 1),
+    ("the parent link duplicated", edit(PAGE, '<p class="up"><a href="/">Home</a></p>',
+        '<p class="up"><a href="/">Home</a></p><p class="up"><a href="/">Home</a></p>'), 1),
+    # The parent link is held whole (the gate's PARENT_LINK): a p whose class attribute is exactly up, read as shown,
+    # that holds exactly 1 link, read as shown, to the home page (/) with the text Home, and no other element or text. A pin of
+    # the shape alone (a p.up that holds 1 a) passes each of these 5, so each is bound to a problem of that rule.
+    ("the parent link to another page", edit(PAGE, UP_LINK, '<p class="up"><a href="/details/">Details</a></p>'),
+        (1, UP_RULE + "its link carries the attributes {'href': '/details/'}")),
+    ("the parent link's p with the classes up and vh", edit(PAGE, UP_LINK, '<p class="up vh"><a href="/">Home</a></p>'),
+        (1, UP_RULE + "its p carries the attributes {'class': 'up vh'}")),
+    ("the parent link to another site", edit(PAGE, UP_LINK, '<p class="up"><a href="https://example.org/">Home</a></p>'),
+        (1, UP_RULE + "its link carries the attributes {'href': 'https://example.org/'}")),
+    ("the parent link with no address and no text", edit(PAGE, UP_LINK, '<p class="up"><a></a></p>'),
+        (1, UP_RULE + "its link has the text '' read as visible, not 'Home'")),
+    ("the parent link to the install page itself", edit(PAGE, UP_LINK, '<p class="up"><a href="/install/">Install</a></p>'),
+        (1, UP_RULE + "its link carries the attributes {'href': '/install/'}")),
+    # The other 4 sub-rules of the pin, each bound to its own words: text in the p beside the link, an element in the
+    # link, and the link or the p read as hidden. Each of the last 2 also fails the attribute sub-rule, in other words.
+    ("text beside the parent link in its p", edit(PAGE, UP_LINK, '<p class="up">Back to <a href="/">Home</a></p>'),
+        (1, UP_RULE + "text other than whitespace sits in its p outside the link.")),
+    ("an element in the parent link", edit(PAGE, UP_LINK, '<p class="up"><a href="/"><span>Home</span></a></p>'),
+        (1, UP_RULE + "its link holds the elements ['span'], not text alone.")),
+    ("the parent link hidden alone", edit(PAGE, UP_LINK, '<p class="up"><a href="/" hidden>Home</a></p>'),
+        (1, UP_RULE + "its link reads as hidden in the static markup.")),
+    ("the parent link's p hidden", edit(PAGE, UP_LINK, '<p class="up" hidden><a href="/">Home</a></p>'),
+        (1, UP_RULE + "its p reads as hidden in the static markup.")),
+    ("the callout label and its callout moved above the h1", move(PAGE, CALLOUT_LABEL, PICK, HERO), 1),
+    ("the callout label moved above the h1 with its callout, the label given the class first", both(
+        move(PAGE, CALLOUT_LABEL, PICK, HERO),
+        edit(PAGE, CALLOUT_LABEL, CALLOUT_LABEL.replace("lbl accent blk", "lbl accent blk first"))), 1),
     ("a second label with the class first above the h1", edit(PAGE, HERO, '<p class="lbl first">Scope</p>\n' + HERO), 1),
     ("a callout without a label above the h1", edit(PAGE, HERO, '<div class="callout"><p>Note.</p></div>\n' + HERO), 1),
     ("a paragraph in main before div.wrap", edit(PAGE, MAIN, MAIN + "<p>Note.</p>\n"), 1),
     ("a paragraph between div.wrap and div.doc", edit(PAGE, '<div class="wrap"><div class="doc">',
         '<div class="wrap"><p>Note.</p><div class="doc">'), 1),
     ("a heading inside the meta paragraph", edit(PAGE, '<p class="meta">', '<p class="meta"><h2>Scope</h2>'), 1),
-    ("a label inside div.rail", edit(PAGE, '<div class="rail">', '<div class="rail">' + SCOPE), 1),
+    ("a label inside div.rail", edit(PAGE, '<div class="rail">', '<div class="rail">' + NOTE_LABEL), 1),
     ("a heading above the h1, outside main", edit(PAGE, "<main", "<h2>Install</h2>\n<main"), 1),
     ("main opened after the h1", both(edit(PAGE, MAIN, ""), edit(PAGE, HERO + "\n", HERO + "\n" + MAIN)), 1),
     ("a label above the h1, outside main", edit(PAGE, MAIN, '<p class="lbl">Install</p>\n' + MAIN), 1),
     # The pin reads the body's elements before main, not what header.mast holds, so a hidden span in its nav passes.
     ("a vh span in the nav", edit(PAGE, '<nav class="nav" aria-label="Site">',
         '<nav class="nav" aria-label="Site"><span class="vh">Site</span>'), 0),
-    # The committed pages give no h2 a class (PAGE_ATTRIBUTES), so a vh heading fails wherever it sits.
+    # The committed page gives no h2 a class (PAGE_ATTRIBUTES), so a vh heading fails wherever it sits.
     ("a vh heading in the nav", edit(PAGE, '<nav class="nav" aria-label="Site">',
         '<nav class="nav" aria-label="Site"><h2 class="vh">Site</h2>'), (1, "a h2 carries the attribute 'class', " + NONE_GIVEN)),
     # baseline.css declares only padding-top for the class first (.lbl.first), 0.9rem at top level and 0 inside its
@@ -1303,12 +1857,12 @@ CASES = [
     ("the hero's h1 hidden", edit(PAGE, HERO, HERO.replace("<h1>", '<h1 class="vh">')), (1, "the hero's h1 reads as hidden")),
     ("the hero's h1 emptied", edit(PAGE, HERO, "<h1></h1>"), (1, "the hero's h1 reads as hidden or has no text")),
     ("the pick label hidden", edit(PAGE, PICK, PICK.replace("lbl blk", "lbl blk vh")), (1, 'the "pick" label reads as hidden')),
-    ("the hero's h1 with a bdo", edit(PAGE, HERO, HERO.replace("<h1>Pick", '<h1><bdo dir="rtl">Pick</bdo>')),
+    ("the hero's h1 with a bdo", edit(PAGE, HERO, HERO.replace("<h1>Install", '<h1><bdo dir="rtl">Install</bdo>')),
         (1, "the hero's h1 holds a bdo element or a dir")),
     ("the hero's h1 with a dir attribute", edit(PAGE, HERO, HERO.replace("<h1>", '<h1 dir="rtl">')),
         (1, "the hero's h1 holds a bdo element or a dir")),
     # A bidi control, a bdo or a dir can reorder the letters of the hero's h1, the pick label or a family link's label.
-    ("the hero's h1 with a right-to-left override", edit(PAGE, HERO, HERO.replace("Pick the", "Pick &#x202E;the")),
+    ("the hero's h1 with a right-to-left override", edit(PAGE, HERO, HERO.replace("Install Clean", "Install &#x202E;Clean")),
         (1, "the hero's h1 holds a bidi control")),
     ("the pick label with a right-to-left override",
         edit(PAGE, PICK, PICK.replace(">Pick your AI<", ">Pick &#x202E;your AI<")), (1, 'the "pick" label holds a bidi')),
@@ -1348,41 +1902,47 @@ CASES = [
         (1, ROW_DIR)),
     ("a b with dir closed out of order in a hidden span in a family link",
         edit(PAGE, CLAUDE_LINK, CLAUDE_LINK.replace(">Claude<", '>Claude<span hidden><b dir="rtl"></span><')), (1, ROW_DIR)),
+    # A route heading sits after the row ends, so a dir near it is refused by PAGE_ATTRIBUTES (no element of the
+    # committed page carries dir) and a bdo by PAGE_TAGS, beside the heading's own bidi refusal below.
+    ("a dir attribute on a label after the first route heading",
+        edit(PAGE, WAYS_LABEL, WAYS_LABEL.replace('">', '" dir="rtl">')),
+        (1, "a p carries the attribute 'dir', " + NONE_GIVEN)),
     # A browser may add the attributes of a later html or body start tag to the page's own element.
     ("a later body start tag with a dir attribute", edit(PAGE, "</main>", '</main><body dir="rtl">'), (1, PAGE_DIR)),
     # The class pin reads the page's own html and body; a browser may add a later tag's attributes to them, so a later
     # html or body start tag may carry none.
     ("a later body start tag with a class", edit(PAGE, "</main>", '</main><body class="fresh">'), (1, LATER_TAG)),
-    ("a later html start tag with a class on a family page", edit(CLAUDE, "</main>", '</main><html class="fresh">'),
-        (1, LATER_TAG)),
+    ("a later html start tag with a class", edit(PAGE, "</main>", '</main><html class="fresh">'), (1, LATER_TAG)),
     ("a later body start tag with no attribute", edit(PAGE, "</main>", "</main><body>"), 0),
     # Nor may an html or body start tag that is not an ancestor of every checked element, as the parser holds it open,
     # carry any, the first of each included: on a page whose opening body is gone, a browser may open the body itself.
-    ("a family page whose opening body is gone, with a later body start tag with data-preset",
-        both(edit(CHATGPT, "<body>\n", ""), edit(CHATGPT, "</main>", "</main><body data-preset>")), (1, NOT_ANCESTOR)),
-    ("a family page whose opening body is gone, with a later body start tag with a class",
-        both(edit(CHATGPT, "<body>\n", ""), edit(CHATGPT, "</main>", '</main><body class="fresh">')), (1, NOT_ANCESTOR)),
-    ("a family page whose opening body is gone, with a later body start tag with no attribute",
-        both(edit(CHATGPT, "<body>\n", ""), edit(CHATGPT, "</main>", "</main><body>")), 0),
+    ("the opening body gone, with a later body start tag with data-preset",
+        both(edit(PAGE, "<body>\n", ""), edit(PAGE, "</main>", "</main><body data-preset>")), (1, NOT_ANCESTOR)),
+    ("the opening body gone, with a later body start tag with a class",
+        both(edit(PAGE, "<body>\n", ""), edit(PAGE, "</main>", '</main><body class="fresh">')), (1, NOT_ANCESTOR)),
+    # With the opening body gone, the opening pin fails on its own; the later body start tag carries no attribute, so
+    # check 8's rule for a non-ancestor html or body start tag with attributes adds nothing here.
+    ("the opening body gone, with a later body start tag with no attribute",
+        both(edit(PAGE, "<body>\n", ""), edit(PAGE, "</main>", "</main><body>")),
+        (1, "the opening of the page's content is not")),
     # With its opening html start tag gone, a page's head is not html > head, which check 6 refuses, and a later html
     # start tag with an attribute is not an ancestor of every checked element, which check 8 refuses.
-    ("the install page whose opening html is gone, with a later html start tag with a class",
+    ("the opening html gone, with a later html start tag with a class",
         both(edit(PAGE, HTML, ""), edit(PAGE, "</main>", '</main><html class="fresh">')), (1, NOT_ANCESTOR)),
-    ("a family page whose opening html is gone, with a later html start tag with a class",
-        both(edit(GEMINI, HTML, ""), edit(GEMINI, "</main>", '</main><html class="fresh">')), (1, NOT_ANCESTOR)),
     # Without the doctype a browser may match class names without regard to case; the class pin and the rule pin do not.
     ("the install page without its doctype", edit(PAGE, DOCTYPE, ""), (1, NO_DOCTYPE)),
-    ("a family page without its doctype", edit(CHATGPT, DOCTYPE, ""), (1, NO_DOCTYPE)),
     ("the pick label emptied", edit(PAGE, PICK, PICK.replace(">Pick your AI<", "><")),
         (1, 'the "pick" label has no text that reads as visible')),
     ("the pick label of only U+200B", edit(PAGE, PICK, PICK.replace(">Pick your AI<", ">" + chr(0x200B) + "<")),
         (1, 'the "pick" label has no text that reads as visible')),
-    # Text sitting directly in div.doc, div.wrap, main or the body above the button row fails as an element does.
-    ("bare text between the pick label and the button row", edit(PAGE, PICK, PICK + "\nChoose one."),
-        (1, "text sits directly in the body, main, div.wrap or div.doc")),
+    # Text sitting directly in div.doc, div.wrap, main or the body before the downloads heading sits above the
+    # pinned opening; below that heading, bare text between the pick label and the button row fails (row_problems),
+    # while bare text after the row passes.
     ("bare text above the h1", edit(PAGE, HERO, "Note.\n" + HERO), (1, "text sits directly in the body")),
     ("bare text in main before div.wrap", edit(PAGE, MAIN, MAIN + "Note.\n"), (1, "text sits directly in the body")),
     ("bare text in the body before main", edit(PAGE, "<main", "Note.\n<main"), (1, "text sits directly in the body")),
+    ("bare text between the pick label and the button row", edit(PAGE, PICK, PICK + "\nChoose one."),
+        (1, 'text other than whitespace sits between the "pick" label and the paragraph of family links')),
     # A browser may move into the body, above its first element, what sits between the head and the body, and what
     # follows a start tag a head may not hold; the pin reads only the body's elements, so these are refused apart.
     ("a paragraph between the head and the body", edit(PAGE, "</head>\n<body>", "</head>\n<p>Note.</p>\n<body>"),
@@ -1407,30 +1967,41 @@ CASES = [
         (1, "the hero's h1 reads as hidden")),
     ("the pick label hidden by a later html start tag", edit(PAGE, "</main>", '</main><html class="vh">'),
         (1, 'the "pick" label reads as hidden')),
-    ("the pick label without the class lbl", edit(PAGE, PICK, PICK.replace("lbl blk", "blk")), 1),
+    # The "Pick your AI" label is p.lbl with the pick id: the pinned label rules style it, so the pick element must
+    # keep the class lbl (row_problems), while CLASS_PIN alone would let a checked element carry fewer classes.
+    ("the pick label without the class lbl", edit(PAGE, PICK, PICK.replace("lbl blk", "blk")),
+        (1, 'the "pick" label does not carry the class lbl')),
     # div.doc then holds only the pinned opening's first 2 elements; the gate must say so, not crash.
     ("div.doc closed after the h1", edit(PAGE, HERO, HERO + '</div><div class="doc">'),
         (1, "the opening of the page's content is not")),
     ("main replaced by a div", both(edit(PAGE, MAIN, '<div id="main-content">\n'), edit(PAGE, "</main>", "</div>")), 1),
-    ("the pick label without its id, beside an id elsewhere", both(edit(PAGE, PICK, PICK.replace(' id="pick"', "")),
-        edit(PAGE, SCOPE, SCOPE.replace('">', '" id="pick">'))), (1, 'does not carry the "pick" id')),
-    # The pick id on a paragraph that is not a label, moved with the button row above the h1.
-    ("the pick paragraph without its label class and the button row moved above the h1", both(
-        edit(PAGE, PICK + "\n" + ROW_LINE + "\n", ""),
-        edit(PAGE, HERO, PICK.replace('class="lbl blk" ', "") + "\n" + ROW_LINE + "\n" + HERO)), 1),
-    ("the button row moved down, still before the get id", both(edit(PAGE, ROW_LINE + "\n", ""),
-        edit(PAGE, '<p class="lbl sec">Get Clean Language</p>', ROW_LINE + '\n<p class="lbl sec">Get Clean Language</p>')), 1),
-    # Moved together below Scope and On a phone, the label and the row pass every other check.
-    ("the pick label and the button row moved down together, still before the get id",
-        both(edit(PAGE, PICK + "\n" + ROW_LINE + "\n", ""), edit(PAGE, '<p class="lbl sec">Get Clean Language</p>',
-             PICK + "\n" + ROW_LINE + '\n<p class="lbl sec">Get Clean Language</p>')), 1),
+    # The "pick" id on another element: the row no longer directly follows the element with the id.
+    ("the pick id moved to the callout label", both(edit(PAGE, PICK, PICK.replace(' id="pick"', "")),
+        edit(PAGE, CALLOUT_LABEL, CALLOUT_LABEL.replace('">', '" id="pick">'))),
+        (1, 'does not come directly after the "pick" label')),
+    ("the button row moved down, past the first route heading", both(edit(PAGE, "\n" + ROW_LINE, ""),
+        edit(PAGE, CLAUDE_H3, CLAUDE_H3 + "\n" + ROW_LINE)), (1, "comes after the first route heading")),
+    # Moved up together above the callout label, the label and the row stay after the general steps and the link to
+    # the test and before the first route heading, with the row directly after the label, so the gate passes them
+    # there. Moved up above the general steps, they leave the general part without its step list and its link.
+    ("the pick label and the button row moved up together, still after the general steps and the link to the test",
+        both(edit(PAGE, PICK + "\n" + ROW_LINE + "\n", ""), edit(PAGE, CALLOUT_LABEL,
+             PICK + "\n" + ROW_LINE + "\n" + CALLOUT_LABEL)), 0),
+    ("the pick label and the button row moved up together above the general steps",
+        both(edit(PAGE, PICK + "\n" + ROW_LINE + "\n", ""), edit(PAGE, STEPS, PICK + "\n" + ROW_LINE + "\n" + STEPS)),
+        (1, "holds 0 step lists")),
     ("the pick label and the button row moved above the h1",
         both(edit(PAGE, PICK + "\n" + ROW_LINE + "\n", ""), edit(PAGE, HERO, PICK + "\n" + ROW_LINE + "\n" + HERO)), 1),
-    # The gate must say that the h1 is missing: a crash on the missing h1 also exits 1.
+    # The gate must say that the h1 is missing: a crash on the missing h1 also exits 1. Exactly 1 h1 is required,
+    # so a 2nd h1 fails wherever it sits, shown or hidden.
     ("the install page with no h1 and no label above the pick label", both(edit(PAGE, '<p class="lbl first">Install</p>',
-        "<p>Install</p>"), edit(PAGE, HERO, "<p>Pick the AI you use and follow the steps</p>")), (1, "the page has no h1")),
-    # Nothing may sit between the pick label and the row, shown or hidden.
-    ("a paragraph without a label between the pick label and the button row", edit(PAGE, PICK, PICK + "\n<p>Choose one.</p>"), 1),
+        "<p>Install</p>"), edit(PAGE, HERO, "<p>Install Clean Language</p>")),
+        (1, "0 <h1> elements; exactly 1 is required")),
+    ("a second h1 below the routes", edit(PAGE, "</main>", "<h1>Again</h1></main>"),
+        (1, "2 <h1> elements; exactly 1 is required")),
+    # No element may sit between the pick label and the row, shown or hidden.
+    ("a paragraph without a label between the pick label and the button row", edit(PAGE, PICK, PICK + "\n<p>Choose one.</p>"),
+        (1, 'does not come directly after the "pick" label')),
     ("a vh heading between the pick label and the button row", edit(PAGE, PICK, PICK + '\n<h2 class="vh">Pick</h2>'), 1),
     ("a family link with no label", edit(PAGE, CLAUDE_LINK, CLAUDE_LINK.replace(">Claude<", "><")), 1),
     ("a family link whose only label is in a hidden span",
@@ -1452,48 +2023,120 @@ CASES = [
         edit(PAGE, CLAUDE_LINK, CLAUDE_LINK.replace(">Claude<", "><style>Claude</style><")), 1),
     ("a family link whose only label is in an SVG desc",
         edit(PAGE, CLAUDE_LINK, CLAUDE_LINK.replace(">Claude<", "><svg><desc>Claude</desc></svg><")), 1),
-    # The committed pages put no element inside a family link (TAG_PIN).
+    # The committed page puts no element inside a family link (TAG_PIN).
     ("a family link whose label is in a span", edit(PAGE, CLAUDE_LINK, CLAUDE_LINK.replace(">Claude<", "><span>Claude</span><")),
         (1, "a span inside a family link is a span, " + TAG_GIVEN)),
     ("a family link with a label and a hidden span",
         edit(PAGE, CLAUDE_LINK, CLAUDE_LINK.replace(">Claude<", '>Claude<span class="vh"> setup</span><')), (1, PINNED)),
-    ("the family links out of order", both(
-        edit(PAGE, 'id="claude" href="/install/claude/">Claude', 'id="tmp" href="/install/claude/">Claude'),
-        edit(PAGE, 'id="chatgpt" href="/install/chatgpt/">ChatGPT', 'id="claude" href="/install/claude/">ChatGPT'),
-        edit(PAGE, 'id="tmp" href="/install/claude/">Claude', 'id="chatgpt" href="/install/chatgpt/">Claude')), 1),
+    ("the family links out of order", edit(PAGE, CLAUDE_LINK + ' <a class="btn inline" href="#chatgpt">ChatGPT</a>',
+        '<a class="btn inline" href="#chatgpt">ChatGPT</a> ' + CLAUDE_LINK),
+        (1, "the family links are not in the order")),
     ("data-picker reintroduced", edit(PAGE, '<p class="lbl first">', '<p data-picker class="lbl first">'), 1),
-    ("data-family-link reintroduced", edit(PAGE, '<a class="btn inline" id="claude"', '<a class="btn inline" data-family-link="claude" id="claude"'), 1),
-    ("data-family-section on a family page", edit(COPILOT, '<p class="lbl first">', '<p data-family-section="copilot" class="lbl first">'), 1),
-    ("a picker reset on a family page", edit(GEMINI, "</main>", '<button class="btn" type="button" data-picker-reset hidden>x</button></main>'), 1),
-    ("the assurance id removed", edit(PAGE, '<h2 id="assurance">', "<h2>"), 1),
+    ("data-family-link reintroduced", edit(PAGE, CLAUDE_LINK, '<a class="btn inline" data-family-link="claude" href="#claude">Claude</a>'), 1),
+    ("data-family-section reintroduced", edit(PAGE, '<p class="lbl first">', '<p data-family-section="claude" class="lbl first">'), 1),
+    ("a picker reset below the routes", edit(PAGE, "</main>", '<button class="btn" type="button" data-picker-reset hidden>x</button></main>'), 1),
     ("the get id renamed", edit(PAGE, '<h2 id="get">', '<h2 id="cl-get">'), 1),
     ("the pick id removed", edit(PAGE, 'id="pick"', 'id="pick-gone"'), 1),
-    ("the technical id removed", edit(PAGE, '<h2 id="technical">', "<h2>"), 1),
-    ("a duplicate id on the install page", edit(PAGE, '<h2 id="spelling">', '<h2 id="spelling"><span id="test"></span>'), 1),
+    ("the technical id removed", edit(PAGE, '<details id="technical">', "<details>"), 1),
+    ("a duplicate id on the install page", edit(PAGE, '<h2 id="other-ways">', '<h2 id="other-ways"><span id="get"></span>'), 1),
     # A browser with scripting on may render no markup inside noscript, so neither an id nor a link there counts.
-    ("the test id only inside a noscript", both(
-        edit(PAGE, '<h2 id="test">', "<h2>"), edit(PAGE, "</main>", '<noscript><span id="test"></span></noscript></main>')), 1),
-    ("a duplicate id on a family page", edit(CHATGPT, '<p class="verified">', '<p class="verified" id="main-content">'), 1),
-    ("a family page missing", remove(GEMINI), 3),
-    ("a family page with no setup steps", edit(CLAUDE, '<ol class="steps">', "<ol>"), 1),
-    ("a family page with an empty step list", edit(OTHER, STEPS, STEPS + "</ol><ol>"), 1),
-    # Copilot's second step list keeps its steps, so each list must have a step, not only the page.
-    ("a family page step list whose 1 setup step is empty",
-        lambda root: edit(COPILOT, steps_of(root, COPILOT), STEPS + "<li><span></span></li></ol>")(root), 1),
-    ("a family page whose steps are only in a hidden li",
-        lambda root: edit(OTHER, steps_of(root, OTHER), STEPS + "<li hidden><span>Save the file.</span></li></ol>")(root), 1),
-    # Text in a list inside a step counts for that step too, unless it is hidden; but the committed pages put no list
-    # inside a step (TAG_PIN), and a step list inside a step carries a class that they do not give an ol there
+    ("the technical id only inside a noscript", both(
+        edit(PAGE, '<details id="technical">', "<details>"),
+        edit(PAGE, "</main>", '<noscript><span id="technical"></span></noscript></main>')), 1),
+    ("a duplicate id on a verified line", edit(PAGE, VERIFIED, '<p class="verified" id="main-content">'), 1),
+    # Each route section is an h3 with its family's id; a missing id, a duplicate heading, another id on an h3 and
+    # headings out of order each fail (route_checked), since tools/build-site.py counts each h3 with an id as an
+    # assistant setup section.
+    ("a family id removed from its h3", edit(PAGE, GEMINI_H3, "<h3>Gemini</h3>"),
+        (1, "an h3 carries no id; every h3 on the page is a route heading")),
+    ("an h3 with an id outside the families", edit(PAGE, '<p class="lbl sec">Plugin</p>',
+        '<h3 id="fresh">Notes</h3>\n<p class="lbl sec">Plugin</p>'), (1, "an h3 carries the id 'fresh', not a family's id")),
+    ("a route heading duplicated", edit(PAGE, CLAUDE_H3, CLAUDE_H3 + CLAUDE_H3),
+        (1, "the claude route heading (an h3 with the id \"claude\") appears 2 times")),
+    ("the gemini and copilot route headings swapped", both(
+        edit(PAGE, GEMINI_H3, '<h3 id="qztmp">tmp</h3>'), edit(PAGE, COPILOT_H3, GEMINI_H3),
+        edit(PAGE, '<h3 id="qztmp">tmp</h3>', COPILOT_H3)), (1, "the route headings are not in the order")),
+    ("the claude and chatgpt route headings' ids swapped", both(
+        edit(PAGE, CLAUDE_H3, '<h3 id="chatgpt">Claude</h3>'), edit(PAGE, CHATGPT_H3, '<h3 id="claude">ChatGPT</h3>')),
+        (1, "route heading does not name")),
+    # The general part, from the chat-assistant heading to the "pick" label, holds exactly 1 step list, the general
+    # steps, directly in div.doc (route_checked). A route section needs none and may hold 1.
+    ("the general part with no step list", edit(PAGE, STEPS, "<ol>"),
+        (1, "holds 0 step lists")),
+    ("the general part with a 2nd step list", edit(PAGE, STEPS, ONE_STEP + STEPS),
+        (1, "holds 2 step lists")),
+    ("the general steps moved into a route section", move_steps,
+        (1, "holds 0 step lists")),
+    ("the general steps inside a div", wrap(PAGE, STEPS, "</ol>", "<div>", "</div>"),
+        (1, "does not stand directly in the element that holds that heading")),
+    ("a further step list in a route section", edit(PAGE, COPILOT_H3, ONE_STEP + "\n" + COPILOT_H3), 0),
+    ("the general part with an empty step list", edit(PAGE, STEPS, STEPS + "</ol><ol>"),
+        (1, "a step list has no step (li) with text that reads as visible")),
+    # Each route section has at least 1 paragraph, a p with no class, read as shown with visible text
+    # (route_checked): a section with none, with only a hidden or only an empty paragraph, with its paragraphs in
+    # a closed details or with a label in their place fails.
+    ("a route section with no paragraph", claude_paragraphs(""),
+        (1, "the claude route section has no paragraph (a p with no class)")),
+    ("a route section whose paragraphs are hidden", claude_paragraphs("<p hidden>Use the skill.</p>"),
+        (1, "the claude route section has no paragraph (a p with no class)")),
+    ("a route section whose paragraphs are empty", claude_paragraphs("<p></p>"),
+        (1, "the claude route section has no paragraph (a p with no class)")),
+    ("a route section whose paragraphs sit in a closed details",
+        claude_paragraphs(r"<details><summary>More</summary>\1</details>"),
+        (1, "the claude route section has no paragraph (a p with no class)")),
+    ("a route section with a label in place of its paragraphs",
+        claude_paragraphs('<p class="lbl blk">Use the skill.</p>'),
+        (1, "the claude route section has no paragraph (a p with no class)")),
+    ("a route section with 1 short paragraph in place of its paragraphs",
+        claude_paragraphs("<p>Use the skill.</p>"), 0),
+    # The h2 elements of the page carry exactly the ids of the gate's SECTION_IDS, each once and in that order, each
+    # directly in div.doc, shown and with visible text; the technical fold stands between the last 2, each moved id
+    # after the last, and each route heading before the heading of the other ways (section_problems,
+    # moved_id_problems and route_checked).
+    ("an h2 without its id", edit(PAGE, PLUGIN_START, "<h2>"), (1, "the h2 elements of the page carry the ids")),
+    ("a further h2 in a route section", edit(PAGE, COPILOT_H3, "<h2>Notes</h2>\n" + COPILOT_H3),
+        (1, "the h2 elements of the page carry the ids")),
+    ("the plugin and the chat h2 with their ids exchanged", both(
+        edit(PAGE, PLUGIN_START, '<h2 id="qztmp">'), edit(PAGE, CHAT_START, PLUGIN_START),
+        edit(PAGE, '<h2 id="qztmp">', CHAT_START)), (1, "the h2 elements of the page carry the ids")),
+    ("the chat id on the label before its h2", both(
+        edit(PAGE, CHAT_START, "<h2>"), edit(PAGE, CHAT_LABEL, CHAT_LABEL.replace('">', '" id="chat">'))),
+        (1, "the h2 elements of the page carry the ids")),
+    *[(f"the page without the {gid} id", edit(PAGE, f' id="{gid}"', ""),
+        (1, f'the id "{gid}" is missing outside every element of INERT_ELEMENTS'))
+        for gid in ("check", "plugin", "chat", "other-ways", "moved")],
+    ("the check id inside a noscript only", both(
+        edit(PAGE, ' id="check"', ""),
+        edit(PAGE, "</main>", '<noscript><p id="check">Check</p></noscript></main>')),
+        (1, 'the id "check" is missing outside every element of INERT_ELEMENTS')),
+    ("the plugin h2 inside a div", change_line(PLUGIN_START, lambda line: "<div>" + line + "</div>"),
+        (1, 'the h2 with the "plugin" id does not stand directly in the element that holds the downloads heading')),
+    ("the other-ways h2 hidden", edit(PAGE, '<h2 id="other-ways">', '<h2 id="other-ways" hidden>'),
+        (1, 'the h2 with the "other-ways" id reads as hidden in the static markup')),
+    ("the moved h2 emptied", change_line('<h2 id="moved">', lambda line: '<h2 id="moved"></h2>'),
+        (1, 'the h2 with the "moved" id has no text that reads as visible')),
+    ("the technical fold moved before the other-ways heading", move_line('<details id="technical">', WAYS_LABEL),
+        (1, 'the element with the "technical" id does not come after the heading of the other ways')),
+    ("a moved section id moved before the moved heading", move_line('<p id="test">', '<h2 id="moved">'),
+        (1, 'the element with the id "test" comes before the heading of the moved sections')),
+    ("a route heading moved after the other-ways heading", move_line(OTHER_H3, '<details id="technical">'),
+        (1, "the other-ai route heading comes after the heading of the other ways")),
+    ("a step list whose 1 step is empty",
+        lambda root: edit(PAGE, steps_of(root, PAGE), STEPS + "<li><span></span></li></ol>")(root), 1),
+    ("a step list whose steps are only in a hidden li",
+        lambda root: edit(PAGE, steps_of(root, PAGE), STEPS + "<li hidden><span>Save the file.</span></li></ol>")(root), 1),
+    # Text in a list inside a step counts for that step too, unless it is hidden; but the committed page puts no list
+    # inside a step (TAG_PIN), and a step list inside a step carries a class that it does not give an ol there
     # (CLASS_PIN).
-    ("a family page step whose only text is in a nested list", lambda root: edit(OTHER, steps_of(root, OTHER),
+    ("a step whose only text is in a nested list", lambda root: edit(PAGE, steps_of(root, PAGE),
         STEPS + "<li><ol><li>Save the file.</li></ol></li></ol>")(root), (1, "an ol inside a step is an ol, " + TAG_GIVEN)),
-    ("a family page step whose only text is hidden in a nested list", lambda root: edit(OTHER, steps_of(root, OTHER),
+    ("a step whose only text is hidden in a nested list", lambda root: edit(PAGE, steps_of(root, PAGE),
         STEPS + "<li><ol><li><span hidden>Save the file.</span></li></ol></li></ol>")(root), 1),
-    ("a family page step list nested in a step", lambda root: edit(OTHER, steps_of(root, OTHER),
+    ("a step list nested in a step", lambda root: edit(PAGE, steps_of(root, PAGE),
         STEPS + "<li>" + STEPS + "<li>Save the file.</li></ol></li></ol>")(root),
         (1, "an ol inside a step list carries the class 'steps'")),
     # Each checked element, each of its ancestors and each element it holds carries only the classes the committed
-    # pages give it there (the gate's CLASS_PIN), so that no stylesheet rule outside the rule pin reaches it by a class.
+    # page gives it there (the gate's CLASS_PIN), so that no stylesheet rule outside the rule pin reaches it by a class.
     ("the hero's h1 with a class", edit(PAGE, HERO, HERO.replace("<h1>", '<h1 class="fresh">')),
         (1, "the hero's h1 carries the class 'fresh'")),
     ("the pick label with a further class", edit(PAGE, PICK, PICK.replace("lbl blk", "lbl blk fresh")),
@@ -1507,270 +2150,367 @@ CASES = [
     ("a family link whose label is in a span with a class",
         edit(PAGE, CLAUDE_LINK, CLAUDE_LINK.replace(">Claude<", '><span class="fresh">Claude</span><')),
         (1, "a span inside a family link carries the class 'fresh'")),
-    ("a family page heading with a class", edit(CHATGPT, "<h1>ChatGPT</h1>", '<h1 class="fresh">ChatGPT</h1>'),
-        (1, "the <h1> carries the class 'fresh'")),
-    ("a family page heading in a section with a class",
-        wrap(CHATGPT, "<h1>", "</h1>", '<section class="fresh">', "</section>"),
-        (1, "a section around the <h1> carries the class 'fresh'")),
-    ("a family page heading naming its family in a span with a class",
-        edit(CHATGPT, "<h1>ChatGPT</h1>", '<h1><span class="fresh">ChatGPT</span></h1>'),
-        (1, "a span inside the <h1> carries the class 'fresh'")),
-    ("a family page verified line with a further class", edit(GEMINI, '<p class="verified">', '<p class="verified fresh">'),
+    ("a route heading with a class", edit(PAGE, CHATGPT_H3, '<h3 id="chatgpt" class="fresh">ChatGPT</h3>'),
+        (1, "a route heading carries the class 'fresh'")),
+    ("a route heading naming its family in a span with a class",
+        edit(PAGE, CHATGPT_H3, '<h3 id="chatgpt"><span class="fresh">ChatGPT</span></h3>'),
+        (1, "a span inside a route heading carries the class 'fresh'")),
+    ("a verified line with a further class", edit(PAGE, VERIFIED, '<p class="verified fresh">'),
         (1, "a verified line carries the class 'fresh'")),
-    ("a family page step list with a further class", edit(CLAUDE, STEPS, '<ol class="steps fresh">'),
+    ("a step list with a further class", edit(PAGE, STEPS, '<ol class="steps fresh">'),
         (1, "a step list carries the class 'fresh'")),
-    ("a family page step with a class", edit(OTHER, STEPS + "<li>", STEPS + '<li class="fresh">'),
+    ("a step with a class", edit(PAGE, STEPS + "<li>", STEPS + '<li class="fresh">'),
         (1, "a step carries the class 'fresh'")),
-    # The pins hold, for each target, the required link back, which on each committed page is a link with no class in
-    # a paragraph, so each of these changes the ChatGPT page's link to #test in its prose; a change to its a.start, a
-    # further link, passes, and its a.start alone, with the class start, fails the pins of a link back.
-    ("a family page link back with a class", edit(CHATGPT, PROSE_TEST, PROSE_TEST.replace("<a ", '<a class="fresh" ')),
+    # The pins hold the required link back to the test, the 1 link to /use/#test of the general part, which on the
+    # committed page is a link with no class in a paragraph; a link that fails the pins of a link back cannot be it,
+    # and a replacement link in the committed form passes. A 2nd link to the test in the general part fails, in a
+    # paragraph or in a step; a link to the test in a route section is outside that part and passes.
+    ("a link back with a class", test_link(lambda link: link.replace("<a ", '<a class="fresh" ')),
         (1, "a link back carries the class 'fresh'")),
-    ("a family page further link back with a further class",
-        edit(CHATGPT, '<a class="start" href="/install/#test">', '<a class="start fresh" href="/install/#test">'), 0),
-    ("a family page whose only link back to #test is its a.start", ONLY_START,
-        (1, "a link back carries the class 'start'")),
-    ("a family page link back holding a span", edit(CHATGPT, PROSE_TEST, PROSE_TEST.replace(">Test it<", "><span>Test it</span><")),
+    ("a link back holding a span",
+        test_link(lambda link: link.replace(TEST_LINK, TEST_LINK + "<span>").replace("</a>", "</span></a>")),
         (1, "a span inside a link back is a span, " + TAG_GIVEN)),
-    # The committed pages also put a link with no class in a paragraph in a div.callout, which the pins of a link back
-    # allow: with the ChatGPT page's link to #get in its prose gone, the 1 in its callout is its required link back.
-    ("a family page whose link back to #get sits in a callout",
-        edit(CHATGPT, '<a href="/install/#get">Get Clean Language</a>.</p>', "Get Clean Language.</p>"), 0),
+    ("a further link to the test in the general part",
+        test_link(lambda link: link + ', <a href="/use/#test">or test it later</a>'),
+        (1, "holds 2 links to /use/#test")),
+    ("a further link to the test in a general step",
+        in_steps(lambda steps: steps.replace(
+            "</span></li></ol>", ' <a href="/use/#test">Test it</a>.</span></li></ol>')),
+        (1, "holds 2 links to /use/#test")),
+    ("a further link to the test in a route section",
+        edit(PAGE, COPILOT_H3, '<p><a href="/use/#test">Test it</a></p>\n' + COPILOT_H3), 0),
+    ("the link back replaced by another plain link",
+        test_link(lambda link: 'later: <a href="/use/#test">run the test</a>'), 0),
     # Nor may any of them carry an attribute that a pinned rule names (the gate's RULE_ATTRIBUTES): the print rules of
     # baseline.css set display: none for [data-preset] and [data-col-toggles].
-    ("a family page heading with data-preset", edit(CHATGPT, "<h1>ChatGPT</h1>", "<h1 data-preset>ChatGPT</h1>"),
-        (1, "the <h1> carries the attribute 'data-preset', " + RULE_NAMED)),
+    ("a route heading with data-preset", edit(PAGE, CHATGPT_H3, '<h3 id="chatgpt" data-preset>ChatGPT</h3>'),
+        (1, "a route heading carries the attribute 'data-preset', " + RULE_NAMED)),
     ("div.doc with data-col-toggles", edit(PAGE, '<div class="doc">', '<div class="doc" data-col-toggles>'),
         (1, "a div around the hero's h1 carries the attribute 'data-col-toggles', " + RULE_NAMED)),
     ("a family link whose label is in a span with data-preset",
         edit(PAGE, CLAUDE_LINK, CLAUDE_LINK.replace(">Claude<", '><span data-preset="x">Claude</span><')),
         (1, "a span inside a family link carries the attribute 'data-preset', " + RULE_NAMED)),
-    # Nor any other attribute that the committed pages do not give that element there (the gate's ATTRIBUTE_PIN): a
+    # Nor any other attribute that the committed page does not give that element there (the gate's ATTRIBUTE_PIN): a
     # presentation attribute can colour, size or move it with no stylesheet change, whatever element carries it.
-    ("a family page heading with an attribute no pinned rule names",
-        edit(CHATGPT, "<h1>ChatGPT</h1>", '<h1 data-note="x">ChatGPT</h1>'),
-        (1, "the <h1> carries the attribute 'data-note', " + GIVEN)),
-    ("a family page heading in a font with the light background colour",
-        wrap(CHATGPT, "<h1>", "</h1>", '<font color="#f6f4e7">', "</font>"),
-        (1, "a font around the <h1> carries the attribute 'color', " + GIVEN)),
-    # Nor any tag that the committed pages do not give an element there (the gate's TAG_PIN), with or without a class
-    # or an attribute: a font or a marquee around a family page's h1, and a div or a bdi in a family link.
-    ("a family page heading in a font with no attribute", wrap(CHATGPT, "<h1>", "</h1>", "<font>", "</font>"),
-        (1, "a font around the <h1> is a font, " + TAG_GIVEN)),
-    ("a family page heading in a marquee", wrap(CHATGPT, "<h1>", "</h1>", "<marquee>", "</marquee>"),
-        (1, "a marquee around the <h1> is a marquee, " + TAG_GIVEN)),
+    ("a route heading with an attribute no pinned rule names",
+        edit(PAGE, CHATGPT_H3, '<h3 id="chatgpt" data-note="x">ChatGPT</h3>'),
+        (1, "a route heading carries the attribute 'data-note', " + GIVEN)),
+    ("a route heading in a font with the light background colour",
+        wrap(PAGE, CHATGPT_H3, CHATGPT_H3, '<font color="#f6f4e7">', "</font>"),
+        (1, "a font around a route heading carries the attribute 'color', " + GIVEN)),
+    # Nor any tag that the committed page does not give an element there (the gate's TAG_PIN), with or without a class
+    # or an attribute: a font or a marquee around a route heading, and a div or a bdi in a family link.
+    ("a route heading in a font with no attribute", wrap(PAGE, CHATGPT_H3, CHATGPT_H3, "<font>", "</font>"),
+        (1, "a font around a route heading is a font, " + TAG_GIVEN)),
+    ("a route heading in a marquee", wrap(PAGE, CHATGPT_H3, CHATGPT_H3, "<marquee>", "</marquee>"),
+        (1, "a marquee around a route heading is a marquee, " + TAG_GIVEN)),
     ("a div inside a family link", edit(PAGE, CLAUDE_LINK, CLAUDE_LINK.replace(">Claude<", "><div>Claude</div><")),
         (1, "a div inside a family link is a div, " + TAG_GIVEN)),
     ("a family link label in a bdi", edit(PAGE, CLAUDE_LINK, CLAUDE_LINK.replace(">Claude<", "><bdi>Claude</bdi><")),
         (1, "a bdi inside a family link is a bdi, " + TAG_GIVEN)),
-    ("a step list holding a span, as committed", lambda root: edit(OTHER, steps_of(root, OTHER),
+    ("a step list holding a span, as committed", lambda root: edit(PAGE, steps_of(root, PAGE),
         STEPS + "<li><span>Save the file.</span></li></ol>")(root), 0),
-    # Nor, on any element of the 6 pages, checked or not, an attribute that the committed pages give no element of
+    # Nor, on any element of the page, checked or not, an attribute that the committed page gives no element of
     # its tag (the gate's PAGE_ATTRIBUTES): a presentation attribute can size a box that moves a checked element.
     ("the rail's img with a height", edit(PAGE, '<div class="rail"><img ', '<div class="rail"><img height="3000" '),
         (1, "an img carries the attribute 'height', " + NONE_GIVEN)),
-    ("a dir attribute on the label after the button row", edit(PAGE, SCOPE, SCOPE.replace('">', '" dir="rtl">')),
+    ("a dir attribute on the plugin label", edit(PAGE, PLUGIN_LABEL, PLUGIN_LABEL.replace('">', '" dir="rtl">')),
         (1, "a p carries the attribute 'dir', " + NONE_GIVEN)),
-    ("a family page with a dir attribute on a label after its heading", edit(CHATGPT,
-        '<p class="lbl accent blk">Team', '<p class="lbl accent blk" dir="rtl">Team'),
-        (1, "a p carries the attribute 'dir', " + NONE_GIVEN)),
-    ("a family page step list after <span hidden><div></span>", edit(OTHER, STEPS, "<span hidden><div></span>" + STEPS),
+    ("a step list after <span hidden><div></span>", edit(PAGE, STEPS, "<span hidden><div></span>" + STEPS),
         (1, "a span carries the attribute 'hidden', " + NONE_GIVEN)),
-    ("a family page step list after <p><div hidden></p>", edit(OTHER, STEPS, "<p><div hidden></p>" + STEPS),
+    ("a step list after <p><div hidden></p>", edit(PAGE, STEPS, "<p><div hidden></p>" + STEPS),
         (1, "a div carries the attribute 'hidden', " + NONE_GIVEN)),
-    ("an unknown element with an attribute below the steps", edit(OTHER, "</main>", '<x-note data-x="1"></x-note></main>'),
+    ("an unknown element with an attribute below the routes", edit(PAGE, "</main>", '<x-note data-x="1"></x-note></main>'),
         (1, "a x-note carries the attribute 'data-x', " + NONE_GIVEN)),
-    ("a nav link with a target, as committed pages give an a", edit(PAGE, '<a href="/standard/"', '<a target="_self" href="/standard/"'), 0),
-    ("the body with bgcolor around a family page heading", edit(GEMINI, "<body>", '<body bgcolor="#f6f4e7">'),
-        (1, "a body around the <h1> carries the attribute 'bgcolor', " + GIVEN)),
+    ("a nav link with a target, as the committed page gives an a", edit(PAGE, '<a href="/details/"', '<a target="_self" href="/details/"'), 0),
+    ("the body with bgcolor", edit(PAGE, "<body>", '<body bgcolor="#f6f4e7">'),
+        (1, "carries the attribute 'bgcolor', " + GIVEN)),
     ("div.doc with bgcolor around the hero's h1", edit(PAGE, '<div class="doc">', '<div class="doc" bgcolor="#000">'),
         (1, "a div around the hero's h1 carries the attribute 'bgcolor', " + GIVEN)),
     ("the pick label with align", edit(PAGE, PICK, PICK.replace('id="pick"', 'id="pick" align="right"')),
         (1, "the \"pick\" label carries the attribute 'align', " + GIVEN)),
-    ("a family link with a title", edit(PAGE, CLAUDE_LINK, CLAUDE_LINK.replace('id="claude"', 'id="claude" title="x"')),
+    ("a family link with a title", edit(PAGE, CLAUDE_LINK, CLAUDE_LINK.replace('href="#claude"', 'href="#claude" title="x"')),
         (1, "a family link carries the attribute 'title', " + GIVEN)),
-    ("a family page step list in a table with a width",
-        wrap(COPILOT, STEPS, "</ol>", '<table width="1"><tr><td>', "</td></tr></table>"),
+    ("a step list in a table with a width",
+        wrap(PAGE, STEPS, "</ol>", '<table width="1"><tr><td>', "</td></tr></table>"),
         (1, "a table around a step list carries the attribute 'width', " + GIVEN)),
-    ("a family page link back with a target", edit(CHATGPT, PROSE_TEST, PROSE_TEST.replace("<a ", '<a target="_x" ')),
+    ("a link back with a target", test_link(lambda link: link.replace("<a ", '<a target="_x" ')),
         (1, "a link back carries the attribute 'target', " + GIVEN)),
-    ("a family page step with a link to the downloads with an id",
-        edit(OTHER, '<a href="/instructions/">instructions page', '<a href="/instructions/" id="fresh">instructions page'),
+    ("a step with a link to the downloads with an id",
+        in_steps(lambda steps: steps.replace('<a href="#get">', '<a href="#get" id="fresh">', 1)),
         (1, "an a inside a step carries the attribute 'id', " + GIVEN)),
+    # The committed general steps hold no strong, so 1 in a step fails the tag pin; a route section's paragraph,
+    # which is no checked element, may hold a strong.
+    ("a strong in a step", in_steps(lambda steps: steps.replace("<li><span>", "<li><span><strong>Now</strong> ", 1)),
+        (1, "a strong inside a step is a strong, " + TAG_GIVEN)),
     # A hidden step, and a dir on a verified line, which a browser can show in another order, each fail as an attribute
-    # that the committed pages do not give that element.
-    ("a family page with 1 setup step hidden", edit(OTHER, STEPS + "<li>", STEPS + "<li hidden>"),
+    # that the committed page does not give that element.
+    ("a step list with 1 step hidden", edit(PAGE, STEPS + "<li>", STEPS + "<li hidden>"),
         (1, "a step carries the attribute 'hidden', " + GIVEN)),
-    ("a family page with a dir attribute on its verified line",
-        edit(CHATGPT, '<p class="verified">', '<p class="verified" dir="ltr">'),
+    ("a verified line with a dir attribute",
+        edit(PAGE, VERIFIED, '<p class="verified" dir="ltr">'),
         (1, "a verified line carries the attribute 'dir', " + GIVEN)),
-    ("a family page step list hidden", edit(OTHER, '<ol class="steps">', '<ol class="steps" hidden>'), 1),
-    ("a family page step list with the class vh", edit(CHATGPT, '<ol class="steps">', '<ol class="steps vh">'), 1),
-    ("a family page step list with the class only-dark", edit(COPILOT, '<ol class="steps">', '<ol class="steps only-dark">'), 1),
-    ("a family page step list with the class skip", edit(CLAUDE, '<ol class="steps">', '<ol class="skip steps">'), 1),
-    ("a family page with no verified line", edit(COPILOT, '<p class="verified">', "<p>"), 1),
-    ("a family page verified line with the class vh", edit(GEMINI, '<p class="verified">', '<p class="verified vh">'), 1),
-    ("a family page heading hidden", edit(CLAUDE, "<h1>", '<h1 class="vh">'), 1),
-    ("a family page heading inside a vh wrapper", both(
-        edit(COPILOT, "<h1>", '<div class="vh"><h1>'), edit(COPILOT, "</h1>", "</h1></div>")), 1),
-    ("a family page heading with the class visually-hidden", edit(OTHER, "<h1>", '<h1 class="visually-hidden">'), 1),
-    ("a family page heading whose classes only contain vh", edit(CLAUDE, "<h1>", '<h1 class="vhx pre-vh">'), (1, PINNED)),
-    ("a family page heading with the class only-dark", edit(CLAUDE, "<h1>", '<h1 class="only-dark">'), 1),
-    ("a family page heading with the class skip", edit(GEMINI, "<h1>", '<h1 class="skip">'), 1),
-    ("a family page heading whose classes only contain only-dark or skip", edit(CHATGPT, "<h1>", '<h1 class="only-darker skip-link">'),
-        (1, PINNED)),
-    ("a family page heading emptied", edit(CHATGPT, "<h1>ChatGPT</h1>", "<h1>\u200b</h1>"), 1),
-    ("a family page heading naming another family", edit(CHATGPT, "<h1>ChatGPT</h1>", "<h1>Gemini</h1>"), 1),
-    ("a family page heading naming its family only in a vh span",
-        edit(CHATGPT, "<h1>ChatGPT</h1>", '<h1>Setup<span class="vh"> ChatGPT</span></h1>'), 1),
-    ("the Claude and ChatGPT family pages swapped", swap(CLAUDE, CHATGPT), 1),
-    # The committed pages put no element inside a family page's h1 (TAG_PIN), so a span or a br there fails.
-    ("a family page heading naming its family in a span", edit(CHATGPT, "<h1>ChatGPT</h1>", "<h1><span>ChatGPT</span></h1>"),
-        (1, "a span inside the <h1> is a span, " + TAG_GIVEN)),
+    # A step list that any hiding hides fails, a closed details included: a reader cannot see its steps.
+    ("a step list hidden", edit(PAGE, STEPS, '<ol class="steps" hidden>'),
+        (1, "a step list reads as hidden in the static markup or sits in a closed details")),
+    ("a step list with the class vh", edit(PAGE, STEPS, '<ol class="steps vh">'), 1),
+    ("a step list with the class only-dark", edit(PAGE, STEPS, '<ol class="steps only-dark">'), 1),
+    ("a step list with the class skip", edit(PAGE, STEPS, '<ol class="skip steps">'), 1),
+    ("a route section with no verified line", edit(PAGE, VERIFIED, "<p>"),
+        (1, 'the claude route section has no <p class="verified"> line')),
+    ("a verified line with the class vh", edit(PAGE, VERIFIED, '<p class="verified vh">'), 1),
+    ("a route heading hidden", edit(PAGE, CLAUDE_H3, '<h3 id="claude" class="vh">Claude</h3>'), 1),
+    ("a route heading inside a vh wrapper", wrap(PAGE, COPILOT_H3, COPILOT_H3, '<div class="vh">', "</div>"), 1),
+    ("a route heading with the class visually-hidden", edit(PAGE, OTHER_H3, '<h3 id="other-ai" class="visually-hidden">Other AI systems</h3>'), 1),
+    ("a route heading whose classes only contain vh", edit(PAGE, CLAUDE_H3, '<h3 id="claude" class="vhx pre-vh">Claude</h3>'), (1, PINNED)),
+    ("a route heading with the class only-dark", edit(PAGE, CLAUDE_H3, '<h3 id="claude" class="only-dark">Claude</h3>'), 1),
+    ("a route heading with the class skip", edit(PAGE, GEMINI_H3, '<h3 id="gemini" class="skip">Gemini</h3>'), 1),
+    ("a route heading whose classes only contain only-dark or skip",
+        edit(PAGE, CHATGPT_H3, '<h3 id="chatgpt" class="only-darker skip-link">ChatGPT</h3>'), (1, PINNED)),
+    ("a route heading emptied", edit(PAGE, CHATGPT_H3, '<h3 id="chatgpt">​</h3>'), 1),
+    ("a route heading naming another family", edit(PAGE, CHATGPT_H3, '<h3 id="chatgpt">Gemini</h3>'),
+        (1, 'the chatgpt route heading does not name "ChatGPT"')),
+    ("a route heading naming its family only in a vh span",
+        edit(PAGE, CHATGPT_H3, '<h3 id="chatgpt">Setup<span class="vh"> ChatGPT</span></h3>'), 1),
+    # The committed page puts no element inside a route heading (TAG_PIN), so a span or a br there fails.
+    ("a route heading naming its family in a span", edit(PAGE, CHATGPT_H3, '<h3 id="chatgpt"><span>ChatGPT</span></h3>'),
+        (1, "a span inside a route heading is a span, " + TAG_GIVEN)),
     # The name is compared without regard to case, with U+0000 and ZERO_WIDTH but U+00A0 deleted, and each run of
-    # whitespace, U+00A0 included, and each br that no element hides read as a space.
-    ("a family page heading naming its family in another case",
-        edit(OTHER, "<h1>Other AI systems</h1>", "<h1>Other AI Systems</h1>"), 0),
-    ("a family page heading naming its family with a soft hyphen", edit(CHATGPT, "<h1>ChatGPT</h1>", "<h1>Chat&shy;GPT</h1>"), 0),
-    ("a family page heading naming its family across a br",
-        edit(OTHER, "<h1>Other AI systems</h1>", "<h1>Other AI<br>systems</h1>"), (1, "a br inside the <h1> is a br, " + TAG_GIVEN)),
-    ("a family page heading naming its family across a no-break space",
-        edit(OTHER, "<h1>Other AI systems</h1>", "<h1>Other AI\u00a0systems</h1>"), 0),
-    ("a family page heading naming its family with U+034F inside it",
-        edit(CHATGPT, "<h1>ChatGPT</h1>", "<h1>Chat\u034fGPT</h1>"), 1),
-    ("a family page heading joining its family's name across a hidden br",
-        edit(OTHER, "<h1>Other AI systems</h1>", "<h1>Other AI<br hidden>systems</h1>"), 1),
+    # whitespace, U+00A0 included, and each br that no element hides read as a space; the heading may hold more than
+    # the name, so the gate reads containment.
+    ("a route heading naming its family in another case",
+        edit(PAGE, OTHER_H3, '<h3 id="other-ai">Other AI Systems</h3>'), 0),
+    ("a route heading naming its family beside more text",
+        edit(PAGE, CHATGPT_H3, '<h3 id="chatgpt">ChatGPT setup</h3>'), 0),
+    ("a route heading naming its family with a soft hyphen", edit(PAGE, CHATGPT_H3, '<h3 id="chatgpt">Chat&shy;GPT</h3>'), 0),
+    ("a route heading naming its family across a br",
+        edit(PAGE, OTHER_H3, '<h3 id="other-ai">Other AI<br>systems</h3>'),
+        (1, "a br inside a route heading is a br, " + TAG_GIVEN)),
+    ("a route heading naming its family across a no-break space",
+        edit(PAGE, OTHER_H3, '<h3 id="other-ai">Other AI systems</h3>'), 0),
+    ("a route heading naming its family with U+034F inside it",
+        edit(PAGE, CHATGPT_H3, '<h3 id="chatgpt">Chat͏GPT</h3>'), 1),
+    ("a route heading joining its family's name across a hidden br",
+        edit(PAGE, OTHER_H3, '<h3 id="other-ai">Other AI<br hidden>systems</h3>'), 1),
     # The gate reads </br> as <br>, as a browser may.
-    ("a family page heading naming its family across </br>",
-        edit(OTHER, "<h1>Other AI systems</h1>", "<h1>Other AI</br>systems</h1>"), (1, "a br inside the <h1> is a br, " + TAG_GIVEN)),
-    ("a family page heading joining its family's name across </br> in a hidden span",
-        edit(OTHER, "<h1>Other AI systems</h1>", "<h1>Other AI<span hidden></br></span>systems</h1>"), 1),
+    ("a route heading naming its family across </br>",
+        edit(PAGE, OTHER_H3, '<h3 id="other-ai">Other AI</br>systems</h3>'),
+        (1, "a br inside a route heading is a br, " + TAG_GIVEN)),
+    ("a route heading joining its family's name across </br> in a hidden span",
+        edit(PAGE, OTHER_H3, '<h3 id="other-ai">Other AI<span hidden></br></span>systems</h3>'), 1),
     # A bidi control can show the name's letters in another order: Chat, U+202E, GPT and U+202C may show "ChatTPG".
-    ("a family page heading whose name a right-to-left override reorders",
-        edit(CHATGPT, "<h1>ChatGPT</h1>", "<h1>Chat&#x202E;GPT&#x202C;</h1>"), (1, "holds a bidi control")),
-    *[(f"a family page heading naming its family beside U+{code:04X}",
-        edit(CHATGPT, "<h1>ChatGPT</h1>", f"<h1>ChatGPT{chr(code)}</h1>"), (1, "holds a bidi control"))
+    ("a route heading whose name a right-to-left override reorders",
+        edit(PAGE, CHATGPT_H3, '<h3 id="chatgpt">Chat&#x202E;GPT&#x202C;</h3>'), (1, "holds a bidi control")),
+    *[(f"a route heading naming its family beside U+{code:04X}",
+        edit(PAGE, CHATGPT_H3, f'<h3 id="chatgpt">ChatGPT{chr(code)}</h3>'), (1, "holds a bidi control"))
         for code in (0x061C, 0x200E, 0x200F, *range(0x202A, 0x202F), *range(0x2066, 0x206A))],
-    ("a family page heading naming its family beside a bidi control in a hidden span",
-        edit(CHATGPT, "<h1>ChatGPT</h1>", "<h1>ChatGPT<span hidden>" + chr(0x202E) + "</span></h1>"),
-        (1, "a span inside the <h1> carries the attribute 'hidden', " + GIVEN)),
+    ("a route heading naming its family beside a bidi control in a hidden span",
+        edit(PAGE, CHATGPT_H3, '<h3 id="chatgpt">ChatGPT<span hidden>' + chr(0x202E) + "</span></h3>"),
+        (1, "a span inside a route heading carries the attribute 'hidden', " + GIVEN)),
     # A bdo or a dir attribute can reorder the letters too: <bdo dir="rtl">GPT</bdo> may show "TPG".
-    ("a family page heading whose name a bdo reverses in part",
-        edit(CHATGPT, "<h1>ChatGPT</h1>", '<h1>Chat<bdo dir="rtl">GPT</bdo></h1>'), (1, "holds a bdo element or a dir")),
-    ("a family page heading whose name a bdo reverses whole",
-        edit(CHATGPT, "<h1>ChatGPT</h1>", '<h1><bdo dir="rtl">ChatGPT</bdo></h1>'), (1, "holds a bdo element or a dir")),
-    ("a family page heading with a bdo and no dir",
-        edit(CHATGPT, "<h1>ChatGPT</h1>", "<h1>Chat<bdo>GPT</bdo></h1>"), (1, "holds a bdo element or a dir")),
-    ("a family page heading with a dir attribute on a span inside it",
-        edit(CHATGPT, "<h1>ChatGPT</h1>", '<h1>Chat<span dir="rtl">GPT</span></h1>'), (1, "holds a bdo element or a dir")),
-    ("a family page heading with a dir attribute", edit(CHATGPT, "<h1>ChatGPT</h1>", '<h1 dir="ltr">ChatGPT</h1>'),
+    ("a route heading whose name a bdo reverses in part",
+        edit(PAGE, CHATGPT_H3, '<h3 id="chatgpt">Chat<bdo dir="rtl">GPT</bdo></h3>'), (1, "holds a bdo element or a dir")),
+    ("a route heading whose name a bdo reverses whole",
+        edit(PAGE, CHATGPT_H3, '<h3 id="chatgpt"><bdo dir="rtl">ChatGPT</bdo></h3>'), (1, "holds a bdo element or a dir")),
+    ("a route heading with a bdo and no dir",
+        edit(PAGE, CHATGPT_H3, '<h3 id="chatgpt">Chat<bdo>GPT</bdo></h3>'), (1, "holds a bdo element or a dir")),
+    ("a route heading with a dir attribute on a span inside it",
+        edit(PAGE, CHATGPT_H3, '<h3 id="chatgpt">Chat<span dir="rtl">GPT</span></h3>'), (1, "holds a bdo element or a dir")),
+    ("a route heading with a dir attribute", edit(PAGE, CHATGPT_H3, '<h3 id="chatgpt" dir="ltr">ChatGPT</h3>'),
         (1, "holds a bdo element or a dir")),
-    # As on /install/, no element that starts before the h1 ends, shown or hidden, may be a bdo or carry dir.
-    ("a family page heading naming its family beside a bdo in a hidden span",
-        edit(CHATGPT, "<h1>ChatGPT</h1>", '<h1>ChatGPT<span hidden><bdo dir="rtl">x</bdo></span></h1>'), (1, H1_DIR)),
-    ("a family page heading inside a bdo", wrap(OTHER, "<h1>", "</h1>", "<bdo>", "</bdo>"), (1, H1_DIR)),
-    ("a family page's div.doc with a dir attribute", edit(CHATGPT, '<div class="doc">', '<div class="doc" dir="rtl">'),
-        (1, H1_DIR)),
-    ("a family page's main with a dir attribute", edit(GEMINI, MAIN, '<main id="main-content" dir="rtl">\n'), (1, H1_DIR)),
-    ("a family page's body with a dir attribute", edit(CLAUDE, "<body>", '<body dir="rtl">'), (1, H1_DIR)),
-    ("a family page's opening label with a dir attribute",
-        edit(COPILOT, '<p class="lbl first">', '<p class="lbl first" dir="rtl">'), (1, H1_DIR)),
-    ("a b with dir closed out of order before a family page heading",
-        edit(CHATGPT, "<h1>ChatGPT</h1>", '<p><b dir="rtl"></p><h1>ChatGPT</h1>'), (1, H1_DIR)),
-    ("a later html start tag with a dir attribute on a family page", edit(OTHER, "</main>", '</main><html dir="rtl">'),
+    ("a later html start tag with a dir attribute", edit(PAGE, "</main>", '</main><html dir="rtl">'),
         (1, PAGE_DIR)),
-    ("a family page inside a hidden wrapper", edit(GEMINI, '<div class="doc">', '<div class="doc" inert>'), 1),
-    ("the button row with popover", edit(PAGE, ROW, '<p popover><a class="btn inline" id="claude"'), 1),
+    ("the content inside an inert div.doc", edit(PAGE, '<div class="doc">', '<div class="doc" inert>'), 1),
+    ("the button row with popover", edit(PAGE, ROW, '<p popover><a class="btn inline" href="#claude"'), 1),
     ("the button row inside a dialog without open", wrap(PAGE, ROW, ROW_END, "<dialog>", "</dialog>"), 1),
     ("the button row inside a closed details", wrap(PAGE, ROW, ROW_END, "<details><summary>Pick</summary>", "</details>"), 1),
     ("the button row inside a datalist", wrap(PAGE, ROW, ROW_END, "<datalist>", "</datalist>"), 1),
     ("the button row inside a noscript", wrap(PAGE, ROW, ROW_END, "<noscript>", "</noscript>"), 1),
     ("the button row inside an rp", wrap(PAGE, ROW, ROW_END, "<rp>", "</rp>"), 1),
     ("the button row inside a title", wrap(PAGE, ROW, ROW_END, "<title>", "</title>"), 1),
-    ("the button row with data-popover", edit(PAGE, ROW, '<p data-popover><a class="btn inline" id="claude"'),
+    ("the button row with data-popover", edit(PAGE, ROW, '<p data-popover><a class="btn inline" href="#claude"'),
         (1, "the paragraph of family links carries the attribute 'data-popover', " + GIVEN)),
     # The pin refuses a dialog around the whole row, so the label of 1 link sits in it.
     ("a family link whose label is in an open dialog",
         edit(PAGE, CLAUDE_LINK, CLAUDE_LINK.replace(">Claude<", "><dialog open>Claude</dialog><")),
-        (1, "a dialog inside a family link carries the attribute 'open', " + GIVEN)),
-    ("a family page heading with popover", edit(CLAUDE, "<h1>", '<h1 popover="manual">'), 1),
-    ("a family page heading inside a dialog without open", wrap(CHATGPT, "<h1>", "</h1>", "<dialog>", "</dialog>"), 1),
-    ("a family page heading inside a closed details", wrap(GEMINI, "<h1>", "</h1>", "<details>", "</details>"), 1),
-    ("a family page heading inside a datalist", wrap(COPILOT, "<h1>", "</h1>", "<datalist>", "</datalist>"), 1),
-    ("a family page heading inside a noscript", wrap(OTHER, "<h1>", "</h1>", "<noscript>", "</noscript>"), 1),
-    ("a family page heading inside an rp", wrap(CLAUDE, "<h1>", "</h1>", "<rp>", "</rp>"), 1),
-    ("a family page heading inside a title", wrap(CHATGPT, "<h1>", "</h1>", "<title>", "</title>"), 1),
-    # The committed pages put no details or summary around a family page's h1 (TAG_PIN).
-    ("a family page heading in the summary of a closed details",
-        wrap(GEMINI, "<h1>", "</h1>", "<details><summary>", "</summary><p>More</p></details>"),
-        (1, "a summary around the <h1> is a summary, " + TAG_GIVEN)),
-    ("a family page heading after the summary of a closed details",
-        wrap(COPILOT, "<h1>", "</h1>", "<details><summary>More</summary>", "</details>"), 1),
-    ("a family page heading inside an open dialog", wrap(OTHER, "<h1>", "</h1>", '<dialog open="">', "</dialog>"),
-        (1, "a dialog around the <h1> carries the attribute 'open', " + GIVEN)),
-    ("a family page step list with popover", edit(OTHER, STEPS, '<ol class="steps" popover>'), 1),
-    ("a family page step list inside a dialog without open", wrap(OTHER, STEPS, "</ol>", "<dialog>", "</dialog>"), 1),
-    ("a family page step list inside a closed details",
-        wrap(OTHER, STEPS, "</ol>", "<details><summary>Steps</summary>", "</details>"), 1),
-    ("a family page step list inside a datalist", wrap(OTHER, STEPS, "</ol>", "<datalist>", "</datalist>"), 1),
-    ("a family page step list inside a noscript", wrap(OTHER, STEPS, "</ol>", "<noscript>", "</noscript>"), 1),
-    ("a family page step list inside an rp", wrap(OTHER, STEPS, "</ol>", "<rp>", "</rp>"), 1),
-    ("a family page step list inside a title", wrap(OTHER, STEPS, "</ol>", "<title>", "</title>"), 1),
-    ("a family page step list inside a template", wrap(OTHER, STEPS, "</ol>", "<template>", "</template>"), 1),
-    ("a family page step list hidden until found", edit(OTHER, STEPS, '<ol class="steps" hidden="until-found">'), 1),
-    ("a family page step list inside an open details",
-        wrap(OTHER, STEPS, "</ol>", "<details open><summary>Steps</summary>", "</details>"),
-        (1, "a details around a step list carries the attribute 'open', " + GIVEN)),
-    ("a family page step list with data-popover", edit(OTHER, STEPS, '<ol class="steps" data-popover="auto">'),
+        (1, "a dialog inside a family link carries the attribute 'open', " + RULE_NAMED)),
+    ("a route heading with popover", edit(PAGE, CLAUDE_H3, '<h3 id="claude" popover="manual">Claude</h3>'), 1),
+    ("a route heading inside a dialog without open", wrap(PAGE, CHATGPT_H3, CHATGPT_H3, "<dialog>", "</dialog>"), 1),
+    ("a route heading inside a closed details", wrap(PAGE, GEMINI_H3, GEMINI_H3, "<details>", "</details>"), 1),
+    ("a route heading inside a datalist", wrap(PAGE, COPILOT_H3, COPILOT_H3, "<datalist>", "</datalist>"), 1),
+    ("a route heading inside a noscript", wrap(PAGE, OTHER_H3, OTHER_H3, "<noscript>", "</noscript>"), 1),
+    ("a route heading inside an rp", wrap(PAGE, CLAUDE_H3, CLAUDE_H3, "<rp>", "</rp>"), 1),
+    ("a route heading inside a title", wrap(PAGE, CHATGPT_H3, CHATGPT_H3, "<title>", "</title>"), 1),
+    # The committed page puts no details or summary around a route heading (TAG_PIN).
+    ("a route heading in the summary of a closed details",
+        wrap(PAGE, GEMINI_H3, GEMINI_H3, "<details><summary>", "</summary><p>More</p></details>"),
+        (1, "a summary around a route heading is a summary, " + TAG_GIVEN)),
+    ("a route heading after the summary of a closed details",
+        wrap(PAGE, COPILOT_H3, COPILOT_H3, "<details><summary>More</summary>", "</details>"), 1),
+    ("a route heading inside an open dialog", wrap(PAGE, OTHER_H3, OTHER_H3, '<dialog open="">', "</dialog>"),
+        (1, "a dialog around a route heading carries the attribute 'open', " + RULE_NAMED)),
+    # The committed page folds no step list, so a step list in a closed details fails wherever it stands, in the
+    # general part and in the copilot route section alike, a step whose only text sits in a closed details has no
+    # text that reads as visible, and a details with open carries an attribute that a pinned stylesheet rule names.
+    ("the general steps inside a closed details with a summary",
+        wrap(PAGE, STEPS, "</ol>", "<details><summary>Steps</summary>", "</details>"),
+        (1, "a step list reads as hidden in the static markup or sits in a closed details")),
+    ("a step list inside a closed details with a summary, in the copilot route section",
+        edit(PAGE, OTHER_H3, "<details><summary>Steps</summary>" + ONE_STEP + "</details>\n" + OTHER_H3),
+        (1, "a step list reads as hidden in the static markup or sits in a closed details")),
+    ("a details around a step list",
+        edit(PAGE, OTHER_H3, "<details><summary>Steps</summary>" + ONE_STEP + "</details>\n" + OTHER_H3),
+        (1, "a details around a step list is a details, " + TAG_GIVEN)),
+    ("a step whose only text sits in a closed details",
+        in_steps(lambda steps: STEPS + "<li><details>Save the file.</details></li></ol>"),
+        (1, "a step list has no step (li) with text that reads as visible")),
+    ("a step list with popover", edit(PAGE, STEPS, '<ol class="steps" popover>'), 1),
+    ("a step list inside a dialog without open", wrap(PAGE, STEPS, "</ol>", "<dialog>", "</dialog>"), 1),
+    ("a step list inside a datalist", wrap(PAGE, STEPS, "</ol>", "<datalist>", "</datalist>"), 1),
+    ("a step list inside a noscript", wrap(PAGE, STEPS, "</ol>", "<noscript>", "</noscript>"), 1),
+    ("a step list inside an rp", wrap(PAGE, STEPS, "</ol>", "<rp>", "</rp>"), 1),
+    ("a step list inside a title", wrap(PAGE, STEPS, "</ol>", "<title>", "</title>"), 1),
+    ("a step list inside a template", wrap(PAGE, STEPS, "</ol>", "<template>", "</template>"), 1),
+    ("a step list hidden until found", edit(PAGE, STEPS, '<ol class="steps" hidden="until-found">'), 1),
+    ("a step list inside an open details",
+        wrap(PAGE, STEPS, "</ol>", "<details open><summary>Steps</summary>", "</details>"),
+        (1, "a details around a step list carries the attribute 'open', " + RULE_NAMED)),
+    ("a step list with data-popover", edit(PAGE, STEPS, '<ol class="steps" data-popover="auto">'),
         (1, "a step list carries the attribute 'data-popover', " + GIVEN)),
+    # The downloads stand outside any fold, each with its checksum value directly under it, with the check
+    # procedure's label directly under the download lines: a download or that label in a details, open or closed,
+    # hidden, or removed fails, and so do a page without the skill download and the 3 Markdown downloads, each
+    # offered by exactly 1 shown link in a p.file in a download, a Markdown download without a shown checksum
+    # (code.sum), and a check label that does not come directly after the last download. The check fold, 1 closed
+    # details with a shown summary, comes directly after that label, and each check command (a pre of
+    # CHECK_COMMANDS) stands directly in it, exactly once, with text whose only hiding is that fold, which names
+    # the recorded zip (download_problems).
+    ("the skill download inside a closed details",
+        wrap(PAGE, '<div class="download">', "available in any chat.</p></div>",
+             "<details><summary>Downloads</summary>", "</details>"),
+        (1, "a download (div.download) reads as hidden in the static markup or sits in a details")),
+    ("the skill download inside an open details",
+        wrap(PAGE, '<div class="download">', "available in any chat.</p></div>",
+             "<details open><summary>Downloads</summary>", "</details>"),
+        (1, "a download (div.download) reads as hidden in the static markup or sits in a details")),
+    ("every download removed", strip_downloads, (1, "the page has no download (div.download)")),
+    ("the check label hidden", edit(PAGE, '<p class="lbl blk" id="check">', '<p class="lbl blk vh" id="check">'),
+        (1, 'the check procedure\'s label (the element with the "check" id) reads as hidden')),
+    ("the check label inside a closed details",
+        wrap(PAGE, '<p class="lbl blk" id="check">', "Check your download</p>",
+             "<details><summary>Check</summary>", "</details>"),
+        (1, 'the check procedure\'s label (the element with the "check" id) reads as hidden in the static markup or '
+            "sits in a details")),
+    ("the check label removed", edit(PAGE, '<p class="lbl blk" id="check">Check your download</p>\n', ""),
+        (1, 'the check procedure\'s label (the element with the "check" id) is missing')),
+    ("the skill download removed", strip_download("releases/download/"),
+        (1, "the page holds 3 downloads (div.download), not 4")),
+    ("the 3 Markdown downloads removed", strip_download("/downloads/cleanlanguage-instructions"),
+        (1, "the page holds 1 downloads (div.download), not 4")),
+    ("every Markdown checksum removed", strip_sums,
+        (1, 'holds no checksum (a code with the class "sum") read as shown with visible text')),
+    ("a download link hidden by the class vh on its p.file",
+        edit(PAGE, '<p class="file"><a href="/downloads/cleanlanguage-instructions-8k.md">',
+             '<p class="file vh"><a href="/downloads/cleanlanguage-instructions-8k.md">'),
+        (1, 'the download link whose href is "/downloads/cleanlanguage-instructions-8k.md" reads as hidden')),
+    ("the check label moved below the other-ai route", both(
+        edit(PAGE, '<p class="lbl blk" id="check">Check your download</p>\n', ""),
+        edit(PAGE, '<h3 id="other-ai">Other AI systems</h3>',
+             '<h3 id="other-ai">Other AI systems</h3>\n<p class="lbl blk" id="check">Check your download</p>')),
+        (1, "does not come directly after the last download")),
+    ("an element between the downloads and the check label",
+        edit(PAGE, '<p class="lbl blk" id="check">', '<p class="lbl blk">Note</p><p class="lbl blk" id="check">'),
+        (1, "does not come directly after the last download")),
+    ("a check command inside a 2nd closed details in the check fold",
+        wrap(PAGE, '<pre id="check-win"', "</pre>", "<details><summary>Windows</summary>", "</details>"),
+        (1, "the check procedure's check-win command does not stand directly in the check fold")),
+    # A 2nd closed details inside a check command keeps its text outside its first summary hidden once the check
+    # fold is opened, so that text is no folded text of the command. A reader then sees the text of that first
+    # summary, and the gate does not keep it either, failing closed.
+    *[(f"the text of the {cid} command inside a 2nd closed details in its pre",
+       change_line(f'<pre id="{cid}"', lambda line: re.sub(r"</button>(.*)</pre>",
+                                                           r"</button><details>\1</details></pre>", line)),
+       (1, f"the check procedure's {cid} command has no text that a reader sees once the check fold is opened"))
+      for cid in ("check-win", "check-mac", "check-linux")],
+    ("the check procedure with no fold, its commands shown", unfold_check,
+        (1, "is not the check fold")),
+    ("the check fold with open", edit(PAGE, FOLD_START, "<details open><summary>"),
+        (1, "is not the check fold")),
+    ("the check fold hidden", edit(PAGE, FOLD_START, '<details class="vh"><summary>'),
+        (1, "is not the check fold")),
+    ("an element between the check label and the check fold", edit(PAGE, FOLD_START, NOTE_LABEL + FOLD_START),
+        (1, "is not the check fold")),
+    ("the check fold with a paragraph in place of its summary",
+        both(edit(PAGE, FOLD_START, "<details><p>"), edit(PAGE, "</summary>", "</p>")),
+        (1, "the check fold (the details directly after the check procedure's label) holds no summary")),
+    ("the check fold with its summary hidden", edit(PAGE, FOLD_START, '<details><summary class="vh">'),
+        (1, "the check fold (the details directly after the check procedure's label) holds no summary")),
+    ("the check fold with an empty summary",
+        lambda root: edit(PAGE, span_of(root, PAGE, FOLD_START, "</summary>"), FOLD_START + "</summary>")(root),
+        (1, "the check fold (the details directly after the check procedure's label) holds no summary")),
+    ("a check command in the check fold with the class vh",
+        edit(PAGE, '<pre id="check-mac" class="hascopy">', '<pre id="check-mac" class="hascopy vh">'),
+        (1, "the check procedure's check-mac command has no text that a reader sees once the check fold is opened")),
+    ("a check command in the check fold with no text but its button's",
+        change_line('<pre id="check-mac"', lambda line: re.sub(r"</button>.*</pre>", "</button></pre>", line)),
+        (1, "the check procedure's check-mac command has no text that a reader sees once the check fold is opened")),
+    ("a check command naming the recorded zip in a hidden span only",
+        change_line('<pre id="check-linux"', lambda line: line.replace(
+            f"cleanlanguage-{SITE_VERSION}.zip", f"<span hidden>cleanlanguage-{SITE_VERSION}.zip</span>download.zip")),
+        (1, "the check procedure's check-linux command does not name cleanlanguage-")),
+    ("a check command removed", strip_command,
+        (1, 'the check procedure\'s check-linux command (a pre with the id "check-linux") appears 0 times')),
     # The gate ignores "/>" on an element that is not void, as a browser may, but for an svg and a shape (SVG_SHAPES)
     # directly in an svg, so each of these stays open and hides what follows.
     ("the button row after <div hidden/>", edit(PAGE, ROW, "<div hidden/>" + ROW), 1),
     ('the button row after <div class="vh"/>', edit(PAGE, ROW, '<div class="vh"/>' + ROW), 1),
     ("the button row after <details/>", edit(PAGE, ROW, "<details/>" + ROW), 1),
     # The button row holds only the family links and the whitespace between them, so any other element or text in
-    # it fails, a br included; a family page case below keeps a void <img/> from holding what follows, and another
-    # refuses a <br/>, a tag that the committed pages do not use (PAGE_TAGS).
+    # it fails, a br included; a case below keeps a void <img/> from holding what follows, and another
+    # refuses a <br/>, a tag that the committed page does not use (PAGE_TAGS).
     ("the button row with <br/> after its first link", edit(PAGE, CLAUDE_LINK, CLAUDE_LINK + "<br/>"),
         (1, "holds the elements")),
     ("a div between 2 family links", edit(PAGE, CLAUDE_LINK, CLAUDE_LINK + "<div></div>"), (1, "holds the elements")),
-    ("a heading opening the button row's paragraph", edit(PAGE, ROW, '<p><h2>Pick</h2><a class="btn inline" id="claude"'),
+    ("a heading opening the button row's paragraph", edit(PAGE, ROW, '<p><h2>Pick</h2><a class="btn inline" href="#claude"'),
         (1, "holds the elements")),
     ("an h2 between 2 family links", edit(PAGE, CLAUDE_LINK, CLAUDE_LINK + "<h2>Pick</h2>"), (1, "holds the elements")),
     ("text between 2 family links", edit(PAGE, CLAUDE_LINK, CLAUDE_LINK + " or "),
         (1, "text other than whitespace sits directly in the paragraph of family links")),
-    ("a family page step list after <div hidden/>", edit(OTHER, STEPS, "<div hidden/>" + STEPS), 1),
-    ('a family page step list after <div class="vh"/>', edit(GEMINI, STEPS, '<div class="vh"/>' + STEPS), 1),
-    ("a family page step list after <details/>", edit(COPILOT, STEPS, "<details/>" + STEPS), 1),
-    ("a family page step list after <br/>", edit(CLAUDE, STEPS, "<br/>" + STEPS), (1, "the page holds a br, " + PAGE_TAG)),
-    ('a family page step list after <img alt=""/>', edit(CLAUDE, STEPS, '<img alt=""/>' + STEPS), 0),
-    ("a family page heading whose only text is in a hidden span",
-        edit(CHATGPT, "<h1>ChatGPT</h1>", "<h1><span hidden>ChatGPT</span></h1>"), 1),
-    ("a family page heading whose only text is a structured-data script",
-        edit(CHATGPT, "<h1>ChatGPT</h1>", '<h1><script type="application/ld+json">"ChatGPT"</script></h1>'), 1),
-    ("a family page heading whose only text is a MathML annotation", edit(CHATGPT, "<h1>ChatGPT</h1>",
-        "<h1><math><semantics><mi></mi><annotation>ChatGPT</annotation></semantics></math></h1>"), 1),
-    ("a family page heading with visible text and a hidden span",
-        edit(CHATGPT, "<h1>ChatGPT</h1>", '<h1>ChatGPT<span class="vh"> setup</span></h1>'), (1, PINNED)),
-    *[(f"a family page heading made only of U+{code:04X}", edit(CHATGPT, "<h1>ChatGPT</h1>", f"<h1>{chr(code)}</h1>"), 1)
+    ("a step list after <div hidden/>", edit(PAGE, STEPS, "<div hidden/>" + STEPS), 1),
+    ('a step list after <div class="vh"/>', edit(PAGE, STEPS, '<div class="vh"/>' + STEPS), 1),
+    ("a step list after <details/>", edit(PAGE, STEPS, "<details/>" + STEPS), 1),
+    ("a step list after <br/>", edit(PAGE, STEPS, "<br/>" + STEPS), (1, "the page holds a br, " + PAGE_TAG)),
+    ('a step list after <img alt=""/>', edit(PAGE, STEPS, '<img alt=""/>' + STEPS), 0),
+    ("a route heading whose only text is in a hidden span",
+        edit(PAGE, CHATGPT_H3, '<h3 id="chatgpt"><span hidden>ChatGPT</span></h3>'), 1),
+    ("a route heading whose only text is a structured-data script",
+        edit(PAGE, CHATGPT_H3, '<h3 id="chatgpt"><script type="application/ld+json">"ChatGPT"</script></h3>'), 1),
+    ("a route heading whose only text is a MathML annotation", edit(PAGE, CHATGPT_H3,
+        '<h3 id="chatgpt"><math><semantics><mi></mi><annotation>ChatGPT</annotation></semantics></math></h3>'), 1),
+    ("a route heading with visible text and a hidden span",
+        edit(PAGE, CHATGPT_H3, '<h3 id="chatgpt">ChatGPT<span class="vh"> setup</span></h3>'), (1, TAG_GIVEN)),
+    *[(f"a route heading made only of U+{code:04X}", edit(PAGE, CHATGPT_H3, f'<h3 id="chatgpt">{chr(code)}</h3>'), 1)
         for code in (0x061C, *range(0x202A, 0x202F), *range(0x2066, 0x206A))],
-    ("a family page heading made only of U+0000", edit(CHATGPT, "<h1>ChatGPT</h1>", "<h1>\0</h1>"), 1),
-    ("a family page heading closed by an h2 start tag", edit(CHATGPT, "<h1>ChatGPT</h1>", "<h1><h2>ChatGPT</h2></h1>"), 1),
-    ("a family page heading closed by an h2 end tag", edit(CHATGPT, "<h1>ChatGPT</h1>", "<h1></h2>ChatGPT</h1>"), 1),
+    ("a route heading made only of U+0000", edit(PAGE, CHATGPT_H3, '<h3 id="chatgpt">\0</h3>'), 1),
+    ("a route heading closed by an h2 start tag", edit(PAGE, CHATGPT_H3, '<h3 id="chatgpt"><h2>ChatGPT</h2></h3>'), 1),
+    ("a route heading closed by an h2 end tag", edit(PAGE, CHATGPT_H3, '<h3 id="chatgpt"></h2>ChatGPT</h3>'), 1),
     ("the button row with the class vh before a second class attribute",
-        edit(PAGE, ROW, '<p class="vh" class="row"><a class="btn inline" id="claude"'), 1),
+        edit(PAGE, ROW, '<p class="vh" class="row"><a class="btn inline" href="#claude"'), 1),
     ("the install page with a later hidden body start tag", edit(PAGE, "</main>", "</main><body hidden>"), 1),
-    ("a family page with a later html start tag with the class vh", edit(CLAUDE, "</main>", '</main><html class="vh">'), 1),
+    ("a later html start tag with the class vh", edit(PAGE, "</main>", '</main><html class="vh">'), 1),
     ("the install page with a frameset start tag", edit(PAGE, "</head>", "</head><frameset></frameset>"), 1),
-    ("a family page with a second h1", edit(GEMINI, "</main>", "<h1>Again</h1></main>"), 1),
-    # The 3 readings of html.parser that the gate's READING_PROBES test, on a family page: on Python 3.14.4 a
-    # "</ script>" does not close a script and a title holds its markup as text, so neither h1 counts, while "--!>" ends
-    # a comment, so the h1 after it counts.
-    ("an h1 after a </ script> in a family page's JSON-LD",
-        edit(CLAUDE, '"@type": "WebPage",', '"@type": "WebPage", "x": "</ script><h1>Again</h1>",'), 0),
-    ("an h1 in a family page's title", edit(CLAUDE, "<title>", "<title><h1>Again</h1>"), 0),
-    ("an h1 after a comment ended by --!> on a family page",
-        edit(CLAUDE, "</main>", "<!-- an earlier heading --!><h1>Again</h1> --></main>"), (1, "2 <h1> elements")),
+    # The 3 readings of html.parser that the gate's READING_PROBES test: on Python 3.14.4 a
+    # "</ script>" does not close a script and a title holds its markup as text, so neither h1 counts, while "--!>"
+    # ends a comment, so an h1 after it counts and fails as a second h1, and an element after it counts and sits
+    # between the pick label and the row.
+    ("an h1 after a </ script> in the page's JSON-LD",
+        edit(PAGE, '"@type": "WebPage",', '"@type": "WebPage", "x": "</ script><h1>Again</h1>",'), 0),
+    ("an h1 in the page's title", edit(PAGE, "<title>", "<title><h1>Again</h1>"), 0),
+    ("an h1 after a comment ended by --!>", edit(PAGE, PICK, PICK + '\n<!-- a spacer --!><h1>Again</h1> -->'),
+        (1, "2 <h1> elements; exactly 1 is required")),
+    ("an element after a comment ended by --!>, between the pick label and the button row",
+        edit(PAGE, PICK, PICK + '\n<!-- a spacer --!><p>Choose one.</p> -->'),
+        (1, 'does not come directly after the "pick" label')),
     # A copy of the gate that expects the other reading of 1 of its READING_PROBES exits 3 before it reads a file,
     # naming that probe, as the gate does on a Python whose html.parser reads that fragment otherwise.
     *[(f"the gate expecting the other reading of {name}", flip_probe(name), (3, f"reads {name} otherwise"))
@@ -1789,51 +2529,58 @@ CASES = [
     ("the gate reading markup inside a title as elements, without tools/check-inline-code.py",
         both(edit(f"tools/{GATE.name}", '"<title><h1>Probe</h1></title>", 0)', '"<div><h1>Probe</h1></div>", 0)'),
              remove(INLINE_GATE)), (3, "reads markup inside a title otherwise")),
-    ("a family page without its link back to #get", edit(OTHER, 'href="/install/#get"', 'href="/install/"', every=True), 1),
-    ("a family page without its link to #test", edit(CLAUDE, 'href="/install/#test"', 'href="/install/"', every=True), 1),
-    ("a family page whose only link to #test is inside a noscript", both(
-        edit(CLAUDE, 'href="/install/#test"', 'href="/install/"', every=True),
-        edit(CLAUDE, "</main>", '<noscript><a href="/install/#test">Test it</a></noscript></main>')), 1),
-    ("a family page whose links back to #get are hidden", edit(GEMINI, 'href="/install/#get"', 'href="/install/#get" hidden', every=True), 1),
-    ("a family page whose links back to #get are empty",
-        edit(GEMINI, '<a href="/install/#get">Get Clean Language</a>', '<a href="/install/#get"></a>', every=True), 1),
-    ("a family page whose links to #test are hidden", edit(CLAUDE, 'href="/install/#test"', 'href="/install/#test" hidden', every=True), 1),
-    # The pins hold only the required link back for each target, so a further link to #get in a step passes, held by
-    # the step's pins; a page whose only links to #get sit in steps has no link that passes the pins of a link back.
-    ("a family page step that links back to #get", STEP_LINK, 0),
-    ("a family page whose only link to #get sits in a step", both(
-        edit(GEMINI, '<a href="/install/#get">Get Clean Language</a>', "Get Clean Language"),
-        edit(GEMINI, GEMINI_STEP, GEMINI_STEP + ', from <a href="/install/#get">Get it</a>')),
-        (1, "no link to /install/#get that reads as shown, with visible text, passes the pins of a link back")),
-    ("a family page step that links back to #get with a class", edit(GEMINI, GEMINI_STEP,
-        GEMINI_STEP + ', from <a class="start" href="/install/#get">Get Clean Language</a>'),
+    # The general part needs exactly 1 link to /use/#test, which is shown, has visible text and passes the pins of a
+    # link back; the first edit of the address hits it, the page's first.
+    ("the general part without its link to the test", edit(PAGE, 'href="/use/#test"', 'href="/use/"'),
+        (1, "holds 0 links to /use/#test")),
+    ("the general part whose only test link is inside a noscript",
+        test_link(lambda link: "<noscript>" + link + "</noscript>"),
+        (1, "holds 0 links to /use/#test")),
+    ("the link to the test moved from the general part into a route section",
+        move_test_link(lambda link: edit(PAGE, COPILOT_H3, f"<p>{link}</p>\n" + COPILOT_H3)),
+        (1, "holds 0 links to /use/#test")),
+    ("the general part whose test link is hidden", edit(PAGE, 'href="/use/#test"', 'href="/use/#test" hidden'),
+        (1, "reads as hidden or has no text that reads as visible")),
+    ("the general part whose test link is empty", test_link(lambda link: TEST_LINK + "</a>"),
+        (1, "reads as hidden or has no text that reads as visible")),
+    ("the general part whose test link is labelled only U+034F",
+        test_link(lambda link: TEST_LINK + chr(0x034F) + "</a>"),
+        (1, "reads as hidden or has no text that reads as visible")),
+    ("the general part whose test link fails the pins of a link back",
+        test_link(lambda link: link.replace("<a ", '<a class="start" ')),
+        (1, "a link back carries the class 'start', " + PINNED)),
+    ("the general part whose only test link sits in a step",
+        move_test_link(lambda link: in_steps(
+            lambda steps: steps.replace("</span></li></ol>", f" Then {link}.</span></li></ol>"))),
+        (1, "a li around a link back is a li, " + TAG_GIVEN)),
+    # A further link to the downloads in a step passes, held by the step's pins (STEP_LINK; the first general step
+    # holds such a link as committed), and a link with a class there fails the pins of a step.
+    ("a step that links to the downloads", STEP_LINK, 0),
+    ("a step that links to the downloads with a class",
+        in_steps(lambda steps: steps.replace(
+            "</span></li></ol>", ' See <a class="start" href="#get">the downloads above</a>.</span></li></ol>')),
         (1, "an a inside a step carries the class 'start', " + PINNED)),
-    ("a family page whose links back to #get are labelled only U+034F", edit(GEMINI,
-        '<a href="/install/#get">Get Clean Language</a>', '<a href="/install/#get">' + chr(0x034F) + "</a>", every=True),
-        (1, "every link to /install/#get reads as hidden or has no text that reads as visible")),
     # Each family link's visible label is its family's name in the gate's FAMILY_NAMES.
     ("a family link with another family's label", edit(PAGE, CLAUDE_LINK, CLAUDE_LINK.replace(">Claude<", ">ChatGPT<")),
         (1, WRONG_LABEL)),
     ("a family link with its name and another family's", edit(PAGE, CLAUDE_LINK,
         CLAUDE_LINK.replace(">Claude<", ">Claude or ChatGPT<")), (1, WRONG_LABEL)),
     ("a family link labelled in another case, across a no-break space",
-        edit(PAGE, OTHER_LINK, OTHER_LINK.replace(">Other AI systems<", ">Other AI\u00a0Systems<")), 0),
+        edit(PAGE, OTHER_LINK, OTHER_LINK.replace(">Other AI systems<", ">Other AI Systems<")), 0),
     ("a family link labelled only with U+034F", edit(PAGE, CLAUDE_LINK, CLAUDE_LINK.replace(">Claude<", ">" + chr(0x034F) + "<")),
         (1, "the claude family link has no text that reads as visible")),
-    *[(f"a family page step of only U+{code:04X}",
-        lambda root, code=code: edit(OTHER, steps_of(root, OTHER), STEPS + f"<li>{chr(code)}</li></ol>")(root),
+    *[(f"a step of only U+{code:04X}",
+        lambda root, code=code: edit(PAGE, steps_of(root, PAGE), STEPS + f"<li>{chr(code)}</li></ol>")(root),
         (1, "a step list has no step (li) with text that reads as visible"))
         for code in (0x034F, 0x115F, 0x1160, 0x3164, 0xFFA0, 0x17B4, 0x180B, 0x180E, 0x2061, 0x2064, 0x206A, 0xFE0F,
                      0xE01EF, 0x1BCA0, 0x1D173, 0xE0041, 0x2065, 0xFFF0, 0xE0FFF, 0x2800)],
-    ("a family page with an empty verified line", edit(GEMINI, '<p class="verified">', '<p class="verified"></p><p>'),
+    ("an empty verified line", edit(PAGE, VERIFIED, '<p class="verified"></p><p>'),
         (1, "a verified line has no text that reads as visible")),
-    ("a family page with a verified line of only U+034F", lambda root: edit(GEMINI, span_of(root, GEMINI, VERIFIED, "</p>"),
+    ("a verified line of only U+034F", lambda root: edit(PAGE, span_of(root, PAGE, VERIFIED, "</p>"),
         VERIFIED + chr(0x034F) + "</p>")(root), (1, "a verified line has no text that reads as visible")),
     ("an inline script", edit(PAGE, "</main>", "<script>alert(1)</script></main>"), 1),
-    ("an inline script on a family page", edit(COPILOT, "</main>", "<script>alert(1)</script></main>"), 1),
     ("an inline style", edit(PAGE, '<p class="lbl first">', '<p style="x" class="lbl first">'), 1),
     ("an on* handler", edit(PAGE, '<p class="lbl first">', '<p onclick="x()" class="lbl first">'), 1),
-    ("an on* handler on a family page", edit(OTHER, '<p class="lbl first">', '<p onclick="x()" class="lbl first">'), 1),
     ("I1: an application/x-javascript script",
         edit(PAGE, "</main>", '<script type="application/x-javascript">alert(1)</script></main>'), 1),
     ("I2B: src= inside another attribute's quoted value",
@@ -1843,17 +2590,12 @@ CASES = [
         "<noscript><p title=\"</noscript><img src=x title='>' onerror=alert(1)>\"></p></noscript></main>"), 1),
     ("a script from another origin", edit(PAGE, "</head>", '<script src="https://example.com/x.js" defer></script>\n</head>'), 1),
     ("baseline.css without its version token", edit(PAGE, "baseline.css?v=", "baseline.css?x="), 1),
-    ("baseline.css without its version token on a family page", edit(CHATGPT, "baseline.css?v=", "baseline.css?x="), 1),
     ("copy.js not loaded", edit(PAGE, "copy.js?v=", "copy-gone.js?v="), 1),
-    ("copy.js not loaded on a family page", edit(OTHER, "copy.js?v=", "copy-gone.js?v="), 1),
     # The gate does not count a script inside noscript as a load: a browser with scripting on may read it as text,
     # and one with scripting off runs no script.
     ("copy.js loaded only inside a body noscript",
         both(edit(PAGE, COPY + "\n", ""), edit(PAGE, "<body>\n", "<body>\n<noscript>" + COPY + "</noscript>\n")), 1),
-    ("copy.js loaded only inside a noscript on a family page",
-        both(edit(OTHER, COPY + "\n", ""), edit(OTHER, "</main>", "</main><noscript>" + COPY + "</noscript>")), 1),
     ("select.js loaded", edit(PAGE, "</head>", f'<script src="/assets/baseline/select.js?v={BASELINE}" defer></script>\n</head>'), 1),
-    ("select.js loaded on a family page", edit(CLAUDE, "</head>", f'<script src="/assets/baseline/select.js?v={BASELINE}" defer></script>\n</head>'), 1),
     ("a baseline script without its version token", edit(PAGE, "</head>", '<script src="/assets/baseline/rail.js" defer></script>\n</head>'), 1),
     ("a baseline script without defer", edit(PAGE, "</head>", f'<script src="/assets/baseline/rail.js?v={BASELINE}"></script>\n</head>'), 1),
     ("a script from outside the baseline", edit(PAGE, "</head>", f'<script src="/assets/other.js?v={BASELINE}" defer></script>\n</head>'), 1),
@@ -1902,25 +2644,18 @@ CASES = [
     ("a self-closing nav.nav before the switch", edit(PAGE, '<button class="scheme"', '<nav class="nav"/><button class="scheme"'), 1),
     ("a second element with data-scheme-toggle, a button in the content", edit(PAGE, "</main>",
         '<p><button class="scheme" type="button" data-scheme-toggle hidden><span class="vh">Dark mode</span></button></p></main>'), 1),
-    # PR 213 replaced the family sections with family pages; this case moved from the claude section to its page.
-    ("a family page heading hidden by the first of 2 class attributes", edit(CLAUDE, "<h1>",
-        '<h1 class="visually-hidden" class="x">'), 1),
+    # PR 213 replaced the family sections with family pages, and site template 1.2 folded the pages back into
+    # /install/; this case stayed with the heading it guards.
+    ("a route heading hidden by the first of 2 class attributes", edit(PAGE, CLAUDE_H3,
+        '<h3 id="claude" class="visually-hidden" class="x">Claude</h3>'), 1),
     ("fonts.css loaded only inside a comment", edit(PAGE, FONTS, "<!--" + FONTS + "-->"), 1),
     ("rail.js with another attribute", edit(PAGE, "</head>",
         f'<script src="/assets/baseline/rail.js?v={BASELINE}" type="module" defer></script>\n</head>'), 1),
-    # The load and switch checks hold on the family pages too.
-    ("the scheme.js tag missing on a family page", edit(GEMINI, SCHEME + "\n", ""), 1),
-    ("the scheme.js tag after the first stylesheet on a family page", both(edit(COPILOT, SCHEME + "\n", ""),
-        edit(COPILOT, "</head>", SCHEME + "\n</head>")), 1),
-    ("a later stylesheet at the end of the body on a family page", both(edit(OTHER, LATER + "\n", ""),
-        edit(OTHER, "</body>", LATER + "\n</body>")), 1),
-    ("a second element with data-scheme-toggle on a family page", edit(CHATGPT, "</main>",
-        '<p><button class="scheme" type="button" data-scheme-toggle hidden><span class="vh">Dark mode</span></button></p></main>'), 1),
     # The rule pin reads only the 3 baseline stylesheets, so no other loads, site.css with its content token included.
     ("site.css without its content token", edit(PAGE, "</head>", '<link rel="stylesheet" href="/assets/site.css?w=1">\n</head>'), 1),
     ("site.css with its content token", edit(PAGE, "</head>", '<link rel="stylesheet" href="/assets/site.css?v=0123456789ab">\n</head>'),
         (1, OTHER_SHEET)),
-    ("another baseline stylesheet on a family page", edit(GEMINI, "</head>",
+    ("another baseline stylesheet", edit(PAGE, "</head>",
         f'<link rel="stylesheet" href="/assets/baseline/print.css?v={BASELINE}">\n</head>'), (1, OTHER_SHEET)),
     ("a baseline stylesheet with a media attribute", edit(PAGE, LATER, LATER.replace('">', '" media="all">')),
         (1, OTHER_SHEET)),
@@ -1973,9 +2708,9 @@ CASES = [
     # Under a URL pattern that the gate reads as able to match an install page, /* included, only the headers and values
     # of INSTALL_HEADERS may appear, and no detach; the gate reads a pattern from its text alone and fails closed
     # (reaches_install).
-    ("a Refresh header that sends the reader away from the install pages",
+    ("a Refresh header that sends the reader away from the install page",
         append(HEADERS, "\n/install/*\n  Refresh: 0; url=/\n"), (1, INSTALL_HEADER)),
-    ("a Link header under a family page", append(HEADERS, "\n/install/claude/\n  Link: </>; rel=preload\n"),
+    ("a Link header under a folded family page's address", append(HEADERS, "\n/install/claude/\n  Link: </>; rel=preload\n"),
         (1, INSTALL_HEADER)),
     ("a Content-Disposition header under /INSTALL/*",
         append(HEADERS, '\n/INSTALL/*\n  Content-Disposition: attachment; filename="install.html"\n'), (1, INSTALL_HEADER)),
@@ -1993,10 +2728,67 @@ CASES = [
     ("a Refresh header on a download only, under a full URL",
         append(HEADERS, "\nhttps://cleanlanguage.ai/downloads/cleanlanguage-instructions.md\n  Refresh: 0; url=/\n"), 0),
     # No rule of site/_redirects may have a source that can match an install page, read as reaches_install reads a
-    # pattern of site/_headers: a redirect sends the reader away, and a rewrite (200) serves other content there.
+    # pattern of site/_headers: a redirect sends the reader away, and a rewrite (200) serves other content there. The
+    # only exception is the exact 301 of each folded family page, "/install/<family> /install/ 301" and
+    # "/install/<family>/ /install/ 301", each exactly once (the gate's INSTALL_REDIRECTS), which the committed
+    # site/_redirects holds in full; an 11th rule into /install/, from any source, a rewrite of 1 of the 10, a
+    # duplicate of 1, a 301 of 1 to another destination and a file without all 10 each fail.
     ("a redirect from every install page to the home page", append(REDIRECTS, "/install/* / 302\n"),
-        (1, "site/_redirects line 37 has the source /install/*, " + REDIRECT)),
-    ("a rewrite of a family page to the home page", append(REDIRECTS, "/install/claude/ / 200\n"), (1, REDIRECT)),
+        (1, "site/_redirects line 53 has the source /install/*, " + REDIRECT)),
+    ("a rewrite of a folded family page to the home page", append(REDIRECTS, "/install/claude/ / 200\n"), (1, REDIRECT)),
+    ("an 11th redirect into /install/", append(REDIRECTS, "/install/perplexity/ /install/ 301\n"),
+        (1, "site/_redirects line 53 has the source /install/perplexity/, " + REDIRECT)),
+    ("an 11th redirect into /install/, its source without the trailing slash",
+        append(REDIRECTS, "/install/perplexity /install/ 301\n"),
+        (1, "site/_redirects line 53 has the source /install/perplexity, " + REDIRECT)),
+    ("a duplicate of a folded family page's 301 without the trailing slash",
+        append(REDIRECTS, "/install/claude /install/ 301\n"),
+        (1, "site/_redirects line 53 has the source /install/claude, " + REDIRECT)),
+    ("a rewrite of a folded family page without the trailing slash to /install/",
+        append(REDIRECTS, "/install/claude /install/ 200\n"), (1, ONLY_FOLDED)),
+    ("a rewrite of a folded family page to /install/", append(REDIRECTS, "/install/claude/ /install/ 200\n"),
+        (1, ONLY_FOLDED)),
+    ("a duplicate of a folded family page's 301", append(REDIRECTS, "/install/claude/ /install/ 301\n"),
+        (1, "site/_redirects line 53 has the source /install/claude/, " + REDIRECT)),
+    ("a folded family page's 301 to another destination", append(REDIRECTS, "/install/claude/ / 301\n"),
+        (1, ONLY_FOLDED)),
+    ("a folded family page's 301 with a 4th field", append(REDIRECTS, "/install/claude/ /install/ 301 x\n"),
+        (1, ONLY_FOLDED)),
+    # Every moved page path gets a 301 kept indefinitely, so each of the 5 folded family pages' 301s is required
+    # exactly once in each of its 2 spellings, and no other rule may have a destination that reaches_install reads, failing closed, as able to
+    # reach the install page or a path under it, whatever its source and status and in any spelling: no trailing
+    # slash, a fragment or a query, a subpath, a 200 rewrite of a path under it, a full URL on a host, another
+    # letter case and a double slash among them.
+    ("a folded family page's 301 removed", edit(REDIRECTS, "/install/claude/ /install/ 301\n", ""),
+        (1, 'site/_redirects does not hold "/install/claude/ /install/ 301"')),
+    ("a folded family page's 301 without the trailing slash removed",
+        edit(REDIRECTS, "/install/claude /install/ 301\n", ""),
+        (1, 'site/_redirects does not hold "/install/claude /install/ 301"')),
+    ("the 5 folded family pages' 301s removed", strip_install_redirects,
+        (1, 'site/_redirects does not hold "/install/other-ai/ /install/ 301"')),
+    ("the 5 folded family pages' 301s removed, read for a spelling without the trailing slash",
+        strip_install_redirects, (1, 'site/_redirects does not hold "/install/other-ai /install/ 301"')),
+    ("a 301 into /install/ from a source outside it", append(REDIRECTS, "/setup/ /install/ 301\n"),
+        (1, "and the destination /install/, " + DEST)),
+    ("a rewrite into /install/ from a source outside it", append(REDIRECTS, "/setup/ /install/ 200\n"),
+        (1, "and the destination /install/, " + DEST)),
+    ("a 301 into /install, the page without its trailing slash", append(REDIRECTS, "/setup/ /install 301\n"),
+        (1, "and the destination /install, " + DEST)),
+    ("a 301 into /install/#claude, the page with a fragment", append(REDIRECTS, "/setup/ /install/#claude 301\n"),
+        (1, "and the destination /install/#claude, " + DEST)),
+    ("a 301 into /install/?x=1, the page with a query", append(REDIRECTS, "/setup/ /install/?x=1 301\n"),
+        (1, "and the destination /install/?x=1, " + DEST)),
+    ("a 301 into /install/claude/, a path under the page", append(REDIRECTS, "/setup/ /install/claude/ 301\n"),
+        (1, "and the destination /install/claude/, " + DEST)),
+    ("a rewrite into /install/index.html, the page's file", append(REDIRECTS, "/setup/ /install/index.html 200\n"),
+        (1, "and the destination /install/index.html, " + DEST)),
+    ("a 301 into the page as a full URL on this site",
+        append(REDIRECTS, "/setup/ https://cleanlanguage.ai/install/ 301\n"),
+        (1, "and the destination https://cleanlanguage.ai/install/, " + DEST)),
+    ("a 301 into /INSTALL/, the page in another letter case", append(REDIRECTS, "/setup/ /INSTALL/ 301\n"),
+        (1, "and the destination /INSTALL/, " + DEST)),
+    ("a 301 into //install/, the page behind a double slash", append(REDIRECTS, "/setup/ //install/ 301\n"),
+        (1, "and the destination //install/, " + DEST)),
     ("a redirect under a placeholder", append(REDIRECTS, "/:page/* / 301\n"), (1, REDIRECT)),
     ("a redirect from /INSTALL to the home page, indented", append(REDIRECTS, "  /INSTALL / 302\n"), (1, REDIRECT)),
     ("a redirect from every page", edit(REDIRECTS, "/claude/download ", "/* / 302\n/claude/download "), (1, REDIRECT)),
@@ -2005,18 +2797,18 @@ CASES = [
     ("the redirects file missing", remove(REDIRECTS), 3),
     ("the baseline pin missing", remove(".baseline/pin.toml"), (3, PIN_UNREAD)),
     ("the baseline pin malformed", edit(".baseline/pin.toml", 'version = "', 'version = "x'), (3, PIN_UNREAD)),
-    # Nor may a source, or a pattern of site/_headers, match a file the install pages load: each sits under a first
+    # Nor may a source, or a pattern of site/_headers, match a file the install page loads: each sits under a first
     # segment of LOADED_SEGMENTS (assets), in any letter case.
     ("a rewrite of baseline.css to fonts.css",
         append(REDIRECTS, "/assets/baseline/baseline.css /assets/baseline/fonts.css 200\n"),
-        (1, "site/_redirects line 37 has the source /assets/baseline/baseline.css, " + REDIRECT)),
+        (1, "site/_redirects line 53 has the source /assets/baseline/baseline.css, " + REDIRECT)),
     ("a redirect of copy.js to rail.js", append(REDIRECTS, "/assets/baseline/copy.js /assets/baseline/rail.js 302\n"),
         (1, REDIRECT)),
     ("a redirect of every asset, in capitals", append(REDIRECTS, "/ASSETS/* / 302\n"), (1, REDIRECT)),
     ("a redirect of the rail's img under a full URL",
         append(REDIRECTS, "https://cleanlanguage.ai/assets/baseline/logos/cleanlanguage.svg /x.svg 302\n"),
         (1, REDIRECT)),
-    ("a redirect of an image the install pages do not load",
+    ("a redirect of an image the install page does not load",
         append(REDIRECTS, "/images/old.png /images/cleanlanguage-card.png 301\n"), 0),
     ("a Content-Type header on the stylesheets",
         append(HEADERS, "\n/assets/baseline/*.css\n  Content-Type: text/plain\n"), (1, INSTALL_HEADER)),
@@ -2024,12 +2816,12 @@ CASES = [
     # site/ occupies and that lies beneath no file, compared in any letter case, and it sends that source with the
     # status 301 to a file under /assets/baseline/logos/ that tools/check-baseline-pin.py pins, as written, with no
     # further field.
-    ("1 exact redirect of a dropped logo, after the 14 release lines alone",
+    ("1 exact redirect of a dropped logo, after the 30 release lines alone",
         write(REDIRECTS, RELEASE_LINES + "/assets/baseline/logos/aiqt-card.svg /assets/baseline/logos/aiqt.svg 301\n"),
         0),
     ("the committed redirects with all 22 logo lines, beside the whole committed site", whole_site, 0),
     ("a redirect of every asset", append(REDIRECTS, "/assets/* /assets/baseline/logos/aiqt.svg 302\n"),
-        (1, "site/_redirects line 37 has the source /assets/*, " + REDIRECT)),
+        (1, "site/_redirects line 53 has the source /assets/*, " + REDIRECT)),
     ("a redirect of every logo", append(REDIRECTS, "/assets/baseline/logos/* /assets/baseline/logos/aiqt.svg 301\n"),
         (1, NOT_EXACT)),
     ("a redirect of every logo under a placeholder",
@@ -2041,9 +2833,9 @@ CASES = [
     # A placeholder at the start of a segment that is not the last, which can match baseline.css's own folder.
     ("a redirect of baseline.css under a placeholder in a segment that is not the last",
         append(REDIRECTS, "/assets/:d/baseline.css /assets/baseline/logos/aiqt.svg 301\n"),
-        (1, "site/_redirects line 37 has the source /assets/:d/baseline.css, " + NOT_EXACT)),
+        (1, "site/_redirects line 53 has the source /assets/:d/baseline.css, " + NOT_EXACT)),
     # A placeholder as the whole of a segment after a segment of 7 or more characters, and a splat that ends a segment
-    # of 21, each in place of 2 or more characters of the path of the font that the install pages load through
+    # of 21, each in place of 2 or more characters of the path of the font that the install page loads through
     # site/assets/baseline/fonts.css.
     ("a redirect of the loaded font under a placeholder after a segment of 7 or more characters",
         append(REDIRECTS, "/assets/baseline/:d/dancing-script-wght-normal.ttf /assets/baseline/logos/aiqt.svg 301\n"),
@@ -2058,12 +2850,12 @@ CASES = [
                          "/assets/baseline/logos/aiqt.svg 301\n"),
        (1, f"has the source /assets/baseline/{text}/dancing-script-wght-normal.ttf, " + NOT_EXACT))
       for text in (":x", ":zz", "**")],
-    ("a redirect of a logo the install pages load, beside the whole committed site",
+    ("a redirect of a logo the install page loads, beside the whole committed site",
         both(whole_site,
              append(REDIRECTS, "/assets/baseline/logos/cleanlanguage.svg /assets/baseline/logos/aiqt.svg 301\n")),
         (1, "has the source /assets/baseline/logos/cleanlanguage.svg, at or above which "
             "site/assets/baseline/logos/cleanlanguage.svg exists, " + OCCUPIED)),
-    ("a redirect of a logo the install pages load, in another letter case, beside the whole committed site",
+    ("a redirect of a logo the install page loads, in another letter case, beside the whole committed site",
         both(whole_site,
              append(REDIRECTS, "/Assets/Baseline/Logos/CleanLanguage.SVG /assets/baseline/logos/aiqt.svg 301\n")),
         (1, "at or above which site/assets/baseline/logos/cleanlanguage.svg exists, " + OCCUPIED)),
@@ -2072,7 +2864,7 @@ CASES = [
     # 1 case for each condition on what follows the source (target_problem()), each with an exact source that nothing
     # in the copy occupies, so that only that condition fails the rule.
     ("a dropped logo sent to another host", target("https://other.example/x.svg 301"),
-        (1, "site/_redirects line 37 has the source /assets/baseline/logos/aiqt-zz.svg, " + TARGET
+        (1, "site/_redirects line 53 has the source /assets/baseline/logos/aiqt-zz.svg, " + TARGET
             + "its destination https://other.example/x.svg is not a path from the site's root")),
     ("a dropped logo sent to a pinned logo under a full URL",
         target("https://cleanlanguage.ai/assets/baseline/logos/aiqt.svg 301"),
@@ -2174,8 +2966,10 @@ CASES = [
         (1, 'it has the segment "."')),
     ("a redirect with a .. segment", append(REDIRECTS, "/assets/baseline/logos/../aiqt-old.svg /x.svg 301\n"),
         (1, 'it has the segment ".."')),
+    # An interior empty segment fails path_segment() itself, so the source is read, failing closed, as able to
+    # match the install page or a file the page loads, before the exact-path reading sees it.
     ("a redirect with an empty segment", append(REDIRECTS, "/assets//baseline/logos/aiqt-old.svg /x.svg 301\n"),
-        (1, "an empty segment or a trailing /")),
+        (1, "able to match an install page or a file the install pages load")),
     ("a redirect with a percent sign", append(REDIRECTS, "/assets/baseline/logos/aiqt%2Dold.svg /x.svg 301\n"),
         (1, NOT_EXACT)),
     ("a redirect with a question mark", append(REDIRECTS, "/assets/baseline/logos/aiqt-old.svg?a=1 /x.svg 301\n"),
@@ -2197,20 +2991,20 @@ CASES = [
     # fails, in any letter case, whatever its destination and status. The gate reads the first segment of the source,
     # after any https:// and host, so a source below the file and a source on the site's own host fail too.
     ("a redirect of /favicon.ico to another host", append(REDIRECTS, "/favicon.ico https://other.example/x.ico 301\n"),
-        (1, "site/_redirects line 37 has the source /favicon.ico, " + REQUESTED)),
+        (1, "site/_redirects line 53 has the source /favicon.ico, " + REQUESTED)),
     ("a rewrite of /FAVICON.ICO to another file", append(REDIRECTS, "/FAVICON.ICO /x.ico 200\n"),
-        (1, "site/_redirects line 37 has the source /FAVICON.ICO, " + REQUESTED)),
+        (1, "site/_redirects line 53 has the source /FAVICON.ICO, " + REQUESTED)),
     ("a redirect of /favicon.ico/x, a path below the file", append(REDIRECTS, "/favicon.ico/x /y 301\n"),
-        (1, "site/_redirects line 37 has the source /favicon.ico/x, " + REQUESTED)),
+        (1, "site/_redirects line 53 has the source /favicon.ico/x, " + REQUESTED)),
     ("a redirect of https://cleanlanguage.ai/favicon.ico, the file on a host",
         append(REDIRECTS, "https://cleanlanguage.ai/favicon.ico /y 301\n"),
-        (1, "site/_redirects line 37 has the source https://cleanlanguage.ai/favicon.ico, " + REQUESTED)),
-    # Every src on the 6 pages must be a path under LOADED_SEGMENTS, the first segments that check 7 reads in each
+        (1, "site/_redirects line 53 has the source https://cleanlanguage.ai/favicon.ico, " + REQUESTED)),
+    # Every src on the page must be a path under LOADED_SEGMENTS, the first segments that check 7 reads in each
     # header and redirect rule.
     ("the rail's img loaded from another first segment",
         edit(PAGE, 'src="/assets/baseline/logos/cleanlanguage.svg" alt="A document',
              'src="/images/cleanlanguage-card.png" alt="A document'), (1, OUTSIDE_LOADS)),
-    ("a family page script loaded by a relative path", edit(CLAUDE, 'src="/assets/baseline/copy.js', 'src="assets/baseline/copy.js'),
+    ("copy.js loaded by a relative path", edit(PAGE, 'src="/assets/baseline/copy.js', 'src="assets/baseline/copy.js'),
         (1, OUTSIDE_LOADS)),
     # No server entry point that Cloudflare Pages runs may exist (SERVER_ENTRIES).
     ("a Pages Function that redirects",
@@ -2234,68 +3028,83 @@ CASES = [
     ("a root Gemfile", create("Gemfile", 'source "https://rubygems.org"\n'), (1, "Gemfile " + SERVER_ENTRY)),
     # No end tag may close an element other than the innermost: a browser may keep the span open after the first, and
     # the div after the second, so each can hide the step list after it.
-    ("a family page step list after <span class=\"vh\"><div></span>",
-        edit(OTHER, STEPS, '<span class="vh"><div></span>' + STEPS), (1, "</span> closes <span> with <div> " + MISNESTED)),
-    ("a family page step list after <p><div class=\"vh\"></p>", edit(OTHER, STEPS, '<p><div class="vh"></p>' + STEPS),
+    ("a step list after <span class=\"vh\"><div></span>",
+        edit(PAGE, STEPS, '<span class="vh"><div></span>' + STEPS), (1, "</span> closes <span> with <div> " + MISNESTED)),
+    ("a step list after <p><div class=\"vh\"></p>", edit(PAGE, STEPS, '<p><div class="vh"></p>' + STEPS),
         (1, "</p> closes <p> with <div> " + MISNESTED)),
+    # A </p> where the parser holds no p open: a browser can make an empty p element from it, which the parser does
+    # not read, so it fails in each place: in a Markdown checksum, directly in a download, and directly in div.doc,
+    # after the p of a moved id and before the p of the parent link.
+    ("a </p> with no p open in a Markdown checksum", sum_as('<code class="sum">{digest}</p></code>'), (1, STRAY_P)),
+    ("a </p> with no p open directly in a Markdown download",
+        change_line(MD_11K, lambda line: line.replace('<div class="download">', '<div class="download"></p>')),
+        (1, STRAY_P)),
+    ("a </p> with no p open directly in div.doc after the p of a moved id",
+        change_line('<p id="test">', lambda line: line + "</p>"), (1, STRAY_P)),
+    ("a </p> with no p open directly in div.doc before the p of the parent link",
+        edit(PAGE, '<p class="up">', '</p><p class="up">'), (1, STRAY_P)),
     # A browser may close <svg/> at once, so the div after it is not in an svg, and keep the span open past </span>.
-    ("a family page step list after <span class=\"vh\"><svg/><div/></span>",
-        edit(OTHER, STEPS, '<span class="vh"><svg/><div/></span>' + STEPS),
+    ("a step list after <span class=\"vh\"><svg/><div/></span>",
+        edit(PAGE, STEPS, '<span class="vh"><svg/><div/></span>' + STEPS),
         (1, "</span> closes <span> with <div> " + MISNESTED)),
-    # The HTML standard lets a page omit the end tag of a td where no more content follows in its tr, and a browser
-    # may close the cell at </tr>, so a valid one-cell table without </td> passes (IMPLIED_ENDS).
-    ("a family page with a one-cell table without </td>", edit(CHATGPT, "</main>", "<table><tr><td>Cell</tr></table></main>"),
-        0),
-    # The same omissions in each table part in its right parent pass (TABLE_PARTS).
-    ("a family page with a table of p elements left open in each part", edit(CHATGPT, "</main>",
-        "<table><caption><p>x</caption><thead><tr><th><p>y</tr></thead><tbody><tr><td><p>z</tr></tbody></table></main>"), 0),
+    # The HTML standard lets a page omit the end tag of a td where no more content follows in its tr, and the end-tag
+    # check passes that omission (IMPLIED_ENDS and TABLE_PARTS, which the in-process fragment checks hold), but with
+    # the spelling table moved to /use/ the committed page holds no table, so a table anywhere on it fails the
+    # page tag pin, with or without that omission.
+    ("a one-cell table without </td>", edit(PAGE, "</main>", "<table><tr><td>Cell</tr></table></main>"),
+        (1, "the page holds a table, " + PAGE_TAG)),
+    ("a table of p elements left open in each part", edit(PAGE, "</main>",
+        "<table><caption><p>x</caption><thead><tr><th><p>y</tr></thead><tbody><tr><td><p>z</tr></tbody></table></main>"),
+        (1, "the page holds a table, " + PAGE_TAG)),
+    # The same omission of a p's end tag where no more content follows in a parent of P_PARENTS passes (IMPLIED_ENDS).
+    ("a p left open in a div", edit(PAGE, "</main>", "<div><p>Note</div></main>"), 0),
     # A browser may ignore the start tag of a table part outside a table, so it may open each p in the span and ignore
     # </span> with the p open, and the step list after it can sit in the hiding span (TABLE_PARTS).
-    ("a family page step list after <span class=\"vh\"><td><p>x</td></span>",
-        edit(OTHER, STEPS, '<span class="vh"><td><p>x</td></span>' + STEPS), (1, "</td> closes <td> with <p> " + MISNESTED)),
-    ("a family page step list after <span class=\"vh\"><th><p>x</th></span>",
-        edit(OTHER, STEPS, '<span class="vh"><th><p>x</th></span>' + STEPS), (1, "</th> closes <th> with <p> " + MISNESTED)),
-    ("a family page step list after <span class=\"vh\"><caption><p>x</caption></span>",
-        edit(OTHER, STEPS, '<span class="vh"><caption><p>x</caption></span>' + STEPS),
+    ("a step list after <span class=\"vh\"><td><p>x</td></span>",
+        edit(PAGE, STEPS, '<span class="vh"><td><p>x</td></span>' + STEPS), (1, "</td> closes <td> with <p> " + MISNESTED)),
+    ("a step list after <span class=\"vh\"><th><p>x</th></span>",
+        edit(PAGE, STEPS, '<span class="vh"><th><p>x</th></span>' + STEPS), (1, "</th> closes <th> with <p> " + MISNESTED)),
+    ("a step list after <span class=\"vh\"><caption><p>x</caption></span>",
+        edit(PAGE, STEPS, '<span class="vh"><caption><p>x</caption></span>' + STEPS),
         (1, "</caption> closes <caption> with <p> " + MISNESTED)),
-    ("a family page step list after <span class=\"vh\"><tr><td><p>x</tr></span>",
-        edit(OTHER, STEPS, '<span class="vh"><tr><td><p>x</tr></span>' + STEPS), (1, "</tr> closes <tr> with <td> " + MISNESTED)),
-    ("a family page step list after <span class=\"vh\"><thead><tr><td><p>x</thead></span>",
-        edit(OTHER, STEPS, '<span class="vh"><thead><tr><td><p>x</thead></span>' + STEPS),
+    ("a step list after <span class=\"vh\"><tr><td><p>x</tr></span>",
+        edit(PAGE, STEPS, '<span class="vh"><tr><td><p>x</tr></span>' + STEPS), (1, "</tr> closes <tr> with <td> " + MISNESTED)),
+    ("a step list after <span class=\"vh\"><thead><tr><td><p>x</thead></span>",
+        edit(PAGE, STEPS, '<span class="vh"><thead><tr><td><p>x</thead></span>' + STEPS),
         (1, "</thead> closes <thead> with <tr> " + MISNESTED)),
     # A browser may read a table start tag in a table, outside a cell or a caption, as that table's end, so the later
     # cell can be ignored and the p in it can keep the hiding span open past </span>, as above. In a row, the gate
     # refuses that cell only by its rule for a table start tag in a table. The second case puts the cell in a div in
     # the table, after such a start tag: a td whose parent is a div never counts as opened (TABLE_PARTS), so the gate
     # refuses it with or without that start tag.
-    ("a family page step list after a table start tag in a table row, in a hiding span",
-        edit(OTHER, STEPS, '<span class="vh"><table><tr><table></table><td><p>x</td></tr></table></span>' + STEPS),
+    ("a step list after a table start tag in a table row, in a hiding span",
+        edit(PAGE, STEPS, '<span class="vh"><table><tr><table></table><td><p>x</td></tr></table></span>' + STEPS),
         (1, "</td> closes <td> with <p> " + MISNESTED)),
-    ("a family page step list after a cell in a div in a table, in a hiding span",
-        edit(OTHER, STEPS, '<span class="vh"><table><div><table></table><td><p>x</td></table></span>' + STEPS),
+    ("a step list after a cell in a div in a table, in a hiding span",
+        edit(PAGE, STEPS, '<span class="vh"><table><div><table></table><td><p>x</td></table></span>' + STEPS),
         (1, "</td> closes <td> with <p> " + MISNESTED)),
     # A browser may close the first li at the second's start tag, so a list that omits the first's end tag passes, while
     # around a span it may keep the span open past </span>, and in a step list the tag pin allows no li in a step.
-    ("a family page with <ul><li>a<li>b</ul>", edit(CHATGPT, "</main>", "<ul><li>a<li>b</ul></main>"), 0),
-    ("a family page step list after <span class=\"vh\"><li>a<li>b</span>",
-        edit(OTHER, STEPS, '<span class="vh"><li>a<li>b</span>' + STEPS), (1, "</span> closes <span> with <li> " + MISNESTED)),
-    ("a family page step list that omits a step's </li>", edit(OTHER, STEPS, '<ol class="steps"><li>a<li>b</ol>' + STEPS),
+    ("a list written <ul><li>a<li>b</ul>", edit(PAGE, "</main>", "<ul><li>a<li>b</ul></main>"), 0),
+    ("a step list after <span class=\"vh\"><li>a<li>b</span>",
+        edit(PAGE, STEPS, '<span class="vh"><li>a<li>b</span>' + STEPS), (1, "</span> closes <span> with <li> " + MISNESTED)),
+    ("a step list that omits a step's </li>", edit(PAGE, STEPS, '<ol class="steps"><li>a<li>b</ol>' + STEPS),
         (1, TAG_GIVEN)),
     # A browser may move a div or a p out of an svg and keep it open, though its tag closes itself, so it may keep the
     # span open past </span>. Check 5 refuses that svg too; these show check 8's own refusal.
-    ("a family page step list after <span class=\"vh\"><svg><div/></svg></span>",
-        edit(OTHER, STEPS, '<span class="vh"><svg><div/></svg></span>' + STEPS), (1, "</svg> closes <svg> with <div> " + MISNESTED)),
-    ("a family page step list after <span class=\"vh\"><svg><p/></svg></span>",
-        edit(OTHER, STEPS, '<span class="vh"><svg><p/></svg></span>' + STEPS), (1, "</svg> closes <svg> with <p> " + MISNESTED)),
-    # Every src, and every href of a link other than the canonical link, on the 6 pages is 1 of the files
+    ("a step list after <span class=\"vh\"><svg><div/></svg></span>",
+        edit(PAGE, STEPS, '<span class="vh"><svg><div/></svg></span>' + STEPS), (1, "</svg> closes <svg> with <div> " + MISNESTED)),
+    ("a step list after <span class=\"vh\"><svg><p/></svg></span>",
+        edit(PAGE, STEPS, '<span class="vh"><svg><p/></svg></span>' + STEPS), (1, "</svg> closes <svg> with <p> " + MISNESTED)),
+    # Every src, and every href of a link other than the canonical link, on the page is 1 of the files
     # tools/check-baseline-pin.py pins, read as a path from the site's root with no . or .. segment.
-    ("a family page illustration outside the baseline pin", edit(CHATGPT, '<p class="verified">',
-        '<img src="/assets/install-illustration.svg" alt=""><p class="verified">'),
+    ("an illustration outside the baseline pin", edit(PAGE, VERIFIED,
+        '<img src="/assets/install-illustration.svg" alt="">' + VERIFIED),
         (1, "an img may load '/assets/install-illustration.svg', " + OUTSIDE_PIN)),
     # A file that the pin holds outside assets/baseline/, such as a build tool under .baseline/, is not 1 of the files
-    # that the pages may load (pinned_files() keeps only the paths under assets/baseline/).
-    ("a family page img of a build tool that the pin holds", edit(CHATGPT, '<p class="verified">',
-        '<img src="/.baseline/build_card.js" alt=""><p class="verified">'),
+    # that the page may load (pinned_files() keeps only the paths under assets/baseline/).
+    ("an img of a build tool that the pin holds", edit(PAGE, VERIFIED,
+        '<img src="/.baseline/build_card.js" alt="">' + VERIFIED),
         (1, "an img may load '/.baseline/build_card.js', " + OUTSIDE_PIN)),
     ("the rail's img loaded through a .. segment",
         edit(PAGE, 'src="/assets/baseline/logos/cleanlanguage.svg" alt="A document',
@@ -2306,65 +3115,435 @@ CASES = [
     ("the rail's img loaded through an encoded .. segment",
         edit(PAGE, 'src="/assets/baseline/logos/cleanlanguage.svg" alt="A document',
              'src="/assets/%2e%2e/images/cleanlanguage-card.png" alt="A document'), (1, OUTSIDE_PIN)),
-    ("a family page script loaded from a file outside the baseline pin",
-        edit(CLAUDE, 'src="/assets/baseline/copy.js?v=', 'src="/assets/baseline/copy2.js?v='), (1, OUTSIDE_PIN)),
+    ("copy.js loaded from a file outside the baseline pin",
+        edit(PAGE, 'src="/assets/baseline/copy.js?v=', 'src="/assets/baseline/copy2.js?v='), (1, OUTSIDE_PIN)),
     ("the rail's img loaded from another pinned file",
         edit(PAGE, 'src="/assets/baseline/logos/cleanlanguage.svg" alt="A document',
              'src="/assets/baseline/logos/cleanlanguage-favicon.svg" alt="A document'), 0),
-    # Every element on the 6 pages, checked or not, shown or hidden, is of a tag that the committed pages use (the gate's
+    # Every element on the page, checked or not, shown or hidden, is of a tag that the committed page uses (the gate's
     # PAGE_TAGS).
-    ("a marquee around the label after the button row", wrap(PAGE, SCOPE, SCOPE, "<marquee>", "</marquee>"),
+    ("a marquee around the plugin label", wrap(PAGE, PLUGIN_LABEL, PLUGIN_LABEL, "<marquee>", "</marquee>"),
         (1, "the page holds a marquee, " + PAGE_TAG)),
-    ("a bdi in the label after the button row", edit(PAGE, SCOPE, SCOPE.replace(">Scope<", "><bdi>Scope</bdi><")),
+    ("a bdi in the plugin label", edit(PAGE, PLUGIN_LABEL, PLUGIN_LABEL.replace(">Plugin<", "><bdi>Plugin</bdi><")),
         (1, "the page holds a bdi, " + PAGE_TAG)),
-    ("a bdo without dir in the label after the button row",
-        edit(PAGE, SCOPE, SCOPE.replace(">Scope<", "><bdo>Scope</bdo><")), (1, "the page holds a bdo, " + PAGE_TAG)),
-    ("a family page with a section below its steps", edit(OTHER, "</main>", "<section></section></main>"),
+    ("a bdo without dir in the plugin label",
+        edit(PAGE, PLUGIN_LABEL, PLUGIN_LABEL.replace(">Plugin<", "><bdo>Plugin</bdo><")),
+        (1, "the page holds a bdo, " + PAGE_TAG)),
+    ("a section below the routes", edit(PAGE, "</main>", "<section></section></main>"),
         (1, "the page holds a section, " + PAGE_TAG)),
     # Check 5 allows only the 2 svg elements of the exact light and dark switch, so a larger width on 1 fails.
     ("the switch's moon svg with a larger width",
         edit(PAGE, '<svg class="moon" viewBox="0 0 24 24" width="24"', '<svg class="moon" viewBox="0 0 24 24" width="3000"'),
         (1, SWITCH)),
-    # Every meta, link and base element on the 6 pages, at any depth, shown or hidden, and every such start tag that a
-    # text match finds, is 1 that the committed pages carry, with its attributes and values (the gate's HEAD_PIN).
-    ("a meta refresh before a family page heading", edit(CHATGPT, "<h1>ChatGPT</h1>", REFRESH + "<h1>ChatGPT</h1>"),
-        (1, "site/install/chatgpt/index.html: " + REFRESH + " is not 1 of the meta, link and base elements")),
+    # Every meta, link and base element on the page, at any depth, shown or hidden, and every such start tag that a
+    # text match finds, is 1 that the committed page carries, with its attributes and values (the gate's HEAD_PIN).
+    ("a meta refresh before a route heading", edit(PAGE, CHATGPT_H3, REFRESH + CHATGPT_H3),
+        (1, "site/install/index.html: " + REFRESH + " is not 1 of the meta, link and base elements")),
     ("a meta refresh in the head of the install page", edit(PAGE, "</head>", REFRESH + "\n</head>"), (1, HEAD_PINNED)),
-    ("a meta refresh in a noscript", edit(CLAUDE, "</head>", "<noscript>" + REFRESH + "</noscript>\n</head>"),
+    ("a meta refresh in a noscript", edit(PAGE, "</head>", "<noscript>" + REFRESH + "</noscript>\n</head>"),
         (1, HEAD_PINNED)),
-    ("a meta refresh only in a comment", edit(COPILOT, "</head>", "<!--" + REFRESH + "-->\n</head>"), (1, HEAD_PINNED)),
-    ("a meta refresh in capitals", edit(OTHER, "</head>", '<META HTTP-EQUIV="Refresh" CONTENT="0; URL=/">\n</head>'),
+    ("a meta refresh only in a comment", edit(PAGE, "</head>", "<!--" + REFRESH + "-->\n</head>"), (1, HEAD_PINNED)),
+    ("a meta refresh in capitals", edit(PAGE, "</head>", '<META HTTP-EQUIV="Refresh" CONTENT="0; URL=/">\n</head>'),
         (1, HEAD_PINNED)),
-    ("a meta charset that also carries http-equiv refresh", edit(GEMINI, '<meta charset="utf-8">',
+    ("a meta charset that also carries http-equiv refresh", edit(PAGE, '<meta charset="utf-8">',
         '<meta charset="utf-8" http-equiv="refresh" content="0; url=/">'), (1, HEAD_PINNED)),
     # The text match stops at the quoted ">", so only the parsed element shows this meta's http-equiv.
-    ("a meta refresh behind a quoted greater-than sign", edit(CLAUDE, '<meta charset="utf-8">',
+    ("a meta refresh behind a quoted greater-than sign", edit(PAGE, '<meta charset="utf-8">',
         '<meta charset="utf-8" title=">" http-equiv="refresh" content="0; url=/">'), (1, HEAD_PINNED)),
-    ("a meta http-equiv default-style on a family page", edit(GEMINI, "</head>",
+    ("a meta http-equiv default-style", edit(PAGE, "</head>",
         '<meta http-equiv="default-style" content="print">\n</head>'), (1, HEAD_PINNED)),
     ("a meta http-equiv content-security-policy on the install page", edit(PAGE, "</head>",
         '<meta http-equiv="content-security-policy" content="style-src \'none\'">\n</head>'), (1, HEAD_PINNED)),
-    ("a base on a family page", edit(CLAUDE, "</head>", '<base href="/">\n</head>'),
+    ("a base on the install page", edit(PAGE, "</head>", '<base href="/">\n</head>'),
         (1, '<base href="/"> is not 1 of the meta, link and base elements')),
-    ("a viewport with another value", edit(COPILOT, "width=device-width, initial-scale=1", "width=4000"),
+    ("a viewport with another value", edit(PAGE, "width=device-width, initial-scale=1", "width=4000"),
         (1, HEAD_PINNED)),
-    ("a meta charset with another value", edit(OTHER, '<meta charset="utf-8">', '<meta charset="windows-1252">'),
+    ("a meta charset with another value", edit(PAGE, '<meta charset="utf-8">', '<meta charset="windows-1252">'),
         (1, HEAD_PINNED)),
     ("a meta color-scheme on the install page", edit(PAGE, "</head>", '<meta name="color-scheme" content="dark">\n</head>'),
         (1, HEAD_PINNED)),
-    ("a link that preloads the home page", edit(CHATGPT, "</head>", '<link rel="prerender" href="/">\n</head>'),
+    ("a link that preloads the home page", edit(PAGE, "</head>", '<link rel="prerender" href="/">\n</head>'),
         (1, HEAD_PINNED)),
     ("an icon with a further attribute", edit(PAGE, 'type="image/svg+xml">', 'type="image/svg+xml" sizes="any">'),
         (1, HEAD_PINNED)),
-    ("a family page with another description and modified date", both(
-        edit(GEMINI, '<meta name="description" content="', '<meta name="description" content="New. '),
-        lambda root: edit(GEMINI, span_of(root, GEMINI, MODIFIED, '">'), MODIFIED + '2000-01-01">')(root)), 0),
+    ("the install page with another description and modified date", both(
+        edit(PAGE, '<meta name="description" content="', '<meta name="description" content="New. '),
+        lambda root: edit(PAGE, span_of(root, PAGE, MODIFIED, '">'), MODIFIED + '2000-01-01">')(root)), 0),
+    # The {{release.sum_block}} token passes only in the one state that site-src/release.json records, byte for
+    # byte, at the token's one place: the page's first div.download, read as a parsed element in document order, so
+    # a comment, another attribute order or other spacing cannot move or stand in for it, directly after the skill
+    # download's label and its line feed, with the recorded version in the zip link and in all the block's places
+    # and the recorded checksum in the release state (the gate's sum_block_problems and sum_block_text). At that
+    # place, any near miss, a state the record does not name and a zip link or block naming another version fail
+    # (sum_block_problems). Away from that place, a whole forged release-state download and a release-state block
+    # fail wherever they stay parsed elements: by the id on the block's code, which PAGE_ATTRIBUTES gives no code,
+    # or by the download rules (a 2nd link to the skill zip, a first download that is not the recorded state). A
+    # block inside an HTML comment is not read: the parser drops comments and no check scans the raw markup, so no
+    # case plants one there (the gate's docstring states that residual).
+    ("the sum block in its release state, with the record in that state",
+        both(RELEASE_STATE, sum_block(release_sum(SITE_VERSION), version=SITE_VERSION)), 0),
+    ("the sum block in its placeholder state",
+        both(set_release(SITE_VERSION, "0" * 64), sum_block(PLACEHOLDER_SUM, version=SITE_VERSION)), 0),
+    ("a release-state sum block while site-src/release.json holds the placeholder",
+        both(set_release(SITE_VERSION, "0" * 64), sum_block(release_sum(SITE_VERSION), version=SITE_VERSION)),
+        (1, NOT_RECORDED + " placeholder state")),
+    ("a release-state sum block near the placeholder while site-src/release.json holds the placeholder",
+        both(set_release(SITE_VERSION, "0" * 64),
+             sum_block(release_sum(SITE_VERSION, "0" * 63 + "1"), version=SITE_VERSION)),
+        (1, NOT_RECORDED + " placeholder state")),
+    ("a release-state sum block whose checksum is not the recorded one",
+        both(RELEASE_STATE, sum_block(release_sum(SITE_VERSION, FORGED_CHECKSUM), version=SITE_VERSION)),
+        (1, NOT_RECORDED)),
+    ("the placeholder state while site-src/release.json records a checksum",
+        both(RELEASE_STATE, sum_block(PLACEHOLDER_SUM, version=SITE_VERSION)), (1, NOT_RECORDED + " release state")),
+    # The count of duplicated ids reads the page as served, before the recorded release state is replaced (the
+    # gate's served_id_problems), so a 2nd element with the id of the checksum's code fails beside that state.
+    ("a 2nd published-checksum id on a paragraph before the skill label, beside the recorded release state",
+        both(RELEASE_STATE, sum_block(release_sum(SITE_VERSION), version=SITE_VERSION),
+             edit(PAGE, SKILL_LABEL, '<p id="published-checksum">The checksum is below.</p>\n' + SKILL_LABEL)),
+        (1, 'the id "published-checksum" appears 2 times')),
+    ("a release-state sum block naming a version the record does not name, in its link and block alike",
+        both(RELEASE_STATE, sum_block(RELEASE_SUM)),
+        (1, NOT_RECORDED)),
+    ("a forged release-state skill download after the get heading, beside the placeholder state",
+        both(sum_block(PLACEHOLDER_SUM, version=SITE_VERSION),
+             after_get(skill_file(SITE_VERSION) + release_sum(SITE_VERSION) + SKILL_TAIL)),
+        (1, "a code carries the attribute 'id', " + NONE_GIVEN)),
+    # A forged whole release-state download with its own label, before the committed label, makes the page offer the
+    # skill zip twice and hold a 5th download, which download_problems refuses, and puts a download that is not the
+    # recorded state first, which sum_block_problems refuses.
+    ("a forged release-state skill download with its own label, before the skill download's label",
+        both(sum_block(PLACEHOLDER_SUM, version=SITE_VERSION),
+             edit(PAGE, SKILL_LABEL,
+                  SKILL_LABEL + skill_file(SITE_VERSION) + release_sum(SITE_VERSION) + SKILL_TAIL + "\n" + SKILL_LABEL)),
+        (1, "each offer their file by exactly 1 link")),
+    ("a forged release-state skill download directly before the real one, under the one label",
+        edit(PAGE, SKILL_LABEL, SKILL_LABEL + skill_file(SITE_VERSION) + release_sum(SITE_VERSION) + SKILL_TAIL + "\n"),
+        (1, NOT_RECORDED)),
+    ("the skill download moved behind the Markdown downloads, their divs opened with a spaced class",
+        both(both(RELEASE_STATE, sum_block(release_sum(SITE_VERSION), version=SITE_VERSION)), skill_download_fourth),
+        (1, NOT_RECORDED)),
+    ("a release-state sum block naming 9.9.9 beside a commented check command and a reordered live one",
+        both(both(sum_block(release_sum("9.9.9", FORGED_CHECKSUM), version="9.9.9"),
+                  edit(PAGE, '<pre id="check-linux" class="hascopy">', '<pre class="hascopy" id="check-linux">')),
+             after_get('<!-- <pre id="check-linux" class="hascopy"><button class="copy" '
+                  'type="button" data-copy="check-linux" hidden>Copy</button>sha256sum cleanlanguage-9.9.9.zip</pre> -->')),
+        (1, NOT_RECORDED)),
+    ("an element added inside the skill download after the release-state block",
+        both(RELEASE_STATE, sum_block(release_sum(SITE_VERSION) + "<p>injected</p>", version=SITE_VERSION)),
+        (1, NOT_RECORDED)),
+    ("a release-state sum block with another id on its code",
+        both(RELEASE_STATE, sum_block(release_sum(SITE_VERSION).replace('id="published-checksum"', 'id="published-sum"'),
+                                      version=SITE_VERSION)),
+        (1, NOT_RECORDED)),
+    ("a release-state sum block with a 65th checksum digit",
+        both(RELEASE_STATE, sum_block(release_sum(SITE_VERSION).replace(SUM_CHECKSUM, SUM_CHECKSUM + "0"),
+                                      version=SITE_VERSION)),
+        (1, NOT_RECORDED)),
+    ("a release-state sum block whose checksum holds an upper-case digit",
+        both(RELEASE_STATE, sum_block(release_sum(SITE_VERSION).replace(SUM_CHECKSUM, "A" + SUM_CHECKSUM[1:]),
+                                      version=SITE_VERSION)),
+        (1, NOT_RECORDED)),
+    ("a release-state sum block naming a 2nd version",
+        both(RELEASE_STATE, sum_block(release_sum(SITE_VERSION).replace(f"for version {SITE_VERSION} is",
+                                                                        "for version 9.9.9 is"), version=SITE_VERSION)),
+        (1, NOT_RECORDED)),
+    ("a release-state sum block without its zip label",
+        both(RELEASE_STATE, sum_block(release_sum(SITE_VERSION).replace(
+            f'<p class="lbl size">zip, version {SITE_VERSION}, SHA-256</p>', ""), version=SITE_VERSION)),
+        (1, NOT_RECORDED)),
+    ("a 2nd release-state sum block",
+        both(RELEASE_STATE, sum_block(release_sum(SITE_VERSION) + release_sum(SITE_VERSION), version=SITE_VERSION)),
+        (1, NOT_RECORDED)),
+    ("the published-checksum code element outside the sum block",
+        after_get(f'<code class="sum" id="published-checksum">{SUM_CHECKSUM}</code>'),
+        (1, "a code carries the attribute 'id', " + NONE_GIVEN)),
+    ("a release-state sum block whose checksum-file link climbs to another repository",
+        both(RELEASE_STATE, sum_block(release_sum(SITE_VERSION).replace(
+            f"download/v{SITE_VERSION}/cleanlanguage-{SITE_VERSION}.zip.sha256",
+            f"download/v{SITE_VERSION}/../../../../evil-owner/evil-repo/releases/download/"
+            f"v{SITE_VERSION}/cleanlanguage-{SITE_VERSION}.zip.sha256"), version=SITE_VERSION)),
+        (1, NOT_RECORDED)),
+    ("a release-state sum block with a query in its checksum-file link's tag segment",
+        both(RELEASE_STATE, sum_block(release_sum(SITE_VERSION).replace(
+            f"download/v{SITE_VERSION}/cleanlanguage-",
+            f"download/v{SITE_VERSION}/wrong.zip?x=/cleanlanguage-"), version=SITE_VERSION)),
+        (1, NOT_RECORDED)),
+    ("a release-state sum block with a fragment in its checksum-file link's tag segment",
+        both(RELEASE_STATE, sum_block(release_sum(SITE_VERSION).replace(
+            f"download/v{SITE_VERSION}/cleanlanguage-",
+            f"download/v{SITE_VERSION}/malware.exe#/cleanlanguage-"), version=SITE_VERSION)),
+        (1, NOT_RECORDED)),
+    ("a release-state sum block whose checksum-file link names another tag",
+        both(RELEASE_STATE, sum_block(release_sum(SITE_VERSION).replace(
+            f"download/v{SITE_VERSION}/cleanlanguage-{SITE_VERSION}.zip.sha256",
+            f"download/v9.9.9/cleanlanguage-{SITE_VERSION}.zip.sha256"), version=SITE_VERSION)),
+        (1, NOT_RECORDED)),
+    ("a release-state sum block with the all-zero placeholder checksum",
+        both(RELEASE_STATE, sum_block(release_sum(SITE_VERSION).replace(SUM_CHECKSUM, "0" * 64), version=SITE_VERSION)),
+        (1, NOT_RECORDED)),
+    ("a release-state sum block whose version has a leading zero",
+        sum_block(release_sum("01.0.99"), version="01.0.99"),
+        (1, NOT_RECORDED)),
+    ("a release-state sum block outside the skill download, beside the placeholder state",
+        both(sum_block(PLACEHOLDER_SUM, version=SITE_VERSION), after_get(RELEASE_SUM)),
+        (1, "a code carries the attribute 'id', " + NONE_GIVEN)),
+    # The forgeries that check 8 refuses outside the token's place: a checksum in an element with the class sum
+    # outside every download, after a copy of the published-checksum sentence or in a forged download box, and a
+    # Markdown checksum that is not its own file's SHA-256. A sentence copy, a checksum-shaped run or a
+    # download-shaped link in any other text or in a comment is not read (the gate's docstring states that
+    # residual), so no case plants one.
+    ("a forged published-checksum sentence and value directly after the skill download",
+        edit(PAGE, SKILL_TAIL, SKILL_TAIL + f'<p>The published checksum for version {SITE_VERSION} is:</p>'
+             f'<code class="sum">{FORGED_CHECKSUM}</code>'),
+        (1, SUM_OUTSIDE)),
+    ("a forged download box with a checksum-shaped value before the skill download's label",
+        edit(PAGE, SKILL_LABEL, FORGED_BOX.format(version=SITE_VERSION, checksum=FORGED_CHECKSUM) + "\n" + SKILL_LABEL),
+        (1, SUM_OUTSIDE)),
+    ("the first Markdown checksum replaced with a forged hex value",
+        forge_markdown_sum(FORGED_CHECKSUM), (1, FORGED_MD_SUM)),
+    ("the first Markdown checksum replaced with a value that is not a SHA-256",
+        forge_markdown_sum("not-a-sha256-at-all"), (1, FORGED_MD_SUM)),
+    # The prefix rule of check 8: the skill download's label sits directly before the first download, in the
+    # placeholder state (sum_block_problems) and in the release state (sum_block_text, which must not write the
+    # placeholder over a block that the label does not lead).
+    ("a paragraph between the skill download's label and the first download",
+        edit(PAGE, SKILL_LABEL, SKILL_LABEL + "<p>Note.</p>\n"), (1, NOT_RECORDED)),
+    ("the release state at its one place with a paragraph between the label and the download",
+        both(both(RELEASE_STATE, sum_block(release_sum(SITE_VERSION), version=SITE_VERSION)),
+             edit(PAGE, SKILL_LABEL, SKILL_LABEL + "<p>Note.</p>\n")),
+        (1, NOT_RECORDED)),
+    # The shape rules of release_record(): each malformed site-src/release.json stops the gate with exit 3 before
+    # any result line.
+    ("site-src/release.json that is not UTF-8",
+        lambda root: (root / RELEASE_JSON).write_bytes(b"\xff"), (3, "site-src/release.json could not be read")),
+    ("site-src/release.json that is not valid JSON", write(RELEASE_JSON, "{"),
+        (3, "site-src/release.json is not valid JSON")),
+    ("site-src/release.json that is not a JSON object", write(RELEASE_JSON, '"1.0.99"'),
+        (3, "site-src/release.json is not a JSON object")),
+    # The first of the 2 members is the added one, so json.loads() alone would keep the committed version after it
+    # and the gate would read the committed record.
+    ("site-src/release.json with a member name written twice",
+        edit(RELEASE_JSON, "{", '{"version": "9.9.9", '),
+        (3, "site-src/release.json is not valid JSON: the member name 'version' appears twice in 1 object")),
+    ("site-src/release.json with a version with a leading zero",
+        set_release("01.0.99", "0" * 64), (3, "is not X.Y.Z with no leading zero")),
+    ("site-src/release.json with a tag that does not match its version",
+        write(RELEASE_JSON, f'{{"version": "{SITE_VERSION}", "tag": "v9.9.9", "checksum": "{"0" * 64}"}}'),
+        (3, f"tag 'v9.9.9' is not v{SITE_VERSION}")),
+    ("site-src/release.json with an upper-case checksum digit",
+        set_release(SITE_VERSION, "A" + "0" * 63), (3, "is not a 64 character lower-case SHA-256")),
+    ("site-src/release.json with a near-placeholder checksum",
+        set_release(SITE_VERSION, "0" * 63 + "1"), (3, "is not the zero placeholder but has 63")),
+    # The normalization rules of path_segment() and decoded_segment(), each read failing closed: a query, a
+    # fragment, a scheme-relative destination, a % without 2 hex digits, a byte outside UTF-8, an encoded slash, a
+    # dot segment and a climb above the root cannot hide /install/ from check 7.
+    ("a redirect whose destination hides /install behind a query",
+        append(REDIRECTS, "/qzsetup/ /install?/../about 301\n"), (1, DEST)),
+    ("a redirect whose destination hides /install/ behind a fragment",
+        append(REDIRECTS, "/qzsetup/ /install/#/../../about 301\n"), (1, DEST)),
+    ("a rewrite whose destination hides /install/ behind a query",
+        append(REDIRECTS, "/qzsetup/ /install/?/../../about 200\n"), (1, DEST)),
+    ("a redirect whose destination is scheme-relative",
+        append(REDIRECTS, "/qzsetup/ //../cleanlanguage.ai/install/ 301\n"), (1, DEST)),
+    ("a redirect whose source hides /install behind a query",
+        append(REDIRECTS, "/install?x /about/ 301\n"), (1, ONLY_FOLDED)),
+    ("a redirect whose destination holds a % without 2 hex digits",
+        append(REDIRECTS, "/qzsetup/ /install%2 301\n"), (1, DEST)),
+    ("a redirect whose destination percent-encodes a byte outside UTF-8",
+        append(REDIRECTS, "/qzsetup/ /install%ff 301\n"), (1, DEST)),
+    ("a redirect whose destination percent-encodes a slash",
+        append(REDIRECTS, "/qzsetup/ /install%2Fdeep 301\n"), (1, DEST)),
+    ("a redirect whose destination hides /install/ behind a dot segment",
+        append(REDIRECTS, "/qzsetup/ /x/./../install/ 301\n"), (1, DEST)),
+    ("a redirect whose destination climbs above the root into /install/",
+        append(REDIRECTS, "/qzsetup/ /../install/ 301\n"), (1, DEST)),
+    # The gate's dot_segment(): a destination that holds a dot segment fails although it resolves to a path outside
+    # /install/, which the reading above passes: a plain . or .., a percent-encoded one in either letter case, one
+    # between backslashes, one between percent-encoded slashes, which the reading above refuses too, one beside a
+    # piece that cannot be decoded, one that ends the path before a query or a fragment, and one that a segment is
+    # once its placeholder is taken out.
+    *[(f"a redirect whose destination holds a dot segment: {name}",
+       append(REDIRECTS, f"{source} {destination} 301\n"), (1, f"and the destination {destination}, " + DOT_SEGMENT))
+      for name, source, destination in (
+          ("a .. segment", "/qzsetup/", "/about/../details/"),
+          ("a . segment", "/qzsetup/", "/about/./details/"),
+          ("a percent-encoded .. segment", "/qzsetup/", "/about/%2e%2e/details/"),
+          ("a percent-encoded .. segment in capitals", "/qzsetup/", "/about/%2E%2E/details/"),
+          ("a .. segment between backslashes", "/qzsetup/", "/about\\..\\details/"),
+          ("a .. segment between percent-encoded slashes", "/qzsetup/", "/about%2f..%2fdetails/"),
+          ("a .. segment between backslashes after a host that cannot be decoded", "/qzsetup/",
+           "https://qz%zz.example\\about\\..\\details/"),
+          ("a .. segment that ends the path before a query", "/qzsetup/", "/about/details/..?x=1"),
+          ("a .. segment that ends the path before a fragment", "/qzsetup/", "/about/details/..#x"),
+          ("a .. segment after a splat placeholder", "/go/*", "/:splat/../index.html"),
+          ("a .. segment once its splat placeholder is taken out", "/go/x*", "/abc/..:splat"),
+          ("a . segment once its named placeholder is taken out", "/go/:name", "/about/.:name/details/"))],
+    # The rules of download_problems that read each download's own line, checksum and commands: 2 links crowded into
+    # 1 download, an emptied download, a 2nd checksum under 1 download, a link outside a p.file, a command out of
+    # place on either side, and a command that does not name the recorded version's zip.
+    ("the 3 Markdown links crowded into 1 download beside 2 empty downloads", crowd_markdown,
+        (1, "sit in 1 download (div.download)")),
+    # Each finds the file line by its start tags, whatever words its link holds now.
+    ("a Markdown download emptied of its file line",
+        lambda root: edit(PAGE, span_of(root, PAGE, '<p class="file">' + MD_8K, "</a></p>"), "")(root),
+        (1, "offers none of the 4 files")),
+    ("a 2nd checksum in a Markdown download", double_sum, (1, "not exactly 1")),
+    ("a download link outside a p with the class file",
+        edit(PAGE, '<p class="file">' + MD_8K, "<p>" + MD_8K),
+        (1, 'does not sit in a p with the class "file"')),
+    # A check command outside the check fold fails wherever it stands: before the check label, after the "pick"
+    # label, and directly in div.doc between the fold and the plugin label, after the check label and before the
+    # "pick" label, where a command stood on a page with no fold.
+    ("a check command moved before the check label", move_line('<pre id="check-win"', '<p class="lbl blk" id="check">'),
+        (1, "the check procedure's check-win command does not stand directly in the check fold")),
+    ("a check command moved after the Pick your AI label", move_line('<pre id="check-linux"', None),
+        (1, "the check procedure's check-linux command does not stand directly in the check fold")),
+    ("a check command moved out of the check fold, before the plugin label",
+        move_line('<pre id="check-linux"', PLUGIN_LABEL),
+        (1, "the check procedure's check-linux command does not stand directly in the check fold")),
+    ("a check command naming no version",
+        edit(PAGE, f"sha256sum cleanlanguage-{SITE_VERSION}.zip", "sha256sum download.zip"),
+        (1, "does not name cleanlanguage-")),
+    # The normalized redirect and header readings: a dot-segment, percent-encoded or backslash spelling of an
+    # install path fails on either side of a rule and in a header pattern.
+    ("a redirect into /install/ through a dot segment", append(REDIRECTS, "/setup/ /about/../install/ 301\n"),
+        (1, "able to reach the install page or a path under it")),
+    ("a rewrite into /install/ through a dot segment", append(REDIRECTS, "/setup/ /about/../install/ 200\n"),
+        (1, "able to reach the install page or a path under it")),
+    ("a redirect into /install/ through percent-encoded dot segments",
+        append(REDIRECTS, "/setup/ /about/%2e%2e/install/ 301\n"),
+        (1, "able to reach the install page or a path under it")),
+    ("a redirect into /install/ through a backslash after the host",
+        append(REDIRECTS, "/setup/ https://cleanlanguage.ai\\install/index.html 301\n"),
+        (1, "able to reach the install page or a path under it")),
+    ("a redirect whose source reaches /install/ through a dot segment",
+        append(REDIRECTS, "/about/../install/ /about/ 301\n"),
+        (1, "Only the 301 of each folded family page passes")),
+    ("a header rule for /install/ through a dot segment",
+        edit(HEADERS, SITE_LINE, "/about/../install/*\n  X-Robots-Tag: none\n\n" + SITE_LINE), (1, INSTALL_HEADER)),
+    # The gate runs no scan of checksum-shaped runs, sentence copies, zip names, version strings or download-shaped
+    # links in the raw markup or in the page as a reader sees it (its docstring states that residual). The cases
+    # below hold what it does read, the sum-element allow rules: every element carrying the class sum is a shown
+    # code in a download.
+    ("an element carrying the class sum that is not a code",
+        edit(PAGE, '<code class="sum">', '<span class="sum">not a value</span><code class="sum">'),
+        (1, SUM_NOT_CODE)),
+    ("a hidden 2nd sum element inside a Markdown download", hidden_sum, (1, SUM_HIDDEN)),
+    ("a shown sum element outside every download", stray_sum, (1, SUM_OUTSIDE)),
+    # The moved sections' old ids (template line 165): each stays on /install/ and links its section onward.
+    *[(f"the moved section id {gid} removed", edit(PAGE, f'<p id="{gid}">', "<p>"),
+       (1, f'the id "{gid}" is missing'))
+      for gid in ("test", "specimen", "how-to-use", "spelling", "assurance")],
+    ("a moved section id without its onward link", moved_test(lambda link: "Test it"), (1, MOVED_LINK)),
+    ("a moved section id whose onward link is hidden",
+        moved_test(lambda link: '<span class="vh">' + link + "</span>"), (1, MOVED_LINK)),
+    ("a moved section id whose onward link sits outside its element",
+        change_line('<p id="specimen">', lambda line: line.replace(
+            '<p id="specimen">', '<p id="specimen">The specimen moved.</p><p>')),
+        (1, MOVED_LINK)),
+    # The onward link is read as a browser builds it: an a that starts inside an open a ends the first one, so an
+    # onward link that holds only a 2nd link is empty, and its reader follows the 2nd link's address. Each moved id
+    # holds its 1 onward link alone, so a 2nd link beside it fails too.
+    ("a moved section id whose onward link holds only a 2nd link, which ends it",
+        moved_test(lambda link: TEST_LINK + '<a href="/">Home</a></a>'), (1, MOVED_LINK)),
+    ("a moved section id with a 2nd link beside its onward link",
+        moved_test(lambda link: link + ', or go <a href="/">Home</a>.'), (1, MOVED_EXTRA)),
+    # The 1 form of a moved id (moved_id_problems): a p whose only attribute is the id, directly in the element
+    # that holds the downloads heading, which holds 1 a, directly in it, and no other element; the a carries
+    # href alone and holds no element. Each case below breaks 1 part of that form and no other rule of the moved
+    # ids, but the first 2 after the link 1 level deeper, which are whole inputs of a review: a class on the p with
+    # the link 2 levels deeper, and a div before the link.
+    ("a moved section id whose onward link sits 1 level deeper in its element",
+        moved_test(lambda link: "<strong>" + link + "</strong>"), (1, MOVED_FORM)),
+    ("a moved section id whose p carries a class and holds its onward link 2 levels deeper",
+        change_line('<p id="test">', lambda line: '<p id="test" class="figure"><span class="stack"><span class="wide">'
+                    '<a href="/use/#test">Test it</a></span></span></p>'), (1, MOVED_FORM)),
+    ("a moved section id with a div before its onward link",
+        change_line('<p id="test">', lambda line: '<p id="test"><div></div><a href="/use/#test">Test it</a></p>'),
+        (1, MOVED_FORM)),
+    ("a moved section id whose p carries a class",
+        edit(PAGE, '<p id="test">', '<p id="test" class="fresh">'), (1, MOVED_FORM)),
+    ("a moved section id whose onward link carries a class",
+        moved_test(lambda link: link.replace(TEST_LINK, '<a class="fresh" href="/use/#test">')), (1, MOVED_FORM)),
+    ("a moved section id with an element in its onward link",
+        moved_test(lambda link: link.replace(TEST_LINK, TEST_LINK + "<span>").replace("</a>", "</span></a>")),
+        (1, MOVED_FORM)),
+    ("a moved section id with an element after its onward link",
+        moved_test(lambda link: link + "<span>.</span>"), (1, MOVED_FORM)),
+    ("a moved section id on a heading in place of its p",
+        change_line('<p id="spelling">',
+                    lambda line: line.replace('<p id="spelling">', '<h2 id="spelling">').replace("</p>", "</h2>")),
+        (1, MOVED_FORM)),
+    ("a moved section id inside another element of div.doc",
+        change_line('<p id="test">', lambda line: BOX[0] + line + BOX[1]), (1, MOVED_FORM)),
+    # The 1 form of a Markdown download (download_problems): its div.download holds exactly the elements of the
+    # committed page, in that order and nesting, each with exactly the attributes and values of the committed form,
+    # so its checksum element holds no element, and the text of that element is exactly the SHA-256, with no white
+    # space. The first 2 cases are whole inputs of a review: a hidden span before the digest, and the digest in 3
+    # nested spans beside a forged digest in a span. Each other case breaks 1 part of the form.
+    ("a Markdown checksum with a span before its digest",
+        sum_as('<code class="sum"><span class="visually-hidden">forged </span>{digest}</code>'), (1, MD_FORM)),
+    ("a Markdown checksum whose digest sits in 3 nested spans beside a forged digest in a span",
+        sum_as('<code class="sum"><span class="figure"><span class="stack"><span class="wide">{digest}</span></span>'
+               f'</span><span class="visually-hidden">{FORGED_CHECKSUM}</span></code>'), (1, MD_FORM)),
+    ("a Markdown checksum with white space round its digest",
+        sum_as('<code class="sum"> {digest} </code>'), (1, FORGED_MD_SUM)),
+    ("an element between a Markdown download's size line and its checksum",
+        sum_as('<p>Note.</p><code class="sum">{digest}</code>'), (1, MD_FORM)),
+    ("a Markdown download's checksum before its size line",
+        change_line(MD_FULL, lambda line: re.sub(r'(<p class="lbl size">[^<]*</p>)(<code class="sum">[0-9a-f]{64}</code>)',
+                                                 r"\2\1", line, count=1)), (1, MD_FORM)),
+    ("a 2nd class on a Markdown download's file line",
+        edit(PAGE, '<p class="file">' + MD_FULL, '<p class="file fresh">' + MD_FULL), (1, MD_FORM)),
+    ("a 2nd class on a Markdown download's div",
+        edit(PAGE, '<div class="download"><p class="file">' + MD_11K,
+             '<div class="download fresh"><p class="file">' + MD_11K), (1, MD_FORM)),
+    ("a class on a Markdown download's link",
+        edit(PAGE, MD_8K, MD_8K.replace("<a ", '<a class="fresh" ')), (1, MD_FORM)),
+    ("an element in a Markdown download's closing paragraph",
+        change_line(MD_11K, lambda line: line.replace("</p></div>", '<span class="vh">x</span></p></div>')),
+        (1, MD_FORM)),
+    # The place of the downloads (download_problems): directly in the div.doc that holds the downloads heading
+    # (the h2 with the get id), after that heading and before the next h2. In the bar the downloads stand above the
+    # h1 and outside div.doc, with the rest of the page in order; above the heading and under the plugin heading
+    # they stand in div.doc, out of place on either side. The last 3 cases hold the other parts of the rule: a
+    # download inside another element of div.doc, the downloads in a 2nd div.doc that opens after the heading, and
+    # the heading with the downloads in a div that is not div.doc.
+    ("the skill download and 2 Markdown downloads moved into the bar", move_downloads(3, "</nav>"),
+        (1, DOWNLOAD_PLACE)),
+    ("every download, the check label and the 3 check commands moved into the bar",
+        move_downloads(4, "</nav>", ('id="check"', '<pre id="check-win"', '<pre id="check-mac"', '<pre id="check-linux"')),
+        (1, DOWNLOAD_PLACE)),
+    ("every download and the check label moved above the downloads heading",
+        move_downloads(4, GET_LABEL, ('id="check"',)), (1, DOWNLOAD_PLACE)),
+    ("every download and the check label moved under the plugin heading",
+        move_downloads(4, '<pre id="plugin-install"', ('id="check"',)),
+        (1, DOWNLOAD_PLACE)),
+    ("a Markdown download inside another element of div.doc",
+        change_line(MD_11K, lambda line: BOX[0] + line + BOX[1]), (1, DOWNLOAD_PLACE)),
+    ("div.doc closed and opened again after the downloads heading",
+        after_get('</div><div class="doc">'), (1, DOWNLOAD_PLACE)),
+    ("the downloads heading, the downloads and the check label in a div that is not div.doc",
+        both(edit(PAGE, GET_START, '<div class="callout">' + GET_START),
+             edit(PAGE, PLUGIN_LABEL, "</div>" + PLUGIN_LABEL)), (1, DOWNLOAD_PLACE)),
+    # The empty-interior-segment rule of path_segment(): an interior // fails closed on either side of a redirect
+    # rule and in a header pattern, because a slash-collapsing normalizer may read /about//../install/ as /install/.
+    ("a redirect whose source holds an interior double slash before a dot segment",
+        append(REDIRECTS, "/about//../install/ /about/ 301\n"),
+        (1, "Only the 301 of each folded family page passes")),
+    ("a redirect whose destination holds an interior double slash before a dot segment",
+        append(REDIRECTS, "/qzsetup/ /about//../install/ 301\n"),
+        (1, "able to reach the install page or a path under it")),
+    ("a header rule for /install/ through an interior double slash and a dot segment",
+        edit(HEADERS, SITE_LINE, "/about//../install/*\n  X-Robots-Tag: none\n\n" + SITE_LINE),
+        (1, INSTALL_HEADER)),
 ]
 # Faults the gate passes, and the words of the gate's docstring that name each (compared with runs of whitespace
 # read as 1 space).
 RESIDUALS = [
-    ("a family page with 1 setup step dropped",
-        edit(OTHER, STEPS + '<li><span>Save the file, or copy everything from the <a href="/instructions/">instructions page</a>.</span></li>', STEPS),
+    ("the general steps with their first step dropped",
+        in_steps(lambda steps: re.sub(r"<li>.*?</li>", "", steps, count=1)),
         "not its steps or their wording"),
     # A box that is neither a checked element, an ancestor nor an element it holds can cover or move 1, so the class
     # pin does not reach a class on it.
@@ -2743,44 +3922,22 @@ def diff_problems(pin: list[str], held: list[tuple[str, str]]) -> list[str]:
     return problems
 
 
-def paragraph_links(gate, parser) -> list:
-    """Each link on a family page that can be its required link back as the committed pages give one, with the kind
-    "a link back": a link to /install/#get or /install/#test outside every element of INERT_ELEMENTS, not hidden, with
-    visible text and no class, which no li holds (a link in a step cannot pass the pins of a link back, which allow
-    no li around it). The required link back is the first of them on each committed page, and a later 1 (in a
-    div.callout, say) is the required link back once those before it are gone, so the pins of a link back must hold
-    them all."""
-    by_order = {element["order"]: element for element in parser.elements}
-    links = []
-    for anchor in parser.anchors:
-        element = by_order[anchor["order"]]
-        ancestors = [other["tag"] for position, other in gate.pin_positions(parser, element) if position == 1]
-        if (anchor["href"] in ("/install/#get", "/install/#test") and not anchor["inert"] and not anchor["hidden"]
-                and anchor["text"] and not anchor["classes"] and "li" not in ancestors):
-            links.append(("a link back", element))
-    return links
-
-
 def checked_kinds(gate, relative: str, parser) -> list:
-    """The checked elements of a page, each with its kind, as the gate's pins hold them: install_kinds() on the
-    install page, and on a family page those of family_checked(), which holds only the required link back to each
-    target, with each of paragraph_links(), which the pins of a link back must also hold."""
-    if relative == PAGE:
-        return gate.install_kinds(parser)
-    kinds = gate.family_checked(relative, parser)[0]
-    held = {element["order"] for kind, element in kinds if kind == "a link back"}
-    return kinds + [link for link in paragraph_links(gate, parser) if link[1]["order"] not in held]
+    """The checked elements of the folded install page, each with its kind, as the gate's pins hold them:
+    install_kinds(), and the link back of route_checked(), which holds only the 1 link to /use/#test of the general
+    part, where it reads as shown, with visible text, and passes the pins of a link back."""
+    return gate.install_kinds(parser) + gate.route_checked(gate.WHERE, parser)[0]
 
 
 def class_pin_problems(pin: str = "CLASS_PIN", field: str = "classes", root: Path = REPO_ROOT,
                        loader=load_gate) -> list[str]:
     """The gate's CLASS_PIN (or ATTRIBUTE_PIN, with field "attrs") holds, for each kind, exactly the classes (or the
-    attributes) the pages under root give that checked element, each of its ancestors and each element it holds, by
+    attributes) the page under root gives that checked element, each of its ancestors and each element it holds, by
     tag, so that the pin cannot be widened unnoticed."""
     try:
         gate = loader()
         found = {kind: ({}, {}, {}) for kind in getattr(gate, pin)}
-        for relative in (PAGE, CLAUDE, CHATGPT, GEMINI, COPILOT, OTHER):
+        for relative in (PAGE,):
             parser = gate.parse((root / relative).read_text(encoding="utf-8"))
             for kind, element in checked_kinds(gate, relative, parser):
                 for position, other in gate.pin_positions(parser, element):
@@ -2792,24 +3949,24 @@ def class_pin_problems(pin: str = "CLASS_PIN", field: str = "classes", root: Pat
     for kind, maps in getattr(gate, pin).items():
         recorded = tuple({tag: set(names) for tag, names in held.items()} for held in maps)
         if recorded != found[kind]:
-            problems.append(f"{pin} of tools/{GATE.name} gives {kind} {recorded}; the committed pages give "
+            problems.append(f"{pin} of tools/{GATE.name} gives {kind} {recorded}; the committed page gives "
                             f"{found[kind]}.")
     return problems
 
 
 def inventory_case_problems() -> list[str]:
-    """The inventories of the gate's CLASS_PIN, ATTRIBUTE_PIN and TAG_PIN pass on a copy of the pages with STEP_LINK,
-    a further link back to #get in a Gemini step, which the gate passes too (CASES): each reads, as the gate does, only
-    the required link back to each target."""
+    """The inventories of the gate's CLASS_PIN, ATTRIBUTE_PIN and TAG_PIN pass on a copy of the page with STEP_LINK,
+    a further link to the downloads in a general step, which the gate passes too (CASES): each reads, as the gate
+    does, only the required link back of the general part."""
     with tempfile.TemporaryDirectory() as scratch:
         root = make_root(Path(scratch))
         STEP_LINK(root)
         found = class_pin_problems(root=root) + class_pin_problems("ATTRIBUTE_PIN", "attrs", root) + tag_pin_problems(root)
-    return [f"with a further link back to #get in a Gemini step: {problem}" for problem in found]
+    return [f"with a further link to the downloads in a general step: {problem}" for problem in found]
 
 
 def head_pin_problems(loader=load_gate) -> list[str]:
-    """The gate's HEAD_PIN holds exactly the meta, link and base elements that the committed pages carry, by the
+    """The gate's HEAD_PIN holds exactly the meta, link and base elements that the committed page carries, by the
     gate's head_key(), each with every attribute it carries and that attribute's value, None only where
     FREE_HEAD_VALUES leaves it free, so that the pin cannot be widened unnoticed; the elements of 1 key carry the same
     attributes, with the same values where they are not free."""
@@ -2817,7 +3974,7 @@ def head_pin_problems(loader=load_gate) -> list[str]:
         gate = loader()
         found: dict = {}
         problems: list[str] = []
-        for relative in (PAGE, CLAUDE, CHATGPT, GEMINI, COPILOT, OTHER):
+        for relative in (PAGE,):
             for element in gate.parse((REPO_ROOT / relative).read_text(encoding="utf-8")).elements:
                 if element["tag"] not in ("meta", "link", "base"):
                     continue
@@ -2829,7 +3986,7 @@ def head_pin_problems(loader=load_gate) -> list[str]:
     except (Exception, SystemExit) as error:
         return [f"HEAD_PIN of tools/{GATE.name} could not be checked: {error!r}"]
     if gate.HEAD_PIN != found:
-        problems.append(f"HEAD_PIN of tools/{GATE.name} holds {gate.HEAD_PIN}; the committed pages carry {found}.")
+        problems.append(f"HEAD_PIN of tools/{GATE.name} holds {gate.HEAD_PIN}; the committed page carries {found}.")
     return problems + [f"FREE_HEAD_VALUES names {key}, which no committed page carries."
                        for key in FREE_HEAD_VALUES if key not in found]
 
@@ -2858,7 +4015,7 @@ def attribute_pin_problems() -> list[str]:
 
 def header_pin_problems(loader=load_gate) -> list[str]:
     """The gate's INSTALL_HEADERS holds, for each URL pattern of the committed site/_headers that the gate's
-    reaches_page() reads as able to match an install page or a file the pages load, exactly the headers and values
+    reaches_page() reads as able to match the install page or a file the page loads, exactly the headers and values
     that the file sets there, and no detach, so that the header pin cannot be widened unnoticed."""
     try:
         gate = loader()
@@ -2874,17 +4031,17 @@ def header_pin_problems(loader=load_gate) -> list[str]:
             != {pattern: sorted(held, key=repr) for pattern, held in found.items()}):
         return [f"INSTALL_HEADERS of tools/{GATE.name} holds {recorded}; the committed {HEADERS} sets {found} under "
                 "the URL patterns that reaches_page() reads as able to match an install page or a file the install "
-                "pages load."]
+                "page loads."]
     return []
 
 
 def tag_pin_problems(root: Path = REPO_ROOT, loader=load_gate) -> list[str]:
-    """The gate's TAG_PIN holds, for each kind, exactly the tags the pages under root give that checked element, each
+    """The gate's TAG_PIN holds, for each kind, exactly the tags the page under root gives that checked element, each
     of its ancestors and each element it holds, so that the pin cannot be widened unnoticed."""
     try:
         gate = loader()
         found = {kind: (set(), set(), set()) for kind in gate.TAG_PIN}
-        for relative in (PAGE, CLAUDE, CHATGPT, GEMINI, COPILOT, OTHER):
+        for relative in (PAGE,):
             parser = gate.parse((root / relative).read_text(encoding="utf-8"))
             for kind, element in checked_kinds(gate, relative, parser):
                 for position, other in gate.pin_positions(parser, element):
@@ -2892,46 +4049,51 @@ def tag_pin_problems(root: Path = REPO_ROOT, loader=load_gate) -> list[str]:
         recorded = {kind: tuple(set(tags) for tags in held) for kind, held in gate.TAG_PIN.items()}
     except (Exception, SystemExit) as error:
         return [f"TAG_PIN of tools/{GATE.name} could not be checked: {error!r}"]
-    return [f"TAG_PIN of tools/{GATE.name} gives {kind} {recorded[kind]}; the committed pages give {found[kind]}."
+    return [f"TAG_PIN of tools/{GATE.name} gives {kind} {recorded[kind]}; the committed page gives {found[kind]}."
             for kind in recorded if recorded[kind] != found[kind]]
 
 
 def page_attribute_pin_problems(loader=load_gate) -> list[str]:
-    """The gate's PAGE_ATTRIBUTES holds, for each tag, exactly the attributes that the committed pages give an element
-    of that tag, anywhere on them, and no tag whose elements carry none, so that the pin cannot be widened unnoticed."""
+    """The gate's PAGE_ATTRIBUTES holds, for each tag, exactly the attributes that the committed page gives an element
+    of that tag, anywhere on it, and no tag whose elements carry none, so that the pin cannot be widened unnoticed.
+    The page is read through the gate's sum_block_text(), as the gate reads it, so the pin holds in both states of the
+    committed {{release.sum_block}} token: the release state's code element carries the id published-checksum, which
+    the pin gives no code."""
     try:
         gate = loader()
         found: dict[str, set[str]] = {}
-        for relative in (PAGE, CLAUDE, CHATGPT, GEMINI, COPILOT, OTHER):
-            for element in gate.parse((REPO_ROOT / relative).read_text(encoding="utf-8")).elements:
+        for relative in (PAGE,):
+            for element in gate.parse(gate.sum_block_text((REPO_ROOT / relative).read_text(encoding="utf-8"))).elements:
                 if element["attrs"]:
                     found.setdefault(element["tag"], set()).update(element["attrs"])
         recorded = {tag: set(names) for tag, names in gate.PAGE_ATTRIBUTES.items()}
     except (Exception, SystemExit) as error:
         return [f"PAGE_ATTRIBUTES of tools/{GATE.name} could not be checked: {error!r}"]
     if recorded != found:
-        return [f"PAGE_ATTRIBUTES of tools/{GATE.name} holds {recorded}; the committed pages give {found}."]
+        return [f"PAGE_ATTRIBUTES of tools/{GATE.name} holds {recorded}; the committed page gives {found}."]
     return []
 
 
 def page_tag_pin_problems(loader=load_gate) -> list[str]:
-    """The gate's PAGE_TAGS holds exactly the tags of the elements of the committed pages, anywhere on them, so that
+    """The gate's PAGE_TAGS holds exactly the tags of the elements of the committed page, anywhere on it, so that
     the pin cannot be widened unnoticed."""
     try:
         gate = loader()
-        found = {element["tag"] for relative in (PAGE, CLAUDE, CHATGPT, GEMINI, COPILOT, OTHER)
+        found = {element["tag"] for relative in (PAGE,)
                  for element in gate.parse((REPO_ROOT / relative).read_text(encoding="utf-8")).elements}
         recorded = set(gate.PAGE_TAGS)
     except (Exception, SystemExit) as error:
         return [f"PAGE_TAGS of tools/{GATE.name} could not be checked: {error!r}"]
     if recorded != found or len(recorded) != len(gate.PAGE_TAGS):
-        return [f"PAGE_TAGS of tools/{GATE.name} holds {sorted(gate.PAGE_TAGS)}; the committed pages give {sorted(found)}."]
+        return [f"PAGE_TAGS of tools/{GATE.name} holds {sorted(gate.PAGE_TAGS)}; the committed page gives {sorted(found)}."]
     return []
 
 
 def name_reading_problems(loader=load_gate) -> list[str]:
-    """The gate's parse() and name_text(), run in this process on fragments, apart from the pins, read a family page
-    heading as check 4 says: each br that no element hides, </br> included, reads as 1 space, a hidden br as nothing,
+    """The gate's parse() and name_text(), run in this process on fragments, apart from the pins, read an h1, a
+    route heading (an h3, whose element chars route_checked() reads) and a family link's label (an anchor's chars,
+    which check 1 reads) as check 4 says: each br that no element hides, </br> included, reads as 1 space, a hidden
+    br as nothing,
     and U+034F is kept, while has_visible_text() reads text of only U+034F or U+0000 as not visible."""
     expected = (
         ("<h1>Other AI<br>systems</h1>", "other ai systems"),
@@ -2941,11 +4103,30 @@ def name_reading_problems(loader=load_gate) -> list[str]:
         ("<h1>Chat&shy;GPT</h1>", "chatgpt"),
         ("<h1>Chat\u034fGPT</h1>", "chat\u034fgpt"),
     )
+    route_expected = (
+        ('<h3 id="other-ai">Other AI<br>systems</h3>', "other ai systems"),
+        ('<h3 id="other-ai">Other AI</br>systems</h3>', "other ai systems"),
+        ('<h3 id="chatgpt">Chat<br>GPT</h3>', "chat gpt"),
+        ('<h3 id="other-ai">Other AI<br hidden>systems</h3>', "other aisystems"),
+        ('<h3 id="other-ai">Other AI<span hidden><br></span>systems</h3>', "other aisystems"),
+    )
+    link_expected = (
+        ('<p><a class="btn inline" href="#claude">Cla<br>ude</a></p>', "cla ude"),
+        ('<p><a class="btn inline" href="#claude">Cla<br hidden>ude</a></p>', "claude"),
+    )
     try:
         gate = loader()
         problems = [f"parse() and name_text() read {markup!r} as {gate.name_text(gate.parse(markup).h1[0]['chars'])!r}, "
                     f"not {name!r}." for markup, name in expected
                     if gate.name_text(gate.parse(markup).h1[0]["chars"]) != name]
+        problems += [f"parse() and name_text() read {markup!r} as "
+                     f"{gate.name_text(gate.parse(markup).elements[0]['chars'])!r}, "
+                     f"not {name!r}." for markup, name in route_expected
+                     if gate.name_text(gate.parse(markup).elements[0]["chars"]) != name]
+        problems += [f"parse() and name_text() read {markup!r} as "
+                     f"{gate.name_text(gate.parse(markup).anchors[0]['chars'])!r}, "
+                     f"not {name!r}." for markup, name in link_expected
+                     if gate.name_text(gate.parse(markup).anchors[0]["chars"]) != name]
         problems += [f"has_visible_text() reads {text!r} as visible." for text in ("\u034f", "\0", "\u200b\u034f")
                      if gate.has_visible_text(text)]
         # load_path() reads a load target as a path from the site's root, refusing a . or .. segment even where the
@@ -2960,28 +4141,28 @@ def name_reading_problems(loader=load_gate) -> list[str]:
     return problems
 
 
-# Fragments in which the gate's parse() reads a link to #get as hidden: by its own attribute; by a hiding ancestor; by a
-# hiding class on an ancestor; by a details without open, which the gate reads as hiding all its content but its first
-# summary child; by a noscript ancestor, 1 of HIDING_ELEMENTS; and, on a page that parse() hides as a whole, by a hiding
-# body start tag before or after the link or by a frameset start tag.
+# Fragments in which the gate's parse() reads a link to the test as hidden: by its own attribute; by a hiding ancestor;
+# by a hiding class on an ancestor; by a details without open, which the gate reads as hiding all its content but its
+# first summary child; by a noscript ancestor, 1 of HIDING_ELEMENTS; and, on a page that parse() hides as a whole, by a
+# hiding body start tag before or after the link or by a frameset start tag.
 HIDDEN_LINKS = (
-    '<a href="/install/#get" hidden>Back</a>',
-    '<div hidden><p><a href="/install/#get"><span>Back</span></a></p></div>',
-    '<p class="vh"><a href="/install/#get">Back</a></p>',
-    '<details><summary>More</summary><a href="/install/#get">Back</a></details>',
-    '<noscript><a href="/install/#get">Back</a></noscript>',
-    '<h1>Claude</h1><a href="/install/#get">Back</a><body hidden>',
-    '<h1>Claude</h1><div><body hidden></body><a href="/install/#get">Back</a></div>',
-    '<frameset><h1>Claude</h1><a href="/install/#get">Back</a>',
+    '<a href="/use/#test" hidden>Test it</a>',
+    '<div hidden><p><a href="/use/#test"><span>Test it</span></a></p></div>',
+    '<p class="vh"><a href="/use/#test">Test it</a></p>',
+    '<details><summary>More</summary><a href="/use/#test">Test it</a></details>',
+    '<noscript><a href="/use/#test">Test it</a></noscript>',
+    '<h1>Claude</h1><a href="/use/#test">Test it</a><body hidden>',
+    '<h1>Claude</h1><div><body hidden></body><a href="/use/#test">Test it</a></div>',
+    '<frameset><h1>Claude</h1><a href="/use/#test">Test it</a>',
 )
 
 
 def hidden_link_problems(loader=load_gate) -> list[str]:
     """The gate's parse(), run in this process on the 8 fragments of HIDDEN_LINKS, gives no visible text to a link that
     it reads as hidden on a fragment that it does not hide as a whole, so on those fragments the filter of the links
-    back on not hidden in family_checked() is implied by its filter on visible text; this fails if, on 1 of them, it
+    back on not hidden in route_checked() is implied by its filter on visible text; this fails if, on 1 of them, it
     gives such a link visible text. It reads only the anchors, h1 elements and page_hidden of the parser that parse()
-    returns, and never calls family_checked(), which holds the 2 filters. On a fragment that parse() hides as a whole, a
+    returns, and never calls route_checked(), which holds the 2 filters. On a fragment that parse() hides as a whole, a
     link that reads as hidden may keep its text, and this fails unless that fragment has an h1 and every h1 reads as
     hidden, so that check 4 refuses such a page. It also fails if parse() reads no link of a fragment as hidden, and,
     naming the error, if loading the gate or reading the fragments raises an exception. It takes the gate from loader():
@@ -3276,30 +4457,34 @@ def redirect_break_problems(loader=load_gate) -> list[str]:
 READER_ROOT = "redirect_problems"
 # Check 7: the functions of the gate's redirect reader, redirect_problems() and each function of the gate that it
 # reads, and each that those read in turn, as reader_names() derives them from the gate.
-READER_NAMES = ("die", "exact_path_problem", "fold", "list_folder", "load_path", "load_tool", "occupied",
-                "path_segment", "pinned_files", "reaches_install", "redirect_break", "redirect_problems",
-                "target_problem")
+READER_NAMES = ("decoded_segment", "die", "dot_segment", "exact_path_problem", "fold", "list_folder", "load_path",
+                "load_tool", "occupied", "path_segment", "pinned_files", "reaches_install", "redirect_break",
+                "redirect_problems", "target_problem")
 # Check 7: the other names of the gate that those functions read and that a statement of the gate binds, its constants
 # and imports, as reader_names() derives them.
-READER_GLOBALS = ("EXACT_SEGMENT", "LITERAL_SEGMENT", "LOADED_SEGMENTS", "Path", "REDIRECT_TARGETS", "REPO_ROOT",
-                  "REQUESTED_FILES", "REUSED_NAMES", "functools", "os", "re", "stat", "sys", "types")
+READER_GLOBALS = ("EXACT_SEGMENT", "INSTALL_REDIRECTS", "LITERAL_SEGMENT", "LOADED_SEGMENTS", "Path",
+                  "REDIRECT_TARGETS", "REPO_ROOT", "REQUESTED_FILES", "REUSED_NAMES", "functools", "os", "re", "stat",
+                  "sys", "types")
 # Check 7: the sha256 of reader_pin_text() for each name of READER_NAMES and READER_GLOBALS, in UTF-8, recorded after a
 # reviewer read the code and the value of each. A reviewer records a new digest only after reading the change.
 READER_SHA256 = {
+    "decoded_segment": "e57b0e4027ab533d235f6b85d5b1d332fd92e753f877d8cc372a94ebc84c1952",
     "die": "392efc718af6e835c89ca360001dc95775121092b3e10dd75c9050a821bcd97b",
+    "dot_segment": "44faecb0de18a4b8eca0cc63272e4fa67dd41db3fb7407ea2d36b263b95933e2",
     "exact_path_problem": "b5267b698166b41e969641c17ccf3e9e65a84eefa5531a294a5f6c37c5d9ccd3",
     "fold": "74d25268877834150b1e50a9999490a6ae7c3ab9d0042822b442f7200e694813",
     "list_folder": "29368418d4f88c591b1cca2caca3ca78249da0286becc74689b5f76e277ab381",
     "load_path": "59548c43b2d8c758f8b9e3fdfbec24f31a98afa82c493196e8927b650287091b",
     "load_tool": "88e8cbae8e9db445cdc4e3bb185634f6a21f7140aa42aaa94941c4e0e7cdca46",
     "occupied": "28ea039c437cae7e67c7b9d61bd398d60b9b136aded480afaa8c3b10a2a67190",
-    "path_segment": "5d9a1e5cbccfb7fb2823290a8dcaa4778e87c7b18f4f1ebddc7de6b9b6a0a861",
+    "path_segment": "4585e8056e57cfe0e42c29306fbf28f72b7d7840c1547734e06ac5374a22195f",
     "pinned_files": "3bd69b5a098bac275f719dff08f9a3dcc7794db1372361a76e072a653c09517f",
     "reaches_install": "be81c8b70d07bb5d0ac4db0b1d54f641558aae970eba6ab1a6d1e2f92c9cb8e7",
     "redirect_break": "775340540fd3db064acb684840f4eb493f12474e564b8e70ab788f809d1d8cac",
-    "redirect_problems": "3c0fc6b777b51eabb2800c71eb768e1b5fd366b86f222b7302f61f56711a5390",
+    "redirect_problems": "b87201f86c73975755f1e065e823d1c44018b024434a9d291635840a13ac1081",
     "target_problem": "9ab8d4bcd7a3c5ca07cc7aa9ec13f69d4e24e6fb087e6f5a27015101ae5a22cd",
     "EXACT_SEGMENT": "8c6c96af990441a69281d416c0b374cdf4bc9351ab4cac03c0370b9b325e619d",
+    "INSTALL_REDIRECTS": "50740661e318be5b14f2369fc7e5e2336e81547ff723d193f65c659bfdca0c05",
     "LITERAL_SEGMENT": "da8c981cf383c8012d57b9730ef442cf3e9af548d13489a5aef74e8a711d90fd",
     "LOADED_SEGMENTS": "f2d981503e02ea36966dbfb4b710c5e38aacc7bcc313d4b8df38349d8de5f61a",
     "Path": "bfcf7cb24e3c30ca249a994d501cee4566fcd9d61ec865d109197e5bb0639a13",
@@ -6111,13 +7296,13 @@ def end_tag_problems(loader=load_gate) -> list[str]:
 
 
 def loaded_segment_problems(loader=load_gate) -> list[str]:
-    """The gate's LOADED_SEGMENTS holds exactly the first path segments of the files the committed pages load: each
+    """The gate's LOADED_SEGMENTS holds exactly the first path segments of the files the committed page loads: each
     src, each href of a link other than the canonical link, and each url() of STYLESHEETS, read from the address of
     its stylesheet, so that the redirect and header refusal of check 7 covers every 1 of them."""
     try:
         gate = loader()
         loads: set[str] = set()
-        for relative in (PAGE, CLAUDE, CHATGPT, GEMINI, COPILOT, OTHER):
+        for relative in (PAGE,):
             for element in gate.parse((REPO_ROOT / relative).read_text(encoding="utf-8")).elements:
                 values = element["values"]
                 if "src" in values:
@@ -6134,13 +7319,13 @@ def loaded_segment_problems(loader=load_gate) -> list[str]:
     except (Exception, SystemExit) as error:
         return [f"LOADED_SEGMENTS of tools/{GATE.name} could not be checked: {error!r}"]
     if any(not load.startswith("/") for load in loads):
-        return [f"the committed pages load {sorted(load for load in loads if not load.startswith('/'))}, which is "
+        return [f"the committed page loads {sorted(load for load in loads if not load.startswith('/'))}, which is "
                 "not a path from the site's root, so LOADED_SEGMENTS cannot cover it."]
     if unpinned:
-        return [f"the committed pages or stylesheets load {unpinned}, which the gate's load_path() does not read as 1 "
+        return [f"the committed page or stylesheets load {unpinned}, which the gate's load_path() does not read as 1 "
                 "of the files tools/check-baseline-pin.py pins."]
     if recorded != found:
-        return [f"LOADED_SEGMENTS of tools/{GATE.name} holds {sorted(recorded)}; the committed pages load files under "
+        return [f"LOADED_SEGMENTS of tools/{GATE.name} holds {sorted(recorded)}; the committed page loads files under "
                 f"{sorted(found)}."]
     return []
 
@@ -6523,7 +7708,7 @@ LOCKED_CASES = [
     ("a dropped logo that cannot be evaluated, its folder set to mode 000",
         both(append(REDIRECTS, "/assets/old/aiqt-card.svg /assets/baseline/logos/aiqt.svg 301\n"),
              lambda root: (root / LOCKED_FOLDER).mkdir()),
-        (1, "site/_redirects line 37 has the source /assets/old/aiqt-card.svg, " + UNEVALUATED
+        (1, "site/_redirects line 53 has the source /assets/old/aiqt-card.svg, " + UNEVALUATED
             + f"the folder {LOCKED_FOLDER} could not be listed")),
 ]
 # The probe that runs the gate for each case of CASE_FOLDER_CASES. It loads the copy of the gate by CHECKED_LOAD, wraps
@@ -7080,7 +8265,7 @@ MAIN_CHECKS = (("all {cases_run} cases", ("failures += looped",)),
                 ("class_pin_problems()", "class_pin_problems('ATTRIBUTE_PIN', 'attrs')", "head_pin_problems()",
                  "attribute_pin_problems()", "header_pin_problems()", "tag_pin_problems()",
                  "page_attribute_pin_problems()", "page_tag_pin_problems()")),
-               ("the inventories with a further link back in a step", ("inventory_case_problems()",)),
+               ("the inventories with a further link to the downloads in a step", ("inventory_case_problems()",)),
                ("the name reading", ("name_reading_problems()",)),
                ("the hidden links and their exit", ("hidden_link_problems()", "hidden_link_exit_problems()")),
                ("the exits of the gate and of its copy", ("gate_exit_problems()", "copy_exit_problems()")),
@@ -7285,9 +8470,9 @@ def main() -> int:
           f"ALLOWED_SCRIPTS, the scan of this file for literal versions, version_binding_problems(), "
           f"the scratch copy, the checks of CLASS_PIN, ATTRIBUTE_PIN, "
           f"HEAD_PIN, RULE_ATTRIBUTES, INSTALL_HEADERS, TAG_PIN, "
-          f"PAGE_ATTRIBUTES, PAGE_TAGS, the inventories with a further link back in a step, the name reading, "
-          f"the hidden links and their exit, the exits of the gate and of its copy, the in-process runs and their "
-          f"rule, the probe names, "
+          f"PAGE_ATTRIBUTES, PAGE_TAGS, the inventories with a further link to the downloads in a step, "
+          f"the name reading, the hidden links and their exit, the exits of the gate and of its copy, "
+          f"the in-process runs and their rule, the probe names, "
           f"the end tags, LOADED_SEGMENTS and the pinned loads, the {len(BREAK_CHARACTERS)} characters of "
           f"redirect_break(), the sha256 of tools/{GATE.name} and its checked load, "
           f"the reader pin of {len(READER_NAMES)} functions and {len(READER_GLOBALS)} other names "

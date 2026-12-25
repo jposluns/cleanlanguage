@@ -43,12 +43,12 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 GATE = REPO_ROOT / "tools" / "check-inline-code.py"
 HOME = "site/index.html"
 INSTALL = "site/install/index.html"
-INSTRUCTIONS = "site/instructions/index.html"
+INSTRUCTIONS = "site/for-ai/index.html"
 LICENSE = "site/license/index.html"
 VERIFY = "site/verify/index.html"
 NOT_FOUND = "site/404.html"
 FAVICON = "site/assets/baseline/logos/cleanlanguage-favicon.svg"
-DEMO = "site/demo/index.html"
+DEMO = "site/use/index.html"
 IMG = '<img src="x" onerror="alert(1)">'
 # The versions the gate must run on, kept here apart from the gate, and a faked version tuple below and above them.
 SUPPORTED_PYTHONS = ((3, 14),)
