@@ -414,7 +414,9 @@ class ModifiedStampToleranceTest(unittest.TestCase):
     def test_missing_or_malformed_stamp_reports_only_that_problem(self):
         # A page with no published or no modified stamp, or with one that is
         # not YYYY-MM-DD, such as one with a digit too few or too many in a
-        # part, a letter in a part, or a line feed and more after the date,
+        # part, a letter in a part, a line feed and more after the date, or
+        # the short form with no hyphen, 20260101, which
+        # dt.date.fromisoformat() reads as a date on Python 3.14,
         # reports that problem alone: the date checks skip a stamp that is
         # absent or malformed.
         gate.added_date = lambda relative: "2026-01-01"
@@ -422,7 +424,8 @@ class ModifiedStampToleranceTest(unittest.TestCase):
         page = Path(self._tmp.name) / "index.html"
         stamps = {"article:published_time": "2026-01-01", "article:modified_time": "2026-01-02"}
         malformed = (None, "Jan 2", "026-01-02", "02026-01-02", "2026-1-02", "2026-001-02", "2026-01-2",
-                     "2026-01-002", "202A-01-02", "2026-0A-02", "2026-01-0A", "2026-01-02x", "2026-01-02\nx")
+                     "2026-01-002", "202A-01-02", "2026-0A-02", "2026-01-0A", "2026-01-02x", "2026-01-02\nx",
+                     "20260101")
         for label, value in itertools.product(stamps, malformed):
             with self.subTest(label=label, value=value):
                 meta = f'<meta property="{label}" content="{stamps[label]}">\n'
@@ -445,15 +448,92 @@ class ModifiedStampToleranceTest(unittest.TestCase):
 
     def test_published_override_excuses_the_published_stamp(self):
         # A page listed in PUBLISHED_OVERRIDES is not asked to match the date
-        # that git shows it was added.
+        # that git shows it was added, when its stamp equals the date that
+        # its entry records.
         gate.added_date = lambda relative: "2025-12-01"
         gate.last_change_date = lambda relative: "2026-01-02"
         page = Path(self._tmp.name) / "index.html"
         page.write_text(PAGE.format(json_ld=article('{"@type": "Person", "name": "Jeff Posluns"}')),
                         encoding="utf-8")
         self.assertTrue([p for p in gate.check_page(page, TODAY)[0] if p.startswith("article:published_time")])
-        with mock.patch.dict(gate.PUBLISHED_OVERRIDES, {"index.html": "moved in"}):
+        with mock.patch.dict(gate.PUBLISHED_OVERRIDES, {"index.html": ("2026-01-01", "moved in")}):
             self.assertEqual(gate.check_page(page, TODAY)[0], [])
+
+    def stamped(self, relative: str, published: str) -> Path:
+        # The fixture page, written at relative under the temporary root with
+        # published as its article:published_time.
+        page = Path(self._tmp.name) / relative
+        page.parent.mkdir(parents=True, exist_ok=True)
+        html = PAGE.format(json_ld=article('{"@type": "Person", "name": "Jeff Posluns"}'))
+        old = '<meta property="article:published_time" content="2026-01-01">'
+        self.assertIn(old, html)
+        page.write_text(html.replace(old, old.replace("2026-01-01", published)), encoding="utf-8")
+        return page
+
+    def test_each_published_override_holds_its_page_to_its_recorded_date(self):
+        # 1 case for each entry of PUBLISHED_OVERRIDES, at the entry's own
+        # path, with an added date from git that equals neither stamp: a
+        # stamp that equals the recorded date gives no problem, and a stamp 1
+        # day later gives the 1 problem that names both dates. With the
+        # comparison removed from check_page(), the second half of each case
+        # fails.
+        gate.added_date = lambda relative: "1999-09-29"
+        gate.last_change_date = lambda relative: "2026-01-02"
+        self.assertEqual(sorted(gate.PUBLISHED_OVERRIDES),
+                         ["site/details/index.html", "site/for-ai/index.html", "site/use/index.html"])
+        for relative, (expected, reason) in gate.PUBLISHED_OVERRIDES.items():
+            with self.subTest(relative=relative):
+                self.assertEqual(gate.check_page(self.stamped(relative, expected), TODAY)[0], [])
+                other = (dt.date.fromisoformat(expected) + dt.timedelta(days=1)).isoformat()
+                self.assertEqual(
+                    gate.check_page(self.stamped(relative, other), TODAY)[0],
+                    [f"article:published_time is {other} but PUBLISHED_OVERRIDES records {expected} as the first "
+                     f"publication date of this page ({reason}); correct the stamp, or the recorded date"])
+
+    def test_each_published_override_records_the_stamp_of_its_committed_page(self):
+        # Each entry's recorded date is the article:published_time of the
+        # committed page at its path, read here without git, so an entry and
+        # its page that differ fail in this suite as well as in the gate.
+        for relative, (expected, _) in gate.PUBLISHED_OVERRIDES.items():
+            with self.subTest(relative=relative):
+                text = (self._saved[0] / relative).read_text(encoding="utf-8")
+                stamps = [tag.get("content") for tag in gate.web_metadata.meta_tags(text)
+                          if tag.get("property") == "article:published_time"]
+                self.assertEqual(stamps, [expected])
+
+    def test_published_override_that_names_no_calendar_date_is_a_problem(self):
+        # A recorded date that is not a calendar date in ASCII digits is a
+        # problem even when the stamp equals it: 2026-13-40 has the form and
+        # names no day, and a date in Arabic-Indic digits has the form that
+        # ISO_DATE reads for a stamp.
+        gate.added_date = lambda relative: "2026-01-01"
+        gate.last_change_date = lambda relative: "2026-01-02"
+        for recorded in ("2026-13-40", "\u0662\u0660\u0662\u0666-\u0660\u0661-\u0660\u0661"):
+            with self.subTest(recorded=recorded):
+                page = self.stamped("index.html", recorded)
+                with mock.patch.dict(gate.PUBLISHED_OVERRIDES, {"index.html": (recorded, "moved in")}):
+                    self.assertEqual(
+                        gate.check_page(page, TODAY)[0],
+                        [f"PUBLISHED_OVERRIDES records {recorded!r} as the first publication date of this page "
+                         "(moved in), which is not a calendar date YYYY-MM-DD; correct the entry"])
+
+    def test_published_stamp_that_names_no_day_is_held_to_the_added_date(self):
+        # With no entry in PUBLISHED_OVERRIDES and an added date of
+        # 2026-02-01, a published stamp that has the form that ISO_DATE
+        # reads and names no calendar day in ASCII digits alone gives the 1
+        # problem that names the added date, and parent_date() is not
+        # called for it: 2026-01-32, a date in Arabic-Indic digits, and a
+        # date with a line feed after it.
+        gate.added_date = lambda relative: "2026-02-01"
+        gate.last_change_date = lambda relative: "2026-01-02"
+        for published in ("2026-01-32", "\u0662\u0660\u0662\u0666-\u0660\u0661-\u0661\u0665", "2026-01-15\n"):
+            with self.subTest(published=published), mock.patch.object(gate, "parent_date") as parent:
+                page = self.stamped("index.html", published)
+                self.assertEqual(
+                    gate.check_page(page, TODAY)[0],
+                    [f"article:published_time is {published} but git shows the file was added 2026-02-01; "
+                     "correct the stamp, or record the exception in PUBLISHED_OVERRIDES"])
+                parent.assert_not_called()
 
     def test_stamp_equal_to_today_passes(self):
         # A modified stamp of today is not in the future.
@@ -1477,7 +1557,9 @@ class ProtectedLineHistoryTest(unittest.TestCase):
     def test_page_in_glob_named_folder_keeps_its_own_added_date(self):
         # site/a/index.html is added on 2026-01-01, and site/[ab]/index.html
         # on 2026-02-01 with a published stamp of 2026-01-01. The page's
-        # added date is that of its own commit, so the stamp is a problem.
+        # added date is that of its own commit, and the stamp is not after
+        # the date of that commit's parent, 2026-01-01, so the stamp is a
+        # problem.
         other = gate.SITE_ROOT / "a" / "index.html"
         self.make_folder(other.parent)
         self.commit_page_at(other, self.MAIN_DATE, self.MAIN_DATE)
@@ -1714,7 +1796,11 @@ class ProtectedLineHistoryTest(unittest.TestCase):
         # check_page() makes 3 git calls for a page with no protected ref,
         # and 7 for a page restored exactly with it, 1 of them git
         # hash-object: 1 for the added date and from 2 to 6 for the last
-        # change. main() makes 1 more, for the shallow status.
+        # change. main() makes 1 more, for the shallow status. The page's
+        # published stamp equals its added date here; a stamp before that
+        # date adds the 2 calls of parent_date(), which
+        # test_stamp_after_the_parent_date_and_before_the_added_date_passes
+        # counts.
         self.change_and_restore_on_branch(protect=False)
         calls = self.record_gate_git()
         self.assert_stamp_problem(self.problems(), "2026-02-02")
@@ -1874,20 +1960,24 @@ class ProtectedLineHistoryTest(unittest.TestCase):
 
     def test_each_reading_in_the_table_refuses_each_fault(self):
         # Each row of READINGS, in a repository of each object format it
-        # names, is given each fault of FAULTS that applies to it in place
-        # of {name} in its output, and the check stops with exit 3 and the
-        # message for that fault's check, printed for that row's git call.
-        # A fault for the ASCII check must not give the message for output
-        # that the gate cannot use, which a replacing decode gives. A subtest
-        # fails when the gate accepts its fault, not when a weakening of the
-        # check still refuses that fault as before.
-        for options in (SHA1, SHA256):
+        # names and of the history it names, is given each fault of FAULTS
+        # that applies to it in place of {name} in its output, and the check
+        # stops with exit 3 and the message for that fault's check, printed
+        # for that row's git call. A fault for the ASCII check must not give
+        # the message for output that the gate cannot use, which a replacing
+        # decode gives. A subtest fails when the gate accepts its fault, not
+        # when a weakening of the check still refuses that fault as before.
+        self.assertLessEqual({reading.history for reading in READINGS}, set(HISTORIES))
+        for options, history in itertools.product((SHA1, SHA256), HISTORIES):
             self.start_repository(*options)
-            self.change_and_restore_on_branch()
+            if history == "restored":
+                self.change_and_restore_on_branch()
+            else:
+                self.add_page_after_main("2026-01-15")
             main = self.git("rev-parse", "main").strip()
             digits = len(main)
             for reading in READINGS:
-                if options not in reading.formats:
+                if options not in reading.formats or reading.history != history:
                     continue
                 command = "check-page-metadata: git " + " ".join(reading.prefix).replace("{main}", main) + " "
                 for fault in FAULTS:
@@ -2040,10 +2130,231 @@ class ProtectedLineHistoryTest(unittest.TestCase):
         self.git("commit", "-q", "-m", "Page removed on 2026-01-10", date="2026-01-10")
         gate.SITE_ROOT.mkdir(exist_ok=True)
         self.commit_page("2026-01-20", "2026-01-20")
-        self.assertEqual(gate.git("log", "--diff-filter=A", "--format=%cs", "--", "site/index.html"),
+        self.assertEqual(gate.git("log", "--diff-filter=A", "--format=%cs", "--no-follow", "--", "site/index.html"),
                          b"2026-01-20\n2026-01-01\n")
         self.assertEqual(gate.added_date("site/index.html"), "2026-01-01")
         self.assertEqual(self.problems(), [])
+
+    def add_page_after_main(self, published: str, date: str = "2026-02-01") -> None:
+        # main holds another file, committed on 2026-01-01, and is the
+        # protected ref. The branch topic then adds the page on date, with
+        # date as its modified stamp and published as its published stamp,
+        # so the 1 parent of the commit that adds the page is main's tip,
+        # dated 2026-01-01.
+        self.commit_other_file(self.MAIN_DATE)
+        self.protect_main()
+        self.git("switch", "-q", "-c", "topic")
+        self.commit_page(date, date, published=published)
+
+    @staticmethod
+    def added_problem(published: str, added: str) -> str:
+        # The problem for a stamp that is held to the added date.
+        return (f"article:published_time is {published} but git shows the file was added {added}; "
+                "correct the stamp, or record the exception in PUBLISHED_OVERRIDES")
+
+    @staticmethod
+    def parent_problem(published: str, added: str, parent: str) -> str:
+        # The problem for a stamp before the added date that is not after
+        # the date of the adding commit's parent.
+        return (f"article:published_time is {published} but git shows the file was added {added} by a commit "
+                f"whose parent, dated {parent}, does not hold it, so the stamp must name a day after {parent} "
+                f"and no later than {added}; correct the stamp, or record the exception in PUBLISHED_OVERRIDES")
+
+    def test_stamp_after_the_parent_date_and_before_the_added_date_passes(self):
+        # The page is added on 2026-02-01 by a commit whose 1 parent is
+        # dated 2026-01-01. A published stamp of the day after the parent's
+        # date, of a day between the 2 dates, or of the day before the added
+        # date gives no problem, and the gate makes 2 git calls for it beside
+        # those for the added date and the last change: 1 for the parents
+        # of the adding commit and 1 for the parent's date. The case fails
+        # when check_page() holds each stamp to the added date alone.
+        for published in ("2026-01-02", "2026-01-15", "2026-01-31"):
+            with self.subTest(published=published):
+                self.start_repository()
+                self.add_page_after_main(published)
+                self.assertEqual(gate.added_date("site/index.html"), "2026-02-01")
+                self.assertEqual(gate.parent_date("site/index.html"), "2026-01-01")
+                main = self.git("rev-parse", "main").strip()
+                with mock.patch.object(gate, "git", wraps=gate.git) as calls:
+                    self.assertEqual(self.problems(), [])
+                parent_calls = [call.args for call in calls.call_args_list if "--format=%P" in call.args
+                                or call.args[:3] == ("log", "--format=%cs", "-1")]
+                self.assertEqual(parent_calls,
+                                 [("log", "--format=%P", "--diff-filter=A", "--no-follow", "--", "site/index.html"),
+                                  ("log", "--format=%cs", "-1", main, "--")])
+
+    def test_stamp_on_or_before_the_parent_date_is_a_problem(self):
+        # With the same history, a published stamp of the parent's date, of
+        # the day before it or of a day years before it gives the 1 problem
+        # that names the parent's date. The case fails when check_page()
+        # accepts each stamp before the added date without comparing it with
+        # the parent's date.
+        for published in ("2026-01-01", "2025-12-31", "1999-09-29"):
+            with self.subTest(published=published):
+                self.start_repository()
+                self.add_page_after_main(published)
+                self.assertEqual(self.problems(), [self.parent_problem(published, "2026-02-01", "2026-01-01")])
+
+    def test_stamp_after_the_added_date_is_a_problem_and_reads_no_parent(self):
+        # With the same history, a published stamp of the day after the
+        # added date gives the 1 problem that names the added date, and the
+        # gate makes no git call for the parents of the adding commit.
+        self.add_page_after_main("2026-02-02")
+        calls = self.record_gate_git()
+        self.assertEqual(self.problems(), [self.added_problem("2026-02-02", "2026-02-01")])
+        self.assertEqual([call for call in calls if "--format=%P" in call], [])
+
+    def test_stamp_before_the_added_date_of_a_commit_with_no_parent_is_a_problem(self):
+        # The repository's first commit, which has no parent, adds the page
+        # on 2026-02-01 with a published stamp of 2026-01-15. No parent
+        # bounds the stamp, so it is held to the added date and gives the 1
+        # problem that names that date. The case fails when a stamp before
+        # the added date is accepted with no parent's date to compare.
+        self.commit_page("2026-02-01", "2026-02-01", published="2026-01-15")
+        self.assertEqual(gate_git_text("log", "--format=%P", "--diff-filter=A", "--no-follow", "--",
+                                       "site/index.html"), "\n")
+        self.assertIsNone(gate.parent_date("site/index.html"))
+        self.assertEqual(self.problems(), [self.added_problem("2026-01-15", "2026-02-01")])
+
+    def test_page_landed_as_1_commit_on_a_later_day_keeps_its_published_stamp(self):
+        # The branch adds the page on 2026-01-10 with that day as both
+        # stamps, so on the branch the published stamp equals the added
+        # date. main then takes the branch's tree as 1 commit, 5 days later
+        # in 1 repository and 12 days later in another, and is the protected
+        # ref. The added date is then the landing day and the parent of the
+        # adding commit is main's earlier tip, dated 2026-01-01, so the
+        # published stamp gives no problem on either day. The modified
+        # stamp is not excused: 12 days after it the page has the 1 problem
+        # of the modified-stamp check.
+        for landed, late in (("2026-01-15", False), ("2026-01-22", True)):
+            with self.subTest(landed=landed):
+                self.start_repository()
+                self.add_page_after_main("2026-01-10", date="2026-01-10")
+                self.assertEqual(self.problems(), [])
+                self.git("switch", "-q", "main")
+                self.git("merge", "-q", "--squash", "topic")
+                self.git("commit", "-q", "-m", f"Landing on {landed}", date=landed)
+                self.protect_main()
+                self.assertEqual(gate.added_date("site/index.html"), landed)
+                self.assertEqual(gate.parent_date("site/index.html"), "2026-01-01")
+                problems = self.problems()
+                self.assertEqual([p for p in problems if "article:published_time" in p], [])
+                self.assertEqual(len(problems), 1 if late else 0, problems)
+                if late:
+                    self.assert_stamp_problem(problems, landed)
+
+    def test_unusable_parent_output_exits_3(self):
+        # The page is stamped 2026-01-15, before its added date, so the gate
+        # reads the parents of the adding commit and the parent's date. Each
+        # reading is given output that git does not print there: a parents
+        # line with no line feed at its end, with a name that is no object
+        # name, on the last line or on a line before it, with a space before
+        # or after the name or with a CR; and a date that is no date, 2
+        # dates, or a date with no line feed at its end. The check stops
+        # with exit 3 for each.
+        self.add_page_after_main("2026-01-15")
+        cases = [(("log", "--format=%P"), b"{main}"),
+                 (("log", "--format=%P"), b"zz\n"),
+                 (("log", "--format=%P"), b"zz\n{main}\n"),
+                 (("log", "--format=%P"), b" {main}\n"),
+                 (("log", "--format=%P"), b"{main} \n"),
+                 (("log", "--format=%P"), b"{main}\r\n"),
+                 (("log", "--format=%cs", "-1"), b"yesterday\n"),
+                 (("log", "--format=%cs", "-1"), b"2026-01-01\n2026-01-01\n"),
+                 (("log", "--format=%cs", "-1"), b"2026-01-01")]
+        for prefix, output in cases:
+            with self.subTest(prefix=prefix, output=output):
+                problems, stderr = self.run_with_fake_git(prefix, output)
+                self.assertIsNone(problems, stderr)
+                self.assertIn("printed output that the gate cannot use", stderr)
+
+    def test_usable_parent_output_is_read(self):
+        # With the same page, output of the form that git prints is read. A
+        # parents listing with no line and a last line with no parent each
+        # leave no 1 parent to date, and a date reading with no line leaves
+        # no date, so the stamp is held to the added date. A parent's date
+        # of the day before the stamp gives no problem, a parent's date of
+        # the stamp's own day or of the day before the added date gives the
+        # problem that names it, and a parent's date that is the added date
+        # or after it, which bounds no day, leaves the stamp held to the
+        # added date.
+        self.add_page_after_main("2026-01-15")
+        held = [self.added_problem("2026-01-15", "2026-02-01")]
+        cases = [(("log", "--format=%P"), b"", held),
+                 (("log", "--format=%P"), b"\n", held),
+                 (("log", "--format=%cs", "-1"), b"", held),
+                 (("log", "--format=%cs", "-1"), b"2026-01-14\n", []),
+                 (("log", "--format=%cs", "-1"), b"2026-01-15\n",
+                  [self.parent_problem("2026-01-15", "2026-02-01", "2026-01-15")]),
+                 (("log", "--format=%cs", "-1"), b"2026-01-31\n",
+                  [self.parent_problem("2026-01-15", "2026-02-01", "2026-01-31")]),
+                 (("log", "--format=%cs", "-1"), b"2026-02-01\n", held),
+                 (("log", "--format=%cs", "-1"), b"2026-03-01\n", held)]
+        for prefix, output, expected in cases:
+            with self.subTest(prefix=prefix, output=output):
+                problems, stderr = self.run_with_fake_git(prefix, output)
+                self.assertEqual(problems, expected, stderr)
+
+    def follow_renames(self) -> None:
+        # log.follow is set to true in the repository's own configuration,
+        # which isolate_git() leaves in place, so git log acts as if --follow
+        # were given when it is given 1 path and no option against it.
+        self.git("config", "log.follow", "true")
+
+    def test_log_follow_setting_does_not_move_the_added_date_or_the_parent(self):
+        # The first commit adds site/old.html on 2026-01-01, a commit on
+        # 2026-01-10 adds another file, and a commit on 2026-02-01 deletes
+        # site/old.html and adds the page with the same bytes, stamped
+        # 2026-01-15, so its 1 parent is dated 2026-01-10. With log.follow
+        # set, git log with the gate's options less --no-follow reads that
+        # commit as a rename, and lists no addition of the page's path on
+        # 2026-02-01 and no parent dated 2026-01-10. The gate's 2 listings
+        # carry --no-follow, so the added date stays 2026-02-01, the
+        # parent's date stays 2026-01-10 and the stamp between them gives no
+        # problem. The case fails when added_date() or parent_date() calls
+        # git log without that option: the first 2 assertions show that the
+        # setting changes each listing here, and the next 2 name the call
+        # that it reached.
+        old = gate.SITE_ROOT / "old.html"
+        self.commit_page_at(old, self.MAIN_DATE, "2026-02-01", published="2026-01-15")
+        self.commit_other_file("2026-01-10")
+        tip = self.git("rev-parse", "HEAD").strip()
+        old.unlink()
+        self.commit_page_at(self.page, "2026-02-01", "2026-02-01", published="2026-01-15")
+        self.follow_renames()
+        self.assertNotEqual(self.git("log", "--diff-filter=A", "--format=%cs", "--", "site/index.html"),
+                            "2026-02-01\n")
+        self.assertNotEqual(self.git("log", "--format=%P", "--diff-filter=A", "--", "site/index.html"),
+                            tip + "\n")
+        self.assertEqual(gate.added_date("site/index.html"), "2026-02-01")
+        self.assertEqual(gate.parent_date("site/index.html"), "2026-01-10")
+        self.assertEqual(self.problems(), [])
+
+    def test_log_follow_setting_does_not_move_the_last_change_date(self):
+        # main changes the page on 2026-01-06 and the branch side changes it
+        # on 2026-01-05. A merge of the 2 on 2026-01-20 gives the page a
+        # body that neither parent holds and leaves its modified stamp at
+        # 2026-01-06, so the page last changed on 2026-01-20, 14 days after
+        # its stamp. With log.follow set, git log -1 with the gate's options
+        # less --no-follow leaves out the merge commit and prints an earlier
+        # date, for which the stale stamp would pass. The gate's call carries
+        # --no-follow, so the last change stays 2026-01-20 and the stamp is
+        # the problem. The case fails when last_change_date() calls git log
+        # without that option: the first assertion shows that the setting
+        # changes the reading here.
+        self.commit_page(self.MAIN_DATE, self.MAIN_DATE)
+        self.git("switch", "-q", "-c", "side")
+        self.commit_page("2026-01-05", "2026-01-05", body="Side body.")
+        self.git("switch", "-q", "main")
+        self.commit_page("2026-01-06", "2026-01-06", body="Main body.")
+        self.git("merge", "-q", "-s", "ours", "--no-commit", "side")
+        self.commit_page("2026-01-20", "2026-01-06", body="Merged body.")
+        self.assertEqual(len(self.git("log", "-1", "--format=%P", "HEAD").split()), 2)
+        self.follow_renames()
+        self.assertNotEqual(self.git("log", "-1", "--format=%cs", "HEAD", "--", "site/index.html"),
+                            "2026-01-20\n")
+        self.assertEqual(gate.last_change_date("site/index.html"), "2026-01-20")
+        self.assert_stamp_problem(self.problems(), "2026-01-20")
 
     def test_listing_line_below_protected_refname_is_not_checked_as_a_refname(self):
         # A ref listing line below the protected refname is read as a ref
@@ -2106,6 +2417,10 @@ SITES = {
     ("require_full_history", "git", 1): ASCII,
     ("require_full_history", "output_lines", 1): ASCII,
     ("added_date", "commit_dates", 1): ASCII,
+    ("parent_date", "git", 1): ("ascii", "form"),
+    ("parent_date", "output_lines", 1): ASCII,
+    ("parent_date", "object_name", 1): FORM,
+    ("parent_date", "commit_dates", 1): ASCII,
     ("protected_base", "git", 1): ALL,
     ("protected_base", "length", 1): LENGTH,
     ("protected_base", "object_name", 1): NAME,
@@ -2158,8 +2473,12 @@ class Reading(NamedTuple):
     """A reading of git's output: the git call that fake_git() answers,
     the output with {name} where a fault goes and what {name} holds in
     output that git prints, the checks that refuse a fault in {name}, the
-    sites that the reading passes through and the git init options of the
-    repositories it runs in. The length check refuses a listing's first
+    sites that the reading passes through, the git init options of the
+    repositories it runs in and the history of those repositories:
+    "restored", which change_and_restore_on_branch() makes, or "stamped
+    early", which add_page_after_main() makes with a published stamp of
+    2026-01-15, a day before the page's added date, so that check_page()
+    calls parent_date(). The length check refuses a listing's first
     line of the wrong length through the line after it, whose length must
     equal the first line's."""
     id: str
@@ -2169,6 +2488,7 @@ class Reading(NamedTuple):
     checks: tuple[str, ...]
     sites: tuple[tuple[str, str, int], ...]
     formats: tuple[tuple[str, ...], ...]
+    history: str = "restored"
 
 
 class Fault(NamedTuple):
@@ -2236,7 +2556,18 @@ READINGS = (
             (("added_date", "commit_dates", 1),), (SHA1,)),
     Reading("last-change date", ("log", "-1"), b"{name}\n", b"2026-02-02", ASCII,
             (("last_change_date", "commit_dates", 1),), (SHA1,)),
+    # The 2 readings of parent_date(), in a repository whose page is
+    # stamped before its added date: the 1 parent of the adding commit,
+    # which is main's tip there, and that parent's date. The parent's name
+    # is compared with no other name's length, so the row has no length
+    # check.
+    Reading("parent of the adding commit", ("log", "--format=%P"), b"{name}\n", b"{main}", ("ascii", "form"),
+            (("parent_date", "git", 1), ("parent_date", "output_lines", 1), ("parent_date", "object_name", 1)),
+            (SHA1, SHA256), "stamped early"),
+    Reading("date of that parent", ("log", "--format=%cs", "-1"), b"{name}\n", b"2026-01-01", ASCII,
+            (("parent_date", "commit_dates", 1),), (SHA1,), "stamped early"),
 )
+HISTORIES = ("restored", "stamped early")
 BAD_DIGITS = (b"/", b":", b"`", b"g", b"A")
 OTHER_LENGTH = {40: 64, 64: 40}
 HASH_OBJECT = "git hash-object result"
