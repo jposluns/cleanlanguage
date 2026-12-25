@@ -403,7 +403,7 @@ def gate_verdict(gate, skill_text: str):
 # of each fixture the stamp of the fixture's SKILL.md.
 SKILL_8K = "cleanlanguage/skills/cleanlanguage-8k/SKILL.md"
 HEAD_8K_READ = subprocess.run(["git", "-C", str(REPO), "show", "HEAD:" + SKILL_8K],
-                                 capture_output=True, text=True)
+                              capture_output=True, text=True)
 HEAD_8K = HEAD_8K_READ.stdout if HEAD_8K_READ.returncode == 0 else None
 
 

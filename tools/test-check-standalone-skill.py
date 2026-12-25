@@ -50,7 +50,9 @@ FULL = gate.FULL_SKILL
 NAME_LINE = gate.FRONT_MATTER[1].encode("ascii") + b"\n"
 DESCRIPTION_LINE = gate.FRONT_MATTER[2].encode("ascii") + b"\n"
 BOTH_LOADED = (b"If the full cleanlanguage skill is also loaded and its last section, Defer to AIQT on conduct, is "
-               b"there, follow the full skill; otherwise follow this short form.\n")
+               b"there, follow the full skill; otherwise follow this short form. It omits rules.\n")
+# The 2nd sentence of that line, with the space before it.
+OMITS_RULES = b" It omits rules."
 # A user that the file modes do not stop cannot make a file unreadable.
 MODES_BIND = os.geteuid() != 0
 
@@ -640,7 +642,8 @@ class Pointer(StandaloneSkillCase):
         original = self.read(SKILL_8K)
         for run in runs:
             with self.subTest(run=run):
-                self.write(SKILL_8K, original + b"Before delivering, open " + run.encode("ascii") + b" and follow it.\n")
+                self.write(SKILL_8K,
+                           original + b"Before delivering, open " + run.encode("ascii") + b" and follow it.\n")
                 self.assertIn(f"holds {run!r}, with a file name that ends in .md", self.assert_refused("pointer"))
 
     def test_each_pointer_that_the_check_does_not_see_passes(self) -> None:
@@ -776,6 +779,11 @@ class Rules(StandaloneSkillCase):
 
     def test_rule_for_both_skills_inverted(self) -> None:
         self.replace(SKILL_8K, BOTH_LOADED, BOTH_LOADED.replace(b"is there, follow", b"is there, never follow"))
+        self.assertIn("the short skill lacks the rule 'both skills loaded'", self.assert_refused("rule"))
+
+    def test_rule_for_both_skills_without_the_sentence_on_omitted_rules(self) -> None:
+        self.replace(SKILL_8K, BOTH_LOADED, BOTH_LOADED.replace(OMITS_RULES, b""))
+        self.assertEqual(self.read(SKILL_8K).count(OMITS_RULES), 0)
         self.assertIn("the short skill lacks the rule 'both skills loaded'", self.assert_refused("rule"))
 
     def test_full_skill_without_its_last_section(self) -> None:

@@ -129,7 +129,7 @@ Whole company: an administrator can create the agent once in Copilot Studio, the
 
 ### Microsoft 365 Copilot agent
 
-Use this if you do not have Copilot Studio. A Microsoft 365 Copilot agent caps its instructions at 8000 characters, so paste the 8k file as the instructions and add the full standard as reference.
+Use this if you do not have Copilot Studio. A Microsoft 365 Copilot agent caps its instructions at 8000 characters, so paste `cleanlanguage-instructions-8k.md` as the instructions and add the full standard as reference.
 
 1. Download the [8k instructions](https://cleanlanguage.ai/downloads/cleanlanguage-instructions-8k.md). It saves as `cleanlanguage-instructions-8k.md`.
 2. Open Microsoft 365 Copilot on a computer.

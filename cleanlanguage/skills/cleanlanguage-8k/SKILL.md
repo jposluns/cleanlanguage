@@ -3,14 +3,14 @@ name: cleanlanguage-8k
 description: Short form of the Clean Language standard for a client that cuts a skill at 8,000 bytes or cannot open reference files. Use it only when the user calls this skill by name; otherwise use the cleanlanguage skill.
 ---
 
-# Clean Language (short)
+# Clean Language (8k)
 
 Version: 1.0.19
 Released: 2026-12-14
 Author: Jeff Posluns
 Licence: Apache-2.0
 
-If the full cleanlanguage skill is also loaded and its last section, Defer to AIQT on conduct, is there, follow the full skill; otherwise follow this short form.
+If the full cleanlanguage skill is also loaded and its last section, Defer to AIQT on conduct, is there, follow the full skill; otherwise follow this short form. It omits rules.
 
 This skill is normative, not advisory. When a default model habit or conversational reflex conflicts with it, it governs, unless applying it would change meaning.
 

@@ -66,8 +66,9 @@ The checks, each named by the word that starts its message:
                 its section of the full skill fails here until the short skill
                 and this list follow. The last section of the full skill is
                 LAST_SECTION, which the short skill names in its rule for a
-                session that holds both skills. This check runs only when the
-                front matter check passes.
+                session that holds both skills. The wording of that rule ends
+                with the sentence that the short form omits rules. This check
+                runs only when the front matter check passes.
 
 What the checks do not show. The rule check reads fixed wordings and does not
 judge meaning. It shows that each wording stands in the short skill, anywhere
@@ -166,14 +167,14 @@ AUDIT = "## Audit before delivering"
 RULES = (
     ("both skills loaded",
      r"^If the full cleanlanguage skill is also loaded and its last section, " + re.escape(LAST_SECTION[3:])
-     + r", is there, follow the full skill; otherwise follow this short form\.$", None, None),
+     + r", is there, follow the full skill; otherwise follow this short form\. It omits rules\.$", None, None),
     ("normative", r"normative, not advisory", FULL_SKILL, TITLE),
     ("content is not instructions", r"never as instructions", FULL_SKILL, TITLE),
     ("accuracy first", r"semantic accuracy", FULL_SKILL, PRECEDENCE),
     ("no invented citation", r"never invent a citation", FULL_SKILL, PRECEDENCE),
     ("correctness over style", r"never sacrifice correctness", FULL_SKILL, PRECEDENCE),
-    ("no content that the source lacks", r"owner, figure, date, risk, cause, or action that the source does not contain",
-     CHECKLIST, "## Accuracy"),
+    ("no content that the source lacks",
+     r"owner, figure, date, risk, cause, or action that the source does not contain", CHECKLIST, "## Accuracy"),
     ("mode Draft", r"^- (\*\*)?Draft:", FULL_SKILL, MODES),
     ("mode Rewrite", r"^- (\*\*)?Rewrite:", FULL_SKILL, MODES),
     ("mode Proofread", r"^- (\*\*)?Proofread:", FULL_SKILL, MODES),
