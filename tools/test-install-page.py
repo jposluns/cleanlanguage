@@ -594,7 +594,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "60e578f28c92ee605efd18de24d1b75f9218144f74761f5a4eddefb5873e58c2"
+GATE_SHA256 = "266c2233ced122e53157a380ebc2dc3fb90719cb62d3f36ecd03709cf3404854"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -855,7 +855,6 @@ SWITCH = "the page carries the light and dark switch 0 times"
 MISNESTED = "open inside it; a browser may keep that element open, reopen it or ignore the end tag"
 # The gate's words for a </p> that the parser meets while it holds no p open.
 STRAY_P = "closes no open p, as the parser holds them; a browser can make an empty p element from such an end tag"
-P_ENDED = "starts inside an open p, as the parser holds them; a browser ends the p at that start tag"
 # The start tag of the check fold with that of its summary: the first details of the page that carries no
 # attribute, which stands directly after the check label and holds the 3 check commands.
 FOLD_START = "<details><summary>"
@@ -1547,25 +1546,6 @@ def change_line(marker: str, change):
         if len(at) != 1 or change(lines[at[0]]) == lines[at[0]]:
             raise AssertionError(f"{len(at)} lines of {PAGE} hold {marker!r}, not exactly 1 that the case changes")
         lines[at[0]] = change(lines[at[0]])
-        path.write_text("\n".join(lines), encoding="utf-8")
-    return apply
-
-
-def by_plugin_pre(change):
-    """Write the lines that change(lead, top, end, first, second) gives over 5 lines of the page: the p before the
-    pre of the plugin's install command, the 2 lines of that pre and the 2 p elements after it, found by the start
-    tag of the pre, whatever words the lines hold now. It raises unless exactly 1 line starts with that start tag,
-    the pre ends on its 2nd line and each of the 3 p elements is 1 line from <p> to </p>."""
-    def apply(root: Path) -> None:
-        path = root / PAGE
-        lines = path.read_text(encoding="utf-8").split("\n")
-        at = [index for index, line in enumerate(lines) if line.startswith('<pre id="plugin-install"')]
-        part = lines[at[0] - 1:at[0] + 4] if len(at) == 1 else []
-        if len(part) != 5 or not part[2].endswith("</pre>") or not all(
-                line.startswith("<p>") and line.endswith("</p>") for line in (part[0], part[3], part[4])):
-            raise AssertionError(f"{PAGE} does not hold the pre of the plugin's install command on 2 lines between "
-                                 "a p and 2 more, each on 1 line")
-        lines[at[0] - 1:at[0] + 4] = change(*part)
         path.write_text("\n".join(lines), encoding="utf-8")
     return apply
 
@@ -2444,8 +2424,9 @@ CASES = [
     ("a check command inside a 2nd closed details in the check fold",
         wrap(PAGE, '<pre id="check-win"', "</pre>", "<details><summary>Windows</summary>", "</details>"),
         (1, "the check procedure's check-win command does not stand directly in the check fold")),
-    # A 2nd closed details inside a check command keeps its text hidden once the check fold is opened, so that
-    # text is no folded text of the command.
+    # A 2nd closed details inside a check command keeps its text outside its first summary hidden once the check
+    # fold is opened, so that text is no folded text of the command. A reader then sees the text of that first
+    # summary, and the gate does not keep it either, failing closed.
     *[(f"the text of the {cid} command inside a 2nd closed details in its pre",
        change_line(f'<pre id="{cid}"', lambda line: re.sub(r"</button>(.*)</pre>",
                                                            r"</button><details>\1</details></pre>", line)),
@@ -3062,23 +3043,6 @@ CASES = [
         change_line('<p id="test">', lambda line: line + "</p>"), (1, STRAY_P)),
     ("a </p> with no p open directly in div.doc before the p of the parent link",
         edit(PAGE, '<p class="up">', '</p><p class="up">'), (1, STRAY_P)),
-    # A browser ends an open p at the start tag of a block element, where the parser keeps it open, so a </p> after
-    # it is stray for a browser and not for the parser. The gate refuses that start tag inside an open p (P_CLOSERS):
-    # a p, whose own </p> then closes it and leaves the 2nd </p> stray; a pre; a ul, with its li; and a div.
-    ("a p left open before the next p, with a 2nd </p> after that one",
-        by_plugin_pre(lambda lead, top, end, first, second: [lead, top, end, first[:-len("</p>")], second + "</p>"]),
-        (1, P_ENDED)),
-    ("the </p> of a p moved behind the pre after it",
-        by_plugin_pre(lambda lead, top, end, first, second: [lead[:-len("</p>")], top, end + "</p>", first, second]),
-        (1, P_ENDED)),
-    ("a ul with 1 li inside a p",
-        by_plugin_pre(lambda lead, top, end, first, second:
-                      [lead, top, end, "<p><ul><li>Note</li></ul>" + first[len("<p>"):], second]),
-        (1, P_ENDED)),
-    ("a div inside a p",
-        by_plugin_pre(lambda lead, top, end, first, second:
-                      [lead, top, end, "<p><div>Note</div>" + first[len("<p>"):], second]),
-        (1, P_ENDED)),
     # A browser may close <svg/> at once, so the div after it is not in an svg, and keep the span open past </span>.
     ("a step list after <span class=\"vh\"><svg/><div/></span>",
         edit(PAGE, STEPS, '<span class="vh"><svg/><div/></span>' + STEPS),

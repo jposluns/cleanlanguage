@@ -188,26 +188,25 @@ Gate changes:
   holds no element, and its text is exactly the SHA-256 of its file.
   The gate refuses the end tag of a p where its parser holds no p
   open, anywhere on the page, since a browser can make an empty p
-  element from it. A browser ends an open p at the start tag of a
-  block element, where the parser of the gate keeps it open, so the
-  gate also refuses, anywhere on the page, each start tag at which
-  the HTML standard closes an open p while its parser holds a p
-  open. It reads no bound of that scope, so it also refuses such a
-  start tag inside a button in an open p, failing closed.
-  Of the rules of site/_redirects that reach an
-  install page, the gate passes exactly the 10 lines that fold the
-  family pages, and it requires all 10. In a rule whose source it
-  judged no further before, it refuses a destination that reaches
-  /install/ or that holds a dot segment, and, failing closed, the
-  destination / and an address on another host with no path, such as
-  https://example.org/. It normalizes the path of a pattern before
-  it compares it. The gate reads no
-  plain prose of the page for a checksum or a version. It holds the
-  skill download byte for byte to site-src/release.json and the
-  checksum element of each Markdown download to its file, and of
-  the text of each check command it tests only that the zip name
-  stands somewhere in it; a checksum or another version in any other
-  prose passes it.
+  element from it. That rule follows the open elements of the parser
+  of the gate alone: a browser ends a p, or another element, at some
+  start tags where that parser keeps it open, so an end tag can be
+  stray for a browser and not for the gate, which does not look for
+  that, while tools/build-site.py --main-guard refuses every page
+  under site/ on which the vendored HTML5 parser reports a parse
+  error, which such an end tag is. Of the rules of site/_redirects
+  that reach an install page, the gate passes exactly the 10 lines
+  that fold the family pages, and it requires all 10. In a rule
+  whose source it judged no further before, it refuses a destination
+  that reaches /install/ or that holds a dot segment, and, failing
+  closed, the destination / and an address on another host with no
+  path, such as https://example.org/. It normalizes the path of a
+  pattern before it compares it. The gate reads no plain prose of
+  the page for a checksum or a version. It holds the skill download
+  byte for byte to site-src/release.json and the checksum element of
+  each Markdown download to its file, and of the text of each check
+  command it tests only that the zip name stands somewhere in it; a
+  checksum or another version in any other prose passes it.
 - tools/check-page-metadata.py accepts a published date that is the
   day git shows the page was added, or an earlier day after the date
   of the 1 parent of the commit that added it. It records the first
@@ -228,11 +227,13 @@ Gate changes:
   request ships them: step 1d puts back into it each file that step
   1a evicts from the worktree. tools/check-page-metadata.py is not
   among the 6 gates, since it reads the git history, which that copy
-  lacks. Among the texts that
-  step 4 requires in the install page, the label of the skill
-  download, Download the skill with the name of the zip in round
-  brackets, takes the place of the example file name, which the page
-  no longer holds.
+  lacks. Its exit cleanup also removes the temporary folder of step
+  1d, which holds that copy, when the run ends before step 1d has
+  removed it, and names the folder when it cannot remove it. Among
+  the texts that step 4 requires in the install page, the label of
+  the skill download, Download the skill with the name of the zip in
+  round brackets, takes the place of the example file name, which
+  the page no longer holds.
 - tools/build-site.py also writes 3 passages of the install page
   from the state of site-src/release.json, as it writes the verify
   page's: the end of the lead of the downloads, the opening of the
@@ -273,23 +274,22 @@ tools/test-build-site.py pins for the verify page and the licence
 page, and that tools/test-install-page.py pins for the install gate,
 move with the pinned files. In tools/test-install-page.py the pin of
 the gate's redirect reader, READER_SHA256, goes from 27 digests to
-30: those of path_segment and redirect_problems change, 3 are
-added, for decoded_segment, dot_segment and INSTALL_REDIRECTS, and
-the other 25 stay. tools/test-install-page.py holds refusal cases
-for the rules of the gate named above: the parent link, the ids and
-the order of the h2 headings, the place of the downloads, the form
-of a Markdown download, the check fold and its commands, the step
-list and the link to the test of the general part, the callout
-link, the verified line and the paragraph of a route section, the
-form and the place of a moved id, the end tag of a p with no p open,
-a start tag that ends an open p, and the 10 lines of
-site/_redirects. With the fold the gate reads 1 page where it read
-6, and the cases of the suite for a family page go or move with its
-checks. tools/test-build-site.py gains a case for the hidden text of
-the 2 bar links, and refusal cases for a nav_hidden member that is
-not a string or that holds only white space and for a page path 2
-folders down. tools/test-sitemap.py gains a case that fails when
-the pattern for the pages below /install/ returns to
+30: those of path_segment and redirect_problems change, 3 are added,
+for decoded_segment, dot_segment and INSTALL_REDIRECTS, and the
+other 25 stay. tools/test-install-page.py holds refusal cases for
+the rules of the gate named above: the parent link, the ids and the
+order of the h2 headings, the place of the downloads, the form of a
+Markdown download, the check fold and its commands, the step list
+and the link to the test of the general part, the callout link, the
+verified line and the paragraph of a route section, the form and the
+place of a moved id, the end tag of a p with no p open, and the 10
+lines of site/_redirects. With the fold the gate reads 1 page where
+it read 6, and the cases of the suite for a family page go or move
+with its checks. tools/test-build-site.py gains a case for the
+hidden text of the 2 bar links, and refusal cases for a nav_hidden
+member that is not a string or that holds only white space and for a
+page path 2 folders down. tools/test-sitemap.py gains a case that
+fails when the pattern for the pages below /install/ returns to
 tools/sitemap-config.json, and it holds the old addresses of the 3
 moved pages out of the sitemap. tools/test-page-metadata.py gains
 the value 20260101, a date with no hyphen, among the published and

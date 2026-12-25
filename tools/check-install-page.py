@@ -775,30 +775,12 @@ What it verifies
    in a ``code.sum``, directly in a download and directly in ``div.doc``
    included: the parser reads nothing there, while a browser can make an
    empty ``p`` element from such an end tag (``stray``).
-   That rule reads the parser's open elements, and a browser ends an open
-   ``p`` at the start tag of a block element, where the parser keeps it open.
-   So a start tag at which the HTML standard closes an open ``p``
-   (``P_CLOSERS``: another ``p``, a ``div``, ``ul``, ``ol``, ``li``, ``pre``,
-   ``details``, ``summary``, ``table``, ``hr``, a heading and the rest of
-   that list) fails wherever the parser holds a ``p`` open, at any depth
-   (``p_ended``), as ``tools/build-site.py`` refuses it in a page source: in
-   ``<p>a<p>b</p></p>``, ``<p>a<pre>b</pre></p>`` and
-   ``<p>a<ul><li>b</li></ul></p>`` the last ``</p>`` is stray for a browser
-   and not for the parser. The standard keeps the ``p`` open where a
-   ``button``, ``caption``, ``table``, ``td``, ``th`` or another element that
-   bounds its button scope stands between the ``p`` and that start tag; the
-   gate does not read those bounds, so ``<p><button><div>x</div></button></p>``
-   fails too, failing closed, and the committed page has no such markup.
-   What this rule does not see: a ``p`` that a browser ends by other means
-   than 1 of those start tags or an end tag that the parser reads, at an
-   ``rb``, ``rp``, ``rt`` or ``rtc`` start tag in a ``ruby``
-   (``<ruby><p>x<rt>y</rt></p></ruby>``) or at the start tag of a table part
-   in a table
-   (``<table><tr><td><p>x<td>y</td></p></td></tr></table>``), after which a
-   ``</p>`` is stray for a browser and not for the parser. Each of those tags
-   fails ``PAGE_TAGS`` on the page. ``P_CLOSERS`` is written from the
-   standard's rules for a start tag in the body and is not compared with a
-   browser here.
+   That rule follows the open elements of this parser alone. A browser ends
+   a ``p``, or another element, at some start tags where this parser keeps
+   it open, so an end tag can be stray for a browser and not here; this gate
+   does not look for that. ``tools/build-site.py --main-guard`` refuses
+   every page under ``site/`` on which the vendored HTML5 parser reports a
+   parse error, which such an end tag is.
 9. On the page, every ``meta``, ``link`` and ``base`` element, at any
    depth, shown or hidden, and every ``meta``, ``link`` and ``base`` start tag
    that a text match finds, a tag in a comment included, is 1 that the
@@ -1331,18 +1313,6 @@ IMPLIED_ENDS = {
     "optgroup": ("select",), "option": ("datalist", "optgroup", "select"), "tbody": ("table",), "tfoot": ("table",),
     "tr": ("table", "tbody", "tfoot", "thead"), "td": ("tr",), "th": ("tr",),
 }
-# Check 8: every start tag at which the tree builder of the HTML standard closes a p element that is open in button
-# scope (its rules for a start tag in the body), the whole list and not only the tags of a page source that the
-# P_CLOSERS of tools/build-site.py holds, because the gate reads a built page, which may hold any tag. The gate refuses
-# each of them while its parser holds a p open at any depth; it does not read the bounds of that scope (a button, a
-# caption, a table, a td or a th among them), so inside such an element in an open p, where a browser keeps the p
-# open, it refuses the start tag too, failing closed. The committed page has no such start tag inside an open p.
-P_CLOSERS = (
-    "address", "article", "aside", "blockquote", "center", "dd", "details", "dialog", "dir", "div", "dl", "dt",
-    "fieldset", "figcaption", "figure", "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hgroup", "hr",
-    "li", "listing", "main", "menu", "nav", "ol", "p", "plaintext", "pre", "search", "section", "summary", "table",
-    "ul", "xmp",
-)
 # Check 8: each table part, with the parents in which the parser counts it as opened, where that parent counts as
 # opened too. Anywhere else, in a template too, the part does not count as opened, so IMPLIED_ENDS holds nothing in it
 # and the gate refuses an end tag that closes it with an element left open inside.
@@ -1753,10 +1723,6 @@ class PageParser(HTMLParser):
         # The line of each </p> that the parser meets while it holds no p open: a browser can make an empty p
         # element from such an end tag, which this parser does not read (check 8).
         self.stray: list[int] = []
-        # The tag and line of each start tag of P_CLOSERS that the parser meets while it holds a p open: a browser
-        # ends the open p there, where this parser keeps it open, so a later </p> can be stray for a browser alone
-        # (check 8).
-        self.p_ended: list[tuple[str, int]] = []
 
     def handle_starttag(self, tag: str, attrs_list) -> None:
         # A browser may keep the first of 2 attributes with the same name, so here <p class="vh" class="x"> hides.
@@ -1768,10 +1734,6 @@ class PageParser(HTMLParser):
         # The parser closes a heading that is the current node at a heading start tag: <h1><h2>x leaves the h1 empty.
         if tag in HEADINGS and self.stack and self.stack[-1]["tag"] in HEADINGS:
             del self.stack[-1]
-        # A browser ends an open p at a start tag of P_CLOSERS, and the parser keeps it open, so check 8 refuses that
-        # start tag wherever the parser holds a p open, as tools/build-site.py does in a page source.
-        if tag in P_CLOSERS and any(frame["tag"] == "p" for frame in self.stack):
-            self.p_ended.append((tag, self.getpos()[0]))
         parent = self.stack[-1] if self.stack else None
         # At a table start tag whose nearest enclosing caption, table, td or th, as the parser holds them, is a table,
         # that table and everything the parser holds inside it stop counting as opened (check 8). The search reads
@@ -1957,8 +1919,10 @@ class PageParser(HTMLParser):
         elif hidden and not self.stack[-1]["veiled"] and sum(frame["closed"] for frame in self.stack) == 1:
             # Text whose only hiding is 1 closed details sits in an openable fold: every open element keeps it apart
             # ("folded"), for the check commands of check 1, which stand in the check fold (download_problems). Text
-            # in a closed details inside another stays hidden when the outer one is opened, so it is not kept. It
-            # counts as visible text for nothing, a step included.
+            # in a closed details inside another is not kept: outside the first summary of the inner details it stays
+            # hidden when the outer one is opened. A reader then sees the text of that first summary, and the gate
+            # does not keep it either, so a check command whose only text stands there fails, failing closed. Kept
+            # text counts as visible text for nothing, a step included.
             for frame in self.stack:
                 frame["element"]["folded"] += data
 
@@ -2045,8 +2009,8 @@ def parse(text: str, inert_tags: tuple[str, ...] | None = None) -> PageParser:
 
 def common_checks(where: str, text: str, parser: PageParser) -> list[str]:
     """Checks 2, 3 (duplicates), 5 and 6, and check 8's refusals of a page without the doctype, of an end tag that
-    closes an element other than the innermost, of a </p> where no p is open, of a start tag of P_CLOSERS inside an
-    open p and of a later html or body start tag with attributes, which hold on the page."""
+    closes an element other than the innermost, of a </p> where no p is open and of a later html or body start tag
+    with attributes, which hold on the page."""
     problems: list[str] = []
     for carrier in parser.retired:
         problems.append(f"{where}: the retired selector attribute appears on {carrier}; this site no longer uses select.js.")
@@ -2066,10 +2030,6 @@ def common_checks(where: str, text: str, parser: PageParser) -> list[str]:
     for line in parser.stray:
         problems.append(f"{where}: </p> on line {line} closes no open p, as the parser holds them; a browser can make "
                         "an empty p element from such an end tag, which this gate does not read.")
-    for tag, line in parser.p_ended:
-        problems.append(f"{where}: <{tag}> on line {line} starts inside an open p, as the parser holds them; a browser "
-                        "ends the p at that start tag, so a later </p> can make an empty p element that this gate does "
-                        "not read, and tools/build-site.py refuses such a start tag in a page source too.")
     loads = LoadScan(text)
     loads.feed(text)
     loads.close()
