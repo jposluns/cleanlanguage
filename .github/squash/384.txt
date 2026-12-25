@@ -191,10 +191,10 @@ Gate changes:
   element from it. That rule follows the open elements of the parser
   of the gate alone: a browser ends a p, or another element, at some
   start tags where that parser keeps it open, so an end tag can be
-  stray for a browser and not for the gate, which does not look for
-  that, while tools/build-site.py --main-guard refuses every page
-  under site/ on which the vendored HTML5 parser reports a parse
-  error, which such an end tag is. Of the rules of site/_redirects
+  stray for a browser and not for the gate. The gate does not look
+  for such an end tag. tools/build-site.py --main-guard refuses every
+  page under site/ on which the vendored HTML5 parser reports a parse
+  error. Of the rules of site/_redirects
   that reach an install page, the gate passes exactly the 10 lines
   that fold the family pages, and it requires all 10. In a rule
   whose source it judged no further before, it refuses a destination
@@ -227,9 +227,14 @@ Gate changes:
   request ships them: step 1d puts back into it each file that step
   1a evicts from the worktree. tools/check-page-metadata.py is not
   among the 6 gates, since it reads the git history, which that copy
-  lacks. Its exit cleanup also removes the temporary folder of step
-  1d, which holds that copy, when the run ends before step 1d has
-  removed it, and names the folder when it cannot remove it. Among
+  lacks. The exit cleanup of tools/release-dry-run.sh also removes
+  the temporary folder of step 1d, which holds that copy, when the
+  run ends while the script holds the name of that folder, and names
+  the folder when it cannot remove it. Step 1d clears that name
+  before it removes the folder itself, so that the exit cleanup
+  cannot remove a folder that another process makes later under that
+  name; a signal that ends the run between that clearing and that
+  removal, or a failure of that removal, leaves the folder behind. Among
   the texts that step 4 requires in the install page, the label of
   the skill download, Download the skill with the name of the zip in
   round brackets, takes the place of the example file name, which
@@ -296,7 +301,9 @@ the value 20260101, a date with no hyphen, among the published and
 modified stamps that the gate must report as malformed.
 tools/test-release-dry-run-refs.py gains a case for each of the 6
 gates of step 1d, a case that fails when the copy of step 1d lacks
-an evicted pair and a case for each of the 16 lines of
+an evicted pair, 3 cases on the temporary folder of step 1d (a copy
+that fails, a refused gate with a removal that fails, and a signal
+during the removal by the step) and a case for each of the 16 lines of
 site/_redirects named above, and its list of the texts of step 4
 follows the script. tools/test-release-links.py and
 tools/test-release-checksum-live.py give the install entry of their

@@ -698,7 +698,7 @@ message "fatal: not a git repository" fails the second run, so the top-folder ca
 .git, with a bound of 1 second and with first on PATH a git stand-in that sleeps for 30 seconds.
 The question must fail with the message that the stand-in ran longer than its bound and was killed.
 
-5 more cases, the hosted-state cases, run the script with the real tools on a hosted tree that they
+6 more cases, the hosted-state cases, run the script with the real tools on a hosted tree that they
 build once, in a temporary folder. That tree is a clone of the checkout, made with git clone
 --no-local, since the page metadata gate reads the history of each page, with the tracked files of
 the checkout written over it and committed when they differ, so the code under test is the
@@ -763,10 +763,20 @@ refused that gate once, and the last 2 lines of standard error must be the scrip
 gate refused the pre-tag placeholder state with exit 7 and then the exit cleanup's message that it
 could not remove that folder, which names it. A script that removes that folder before it reads
 what the gates returned ends at the refused removal, without the first of those 2 messages, and
-fails this case. These 5 cases are the exception to the first sentence of the residual of the test
-below: they run the real packaging, gates and site rewrite, with only the git wrapper and, first
-on PATH, a grep stand-in in the fault case and the copy case, a cp stand-in in the copy-failure
-case, and a python3 and an rm stand-in in the gate-removal case.
+fails this case. The hosted folder-signal case runs the script once with an rm stand-in, first on
+PATH, that runs rm for every call other than the first that is given exactly -rf and a folder that
+holds a folder named tree, the removal of the temporary folder of that step by the step itself. At
+that call it records the folder, removes it, makes a new folder under its name, as another process
+that mktemp gives that name would, with 1 file in it, named later, sends TERM to the process above
+it, the bash that runs the script, and exits 0. The stand-in must have acted once, on a folder of
+the run's TMPDIR, the run must end by TERM, as its exit status shows, and the new folder must still
+be there after the run, with that file as its only entry and the text the stand-in wrote in it. A
+script that removes that folder while it still holds its name fails this case, since its exit
+cleanup then removes the new folder. These 6 cases are the exception to the first sentence of the
+residual of the test below: they run the real packaging, gates and site rewrite, with only the git
+wrapper and, first on PATH, a grep stand-in in the fault case and the copy case, a cp stand-in in
+the copy-failure case, a python3 and an rm stand-in in the gate-removal case, and an rm stand-in in
+the folder-signal case.
 
 2 more cases, the source cases, run no script: each builds the hosted tree once more, in the same
 way, from a source other than the checkout, a clone of the hosted tree on a branch of its own. The
@@ -3919,8 +3929,9 @@ if [ "$#" -eq 3 ] && [ "$1" = -q ] && [ "$2" = {record} ] && [ "$3" = site-src/r
 fi
 exec {real} "$@"
 """
-# The commands of the stand-ins of the copy-failure case and the gate-removal case, which the docstring
-# describes: each stand-in runs its commands and then the real tool, for every call that they do not end.
+# The commands of the stand-ins of the copy-failure case, the gate-removal case and the folder-signal case,
+# which the docstring describes: each stand-in runs its commands and then the real tool, for every call that
+# they do not end.
 HOSTED_CP = """if [ "$#" -eq 3 ] && [ "$1" = -R ] && [ "$2" = . ] && [ "${{3##*/}}" = tree ]; then
   printf '%s\\n' "$3" >> {case}/refused || exit 97
   exit 1
@@ -3933,6 +3944,15 @@ fi
 """
 HOSTED_RM = """if [ "$#" -eq 2 ] && [ "$1" = -rf ] && [ -f {case}/refused ] && [ "$2" = "$(cat {case}/refused)" ]; then
   exit 1
+fi
+"""
+HOSTED_LATER_RM = """if [ "$#" -eq 2 ] && [ "$1" = -rf ] && [ -d "$2/tree" ] && [ ! -e {case}/signalled ]; then
+  printf '%s\\n' "$2" >> {case}/signalled || exit 97
+  {real} -rf "$2" || exit 97
+  mkdir "$2" || exit 97
+  printf 'later\\n' > "$2/later" || exit 97
+  kill -TERM "${{PPID}}" || exit 97
+  exit 0
 fi
 """
 
@@ -4088,7 +4108,8 @@ class HostedStateCases(unittest.TestCase):
         for tool, commands in stand_ins:
             real = shutil.which(tool, path=self.env["PATH"])
             self.assertIsNotNone(real, f"no {tool} on PATH")
-            (case / tool).write_text("#!/bin/sh\n" + commands.format(case=shlex.quote(str(case)))
+            (case / tool).write_text("#!/bin/sh\n" + commands.format(case=shlex.quote(str(case)),
+                                                                     real=shlex.quote(real))
                                      + f"exec {shlex.quote(real)} \"$@\"\n", encoding="utf-8")
             (case / tool).chmod(0o755)
         env = dict(self.env)
@@ -4125,6 +4146,22 @@ class HostedStateCases(unittest.TestCase):
                           f"release-dry-run: the exit cleanup could not remove the folder {refused[0]}", ""],
                          "the run did not end with the message of the refused gate and then that of the exit "
                          f"cleanup\n{out}{err}")
+
+    def test_a_signal_during_the_removal_of_the_temporary_folder_removes_no_later_folder(self):
+        # The docstring describes this case: at the removal of the temporary folder of step 1d by that step,
+        # the rm stand-in removes it, makes a new folder under its name and ends the run with TERM.
+        case, (code, out, err) = self.dry_run("folder-signal", stand_ins=(("rm", HOSTED_LATER_RM),))
+        signalled = lines_of(case / "signalled") if (case / "signalled").exists() else []
+        self.assertEqual([Path(folder).parent for folder in signalled], [self.tmp],
+                         f"the rm stand-in did not act once, on a folder of TMPDIR\n{out}{err}")
+        self.assertEqual(code, -signal.SIGTERM, f"the run did not end by TERM\n{out}{err}")
+        later = Path(signalled[0])
+        self.assertTrue(later.is_dir() and not later.is_symlink(),
+                        f"the run removed the folder made later under the name {later}\n{out}{err}")
+        self.assertEqual(sorted(entry.name for entry in later.iterdir()), ["later"],
+                         "the folder left under that name does not hold only the file made later")
+        self.assertTrue(holds_exactly(later / "later", b"later\n"),
+                        "the file left in that folder is not the file made later")
 
     def test_the_copy_of_the_pre_tag_state_holds_the_evicted_pair(self):
         # The docstring describes this case. The hosted tree holds 5 pairs, the cap, so step 1a evicts the

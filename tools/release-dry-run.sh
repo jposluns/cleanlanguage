@@ -429,9 +429,11 @@ turn_off_filters "${filter_drivers}${attributes_drivers}"
 # call and before that record leaves the registration behind. The exit
 # cleanup also tries to remove the temporary folder of step 1d, which holds
 # the copy of the worktree and the copies of the evicted files, with the same
-# care: only once the script holds its name, which only the mktemp of step 1d
+# care: only while the script holds its name, which only the mktemp of step 1d
 # gives it, so the folder is one that this run made. It names that folder too
-# when it could not remove it.
+# when it could not remove it. Step 1d clears that name before its own removal
+# of the folder, so that removal has a window of the same kind as that of the
+# file.
 attr_source_log=""
 worktree=""
 worktree_added=""
@@ -1025,10 +1027,14 @@ done
 #     cleanup. Once the gates have run, the step first fails the run on a
 #     gate that refused, which again leaves the folder to the exit
 #     cleanup, so a removal that fails never keeps the message of that
-#     refusal from the run. Only then does it remove the folder itself: a
-#     removal that fails there fails the run with a message that names the
-#     folder, and after the removal the step clears the name of the
-#     folder.
+#     refusal from the run. Only then does it clear the name of the
+#     folder, so that the exit cleanup cannot remove a folder that another
+#     process makes later under that name, and then remove the folder
+#     itself, through a second variable: a removal that fails there fails
+#     the run with a message that names the folder. The folder stays
+#     behind when that removal fails, and when a signal ends the run after
+#     the step has cleared the name and before it has removed the folder,
+#     since the exit cleanup has no name to remove by then.
 placeholder_checksum="0000000000000000000000000000000000000000000000000000000000000000"
 pretag_dir="$(mktemp -d)" || fail "could not make a folder for the pre-tag placeholder state"
 if [ "${#evicted_files[@]}" -gt 0 ]; then
@@ -1064,8 +1070,9 @@ pretag_rc=0
 ) || pretag_rc=$?
 [ "${pretag_rc}" -eq 0 ] \
   || fail "a gate refused the pre-tag placeholder state (exit ${pretag_rc}), which a version-bump pull request ships"
-rm -rf "${pretag_dir}" || fail "could not remove the folder ${pretag_dir} of the pre-tag placeholder state"
+pretag_folder="${pretag_dir}"
 pretag_dir=""
+rm -rf "${pretag_folder}" || fail "could not remove the folder ${pretag_folder} of the pre-tag placeholder state"
 
 # 2. Point the site at the dry-run release, exactly as the orchestrator's
 #    post-release flip does,

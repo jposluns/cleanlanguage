@@ -778,9 +778,9 @@ What it verifies
    That rule follows the open elements of this parser alone. A browser ends
    a ``p``, or another element, at some start tags where this parser keeps
    it open, so an end tag can be stray for a browser and not here; this gate
-   does not look for that. ``tools/build-site.py --main-guard`` refuses
-   every page under ``site/`` on which the vendored HTML5 parser reports a
-   parse error, which such an end tag is.
+   does not look for such an end tag. ``tools/build-site.py --main-guard``
+   refuses every page under ``site/`` on which the vendored HTML5 parser
+   reports a parse error.
 9. On the page, every ``meta``, ``link`` and ``base`` element, at any
    depth, shown or hidden, and every ``meta``, ``link`` and ``base`` start tag
    that a text match finds, a tag in a comment included, is 1 that the
