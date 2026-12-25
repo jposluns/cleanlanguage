@@ -6459,7 +6459,7 @@ class WholePageTest(unittest.TestCase):
                 self.page.write_text(page, encoding="utf-8")
                 config = json.loads(original)
                 config["base"] = "/draft/"
-                next(entry for entry in config["pages"] if entry["id"] == "install")["nav_label"] = "Install it"
+                next(entry for entry in config["pages"] if entry["id"] == "install")["nav_label"] = "Install now"
                 site_json.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
                 exclude_draft_home(self.root)
                 with contextlib.redirect_stdout(io.StringIO()):

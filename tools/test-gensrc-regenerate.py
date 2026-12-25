@@ -444,15 +444,11 @@ SITE_BUILD_READS = (
     "site-src/release.json",
     "site-src/examples-commentary.json",
     "site-src/pages/home.html",
+    "site-src/pages/about.html",
     "site-src/pages/standard.html",
     "site-src/pages/examples.html",
     "site-src/pages/patterns.html",
     "site-src/pages/install.html",
-    "site-src/pages/install-claude.html",
-    "site-src/pages/install-chatgpt.html",
-    "site-src/pages/install-gemini.html",
-    "site-src/pages/install-copilot.html",
-    "site-src/pages/install-other-ai.html",
     "site-src/pages/verify.html",
     "site-src/pages/instructions.html",
     "site-src/pages/channels.html",
@@ -468,20 +464,16 @@ SITE_BUILD_READS = (
 # of tools/set-release-links.py reads these and site/404.html.
 SITE_PAGES = (
     "site/index.html",
-    "site/standard/index.html",
+    "site/about/index.html",
+    "site/details/index.html",
     "site/examples/index.html",
     "site/patterns/index.html",
     "site/install/index.html",
-    "site/install/claude/index.html",
-    "site/install/chatgpt/index.html",
-    "site/install/gemini/index.html",
-    "site/install/copilot/index.html",
-    "site/install/other-ai/index.html",
     "site/verify/index.html",
-    "site/instructions/index.html",
+    "site/for-ai/index.html",
     "site/channels/index.html",
     "site/checklist/index.html",
-    "site/demo/index.html",
+    "site/use/index.html",
     "site/disclosure/index.html",
     "site/license/index.html",
 )
@@ -499,9 +491,11 @@ UNDECLARED_READS = {
     "site/_redirects": (
         *SITE_BUILD_READS,
         *SITE_PAGES,
+        *HAND_EDITED,
         "site/404.html",
         "site/_redirects",
         "site/_headers",
+        "INSTALL.md",
         "tools/check-headers.py",
         "cleanlanguage/skills/cleanlanguage/SKILL.md",
         "cleanlanguage/skills/cleanlanguage/references/examples.md",
@@ -511,7 +505,6 @@ UNDECLARED_READS = {
     "site/sitemap.xml": (
         *SITE_PAGES,
         "site/**",
-        "site/install/**",
         "site/sitemap.xml",
         "site-src/site.json",
         "tools/web_metadata.py",
@@ -1745,8 +1738,9 @@ class RegenerateTest(unittest.TestCase):
 
     def test_control_undeclared_reads_name_each_read_and_nothing_stale(self):
         # Negative control: a new read of a file in a folder that UNDECLARED_READS lists only as a listing, or that
-        # held hand-edited files and was once listed whole, fails, and so does a new read of a file of HAND_EDITED
-        # in a folder of WHOLE_FOLDERS, while one of another file in such a folder passes, as the residuals say; a
+        # held hand-edited files and was once listed whole, fails, and the real reads of the files of HAND_EDITED
+        # by the release writer are covered only by UNDECLARED_READS naming them, never by their folder of
+        # WHOLE_FOLDERS, while a read of another file in such a folder passes, as the residuals say; a
         # key that is not a registry target, a path that covers no read of its entry's run, a folder of
         # WHOLE_FOLDERS that no entry lists, and a path of HAND_EDITED that is not a file in such a folder each
         # fail; and a source in a folder whose listing UNDECLARED_READS names, or one moved there from
@@ -1757,8 +1751,6 @@ class RegenerateTest(unittest.TestCase):
                                     ("site/_redirects", "site/robots.txt", True),
                                     ("site/sitemap.xml", "site/robots.txt", True),
                                     ("tools/portable-text-skill-source.sha256", "site-src/pages/new.html", True),
-                                    ("site/_redirects", HAND_EDITED[0], True),
-                                    ("site/_redirects", HAND_EDITED[1], True),
                                     ("site/_redirects", "site/downloads/new-release.zip", False),
                                     ("site/_redirects", "tools/vendor/new.py", False)):
             with self.subTest(target=target, read=read):
@@ -1767,7 +1759,11 @@ class RegenerateTest(unittest.TestCase):
                                 for number, run in enumerate(runs))
                 problems = source_problems(found, mutated)
                 self.assertEqual(any(f"reads {read}, " in problem for problem in problems), fails, problems)
+        unlisted = dict(UNDECLARED_READS, **{"site/_redirects": tuple(
+            path for path in UNDECLARED_READS["site/_redirects"] if path not in HAND_EDITED)})
         for undeclared, whole, hand, needle in (
+                (unlisted, WHOLE_FOLDERS, HAND_EDITED, f"reads {HAND_EDITED[0]}, "),
+                (unlisted, WHOLE_FOLDERS, HAND_EDITED, f"reads {HAND_EDITED[1]}, "),
                 (dict(UNDECLARED_READS, **{"site/old.xml": ("site/old.xml",)}), WHOLE_FOLDERS, HAND_EDITED,
                  "UNDECLARED_READS lists site/old.xml, which is not the target of a registry entry"),
                 (dict(UNDECLARED_READS, **{"site/sitemap.xml": (*UNDECLARED_READS["site/sitemap.xml"],

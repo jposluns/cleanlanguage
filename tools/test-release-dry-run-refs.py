@@ -250,8 +250,8 @@ cleanup cannot remove the file of the check and writes its message, 3 times: wit
 refused with exit 3 and made to a pipe with no reader, each by the function of the cleanup case.
 Each run must end by TERM, as its exit status shows, and leave that file in TMPDIR, the message must
 be on standard error only when its write is made, and the function must have refused that write once
-in each of the other 2 runs. No case sends a signal while mktemp runs, or makes the exit cleanup's
-removal of a folder fail.
+in each of the other 2 runs. No case sends a signal while mktemp runs, and only the hosted gate-removal
+case makes the exit cleanup's removal of a folder fail.
 
 1 more case, the line-ending case, runs the locale case and the second signal case again, each
 once with a writer of the file made later that ends the line later with a CRLF and once with one
@@ -301,19 +301,20 @@ after git's warning that names the ref, and print the version line only in the r
 
 1 more case, the grep case, runs the dry run with a grep stand-in, first on PATH, that records each
 of its runs among the git calls and exits 2, as grep does when it cannot read a file, when it is
-given both the text and the file that the run names, and otherwise runs grep. Step 4 makes 7
-searches for a text that must be absent, at its 4 calls of assert_lacks, 3 of them in loops that
-run twice: 3 in each of the 2 pages
-and 1 in site-src/site.json. The 7 runs name, in turn, each of those 7 searches: the old zip name,
-the old version and the sentinel date in each page, and the sentinel date in site-src/site.json.
+given both the text and the file that the run names, and otherwise runs grep. Step 4 makes 9
+searches for a text that must be absent, at its 5 calls of assert_lacks, 3 of them in loops: 2
+loops over the 2 release pages and 1 over those 2 and the instructions page. The 9 runs name, in
+turn, each of those 9 searches: the old zip name and the old version in each of the 2 release
+pages, the sentinel date in each of the 3 pages, the sentinel date in site-src/site.json, and
+the old skill version in the instructions page.
 Each run must fail with exit 1 at that search, after the version line, with the script's message
 that it could not search that file, and record nothing after it other than the exit cleanup's git
 worktree remove.
 
 1 more case, the match case, runs the dry run with a grep stand-in, first on PATH, that records each
 of its runs among the git calls and, when it is given both the text and the file that the run
-names, first appends to that file a text that the search matches, and then runs grep. The 7 runs
-name, in turn, each of the 7 searches of the grep case, so grep finds a match in each. Each run must
+names, first appends to that file a text that the search matches, and then runs grep. The 9 runs
+name, in turn, each of the 9 searches of the grep case, so grep finds a match in each. Each run must
 fail with exit 1 at that search, after the version line, with exactly the script's message for that
 search, and record nothing after it other than the exit cleanup's git worktree remove. The script at
 main passes this case too, since a match there already failed the run with the same message: the
@@ -323,10 +324,12 @@ the run.
 1 more case, the missing-text case, runs the dry run with a grep stand-in, first on PATH, that records
 each of its runs among the git calls and, when it is given exactly -q, the text and the file that the
 run names, first removes from that file every line that the search matches, which it requires grep to
-have found before and to find no longer, and then runs grep, which exits 1. Step 4 makes 22 searches
-for a text that must be present through assert_contains, at its 19 lines that call it, 3 of them in
-loops that run twice: 5 in site/_redirects, 6 in the install page, 7 in the verify page and 2 each in
-site-src/release.json and site-src/site.json. The 22 runs name, in turn, each of those 22 searches.
+have found before and to find no longer, and then runs grep, which exits 1. Step 4 makes 26 searches
+for a text that must be present through assert_contains, at its 20 lines that call it, 3 of them in
+loops that run 3 times (2 over the 2 release pages and the instructions page, 1 over those 3 page
+ids): 5 in site/_redirects, 6 in the install page, 7 in the verify page, 3 in the
+instructions page, 2 in site-src/release.json and 3 in
+site-src/site.json. The 26 runs name, in turn, each of those 26 searches.
 Each run must fail with exit 1 at that search, after the version line, with exactly the script's
 message for that search, which names the file and the text, and record nothing after it other than
 the exit cleanup's git worktree remove.
@@ -334,21 +337,57 @@ the exit cleanup's git worktree remove.
 1 more case, the present-text grep case, runs the dry run with a grep stand-in, first on PATH, that
 records each of its runs among the git calls and exits 2, as that of the grep case does, when it is
 given exactly -q, the text and the file that the run names, and otherwise runs grep. The
-22 runs name, in turn, each of the 22 searches of the missing-text case. Since assert_contains reads
+26 runs name, in turn, each of the 26 searches of the missing-text case. Since assert_contains reads
 any exit status of grep other than 0 as a failure, each run must fail in the same way as in the
 missing-text case, with the same message.
 
-1 more case, the sitemap case, covers the 4 searches of step 4 in site/sitemap.xml, which do not run
-through assert_contains, 2 for each of the 2 pages: a grep -A1 that reads the page's entry, the line
+1 more case, the sitemap case, covers the 6 searches of step 4 in site/sitemap.xml, which do not run
+through assert_contains, 2 for each of the 3 pages: a grep -A1 that reads the page's entry, the line
 that names its address and the line after it, and a grep -q that requires that entry to name the dry
 run's date as its lastmod. It runs the dry run with a grep stand-in, first on PATH, that records
 each of its runs among the git calls and, when it is given exactly -A1, the line that names the
 address of the page that the run names and site/sitemap.xml, first requires that file to be the
 stamped sitemap, then rewrites it without that page's entry or with the seed date as that entry's
-lastmod, and then runs grep. The 4 runs name, in turn, each page with each of those 2 changes. Each
+lastmod, and then runs grep. The 6 runs name, in turn, each page with each of those 2 changes. Each
 run must fail with exit 1 at the search that the change defeats, the read of the entry or the search
 for its lastmod, after the version line, with exactly the script's message for that page, and record
 nothing after it other than the exit cleanup's git worktree remove.
+
+1 more case, the placeholder-state case, runs the dry run with a grep stand-in, first on PATH, that
+records each of its runs among the git calls and exits 1 when it is given exactly -q, the record
+line that holds the zero placeholder and site-src/release.json: the read with which the pre-tag
+placeholder step of the script requires the throwaway copy's record to hold the zero placeholder
+once the writer has run there. The run must fail with exit 1, after the version line, with the
+script's message that a gate refused the pre-tag placeholder state as its last line, and record
+nothing after that read other than the exit cleanup's git worktree remove; a script without that
+step, whose run then succeeds, fails this case.
+
+1 more case, the placeholder-gate case, covers the 6 gates that the pre-tag placeholder step runs in
+its throwaway copy once that read has passed: check-release-links, check-links, check-install-page,
+build-site with --check, check-instructions-page and check-headers. It runs the dry run with a python3
+stand-in, first on PATH, that records each of its runs as the python3 wrapper of the fail-closed cases
+does and exits 7 when it is given exactly -I and the gate that the run names while it runs in a folder
+named tree, as the throwaway copy is, and otherwise runs python3; a grep stand-in, first on PATH too,
+records each of its runs among the git calls and runs grep. The 6 runs name, in turn, each of those
+6 gates. In each run the stand-in must have refused that gate once, in a folder of that name, after
+the recorded read of the zero placeholder; the run must fail with exit 1, after the version line, with
+exactly the script's message that a gate refused the pre-tag placeholder state with exit 7 as its last
+line, and record nothing after that refusal other than the exit cleanup's git worktree remove. The
+same gate passes when step 3 runs it in the worktree, so a script whose placeholder step leaves out 1
+of the 6 gates passes the run that names it, which fails this case.
+
+1 more case, the moved-line case, covers the 16 searches of step 4 for the 301 lines of the 8 moved
+and folded page addresses, 1 line for each address with its trailing slash and 1 without it. These
+searches do not run through assert_contains: each is a grep given exactly -qxF, --, the line and
+site/_redirects. The case runs the dry run with a grep stand-in, first on PATH, that records each of
+its runs among the git calls and, when it is given exactly those 4 arguments with the line that the
+run names, first removes that line from the file, which it requires grep to have found there before
+and to find no longer, and then runs grep, which exits 1. The 16 runs name, in turn, each of the 16
+lines. Each run must fail with exit 1 at that search, after the version line, with exactly the
+script's message for a missing moved-page line, which names the line, and record nothing after it
+other than the exit cleanup's git worktree remove. A script that does not search for 1 of the 16
+lines passes the run that names it, which fails this case. No case makes 1 of these 16 searches exit
+with a status above 1.
 
 1 more case, the dirname case, runs the dry run with a dirname stand-in, first on PATH, that records
 each of its runs, prints what dirname prints for its arguments, so a cd given that output would
@@ -410,11 +449,11 @@ script's header to be, word for word, the paragraph of exit codes that the case 
 a status other than 0 and 1 as a failure too, so a header that names only 0 and 1 fails it.
 
 1 more case, the call case, reads the calls of assert_contains and assert_lacks in the script's text
-and requires them to match the 22 searches of the missing-text case and the 7 searches of the grep
+and requires them to match the 26 searches of the missing-text case and the 9 searches of the grep
 case, in number and in order, each call in a loop written out once for each word of its loop: each
-call of assert_contains must give the file and the text of the search at its place among the 22, and
+call of assert_contains must give the file and the text of the search at its place among the 26, and
 each call of assert_lacks the file, the message and, as its last grep argument, the text of the
-search at its place among the 7. It fails with a line that names each call missing from a list and
+search at its place among the 9. It fails with a line that names each call missing from a list and
 each entry of a list with no call. It does not read the script with a regular expression alone:
 bash -n must first read the script with no error and no warning; a restricted bash, with a PATH that
 names an empty folder, then defines the script's text as the body of 1 function, which it does not
@@ -659,7 +698,7 @@ message "fatal: not a git repository" fails the second run, so the top-folder ca
 .git, with a bound of 1 second and with first on PATH a git stand-in that sleeps for 30 seconds.
 The question must fail with the message that the stand-in ran longer than its bound and was killed.
 
-2 more cases, the hosted-state cases, run the script with the real tools on a hosted tree that they
+6 more cases, the hosted-state cases, run the script with the real tools on a hosted tree that they
 build once, in a temporary folder. That tree is a clone of the checkout, made with git clone
 --no-local, since the page metadata gate reads the history of each page, with the tracked files of
 the checkout written over it and committed when they differ, so the code under test is the
@@ -676,8 +715,8 @@ differs from the clone's HEAD, is committed on a branch of its own, so the tree 
 pairs, the cap. Each run of the script has
 DRY_DATE set to that same day and a git wrapper first on PATH, which runs the real git for every
 call and, when the exit cleanup asks git to remove the dry run's worktree, first records the path
-given, the entries of site/downloads/ there and copies of the site/_headers, site/_redirects and
-site-src/site.json of that worktree.
+given, the entries of site/downloads/ there and copies of the site/_headers, site/_redirects,
+site-src/site.json and site/for-ai/index.html of that worktree.
 That call is the first that the exit cleanup makes, and the cleanup runs after the run's last
 step, so the record holds the worktree as the run leaves it, just before the cleanup removes it.
 The hosted success case requires the run to exit 0 with the success message for the next version
@@ -685,8 +724,10 @@ and to make that call once, the entries of site/downloads/ to be those of the ho
 4 files of the oldest pair replaced by the 4 files of the dry-run version's pair, so the flip
 leaves the paired layout at the cap of 5 hosted versions, each of the 3 copies to name no file of
 the oldest pair, which site/_headers and site-src/site.json of the hosted tree name before the
-run, those 2 copies to name every file of the new pair, and the copy of site/_redirects to hold
-the /download line of the new hosted skill zip and to name the new plugin zip. A script whose
+run, those 2 copies to name every file of the new pair, the copy of site/_redirects to hold
+the /download line of the new hosted skill zip and to name the new plugin zip, and the copy of the
+instructions page to name the dry-run version and not the hosted one, since the run reconciles the
+portable renderings and rebuilds that page as a real bump does. A script whose
 eviction leaves a sixth pair fails this case, at the writer's refusal of more pairs than the cap
 allows. The hosted fault case runs the script 4 times with a grep stand-in, first on
 PATH, that runs grep for every call and, just before the search of step 4 for the plugin latest
@@ -696,9 +737,46 @@ that zip to
 site/_headers, site/_redirects or site-src/site.json. Each run must exit 1 without the success
 message, with the script's message that the zip is still in place after the flip, or that the file
 still names the removed zip, as its last line. A script without that check goes on to step 5, so
-it fails each of the 4 runs. These 2 cases are the exception to the first sentence of the residual
-of the test below: they run the real packaging, gates and site rewrite, with only the git wrapper
-and, in the fault case, the grep stand-in first on PATH.
+it fails each of the 4 runs. The hosted copy case runs the script once with another grep stand-in,
+first on PATH, that runs grep for every call and, when it is given exactly -q, the record line that
+holds the zero placeholder and site-src/release.json, the read that the pre-tag placeholder step
+makes in its throwaway copy once the writer has run there, first records the folder that it runs in
+and the entries of site/downloads/ there. The run must exit 0 with the success message, the stand-in
+must have made that record once, in a folder named tree, as the throwaway copy is, and those entries
+must be those of the hosted tree: the copy holds the 4 files of the oldest pair, which step 1a
+evicts from the worktree and a version-bump pull request still ships, and no file of the dry-run
+version's pair. A script whose copy lacks an evicted pair fails this case. The hosted copy-failure
+case runs the script once with a cp stand-in, first on PATH, that runs cp for every call other than
+the one given exactly -R, a full stop and a target named tree, the copy of the worktree that the
+pre-tag placeholder step makes into its temporary folder, whose target it records and which it
+fails with exit 1, with nothing copied. The run must exit 1 with the script's message that it could
+not copy the worktree as its last line, the stand-in must have refused 1 copy, into a folder of the
+run's TMPDIR, and the entries that mktemp names in that TMPDIR must be the same after the run as
+before it. That folder holds the folder of the evicted files by then, and the run ends before the
+step removes it, so a script whose exit cleanup does not remove it fails this case. The hosted
+gate-removal case runs the script once with a python3 stand-in, first on PATH, that records the
+folder above the one it runs in and exits 7 when it is given exactly -I and check-release-links in
+a folder named tree, and otherwise runs python3, and with an rm stand-in, first on PATH too, that
+exits 1 with nothing removed when it is given exactly -rf and the folder recorded, the temporary
+folder of that step, and otherwise runs rm. The run must exit 1, the python3 stand-in must have
+refused that gate once, and the last 2 lines of standard error must be the script's message that a
+gate refused the pre-tag placeholder state with exit 7 and then the exit cleanup's message that it
+could not remove that folder, which names it. A script that removes that folder before it reads
+what the gates returned ends at the refused removal, without the first of those 2 messages, and
+fails this case. The hosted folder-signal case runs the script once with an rm stand-in, first on
+PATH, that runs rm for every call other than the first that is given exactly -rf and a folder that
+holds a folder named tree, the removal of the temporary folder of that step by the step itself. At
+that call it records the folder, removes it, makes a new folder under its name, as another process
+that mktemp gives that name would, with 1 file in it, named later, sends TERM to the process above
+it, the bash that runs the script, and exits 0. The stand-in must have acted once, on a folder of
+the run's TMPDIR, the run must end by TERM, as its exit status shows, and the new folder must still
+be there after the run, with that file as its only entry and the text the stand-in wrote in it. A
+script that removes that folder while it still holds its name fails this case, since its exit
+cleanup then removes the new folder. These 6 cases are the exception to the first sentence of the
+residual of the test below: they run the real packaging, gates and site rewrite, with only the git
+wrapper and, first on PATH, a grep stand-in in the fault case and the copy case, a cp stand-in in
+the copy-failure case, a python3 and an rm stand-in in the gate-removal case, and an rm stand-in in
+the folder-signal case.
 
 2 more cases, the source cases, run no script: each builds the hosted tree once more, in the same
 way, from a source other than the checkout, a clone of the hosted tree on a branch of its own. The
@@ -811,19 +889,23 @@ PRESENT_SEARCHES = (
     (f'"checksum": "{DRY_CHECKSUM}"', "site-src/release.json"),
     ("releases/download/v1.0.1/cleanlanguage-1.0.1.zip", "site/install/index.html"),
     ("zip, version 1.0.1", "site/install/index.html"),
-    ("for example <code>cleanlanguage-1.0.1.zip</code>", "site/install/index.html"),
+    ("Download the skill (cleanlanguage-1.0.1.zip)", "site/install/index.html"),
     (f'<code class="sum" id="published-checksum">{DRY_CHECKSUM}</code>', "site/verify/index.html"),
     ("sha256sum cleanlanguage-1.0.1.zip", "site/verify/index.html"),
     (f'article:modified_time" content="{DRY_DATE}"', "site/install/index.html"),
     (f'"dateModified": "{DRY_DATE}"', "site/install/index.html"),
     (f'article:modified_time" content="{DRY_DATE}"', "site/verify/index.html"),
     (f'"dateModified": "{DRY_DATE}"', "site/verify/index.html"),
+    (f'article:modified_time" content="{DRY_DATE}"', "site/for-ai/index.html"),
+    (f'"dateModified": "{DRY_DATE}"', "site/for-ai/index.html"),
     (f'"id": "install", .*"modified": "{DRY_DATE}"', "site-src/site.json"),
     (f'"id": "verify", .*"modified": "{DRY_DATE}"', "site-src/site.json"),
+    (f'"id": "instructions", .*"modified": "{DRY_DATE}"', "site-src/site.json"),
     ("^/privacy https://posluns.ca/privacy/ 301$", "site/_redirects"),
     ("^/privacy/ https://posluns.ca/privacy/ 301$", "site/_redirects"),
     ("^/favicon.svg /assets/baseline/logos/cleanlanguage-favicon.svg 301$", "site/_redirects"),
     ("^/apple-touch-icon.png /assets/baseline/logos/cleanlanguage-touch.png 301$", "site/_redirects"),
+    ("Version: 1.0.1\\b", "site/for-ai/index.html"),
 )
 # (the pattern, the text planted, the file searched, the message of that search) of each search of the
 # grep case, in order; the docstring paragraph of that case states which searches these are. The grep
@@ -841,9 +923,25 @@ ABSENT_SEARCHES = (
      "the sentinel date survived in site/install/index.html; stamping did not run"),
     ("2020-01-01", "2020-01-01", "site/verify/index.html",
      "the sentinel date survived in site/verify/index.html; stamping did not run"),
+    ("2020-01-01", "2020-01-01", "site/for-ai/index.html",
+     "the sentinel date survived in site/for-ai/index.html; stamping did not run"),
     ("2020-01-01", "2020-01-01", "site-src/site.json",
      "the sentinel date survived in site-src/site.json; stamping did not run"),
+    ("Version: 1.0.0\\b", "Version: 1.0.0", "site/for-ai/index.html",
+     "site/for-ai/index.html still embeds version 1.0.0 after the bump"),
 )
+# The 16 lines of site/_redirects that the moved-line case names, in the order in which step 4 searches for
+# them; the docstring paragraph of that case states which lines these are.
+MOVED_LINES = tuple(f"{source}{slash} {target} 301"
+                    for source, target in (("/standard", "/details/"), ("/demo", "/use/"),
+                                           ("/instructions", "/for-ai/"), ("/install/claude", "/install/"),
+                                           ("/install/chatgpt", "/install/"), ("/install/gemini", "/install/"),
+                                           ("/install/copilot", "/install/"), ("/install/other-ai", "/install/"))
+                    for slash in ("", "/"))
+# The arguments, after -I, of each run of python3 that the placeholder-gate case names, in the order in which
+# the pre-tag placeholder step makes them; the docstring paragraph of that case states which gates these are.
+PRETAG_GATES = ("tools/check-release-links.py", "tools/check-links.py", "tools/check-install-page.py",
+                "tools/build-site.py --check", "tools/check-instructions-page.py", "tools/check-headers.py")
 # The values, by variable name, with which the call case writes out the calls it reads, as its docstring
 # paragraph states.
 SCRIPT_VALUES = {"dry_tag": "v1.0.1", "dry_version": "1.0.1", "version": "1.0.0", "checksum": DRY_CHECKSUM,
@@ -911,18 +1009,36 @@ def pages(found):
                            + "/privacy https://posluns.ca/privacy/ 301\n"
                            "/privacy/ https://posluns.ca/privacy/ 301\n"
                            "/favicon.svg /assets/baseline/logos/cleanlanguage-favicon.svg 301\n"
-                           "/apple-touch-icon.png /assets/baseline/logos/cleanlanguage-touch.png 301\n",
+                           "/apple-touch-icon.png /assets/baseline/logos/cleanlanguage-touch.png 301\n"
+                           "/standard /details/ 301\n"
+                           "/standard/ /details/ 301\n"
+                           "/demo /use/ 301\n"
+                           "/demo/ /use/ 301\n"
+                           "/instructions /for-ai/ 301\n"
+                           "/instructions/ /for-ai/ 301\n"
+                           "/install/claude /install/ 301\n"
+                           "/install/claude/ /install/ 301\n"
+                           "/install/chatgpt /install/ 301\n"
+                           "/install/chatgpt/ /install/ 301\n"
+                           "/install/gemini /install/ 301\n"
+                           "/install/gemini/ /install/ 301\n"
+                           "/install/copilot /install/ 301\n"
+                           "/install/copilot/ /install/ 301\n"
+                           "/install/other-ai /install/ 301\n"
+                           "/install/other-ai/ /install/ 301\n",
         "site/install/index.html": stamps + f'<a href="{url}">zip, version {version}</a>\n'
-                                   f"for example <code>cleanlanguage-{version}.zip</code>\n",
+                                   f"Download the skill (cleanlanguage-{version}.zip)\n",
         "site/verify/index.html": stamps + f"cleanlanguage-{version}.zip.sha256\n"
                                   f"published checksum for version {version} is "
                                   f'<code class="sum" id="published-checksum">{checksum}</code>\n'
                                   f"sha256sum cleanlanguage-{version}.zip\n",
+        "site/for-ai/index.html": stamps + f"Version: {version}\n",
         "site-src/release.json": f'{{"version": "{version}", "checksum": "{checksum}"}}\n',
         "site-src/site.json": f'{{"id": "install", "modified": "{date}"}}\n'
-                              f'{{"id": "verify", "modified": "{date}"}}\n',
+                              f'{{"id": "verify", "modified": "{date}"}}\n'
+                              f'{{"id": "instructions", "modified": "{date}"}}\n',
         "site/sitemap.xml": "".join(f"<loc>https://cleanlanguage.ai/{page}/</loc>\n<lastmod>{date}</lastmod>\n"
-                                    for page in ("install", "verify")),
+                                    for page in ("install", "verify", "for-ai")),
     }
 
 
@@ -959,6 +1075,12 @@ elif NAME == "release-package":
     versioned = sorted((f"cleanlanguage-{version}.zip.sha256", plugin + ".sha256"),
                        key=lambda name: name.encode("utf-8"))
     (dist / "SHA256SUMS").write_bytes(b"".join((dist / name).read_bytes() for name in versioned))
+elif NAME == "build-portable-text":
+    text = SKILL.read_text(encoding="utf-8")
+    version, released = field(text, "Version:"), field(text, "Released:")
+    for name in ("cleanlanguage-instructions.md", "cleanlanguage-instructions-29k.md"):
+        Path("site/downloads", name).write_text(f"Version: {version}\nReleased: {released}\n",
+                                                encoding="utf-8")
 elif NAME == "set-release-links":
     found = options(sys.argv[1:])
     for path, text in pages(found).items():
@@ -978,19 +1100,21 @@ elif NAME == "set-release-links":
 '''
 STUB_TOOLS = ("skill-version", "skill-release-date-client", "release-package", "set-release-links",
               "generate-sitemap", "check-release-links", "check-page-metadata", "check-links",
-              "check-install-page", "build-site", "check-baseline-pin", "check-instructions-page", "check-headers")
+              "check-install-page", "build-site", "check-baseline-pin", "check-instructions-page", "check-headers",
+              "build-portable-text")
 STAMPS = '<meta property="article:modified_time" content="2026-01-01">\n"dateModified": "2026-01-01"\n'
 # The files of the fixture's first commit, other than the script and the stand-ins.
 FILES = {
     "file": "base\n",
     "cleanlanguage/skills/cleanlanguage/SKILL.md": "# Skill\n\nVersion: 1.0.0  \n\nBody.\n",
     "cleanlanguage/.claude-plugin/plugin.json": '{\n  "version": "1.0.0"\n}\n',
-    "site-src/site.json": '{"id": "install", "modified": "2026-01-01"}\n{"id": "verify", "modified": "2026-01-01"}\n',
+    "site-src/site.json": '{"id": "install", "modified": "2026-01-01"}\n{"id": "verify", "modified": "2026-01-01"}\n'
+                          '{"id": "instructions", "modified": "2026-01-01"}\n',
     "site-src/release.json": '{"version": "1.0.0"}\n',
     "site/install/index.html": STAMPS,
     "site/verify/index.html": STAMPS,
     "site/sitemap.xml": "".join(f"<loc>https://cleanlanguage.ai/{page}/</loc>\n<lastmod>2026-01-01</lastmod>\n"
-                                for page in ("install", "verify")),
+                                for page in ("install", "verify", "for-ai")),
     "site/_redirects": "/privacy https://posluns.ca/privacy/ 301\n",
     # step 4 searches site/_headers for every evicted name, so the fixture holds one.
     "site/_headers": "/assets/*\n  X-Robots-Tag: noindex\n",
@@ -999,6 +1123,14 @@ FILES = {
     # of the script walks its eviction over it (the hosted-state cases prove the eviction itself, with the real
     # writer), and a run of the script that reads it wrongly fails its own step-4 search for the evicted names.
     "site/downloads/cleanlanguage-instructions.md": "instructions\n",
+    # The 4 portable renderings and the instructions page that step 1c and the
+    # writer reconcile: the generated pair is rewritten by the stand-in's
+    # build-portable-text, the condensed pair is stamped by the script itself,
+    # and the page is rewritten by the stand-in's set-release-links.
+    "site/downloads/cleanlanguage-instructions-29k.md": "instructions\n",
+    "site/downloads/cleanlanguage-instructions-11k.md": "Version: 1.0.0\nReleased: 2026-01-01\n",
+    "site/downloads/cleanlanguage-instructions-8k.md": "Version: 1.0.0\nReleased: 2026-01-01\n",
+    "site/for-ai/index.html": STAMPS + "Version: 1.0.0\n",
     "site/downloads/cleanlanguage-plugin-0.9.0.zip": "a plugin zip without its pair\n",
 }
 # The git stand-in of the ref cases, whose first 4 points the docstring describes. It runs the first
@@ -2433,11 +2565,11 @@ class FailClosedCases(unittest.TestCase):
                 self.assert_ends_at(wrapper, lambda event: event == f"grep -q {text} {path}")
 
     def test_a_sitemap_entry_that_is_missing_or_not_stamped_fails(self):
-        # The docstring describes this case: the 4 searches of site/sitemap.xml, the grep stand-in and what
+        # The docstring describes this case: the 6 searches of site/sitemap.xml, the grep stand-in and what
         # each run must do.
         real = shutil.which("grep", path=os.environ.get("PATH", os.defpath))
         self.assertIsNotNone(real, "no grep on PATH")
-        pages = ("install", "verify")
+        pages = ("install", "verify", "for-ai")
 
         def sitemap(dates: dict) -> str:
             return "".join(f"<loc>https://cleanlanguage.ai/{page}/</loc>\n<lastmod>{dates[page]}</lastmod>\n"
@@ -2482,6 +2614,105 @@ class FailClosedCases(unittest.TestCase):
                         read[0] = event == f"grep -A1 {loc} site/sitemap.xml"
                         return read[0] and part == "entry"
                     self.assert_ends_at(wrapper, failing)
+
+    def test_a_pre_tag_placeholder_state_that_fails_its_gate_fails(self):
+        # The docstring describes this case: the grep stand-in fails the placeholder-state step's
+        # read of the zero placeholder, the run must stop with that step's message, and a script
+        # without the step, whose run then succeeds, fails this case.
+        real = shutil.which("grep", path=os.environ.get("PATH", os.defpath))
+        self.assertIsNotNone(real, "no grep on PATH")
+        text = '"checksum": "' + "0" * 64 + '"'
+        with tempfile.TemporaryDirectory() as name:
+            fixture = Fixture(Path(name))
+            wrapper = refusing_git(fixture.tmp / "wrapper", fixture.env)
+            (wrapper / "grep").write_text(
+                "#!/bin/sh\n"
+                f"printf 'grep %s\\n' \"$*\" >> {shlex.quote(str(wrapper / 'events'))}\n"
+                f"if [ \"$#\" -eq 3 ] && [ \"$1\" = -q ] && [ \"$2\" = {shlex.quote(text)} ] "
+                "&& [ \"$3\" = site-src/release.json ]; then\n"
+                "  exit 1\n"
+                "fi\n"
+                f"exec {shlex.quote(real)} \"$@\"\n", encoding="utf-8")
+            (wrapper / "grep").chmod(0o755)
+            code, out, err = run_script(fixture.script, fixture.env, wrapper)
+            self.assert_stops(code, out, err,
+                              "release-dry-run: a gate refused the pre-tag placeholder state (exit 1)", True)
+            self.assert_ends_at(wrapper, lambda event: event == f"grep -q {text} site-src/release.json")
+
+    def test_a_gate_that_refuses_the_pre_tag_placeholder_state_fails(self):
+        # The docstring describes this case: PRETAG_GATES gives the 6 gates, the python3 stand-in refuses
+        # the gate that the run names in the throwaway copy alone, and the grep stand-in records the read
+        # of the zero placeholder.
+        real_grep = shutil.which("grep", path=os.environ.get("PATH", os.defpath))
+        self.assertIsNotNone(real_grep, "no grep on PATH")
+        placeholder = 'grep -q "checksum": "' + "0" * 64 + '" site-src/release.json'
+        message = ("release-dry-run: a gate refused the pre-tag placeholder state (exit 7), which a version-bump "
+                   "pull request ships")
+        self.assertEqual(len(set(PRETAG_GATES)), 6)
+        for gate in PRETAG_GATES:
+            with self.subTest(gate=gate), tempfile.TemporaryDirectory() as name:
+                fixture = Fixture(Path(name))
+                wrapper = refusing_git(fixture.tmp / "wrapper", fixture.env)
+                real_python = shutil.which("python3", path=fixture.env["PATH"])
+                self.assertIsNotNone(real_python, "no python3 on PATH")
+                refused_in = wrapper / "refused-in"
+                recording_stand_in(wrapper, "grep", f"exec {shlex.quote(real_grep)} \"$@\"\n")
+                recording_stand_in(
+                    wrapper, "python3",
+                    f"if [ \"$*\" = {shlex.quote('-I ' + gate)} ]; then\n"
+                    "  case \"$(pwd)\" in\n"
+                    "    */tree)\n"
+                    f"      pwd >> {shlex.quote(str(refused_in))}\n"
+                    "      exit 7 ;;\n"
+                    "  esac\n"
+                    "fi\n"
+                    f"exec {shlex.quote(real_python)} \"$@\"\n")
+                code, out, err = run_script(fixture.script, fixture.env, wrapper)
+                folders = lines_of(refused_in) if refused_in.exists() else []
+                self.assertEqual([Path(folder).name for folder in folders], ["tree"],
+                                 "the stand-in did not refuse that gate once, in the throwaway copy")
+                self.assert_stops(code, out, err, message, True)
+                self.assertEqual(last_line(err), message,
+                                 f"the run did not end with exactly the message of the placeholder step\n{err}")
+                recorded = events(wrapper)
+                self.assertIn(placeholder, recorded, "the run did not record the read of the zero placeholder")
+                self.assertLess(recorded.index(placeholder), recorded.index(f"python3 -I {gate}"),
+                                "the gate ran before the read of the zero placeholder")
+                self.assert_ends_at(wrapper, lambda event: event == f"python3 -I {gate}")
+
+    def test_a_moved_page_line_that_is_missing_fails(self):
+        # The docstring describes this case: MOVED_LINES gives the 16 lines, and the grep stand-in removes
+        # the line that the run names just before the search for it.
+        real = shutil.which("grep", path=os.environ.get("PATH", os.defpath))
+        self.assertIsNotNone(real, "no grep on PATH")
+        self.assertEqual(len(set(MOVED_LINES)), 16)
+        for line in MOVED_LINES:
+            with self.subTest(line=line), tempfile.TemporaryDirectory() as name:
+                fixture = Fixture(Path(name))
+                wrapper = refusing_git(fixture.tmp / "wrapper", fixture.env)
+                removed_from = wrapper / "removed"
+                left = shlex.quote(str(wrapper / "left"))
+                (wrapper / "grep").write_text(
+                    "#!/bin/sh\n"
+                    f"printf 'grep %s\\n' \"$*\" >> {shlex.quote(str(wrapper / 'events'))}\n"
+                    f"if [ \"$#\" -eq 4 ] && [ \"$1\" = -qxF ] && [ \"$2\" = -- ] && [ \"$3\" = {shlex.quote(line)} ] "
+                    "&& [ \"$4\" = site/_redirects ]; then\n"
+                    f"  {shlex.quote(real)} -qxF -- \"$3\" \"$4\" || exit 3\n"
+                    f"  {shlex.quote(real)} -vxF -- \"$3\" \"$4\" > {left} || [ \"$?\" -eq 1 ] || exit 3\n"
+                    f"  cat {left} > \"$4\" || exit 3\n"
+                    f"  if {shlex.quote(real)} -qxF -- \"$3\" \"$4\"; then exit 3; fi\n"
+                    f"  printf '%s\\n' \"$4\" >> {shlex.quote(str(removed_from))}\n"
+                    "fi\n"
+                    f"exec {shlex.quote(real)} \"$@\"\n", encoding="utf-8")
+                (wrapper / "grep").chmod(0o755)
+                code, out, err = run_script(fixture.script, fixture.env, wrapper)
+                self.assertEqual(lines_of(removed_from) if removed_from.exists() else [],
+                                 ["site/_redirects"], "the stand-in did not remove the line from that file once")
+                message = f"release-dry-run: expected site/_redirects to hold the moved-page line: {line}"
+                self.assert_stops(code, out, err, message, True)
+                self.assertEqual(last_line(err), message,
+                                 f"the run did not end with exactly the message of that line\n{err}")
+                self.assert_ends_at(wrapper, lambda event: event == f"grep -qxF -- {line} site/_redirects")
 
 
 # The 2 functions of step 4 whose calls the call case reads.
@@ -2848,7 +3079,7 @@ class PageCheckCases(unittest.TestCase):
             tool = folder / "tools" / "set-release-links.py"
             tool.parent.mkdir()
             tool.write_text(STUB, encoding="utf-8")
-            for page in ("site/install", "site/verify", "site-src"):
+            for page in ("site/install", "site/verify", "site/for-ai", "site-src"):
                 (folder / page).mkdir(parents=True)
             env = environment(folder)
             values = ["--version", "1.0.1", "--tag", "v1.0.1", "--checksum", "0" * 64, "--date", DRY_DATE]
@@ -3657,8 +3888,9 @@ class ConfiguredProgramCases(unittest.TestCase):
 # gates and dry run in place of the quick stand-ins.
 HOSTED_TIMEOUT = 480
 # The git wrapper of the hosted-state cases. On the exit cleanup's git worktree remove it records, in the
-# case's folder, the path given, the entries of site/downloads/ and copies of the 3 files that step 4
-# searches for a removed zip, all read from that worktree, and then runs the real git for every call.
+# case's folder, the path given, the entries of site/downloads/, copies of the 3 files that step 4
+# searches for a removed zip and a copy of the instructions page, all read from that worktree, and then
+# runs the real git for every call.
 HOSTED_GIT = """#!/bin/sh
 previous=
 last=
@@ -3671,7 +3903,8 @@ done
 if [ -n "${{remove}}" ]; then
   printf '%s\\n' "${{last}}" >> {case}/removed || exit 97
   ls -A "${{last}}/site/downloads" > {case}/downloads || exit 97
-  cp "${{last}}/site/_headers" "${{last}}/site/_redirects" "${{last}}/site-src/site.json" {case}/ || exit 97
+  cp "${{last}}/site/_headers" "${{last}}/site/_redirects" "${{last}}/site-src/site.json" \\
+    "${{last}}/site/for-ai/index.html" {case}/ || exit 97
 fi
 exec {real} "$@"
 """
@@ -3685,6 +3918,42 @@ if [ "$#" -eq 3 ] && [ "$1" = -qxF ] && [ "$2" = {latest} ] && [ "$3" = site/_re
   {fault} || exit 97
 fi
 exec {real} "$@"
+"""
+# The grep stand-in of the copy case. At the read of the zero placeholder, which the pre-tag placeholder
+# step makes in its throwaway copy, it records, in the case's folder, the folder that it runs in and the
+# entries of site/downloads/ there, and it runs the real grep for every call.
+HOSTED_COPY_GREP = """#!/bin/sh
+if [ "$#" -eq 3 ] && [ "$1" = -q ] && [ "$2" = {record} ] && [ "$3" = site-src/release.json ]; then
+  pwd >> {case}/copy-folder || exit 97
+  ls -A site/downloads > {case}/copy-downloads || exit 97
+fi
+exec {real} "$@"
+"""
+# The commands of the stand-ins of the copy-failure case, the gate-removal case and the folder-signal case,
+# which the docstring describes: each stand-in runs its commands and then the real tool, for every call that
+# they do not end.
+HOSTED_CP = """if [ "$#" -eq 3 ] && [ "$1" = -R ] && [ "$2" = . ] && [ "${{3##*/}}" = tree ]; then
+  printf '%s\\n' "$3" >> {case}/refused || exit 97
+  exit 1
+fi
+"""
+HOSTED_PYTHON = """if [ "$*" = '-I tools/check-release-links.py' ] && [ "$(basename "$(pwd)")" = tree ]; then
+  dirname "$(pwd)" >> {case}/refused || exit 97
+  exit 7
+fi
+"""
+HOSTED_RM = """if [ "$#" -eq 2 ] && [ "$1" = -rf ] && [ -f {case}/refused ] && [ "$2" = "$(cat {case}/refused)" ]; then
+  exit 1
+fi
+"""
+HOSTED_LATER_RM = """if [ "$#" -eq 2 ] && [ "$1" = -rf ] && [ -d "$2/tree" ] && [ ! -e {case}/signalled ]; then
+  printf '%s\\n' "$2" >> {case}/signalled || exit 97
+  {real} -rf "$2" || exit 97
+  mkdir "$2" || exit 97
+  printf 'later\\n' > "$2/later" || exit 97
+  kill -TERM "${{PPID}}" || exit 97
+  exit 0
+fi
 """
 
 
@@ -3809,10 +4078,11 @@ class HostedStateCases(unittest.TestCase):
         return [f"cleanlanguage-{version}.zip", f"cleanlanguage-{version}.zip.sha256",
                 f"cleanlanguage-plugin-{version}.zip", f"cleanlanguage-plugin-{version}.zip.sha256"]
 
-    def dry_run(self, name: str, fault: str = ""):
+    def dry_run(self, name: str, fault: str = "", copy: bool = False, stand_ins: tuple = ()):
         """Run the hosted tree's own copy of the script with the git wrapper and, given fault, the grep
-        stand-in, both written to a folder named name, first on PATH, and return that folder and what
-        run_bounded returns."""
+        stand-in of the fault case or, given copy, that of the copy case, or, given stand_ins, a stand-in
+        for each (tool, commands) of it, all written to a folder named name, first on PATH, and return
+        that folder and what run_bounded returns."""
         case = self.tmp / name
         case.mkdir()
         (case / "git").write_text(HOSTED_GIT.format(case=shlex.quote(str(case)),
@@ -3827,10 +4097,98 @@ class HostedStateCases(unittest.TestCase):
                                                           fault=fault, real=shlex.quote(real_grep)),
                                        encoding="utf-8")
             (case / "grep").chmod(0o755)
+        if copy:
+            real_grep = shutil.which("grep", path=self.env["PATH"])
+            self.assertIsNotNone(real_grep, "no grep on PATH")
+            record = '"checksum": "' + "0" * 64 + '"'
+            (case / "grep").write_text(HOSTED_COPY_GREP.format(record=shlex.quote(record),
+                                                               case=shlex.quote(str(case)),
+                                                               real=shlex.quote(real_grep)), encoding="utf-8")
+            (case / "grep").chmod(0o755)
+        for tool, commands in stand_ins:
+            real = shutil.which(tool, path=self.env["PATH"])
+            self.assertIsNotNone(real, f"no {tool} on PATH")
+            (case / tool).write_text("#!/bin/sh\n" + commands.format(case=shlex.quote(str(case)),
+                                                                     real=shlex.quote(real))
+                                     + f"exec {shlex.quote(real)} \"$@\"\n", encoding="utf-8")
+            (case / tool).chmod(0o755)
         env = dict(self.env)
         env["PATH"] = str(case) + os.pathsep + env["PATH"]
         return case, run_bounded(["bash", "--noprofile", "--norc", "tools/release-dry-run.sh"], env, self.root,
                                  HOSTED_TIMEOUT)
+
+    def test_a_copy_of_the_worktree_that_fails_leaves_no_temporary_folder(self):
+        # The docstring describes this case: the cp stand-in fails the copy of the worktree of step 1d, so
+        # the run ends while the temporary folder of that step is there, and only the exit cleanup removes it.
+        before = temporary_files(self.tmp)
+        case, (code, out, err) = self.dry_run("copy-failure", stand_ins=(("cp", HOSTED_CP),))
+        refused = lines_of(case / "refused") if (case / "refused").exists() else []
+        self.assertEqual([Path(target).parent.parent for target in refused], [self.tmp],
+                         f"the cp stand-in did not refuse 1 copy into a folder of TMPDIR\n{out}{err}")
+        self.assertEqual(code, 1, f"the run with the failing copy exited {code}, not 1\n{out}{err}")
+        self.assertEqual(last_line(err), "release-dry-run: could not copy the worktree for the pre-tag "
+                         "placeholder state", f"the run did not end at the copy of step 1d\n{out}{err}")
+        self.assertEqual(temporary_files(self.tmp), before,
+                         "the run left in its TMPDIR an entry that mktemp names, which was not there before it")
+
+    def test_a_gate_refusal_is_reported_when_the_temporary_folder_cannot_be_removed(self):
+        # The docstring describes this case: the python3 stand-in refuses the first gate of step 1d in the
+        # throwaway copy, and the rm stand-in refuses the removal of the temporary folder of that step.
+        case, (code, out, err) = self.dry_run("gate-removal",
+                                              stand_ins=(("python3", HOSTED_PYTHON), ("rm", HOSTED_RM)))
+        refused = lines_of(case / "refused") if (case / "refused").exists() else []
+        self.assertEqual(len(refused), 1, "the python3 stand-in did not refuse the gate once, in the throwaway "
+                         f"copy\n{out}{err}")
+        self.assertEqual(code, 1, f"the run with the refused gate exited {code}, not 1\n{out}{err}")
+        self.assertEqual(err.split("\n")[-3:],
+                         ["release-dry-run: a gate refused the pre-tag placeholder state (exit 7), which a "
+                          "version-bump pull request ships",
+                          f"release-dry-run: the exit cleanup could not remove the folder {refused[0]}", ""],
+                         "the run did not end with the message of the refused gate and then that of the exit "
+                         f"cleanup\n{out}{err}")
+
+    def test_a_signal_during_the_removal_of_the_temporary_folder_removes_no_later_folder(self):
+        # The docstring describes this case: at the removal of the temporary folder of step 1d by that step,
+        # the rm stand-in removes it, makes a new folder under its name and ends the run with TERM.
+        case, (code, out, err) = self.dry_run("folder-signal", stand_ins=(("rm", HOSTED_LATER_RM),))
+        signalled = lines_of(case / "signalled") if (case / "signalled").exists() else []
+        self.assertEqual([Path(folder).parent for folder in signalled], [self.tmp],
+                         f"the rm stand-in did not act once, on a folder of TMPDIR\n{out}{err}")
+        self.assertEqual(code, -signal.SIGTERM, f"the run did not end by TERM\n{out}{err}")
+        later = Path(signalled[0])
+        self.assertTrue(later.is_dir() and not later.is_symlink(),
+                        f"the run removed the folder made later under the name {later}\n{out}{err}")
+        self.assertEqual(sorted(entry.name for entry in later.iterdir()), ["later"],
+                         "the folder left under that name does not hold only the file made later")
+        self.assertTrue(holds_exactly(later / "later", b"later\n"),
+                        "the file left in that folder is not the file made later")
+
+    def test_the_copy_of_the_pre_tag_state_holds_the_evicted_pair(self):
+        # The docstring describes this case. The hosted tree holds 5 pairs, the cap, so step 1a evicts the
+        # oldest from the worktree, while the copy of step 1d must hold what a version-bump pull request
+        # ships: every hosted entry, that pair included, and not the dry-run version's pair.
+        before = sorted(entry.name for entry in (self.root / "site" / "downloads").iterdir())
+        for name in self.pair_of(self.oldest):
+            self.assertIn(name, before)
+        for name in self.pair_of(self.dry_version):
+            self.assertNotIn(name, before)
+        case, (code, out, err) = self.dry_run("copy", copy=True)
+        self.assertEqual(code, 0, f"the dry run of the hosted tree exited {code}\n{out}{err}")
+        self.assertIn(self.success, out, f"the dry run of the hosted tree printed no success line\n{out}{err}")
+        self.assertTrue((case / "copy-folder").exists(), f"the grep stand-in made no record\n{out}{err}")
+        folders = lines_of(case / "copy-folder")
+        self.assertEqual(len(folders), 1, f"the read of the zero placeholder ran {len(folders)} times")
+        self.assertEqual(Path(folders[0]).name, "tree",
+                         f"the read of the zero placeholder ran in {folders[0]}, not in the throwaway copy")
+        held = sorted(lines_of(case / "copy-downloads"))
+        for name in self.pair_of(self.oldest):
+            self.assertIn(name, held,
+                          f"site/downloads/ of the copy of step 1d lacks {name}, a file of the pair of "
+                          f"{self.oldest}, which step 1a evicts from the worktree and a version-bump pull "
+                          "request still ships")
+        self.assertEqual(held, before,
+                         "site/downloads/ of the copy of step 1d does not hold the entries of the hosted tree, "
+                         "which a version-bump pull request ships as they are")
 
     def test_a_hosted_tree_passes_with_the_oldest_pair_evicted_and_the_cap_kept(self):
         # The docstring describes this case. The committed hosted tree holds 5 pairs, the cap, and names the
@@ -3867,6 +4225,12 @@ class HostedStateCases(unittest.TestCase):
         self.assertIn(f"/download /downloads/cleanlanguage-{self.dry_version}.zip 302\n", redirects)
         self.assertIn(self.new.removeprefix("site/"), redirects,
                       f"_redirects of the dry run's worktree does not name {self.new.removeprefix('site/')}")
+        instructions_page = (case / "index.html").read_text(encoding="utf-8")
+        self.assertIn(f"Version: {self.dry_version}", instructions_page,
+                      "the instructions page of the dry run's worktree does not name the dry-run version, so "
+                      "the run did not reconcile the portable renderings and rebuild the page")
+        self.assertNotIn(f"Version: {self.version}", instructions_page,
+                         f"the instructions page of the dry run's worktree still names version {self.version}")
 
     def test_a_removed_zip_left_in_place_or_still_named_fails_at_step_4(self):
         # The docstring describes this case: the grep stand-in, its 4 faults and the message each must end with.

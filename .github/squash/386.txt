@@ -1,0 +1,394 @@
+Regroup the site into 5 page slots and fold the install pages (#386)
+
+The site bar now holds 5 page slots: About, Install, Use
+CleanLanguage, Details and For AI. They replace The standard,
+Examples, Patterns, Install and Instructions. The bar shows the 5
+under the labels About, Install it, Use it, Details and For AI. The
+third slot is named Use CleanLanguage, written as 1 word. The bar
+links of 2 slots, Install it and Use it, each carry the word
+CleanLanguage as visually hidden text after the label, for a screen
+reader to read. tools/check-install-page.py and site/README.md name
+site template 1.2 as the rule for the fold of the install pages.
+
+What a reader of the site finds in each slot:
+
+- About is a new page at /about/: what Clean Language gives, how the
+  rules work, and 7 of the 8 trust and assurance points of the
+  install page, which move there. The first of the 7 is shorter: the
+  paragraph on how the rules work now says that nothing runs on the
+  computer and nothing connects to the internet. The fourth of the
+  8, on the licence, goes.
+- Install, under the bar label Install it, is 1 page, headed Install
+  CleanLanguage. Its parts stand in this order. The 4 downloads come
+  first, the skill zip and the instructions file in 3 sizes, each
+  with its SHA-256 checksum shown under its link; the commands of
+  the 1 check procedure stand below them in a closed fold. The
+  plugin for Claude Code comes next, before the chat assistants.
+  Then come the general steps, 1 list of 4 steps for any assistant
+  that can install a skill, and a callout for an assistant that has
+  no page for skills, which sends the reader to the instructions
+  file. A row of in-page buttons leads to a short section for each
+  of Claude, ChatGPT, Gemini, Copilot and other AI systems. The
+  sections for Claude and ChatGPT give the click path of the skill
+  upload alone, and the section for Gemini gives a skill upload
+  whose steps its verified line marks as not tried yet. A fold for a
+  whole organization and a fold for the other ways follow. The 5
+  per-assistant pages under /install/ fold into those sections. The
+  Next button at the foot of the page reads Use CleanLanguage.
+- Use CleanLanguage, under the bar label Use it, at /use/, is the Try
+  it page, moved from /demo/. It keeps the example and the prompt to
+  try before installing, and gains, from the install page, the note
+  for phone use, the test with its specimen, the ways to apply the
+  skill and the spelling options. Its title and the label above its
+  heading read Use CleanLanguage.
+- Details, at /details/, is the standard, moved from /standard/. The
+  examples, patterns, channels and checklist pages keep their paths
+  and carry a parent link to it.
+- For AI, at /for-ai/, is the instructions page, moved from
+  /instructions/.
+
+Also for a reader: the Start here list of the home page links the
+About, Install, Use CleanLanguage and Details pages, on cards titled
+About Clean Language, Install CleanLanguage, Use CleanLanguage and
+The standard. Of the 12 inner pages, which are the built pages other
+than the home page and the 404 page, 10 carry a parent link at the
+top: 9 pages that exist today gain one, and the new About page has
+one. 6 of the 10 link to the home page, and the 4 pages named under
+Details above link to Details. The licence and verify pages carry
+none. The licence page is rewritten on the fleet model: a licensing
+policy callout, the Apache License 2.0 with links to the licence
+file and the canonical text, and the parts under their own terms, in
+place of the plain-language summary. The 404 page names the 5 slots,
+the third as the Use CleanLanguage prompt. The pages load the shared
+template files of baseline 1.18.0 in place of 1.17.0.
+
+The disclosure page, in its section on data handling, now says that
+the skill download comes from Cloudflare or from GitHub, depending on
+the link, where it said that GitHub serves it. With the launch the
+short addresses /download, /claude/download and
+/downloads/cleanlanguage-skill-latest.zip deliver the zip from this
+site, while the skill download link of the install page leads to
+GitHub.
+
+The Next block. 10 of the 12 inner pages end without the Next block:
+/about/, /details/, /examples/, /patterns/, /for-ai/, /channels/,
+/checklist/, /use/, /disclosure/ and /license/. Only /install/ and
+/verify/ carry it. These 10 are not the 10 pages with a parent link
+counted above: /install/ has a parent link and the block, and
+/license/ has neither. 9 of the 10 lose the block, and the About page
+is new and has none. The home page, which is no inner page, has none.
+The 404 page, which is no inner page either, has a Home button in the
+same markup, without the Next label. Section 7.15 of the baseline
+specification (.baseline/SPECIFICATION.md) asks for the block at the
+end of every inner page. This message gives no reason for the
+difference: the text of the site template is not in this repository,
+so what it says on the block is not checked here.
+
+The licence page. Section 7.16 of the baseline specification
+(.baseline/SPECIFICATION.md) asks for a licence page whose h1 is the
+name of the licence and which holds, in order, the scope sentence,
+the list Parts under a different licence, the part What you may do,
+the owner's note in a callout and the Next block. The licence page
+of this site departs from it. Its h1 reads Licence, where the page
+before was headed Apache License, Version 2.0. It leaves out the
+part What you may do, which is the plain-language summary of the
+conditions and limits of the licence with its clause numbers. It
+leaves out the template's fonts and the GitHub, LinkedIn and ORCID
+marks, which the section asks every site to list among the parts
+under a different licence: its part Parts under their own terms
+names vendored third-party material alone, by the NOTICE file. It
+leaves out the Next block. Its callout holds the licensing policy,
+not the owner's note that the section quotes, and stands first, not
+after the summary. The page ends with a sentence on the licence text and
+legal advice in other words than those of the section. This message
+gives no reason for these differences, as for the Next block. The top
+bar has no Licence item: section 2 of the specification places the
+links to this page in the About line and the value paragraph of the
+home page, where both stand.
+
+The plugin sentence. The install page and INSTALL.md carry a new
+sentence on what the plugin install command installs: the plugin
+from the exact commit of release 1.0.19 that the shared marketplace
+names. It takes the place of the sentence that said that the command
+installs the release zip that the marketplace lists, pinned by its
+SHA-256 checksum. The release notes of 1.0.19, in
+release-notes/1.0.19.md and CHANGELOG.md, are not changed: they
+describe that release as it shipped, with the plugin pinned by its
+checksum to a release zip. A rule now holds the number of the
+sentence: check 10 of tools/check-release-links.py, under Gate
+changes below.
+
+Redirects. Each old address has a 301 rule, with and without its
+trailing slash, in 16 lines of site/_redirects: /standard to
+/details/, /demo to /use/, /instructions to /for-ai/, and each of
+/install/claude, /install/chatgpt, /install/gemini, /install/copilot
+and /install/other-ai to /install/. The install page also keeps the
+ids of the sections that moved (test, specimen, how-to-use, spelling
+and assurance), each on a paragraph under the heading Sections that
+moved from this page. Each paragraph holds 1 link onward to the new
+place of its section, on the Use CleanLanguage page for the first 4
+and on the About page for the last. The release writer,
+tools/set-release-links.py, writes the same 16 lines, and the release
+dry run asserts them. The sitemap lists the 13 pages at their new
+addresses.
+
+Gate changes:
+
+- tools/build-site.py refuses a page list in site-src/site.json that
+  it would read wrongly without saying so: an entry that is not an
+  object or whose id, path or source is not a string, a path that is
+  absolute or is not of the form of a page path, a path that
+  lies under assets/baseline/, 2 entries with 1 id, path or output
+  file, and a modified or published date that names no day of the
+  calendar. A page path is the empty path of the home page, 1 folder,
+  or 1 file that ends in .html; a path 2 folders down, which neither
+  the sitemap nor the page-metadata gate would read, is refused. It
+  refuses a nav_hidden member that is not a string, is empty or holds
+  only white space. It refuses a member name written twice in 1 object
+  of a JSON input. In a member name or a string value of
+  site-src/site.json or site-src/examples-commentary.json it refuses
+  a character of 1 fixed set: the general categories Cf, Cc, Zl, Zp
+  and Cs, the Default_Ignorable_Code_Point set of Unicode 16.0.0, and
+  U+2800 and U+16FE4. The set is not every character that a reader
+  cannot see: it holds no space separator, such as U+3000. It counts
+  the assistants on the home page from the setup sections of the
+  install page. Where a page of the bar has a nav_hidden member in
+  site-src/site.json, it writes that text after the label of the
+  page's bar link, in a span of the class vh, and its pin of the
+  header block holds that markup. 2 entries have the member, those of
+  the install page and of the Use CleanLanguage page.
+- tools/check-install-page.py reads the 1 install page. The h2
+  headings carry exactly the ids get, plugin, chat, other-ways and
+  moved, in that order. The 4 downloads stand directly in div.doc,
+  after the heading with the id get and before the next h2, in no
+  fold. The element with the id check has the same parent as the
+  last of them and comes after it, with no element of that parent
+  between them, and the next element of that parent after it is the
+  check fold: 1 closed details that holds the 3 check commands. The
+  general part, from the chat
+  heading to the label with the id pick, holds exactly 1 step list
+  and, outside the elements that the gate reads as inert, exactly 1
+  link whose href is exactly /use/#test. The page holds exactly 1
+  link whose href is exactly #other-ai inside a div of the class
+  callout. Each of the 5 families has 1 route
+  heading, an h3 with its id, in order. A route section needs a
+  verified line and a paragraph, and no step list or link to the
+  test, which the general part holds for all 5. No step list may be
+  hidden or stand in a closed fold. The first element with the id
+  technical is a details and stands between the last 2 h2 headings,
+  and the first element with each of the 5 moved ids comes after
+  the last. The gate holds the parent link at the top of the
+  page whole: a p whose class attribute is exactly up, read as
+  shown, that holds exactly 1 link, read as shown, to the home page
+  (/) with the text Home, and no other element or text. Neither the
+  p nor the link carries another attribute. The gate holds what a
+  reader sees, not the bytes of the markup, so an HTML comment there
+  passes, and so do other quote marks round a value. A moved id has
+  1 form: a p whose only attribute is the id, directly in the
+  div.doc that holds the heading with the id get, which holds 1
+  link, directly in it, and no other element. The link carries href
+  as its only attribute, holds no element and has text of its own
+  that the gate reads as visible. That text is read as a browser builds
+  the tree, in which a link that opens inside an open link ends the
+  first one. Each of the 3 Markdown downloads has 1 form too: its
+  div.download holds exactly the elements that the committed page
+  gives it, in that order and nesting, each with exactly the
+  attributes and values of the committed form. Its checksum element
+  holds no element, and its text is exactly the SHA-256 of its file.
+  The gate refuses the end tag of a p where its parser holds no p
+  open, anywhere on the page, since a browser can make an empty p
+  element from it. That rule follows the open elements of the parser
+  of the gate alone: a browser ends a p, or another element, at some
+  start tags where that parser keeps it open, so an end tag can be
+  stray for a browser and not for the gate. The gate does not look
+  for such an end tag. tools/build-site.py --main-guard refuses every
+  page under site/ on which the vendored HTML5 parser reports a parse
+  error. Of the rules of site/_redirects
+  that reach an install page, the gate passes exactly the 10 lines
+  that fold the family pages, and it requires all 10. In a rule
+  whose source it judged no further before, it refuses a destination
+  that reaches /install/ or that holds a dot segment, and, failing
+  closed, the destination / and an address on another host with no
+  path, such as https://example.org/. It normalizes the path of a
+  pattern before it compares it. The gate reads no plain prose of
+  the page for a checksum or a version. It holds the skill download
+  byte for byte to site-src/release.json and the checksum element of
+  each Markdown download to its file, and of the text of each check
+  command it tests only that the zip name stands somewhere in it; a
+  checksum or another version in any other prose passes it.
+- tools/check-page-metadata.py accepts a published date that is the
+  day git shows the page was added, or an earlier day after the date
+  of the 1 parent of the commit that added it. It records the first
+  publication dates of the 3 moved pages, which their stamps must
+  equal. Its 3 readings of the history of a page path carry
+  --no-follow.
+- tools/sitemap-config.json no longer includes the pages that sat
+  below /install/, and the Install page workflow also runs on a
+  change to site-src/release.json.
+- tools/release-dry-run.sh seeds the modified date of the
+  instructions page (site/for-ai/index.html) with its old sentinel
+  date, as it does for the install and verify pages, so the release
+  writer must restamp all 3. Its step 1c brings the 4 renderings
+  under site/downloads/ into line with the bumped skill. Its step 1d
+  runs 6 of the gates that read the release-dependent pages on the
+  pre-tag state, with the zero checksum, in a throwaway copy of the
+  worktree. That copy holds the hosted files as a version-bump pull
+  request ships them: step 1d puts back into it each file that step
+  1a evicts from the worktree. tools/check-page-metadata.py is not
+  among the 6 gates, since it reads the git history, which that copy
+  lacks. The exit cleanup of tools/release-dry-run.sh also removes
+  the temporary folder of step 1d, which holds that copy, when the
+  run ends while the script holds the name of that folder, and names
+  the folder when it cannot remove it. Step 1d clears that name
+  before it removes the folder itself, so that the exit cleanup
+  cannot remove a folder that another process makes later under that
+  name; a signal that ends the run between that clearing and that
+  removal, or a failure of that removal, leaves the folder behind. Among
+  the texts that step 4 requires in the install page, the label of
+  the skill download, Download the skill with the name of the zip in
+  round brackets, takes the place of the example file name, which
+  the page no longer holds.
+- tools/build-site.py also writes 3 passages of the install page
+  from the state of site-src/release.json, as it writes the verify
+  page's: the end of the lead of the downloads, the opening of the
+  check procedure and the comparison step after its commands. With a
+  published checksum each of the 4 downloads shows a checksum, and
+  the 3 passages, 1 sentence each, say so. While the record holds
+  the zero placeholder, the skill download shows no checksum, so the
+  passages claim a shown checksum for the 3 instructions files
+  alone, and the second, then 3 sentences, says that the checksum of
+  the skill appears after the version is published.
+  tools/test-build-site.py holds the 3 passages in each state.
+- tools/set-release-links.py refuses a site-src/site.json with a
+  member name written twice in 1 object, as tools/build-site.py does.
+- tools/check-release-links.py gains check 10. INSTALL.md and the
+  built install page must each carry the sentence on what the plugin
+  install command installs exactly once, with the version of SKILL.md
+  as its release number. A file that carries it with another number,
+  not at all or twice fails, and the message names the file, the
+  number found and the number wanted. The page source,
+  site-src/pages/install.html, takes the number from the
+  release.version token, so tools/build-site.py writes it, and
+  tools/set-release-links.py writes the number of INSTALL.md and
+  refuses an INSTALL.md that does not carry the sentence exactly
+  once. The rule reads the number only, not which commit the shared
+  marketplace names. So from a version bump until the marketplace
+  names the commit of the new release, the sentence runs ahead.
+  tools/test-release-links.py holds the rule: a wrong number, a
+  missing sentence and a sentence that stands twice in each file,
+  the right state, the pattern as 1 text in the gate and the writer,
+  and the writer's part. The draft advice of the gate names
+  INSTALL.md among the files that the writer writes,
+  tools/test-gensrc-regenerate.py names it among the reads of the
+  run for site/_redirects, and the workflow of that suite,
+  .github/workflows/gensrc-regenerate.yml, runs on a change to it.
+
+The suites of these tools change with them. The digests that
+tools/test-build-site.py pins for the verify page and the licence
+page, and that tools/test-install-page.py pins for the install gate,
+move with the pinned files. In tools/test-install-page.py the pin of
+the gate's redirect reader, READER_SHA256, goes from 27 digests to
+30: those of path_segment and redirect_problems change, 3 are added,
+for decoded_segment, dot_segment and INSTALL_REDIRECTS, and the
+other 25 stay. tools/test-install-page.py holds refusal cases for
+the rules of the gate named above: the parent link, the ids and the
+order of the h2 headings, the tag of the first element with the id
+technical, the place of the downloads, the form of a
+Markdown download, the check fold and its commands, the step list
+and the link to the test of the general part, the callout link, the
+verified line and the paragraph of a route section, the form and the
+place of a moved id, the end tag of a p with no p open, and the 10
+lines of site/_redirects. With the fold the gate reads 1 page where
+it read 6, and the cases of the suite for a family page go or move
+with its checks. tools/test-build-site.py gains a case for the
+hidden text of the 2 bar links, and refusal cases for a nav_hidden
+member that is not a string or that holds only white space and for a
+page path 2 folders down. tools/test-sitemap.py gains a case that
+fails when the pattern for the pages below /install/ returns to
+tools/sitemap-config.json, and it holds the old addresses of the 3
+moved pages out of the sitemap. tools/test-page-metadata.py gains
+the value 20260101, a date with no hyphen, among the published and
+modified stamps that the gate must report as malformed.
+tools/test-release-dry-run-refs.py gains a case for each of the 6
+gates of step 1d, a case that fails when the copy of step 1d lacks
+an evicted pair, 3 cases on the temporary folder of step 1d (a copy
+that fails, a refused gate with a removal that fails, and a signal
+during the removal by the step) and a case for each of the 16 lines of
+site/_redirects named above, and its list of the texts of step 4
+follows the script. tools/test-release-links.py and
+tools/test-release-checksum-live.py give the install entry of their
+staged draft the label Install now, so that the draft differs from
+the committed bar.
+
+Other files follow the moves, the fold and the new baseline:
+
+- tools/check-instructions-page.py, tools/test-instructions-page.py
+  and tools/test-inline-code.py read the instructions page at its
+  new path, site/for-ai/index.html, and the last of them reads the
+  moved page at site/use/index.html. The docstring of
+  tools/build-portable-text.py and a comment of
+  .github/workflows/portable-text-sync.yml name the new path.
+- tools/install-page-rules.txt, the pin of the stylesheet rules
+  that tools/test-install-page.py holds, is the pin for the
+  stylesheets of baseline 1.18.0 and the classes that the gate pins.
+- tools/licence-names-allowlist.tsv follows the lines that it
+  claims. The row of .baseline/SPECIFICATION.md goes, since that
+  file in baseline 1.18.0 holds no line that names a licence term.
+  The 2 rows of the licence page hold its new callout, and
+  tools/test-build-site.py has 2 rows, for the 2 lines in which it
+  quotes that callout, where it had 1.
+- tools/test-gensrc-regenerate.py: its page lists follow the new
+  About page, the 3 moves and the fold. It now names the 2
+  hand-maintained files, the 11k and 8k renderings under
+  site/downloads/, among the reads of the run for site/_redirects.
+  An added read of either file is therefore covered, so the suite
+  drops the 2 assertions that expected such a read to fail, 1 for
+  each file. In their place 2 controls take the 2 names out of that
+  list and expect the read of each file to be reported.
+- INSTALL.md and README.md point to the 1 install page and its
+  sections, and site/README.md lists the pages at their new paths.
+  INSTALL.md is titled Install CleanLanguage, names what the install
+  page holds, gives the skill upload for Gemini, and no longer says
+  in its Claude and ChatGPT steps to leave the zip unzipped.
+  NOTICE.md and cleanlanguage/NOTICE.md name baseline 1.18.0.
+- The description of the install page in site-src/site.json names
+  the 4 steps and the short section for each assistant.
+
+The refusals of the page list named under Gate changes above say
+which entry is at fault. A refusal of 1 entry names it by its position
+in the list, counted from 1, and a refusal of 2 entries names both
+positions. The exception is the refusal of a date, which names the
+page by its id.
+
+A known gap in the page dates, stated in tools/check-page-metadata.py
+and not closed here: when git gives no added date for a page that has
+no recorded first publication date, the published date is checked for
+its form only, YYYY-MM-DD, and is compared with no date, so a date of
+any day passes. That file names 2 such pages among others: a page
+that a merge commit adds, and a page that a root commit adds when
+log.showRoot is false in git configuration.
+
+Not established by this change:
+
+- Whether site template 1.2 exempts the licence and verify pages from
+  the parent link. tools/check-install-page.py holds the parent link
+  of the install page alone, as the link to the home page. No gate
+  reads a parent link on another page, and the text of the template
+  is not in the repository.
+- What the site template says on the Next block, and whether it
+  allows the fold of the check commands and the short section for
+  each assistant. Its text is not in the repository. Section 7.11 of
+  the baseline specification puts the checksum of a download inside
+  the hash check of section 7.41, a closed fold, while this page
+  shows each checksum in the open, under its download.
+- Whether the site template allows the licence page to depart from
+  section 7.16 of the baseline specification, as named under The
+  licence page above. Its text is not in the repository.
+- Which commit the shared marketplace names for the plugin. No check
+  in this tree reads the marketplace, so the sentence on what the
+  plugin install command installs is held for its number alone.
+- How a screen reader announces the 2 bar links that carry hidden
+  text, Install it and Use it. The hidden text is read from the built
+  markup, and that the class vh hides it from sight alone is read
+  from baseline.css; no check in this tree runs a browser or a screen
+  reader.

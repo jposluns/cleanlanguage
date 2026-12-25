@@ -1,23 +1,24 @@
-# Install Clean Language
+# Install CleanLanguage
 
-These instructions cover ChatGPT, Claude, Gemini, Copilot, and other AI systems. The public click-by-click version is also available on cleanlanguage.ai, as a page for each AI linked from [cleanlanguage.ai/install](https://cleanlanguage.ai/install/).
+These instructions cover ChatGPT, Claude, Gemini, Copilot, and other AI systems. The install page of the site, [cleanlanguage.ai/install](https://cleanlanguage.ai/install/), holds the downloads, the general steps for any AI assistant that can install a skill, and a short section for each AI.
 
 Upgrading from a version before 1.0.11? The skill's internal name changed from `clean-language` to `cleanlanguage`, so uploading the new file adds a second skill beside the old one. Remove the old Clean Language skill first, then install the new file.
 
 The site's [download link](https://cleanlanguage.ai/download) saves a version-named file, `cleanlanguage-<version>.zip`, so repeat downloads stay distinguishable. The links below fetch the same current release under the stable name `cleanlanguage.zip`; either file installs identically.
+
+Where your assistant can install a skill, upload the zip file, and turn the skill on if there is a switch for it.
 
 ## Claude
 
 The preferred Claude method installs the complete Skill package.
 
 1. Download [`cleanlanguage.zip`](https://github.com/jposluns/cleanlanguage/releases/latest/download/cleanlanguage.zip).
-2. Do not unzip the file.
-3. Open Claude in a desktop browser and sign in.
-4. Open **Customize**, then **Skills**.
-5. Click **+**.
-6. Click **Create skill**, then **Upload a skill**.
-7. Select `cleanlanguage.zip`.
-8. Turn **Clean Language** on.
+2. Open Claude in a desktop browser and sign in.
+3. Open **Customize**, then **Skills**.
+4. Click **+**.
+5. Click **Create skill**, then **Upload a skill**.
+6. Select `cleanlanguage.zip`.
+7. Turn **Clean Language** on.
 
 Test it in a new chat:
 
@@ -52,7 +53,7 @@ In Claude Code, add the shared jposluns plugin marketplace, then install the plu
 /plugin install cleanlanguage@jposluns
 ```
 
-The install command installs the release zip that the shared marketplace lists for the plugin, pinned by its SHA-256 checksum, so the installed copy matches that release.
+The install command installs the plugin from the exact commit of release 1.0.19 that the shared marketplace names, so the installed copy matches that release.
 
 Releases from the one that added the plugin zip on also publish it with a checksum list; the releases page shows which releases carry it. The zip is the copy of a release that you can verify:
 
@@ -64,7 +65,7 @@ Releases from the one that added the plugin zip on also publish it with a checks
 
 ChatGPT can use the same packaged Skill as Claude. Upload it once, and ChatGPT applies Clean Language when your request matches.
 
-1. Download [`cleanlanguage.zip`](https://github.com/jposluns/cleanlanguage/releases/latest/download/cleanlanguage.zip). Do not unzip it.
+1. Download [`cleanlanguage.zip`](https://github.com/jposluns/cleanlanguage/releases/latest/download/cleanlanguage.zip).
 2. Open ChatGPT.
 3. In the left menu, click **Plugins**, then open **Skills**.
 4. Click **Create**, then **Upload from your computer**.
@@ -103,21 +104,9 @@ Follow these writing rules for this conversation.
 
 ## Gemini
 
-The easiest reusable Gemini method is a custom Gem.
+Not tried yet. The steps follow Google's help pages as read on 24 December 2026.
 
-1. Download the [portable Clean Language instructions](https://cleanlanguage.ai/downloads/cleanlanguage-instructions.md), then open the file and copy all of its text. It saves as `cleanlanguage-instructions.md`.
-2. On a computer, open Gemini.
-3. Open the menu on the left.
-4. Click **Gems**. When necessary, click **Settings and help**, then **Gems**.
-5. Click **New Gem**.
-6. Name it **Clean Language**. For the description, you can use: `Applies the Clean Language writing standard so responses are precise, direct, and natural.`
-7. Paste the copied `cleanlanguage-instructions.md` text into the **Instructions** box.
-8. Set **no default tool**.
-9. Click **Save**.
-
-You can also add `cleanlanguage-instructions.md` as Gem knowledge: under **Knowledge**, click **Add files**, then **Upload files**, and select it. Pasting the instructions has given better responses than uploading alone, which Gemini sometimes ignores, so paste is the primary method. Using both together is an option.
-
-After saving it, open **Gems** and select **Clean Language** whenever you need it. Gems created on the website can also appear in the Gemini mobile app.
+On a computer, open gemini.google.com, then click **Customize**, then **Skills**, then **Create**, then **Upload**. Choose [the skill you downloaded](https://github.com/jposluns/cleanlanguage/releases/latest/download/cleanlanguage.zip) and click **Create** at the top; Google is still changing this page, so see [Google's help on skills in Gemini](https://support.google.com/gemini/answer/17094296). No Skills page, or the upload is refused? Click **Settings** at the bottom, then **Gems**, then **New Gem**, paste the text of the [instructions file](https://cleanlanguage.ai/downloads/cleanlanguage-instructions.md) into the **Instructions** box, and click **Save**.
 
 ## Copilot
 

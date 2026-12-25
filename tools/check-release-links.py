@@ -212,6 +212,14 @@ What it verifies
    below the SKILL.md version (version_key). The ``static_files`` entries of
    the hosted files are held to the files by ``tools/build-site.py --check``,
    and their ``site/_headers`` rules by ``tools/check-headers.py``.
+10. The sentence on what the plugin install command installs names that
+   version, in ``INSTALL.md`` and on the built install page
+   (plugin_sentence_problems). Each of the 2 files carries the sentence
+   exactly once, with the SKILL.md version as its release number. A file
+   that carries it with another number, not at all or twice fails, and the
+   message names the file, the number found and the number wanted. The rule
+   reads the number only: the comment at PLUGIN_SENTENCE says what it does
+   not see.
 
 What it does not verify
 -----------------------
@@ -246,7 +254,7 @@ entry other than the files the run leaves hosted. Neither advice offers an edit 
 whole-page equality refuses any page that is not the generator's render.
 While a draft is staged, ``tools/build-site.py`` writes only the draft, and
 ``tools/set-release-links.py`` writes ``site/_redirects``,
-``site-src/release.json``, the ``modified`` dates and the hosted
+``site-src/release.json``, ``INSTALL.md``, the ``modified`` dates and the hosted
 ``static_files`` entries in ``site-src/site.json``, the draft's pages and,
 on the hosted zip side, ``site/_headers``,
 ``site/downloads/SHA256SUMS`` and, on a flip, the 2 ``.zip.sha256``
@@ -413,6 +421,18 @@ BLOCK_ANCESTORS = (
 NAMED_ZIP = re.compile(r"cleanlanguage-([0-9][0-9.]*[0-9])\.zip")
 VERSION_LABEL = re.compile(r"\bversion ([0-9]+\.[0-9]+\.[0-9]+)\b")
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
+# The sentence on what the plugin install command installs, as INSTALL.md and the built install page carry it (check
+# 10). Its 1 group is the release number: any run of characters that is not white space, so a number in another form
+# is read and reported, not passed over as a missing sentence. tools/build-site.py writes the number of the page from
+# site-src/release.json (the release.version token of site-src/pages/install.html), and tools/set-release-links.py
+# writes the number of INSTALL.md. What the rule does not see: it reads the number only, not which commit the shared
+# marketplace names. So between a release and the update of the marketplace the sentence runs ahead, and it does so
+# from the version bump on: it names the new release while the install command still installs the commit of the
+# release before. The rule also reads each file as written, not as shown, so the sentence inside an HTML comment
+# counts as a sentence. tools/set-release-links.py and tools/check-release-links.py carry this pattern with the same
+# text; tools/test-release-links.py holds the 2 equal.
+PLUGIN_SENTENCE = re.compile(r"The install command installs the plugin from the exact commit of release (\S+) that "
+                             r"the shared marketplace names, so the installed copy matches that release\.")
 
 
 def die(message: str) -> NoReturn:
@@ -710,6 +730,7 @@ def main() -> int:
 
     source_problems, placeholder, near, staged = check_release_source(expected, redirects)
     problems += source_problems
+    problems += plugin_sentence_problems(expected)
     hosted_problems, window, exempt_headers, exempt_redirects = check_hosted(expected, redirects, placeholder)
     problems += hosted_problems
     if not window:
@@ -851,6 +872,34 @@ def check_release_source(expected: str, redirects: str) -> tuple[list[str], bool
                 problems.append(f"{relative} shows a checksum other than site-src/release.json")
     near = isinstance(checksum, str) and bool(SHA256.match(checksum)) and near_placeholder(checksum)
     return problems, checksum == PLACEHOLDER, near, staged
+
+
+def plugin_sentence_problems(expected: str) -> list[str]:
+    """Check 10: INSTALL.md, read below REPO_ROOT when the rule runs, and the built install page each carry the
+    sentence on what the plugin install command installs (PLUGIN_SENTENCE) exactly once, naming release
+    ``expected``. Each problem names the file, the number found and the number wanted: the release number of a
+    sentence that names another release, or the count of sentences when it is not 1. An INSTALL.md that is missing
+    or is not a regular file exits 3 (require_regular). The comment at PLUGIN_SENTENCE says what the rule does not
+    see."""
+    problems: list[str] = []
+    wanted = (f"The install command installs the plugin from the exact commit of release {expected} that the shared "
+              f"marketplace names, so the installed copy matches that release.")
+    for path in (REPO_ROOT / "INSTALL.md", INSTALL_PAGE):
+        require_regular(path)
+        relative = path.relative_to(REPO_ROOT).as_posix()
+        try:
+            text = path.read_text(encoding="utf-8", errors="strict")
+        except (OSError, UnicodeError) as error:
+            die(f"{relative} could not be read: {error}")
+        found = PLUGIN_SENTENCE.findall(text)
+        if len(found) != 1:
+            problems.append(f"{relative} carries {len(found)} sentences on the release that the plugin install "
+                            f"command installs, not 1; it must carry this sentence once: {wanted}")
+        for number in found:
+            if number != expected:
+                problems.append(f"{relative} says that the plugin install command installs the commit of release "
+                                f"{number}, but SKILL.md says {expected}")
+    return problems
 
 
 def plugin_link_counts(text: str, expected: str) -> dict[str, int]:
@@ -1252,8 +1301,9 @@ def draft_advice(base: str) -> str:
     """The advice when the verify page is not the render while site-src/site.json names ``base``, a base other than /,
     so a draft is staged (staged_draft)."""
     return (f"site-src/site.json names base {base}, so a draft is staged: tools/build-site.py writes only the draft, "
-            f"and tools/set-release-links.py writes site/_redirects, site-src/release.json, the modified dates and the "
-            f"hosted static_files entries in site-src/site.json, the draft's pages and, on the hosted zip side, "
+            f"and tools/set-release-links.py writes site/_redirects, site-src/release.json, INSTALL.md, the modified "
+            f"dates and the hosted static_files entries in site-src/site.json, the draft's pages and, on the hosted "
+            f"zip side, "
             f"site/_headers, site/downloads/SHA256SUMS and, on a flip, the 2 .zip.sha256 sidecars of the release's "
             f"pair, so neither writes the live verify page, and this gate "
             f"renders that page at base / from the sources, the draft's changes included. Promotion after the owner "
