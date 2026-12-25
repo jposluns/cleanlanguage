@@ -157,18 +157,21 @@ Gate changes:
   headings carry exactly the ids get, plugin, chat, other-ways and
   moved, in that order. The 4 downloads stand directly in div.doc,
   after the heading with the id get and before the next h2, in no
-  fold. The check label follows them, and directly after it the
-  check fold: 1 closed details that holds the 3 check commands. The
-  general part, from the chat heading to the Pick your AI label,
-  holds exactly 1 step list and exactly 1 link to the test at
-  /use/#test, and the page holds exactly 1 callout link, to the
-  section for other AI systems. Each of the 5 families has 1 route
+  fold. The element with the id check comes directly after the last
+  of them, and directly after it the check fold: 1 closed details
+  that holds the 3 check commands. The general part, from the chat
+  heading to the label with the id pick, holds exactly 1 step list
+  and, outside the elements that the gate reads as inert, exactly 1
+  link whose href is exactly /use/#test. The page holds exactly 1
+  link whose href is exactly #other-ai inside a div of the class
+  callout. Each of the 5 families has 1 route
   heading, an h3 with its id, in order. A route section needs a
   verified line and a paragraph, and no step list or link to the
   test, which the general part holds for all 5. No step list may be
-  hidden or stand in a closed fold. The fold of the other ways
-  stands between the last 2 h2 headings, and the 5 moved ids come
-  after the last. The gate holds the parent link at the top of the
+  hidden or stand in a closed fold. The first element with the id
+  technical is a details and stands between the last 2 h2 headings,
+  and the first element with each of the 5 moved ids comes after
+  the last. The gate holds the parent link at the top of the
   page whole: a p whose class attribute is exactly up, read as
   shown, that holds exactly 1 link, read as shown, to the home page
   (/) with the text Home, and no other element or text. Neither the
@@ -179,7 +182,7 @@ Gate changes:
   div.doc that holds the heading with the id get, which holds 1
   link, directly in it, and no other element. The link carries href
   as its only attribute, holds no element and has text of its own
-  that a reader can see. That text is read as a browser builds the
+  that it reads as visible. That text is read as a browser builds the
   tree, in which a link that opens inside an open link ends the
   first one. Each of the 3 Markdown downloads has 1 form too: its
   div.download holds exactly the elements that the committed page
@@ -283,7 +286,8 @@ the gate's redirect reader, READER_SHA256, goes from 27 digests to
 for decoded_segment, dot_segment and INSTALL_REDIRECTS, and the
 other 25 stay. tools/test-install-page.py holds refusal cases for
 the rules of the gate named above: the parent link, the ids and the
-order of the h2 headings, the place of the downloads, the form of a
+order of the h2 headings, the tag of the first element with the id
+technical, the place of the downloads, the form of a
 Markdown download, the check fold and its commands, the step list
 and the link to the test of the general part, the callout link, the
 verified line and the paragraph of a route section, the form and the

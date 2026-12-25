@@ -594,7 +594,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "b6eca84e3221598059d486cedb3d9d60d55a5925dfa962ffc0bc82932ad5d930"
+GATE_SHA256 = "e59312d37b469610f6782804ba8332f3dedf0c32e190d01c12c16b779f783377"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -690,8 +690,8 @@ CLAUDE_LINK = '<a class="btn inline" href="#claude">Claude</a>'
 # gate's rule for that link (its callout_link_problems()), which name it.
 CALLOUT_LINK = '<a href="#other-ai">Other AI systems</a>'
 CALLOUT_START = '<div class="callout"><p>'
-CALLOUT_WHAT = ('the callout link (the link to #other-ai in a div with the class "callout", the link of the general '
-                "part's callout to the route for Other AI systems)")
+CALLOUT_WHAT = ('the callout link (the link to #other-ai in a div with the class "callout", the link of that '
+                "callout to the route for Other AI systems)")
 CALLOUT_FORM = CALLOUT_WHAT + " is not in its 1 form and place"
 CALLOUT_TEXT = CALLOUT_WHAT + ' reads as hidden, or its visible text is not "Other AI systems"'
 SELECT = f"/assets/baseline/select.js?v={BASELINE}"
@@ -2122,6 +2122,11 @@ CASES = [
             '<details id="technical"><summary>', '<p id="technical">').replace("</summary><p>", " ").replace(
             "</p></details>", "</p>")),
         (1, 'the first element with the "technical" id is a p, not a details')),
+    ("the technical fold replaced by a pre with its id",
+        change_line('<details id="technical">', lambda line: line.replace(
+            '<details id="technical"><summary>', '<pre id="technical">').replace("</summary><p>", " ").replace(
+            "</p></details>", "</pre>")),
+        (1, 'the first element with the "technical" id is a pre, not a details')),
     ("a moved section id moved before the moved heading", move_line('<p id="test">', '<h2 id="moved">'),
         (1, 'the element with the id "test" comes before the heading of the moved sections')),
     ("a route heading moved after the other-ways heading", move_line(OTHER_H3, '<details id="technical">'),

@@ -142,7 +142,7 @@ What it verifies
    other than ``title``, ``script`` or ``style``. Beside the 5 family links
    the page holds exactly 1 more link to a route heading, the callout link
    (``CALLOUT_LINK``, ``callout_link_problems``): the link to ``#other-ai``
-   in the "No page for skills?" callout of the general part, which sends a
+   in the "No page for skills?" callout, which sends a
    reader whose assistant has no page for skills on to the route for other
    AI systems. A link to ``#other-ai`` counts as the callout link, and not
    as a family link, only while the parser holds it inside a ``div`` with
@@ -254,7 +254,16 @@ What it verifies
    (the ``h2`` with the ``get`` id), after that heading and before the next
    ``h2`` start tag on the page, so a download in the bar, under a later
    heading or inside another element of that ``div.doc`` fails
-   (``download_problems``). The element directly after the check label,
+   (``download_problems``). The page holds exactly 4 downloads. For the
+   skill zip, an href of the form ``SKILL_ZIP``, and for each href of
+   ``MARKDOWN_DOWNLOADS``, exactly 1 link outside every element of
+   ``INERT_ELEMENTS`` has that href; that link is not hidden, has visible
+   text and stands directly in a ``p`` with the class ``file`` that sits
+   in a download, and each download is the nearest download around
+   exactly 1 of those 4 links. The check label has the same parent as the
+   last download and comes after it, with no element of that parent
+   between them (``download_problems``). The element directly after the
+   check label,
    among the elements of the label's parent, is the check fold: 1
    ``details`` without ``open``, not hidden, with a ``summary`` directly in
    it that is not hidden and has visible text. Each of the 3 check commands
@@ -1166,7 +1175,7 @@ FAMILY_NAMES = {"claude": "Claude", "chatgpt": "ChatGPT", "gemini": "Gemini", "c
 # The in-page address each family link must have: the route heading's id on /install/ (check 1).
 FAMILY_TARGETS = {f"#{fam}": fam for fam in FAMILIES}
 # Check 1 (callout_link_problems): the href of the 1 link to a route heading that is no family link, the callout
-# link: the link of the "No page for skills?" callout of the general part to the route for other AI systems. A link
+# link: the link of the "No page for skills?" callout to the route for other AI systems. A link
 # with this href counts as the callout link, and not as a family link, only while the parser holds it inside a div
 # with the class "callout" (callout_links); the page holds exactly 1, in 1 exact form and place, whose visible text
 # is that family's name in FAMILY_NAMES. A link to any other route heading counts as a family link wherever it sits.
@@ -2704,7 +2713,7 @@ def callout_links(parser: PageParser) -> list[dict]:
 
 
 def callout_link_problems(where: str, parser: PageParser) -> list[str]:
-    """Check 1's rule for the callout link, the link of the "No page for skills?" callout of the general part to the
+    """Check 1's rule for the callout link, the link of the "No page for skills?" callout to the
     route for other AI systems: the page holds exactly 1 link whose href is CALLOUT_LINK inside a div with the class
     "callout" (callout_links), and it has 1 exact form and place. It is an a whose only attribute is href and which
     holds no element; it stands directly in a p with no attribute, which stands directly in a div whose only
@@ -2719,8 +2728,8 @@ def callout_link_problems(where: str, parser: PageParser) -> list[str]:
     as its text. It reads no other word of the callout."""
     links = callout_links(parser)
     name = FAMILY_NAMES[FAMILY_TARGETS[CALLOUT_LINK]]
-    what = (f'the callout link (the link to {CALLOUT_LINK} in a div with the class "callout", the link of the '
-            f'general part\'s callout to the route for {name})')
+    what = (f'the callout link (the link to {CALLOUT_LINK} in a div with the class "callout", the link of that '
+            f'callout to the route for {name})')
     if len(links) != 1:
         return [f"{where}: {what} appears {len(links)} times; it must appear exactly once."]
     link = links[0]
@@ -3643,83 +3652,10 @@ def main() -> int:
         return 1
 
     print(
-        "The install page opens as pinned (the parent link, held whole as the link Home to the home page, label, h1, "
-        "rail, meta, the downloads label, then the downloads heading with "
-        "the get id), with nothing outside its head and body or out of place in its head, links all five routes in "
-        "order in one paragraph directly after the pick label, with no bare text between them and that label keeping "
-        "its lbl class, after the chat id and before the first route heading, "
-        "that row holding only the family links, no element that starts before that row ends a bdo or with dir, "
-        "exactly one h1 on the page, the "
-        "h1 and that label with text read as visible, neither read as hidden and neither with a bidi control, bdo or "
-        "dir, each link with its family's name as the text read as visible and no bidi control, bdo or dir, none of "
-        "them read as hidden, holds exactly 1 callout link, the link to #other-ai in a div.callout, in "
-        "its 1 form and place, read as shown with that family's name as its text, and keeps the pick, technical and "
-        "check ids; the 4 downloads "
-        "sit on the page, read as shown and "
-        "in no details, directly in div.doc after the downloads heading and before the next h2, "
-        "the skill zip and each of the 3 Markdown files offered by exactly 1 shown link in a p.file "
-        "in a download, each download holding exactly 1 of the 4 offered files, so no download is empty or shared, "
-        "each Markdown download with exactly the elements, classes and attributes of its committed form, in that "
-        "order and nesting, and with exactly 1 checksum (code.sum) read as shown, which holds no element and whose "
-        "text is exactly the SHA-256 of its own committed file, every element with the class sum a shown code in a "
-        "download, the first "
-        "download byte for byte "
-        "the skill download in the state of the sum-block token that site-src/release.json records, directly after "
-        "its label (this gate does not scan the page's other text and links for forged checksums, sentence copies, "
-        "zip names, versions or download offers), the "
-        "element with the check id directly "
-        "after the last download, the check fold, 1 closed details with a shown summary, directly after that element, "
-        "and the 3 check commands directly in that fold and nowhere else, each naming the recorded version's zip "
-        "in text whose only hiding is that fold; the page's h2 elements are exactly those with the ids get, "
-        "plugin, chat, other-ways and moved, in that order, each directly in div.doc, read as shown with text read "
-        "as visible, the technical fold between the last 2; the general part, from the chat heading to the pick "
-        "label, holds exactly 1 step list, directly in div.doc, and exactly 1 link to /use/#test, read as shown with "
-        "text read as visible, that passes the pins of a link back; each route section has 1 h3 with its family's "
-        "id, before the other-ways heading, that names its "
-        "family in text read as visible with no bidi control, bdo or dir, a verified line read as shown with text "
-        "read as visible and a paragraph with no class read as shown with text read as visible, no step list on "
-        "the page reads as hidden or sits in a closed details, each step "
-        "list has a step whose text reads as visible, and no h3 carries an id "
-        "outside the five families or no id; ids "
-        "are unique, the moved sections' old ids stay on the page, each on a p directly in div.doc whose only "
-        "attribute is that id, after the moved heading, and which holds 1 link, directly in it, and no other element, "
-        "the link with href as "
-        "its only attribute and no element in it, a shown link onward to its section's new address with visible "
-        "text of its own, "
-        "every checked element, its ancestors and what it holds are of the tags and carry only the classes "
-        "and attributes the committed page gives them there and no attribute that a pinned stylesheet rule names, "
-        "every element on the page is of a tag the committed page uses and carries only attributes the committed "
-        "page gives its tag, every src is under the loaded segments, every src and every link href but the "
-        "canonical one is a file the baseline pin holds, every meta, link and "
-        "base element on the page is one the committed page carries, with its attributes and values, no html or "
-        "body start tag on "
-        "the page carries dir, and none carries an attribute unless it is the first of each and an ancestor of "
-        "every checked element, the page begins with the doctype, no end tag closes an element other than the "
-        "innermost open one but 1 whose end tag the page may omit there, no </p> stands where the parser holds no "
-        "p open, no retired selector attribute "
-        "remains, the page passes the inline-code checks, the "
-        "light and dark switch included, holds the links of the baseline's versioned stylesheets and the copy.js tag "
-        "in the only forms in which the gate reads them as loaded, holds the scheme.js tag once in the head before the "
-        "first stylesheet "
-        "link, and holds no other stylesheet link or script tag with a src but those of the baseline files the gate "
-        "allows, and "
-        "the /* rule of site/_headers carries exactly the shared policy, no rule there sets a Link header, and no "
-        "rule whose pattern the gate reads, failing closed, as able to match an install page or a file the page "
-        "loads sets or detaches any header but those of INSTALL_HEADERS, with their values, no line of "
-        "site/_redirects holds a control character, a line or paragraph separator, a byte order mark or whitespace "
-        "but the space and the line feed, no rule of "
-        "site/_redirects has a source that the gate reads, failing closed, as able to match an install page, but "
-        "the exact 301 of each folded family page in each of its 2 spellings exactly once, all 10 of which the file "
-        "holds, or "
-        "/favicon.ico, no other rule of site/_redirects has a destination that the gate reads, failing closed, as "
-        "able to reach the install page or a path under it, in any spelling, or that holds a dot segment, with "
-        "each placeholder taken out of a segment first, "
-        "and each rule whose source is under the loaded segments sends an exact path that nothing "
-        "under site/ occupies, compared in any letter case, to a file under /assets/baseline/logos/ that the "
-        "baseline pin holds, with the status 301 and no other field (any matching of Cloudflare Pages beyond this "
-        "reading is not read), "
-        "and no Pages Function, site/_worker.js, Wrangler configuration or root "
-        "package.json, runtime.txt, requirements.txt, Pipfile or Gemfile exists."
+        "site/install/index.html, site/_headers and site/_redirects pass the checks that the docstring of "
+        "tools/check-install-page.py lists.\n"
+        "This gate does not scan the page's other text and links for forged checksums, sentence copies, zip names, "
+        "versions or download offers."
     )
     return 0
 
