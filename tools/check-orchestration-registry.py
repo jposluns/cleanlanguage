@@ -78,7 +78,10 @@ registry path or an operand echoes it verbatim only when it is safe to print; a 
 control (0x00 to 0x1f, or 0x7f to 0x9f), format (any character of category Cf), line or paragraph
 separator (U+2028, U+2029), or surrogate character is printed repr-escaped (the spelling the operand
 refusals use), so no operand can put raw terminal control bytes, a line break a log viewer honours,
-or visually reordering characters into gate output.
+or visually reordering characters into gate output. An in-process caller passes main() and
+validate() plain str values only: an operand or a registry path of any other type (bytes, a pathlib
+path, an instance of a subclass of str) is refused with exit 1, in a message that names its type and
+never the object.
 """
 import json
 import math
@@ -331,23 +334,15 @@ def _has_display_unsafe_char(text):
     return any(unicodedata.category(ch) in ("Cc", "Cf", "Cs", "Zl", "Zp") for ch in text)
 
 
-def _path_text(path):
-    # The 1 place that turns a registry path into text. validate() calls it once, at its start,
-    # and uses only that text from then on; _display, given that text, gets it back unchanged.
-    # os.fspath gives the str or bytes spelling that
-    # the os calls themselves use: str() of a bytes path gives its repr instead (the b prefix and
-    # the quotes, with a 0 byte spelled as the 4 characters \x00, so no NUL to find), and str() of
-    # a path object gives whatever its __str__ returns. os.fsdecode then decodes a bytes spelling
-    # with the filesystem encoding and its error handler, so on POSIX a byte that is not valid
-    # there arrives as a lone surrogate, which _display escapes and which the os calls encode
-    # back to the same byte. A plain str path comes back as it is, and a pathlib path as str()
-    # gave it. An instance of a str subclass comes back as a plain str of its own characters, the
-    # ones the os calls use, whatever its __str__, __repr__, or __format__ returns: os.fspath and
-    # os.fsdecode hand such an instance on as it is, and a message formatted from it would print
-    # what those methods return. A value that is no path at all (os.fspath raises TypeError on
-    # it, as os.lstat does) is not turned into a refusal here.
-    text = os.fsdecode(os.fspath(path))
-    return text if type(text) is str else str.__str__(text)
+def _type_name(value):
+    # Name the type of a value that is refused for its type, and nothing of the value itself. The
+    # name is read with the descriptor of `type`, which gives the name the interpreter holds for
+    # the class: `type(value).__name__` would give what a metaclass chooses to answer instead. A
+    # class can be given any name, an instance of a str subclass included, so the name is taken as
+    # a plain str of its own characters and printed as its repr, which escapes every character
+    # that is unsafe to print.
+    name = type.__dict__["__name__"].__get__(type(value))
+    return repr(name if type(name) is str else str.__str__(name))
 
 
 def _display(path):
@@ -359,9 +354,7 @@ def _display(path):
     # Formatted with plain {}, a crafted
     # operand puts raw terminal control bytes (or a CR that can forge a log line) into gate stdout
     # and stderr, and a lone surrogate crashes print or, on a surrogateescape stream, leaves as a raw byte.
-    # The text is the one _path_text gives, so a bytes path prints as the str path of the same
-    # spelling does, without the b prefix and the quotes of its repr.
-    text = _path_text(path)
+    text = str(path)
     return repr(text) if _has_display_unsafe_char(text) else text
 
 
@@ -499,6 +492,22 @@ def _hook_matcher_tools(event, hook_name, key):
 
 
 def validate(path, absent_refusal=None):
+    # A registry path is a plain str and nothing else. The callers hand one: main() passes an
+    # operand it has put to the same test, or DEFAULT_REGISTRY; the workflow and
+    # tools/run_all_checks.sh start the gate as a process; and the in-process calls of the suite
+    # pass a plain str. Any other object is refused here, first, before any look at a file and
+    # before the object is asked anything. Bytes, a pathlib path, an object with __fspath__, and
+    # an instance of a subclass of str or of bytes can each answer str(), repr(), format(),
+    # os.fspath(), or decode() with a text that names another file than the one the os calls
+    # read, so a rule below would judge one path while the gate opened or named another. The test
+    # is on the type itself: isinstance would let an instance of a str subclass through. The
+    # refusal names the type and never the object. From here on `path` is a plain str: the rules,
+    # the lstat, the open, and every message below receive that 1 value.
+    if type(path) is not str:
+        _fail("registry path is an object of the type named {}, not a plain str; the gate reads a "
+              "registry path from a plain str only, and refuses any other object by its type, "
+              "before any look at a file and without asking the object for its "
+              "text".format(_type_name(path)))
     # `absent_refusal`, when given, is the refusal text an operand-shape rule in main() prepared
     # for the case that `path` does not exist: main() does not lstat the operand itself, so the
     # lstat below is the ONE presence decision (no shape rule has an lstat of its own that could
@@ -507,23 +516,20 @@ def validate(path, absent_refusal=None):
     # which the handlers below deliberately do not catch, so refuse it here as a clean FAIL. The
     # kernel refuses a NUL inside argv at exec time, and main() refuses a NUL operand before it
     # calls validate(), so only an in-process validate() call can carry one this far; without this
-    # check that call would end in an uncaught traceback rather than a verdict. The NUL is looked
-    # for in the text _path_text gives, the spelling os.lstat itself receives, so a bytes path
-    # holding a 0 byte and a path object whose str() does not show the NUL are refused as well.
-    # From this line on `path` is that text and nothing else: the lstat, the open, and every
-    # message below receive it, so a path object is asked for its spelling exactly once, and the
-    # path that is judged is the path that is opened and the path that is named.
-    path = _path_text(path)
+    # check that call would end in an uncaught traceback rather than a verdict.
     if "\0" in path:
         _fail("registry path {!r} contains a NUL character; no filesystem path can contain one, so "
               "it is refused rather than raised out of os.lstat as an uncaught "
               "ValueError".format(path))
-    # A str path can hold a lone surrogate that the filesystem encoding cannot encode (on POSIX
-    # every surrogate except 0xDC80 to 0xDCFF, the form os.fsdecode gives a byte that is not
-    # valid). os.lstat raises UnicodeEncodeError on it, a ValueError as for the NUL, so it is
-    # refused the same way. os.fsencode is the encoding the os calls apply, and no look at the
-    # path. A bytes spelling always passes: it encodes back to the bytes it came from. An operand
-    # read from the command line passes too, so only an in-process call can carry such a path.
+    # A str path can hold a character that the filesystem encoding cannot encode. On POSIX that
+    # is, with UTF-8, a lone surrogate outside 0xDC80 to 0xDCFF (the form os.fsdecode gives a
+    # byte that is not valid, which encodes back to that byte), and with a narrower encoding,
+    # ASCII for example, every other character outside that encoding as well; both were run on
+    # Linux. os.lstat raises UnicodeEncodeError on such a path, a ValueError as for the NUL, so
+    # it is refused the same way. os.fsencode is the encoding the os calls apply, and no look at
+    # the path. Python decodes the command line with the same encoding and error handler, so an
+    # operand read from it encodes back to its bytes and passes; only an in-process call can
+    # carry such a path.
     try:
         os.fsencode(path)
     except UnicodeEncodeError as exc:
@@ -1208,6 +1214,14 @@ def main(argv):
     # does not depend on where the caller sits.
     operands = argv[1:]
     for operand in operands:
+        # An operand is the text of a command-line argument, a plain str. The rules below, and
+        # the refusal text prepared further down, test an operand with its own methods and print
+        # it with {!r}, and an instance of a str subclass can answer both with anything. So any
+        # other type is refused first, by the test validate() applies, naming the type only.
+        if type(operand) is not str:
+            _fail("operand is an object of the type named {}, not a plain str; an operand is the "
+                  "text of a command-line argument, and the gate refuses any other object by its "
+                  "type, without asking the object for its text".format(_type_name(operand)))
         if not operand:
             _fail("operand {!r} is empty; an empty operand cannot name a registry (it is usually "
                   "the residue of an unset shell variable), so it is refused rather than read as "

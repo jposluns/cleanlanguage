@@ -14,6 +14,7 @@ from __future__ import annotations
 import ast
 import contextlib
 import copy
+import errno
 import importlib.util
 import io
 import json
@@ -1450,48 +1451,6 @@ def _load_gate_module():
     return module
 
 
-class _SpelledPath:
-    """A path object (os.PathLike) whose str() says nothing of its path: os.fspath returns the
-    spelling it was given, a str or a bytes, and str() returns a plain name."""
-
-    def __init__(self, spelling):
-        self._spelling = spelling
-
-    def __fspath__(self):
-        return self._spelling
-
-    def __str__(self):
-        return "plain.json"
-
-
-class _ChangingPath:
-    """A path object (os.PathLike) that gives another spelling at each call: os.fspath returns
-    the first answer at the first call, the second at the second, and the last one from then
-    on. `calls` counts the calls."""
-
-    def __init__(self, *answers):
-        self._answers = answers
-        self.calls = 0
-
-    def __fspath__(self):
-        self.calls += 1
-        return self._answers[min(self.calls, len(self._answers)) - 1]
-
-
-class _LoudStr(str):
-    """A str subclass whose str(), repr(), and format() say nothing of its characters, which
-    are the path the os calls use."""
-
-    def __str__(self):
-        return "plain.json"
-
-    def __repr__(self):
-        return "'plain.json'"
-
-    def __format__(self, spec):
-        return "plain.json"
-
-
 class EnumeratorOperandShape(unittest.TestCase):
     # The gate no longer joins a relative enumerator operand onto a root it guesses from the
     # registry location, because the hook joins it onto the HOST session root
@@ -1729,6 +1688,9 @@ class CommandLineOperands(unittest.TestCase):
     def test_empty_operand_refused(self):
         self._assert_cli_refused([""], "is empty")
 
+    # The next 2 cases put a character outside ASCII on a command line, so they need a file
+    # system encoding that can encode it, UTF-8 for example. With ASCII, subprocess raises
+    # UnicodeEncodeError before the gate starts.
     def test_en_dash_operand_refused(self):
         self._assert_cli_refused(["\u2013c"], "Unicode dash")
 
@@ -1771,14 +1733,16 @@ class CommandLineOperands(unittest.TestCase):
     # The refusal of a missing relative operand names the current directory, and os.getcwd()
     # raises when that directory cannot be named, as it does once the directory was removed. The
     # gate used to call it with no handler while it prepared the refusal text, before validate()
-    # looked at the operand, so a relative operand that reached that line, a valid one included,
-    # ended in an uncaught traceback there. Not every relative operand reached it: the rules on
-    # an empty operand, a NUL, a leading dash, and a second operand ran first and refused
-    # cleanly, as they do from any folder. The
-    # 3 cases below hold that the name of the directory decides nothing: an operand that exists
+    # looked at the operand, so from such a directory a relative operand that reached that line
+    # ended in an uncaught traceback there, whether it named a valid registry or nothing. Not
+    # every relative operand reached it: the rules on an empty operand, a NUL, a leading dash,
+    # and a second operand ran first and refused cleanly, as they do from any folder. The 3
+    # cases below hold that the name of the directory decides nothing: an operand that exists
     # is judged by validate(), and a missing one is refused by name, with words for the directory
-    # that cannot be named. An uncaught exception also exits 1, so each case requires its own
-    # message and no traceback, not the exit alone.
+    # that cannot be named. The first 2 start the gate as a process and expect exit 1, which an
+    # uncaught exception gives as well, so each requires its own message and no traceback, not
+    # the exit alone. The third calls main() in this process and expects exit 0 with the OK
+    # line; an uncaught exception there would end the case as an error.
     def _run_from_removed_folder(self, operand):
         # Run the gate as a child whose current directory was removed before the child started.
         # The child inherits the current directory of this process, which moves into a new empty
@@ -1808,9 +1772,10 @@ class CommandLineOperands(unittest.TestCase):
         self.assertNotIn("nothing to validate", r.stdout)
 
     def test_removed_current_folder_missing_operand_refused_by_name(self):
-        # Nothing can exist in the removed folder, so each relative name is missing from it. The
-        # gate must refuse the operand by name as a wrong-directory launch, and say that the
-        # current directory cannot be named where it would otherwise print its path.
+        # A removed folder holds nothing and takes no new entry, so each relative name that does
+        # not leave it through ".." is missing from it. The gate must refuse the operand by name
+        # as a wrong-directory launch, and say that the current directory cannot be named where
+        # it would otherwise print its path.
         for operand in (".aiqt/orchestration.json", "orchestration.json"):
             with self.subTest(operand=operand):
                 r = self._run_from_removed_folder(operand)
@@ -1822,16 +1787,19 @@ class CommandLineOperands(unittest.TestCase):
                 self.assertNotIn("nothing to validate", r.stdout)
 
     def test_existing_relative_operand_validated_when_folder_cannot_be_named(self):
-        # No regular file can be put into a removed folder, so the verdict on a valid registry
-        # named by a relative operand is held in-process instead: this process moves into a
-        # folder that holds the registry, and os.getcwd raises FileNotFoundError, the error a
-        # removed folder gives, for as long as the gate runs. The registry must be read and
-        # validated, exit 0 with an output that says OK and names the operand.
+        # A removed folder takes no new file, so from one a relative operand reaches a registry
+        # only by leaving the folder through "..". A run on Linux found a registry that way;
+        # other systems were not tried. The verdict on a valid registry named by a relative
+        # operand is therefore held in-process, where it rests on neither: this process moves
+        # into a folder that holds the registry, and os.getcwd raises FileNotFoundError with
+        # ENOENT, the error a removed folder gave on Linux, for as long as the gate runs. The
+        # registry must be read and validated, exit 0 with an output that says OK and names the
+        # operand.
         gate = _load_gate_module()
         real_getcwd = os.getcwd
 
         def failing_getcwd():
-            raise FileNotFoundError(2, "No such file or directory")
+            raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT))
 
         out, err = io.StringIO(), io.StringIO()
         with tempfile.TemporaryDirectory() as d:
@@ -1992,37 +1960,18 @@ class NulOperand(unittest.TestCase):
         gate = _load_gate_module()
         self._assert_clean_nul_refusal(lambda: gate.validate("a\0b.json"), "registry path")
 
-    # validate() takes every kind of path os.lstat takes, and os.lstat raises the same ValueError
-    # for a NUL in each. The next 2 cases feed the kinds whose str() does not show the NUL: a
-    # gate that looked for it in str(path) would let both through to os.lstat. The refusal names
-    # the path as the str path of the same spelling is named.
-    def test_nul_bytes_path_refused_cleanly_by_validate(self):
-        # str() of a bytes path is its repr, which spells the 0 byte with the 4 characters \x00.
-        gate = _load_gate_module()
-        self.assertNotIn("\0", str(b"a\0b.json"), "precondition: str() hides the 0 byte")
-        self._assert_clean_nul_refusal(lambda: gate.validate(b"a\0b.json"), "registry path")
-
-    def test_nul_path_object_refused_cleanly_by_validate(self):
-        # A path object is read through os.fspath, not through str(): _SpelledPath answers str()
-        # with a plain name, and carries the NUL in a str spelling and in a bytes spelling. The
-        # pathlib path, whose str() does show the NUL, keeps the refusal it had.
-        gate = _load_gate_module()
-        for kind, path in (("str spelling", _SpelledPath("a\0b.json")),
-                           ("bytes spelling", _SpelledPath(b"a\0b.json")),
-                           ("pathlib", Path("a\0b.json"))):
-            with self.subTest(kind=kind):
-                self._assert_clean_nul_refusal(lambda: gate.validate(path), "registry path")
-
     def test_unencodable_surrogate_path_refused_cleanly(self):
         # A str path can hold a lone surrogate that the filesystem encoding cannot encode.
         # os.lstat raises UnicodeEncodeError on it, a ValueError like the one for the NUL, which
         # no handler in the gate catches, so the call ended in a traceback. validate() must
         # refuse it as it refuses the NUL: SystemExit(1) and a FAIL line that names the path
-        # repr-escaped, for a str path, a pathlib path, and a path object, and for main() with
-        # a relative and an absolute operand. 0xD800 is no form os.fsdecode gives; 0xDC41 is in
-        # the low half but outside 0xDC80 to 0xDCFF, the forms that stand for a byte. A path
-        # holding 0xDCFF, the form of the byte 0xff, can be encoded and keeps its verdict:
-        # absent, exit 0.
+        # repr-escaped, for validate() and for main() with a relative and an absolute operand.
+        # 0xD800 is no form os.fsdecode gives; 0xDC41 is in the low half but outside 0xDC80 to
+        # 0xDCFF, the forms that stand for a byte on POSIX. The case requires as a precondition
+        # that the encoding of this host refuses both, so it rests on no encoding by name. A
+        # path holding 0xDCFF, the form of the byte 0xff, can be encoded and keeps its verdict:
+        # absent, exit 0. That last part needs a host whose encoding gives the surrogate back as
+        # a byte and whose file system looks up a name holding the byte 0xff, as on Linux.
         gate = _load_gate_module()
 
         def outcome(call):
@@ -2042,10 +1991,7 @@ class NulOperand(unittest.TestCase):
                 with self.assertRaises(UnicodeEncodeError, msg="precondition: cannot be encoded"):
                     os.fsencode(absolute)
                 for kind, call, text in (
-                        ("validate, str", lambda: gate.validate(absolute), absolute),
-                        ("validate, pathlib", lambda: gate.validate(Path(absolute)), absolute),
-                        ("validate, path object", lambda: gate.validate(_SpelledPath(absolute)),
-                         absolute),
+                        ("validate", lambda: gate.validate(absolute), absolute),
                         ("main, relative", lambda: gate.main(["gate", name]), name),
                         ("main, absolute", lambda: gate.main(["gate", absolute]), absolute)):
                     with self.subTest(char=ascii(char), kind=kind):
@@ -2061,6 +2007,125 @@ class NulOperand(unittest.TestCase):
             code, out, err = outcome(lambda: gate.validate(escaped))
             self.assertEqual((code, err), (0, ""), out + err)
             self.assertIn("no {!r} (optional); nothing to validate.".format(escaped), out)
+
+
+class PlainStrOnly(unittest.TestCase):
+    # validate() takes its registry path, and main() each operand, as a plain str and nothing
+    # else. Any other object can answer str(), repr(), format(), os.fspath(), or decode() with a
+    # text that names another file than the one the os calls read, so the gate could judge one
+    # path, open a second, and name a third. Each entry point refuses such an object by its type
+    # before it asks the object anything, and names the type only.
+    def test_object_that_is_no_plain_str_refused_by_its_type(self):
+        # Bytes, a pathlib path, a path object, an instance of a str subclass, and an instance
+        # of a bytes subclass with its own decode() are each handed to validate() and, as the
+        # operand, to main(). Each spells the path of a valid registry wherever it answers
+        # truly, so a gate that read it would pass it, and the 2 subclass instances answer
+        # str(), repr(), format(), and decode() with the path of a broken registry. Every one
+        # must be refused: exit 1, nothing on stdout, and on stderr the wording of the rule of
+        # that entry point with the name of the type, and with neither path. No os.lstat and no
+        # os.open may be made, and no method of the object may be called. The plain str of the
+        # same path is run first as the precondition: it is accepted, and the watch sees its
+        # lstat and its open, so an empty list is not the answer of a watch that sees nothing.
+        # 2 more objects hold the name itself: one whose metaclass answers __name__ with "str",
+        # and one whose class was named by an instance of a str subclass holding an ESC. The
+        # refusal must give the name the interpreter holds, with the ESC escaped.
+        gate = _load_gate_module()
+        self.assertIs(gate.os, os, "precondition: the gate uses the os module watched here")
+        asked, looks = [], []
+        real_lstat, real_open = os.lstat, os.open
+
+        def watched_lstat(*args, **kwargs):
+            looks.append("os.lstat")
+            return real_lstat(*args, **kwargs)
+
+        def watched_open(*args, **kwargs):
+            looks.append("os.open")
+            return real_open(*args, **kwargs)
+
+        def outcome(call):
+            out, err = io.StringIO(), io.StringIO()
+            del asked[:], looks[:]
+            os.lstat, os.open = watched_lstat, watched_open
+            try:
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    try:
+                        call()
+                        code = 0
+                    except SystemExit as exc:
+                        code = exc.code if exc.code is not None else 0
+            finally:
+                os.lstat, os.open = real_lstat, real_open
+            return code, out.getvalue(), err.getvalue(), list(looks), list(asked)
+
+        with tempfile.TemporaryDirectory() as d:
+            good = str(_write(d, {"version": 1}))
+            bad = str(Path(d) / "bad.json")
+            Path(bad).write_text("{", encoding="utf-8")
+
+            class PathObject:
+                def __fspath__(self):
+                    asked.append("__fspath__")
+                    return good
+
+            class LoudStr(str):
+                def __str__(self):
+                    asked.append("__str__")
+                    return bad
+
+                def __repr__(self):
+                    asked.append("__repr__")
+                    return repr(bad)
+
+                def __format__(self, spec):
+                    asked.append("__format__")
+                    return bad
+
+            class LoudBytes(bytes):
+                def decode(self, *args, **kwargs):
+                    asked.append("decode")
+                    return bad
+
+            class NameMeta(type):
+                @property
+                def __name__(cls):
+                    asked.append("__name__ of the metaclass")
+                    return "str"
+
+            class Disguised(PathObject, metaclass=NameMeta):
+                pass
+
+            OddlyNamed = type(LoudStr("Odd\x1bName"), (PathObject,), {})
+
+            code, out, err, seen, _ = outcome(lambda: gate.validate(good))
+            self.assertEqual((code, err), (0, ""), out + err)
+            self.assertIn("check-orchestration-registry: OK ({}: ".format(good), out)
+            self.assertEqual(seen, ["os.lstat", "os.open"], "precondition: the watch sees the gate")
+
+            for kind, path, name in (
+                    ("bytes", os.fsencode(good), "'bytes'"),
+                    ("pathlib path", Path(good), repr(type(Path(good)).__name__)),
+                    ("path object", PathObject(), "'PathObject'"),
+                    ("instance of a str subclass", LoudStr(good), "'LoudStr'"),
+                    ("instance of a bytes subclass with its own decode",
+                     LoudBytes(os.fsencode(good)), "'LoudBytes'"),
+                    ("metaclass that answers __name__", Disguised(), "'Disguised'"),
+                    ("class named by an instance of a str subclass", OddlyNamed(),
+                     "'Odd\\x1bName'")):
+                for entry, call, subject in (
+                        ("validate", lambda: gate.validate(path), "registry path"),
+                        ("main", lambda: gate.main(["gate", path]), "operand")):
+                    with self.subTest(kind=kind, entry=entry):
+                        code, out, err, seen, called = outcome(call)
+                        self.assertEqual(code, 1, out + err)
+                        self.assertEqual(out, "")
+                        self.assertTrue(err.startswith(
+                            "check-orchestration-registry: FAIL: {} is an object of the type named "
+                            "{}, not a plain str; ".format(subject, name)), err)
+                        self.assertNotIn(good, err)
+                        self.assertNotIn(bad, err)
+                        self.assertNotIn("\x1b", err)
+                        self.assertEqual(seen, [], "the gate looked at a file before it refused")
+                        self.assertEqual(called, [], "the gate asked the object for its text")
 
 
 class ControlCharacterMessages(unittest.TestCase):
@@ -2116,8 +2181,9 @@ class ControlCharacterMessages(unittest.TestCase):
     # The five cases below pin the remaining messages that name the path through _display: the
     # two "present but unreadable" handlers (a failed open, and a fault after the open), "not a
     # regular file", "not valid UTF-8", and "top level must be a JSON object". Each case fails when
-    # its message prints the path verbatim. A tenth message names the path, the refusal of a NUL
-    # character in validate(); it always prints the repr, and NulOperand pins it.
+    # its message prints the path verbatim. 2 more messages name the path, the refusals in
+    # validate() of a NUL character and of a path that cannot be encoded; each always prints the
+    # repr, and NulOperand pins both.
     def test_unreadable_message_escapes_control_character(self):
         # A dangling symlink is present to lstat but fails the open, so the open handler names
         # the path.
@@ -2184,7 +2250,10 @@ class ControlCharacterMessages(unittest.TestCase):
     def _assert_char_escaped(self, ch):
         # The absence message (missing path containing `ch`) and the OK message (valid registry
         # whose filename contains `ch`) must escape the character: no raw occurrence in gate
-        # output, the repr spelling present, and the verdicts unchanged.
+        # output, the repr spelling present, and the verdicts unchanged. A `ch` outside ASCII
+        # needs a file system encoding that can encode it, UTF-8 for example, and a file system
+        # that takes it in a file name. With ASCII, subprocess raises UnicodeEncodeError on the
+        # missing path before the gate starts.
         escaped = repr(ch).strip("'")
         with tempfile.TemporaryDirectory() as d:
             missing = Path(d) / ("no-such" + ch + "dir") / "reg.json"
@@ -2283,128 +2352,6 @@ class ControlCharacterMessages(unittest.TestCase):
             self.assertIn("OK ({}: ".format(good), r.stdout)
             self.assertNotIn(repr(str(good)), r.stdout)
 
-    def test_bytes_and_path_object_paths_print_as_the_str_path(self):
-        # validate() takes every kind of path the os calls take, and each message must name the
-        # path as it names the str path of the same spelling. A gate that printed str(path) named
-        # a bytes path by its repr, with the b prefix and the quotes, and a path object by
-        # whatever its str() returns. For the OK message, the absence message, a refusal on
-        # stderr, and the 2 messages that carry the text of an OSError (from os.lstat on a path
-        # below a regular file, and from os.open on a symlink to nothing), the exit and both
-        # outputs of a pathlib path, a bytes path, a path object with a str or a bytes spelling,
-        # and an instance of a str subclass must equal those of the str path, character for
-        # character; the pathlib path held that before and must keep it. The OSError text names
-        # the path that was handed to the os call, so a gate that handed on the bytes path
-        # itself printed its repr there, and one that formatted an instance of a str subclass
-        # printed what its methods return.
-        gate = _load_gate_module()
-
-        def outcome(path):
-            out, err = io.StringIO(), io.StringIO()
-            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-                try:
-                    gate.validate(path)
-                    code = 0
-                except SystemExit as exc:
-                    code = exc.code if exc.code is not None else 0
-            return code, out.getvalue(), err.getvalue()
-
-        with tempfile.TemporaryDirectory() as d:
-            good = str(_write(d, {"version": 1}))
-            missing = str(Path(d) / "no-such-registry.json")
-            bad = str(Path(d) / "bad.json")
-            Path(bad).write_text("{", encoding="utf-8")
-            below_file = os.path.join(good, "below.json")
-            dangling = str(Path(d) / "dangling.json")
-            os.symlink(str(Path(d) / "no-such-target.json"), dangling)
-            for message, text, code, needle in (
-                    ("OK", good, 0, "check-orchestration-registry: OK ({}: ".format(good)),
-                    ("absence", missing, 0,
-                     "check-orchestration-registry: no {} (optional); ".format(missing)),
-                    ("refusal", bad, 1,
-                     "check-orchestration-registry: FAIL: {} is not valid JSON".format(bad)),
-                    ("OSError from os.lstat", below_file, 1,
-                     "check-orchestration-registry: FAIL: cannot stat {}: [Errno 20] Not a "
-                     "directory: {!r}".format(below_file, below_file)),
-                    ("OSError from os.open", dangling, 1,
-                     "check-orchestration-registry: FAIL: the registry ({}) is present but "
-                     "unreadable: [Errno 2] No such file or directory: {!r}".format(
-                         dangling, dangling))):
-                expected = outcome(text)
-                self.assertEqual(expected[0], code, expected)
-                self.assertIn(needle, expected[1] + expected[2])
-                for kind, path in (("pathlib", Path(text)),
-                                   ("bytes", os.fsencode(text)),
-                                   ("path object, str spelling", _SpelledPath(text)),
-                                   ("path object, bytes spelling", _SpelledPath(os.fsencode(text))),
-                                   ("str subclass", _LoudStr(text))):
-                    with self.subTest(message=message, kind=kind):
-                        self.assertEqual(outcome(path), expected)
-
-    def test_bytes_path_not_valid_in_the_file_system_encoding_reaches_its_file(self):
-        # validate() turns a bytes path into text and hands that text to os.lstat and os.open.
-        # A byte that is not valid in the filesystem encoding becomes a lone surrogate in the
-        # text, and the os calls must encode it back to the same byte, or the gate would look
-        # for another file. 2 files whose names hold the byte 0xff, a valid registry and a
-        # broken one, must each get the verdict of their own content, named repr-escaped.
-        gate = _load_gate_module()
-        with tempfile.TemporaryDirectory() as d:
-            good = os.path.join(os.fsencode(d), b"good\xff.json")
-            bad = os.path.join(os.fsencode(d), b"bad\xff.json")
-            try:
-                for raw, content in ((good, b'{"version": 1}'), (bad, b"{")):
-                    with open(raw, "wb") as f:
-                        f.write(content)
-            except OSError as exc:
-                self.skipTest("this file system takes no such file name: {}".format(exc))
-            with self.assertRaises(UnicodeDecodeError, msg="precondition: not valid as text"):
-                good.decode(sys.getfilesystemencoding())
-            for raw, code, shape in ((good, 0, "check-orchestration-registry: OK ({!r}: "),
-                                     (bad, 1, "check-orchestration-registry: FAIL: {!r} is not "
-                                              "valid JSON")):
-                for kind, path in (("bytes", raw), ("path object", _SpelledPath(raw))):
-                    with self.subTest(file=raw, kind=kind):
-                        out, err = io.StringIO(), io.StringIO()
-                        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-                            try:
-                                gate.validate(path)
-                                got = 0
-                            except SystemExit as exc:
-                                got = exc.code if exc.code is not None else 0
-                        self.assertEqual(got, code, out.getvalue() + err.getvalue())
-                        self.assertIn(shape.format(os.fsdecode(raw)), out.getvalue() + err.getvalue())
-
-    def test_path_object_is_asked_for_its_spelling_once(self):
-        # A path object may give another spelling at each call of os.fspath. A gate that read
-        # the object once for its rules and again for os.lstat, for os.open, and for each
-        # message could judge one path, open another, and name a third. validate() must ask
-        # once and use that 1 answer throughout: the exit and both outputs equal those of the
-        # str path of the first answer, and the object counts 1 call. The later answers name a
-        # file with another verdict, or hold a NUL that would raise out of os.lstat.
-        gate = _load_gate_module()
-
-        def outcome(path):
-            out, err = io.StringIO(), io.StringIO()
-            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-                try:
-                    gate.validate(path)
-                    code = 0
-                except SystemExit as exc:
-                    code = exc.code if exc.code is not None else 0
-            return code, out.getvalue(), err.getvalue()
-
-        with tempfile.TemporaryDirectory() as d:
-            good = str(_write(d, {"version": 1}))
-            missing = str(Path(d) / "no-such-registry.json")
-            bad = str(Path(d) / "bad.json")
-            Path(bad).write_text("{", encoding="utf-8")
-            for first, later in ((good, bad), (bad, good), (missing, bad), (good, missing),
-                                 (good, "a\0b.json"), (os.fsencode(good), os.fsencode(bad))):
-                with self.subTest(first=first, later=later):
-                    expected = outcome(os.fsdecode(first))
-                    path = _ChangingPath(first, later)
-                    self.assertEqual(outcome(path), expected)
-                    self.assertEqual(path.calls, 1, "the path object must be asked exactly once")
-
 
 class OperandPresenceRace(unittest.TestCase):
     # The relative, trailing, and ".." operand rules do not lstat the operand themselves. A rule that did,
@@ -2458,7 +2405,8 @@ class OperandPresenceRace(unittest.TestCase):
             return False
 
         def gone_error(path):
-            raise FileNotFoundError(2, "No such file or directory", os.fsdecode(os.fspath(path)))
+            raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT),
+                                    os.fsdecode(os.fspath(path)))
 
         def gone_false(path):
             return False
