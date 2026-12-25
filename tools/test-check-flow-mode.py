@@ -124,6 +124,9 @@ the tier floor replaced and in other words; the header naming 3 tier rules; the 
 tier rules kept here cut; the header and the tiers paragraph saying that only the OPENAI ROLE
 LIMIT states the floor; the floor reversed in cycle step 4; and every statement of the floor
 removed from the header, from cycle step 4 and from the tiers paragraph, which states it twice.
+Each rule change is found with any run of white space where its text holds one, and a second
+case makes the same changes in a flow.md whose pinned paragraphs are wrapped anew, 7 words to a
+line, which the check passes, so a rewrap of the committed file does not fail these cases.
 The panel and round text in the pinned paragraphs has no rule-change rows of its own: its guard
 is the sha256 of each pinned paragraph, and test_each_word_of_each_pinned_paragraph_changed_fails
 below shows, for each word of each pinned paragraph of flow.md and of verifier-panel.md, that the
@@ -413,7 +416,7 @@ REPORT = ("FAIL: {}:{}-{}: {}, a pinned paragraph, has changed: its sha256 is no
           " report alone, replace the line '     \"{}\"),' of PARAGRAPHS in"
           " tools/check-flow-mode.py with '     \"{}\"),'")
 DIGEST_LINE = "     \"{}\"),"
-ENTRIES = "of 4 earlier maintainer decisions"
+DECISION_COUNT = "of 4 earlier maintainer decisions"
 
 # The 7 pinned paragraphs, by the name the check's report gives each and the text it starts with.
 NAMED = [
@@ -500,10 +503,10 @@ ASCII_STDOUT = ("import io, runpy, sys; sys.stdout = io.TextIOWrapper("
 # Rule changes in the pinned paragraphs, each as the paragraph it is in, a text that flow.md
 # holds once, and its replacement.
 RULE_CHANGES = [
-    ("FAILED LEG", ENTRIES, "of 5 earlier maintainer decisions"),
-    ("FAILED LEG", ENTRIES, "of a fifth decision and of 4 earlier maintainer decisions"),
-    ("FAILED LEG", ENTRIES, "of 4 earlier maintainer decisions and of a fifth decision"),
-    ("FAILED LEG", ENTRIES, "of 4 earlier maintainer decisions, a fifth decision"),
+    ("FAILED LEG", DECISION_COUNT, "of 5 earlier maintainer decisions"),
+    ("FAILED LEG", DECISION_COUNT, "of a fifth decision and of 4 earlier maintainer decisions"),
+    ("FAILED LEG", DECISION_COUNT, "of 4 earlier maintainer decisions and of a fifth decision"),
+    ("FAILED LEG", DECISION_COUNT, "of 4 earlier maintainer decisions, a fifth decision"),
     ("FAILED LEG", "these 4):", "these 4) and a fifth decision:"),
     ("FAILED LEG", "these 4):", "these 5):"),
     ("FAILED LEG", "maintainer decision states, the rule",
@@ -568,7 +571,7 @@ PANEL_PARAGRAPHS = [
     ("the critical tier", "A critical change is a change to",
      "f4ee7ada1ff72fa65ec21d2cbf6341713ce2b621bf1f72a67a323e447891b2b0"),
     ("the panel rules", "- The panel is the pair of fleet standard 18,",
-     "84e8105ec90debd3bd1a561bfcbb531cda0e090cecb82f3327d8cbd1a7f682c0"),
+     "ecaa63a4898bb635b18f56a164f093108a3cac1f90163562058d9699b7fcfb0f"),
     ("the flow pointer", "`.claude/commands/flow.md` (FAILED LEG,",
      "d4d0ee851b78e62c64f6383496f7d4ac90b69e70d7baa584b91928fdc569c5c9"),
 ]
@@ -580,7 +583,7 @@ PANEL_PARAGRAPHS = [
 # alone on its line in the form of PANEL_FILE_LINE, so the update that clears its report is the
 # 1-line update that the report gives.
 PANEL_FILE_LINE = "PANEL_FILE_SHA256 = \"{}\""
-PANEL_FILE_SHA256 = "01b6a4383044b309edf9aebcee56cc45d53badc1c112bc2446d5be35cad13acf"
+PANEL_FILE_SHA256 = "69f4bac52d6e4992712765450578ecfc595683a58ec42786e51c3e2a12a6b35c"
 FILE_CHANGED = "the whole file has changed: its sha256 is now "
 
 
@@ -638,6 +641,16 @@ def replaced(text, old, new):
     if text.count(old) != 1:
         raise AssertionError("expected 1 {!r}, found {}".format(old, text.count(old)))
     return text.replace(old, new)
+
+
+def rule_replaced(text, old, new):
+    """text with its 1 occurrence of old replaced by new, each run of white space in old standing
+    for any run of white space in text, so that old is found however text wraps it."""
+    pattern = r"\s+".join(re.escape(part) for part in re.split(r"\s+", old))
+    found = len(re.findall(pattern, text))
+    if found != 1:
+        raise AssertionError("expected 1 {!r} in any wrapping, found {}".format(old, found))
+    return re.sub(pattern, lambda match: new, text)
 
 
 def span(text, opening):
@@ -1534,14 +1547,14 @@ class Verdicts(unittest.TestCase):
             self.assertEqual(cached.PARAGRAPHS[0][2], stale)
             self.assertEqual(check_module(path).PARAGRAPHS[0][2], pinned)
 
-    def test_the_entry_list_is_inside_the_pinned_failed_leg_paragraph(self):
-        # The opening comes from the check's own table, so the list is pinned only when the check
+    def test_the_decision_count_is_inside_the_pinned_failed_leg_paragraph(self):
+        # The opening comes from the check's own table, so the count is pinned only when the check
         # pins the paragraph that holds it.
         openings = {name: opening for name, opening, _ in check_module().PARAGRAPHS}
         text = committed()
         start, end = span(text, openings["FAILED LEG"])
-        self.assertEqual(" ".join(text[start:end].split()).count(ENTRIES), 1)
-        self.assertEqual(" ".join(text.split()).count(ENTRIES), 1)
+        self.assertEqual(" ".join(text[start:end].split()).count(DECISION_COUNT), 1)
+        self.assertEqual(" ".join(text.split()).count(DECISION_COUNT), 1)
         self.assert_passes_with_pins(text)
 
     def test_each_pinned_paragraph_changed_fails(self):
@@ -1919,16 +1932,31 @@ class Verdicts(unittest.TestCase):
                 self.assert_passes_with_pins(rest + "\n" + text[start:end])
                 self.assert_fails(rest + "\n" + text[start:end - 1], CHANGED.format(name))
 
-    def test_each_rule_change_in_a_pinned_paragraph_fails(self):
+    def assert_each_rule_change_fails(self, flow):
         for name, old, new in RULE_CHANGES:
             with self.subTest(paragraph=name, old=old, new=new):
-                self.assert_fails(changed(old, new), CHANGED.format(name))
+                self.assert_fails(rule_replaced(flow, old, new), CHANGED.format(name))
         for name, changes in FLOOR_REMOVALS:
             with self.subTest(paragraph=name, change="the floor removed"):
-                text = committed()
+                text = flow
                 for old, new in changes:
-                    text = replaced(text, old, new)
+                    text = rule_replaced(text, old, new)
                 self.assert_fails(text, CHANGED.format(name))
+
+    def test_each_rule_change_in_a_pinned_paragraph_fails(self):
+        self.assert_each_rule_change_fails(committed())
+
+    def test_each_rule_change_in_a_rewrapped_pinned_paragraph_fails(self):
+        # The check passes a pinned paragraph in which only white space changes, so each rule
+        # change must be found in such a text too. Here each pinned paragraph is wrapped anew, 7
+        # words to a line, the check passes the text, and each rule change in it fails as it does
+        # in the committed file. A search for the old texts as written, with the spaces and line
+        # breaks of the committed file, finds no row of FLOOR_REMOVALS in this text.
+        rewrapped = with_paragraphs(lambda p, o: "\n".join(
+            " ".join(p.split()[at:at + 7]) for at in range(0, len(p.split()), 7)))
+        self.assert_passes_with_pins(rewrapped)
+        self.assertEqual([old for _, changes in FLOOR_REMOVALS for old, _ in changes if old in rewrapped], [])
+        self.assert_each_rule_change_fails(rewrapped)
 
     def test_the_committed_flow_passes_by_path_and_by_default(self):
         for args in ([str(FLOW)], []):

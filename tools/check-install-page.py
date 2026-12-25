@@ -7,7 +7,8 @@ is not in this repository). Its parts stand in this order, each under an
 ``h2`` with its id (``SECTION_IDS``): the downloads with their checksum
 values and the one check procedure first, under the downloads heading (the
 ``get`` id), the procedure's commands in 1 closed ``details``, the check
-fold, directly after the check label; then the plugin (the ``plugin`` id);
+fold, directly after the element with the ``check`` id; then the plugin
+(the ``plugin`` id);
 then the chat assistants (the ``chat`` id): the general steps, 1 step list
 that serves every route, with the link to the test, then a "Pick your AI"
 row of in-page buttons that leads into each AI family's setup route, its
@@ -795,7 +796,8 @@ What it verifies
    it open, so an end tag can be stray for a browser and not here; this gate
    does not look for such an end tag. ``tools/build-site.py --main-guard``
    refuses every page under ``site/`` on which the vendored HTML5 parser
-   reports a parse error.
+   reports a parse error; that parser ends no ``p`` at a ``dialog`` or a
+   ``search`` start tag, 2 tags that ``PAGE_TAGS`` does not hold.
 9. On the page, every ``meta``, ``link`` and ``base`` element, at any
    depth, shown or hidden, and every ``meta``, ``link`` and ``base`` start tag
    that a text match finds, a tag in a comment included, is 1 that the
@@ -1137,7 +1139,7 @@ Exit codes:
      the committed file of a Markdown download under site/downloads/ could not be read (markdown_checksums), or a
      folder under site/ could not be listed (occupied): each of the 2 is reported as a problem, failing closed
   3  site/install/index.html, site/_headers, site/_redirects or site-src/release.json is missing or could not be
-     read, site-src/release.json is not the exact record release_record() reads,
+     read, site-src/release.json is not in the form that release_record() holds,
      the baseline pin is malformed, a gate it reuses is missing or cannot be loaded, or the
      Python version is 3.9 or later and either not 3.14 or not one that tools/check-inline-code.py supports, or the
      number of h1 elements that parse() reads in a fragment of READING_PROBES differs from the number that Python 3.14.4
@@ -1162,11 +1164,11 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 PAGE = REPO_ROOT / "site" / "install" / "index.html"
 HEADERS = REPO_ROOT / "site" / "_headers"
 REDIRECTS = REPO_ROOT / "site" / "_redirects"
-# Check 8: the release record that tools/build-site.py builds the page from; release_record() reads and holds it
-# to its exact shape. sum_block_problems() holds the skill download to it, and download_problems() the zip name of
-# each check command. Residual, stated here where the guard is defined: no check reads the page's other text or
-# links for a checksum or a version, so a checksum-shaped value or another version in plain prose passes this gate
-# (the module docstring, check 8).
+# Check 8: the release record that tools/build-site.py builds the page from; release_record() reads it and holds
+# the form of its version, tag and checksum. sum_block_problems() holds the skill download to it, and
+# download_problems() the zip name of each check command. Residual, stated here where the guard is defined: no
+# check reads the page's other text or links for a checksum or a version, so a checksum-shaped value or another
+# version in plain prose passes this gate (the module docstring, check 8).
 RELEASE = REPO_ROOT / "site-src" / "release.json"
 WHERE = "site/install/index.html"
 
@@ -1854,6 +1856,11 @@ class PageParser(HTMLParser):
             for record in (open_h1, open_a, *(frame["element"] for frame in self.stack)):
                 if record is not None:
                     record["chars"] += " "
+        # A br whose only hiding is 1 closed details reads as a space in the folded text too, so a check command
+        # whose zip name a br splits does not name the zip (download_problems).
+        elif tag == "br" and not veiled and sum(frame["closed"] for frame in self.stack) == 1:
+            for frame in self.stack:
+                frame["element"]["folded"] += " "
         steps = None
         if tag == "ol" and "steps" in classes:
             steps = {"hidden": hiding, "text": False, "order": self.order}
@@ -2909,10 +2916,12 @@ def section_problems(where: str, parser: PageParser) -> list[str]:
     element with the "technical" id, the fold of the other ways, is a details and comes after the heading with the
     "other-ways" id and before the heading with the "moved" id. The other rules place what each part holds by these
     headings:
-    download_problems() the downloads, the check label and the check fold before the plugin heading,
-    route_checked() the general steps, the link to the test, the "Pick your AI" row and the 5 route sections
-    between the chat-assistant heading (the h2 with the "chat" id) and the heading of the other ways, and
-    moved_id_problems() the moved ids after the heading of the moved sections. It reads no words of a heading."""
+    download_problems() the downloads, the element with the "check" id and the check fold before the plugin heading,
+    route_checked() the general steps and the link to the test between the chat-assistant heading (the h2 with
+    the "chat" id) and the "Pick your AI" label, and each route heading before the heading of the other ways,
+    check_install_page() each family link of the "Pick your AI" row after the "chat" id and before the first
+    route heading, row_problems() that row directly after its label, and moved_id_problems() the moved ids
+    after the heading of the moved sections. It reads no words of a heading."""
     problems: list[str] = []
     headings = [element for element in parser.elements if element["tag"] == "h2"]
     found = [element["id"] for element in headings]
@@ -3027,7 +3036,7 @@ def download_problems(where: str, parser: PageParser) -> list[str]:
                 or (later is not None and element["order"] > later):
             problems.append(f"{where}: a download (div.download) does not stand directly in div.doc, after the "
                             'downloads heading (the h2 with the "get" id) and before the next h2; the '
-                            "downloads come first under that heading, as the template orders the page.")
+                            "downloads stand under that heading, as the template orders the page.")
     children: dict = {}
     for element in parser.elements:
         children.setdefault(element["parent"], []).append(element)
@@ -3154,7 +3163,7 @@ def download_problems(where: str, parser: PageParser) -> list[str]:
 @functools.cache
 def release_record() -> tuple[str, str]:
     """Check 8: the version and checksum of site-src/release.json, the record tools/build-site.py builds the page
-    from, held to its exact shape (exit 3 otherwise): a JSON object whose version is RELEASE_VERSION, whose tag is v
+    from, held to this form (exit 3 otherwise): a JSON object whose version is RELEASE_VERSION, whose tag is v
     then that version, and whose checksum is 64 lower-case hex digits, either the all-zero placeholder or a value
     that is not near it (NEAR_PLACEHOLDER_ZEROS), as load_release() of tools/build-site.py holds the record it
     reads. A member name written twice in 1 object of the file is refused as not valid JSON (exit 3), as

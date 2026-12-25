@@ -1137,14 +1137,17 @@ def nav_hidden_problem(page: dict) -> str | None:
     1, on which html.escape() in mast() would fail with a traceback, and null or false, which mast() would leave
     out without saying so. So is a string with no character other than white space as str.strip() reads it: the
     empty string, which mast() would leave out as well, and spaces alone, which would write a span.vh with nothing
-    in it for a screen reader to read. A character that shows as a blank and is not white space, such as U+2800,
-    is not read here, a residual of this function."""
+    in it for a screen reader to read. So is a string that starts or ends with white space as str.strip() reads it,
+    which mast() would write into the span.vh round the text. A character that shows as a blank and is not white
+    space, such as U+2800, is not read here, a residual of this function."""
     if "nav_hidden" not in page:
         return None
     if not isinstance(page["nav_hidden"], str):
         return "is not a string"
     if not page["nav_hidden"].strip():
         return "holds no character other than white space"
+    if page["nav_hidden"] != page["nav_hidden"].strip():
+        return "starts or ends with white space"
     return None
 
 
@@ -1196,8 +1199,9 @@ def page_entry_problems(pages: list) -> None:
     before the form of the path, which refuses each such path too, so that the refusal names the folder; a path that
     is not of the form of a page path (page_path_problem), so guide is not written as guideindex.html and no page
     lies 2 folders down, where neither the sitemap nor the page-metadata gate would read it; a nav_hidden member
-    that is not a string or holds no character other than white space (nav_hidden_problem), read on every entry
-    that has the member; a modified or published date that is not a day of the calendar (calendar_date); 2
+    that is not a string, holds no character other than white space or starts or ends with white space
+    (nav_hidden_problem), read on every entry that has the member; a modified or published date that is not a day
+    of the calendar (calendar_date); 2
     entries with 1 id, 1 path or 1 output file (the empty path and index.html name 1 file), of which the build would
     keep the later and write nothing for the earlier; 2 entries of which the output file of 1 is also a folder of the
     output file of the other (file_folder_clash); and 2 entries whose paths differ only in letter case
@@ -3382,6 +3386,14 @@ def build(
     for page_id in config.get("nav", []):
         if page_id not in pages_by_id:
             raise Unreadable(f"site-src/site.json nav names unknown page {page_id!r}")
+    # mast() writes a nav_hidden member only in the bar link of its page, so on a page that nav does not name the
+    # member would have no effect.
+    for number, page in enumerate(pages, start=1):
+        if "nav_hidden" in page and page["id"] not in config.get("nav", []):
+            raise Unreadable(f"site-src/site.json pages: the entry at position {number} has a nav_hidden on a page "
+                             f"that nav does not name (found {page['nav_hidden']!r} on {page['id']!r}); the member "
+                             "is written only in the bar link of a page that nav names, so it would have no effect "
+                             "there")
     scans: dict[str, PageScan] = {}
     the_footer = footer(config, base)
     for page in pages:

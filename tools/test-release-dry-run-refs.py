@@ -389,6 +389,20 @@ other than the exit cleanup's git worktree remove. A script that does not search
 lines passes the run that names it, which fails this case. No case makes 1 of these 16 searches exit
 with a status above 1.
 
+1 more case, the hosted-version case, runs the dry run 3 times, each in a fixture with 1 more commit
+on main. The first commit adds a lone plugin zip of version 0.0.1000000000000000000, whose third
+number has 19 digits, and the second puts the 4 files of a pair of version 0.00.1 in place of the
+fixture's lone plugin zip. Each of these 2 runs must fail with exit 1, without the success message,
+with exactly the script's message that a file is hosted under a version that is not X.Y.Z in
+canonical form as its last line, which names the plugin zip in the first run and the skill zip in the
+second. The third commit sets the Version line of SKILL.md to 1.00.0 and keeps the fixture's lone
+plugin zip of version 0.9.0, and that run must fail in the same way, with exactly the script's
+message that the version at HEAD is not in that form and cannot be compared with 1.0.19. A script
+that compares the first numbers of a version before it reads the length of the last evicts the zip
+of the first run and passes, a script that takes the 4 files of the second run as a complete pair
+keeps them and passes, and a script that reads the version of the third run as above 1.0.19 ends
+with another message, so each fails this case.
+
 1 more case, the dirname case, runs the dry run with a dirname stand-in, first on PATH, that records
 each of its runs, prints what dirname prints for its arguments, so a cd given that output would
 succeed, and then exits 2. The run must fail with exit 1 and exactly the script's message that it
@@ -644,9 +658,11 @@ other in this way; fourth, they must be equal byte for byte. The header, the scr
 docstring, the test's comment lines and the committed squash message are read in every checkout,
 CI included. When the committed squash message is missing, the case asks git whether the folder
 above the tools folder is the top folder of a repository: it runs git rev-parse --show-toplevel
-there, in the fixed environment that a later paragraph describes, with LC_ALL=C and with the parent
-of that folder as the only ceiling directory, so that git looks for a repository in that folder
-alone. When git names that folder, as in a checkout, the case fails. When git exits 128 with a
+there, in the fixed environment that a later paragraph describes, with LC_ALL=C and with
+GIT_CEILING_DIRECTORIES set to the path of the parent of that folder. Git reads that value as a list
+of paths separated by colons, so the parent is the only ceiling directory, and git looks for a
+repository in that folder alone, only when that path holds no colon. When git names that folder, as
+in a checkout, the case fails. When git exits 128 with a
 message that starts with "fatal: not a git repository" or "fatal: invalid gitfile format", or names
 another folder, as for a copy of the tools or for a folder whose .git folder or .git file is not a
 repository, the case skips that message in a subtest that says so and names every check it skips.
@@ -698,15 +714,17 @@ message "fatal: not a git repository" fails the second run, so the top-folder ca
 .git, with a bound of 1 second and with first on PATH a git stand-in that sleeps for 30 seconds.
 The question must fail with the message that the stand-in ran longer than its bound and was killed.
 
-6 more cases, the hosted-state cases, run the script with the real tools on a hosted tree that they
+7 more cases, the hosted-state cases, run the script with the real tools on a hosted tree that they
 build once, in a temporary folder. That tree is a clone of the checkout, made with git clone
 --no-local, since the page metadata gate reads the history of each page, with the tracked files of
 the checkout written over it and committed when they differ, so the code under test is the
 checkout's, uncommitted changes included. It is then put into the state that a hosting pull request
 leaves: the real packager builds the release that SKILL.md names, at its Released date; every
 regular file under site/downloads/ of either zip family, a version-named skill or plugin zip or a
-.zip.sha256 sidecar of one, is deleted; 4 synthetic kept pairs are written at the 4 versions
-directly below the release's, each complete, each sidecar giving its zip's digest; both
+.zip.sha256 sidecar of one, is deleted; 4 synthetic kept pairs are written at 4 versions below the
+release's, each 1 patch level below the one before it, where a patch level that would go below 0
+becomes 9 and lowers the minor number by 1, and a minor number that would go below 0 becomes 9 and
+lowers the major number by 1, each complete, each sidecar giving its zip's digest; both
 version-named zips of the build are copied into site/downloads/; the real writer runs with
 --checksum, --plugin-checksum and, as --date, the
 day of the run, read from the clock once; check-release-links, check-headers and build-site.py
@@ -772,11 +790,18 @@ it, the bash that runs the script, and exits 0. The stand-in must have acted onc
 the run's TMPDIR, the run must end by TERM, as its exit status shows, and the new folder must still
 be there after the run, with that file as its only entry and the text the stand-in wrote in it. A
 script that removes that folder while it still holds its name fails this case, since its exit
-cleanup then removes the new folder. These 6 cases are the exception to the first sentence of the
+cleanup then removes the new folder. The hosted folder-removal case runs the script once with an rm
+stand-in, first on PATH, that runs rm for every call other than the first that is given exactly -rf
+and a folder that holds a folder named tree, which it records and fails with exit 1, with nothing
+removed. The stand-in must have refused 1 removal, of a folder of the run's TMPDIR, the run must
+exit 1, and the last line of standard error must be exactly the script's message that it could not
+remove the folder of the pre-tag placeholder state, with the recorded folder as the folder that it
+names. A script whose message names no folder there, as one that reads the name that the step has
+cleared, fails this case. These 7 cases are the exception to the first sentence of the
 residual of the test below: they run the real packaging, gates and site rewrite, with only the git
 wrapper and, first on PATH, a grep stand-in in the fault case and the copy case, a cp stand-in in
 the copy-failure case, a python3 and an rm stand-in in the gate-removal case, and an rm stand-in in
-the folder-signal case.
+the folder-signal case and in the folder-removal case.
 
 2 more cases, the source cases, run no script: each builds the hosted tree once more, in the same
 way, from a source other than the checkout, a clone of the hosted tree on a branch of its own. The
@@ -796,6 +821,12 @@ kept pairs asked for, gives the same files and
 leaves every one as it is. The hosted tree built from it must host the same version and keep the
 source's commit as its HEAD. A hosted tree that commits whether or not the tree differs fails this
 case, at git commit's refusal of a commit that changes nothing.
+
+1 more case, the kept-version case, requires versions_below, which gives the hosted tree the
+versions of its kept pairs, to give 1.0.18 to 1.0.15 for 1.0.19, 1.0.9 to 1.0.6 for 1.1.0 and 1.9.9
+to 1.9.6 for 2.0.0, to give no version when 0 are asked for, and to fail the test for 0.0.3, which
+has 3 versions below it. The hosted-state cases build the hosted tree only at the version of the
+checkout.
 
 Every git and bash process runs with a fixed environment: HOME and TMPDIR in the temporary folder,
 the global and system git configuration pointed at the null device, the commit identity and the
@@ -1121,7 +1152,8 @@ FILES = {
     # site/downloads/ holds committed files in the real tree, so the dry run copies the new zips into it. The lone
     # plugin zip stands for the layout from before pairs were hosted, whose version has no complete pair: every run
     # of the script walks its eviction over it (the hosted-state cases prove the eviction itself, with the real
-    # writer), and a run of the script that reads it wrongly fails its own step-4 search for the evicted names.
+    # writer). Step 4 searches only for the names that the run evicted, so a run that does not evict this zip
+    # passes that step.
     "site/downloads/cleanlanguage-instructions.md": "instructions\n",
     # The 4 portable renderings and the instructions page that step 1c and the
     # writer reconcile: the generated pair is rewritten by the stand-in's
@@ -2714,6 +2746,42 @@ class FailClosedCases(unittest.TestCase):
                                  f"the run did not end with exactly the message of that line\n{err}")
                 self.assert_ends_at(wrapper, lambda event: event == f"grep -qxF -- {line} site/_redirects")
 
+    def test_a_hosted_version_that_cannot_be_compared_fails(self):
+        # The docstring describes this case: what each of the 3 runs commits and the message it must end with.
+        long_version = "0.0.1" + "0" * 18
+        long_zip = f"site/downloads/cleanlanguage-plugin-{long_version}.zip"
+        pair = [f"site/downloads/cleanlanguage-{family}0.00.1.zip{end}"
+                for family in ("", "plugin-") for end in ("", ".sha256")]
+        lone = "site/downloads/cleanlanguage-plugin-0.9.0.zip"
+        form = "which is not X.Y.Z in canonical form, each number without a leading zero and of at most 18 digits"
+        stops = "so the dry run stops instead of keeping or evicting a file by that version"
+        for state, added, removed, version, message in (
+                ("a number of 19 digits", [long_zip], [], "1.0.0",
+                 f"release-dry-run: {long_zip} is hosted under the version {long_version}, {form}, {stops}"),
+                ("a leading zero", pair, [lone], "1.0.0",
+                 f"release-dry-run: {pair[0]} is hosted under the version 0.00.1, {form}, {stops}"),
+                ("the version at HEAD", [], [], "1.00.0",
+                 "release-dry-run: site/downloads/ hosts the plugin zip of version 0.9.0 without its pair, and "
+                 f"SKILL.md at HEAD names version 1.00.0, {form}, so the dry run cannot compare it with 1.0.19 "
+                 "and stops instead of evicting this lone zip"),
+        ):
+            with self.subTest(state=state), tempfile.TemporaryDirectory() as name:
+                fixture = Fixture(Path(name))
+                for path in added:
+                    (fixture.main / path).write_text("a hosted file\n", encoding="utf-8")
+                for path in removed:
+                    (fixture.main / path).unlink()
+                skill = fixture.main / "cleanlanguage/skills/cleanlanguage/SKILL.md"
+                skill.write_text(skill.read_text(encoding="utf-8").replace("Version: 1.0.0", f"Version: {version}"),
+                                 encoding="utf-8")
+                fixture.git("add", "-A")
+                fixture.git("commit", "-q", "-m", "The hosted files and the version of the run")
+                code, out, err = run_script(fixture.script, fixture.env)
+                self.assertEqual((code, "every step, gate, and assertion passed" in out), (1, False),
+                                 f"exit {code}\n{out}{err}")
+                self.assertEqual(last_line(err), message,
+                                 f"the run did not end with exactly the message for that version\n{err}")
+
 
 # The 2 functions of step 4 whose calls the call case reads.
 CHECKED_FUNCTIONS = ("assert_contains", "assert_lacks")
@@ -3929,9 +3997,9 @@ if [ "$#" -eq 3 ] && [ "$1" = -q ] && [ "$2" = {record} ] && [ "$3" = site-src/r
 fi
 exec {real} "$@"
 """
-# The commands of the stand-ins of the copy-failure case, the gate-removal case and the folder-signal case,
-# which the docstring describes: each stand-in runs its commands and then the real tool, for every call that
-# they do not end.
+# The commands of the stand-ins of the copy-failure case, the gate-removal case, the folder-signal case and
+# the folder-removal case, which the docstring describes: each stand-in runs its commands and then the real
+# tool, for every call that they do not end.
 HOSTED_CP = """if [ "$#" -eq 3 ] && [ "$1" = -R ] && [ "$2" = . ] && [ "${{3##*/}}" = tree ]; then
   printf '%s\\n' "$3" >> {case}/refused || exit 97
   exit 1
@@ -3955,6 +4023,30 @@ HOSTED_LATER_RM = """if [ "$#" -eq 2 ] && [ "$1" = -rf ] && [ -d "$2/tree" ] && 
   exit 0
 fi
 """
+HOSTED_STEP_RM = """if [ "$#" -eq 2 ] && [ "$1" = -rf ] && [ -d "$2/tree" ] && [ ! -e {case}/refused ]; then
+  printf '%s\\n' "$2" >> {case}/refused || exit 97
+  exit 1
+fi
+"""
+
+
+def versions_below(version: str, count: int) -> list:
+    """The count versions below version, an X.Y.Z, at which hosted_tree writes its kept pairs, nearest
+    first, each 1 patch level below the one before it. A patch level that would go below 0 becomes 9 and
+    lowers the minor number by 1, and a minor number that would go below 0 becomes 9 and lowers the major
+    number by 1. A version with fewer than count such versions below it fails the test."""
+    numbers = [int(part) for part in version.split(".")]
+    found = []
+    for _ in range(count):
+        place = 2
+        while place >= 0 and numbers[place] == 0:
+            numbers[place] = 9
+            place -= 1
+        if place < 0:
+            raise AssertionError(f"version {version} has fewer than {count} versions below it for the older pairs")
+        numbers[place] -= 1
+        found.append(".".join(str(number) for number in numbers))
+    return found
 
 
 def hosted_tree(tmp: Path, env: dict, today: str, source: Path = REPO_ROOT, name: str = "hosted",
@@ -4013,13 +4105,9 @@ def hosted_tree(tmp: Path, env: dict, today: str, source: Path = REPO_ROOT, name
         for previous in sorted(downloads.glob(pattern)):
             if previous.is_file() and not previous.is_symlink():
                 previous.unlink()
-    # older synthetic kept pairs directly below version, each complete, with each sidecar giving its zip's
-    # digest, as the writer and check 9 demand of a kept pair.
-    major_minor, patch = version.rsplit(".", 1)
-    if int(patch) < older:
-        raise AssertionError(f"version {version} has too few patch levels below it for {older} older pairs")
-    for offset in range(1, older + 1):
-        kept = f"{major_minor}.{int(patch) - offset}"
+    # older synthetic kept pairs at the versions below version that versions_below gives, each complete, with
+    # each sidecar giving its zip's digest, as the writer and check 9 demand of a kept pair.
+    for kept in versions_below(version, older):
         for kept_name, data in ((f"cleanlanguage-{kept}.zip", f"skill {kept}\n".encode("ascii")),
                                 (f"cleanlanguage-plugin-{kept}.zip", f"plugin {kept}\n".encode("ascii"))):
             (downloads / kept_name).write_bytes(data)
@@ -4066,7 +4154,7 @@ class HostedStateCases(unittest.TestCase):
         cls.root, cls.version = hosted_tree(cls.tmp, cls.env, cls.today, older=4)
         major_minor, patch = cls.version.rsplit(".", 1)
         cls.dry_version = f"{major_minor}.{int(patch) + 1}"
-        cls.oldest = f"{major_minor}.{int(patch) - 4}"
+        cls.oldest = versions_below(cls.version, 4)[-1]
         cls.old = f"site/downloads/cleanlanguage-plugin-{cls.oldest}.zip"
         cls.new = f"site/downloads/cleanlanguage-plugin-{cls.dry_version}.zip"
         cls.success = (f"release-dry-run: every step, gate, and assertion passed for v{cls.dry_version} "
@@ -4162,6 +4250,18 @@ class HostedStateCases(unittest.TestCase):
                          "the folder left under that name does not hold only the file made later")
         self.assertTrue(holds_exactly(later / "later", b"later\n"),
                         "the file left in that folder is not the file made later")
+
+    def test_a_temporary_folder_that_the_step_cannot_remove_fails_the_run_with_its_name(self):
+        # The docstring describes this case: the rm stand-in refuses the removal of the temporary folder of
+        # step 1d by that step, the first removal of a folder that holds a folder named tree.
+        case, (code, out, err) = self.dry_run("folder-removal", stand_ins=(("rm", HOSTED_STEP_RM),))
+        refused = lines_of(case / "refused") if (case / "refused").exists() else []
+        self.assertEqual([Path(folder).parent for folder in refused], [self.tmp],
+                         f"the rm stand-in did not refuse 1 removal, of a folder of TMPDIR\n{out}{err}")
+        self.assertEqual(code, 1, f"the run with the refused removal exited {code}, not 1\n{out}{err}")
+        self.assertEqual(last_line(err), f"release-dry-run: could not remove the folder {refused[0]} of the "
+                         "pre-tag placeholder state", "the run did not end at the removal of step 1d with a "
+                         f"message that names the folder\n{out}{err}")
 
     def test_the_copy_of_the_pre_tag_state_holds_the_evicted_pair(self):
         # The docstring describes this case. The hosted tree holds 5 pairs, the cap, so step 1a evicts the
@@ -4322,6 +4422,17 @@ class HostedStateCases(unittest.TestCase):
         self.assertEqual(version, self.version)
         self.assertEqual(self.source_step(root, git, "rev-parse", "--verify", "HEAD").strip(), again,
                          "hosted_tree made a commit on a source that the rebuild leaves unchanged")
+
+
+class KeptVersionCases(unittest.TestCase):
+    def test_the_kept_versions_are_below_a_release_of_any_patch_level(self):
+        # The docstring describes this case.
+        self.assertEqual(versions_below("1.0.19", 4), ["1.0.18", "1.0.17", "1.0.16", "1.0.15"])
+        self.assertEqual(versions_below("1.1.0", 4), ["1.0.9", "1.0.8", "1.0.7", "1.0.6"])
+        self.assertEqual(versions_below("2.0.0", 4), ["1.9.9", "1.9.8", "1.9.7", "1.9.6"])
+        self.assertEqual(versions_below("1.1.0", 0), [])
+        with self.assertRaisesRegex(AssertionError, "^version 0.0.3 has fewer than 4 versions below it "):
+            versions_below("0.0.3", 4)
 
 
 # The names and paths of the texts that the text case reads, which its docstring paragraph lists.

@@ -407,8 +407,9 @@ export_settings core.attributesFile=/dev/null
 turn_off_filters "${filter_drivers}${attributes_drivers}"
 # The exit cleanup tries to remove what the run leaves in TMPDIR: the
 # temporary file of the check of GIT_ATTR_SOURCE below, while the
-# script holds its name, and the throwaway worktree, once the script holds the
-# name of its folder. It is set before either exists, and bash runs it on every
+# script holds its name, the throwaway worktree, once the script holds the
+# name of its folder, and the temporary folder of step 1d, while the script
+# holds its name. It is set before any of them exists, and bash runs it on every
 # exit of the run from here on, an exit through fail or one that a signal such
 # as HUP, INT or TERM causes included. It tries to unregister the worktree only
 # once git worktree add has succeeded, which worktree_added records, and
@@ -420,7 +421,7 @@ turn_off_filters "${filter_drivers}${attributes_drivers}"
 # run that would otherwise exit 0, while a run that already fails, or that a
 # signal is ending, keeps its own status, even when the exit cleanup cannot
 # write those names. A signal
-# that no trap can catch, such as KILL, leaves both
+# that no trap can catch, such as KILL, leaves them
 # behind, and a signal that ends the run after mktemp has made the file or the
 # folder and before the script holds its name leaves that entry behind, since
 # the exit cleanup then has no name to remove; the run's own removal of the
@@ -775,7 +776,12 @@ plugin_sidecar_digest="$(sha256sum < "dist/cleanlanguage-plugin-${dry_version}.z
 # hosted skill side, never a pre-pair layout, so the dry run fails on it too
 # instead of evicting it, as it does on a lone plugin zip below that version
 # while the SKILL.md version at HEAD is above it (above_first_paired), since
-# each release above it follows a flip that hosted the pair before. An entry
+# each release above it follows a flip that hosted the pair before. A regular
+# file of either family whose version is not X.Y.Z in canonical form, each
+# number without a leading zero and of at most 18 digits, stops the run,
+# which names the file, before any file is kept or evicted, and a lone plugin
+# zip below FIRST_PAIRED_VERSION stops it too while the SKILL.md version at
+# HEAD is not in that form. An entry
 # of such a name that is not a regular file is left in place, so the writer
 # refuses it as it would in a real release.
 family_files=()
@@ -798,20 +804,28 @@ pair_files() {
 # The first release whose post-publish site update hosts the version pair; mirrors FIRST_PAIRED_VERSION of
 # tools/set-release-links.py and the 3 gates (tools/test-release-links.py pins their value).
 first_paired_version="1.0.19"
+# comparable_version VERSION: succeed only when VERSION is X.Y.Z with canonical components (no leading zero), each of
+# at most 18 digits, and then leave the 3 components in BASH_REMATCH[1] to BASH_REMATCH[3]. The length of every
+# component is read before any 2 components are compared.
+comparable_version() {
+  local i
+  [[ "$1" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || return 1
+  for i in 1 2 3; do
+    [ "${#BASH_REMATCH[i]}" -le 18 ] || return 1
+  done
+  return 0
+}
 # below_first_paired VERSION: succeed only when VERSION is X.Y.Z with canonical components (no leading zero) and
-# below first_paired_version, as below_first_paired of the 4 Python tools reads it; any other spelling, a component
-# longer than 18 digits included, is never below, so an unreadable version fails closed (the dry run then stops
-# instead of evicting).
+# below first_paired_version, as below_first_paired of the 4 Python tools reads it; any other spelling is never
+# below, nor is a version with a component longer than 18 digits, which those tools compare, so an unreadable
+# version fails closed (the dry run then stops instead of evicting).
 below_first_paired() {
   local candidate found i
-  [[ "$1" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || return 1
+  comparable_version "$1" || return 1
   candidate=("${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}")
-  [[ "${first_paired_version}" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || return 1
+  comparable_version "${first_paired_version}" || return 1
   found=("${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}")
   for i in 0 1 2; do
-    if [ "${#candidate[i]}" -gt 18 ] || [ "${#found[i]}" -gt 18 ]; then
-      return 1
-    fi
     if [ "${candidate[i]}" -lt "${found[i]}" ]; then
       return 0
     fi
@@ -821,19 +835,16 @@ below_first_paired() {
   done
   return 1
 }
-# above_first_paired VERSION: succeed when VERSION is above first_paired_version, or is not X.Y.Z with canonical
-# components or has a component longer than 18 digits, as above_first_paired of the writer and the 2 release gates
-# reads it, so an unreadable version counts as above and fails closed (the dry run stops then, too).
+# above_first_paired VERSION: succeed when VERSION is above first_paired_version or is not X.Y.Z with canonical
+# components, as above_first_paired of the writer and the 2 release gates reads it, or has a component longer than
+# 18 digits, which the writer compares, so an unreadable version counts as above (the dry run stops then, too).
 above_first_paired() {
   local candidate found i
-  [[ "$1" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || return 0
+  comparable_version "$1" || return 0
   candidate=("${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}")
-  [[ "${first_paired_version}" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || return 0
+  comparable_version "${first_paired_version}" || return 0
   found=("${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}")
   for i in 0 1 2; do
-    if [ "${#candidate[i]}" -gt 18 ] || [ "${#found[i]}" -gt 18 ]; then
-      return 0
-    fi
     if [ "${candidate[i]}" -gt "${found[i]}" ]; then
       return 0
     fi
@@ -859,6 +870,8 @@ for previous in "${family_files[@]}"; do
   found_version="${found_version#cleanlanguage-}"
   found_version="${found_version%.zip.sha256}"
   found_version="${found_version%.zip}"
+  comparable_version "${found_version}" \
+    || fail "${previous} is hosted under the version ${found_version}, which is not X.Y.Z in canonical form, each number without a leading zero and of at most 18 digits, so the dry run stops instead of keeping or evicting a file by that version"
   case "${seen_versions}" in
     *" ${found_version} "*) continue ;;
   esac
@@ -876,6 +889,8 @@ for previous in "${family_files[@]}"; do
     fail "site/downloads/ hosts an incomplete pair of version ${found_version}; in the paired layout every hosted pair is complete, both zips and both .zip.sha256 sidecars, so the dry run stops instead of evicting it"
   elif ! below_first_paired "${found_version}"; then
     fail "site/downloads/ hosts the plugin zip of version ${found_version} without its pair; from version ${first_paired_version} a hosted version is a complete pair, both zips and both .zip.sha256 sidecars, in the pre-tag window as in the published state, so the dry run stops instead of evicting it"
+  elif ! comparable_version "${version}"; then
+    fail "site/downloads/ hosts the plugin zip of version ${found_version} without its pair, and SKILL.md at HEAD names version ${version}, which is not X.Y.Z in canonical form, each number without a leading zero and of at most 18 digits, so the dry run cannot compare it with ${first_paired_version} and stops instead of evicting this lone zip"
   elif above_first_paired "${version}"; then
     fail "site/downloads/ hosts the plugin zip of version ${found_version} without its pair, and SKILL.md at HEAD names version ${version}, above ${first_paired_version}, whose release followed a flip that hosted the pair, so this lone zip is a rollback and the dry run stops instead of evicting it"
   else

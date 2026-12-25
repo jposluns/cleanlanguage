@@ -9,7 +9,11 @@
 # 1 run line plugin_manifests stands in (see below), and the event step of
 # pr-text.yml, which checks the pull request's own event payload, a file that
 # only CI provides; the run line of the text gate's suite, which runs that check
-# on payload fixtures, stands in for it. plugin-drift.yml (a schedule and a
+# on payload fixtures, stands in for it. The bash --version step of
+# workflow-isolation.yml, which only prints the runner's bash version, has no
+# run line either; the run line of tools/test-run-all-checks.py stands in for
+# it. That test fails when this header lacks the words that its exception table
+# holds for a step. plugin-drift.yml (a schedule and a
 # manual dispatch) and release-skill.yml (a tag push and a manual dispatch) are
 # not triggered by a pull request or a push to main, so neither is mirrored.
 # The script reads each run line through its function run, which refuses an
@@ -614,8 +618,8 @@ start_job() {
 # group is killed, TERM then KILL at once, with no grace, since the job's
 # own command has already exited and only a stray child remains, and its pid
 # pruned, so a background child a command leaves behind does not outlive the
-# run and no stale pid is ever signalled; the bounded grace belongs to
-# cleanup, where the commands themselves are still running.
+# run; the residual below names the pid-reuse window that stays; the bounded
+# grace belongs to cleanup, where the commands themselves are still running.
 set -m
 serial_total=${#serial_queue[@]}
 free_total=${#free_queue[@]}

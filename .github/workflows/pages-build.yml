@@ -27,10 +27,11 @@ name: Pages build
 # orchestrator carries out and records; no check in this tree enforces it, a
 # residual that the same decision keeps (CLAUDE.md). This departs from the
 # pinned baseline row .baseline/SPECIFICATION.md:66, which asks the Pages build
-# command to run the gates and fail the deploy. The same gates are to run on
-# the exact tree at each export to cleanlanguage_site and refuse to push on any
-# failure; that export check lands in a later reviewed change. Residual: a
-# direct push to cleanlanguage_site that skips the export is not gated.
+# command to run the gates and fail the deploy. An export to cleanlanguage_site
+# goes through an export pull request (CLAUDE.md). The same gates are to run on
+# the exact tree at each export and refuse to create or push the export branch
+# on any failure; that export check lands in a later reviewed change. Residual:
+# a push to cleanlanguage_site that skips the export pull request is not gated.
 #
 # The triggers ask GitHub for a run on pull request events and on each push to
 # main; GitHub starts no run for a head commit whose message carries a skip

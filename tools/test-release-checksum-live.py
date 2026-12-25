@@ -178,15 +178,19 @@ def copy_generator_inputs(root: Path) -> None:
             shutil.copyfile(source, target)
 
 
-def unhosted_redirect_lines(lines: list[str]) -> list[str]:
+def unhosted_redirect_lines(lines: list[str], release_zip: str | None = None) -> list[str]:
     """The lines of site/_redirects in the unhosted state, derived from ``lines``, the committed file's: no line
     naming cleanlanguage-plugin or the skill latest zip, and /claude/download and /download sent to the GitHub asset
     that the /download/checksum line names without its .sha256, as redirects_body() of tools/set-release-links.py
-    writes them while nothing is hosted. On lines already in the unhosted state this changes nothing.
+    writes them while nothing is hosted. While the /download/checksum line names a hosted sidecar (the paired
+    pre-tag window), the 2 are sent to ``release_zip`` (release_zip_url) and that line to its .sha256. On lines
+    already in the unhosted state this changes nothing.
     tools/test-install-page.py, tools/test-build-site.py and tools/test-release-links.py carry the same helper for
     their fixtures."""
     checksum = next((line.split(" ") for line in lines if line.startswith("/download/checksum ")), [])
     zip_url = checksum[1][:-len(".sha256")] if len(checksum) == 3 and checksum[1].endswith(".zip.sha256") else None
+    if zip_url is not None and zip_url.startswith("/downloads/"):
+        zip_url = release_zip
     kept = []
     for line in lines:
         if "cleanlanguage-plugin" in line or "cleanlanguage-skill-latest" in line:
@@ -195,8 +199,22 @@ def unhosted_redirect_lines(lines: list[str]) -> list[str]:
         if zip_url is not None and len(fields) == 3 and fields[0] in ("/claude/download", "/download") \
                 and fields[1].startswith("/downloads/"):
             line = " ".join((fields[0], zip_url, fields[2]))
+        elif zip_url is not None and len(fields) == 3 and fields[0] == "/download/checksum" \
+                and fields[1].startswith("/downloads/"):
+            line = " ".join((fields[0], zip_url + ".sha256", fields[2]))
         kept.append(line)
     return kept
+
+
+def release_zip_url(root: Path) -> str | None:
+    """The GitHub zip of the release that site-src/release.json under ``root`` names, as rewrite() of
+    tools/set-release-links.py forms it, or None while that file is absent."""
+    path = root / "site-src/release.json"
+    if not path.exists():
+        return None
+    release = json.loads(path.read_bytes().decode("utf-8"))
+    return (f"https://github.com/jposluns/cleanlanguage/releases/download/{release['tag']}"
+            f"/cleanlanguage-{release['version']}.zip")
 
 
 def unhost(root: Path) -> None:
@@ -218,7 +236,7 @@ def unhost(root: Path) -> None:
     redirects = root / "site/_redirects"
     if redirects.exists():
         lines = redirects.read_bytes().decode("utf-8").split("\n")
-        redirects.write_bytes("\n".join(unhosted_redirect_lines(lines)).encode("utf-8"))
+        redirects.write_bytes("\n".join(unhosted_redirect_lines(lines, release_zip_url(root))).encode("utf-8"))
     headers = root / "site/_headers"
     if headers.exists():
         text = headers.read_bytes().decode("utf-8")
@@ -815,9 +833,12 @@ class ConditionalPassTest(unittest.TestCase):
             # of the extractor still reads the date side.
             self.fixtures("1.00.14", ZIP_SUM, "1.00.14")
             self.published("2026-11-15T09:30:00Z")
-            with self.assertRaises(SystemExit) as caught:
+            err = io.StringIO()
+            with self.assertRaises(SystemExit) as caught, contextlib.redirect_stderr(err):
                 gate.main()
             self.assertEqual(caught.exception.code, 2)
+            self.assertEqual(err.getvalue(), f"{self.CV}the version '1.00.14' is not X.Y.Z, so the GitHub plugin zip "
+                                             f"of v1.00.14 cannot be checked\n")
 
     def test_missing_released_line_above_baseline_fails(self):
         self.fixtures(AHEAD, ZIP_SUM, AHEAD)
@@ -4458,6 +4479,9 @@ class ConditionalPassTest(unittest.TestCase):
         self.publish_plugin(CURRENT)
         code, out, err = self.main_reports()
         self.assertEqual(code, 0, (out, err))
+        self.assertIn(f"The hosted site/downloads/cleanlanguage-{CURRENT}.zip, "
+                      f"site/downloads/cleanlanguage-plugin-{CURRENT}.zip and site/downloads/SHA256SUMS match the "
+                      f"published zips and SHA256SUMS of release v{CURRENT}.\n", out)
 
     def test_published_state_a_hosted_skill_zip_that_differs_from_the_skill_line_fails(self):
         self.published_state_page()
@@ -4480,6 +4504,19 @@ class ConditionalPassTest(unittest.TestCase):
         self.assertEqual(code, 1, (out, err))
         self.assertIn(f"  - site/downloads/cleanlanguage-plugin-{CURRENT}.zip.sha256 does not name "
                       f"site/downloads/cleanlanguage-plugin-{CURRENT}.zip with its digest {PLUGIN_SUM}", out)
+
+    def test_published_state_a_hosted_sidecar_that_names_another_zip_fails(self):
+        # The sidecar gives its zip's digest with the name of another zip, so it is not '<digest>  <zip name>'.
+        self.published_state_page()
+        self.host_plugin(CURRENT)
+        (gate.DOWNLOADS / f"cleanlanguage-plugin-{CURRENT}.zip.sha256").write_bytes(
+            f"{PLUGIN_SUM}  cleanlanguage-plugin-{AHEAD}.zip\n".encode("ascii"))
+        self.publish_plugin(CURRENT)
+        code, out, err = self.main_reports()
+        self.assertEqual(code, 1, (out, err))
+        self.assertIn(f"  - site/downloads/cleanlanguage-plugin-{CURRENT}.zip.sha256 does not name "
+                      f"site/downloads/cleanlanguage-plugin-{CURRENT}.zip with its digest {PLUGIN_SUM}; each hosted "
+                      f".zip.sha256 sidecar is exactly '<digest>  <zip name>' with 1 LF\n", out)
 
     def test_published_state_a_published_plugin_sha256_that_disagrees_with_the_committed_sums_fails(self):
         self.published_state_page()
@@ -4618,6 +4655,37 @@ class ConditionalPassTest(unittest.TestCase):
                       f".zip.sha256 sidecars\n", out)
         self.assertNotIn("Nothing to reconcile", out)
 
+    def test_pre_tag_window_at_the_latch_keeps_the_plugin_only_layout(self):
+        # The release due is the latch itself, not above it, and the hosted version is below it, so the pre-tag
+        # window of the latch keeps its predecessor hosted plugin-only, with no gh call.
+        self.pre_tag_window()
+        self.host_plugin(CURRENT)
+        with mock.patch.object(gate, "FIRST_PAIRED_VERSION", AHEAD):
+            code, out, err = self.main_reports()
+        self.assertEqual(code, 0, (out, err))
+        self.assertEqual(self.plugin_calls(), [])
+        self.assertIn(f"The hosted site/downloads/cleanlanguage-plugin-{CURRENT}.zip hashes to its line in "
+                      f"site/downloads/SHA256SUMS; the plugin side stays at version {CURRENT} until release "
+                      f"v{AHEAD} is published.\nNothing to reconcile.\n", out)
+
+    def test_pre_tag_window_a_skill_version_that_cannot_be_compared_reads_as_above_the_latch(self):
+        # version_key cannot read 1.00.15, so above_first_paired reads it as above the latch and the kept
+        # plugin-only layout fails, with no gh call.
+        self.fixtures("1.00.15", OTHER_SUM, "1.00.15", "Released: 2026-11-15")
+        gate.VERIFY_PAGE.write_text(PENDING.format(version="1.00.15"), encoding="utf-8")
+        self.published(None, statuses={"v1.00.15": 404})
+        gate.gh = unexpected_call
+        self.host_plugin("1.0.13")
+        with mock.patch.object(gate, "FIRST_PAIRED_VERSION", CURRENT):
+            code, out, err = self.main_reports()
+        self.assertEqual(code, 1, (out, err))
+        self.assertEqual(self.plugin_calls(), [])
+        self.assertIn(f"  - site/downloads hosts the plugin zip of version 1.0.13 without "
+                      f"site/downloads/cleanlanguage-1.0.13.zip, site/downloads/cleanlanguage-1.0.13.zip.sha256, "
+                      f"site/downloads/cleanlanguage-plugin-1.0.13.zip.sha256; above version {CURRENT} the site "
+                      f"hosts a release pair in every state, so no pre-pair layout may be kept: both zips and both "
+                      f".zip.sha256 sidecars\n", out)
+
     def test_unhosted_state_a_sha256sums_redirect_line_fails(self):
         # redirects_body of the writer never emits a /downloads/SHA256SUMS rule, so a rule that points or hijacks
         # that path is read with the hosted skill lines (HOSTED_SKILL_LINE) and fails while nothing is hosted.
@@ -4645,6 +4713,21 @@ class ConditionalPassTest(unittest.TestCase):
         self.assertIn(f"  - site/downloads/cleanlanguage.zip is committed, {absent}\n", out)
         self.assertIn(f"  - site/downloads/cleanlanguage-instructions.zip is committed, {absent}\n", out)
         self.assertNotIn("cleanlanguage-instructions.md is committed", out)
+
+    def test_unhosted_state_a_name_that_only_holds_a_real_instructions_name_fails(self):
+        # A real instructions name is spared only as the whole name of an entry (fullmatch): a name that only
+        # starts or ends with one is listed like every other cleanlanguage* entry.
+        self.published_state_page()
+        gate.DOWNLOADS.mkdir()
+        (gate.DOWNLOADS / "cleanlanguage-instructions.md.bak").write_bytes(b"portable text\n")
+        (gate.DOWNLOADS / "cleanlanguage-old-cleanlanguage-instructions.md").write_bytes(b"portable text\n")
+        code, out, err = self.main_reports()
+        self.assertEqual(code, 1, (out, err))
+        self.assertEqual(self.plugin_calls(), [])
+        absent = "but site/downloads/SHA256SUMS, the record of the hosted zips, is absent"
+        self.assertEqual(out.split("Hosted plugin inconsistency found:\n", 1)[1],
+                         f"  - site/downloads/cleanlanguage-instructions.md.bak is committed, {absent}\n"
+                         f"  - site/downloads/cleanlanguage-old-cleanlanguage-instructions.md is committed, {absent}\n")
 
     def test_unhosted_state_a_folder_at_an_instructions_name_exits_3(self):
         # A spared instructions name must answer for a regular file: a folder there exits 3 instead of passing.

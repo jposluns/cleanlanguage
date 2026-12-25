@@ -292,7 +292,12 @@ Each case runs the gate in its temporary repository as a separate process
 and asserts its exit code and, where a case gives them as (code, words),
 that its output holds those words, so that a crash, which also exits 1,
 does not pass for a
-refusal. 1 case, of LOCKED_CASES, runs the gate through LOCK_PROBE in place
+refusal. A case that gives its words as a tuple states its whole set of
+problems: its output must hold each of those words, and each line by which
+the gate writes a problem must hold 1 of them (run_gate()), which
+problem_set_problems() holds on a stand-in for the gate. A case that gives
+1 string, or a code alone, passes whatever other problems its fault sets
+off. 1 case, of LOCKED_CASES, runs the gate through LOCK_PROBE in place
 of the gate alone: the probe loads the copy of the gate, wraps its
 occupied() to record each folder it could not list, sets the folder
 LOCKED_FOLDER to mode 000 and runs the gate's main(). It exits 4 unless
@@ -576,6 +581,7 @@ import difflib
 import hashlib
 import importlib.util
 import io
+import json
 import os
 import py_compile
 import re
@@ -785,15 +791,19 @@ HOSTED_RULE = re.compile(r"/downloads/(cleanlanguage-[^/\s]*\.zip(\.sha256)?|SHA
 HOSTED_ENTRY = re.compile(r"cleanlanguage-.*\.zip(\.sha256)?|SHA256SUMS")
 
 
-def unhosted_redirect_lines(lines: list[str]) -> list[str]:
+def unhosted_redirect_lines(lines: list[str], release_zip: str | None = None) -> list[str]:
     """The lines of site/_redirects in the unhosted state, derived from ``lines``, the committed file's: no line
     naming cleanlanguage-plugin or the skill latest zip, and /claude/download and /download sent to the GitHub asset
     that the /download/checksum line names without its .sha256, as redirects_body() of tools/set-release-links.py
-    writes them while nothing is hosted. On lines already in the unhosted state this changes nothing.
+    writes them while nothing is hosted. While the /download/checksum line names a hosted sidecar (the paired
+    pre-tag window), the 2 are sent to ``release_zip`` (release_zip_url) and that line to its .sha256. On lines
+    already in the unhosted state this changes nothing.
     tools/test-release-links.py, tools/test-build-site.py and tools/test-release-checksum-live.py carry the same
     helper for their fixtures."""
     checksum = next((line.split(" ") for line in lines if line.startswith("/download/checksum ")), [])
     zip_url = checksum[1][:-len(".sha256")] if len(checksum) == 3 and checksum[1].endswith(".zip.sha256") else None
+    if zip_url is not None and zip_url.startswith("/downloads/"):
+        zip_url = release_zip
     kept = []
     for line in lines:
         if "cleanlanguage-plugin" in line or "cleanlanguage-skill-latest" in line:
@@ -802,8 +812,22 @@ def unhosted_redirect_lines(lines: list[str]) -> list[str]:
         if zip_url is not None and len(fields) == 3 and fields[0] in ("/claude/download", "/download") \
                 and fields[1].startswith("/downloads/"):
             line = " ".join((fields[0], zip_url, fields[2]))
+        elif zip_url is not None and len(fields) == 3 and fields[0] == "/download/checksum" \
+                and fields[1].startswith("/downloads/"):
+            line = " ".join((fields[0], zip_url + ".sha256", fields[2]))
         kept.append(line)
     return kept
+
+
+def release_zip_url(root: Path) -> str | None:
+    """The GitHub zip of the release that site-src/release.json under ``root`` names, as rewrite() of
+    tools/set-release-links.py forms it, or None while that file is absent."""
+    path = root / "site-src/release.json"
+    if not path.exists():
+        return None
+    release = json.loads(path.read_bytes().decode("utf-8"))
+    return (f"https://github.com/jposluns/cleanlanguage/releases/download/{release['tag']}"
+            f"/cleanlanguage-{release['version']}.zip")
 
 
 def unhosted_text(relative: str) -> str:
@@ -815,7 +839,7 @@ def unhosted_text(relative: str) -> str:
     state with their unhost()."""
     text = (REPO_ROOT / relative).read_bytes().decode("utf-8")
     if relative == REDIRECTS:
-        return "\n".join(unhosted_redirect_lines(text.split("\n")))
+        return "\n".join(unhosted_redirect_lines(text.split("\n"), release_zip_url(REPO_ROOT)))
     if relative == HEADERS and text.endswith("\n"):
         kept = [block for block in text[:-1].split("\n\n")
                 if not HOSTED_RULE.fullmatch(next((line for line in block.split("\n")
@@ -1319,10 +1343,14 @@ def move_test_link(place):
 
 def in_steps(change):
     """Write change(steps) over the general steps: the first step list of the page (steps_of), whatever its steps
-    say now."""
+    say now. A change that gives the steps back as they are is refused, as edit() refuses a text that the file does
+    not hold."""
     def apply(root: Path) -> None:
         steps = steps_of(root, PAGE)
-        edit(PAGE, steps, change(steps))(root)
+        changed = change(steps)
+        if changed == steps:
+            raise AssertionError(f"the change leaves the general steps of {PAGE} as they are")
+        edit(PAGE, steps, changed)(root)
     return apply
 
 
@@ -1807,9 +1835,11 @@ CASES = [
         after_get("\n" + HERO)), 1),
     # The parent link (p.up) is the first pinned element of DOC_OPENING, so a page without it, or with a second
     # one, fails the opening pin.
-    ("the parent link removed", edit(PAGE, '<p class="up"><a href="/">Home</a></p>', ""), 1),
+    ("the parent link removed", edit(PAGE, '<p class="up"><a href="/">Home</a></p>', ""),
+        (1, ("the opening of the page's content is not",))),
     ("the parent link duplicated", edit(PAGE, '<p class="up"><a href="/">Home</a></p>',
-        '<p class="up"><a href="/">Home</a></p><p class="up"><a href="/">Home</a></p>'), 1),
+        '<p class="up"><a href="/">Home</a></p><p class="up"><a href="/">Home</a></p>'),
+        (1, ("the opening of the page's content is not",))),
     # The parent link is held whole (the gate's PARENT_LINK): a p whose class attribute is exactly up, read as shown,
     # that holds exactly 1 link, read as shown, to the home page (/) with the text Home, and no other element or text. A pin of
     # the shape alone (a p.up that holds 1 a) passes each of these 5, so each is bound to a problem of that rule.
@@ -2033,19 +2063,37 @@ CASES = [
     ("the family links out of order", edit(PAGE, CLAUDE_LINK + ' <a class="btn inline" href="#chatgpt">ChatGPT</a>',
         '<a class="btn inline" href="#chatgpt">ChatGPT</a> ' + CLAUDE_LINK),
         (1, "the family links are not in the order")),
-    ("data-picker reintroduced", edit(PAGE, '<p class="lbl first">', '<p data-picker class="lbl first">'), 1),
-    ("data-family-link reintroduced", edit(PAGE, CLAUDE_LINK, '<a class="btn inline" data-family-link="claude" href="#claude">Claude</a>'), 1),
-    ("data-family-section reintroduced", edit(PAGE, '<p class="lbl first">', '<p data-family-section="claude" class="lbl first">'), 1),
-    ("a picker reset below the routes", edit(PAGE, "</main>", '<button class="btn" type="button" data-picker-reset hidden>x</button></main>'), 1),
-    ("the get id renamed", edit(PAGE, '<h2 id="get">', '<h2 id="cl-get">'), 1),
-    ("the pick id removed", edit(PAGE, 'id="pick"', 'id="pick-gone"'), 1),
-    ("the technical id removed", edit(PAGE, '<details id="technical">', "<details>"), 1),
-    ("a duplicate id on the install page", edit(PAGE, '<h2 id="other-ways">', '<h2 id="other-ways"><span id="get"></span>'), 1),
+    ("data-picker reintroduced", edit(PAGE, '<p class="lbl first">', '<p data-picker class="lbl first">'),
+        (1, ("the retired selector attribute appears on <p data-picker>",
+             "a p carries the attribute 'data-picker', " + NONE_GIVEN))),
+    ("data-family-link reintroduced", edit(PAGE, CLAUDE_LINK, '<a class="btn inline" data-family-link="claude" href="#claude">Claude</a>'),
+        (1, ("the retired selector attribute appears on <a data-family-link>",
+             "carries the attribute 'data-family-link', which the committed page"))),
+    ("data-family-section reintroduced", edit(PAGE, '<p class="lbl first">', '<p data-family-section="claude" class="lbl first">'),
+        (1, ("the retired selector attribute appears on <p data-family-section>",
+             "a p carries the attribute 'data-family-section', " + NONE_GIVEN))),
+    ("a picker reset below the routes", edit(PAGE, "</main>", '<button class="btn" type="button" data-picker-reset hidden>x</button></main>'),
+        (1, ("the retired selector attribute appears on <button data-picker-reset>",
+             "a button carries the attribute 'data-picker-reset', " + NONE_GIVEN))),
+    ("the get id renamed", edit(PAGE, '<h2 id="get">', '<h2 id="cl-get">'),
+        (1, 'the id "get" is missing outside every element of INERT_ELEMENTS')),
+    ("the pick id removed", edit(PAGE, 'id="pick"', 'id="pick-gone"'),
+        (1, ('the id "pick" is missing outside every element of INERT_ELEMENTS',))),
+    ("the technical id removed", edit(PAGE, '<details id="technical">', "<details>"),
+        (1, ('the id "technical" is missing outside every element of INERT_ELEMENTS',))),
+    ("a duplicate id on the install page", edit(PAGE, '<h2 id="other-ways">', '<h2 id="other-ways"><span id="get"></span>'),
+        (1, ('the id "get" appears 2 times', "a span carries the attribute 'id', " + NONE_GIVEN))),
     # A browser with scripting on may render no markup inside noscript, so neither an id nor a link there counts.
     ("the technical id only inside a noscript", both(
         edit(PAGE, '<details id="technical">', "<details>"),
-        edit(PAGE, "</main>", '<noscript><span id="technical"></span></noscript></main>')), 1),
-    ("a duplicate id on a verified line", edit(PAGE, VERIFIED, '<p class="verified" id="main-content">'), 1),
+        edit(PAGE, "</main>", '<noscript><span id="technical"></span></noscript></main>')),
+        (1, ('the id "technical" is missing outside every element of INERT_ELEMENTS',
+             "the page holds a noscript, " + PAGE_TAG,
+             "a span carries the attribute 'id', " + NONE_GIVEN,
+             'the element with the "technical" id does not come after the heading of the other ways',
+             'the first element with the "technical" id is a span, not a details'))),
+    ("a duplicate id on a verified line", edit(PAGE, VERIFIED, '<p class="verified" id="main-content">'),
+        (1, ('the id "main-content" appears 2 times', "a verified line carries the attribute 'id', " + GIVEN))),
     # Each route section is an h3 with its family's id; a missing id, a duplicate heading, another id on an h3 and
     # headings out of order each fail (route_checked), since tools/build-site.py counts each h3 with an id as an
     # assistant setup section.
@@ -2139,16 +2187,20 @@ CASES = [
     ("a route heading moved after the other-ways heading", move_line(OTHER_H3, '<details id="technical">'),
         (1, "the other-ai route heading comes after the heading of the other ways")),
     ("a step list whose 1 step is empty",
-        lambda root: edit(PAGE, steps_of(root, PAGE), STEPS + "<li><span></span></li></ol>")(root), 1),
+        lambda root: edit(PAGE, steps_of(root, PAGE), STEPS + "<li><span></span></li></ol>")(root),
+        (1, ("a step list has no step (li) with text that reads as visible",))),
     ("a step list whose steps are only in a hidden li",
-        lambda root: edit(PAGE, steps_of(root, PAGE), STEPS + "<li hidden><span>Save the file.</span></li></ol>")(root), 1),
+        lambda root: edit(PAGE, steps_of(root, PAGE), STEPS + "<li hidden><span>Save the file.</span></li></ol>")(root),
+        (1, ("a step list has no step (li) with text that reads as visible",
+             "carries the attribute 'hidden', which the committed page"))),
     # Text in a list inside a step counts for that step too, unless it is hidden; but the committed page puts no list
     # inside a step (TAG_PIN), and a step list inside a step carries a class that it does not give an ol there
     # (CLASS_PIN).
     ("a step whose only text is in a nested list", lambda root: edit(PAGE, steps_of(root, PAGE),
         STEPS + "<li><ol><li>Save the file.</li></ol></li></ol>")(root), (1, "an ol inside a step is an ol, " + TAG_GIVEN)),
     ("a step whose only text is hidden in a nested list", lambda root: edit(PAGE, steps_of(root, PAGE),
-        STEPS + "<li><ol><li><span hidden>Save the file.</span></li></ol></li></ol>")(root), 1),
+        STEPS + "<li><ol><li><span hidden>Save the file.</span></li></ol></li></ol>")(root),
+        (1, "a step list has no step (li) with text that reads as visible")),
     ("a step list nested in a step", lambda root: edit(PAGE, steps_of(root, PAGE),
         STEPS + "<li>" + STEPS + "<li>Save the file.</li></ol></li></ol>")(root),
         (1, "an ol inside a step list carries the class 'steps'")),
@@ -2270,25 +2322,62 @@ CASES = [
     # A step list that any hiding hides fails, a closed details included: a reader cannot see its steps.
     ("a step list hidden", edit(PAGE, STEPS, '<ol class="steps" hidden>'),
         (1, "a step list reads as hidden in the static markup or sits in a closed details")),
-    ("a step list with the class vh", edit(PAGE, STEPS, '<ol class="steps vh">'), 1),
-    ("a step list with the class only-dark", edit(PAGE, STEPS, '<ol class="steps only-dark">'), 1),
-    ("a step list with the class skip", edit(PAGE, STEPS, '<ol class="skip steps">'), 1),
+    ("a step list with the class vh", edit(PAGE, STEPS, '<ol class="steps vh">'),
+        (1, ("a step list reads as hidden in the static markup or sits in a closed details",
+             "carries the class 'vh', " + GIVEN))),
+    ("a step list with the class only-dark", edit(PAGE, STEPS, '<ol class="steps only-dark">'),
+        (1, ("a step list reads as hidden in the static markup or sits in a closed details",
+             "carries the class 'only-dark', " + GIVEN))),
+    ("a step list with the class skip", edit(PAGE, STEPS, '<ol class="skip steps">'),
+        (1, ("a step list reads as hidden in the static markup or sits in a closed details",
+             "carries the class 'skip', " + GIVEN))),
     ("a route section with no verified line", edit(PAGE, VERIFIED, "<p>"),
         (1, 'the claude route section has no <p class="verified"> line')),
-    ("a verified line with the class vh", edit(PAGE, VERIFIED, '<p class="verified vh">'), 1),
-    ("a route heading hidden", edit(PAGE, CLAUDE_H3, '<h3 id="claude" class="vh">Claude</h3>'), 1),
-    ("a route heading inside a vh wrapper", wrap(PAGE, COPILOT_H3, COPILOT_H3, '<div class="vh">', "</div>"), 1),
-    ("a route heading with the class visually-hidden", edit(PAGE, OTHER_H3, '<h3 id="other-ai" class="visually-hidden">Other AI systems</h3>'), 1),
+    ("a verified line with the class vh", edit(PAGE, VERIFIED, '<p class="verified vh">'),
+        (1, ("a verified line reads as hidden in the static markup",
+             'the claude route section has no <p class="verified"> line',
+             "a verified line carries the class 'vh', " + GIVEN))),
+    ("a route heading hidden", edit(PAGE, CLAUDE_H3, '<h3 id="claude" class="vh">Claude</h3>'),
+        (1, ("the claude route heading reads as hidden in the static markup",
+             "the claude route heading has no text that reads as visible",
+             "a h3 carries the attribute 'class', " + NONE_GIVEN,
+             "a route heading carries the class 'vh', " + GIVEN,
+             "a route heading carries the attribute 'class', " + GIVEN))),
+    ("a route heading inside a vh wrapper", wrap(PAGE, COPILOT_H3, COPILOT_H3, '<div class="vh">', "</div>"),
+        (1, ("the copilot route heading reads as hidden in the static markup",
+             "the copilot route heading has no text that reads as visible",
+             "a div around a route heading carries the class 'vh', " + GIVEN))),
+    ("a route heading with the class visually-hidden", edit(PAGE, OTHER_H3, '<h3 id="other-ai" class="visually-hidden">Other AI systems</h3>'),
+        (1, ("the other-ai route heading reads as hidden in the static markup",
+             "the other-ai route heading has no text that reads as visible",
+             "a h3 carries the attribute 'class', " + NONE_GIVEN,
+             "a route heading carries the class 'visually-hidden', " + GIVEN,
+             "a route heading carries the attribute 'class', " + GIVEN))),
     ("a route heading whose classes only contain vh", edit(PAGE, CLAUDE_H3, '<h3 id="claude" class="vhx pre-vh">Claude</h3>'), (1, PINNED)),
-    ("a route heading with the class only-dark", edit(PAGE, CLAUDE_H3, '<h3 id="claude" class="only-dark">Claude</h3>'), 1),
-    ("a route heading with the class skip", edit(PAGE, GEMINI_H3, '<h3 id="gemini" class="skip">Gemini</h3>'), 1),
+    ("a route heading with the class only-dark", edit(PAGE, CLAUDE_H3, '<h3 id="claude" class="only-dark">Claude</h3>'),
+        (1, ("the claude route heading reads as hidden in the static markup",
+             "the claude route heading has no text that reads as visible",
+             "a h3 carries the attribute 'class', " + NONE_GIVEN,
+             "a route heading carries the class 'only-dark', " + GIVEN,
+             "a route heading carries the attribute 'class', " + GIVEN))),
+    ("a route heading with the class skip", edit(PAGE, GEMINI_H3, '<h3 id="gemini" class="skip">Gemini</h3>'),
+        (1, ("the gemini route heading reads as hidden in the static markup",
+             "the gemini route heading has no text that reads as visible",
+             "a h3 carries the attribute 'class', " + NONE_GIVEN,
+             "a route heading carries the class 'skip', " + GIVEN,
+             "a route heading carries the attribute 'class', " + GIVEN))),
     ("a route heading whose classes only contain only-dark or skip",
         edit(PAGE, CHATGPT_H3, '<h3 id="chatgpt" class="only-darker skip-link">ChatGPT</h3>'), (1, PINNED)),
-    ("a route heading emptied", edit(PAGE, CHATGPT_H3, '<h3 id="chatgpt">​</h3>'), 1),
+    ("a route heading emptied", edit(PAGE, CHATGPT_H3, '<h3 id="chatgpt">​</h3>'),
+        (1, ("the chatgpt route heading has no text that reads as visible",))),
     ("a route heading naming another family", edit(PAGE, CHATGPT_H3, '<h3 id="chatgpt">Gemini</h3>'),
         (1, 'the chatgpt route heading does not name "ChatGPT"')),
     ("a route heading naming its family only in a vh span",
-        edit(PAGE, CHATGPT_H3, '<h3 id="chatgpt">Setup<span class="vh"> ChatGPT</span></h3>'), 1),
+        edit(PAGE, CHATGPT_H3, '<h3 id="chatgpt">Setup<span class="vh"> ChatGPT</span></h3>'),
+        (1, ('the chatgpt route heading does not name "ChatGPT" in text that reads as visible',
+             "a span inside a route heading is a span, " + TAG_GIVEN,
+             "a span inside a route heading carries the class 'vh', " + GIVEN,
+             "a span inside a route heading carries the attribute 'class', " + GIVEN))),
     # The committed page puts no element inside a route heading (TAG_PIN), so a span or a br there fails.
     ("a route heading naming its family in a span", edit(PAGE, CHATGPT_H3, '<h3 id="chatgpt"><span>ChatGPT</span></h3>'),
         (1, "a span inside a route heading is a span, " + TAG_GIVEN)),
@@ -2475,13 +2564,22 @@ CASES = [
         change_line('<pre id="check-linux"', lambda line: line.replace(
             f"cleanlanguage-{SITE_VERSION}.zip", f"<span hidden>cleanlanguage-{SITE_VERSION}.zip</span>download.zip")),
         (1, "the check procedure's check-linux command does not name cleanlanguage-")),
+    # A br in the check fold reads as a space in the folded text, so a zip name that a br splits is not named.
+    ("a check command whose zip name a br splits",
+        change_line('<pre id="check-win"', lambda line: line.replace(
+            f"cleanlanguage-{SITE_VERSION}.zip", f"cleanlanguage-<br>{SITE_VERSION}.zip")),
+        (1, ("the check procedure's check-win command does not name cleanlanguage-",
+             "the page holds a br, " + PAGE_TAG))),
     ("a check command removed", strip_command,
         (1, 'the check procedure\'s check-linux command (a pre with the id "check-linux") appears 0 times')),
     # The gate ignores "/>" on an element that is not void, as a browser may, but for an svg and a shape (SVG_SHAPES)
     # directly in an svg, so each of these stays open and hides what follows.
-    ("the button row after <div hidden/>", edit(PAGE, ROW, "<div hidden/>" + ROW), 1),
-    ('the button row after <div class="vh"/>', edit(PAGE, ROW, '<div class="vh"/>' + ROW), 1),
-    ("the button row after <details/>", edit(PAGE, ROW, "<details/>" + ROW), 1),
+    ("the button row after <div hidden/>", edit(PAGE, ROW, "<div hidden/>" + ROW),
+        (1, "the claude family link reads as hidden in the static markup")),
+    ('the button row after <div class="vh"/>', edit(PAGE, ROW, '<div class="vh"/>' + ROW),
+        (1, "the claude family link reads as hidden in the static markup")),
+    ("the button row after <details/>", edit(PAGE, ROW, "<details/>" + ROW),
+        (1, "the claude family link reads as hidden in the static markup")),
     # The button row holds only the family links and the whitespace between them, so any other element or text in
     # it fails, a br included; a case below keeps a void <img/> from holding what follows, and another
     # refuses a <br/>, a tag that the committed page does not use (PAGE_TAGS).
@@ -2493,13 +2591,20 @@ CASES = [
     ("an h2 between 2 family links", edit(PAGE, CLAUDE_LINK, CLAUDE_LINK + "<h2>Pick</h2>"), (1, "holds the elements")),
     ("text between 2 family links", edit(PAGE, CLAUDE_LINK, CLAUDE_LINK + " or "),
         (1, "text other than whitespace sits directly in the paragraph of family links")),
-    ("a step list after <div hidden/>", edit(PAGE, STEPS, "<div hidden/>" + STEPS), 1),
-    ('a step list after <div class="vh"/>', edit(PAGE, STEPS, '<div class="vh"/>' + STEPS), 1),
-    ("a step list after <details/>", edit(PAGE, STEPS, "<details/>" + STEPS), 1),
+    ("a step list after <div hidden/>", edit(PAGE, STEPS, "<div hidden/>" + STEPS),
+        (1, "a step list reads as hidden in the static markup or sits in a closed details")),
+    ('a step list after <div class="vh"/>', edit(PAGE, STEPS, '<div class="vh"/>' + STEPS),
+        (1, "a step list reads as hidden in the static markup or sits in a closed details")),
+    ("a step list after <details/>", edit(PAGE, STEPS, "<details/>" + STEPS),
+        (1, "a step list reads as hidden in the static markup or sits in a closed details")),
     ("a step list after <br/>", edit(PAGE, STEPS, "<br/>" + STEPS), (1, "the page holds a br, " + PAGE_TAG)),
     ('a step list after <img alt=""/>', edit(PAGE, STEPS, '<img alt=""/>' + STEPS), 0),
     ("a route heading whose only text is in a hidden span",
-        edit(PAGE, CHATGPT_H3, '<h3 id="chatgpt"><span hidden>ChatGPT</span></h3>'), 1),
+        edit(PAGE, CHATGPT_H3, '<h3 id="chatgpt"><span hidden>ChatGPT</span></h3>'),
+        (1, ("the chatgpt route heading has no text that reads as visible",
+             "a span carries the attribute 'hidden', " + NONE_GIVEN,
+             "a span inside a route heading is a span, " + TAG_GIVEN,
+             "a span inside a route heading carries the attribute 'hidden', " + GIVEN))),
     ("a route heading whose only text is a structured-data script",
         edit(PAGE, CHATGPT_H3, '<h3 id="chatgpt"><script type="application/ld+json">"ChatGPT"</script></h3>'), 1),
     ("a route heading whose only text is a MathML annotation", edit(PAGE, CHATGPT_H3,
@@ -3148,6 +3253,9 @@ CASES = [
         (1, "the page holds a bdo, " + PAGE_TAG)),
     ("a section below the routes", edit(PAGE, "</main>", "<section></section></main>"),
         (1, "the page holds a section, " + PAGE_TAG)),
+    ("a section in a hidden span below the routes",
+        edit(PAGE, "</main>", '<span hidden><section></section></span></main>'),
+        (1, ("the page holds a section, " + PAGE_TAG, "a span carries the attribute 'hidden', " + NONE_GIVEN))),
     # Check 5 allows only the 2 svg elements of the exact light and dark switch, so a larger width on 1 fails.
     ("the switch's moon svg with a larger width",
         edit(PAGE, '<svg class="moon" viewBox="0 0 24 24" width="24"', '<svg class="moon" viewBox="0 0 24 24" width="3000"'),
@@ -3975,12 +4083,22 @@ def class_pin_problems(pin: str = "CLASS_PIN", field: str = "classes", root: Pat
 def inventory_case_problems() -> list[str]:
     """The inventories of the gate's CLASS_PIN, ATTRIBUTE_PIN and TAG_PIN pass on a copy of the page with STEP_LINK,
     a further link to the downloads in a general step, which the gate passes too (CASES): each reads, as the gate
-    does, only the required link back of the general part."""
+    does, only the required link back of the general part. A problem, too, unless in_steps(), which writes
+    STEP_LINK, raises an AssertionError for a change that gives the steps back as they are and leaves the page as it
+    was."""
     with tempfile.TemporaryDirectory() as scratch:
         root = make_root(Path(scratch))
+        before = (root / PAGE).read_bytes()
+        try:
+            in_steps(lambda steps: steps)(root)
+        except AssertionError:
+            refused = (root / PAGE).read_bytes() == before
+        else:
+            refused = False
         STEP_LINK(root)
         found = class_pin_problems(root=root) + class_pin_problems("ATTRIBUTE_PIN", "attrs", root) + tag_pin_problems(root)
-    return [f"with a further link to the downloads in a general step: {problem}" for problem in found]
+    return ([f"with a further link to the downloads in a general step: {problem}" for problem in found]
+            + ([] if refused else ["in_steps() does not refuse a change that gives the general steps back as they are"]))
 
 
 def head_pin_problems(loader=load_gate) -> list[str]:
@@ -7955,9 +8073,15 @@ def letter_case_problems() -> list[str]:
     return problems
 
 
+# The start of each line by which the gate writes a problem (run_gate()).
+PROBLEM_LINE = "  - "
+
+
 def run_gate(name: str, root: Path, expected) -> list[str]:
     """The failure of the case name unless the gate, or the case's probe of PROBED, run on the copy at root as a
-    separate process, exits with expected's code and, where expected is (code, words), its output holds those words."""
+    separate process, exits with expected's code and, where expected is (code, words), its output holds those words.
+    Where words is a tuple, the case states its whole set of problems: the output must hold each of its words, and
+    each line of the output that starts with PROBLEM_LINE, as the gate writes a problem, must hold 1 of them."""
     command = [sys.executable, "-I", str(root / "tools" / GATE.name)]
     if name in PROBED:
         probe, paths = PROBED[name]
@@ -7965,10 +8089,42 @@ def run_gate(name: str, root: Path, expected) -> list[str]:
         command += [str(root / path) for path in paths]
     result = subprocess.run(command, capture_output=True, text=True)
     code, words = expected if isinstance(expected, tuple) else (expected, "")
-    if result.returncode != code or words not in result.stdout + result.stderr:
+    output = result.stdout + result.stderr
+    named = words if isinstance(words, tuple) else (words,)
+    unnamed = [line for line in output.splitlines() if isinstance(words, tuple) and line.startswith(PROBLEM_LINE)
+               and not any(word in line for word in named)]
+    if result.returncode != code or not all(word in output for word in named) or unnamed:
         return [f"{name}: exit {result.returncode}, expected {code}" + (f" and {words!r}" if words else "")
-                + f": {(result.stdout + result.stderr).strip()[:300]}"]
+                + (f", with {len(unnamed)} problem{'' if len(unnamed) == 1 else 's'} that the case does not name"
+                   if unnamed else "")
+                + f": {(unnamed[0] if unnamed else output).strip()[:300]}"]
     return []
+
+
+def problem_set_problems() -> list[str]:
+    """A problem unless run_gate(), on a stand-in for the gate that writes 2 problems and exits 1, passes a case that
+    names 1 of them as (1, words), fails a case that states that 1 as its whole set, (1, (words,)), saying that the
+    case does not name 1 problem, passes a case that states both, and fails a case that states both and words that
+    the output does not hold."""
+    problems: list[str] = []
+    with tempfile.TemporaryDirectory() as scratch:
+        root = Path(scratch)
+        (root / "tools").mkdir()
+        (root / "tools" / GATE.name).write_text(
+            f"import sys\nprint('Install page problems found:\\n{PROBLEM_LINE}qza\\n{PROBLEM_LINE}qzb')\nsys.exit(1)\n",
+            encoding="utf-8")
+        for expected, wanted in (
+                ((1, "qza"), []),
+                ((1, ("qza",)), ["a stand-in: exit 1, expected 1 and ('qza',), with 1 problem that the case does not "
+                                 "name: - qzb"]),
+                ((1, ("qza", "qzb")), []),
+                ((1, ("qza", "qzb", "qzc")), ["a stand-in: exit 1, expected 1 and ('qza', 'qzb', 'qzc'): Install page "
+                                              "problems found:\n  - qza\n  - qzb"])):
+            found = run_gate("a stand-in", root, expected)
+            if found != wanted:
+                problems.append(f"run_gate() gives {found!r} for a gate that writes the problems qza and qzb and a "
+                                f"case that expects {expected!r}, not {wanted!r}")
+    return problems
 
 
 def run_cases(run, probe=folds_letter_case, make=make_root, twins_of=case_twins, gate=run_gate):
@@ -8306,6 +8462,7 @@ MAIN_CHECKS = (("all {cases_run} cases", ("failures += looped",)),
                 ("control_problems()", "each_name_control_problems()")),
                ("the letter-case guard", ("letter_case_problems()",)),
                ("the case loop", ("case_loop_problems()",)),
+               ("the reading of a case's whole set of problems", ("problem_set_problems()",)),
                ("the 2nd look", ("second_look_problems()",)),
                ("main()'s call of case_run_problems()", ("main_call_problems()",)),
                ("its {len(MAIN_CALLS)} calls of checks", ("check_call_problems()",)),
@@ -8329,9 +8486,10 @@ MAIN_CALL_PIN = frozenset((
     "run_rule_case_problems()", "probe_name_problems()", "end_tag_problems()", "loaded_segment_problems()",
     "redirect_break_problems()", "checked_load_problems()", "reader_pin_problems()", "pin_value_problems()",
     "binding_form_problems()", "capture_problems()", "scope_sentence_problems()", "control_problems()",
-    "each_name_control_problems()", "letter_case_problems()", "case_loop_problems()", "second_look_problems()",
-    "main_call_problems()", "check_call_problems()", "workflow_path_problems()", "workflow_case_problems()",
-    "version_problems()", "sheet_case_problems()", "pin_case_problems()", "stylesheet_problems()"))
+    "each_name_control_problems()", "letter_case_problems()", "case_loop_problems()", "problem_set_problems()",
+    "second_look_problems()", "main_call_problems()", "check_call_problems()", "workflow_path_problems()",
+    "workflow_case_problems()", "version_problems()", "sheet_case_problems()", "pin_case_problems()",
+    "stylesheet_problems()"))
 
 
 def check_call_problems(source: str | None = None) -> list[str]:
@@ -8465,6 +8623,7 @@ def main() -> int:
             failures.append(f"{name}: the docstring of tools/{GATE.name} does not name it ({words!r}).")
     failures += [f"the letter-case guard: {problem}" for problem in letter_case_problems()]
     failures += [f"the case loop: {problem}" for problem in case_loop_problems()]
+    failures += [f"the problem sets: {problem}" for problem in problem_set_problems()]
     failures += [f"the second look: {problem}" for problem in second_look_problems()]
     failures += [f"the case run: {problem}" for problem in main_call_problems()]
     failures += [f"the check calls: {problem}" for problem in check_call_problems()]
@@ -8501,7 +8660,8 @@ def main() -> int:
           f"kinds that it matches, the "
           f"scope sentence of this file's docstrings, the controls of those checks and of each name that they hold, "
           f"the letter-case guard, "
-          f"the case loop, the 2nd look, main()'s call of case_run_problems() and its {len(MAIN_CALLS)} calls of "
+          f"the case loop, the reading of a case's whole set of problems, "
+          f"the 2nd look, main()'s call of case_run_problems() and its {len(MAIN_CALLS)} calls of "
           f"checks, the "
           f"workflow's path lists, the Python version checks, the "
           f"{len(SHEET_CASES)} cases of the "
