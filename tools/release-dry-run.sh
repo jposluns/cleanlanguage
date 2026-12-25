@@ -795,7 +795,7 @@ for previous in site/downloads/cleanlanguage-[0-9]*.zip \
 done
 # The writer counts each name that starts with cleanlanguage-plugin to the
 # plugin family (family_entries of tools/set-release-links.py), and the 2
-# plugin globs above take only a name with a digit after
+# plugin globs above take only a name with a digit directly after
 # cleanlanguage-plugin-. So a regular file whose name starts with
 # cleanlanguage-plugin and is not cleanlanguage-plugin-, digits and dots that
 # start with a digit, and .zip or .zip.sha256 stops the run here, with a

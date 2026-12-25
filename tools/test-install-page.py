@@ -298,7 +298,7 @@ the gate writes a problem must hold 1 of them (run_gate()), which
 problem_set_problems() holds on a stand-in for the gate. A case that gives
 1 string, or a code alone, passes whatever other problems its fault sets
 off. Words that a case gives as a Whole are a whole message of the gate
-(holds_words()): 2 cases each hold 1 whole problem, a line of the output
+(holds_words()): 3 cases each hold 1 whole problem, a line of the output
 after its start, and the case of the committed tree holds the pass message,
 all that the gate writes when it passes; problem_set_problems() holds that
 reading too. 1 case, of LOCKED_CASES, runs the gate through LOCK_PROBE in place
@@ -3544,7 +3544,9 @@ CASES = [
     # label, and directly in div.doc between the fold and the plugin label, after the check label and before the
     # "pick" label, where a command stood on a page with no fold.
     ("a check command moved before the check label", move_line('<pre id="check-win"', '<p class="lbl blk" id="check">'),
-        (1, "the check procedure's check-win command does not stand directly in the check fold")),
+        (1, Whole(f"{PAGE}: the check procedure's check-win command does not stand directly in the check fold, the 1 "
+                  "closed details that directly follows the check procedure's label (the element with the "
+                  '"check" id); the 3 commands stand in that fold and nowhere else.'))),
     ("a check command moved after the Pick your AI label", move_line('<pre id="check-linux"', None),
         (1, "the check procedure's check-linux command does not stand directly in the check fold")),
     ("a check command moved out of the check fold, before the plugin label",

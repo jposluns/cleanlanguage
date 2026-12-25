@@ -180,11 +180,14 @@ What it verifies
    ``<sha256>  cleanlanguage-plugin-<v>.zip`` (SUMS_LINES, canonical
    components, so no 2 spellings name 1 version), each ended by LF;
    a file that is not, or cannot be read, is a failure, never the unhosted
-   state. Beside a file that is not, the short paths are judged as above,
-   except that in the paired layout, while ``release.json`` holds the zero
-   placeholder, no ``/download/checksum`` line is demanded: the only state
-   that passes there once the file is whole is the pre-tag window, whose
-   line names the sidecar of the version that the file names.
+   state. Beside a file that is not, the short paths are judged too:
+   ``/claude/download`` and ``/download`` while the layout is not paired (in
+   the paired layout those 2 need the version that the file names), and
+   ``/download/checksum`` in either layout, but not in the paired layout
+   while ``release.json`` holds the zero placeholder: the only state that
+   passes there once the file is whole is the pre-tag window, whose
+   ``/download/checksum`` line names the sidecar of the version that the
+   file names.
    The layout is paired once any skill-family file or plugin sidecar
    is hosted; then every hosted version is a complete pair (both zips and
    both ``.zip.sha256`` sidecars), at most MAX_HOSTED_VERSIONS versions,

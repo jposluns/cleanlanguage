@@ -142,10 +142,11 @@ The message on a download that is the nearest download around no
 accepted link says what makes a link accepted and that an empty
 download fails too. The docstring of download_problems() says, as the
 code does, that each download is the nearest download around exactly 1
-of the 4 offered links. No text of the gate says the check label any
-more: each names the element with the check id, which is all that the
-code reads. GATE_SHA256 in tools/test-install-page.py records the
-gate. No page under site/ and no text under site-src/pages/ changes.
+of the 4 offered links. Where a text of the gate says the check
+procedure's label, as 8 do, it names beside it the element with the
+check id, which is all that the code reads. GATE_SHA256 in
+tools/test-install-page.py records the gate. No page under site/ and no
+text under site-src/pages/ changes.
 
 The battery and the registry gate
 
@@ -191,24 +192,25 @@ place that states the cost-cap rule.
 Tests of the release links
 
 tools/test-release-links.py holds, in new cases and rows: the refusal
-of a version that is not canonical; the plugin-named strays and the
-short paths beside a malformed SHA256SUMS, under a published checksum
-and under the zero placeholder, with the tree of the paired pre-tag
-window, for which no /download/checksum line is demanded once its
-SHA256SUMS is cut to 1 line; the 1 line that names a plugin-named
-stray in the plugin-only and in the paired layout; the names that
-HOSTED_SKILL_LINE reads and the 6 retired names that it passes over; 4
-refusals of validate_pairs (a family entry that is no pair file, a
-pair above the current version, a SHA256SUMS that names a version with
-no hosted pair file, a 6th pair); the same SHA256SUMS rule of check 9;
-the check 6 exemptions for site/_headers and site/_redirects; the
-window line, each refused target, the check 5 exemption and its end
-once the checksum is published; and a run of the writer and the gate
-from a flip through the next bump to the next flip. The case of the
-plugin checksum flip also holds the skill entries of the pair in
-static_files and the skill latest line. The case that compares the
-committed site/_redirects with the writer passes window while
-release.json holds the zero placeholder.
+of a version that is not canonical; the plugin-named strays beside a
+malformed SHA256SUMS, under a published checksum; the short paths
+beside such a file, under a published checksum and under the zero
+placeholder, with the tree of the paired pre-tag window, for which no
+/download/checksum line is demanded once its SHA256SUMS is cut to 1
+line, while checks 5 and 6 still report there; the 1 line that names a
+plugin-named stray in the plugin-only and in the paired layout; the
+names that HOSTED_SKILL_LINE reads and the 6 retired names that it
+passes over; 4 refusals of validate_pairs (a family entry that is no
+pair file, a pair above the current version, a SHA256SUMS that names a
+version with no hosted pair file, a 6th pair); the same SHA256SUMS rule
+of check 9; the check 6 exemptions for site/_headers and
+site/_redirects; the window line, each refused target, the check 5
+exemption and its end once the checksum is published; and a run of the
+writer and the gate from a flip through the next bump to the next flip.
+The case of the plugin checksum flip also holds the skill entries of
+the pair in static_files and the skill latest line. The case that
+compares the committed site/_redirects with the writer passes window
+while release.json holds the zero placeholder.
 
 1 case runs comparable_version, below_first_paired and
 above_first_paired of tools/release-dry-run.sh in bash and compares
@@ -240,14 +242,14 @@ the major number, so release 1.1.0 keeps 1.0.9 to 1.0.6 and release
 the hosted tree at the release of the checkout and at the next one, at
 no other. 1 case runs the dry run 4 times: with a lone plugin zip whose
 version has a number of 19 digits, with the 4 files of version 0.00.1,
-with cleanlanguage-plugin-v0.8.0.zip, whose name holds no digit after
-the prefix, and with version 1.00.0 at HEAD. Each run must end with exit
-1 and its message. 1 case refuses the removal of the temporary folder in
-step 1d and reads the whole message with the name of the folder, so a
-message with an empty name fails. The docstring says that git reads the
-parent of the folder as the only ceiling directory only when the path of
-the parent holds no colon. A fixture comment says that step 4 searches
-only for the names that the run evicted.
+with cleanlanguage-plugin-v0.8.0.zip, whose name holds no digit directly
+after the prefix, and with version 1.00.0 at HEAD. Each run must end
+with exit 1 and its message. 1 case refuses the removal of the temporary
+folder in step 1d and reads the whole message with the name of the
+folder, so a message with an empty name fails. The docstring says that
+git reads the parent of the folder as the only ceiling directory only
+when the path of the parent holds no colon. A fixture comment says that
+step 4 searches only for the names that the run evicted.
 
 Tests of the install page and the site generator
 
@@ -266,14 +268,15 @@ zip name that a br splits, and 1 case plants a section in a hidden
 span and reads the message of PAGE_TAGS.
 
 Words that a case gives as a Whole are a whole message of the gate.
-The 2 cases that hold a whole problem require it as 1 line of the
-output, where they passed with it as a part of the output, and the
-case of the committed tree requires the pass message as all that the
-gate writes, where it asked only for exit 0. problem_set_problems()
-holds that reading too. The case of an emptied download holds the new
-message. The comments and docstrings on the link back say that its
-href is exactly /use/#test, and the comment on the callout link no
-longer gives words of the callout, which the gate does not read.
+The 2 cases that held a whole problem as a part of the output require
+it as 1 line of the output, and the case of the committed tree requires
+the pass message as all that the gate writes, where it asked only for
+exit 0. problem_set_problems() holds that reading too. The case of an
+emptied download holds the new message, and 1 case on a check command
+outside the check fold holds the whole message of that rule. The
+comments and docstrings on the link back say that its href is exactly
+/use/#test, and the comment on the callout link no longer gives words
+of the callout, which the gate does not read.
 
 in_steps() raises an AssertionError for a change that gives the steps
 back as they are, as edit() does for a text that the file does not
