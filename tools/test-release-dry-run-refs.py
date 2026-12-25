@@ -389,19 +389,23 @@ other than the exit cleanup's git worktree remove. A script that does not search
 lines passes the run that names it, which fails this case. No case makes 1 of these 16 searches exit
 with a status above 1.
 
-1 more case, the hosted-version case, runs the dry run 3 times, each in a fixture with 1 more commit
+1 more case, the hosted-version case, runs the dry run 4 times, each in a fixture with 1 more commit
 on main. The first commit adds a lone plugin zip of version 0.0.1000000000000000000, whose third
 number has 19 digits, and the second puts the 4 files of a pair of version 0.00.1 in place of the
 fixture's lone plugin zip. Each of these 2 runs must fail with exit 1, without the success message,
 with exactly the script's message that a file is hosted under a version that is not X.Y.Z in
 canonical form as its last line, which names the plugin zip in the first run and the skill zip in the
-second. The third commit sets the Version line of SKILL.md to 1.00.0 and keeps the fixture's lone
-plugin zip of version 0.9.0, and that run must fail in the same way, with exactly the script's
-message that the version at HEAD is not in that form and cannot be compared with 1.0.19. A script
-that compares the first numbers of a version before it reads the length of the last evicts the zip
-of the first run and passes, a script that takes the 4 files of the second run as a complete pair
-keeps them and passes, and a script that reads the version of the third run as above 1.0.19 ends
-with another message, so each fails this case.
+second. The third commit adds cleanlanguage-plugin-v0.8.0.zip, whose name holds no digit after the
+prefix, and that run must fail in the same way, with exactly the script's message that the file is
+hosted under a name that starts with cleanlanguage-plugin and is not that of a plugin zip of a
+version or of its sidecar. The fourth commit sets the Version line of SKILL.md to 1.00.0 and keeps
+the fixture's lone plugin zip of version 0.9.0, and that run must fail in the same way, with exactly
+the script's message that the version at HEAD is not in that form and cannot be compared with
+1.0.19. A script that compares the first numbers of a version before it reads the length of the last
+evicts the zip of the first run and passes, a script that takes the 4 files of the second run as a
+complete pair keeps them and passes, a script that does not read the file of the third run passes,
+and a script that reads the version of the fourth run as above 1.0.19 ends with another message, so
+each fails this case.
 
 1 more case, the dirname case, runs the dry run with a dirname stand-in, first on PATH, that records
 each of its runs, prints what dirname prints for its arguments, so a cd given that output would
@@ -825,8 +829,8 @@ case, at git commit's refusal of a commit that changes nothing.
 1 more case, the kept-version case, requires versions_below, which gives the hosted tree the
 versions of its kept pairs, to give 1.0.18 to 1.0.15 for 1.0.19, 1.0.9 to 1.0.6 for 1.1.0 and 1.9.9
 to 1.9.6 for 2.0.0, to give no version when 0 are asked for, and to fail the test for 0.0.3, which
-has 3 versions below it. The hosted-state cases build the hosted tree only at the version of the
-checkout.
+has 3 versions below it. The hosted-state cases build the hosted tree at the version of the
+checkout and, in the pre-tag window case, at the next one.
 
 Every git and bash process runs with a fixed environment: HOME and TMPDIR in the temporary folder,
 the global and system git configuration pointed at the null device, the commit identity and the
@@ -2747,12 +2751,13 @@ class FailClosedCases(unittest.TestCase):
                 self.assert_ends_at(wrapper, lambda event: event == f"grep -qxF -- {line} site/_redirects")
 
     def test_a_hosted_version_that_cannot_be_compared_fails(self):
-        # The docstring describes this case: what each of the 3 runs commits and the message it must end with.
+        # The docstring describes this case: what each of the 4 runs commits and the message it must end with.
         long_version = "0.0.1" + "0" * 18
         long_zip = f"site/downloads/cleanlanguage-plugin-{long_version}.zip"
         pair = [f"site/downloads/cleanlanguage-{family}0.00.1.zip{end}"
                 for family in ("", "plugin-") for end in ("", ".sha256")]
         lone = "site/downloads/cleanlanguage-plugin-0.9.0.zip"
+        lettered = "site/downloads/cleanlanguage-plugin-v0.8.0.zip"
         form = "which is not X.Y.Z in canonical form, each number without a leading zero and of at most 18 digits"
         stops = "so the dry run stops instead of keeping or evicting a file by that version"
         for state, added, removed, version, message in (
@@ -2760,6 +2765,10 @@ class FailClosedCases(unittest.TestCase):
                  f"release-dry-run: {long_zip} is hosted under the version {long_version}, {form}, {stops}"),
                 ("a leading zero", pair, [lone], "1.0.0",
                  f"release-dry-run: {pair[0]} is hosted under the version 0.00.1, {form}, {stops}"),
+                ("no digit after the prefix", [lettered], [], "1.0.0",
+                 f"release-dry-run: {lettered} is hosted under a name that starts with cleanlanguage-plugin and is "
+                 "not cleanlanguage-plugin-X.Y.Z.zip or cleanlanguage-plugin-X.Y.Z.zip.sha256, so the dry run stops "
+                 "instead of keeping or evicting a file by that name"),
                 ("the version at HEAD", [], [], "1.00.0",
                  "release-dry-run: site/downloads/ hosts the plugin zip of version 0.9.0 without its pair, and "
                  f"SKILL.md at HEAD names version 1.00.0, {form}, so the dry run cannot compare it with 1.0.19 "

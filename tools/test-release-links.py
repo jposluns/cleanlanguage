@@ -3913,6 +3913,21 @@ class HostedPairTest(unittest.TestCase):
                           f"site/_redirects holds the skill-side line '/download/checksum {self.SIDECAR} 302', but "
                           "no skill zip is hosted")
 
+    def test_no_checksum_line_is_demanded_beside_a_malformed_sums_under_the_placeholder(self):
+        # The tree of the paired pre-tag window passes. With its SHA256SUMS cut to the first line, the version that
+        # the file names cannot be read, so check 9 names the file and demands no /download/checksum line: the line
+        # to the published .sha256 of the release due is the line that the window refuses once the file is whole.
+        self.pre_tag()
+        self.host_pair("1.0.13")
+        self.set_current("1.0.13")
+        self.pair_redirects("1.0.13", checksum=self.SIDECAR)
+        code, output = self.run_gate()
+        self.assertEqual(code, 0, output)
+        sums = self.downloads() / "SHA256SUMS"
+        self.write(sums, sums.read_text(encoding="utf-8").split("\n")[0] + "\n")
+        self.assert_fails("site/downloads/SHA256SUMS is not 2 lines in sha256sum form")
+        self.assertNotIn("/download/checksum", self.run_gate()[1])
+
     def test_the_paired_published_state_passes_with_a_kept_older_pair(self):
         self.publish("1.0.14")
         self.host_pair("1.0.13")
@@ -3928,6 +3943,25 @@ class HostedPairTest(unittest.TestCase):
         self.host_pair("1.0.14")
         self.set_current("1.0.14")
         self.pair_redirects("1.0.14")
+
+    def test_a_plugin_named_stray_is_named_in_1_line(self):
+        # A name that starts with cleanlanguage-plugin and is no version-named zip or sidecar is named by the stray
+        # rule alone in the plugin-only and in the paired layout, whose own rules pass over it.
+        stray = "site/downloads/cleanlanguage-plugin-latest.zip"
+        for label, build in (("plugin-only", lambda: HostedPluginTest.host(self, "1.0.14", SUM)),
+                             ("paired", self.paired)):
+            with self.subTest(label):
+                self.tearDown()
+                self.setUp()
+                build()
+                code, output = self.run_gate()
+                self.assertEqual(code, 0, output)
+                (gate.REPO_ROOT / stray).write_bytes(b"stray")
+                code, output = self.run_gate()
+                self.assertEqual(code, 1, output)
+                self.assertEqual([line for line in output.split("\n") if stray in line],
+                                 [f"  - {stray} is hosted, but it is not SHA256SUMS, a hosted instructions file or a "
+                                  "version-named zip or .zip.sha256 sidecar of a hosted family"])
 
     def test_a_missing_sidecar_fails(self):
         self.paired()
@@ -4142,7 +4176,8 @@ class StrayEntryTest(unittest.TestCase):
     (short_path_problems), and a hosted leading-zero version alias, whose spelling the canonical version components
     refuse; an entry at a real instructions file name that is not a regular file exits 3. A name that starts with
     cleanlanguage-plugin and is no version-named zip or sidecar is such a stray, and beside a SHA256SUMS that is not
-    2 well-formed lines the strays and the short paths are still judged. On the fixture of ReleaseSourceTest."""
+    2 well-formed lines the strays and the short paths are still judged, but for /download/checksum in the paired
+    layout under the zero placeholder (HostedPairTest). On the fixture of ReleaseSourceTest."""
 
     NAMES = ReleaseSourceTest.NAMES
     setUp = ReleaseSourceTest.setUp
@@ -4151,6 +4186,7 @@ class StrayEntryTest(unittest.TestCase):
     run_gate = ReleaseSourceTest.run_gate
     downloads = HostedPluginTest.downloads
     host = HostedPluginTest.host
+    pre_tag = HostedPluginTest.pre_tag
     add_latest = HostedPluginTest.add_latest
     assert_fails = HostedPluginTest.assert_fails
 
@@ -4286,13 +4322,18 @@ class StrayEntryTest(unittest.TestCase):
 
     def test_the_short_paths_are_judged_beside_a_malformed_sums(self):
         # A SHA256SUMS that is not 2 well-formed lines is a problem, and the short paths are still judged beside it:
-        # each of the 3 while no skill-family file or sidecar is hosted, and /download/checksum once one is.
-        for paired, sources in ((False, ("/claude/download", "/download", "/download/checksum")),
-                                (True, ("/download/checksum",))):
+        # each of the 3 while no skill-family file or sidecar is hosted, under a published checksum and under the
+        # zero placeholder, and /download/checksum once one is, under a published checksum. HostedPairTest holds
+        # the paired layout under the placeholder, where no /download/checksum line is demanded.
+        for placeholder, paired, sources in ((False, False, ("/claude/download", "/download", "/download/checksum")),
+                                             (True, False, ("/claude/download", "/download", "/download/checksum")),
+                                             (False, True, ("/download/checksum",))):
             for source in sources:
-                with self.subTest((paired, source)):
+                with self.subTest((placeholder, paired, source)):
                     self.tearDown()
                     self.setUp()
+                    if placeholder:
+                        self.pre_tag()
                     self.write(self.downloads() / "SHA256SUMS", "garbage\n")
                     if paired:
                         (self.downloads() / "cleanlanguage-1.0.14.zip").write_bytes(b"zip")

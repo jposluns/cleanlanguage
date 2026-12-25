@@ -594,7 +594,9 @@ def validate_pairs(current: str, entries: list[str], flip: bool,
     may be absent); the current pair is hosted; at most MAX_HOSTED_VERSIONS versions, every one comparable
     (version_key) and none above current; each kept sidecar is exactly '<digest>  <zip name>' with 1 LF, the digest
     its zip hashes to; and, when skill_sum and plugin_sum (the committed SHA256SUMS lines a keeping run leaves) are
-    given, the current zips hash to them. The writer refuses and names what to remove; it deletes nothing."""
+    given, the current zips hash to them. The writer refuses and deletes nothing; its message names what to remove
+    for an entry that is no pair file, an incomplete pair, a pair above current and a pair over the cap, and for
+    no other refusal."""
     groups: dict[str, set[str]] = {}
     others: list[str] = []
     for name in entries:

@@ -2996,7 +2996,7 @@ def download_problems(where: str, parser: PageParser) -> list[str]:
     details, which a reader sees once the fold is opened, so a command that is empty or that another hider hides
     fails, and names cleanlanguage-<version>.zip for the version that site-src/release.json records
     (release_record) in that text, so the one check procedure checks the offered download. The check is optional,
-    so the page folds its procedure; the label that names it stays outside any fold. It does not read the
+    so the page folds its procedure; the element with the "check" id stays outside any fold. It does not read the
     procedure's prose, the labels between the commands, or the rest of the commands' wording, which
     tools/build-site.py --check ties to site-src/pages;
     check 6 of tools/check-release-links.py holds every bare zip name on a page to the release, and no scan here
@@ -3140,9 +3140,9 @@ def download_problems(where: str, parser: PageParser) -> list[str]:
                         "without open, a closed details, that does not read as hidden in the static markup; the "
                         "commands of the one check procedure sit in that fold, directly under its label.")
     elif not any(child["tag"] == "summary" and child["text"] for child in children.get(check_fold["order"], [])):
-        problems.append(f"{where}: the check fold (the details directly after the check procedure's label) holds no "
-                        "summary, directly in it, with text that reads as visible; a reader opens the fold by its "
-                        "summary.")
+        problems.append(f"{where}: the check fold (the details directly after the check procedure's label, the "
+                        'element with the "check" id) holds no summary, directly in it, with text that reads as '
+                        "visible; a reader opens the fold by its summary.")
     for cid in CHECK_COMMANDS:
         commands = [element for element in parser.elements if element["tag"] == "pre" and element["id"] == cid]
         if len(commands) != 1:
@@ -3153,8 +3153,8 @@ def download_problems(where: str, parser: PageParser) -> list[str]:
         command = commands[0]
         if check_fold is None or command["parent"] != check_fold["order"]:
             problems.append(f"{where}: the check procedure's {cid} command does not stand directly in the check "
-                            "fold, the 1 closed details that directly follows the check procedure's label; the 3 "
-                            "commands stand in that fold and nowhere else.")
+                            "fold, the 1 closed details that directly follows the check procedure's label (the "
+                            'element with the "check" id); the 3 commands stand in that fold and nowhere else.')
         elif not has_visible_text(command["folded"]):
             problems.append(f"{where}: the check procedure's {cid} command has no text that a reader sees once the "
                             "check fold is opened: it is empty, or it reads as hidden in the static markup by more "
