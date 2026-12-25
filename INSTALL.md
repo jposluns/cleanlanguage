@@ -2,7 +2,7 @@
 
 These instructions cover ChatGPT, Claude, Gemini, Copilot, and other AI systems. The install page of the site, [cleanlanguage.ai/install](https://cleanlanguage.ai/install/), holds the downloads, the general steps for any AI assistant that can install a skill, and a short section for each AI.
 
-Upgrading from a version before 1.0.11? The skill's internal name changed from `clean-language` to `cleanlanguage`, so uploading the new file adds a second skill beside the old one. Remove the old Clean Language skill first, then install the new file.
+Upgrading from a version before 1.0.11? The skill's internal name changed from `clean-language` to `cleanlanguage`, so uploading the new file adds a second skill beside the old one. Remove the old CleanLanguage skill first, then install the new file.
 
 The site's [download link](https://cleanlanguage.ai/download) saves a version-named file, `cleanlanguage-<version>.zip`, so repeat downloads stay distinguishable. The links below fetch the same current release under the stable name `cleanlanguage.zip`; either file installs identically.
 
@@ -18,12 +18,12 @@ The preferred Claude method installs the complete Skill package.
 4. Click **+**.
 5. Click **Create skill**, then **Upload a skill**.
 6. Select `cleanlanguage.zip`.
-7. Turn **Clean Language** on.
+7. Turn **CleanLanguage** on.
 
 Test it in a new chat:
 
 ```text
-Apply the Clean Language skill to this text: [paste your text]
+Apply the CleanLanguage skill to this text: [paste your text]
 ```
 
 Team and Enterprise administrators may need to enable Skills. An organization owner can upload the Skill once for everyone.
@@ -34,14 +34,14 @@ The matching checksum is available as [`cleanlanguage.zip.sha256`](https://githu
 
 Use this when Skills are unavailable.
 
-1. Download the [portable Clean Language instructions](https://cleanlanguage.ai/downloads/cleanlanguage-instructions.md).
+1. Download the [portable CleanLanguage instructions](https://cleanlanguage.ai/downloads/cleanlanguage-instructions.md).
 2. In Claude, click **Projects**, then **New Project**.
-3. Name the project **Clean Language**.
+3. Name the project **CleanLanguage**.
 4. Under **Project knowledge**, click **+** and upload the saved file.
 5. Set the project instructions to:
 
 ```text
-Use the Clean Language instructions in project knowledge for every response unless I explicitly tell you not to.
+Use the CleanLanguage instructions in project knowledge for every response unless I explicitly tell you not to.
 ```
 
 ## Install the plugin in your AI development tool
@@ -63,7 +63,7 @@ Releases from the one that added the plugin zip on also publish it with a checks
 
 ## ChatGPT
 
-ChatGPT can use the same packaged Skill as Claude. Upload it once, and ChatGPT applies Clean Language when your request matches.
+ChatGPT can use the same packaged Skill as Claude. Upload it once, and ChatGPT applies CleanLanguage when your request matches.
 
 1. Download [`cleanlanguage.zip`](https://github.com/jposluns/cleanlanguage/releases/latest/download/cleanlanguage.zip).
 2. Open ChatGPT.
@@ -75,7 +75,7 @@ ChatGPT can use the same packaged Skill as Claude. Upload it once, and ChatGPT a
 Test it in a new chat:
 
 ```text
-Apply the Clean Language skill to this text: [paste your text]
+Apply the CleanLanguage skill to this text: [paste your text]
 ```
 
 Workspace administrators may need to allow members to use and upload Skills.
@@ -84,13 +84,13 @@ Workspace administrators may need to allow members to use and upload Skills.
 
 Use this when your account cannot upload a skill.
 
-1. Download the [portable Clean Language instructions](https://cleanlanguage.ai/downloads/cleanlanguage-instructions.md). It saves as `cleanlanguage-instructions.md`.
+1. Download the [portable CleanLanguage instructions](https://cleanlanguage.ai/downloads/cleanlanguage-instructions.md). It saves as `cleanlanguage-instructions.md`.
 2. Open ChatGPT, click **Plugins**, then open **Skills**.
 3. Click **Create**, then **Create with chat**.
 4. Enter:
 
 ```text
-Create a skill named Clean Language using the instructions in the file I am about to upload.
+Create a skill named CleanLanguage using the instructions in the file I am about to upload.
 ```
 
 5. Attach `cleanlanguage-instructions.md` and send the message.
@@ -110,20 +110,20 @@ On a computer, open gemini.google.com, then click **Customize**, then **Skills**
 
 ## Copilot
 
-Last verified 1 September 2026. There are 2 ways to set up Clean Language in Copilot. Copilot Studio loads the full skill, the same zip Claude and ChatGPT use, so it is the better choice where you have it. A Microsoft 365 Copilot agent cannot load a skill, so it takes the standard as pasted instructions.
+Last verified 1 September 2026. There are 2 ways to set up CleanLanguage in Copilot. Copilot Studio loads the full skill, the same zip Claude and ChatGPT use, so it is the better choice where you have it. A Microsoft 365 Copilot agent cannot load a skill, so it takes the standard as pasted instructions.
 
 ### Copilot Studio (recommended)
 
 Copilot Studio loads the complete skill, so the full standard is available to the agent rather than a shortened copy.
 
-1. Download the Clean Language skill from https://cleanlanguage.ai/download. It saves as a zip file.
+1. Download the CleanLanguage skill from https://cleanlanguage.ai/download. It saves as a zip file.
 2. On a computer, open copilotstudio.microsoft.com.
 3. Open your list of agents and click **New agent**.
-4. Click **Skills**, then upload the Clean Language zip file.
+4. Click **Skills**, then upload the CleanLanguage zip file.
 5. Finish creating the agent as you normally would.
 6. Link the agent to any of your business processes, following the standard Copilot Studio steps.
 
-Whole company: an administrator can create the agent once in Copilot Studio, then publish and deploy it to the organization through the standard Copilot Studio process, so everyone writes with Clean Language without building their own agent. Availability is a deliberate step, not automatic on publish.
+Whole company: an administrator can create the agent once in Copilot Studio, then publish and deploy it to the organization through the standard Copilot Studio process, so everyone writes with CleanLanguage without building their own agent. Availability is a deliberate step, not automatic on publish.
 
 ### Microsoft 365 Copilot agent
 
@@ -132,24 +132,24 @@ Use this if you do not have Copilot Studio. A Microsoft 365 Copilot agent caps i
 1. Download the [8k instructions](https://cleanlanguage.ai/downloads/cleanlanguage-instructions-8k.md). It saves as `cleanlanguage-instructions-8k.md`.
 2. Open Microsoft 365 Copilot on a computer.
 3. Open the agents panel and click **New agent**. Copilot offers to build the agent for you or to let you set it up yourself; click **Skip** to customize it yourself.
-4. Name it Clean Language, and add a short description.
+4. Name it CleanLanguage, and add a short description.
 5. Open `cleanlanguage-instructions-8k.md`, copy all of it, and paste it into the **Instructions** box.
 6. Find the option to add specific websites, and add `https://cleanlanguage.ai/downloads/cleanlanguage-instructions.md` as reference the agent can consult; the pasted instructions are what it follows.
-7. Click **Create**, then select the Clean Language agent whenever you write.
+7. Click **Create**, then select the CleanLanguage agent whenever you write.
 
 No agent access? Attach `cleanlanguage-instructions.md` to a normal Copilot chat and say: `Follow these writing rules for this conversation.`
 
 ## Other AI systems
 
-Clean Language works with local models, API-based assistants, and other systems that accept custom instructions, project knowledge, system prompts, or uploaded reference files.
+CleanLanguage works with local models, API-based assistants, and other systems that accept custom instructions, project knowledge, system prompts, or uploaded reference files.
 
-1. Download the [portable Clean Language instructions](https://cleanlanguage.ai/downloads/cleanlanguage-instructions.md).
+1. Download the [portable CleanLanguage instructions](https://cleanlanguage.ai/downloads/cleanlanguage-instructions.md).
 2. Save the file or copy its contents.
 3. Add it to the AI tool as custom instructions, project knowledge, a system prompt, or an attached reference file.
 4. Enter:
 
 ```text
-Use the Clean Language instructions for every response unless I explicitly tell you not to.
+Use the CleanLanguage instructions for every response unless I explicitly tell you not to.
 ```
 
 ## Technical installation

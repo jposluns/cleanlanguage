@@ -1084,7 +1084,7 @@ HERO_ALT_RULE = "has an alt text other than site.json's logo_alt"
 RAIL_RULE = "which only the rail the generator writes at <!--rail--> carries"
 RAILS_RULE = "more than 1 <!--rail-->"
 HERO_KICKER = '<p class="lbl gold">A skill you install once, anywhere.</p>'
-HERO_ALT = 'alt="A document with a green check mark and a pen, the Clean Language mark"'
+HERO_ALT = 'alt="A document with a green check mark and a pen, the CleanLanguage mark"'
 HERO_STATEMENT = '<h1 class="statement">Precise, direct, natural <em>AI writing.</em></h1>'
 BIDI_RULE = "the page source holds a bidi formatting character, U+"
 PAGE_BIDI_RULE = "the page holds a bidi formatting character, U+"
@@ -2641,6 +2641,91 @@ def check_nav_hidden(failures: list[str]) -> int:
     return 1 + len(builds)
 
 
+# The project's name on the pages, by the owner's ruling: 1 word, CleanLanguage. NAME_TWO_WORDS is the earlier form.
+# The texts the ruling fixes: the h1 of /use/ (USE_H1) with the earlier h1's sentence as the lead line after it
+# (USE_LEAD), and on /install/ the h1 (INSTALL_H1), the title (INSTALL_TITLE) and the closing link (INSTALL_START).
+NAME_TWO_WORDS = "Clean Language"
+USE_H1 = "<h1>Use CleanLanguage</h1>"
+USE_LEAD = '<p class="lead">The same facts, in fewer words.</p>'
+INSTALL_H1 = "<h1>Install CleanLanguage</h1>"
+INSTALL_TITLE = "<title>Install CleanLanguage | CleanLanguage.ai</title>"
+INSTALL_START = ('<a class="start" href="/use/">Next: Use CleanLanguage <span class="arrow" aria-hidden="true">&rarr;'
+                 '</span></a>')
+NEXT_BLOCK = re.compile(r'<div class="next">(.*?)</div>', re.DOTALL)
+# (name, source, text in the committed source, text in its place, a word of the problem it must give): each puts 1
+# of those texts back to its earlier form in a copy, which then builds.
+NAME_FAULTS = (
+    ("the earlier h1 of /use/", PAGE, USE_H1, "<h1>The same facts, in fewer words</h1>", "h1"),
+    ("no lead line on /use/", PAGE, USE_LEAD + "\n", "", "lead line"),
+    ("the closing link of /install/ without Next", "site-src/pages/install.html", ">Next: Use CleanLanguage <",
+     ">Use CleanLanguage <", "closing link"),
+    ("a label in the closing block of /install/", "site-src/pages/install.html", '<div class="next"><p>',
+     '<div class="next"><p class="lbl">Next</p><p>', "label"),
+    ("the title of /install/ in 2 words", "site-src/site.json", '"title": "Install CleanLanguage"',
+     '"title": "Install Clean Language"', "title"),
+    ("a page source that names the project in 2 words", "site-src/pages/about.html", "<h1>About CleanLanguage</h1>",
+     "<h1>About Clean Language</h1>", "2 words"),
+)
+
+
+def project_name_problems(root: Path, out: Path) -> list[str]:
+    """What keeps the sources under ``root`` and the build of them in ``out`` from the texts above: a page source
+    or a site.json that holds NAME_TWO_WORDS; a /use/ page without exactly 1 h1, USE_H1, or without USE_LEAD once
+    between that h1 and the first h2; an /install/ page without INSTALL_TITLE, without exactly 1 h1, INSTALL_H1, or
+    without exactly 1 div.next that holds INSTALL_START and no class lbl. It reads the sources of site-src/pages
+    and site-src/site.json only: a page built from the skill's files carries what those files hold."""
+    problems = []
+    sources = sorted((root / "site-src/pages").glob("*.html")) + [root / "site-src/site.json"]
+    for source in sources:
+        count = source.read_text(encoding="utf-8").count(NAME_TWO_WORDS)
+        if count:
+            problems.append(f"{source.relative_to(root).as_posix()} names the project in 2 words {count} times")
+    use = (out / "use/index.html").read_text(encoding="utf-8")
+    if use.count("<h1") != 1 or use.count(USE_H1) != 1:
+        problems.append(f"use/index.html does not carry the h1 {USE_H1!r} as its only h1")
+    start = use.find(USE_H1)
+    end = use.find("<h2", start)
+    if use.count(USE_LEAD) != 1 or not -1 < start < use.find(USE_LEAD) < end:
+        problems.append(f"use/index.html does not carry the lead line {USE_LEAD!r} once, between its h1 and its "
+                        "first h2")
+    install = (out / "install/index.html").read_text(encoding="utf-8")
+    if install.count(INSTALL_TITLE) != 1:
+        problems.append(f"install/index.html does not carry the title {INSTALL_TITLE!r}")
+    if install.count("<h1") != 1 or install.count(INSTALL_H1) != 1:
+        problems.append(f"install/index.html does not carry the h1 {INSTALL_H1!r} as its only h1")
+    blocks = NEXT_BLOCK.findall(install)
+    if len(blocks) != 1 or blocks[0].count(INSTALL_START) != 1 or install.count(INSTALL_START) != 1:
+        problems.append(f"install/index.html does not carry the closing link {INSTALL_START!r} once, in its 1 "
+                        "div.next")
+    if any('class="lbl' in block for block in blocks):
+        problems.append("install/index.html carries a label in its div.next")
+    return problems
+
+
+def check_project_name(failures: list[str]) -> int:
+    """A build of the fixture root gives project_name_problems() no problem, and with each fault of NAME_FAULTS in
+    the copy, the build still exits 0 and project_name_problems() gives a problem that holds that fault's word. It
+    reads the built markup and the sources, not a browser. It counts as 1 case for the committed sources and 1 for
+    each fault."""
+    for name, relative, old, new, word in (("the committed sources", None, "", "", None),) + NAME_FAULTS:
+        with tempfile.TemporaryDirectory() as scratch:
+            root = make_root(Path(scratch))
+            if relative is not None:
+                edit(root, relative, old, new)
+            out = Path(scratch) / "out"
+            result = run(root, "--out", str(out))
+            if result.returncode != 0:
+                failures.append(f"project name, {name}: the build gave exit {result.returncode}, expected 0 "
+                                f"({result.stderr.strip()[:200]})")
+                continue
+            problems = project_name_problems(root, out)
+            if word is None and problems:
+                failures.append(f"project name, {name}: {'; '.join(problems)}")
+            if word is not None and not any(word in problem for problem in problems):
+                failures.append(f"project name, {name}: no problem that holds {word!r} ({problems})")
+    return 1 + len(NAME_FAULTS)
+
+
 def check_generator_about(failures: list[str]) -> int:
     """A generator whose about_line() writes 1 byte other than specification 7.24 (a space after the row's start tag,
     which passed while this test kept its own copy of the row and both copies carried it) builds, since it checks
@@ -4083,8 +4168,8 @@ PIN_DATE = "2000-01-02"
 COMMITTED_PREVIEW = json.loads((REPO_ROOT / "site-src/site.json").read_text(encoding="utf-8")).get("preview") is True
 VERIFY_PAGE_PINS = {
     False: {
-        "placeholder": "495a96912f3d886a894bc50d47b88054d199dfb47fb03355d2a2cb7a60abbf80",
-        "published": "9871161336bd16e3814161e8cdabe70c02ca835998ad125c4ca6136d27202b87",
+        "placeholder": "cbb106c76f9d5a669373d50b073ed1935e75b76eb56c785481fc5fb84feb86ef",
+        "published": "ba7aa00363acc42a1033c287829e87416b36dff8b69f00dcd1c27a6a9ad2021a",
     },
     True: {"placeholder": None, "published": None},
 }
@@ -4372,7 +4457,7 @@ LICENCE_CALLOUT = (
 # states the licence and follows the fleet model (heading, callout, the licence section, the Parts section and the
 # closing line, with no summary of what the licence permits), replace the digest in the same commit as the change,
 # and name the update in the pull request description.
-LICENCE_PAGE_SHA256S = {False: "aad242c5d3c59a1a1459dfd2a39345b03cbff3b0e6b8204fefbf9f3f607039db", True: None}
+LICENCE_PAGE_SHA256S = {False: "a16fec34341f9330225680d7cae71b9d5e56bf6287316800806a87fc9522d76b", True: None}
 LICENCE_PAGE_SHA256 = LICENCE_PAGE_SHA256S[COMMITTED_PREVIEW]
 LICENCE_ABSENT = ("CC" "0", "public " "domain", "The shared site template files", "What you may do")
 LICENCE_BUILD = "the build of the copied generator"
@@ -6443,6 +6528,7 @@ def main() -> int:
     ran += check_about_spacing(failures)
     ran += check_generator_header(failures)
     ran += check_nav_hidden(failures)
+    ran += check_project_name(failures)
     ran += check_generator_about(failures)
     ran += check_about_source(failures)
     ran += check_about_reader(failures)
