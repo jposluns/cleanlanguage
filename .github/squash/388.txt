@@ -1,0 +1,29 @@
+Write the project name as 1 word on the site (#388)
+
+By the owner's decision the project is named CleanLanguage, 1 word,
+on every page of the website. The page sources under site-src/pages/
+and the titles, descriptions and logo alt text of site-src/site.json
+now carry that form in headings, prose, link texts, prompts and
+labels, and so do README.md, INSTALL.md and site/README.md.
+
+The page at /use/ has the main heading Use CleanLanguage under the
+label Use. Its earlier heading, The same facts, in fewer words, is
+the lead line under it. The block that ends /install/ has no label
+Next, and its link reads Next: Use CleanLanguage. The main heading
+and the title of /install/ already read Install CleanLanguage and
+are unchanged. No page date changes.
+
+tools/test-build-site.py holds the new alt text of the logo, the
+digests of the verify page in its 2 states and of the licence page,
+which the new name moves, and a case group, check_project_name, on
+the 4 texts above and on the 1-word name in site-src/pages/ and
+site-src/site.json. tools/test-install-page.py writes the new name
+in 1 fixture paragraph.
+
+Still in 2 words, for the next release, since they ship in a release
+or must equal a file that does: the skill and the plugin manifests
+under cleanlanguage/, the files under site/downloads/ and the page
+/for-ai/ that embeds 1 of them, tools/build-portable-text.py, and
+NOTICE.md, which tools/check-agent-plugin-manifest.py holds equal to
+cleanlanguage/NOTICE.md, with the 2 lines of README.md that repeat
+it.
