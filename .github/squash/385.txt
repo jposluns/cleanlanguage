@@ -36,19 +36,20 @@ refuses such a path with exit 1, as it refuses the NUL. An operand that
 Python read from the command line can be encoded again, so only an
 in-process call reaches this rule.
 
-For a plain str that the file system encoding can encode, the exit and
-the output are unchanged, with 1 exception: the relative operand from a
-folder that cannot be named, as above. A gate started as a process gets
-plain str operands only, so the refusal by type changes no command line.
+For a plain str that the file system encoding can encode, handed over in
+a plain list, the exit and the output change in 1 case only: the
+relative operand from a folder that cannot be named, as above. A gate
+started as a process gets plain str operands only, so the refusal by
+type changes no command line.
 
 Each traceback ended the gate with exit 1, so none let an invalid
 registry pass. For a gate started as a process, only 1 kind of input
 goes from exit 1 to exit 0: a relative operand that names a valid
 registry from a folder that cannot be named. It ended in a traceback,
-refused by no rule, and is now validated in full. main() now takes its
-operands out of argv once, into a plain list. In the other direction, an
-object that is no plain str and that named a valid or an absent registry
-passed validate() with exit 0 and is refused now.
+refused by no rule, and is now validated in full. In the other
+direction, an object that is no plain str and that named a valid or an
+absent registry passed validate() with exit 0 and is refused now. main()
+now takes its operands out of argv once, into a plain list.
 
 A limit stays. Started by a relative script path from a folder that
 cannot be named, the gate still ends in a traceback with exit 1: it
@@ -66,15 +67,18 @@ subclass with its own decode() to validate() and to main(), each naming
 a valid registry. It requires exit 1, the words of the refusal, no
 os.lstat, no os.open and no call of a method that its own classes
 record, the only methods that it sees, and it fails with the refusal
-taken out of validate(). No case sets an ASCII encoding. In a run of the
-whole suite under ASCII on Linux, 5 older cases fail, each because it
-puts a character outside ASCII on a command line; their comments now say
-what they need. The 2 cases for an accepted operand now also require OK
-and the operand in the output. The cases on a path that vanishes count a
+taken out of validate(). Its last part hands main() a list whose slice
+holds the valid registry and whose index gives a broken one, and
+requires exit 0. No case sets an ASCII encoding. In a run of the whole
+suite under ASCII on Linux, 5 older cases fail, each because it puts a
+character outside ASCII on a command line; their comments now say what
+they need. The 2 cases for an accepted operand now also require OK and
+the operand in the output. The cases on a path that vanishes count a
 look by os.lstat, os.stat, os.access, os.path.exists or os.path.lexists
 on any spelling of the same file, and their comment lists what they
 still do not see. The suite holds 224 cases.
 
-The citation of the gate in tools/test-orch-stage2-hooks.py follows the
-lines that moved, now 780 to 782, and the gate cites the call in
-tools/run_all_checks.sh at its present line, 369.
+The comment in tools/test-orch-stage2-hooks.py that cites the gate's
+rule on a script path ending in .py now names its lines, 780 to 782, and
+the gate cites the call in tools/run_all_checks.sh at its present line,
+369.
