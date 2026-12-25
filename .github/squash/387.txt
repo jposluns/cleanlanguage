@@ -1,0 +1,306 @@
+Repair release link, dry run, install page and battery checks (#387)
+
+Release links: the writer and the 2 gates
+
+tools/set-release-links.py refuses in main, before any write, a
+--version that version_key cannot read: one that is not X.Y.Z in
+canonical form. Before, with SKILL.md naming 1.0.019 beside a hosted
+pair of 1.0.19, a placeholder run for 1.0.019 skipped the bound of the
+pre-tag window, which could not compare the 2, and wrote the tree with
+exit 0.
+
+Between a version bump and the release tag, the paired layout sent
+/download and /claude/download to the hosted skill zip of the previous
+release and /download/checksum to the GitHub .sha256 of the release
+due, which is not published yet. redirects_body() now takes window,
+and in the paired layout with the zero placeholder rewrite() sends
+/download/checksum to /downloads/cleanlanguage-<hosted>.zip.sha256,
+the sidecar of the zip that /download names. In every other state the
+writer writes the lines it wrote before. The committed site/_redirects
+is not changed.
+
+In tools/check-release-links.py, check 9 holds that line in the paired
+pre-tag window as a 4th skill-side line and does not call
+short_path_problems() there, so the GitHub .sha256 of the release due,
+a file of another version and a sidecar that is not hosted each fail.
+Check 5's rule that site/_redirects holds a release-asset URL is
+exempt only in that window while check 9 validated the current pair
+whole, so a published checksum brings the rule back.
+
+stray_entries spares only the version-named zips and .zip.sha256
+sidecars of the 2 hosted families and the real instructions files, so
+check 9 names a stray such as cleanlanguage-plugin-latest.zip in every
+state. Before, it passed over every name that starts with
+cleanlanguage-plugin, and beside a SHA256SUMS that is not 2
+well-formed lines no rule named such an entry. Beside such a
+SHA256SUMS check 9 also judges the short paths: /download/checksum in
+either layout, and /claude/download and /download while no
+skill-family file or sidecar is hosted. The writer already refused
+each such entry, which it lists with family_entries; its docstrings
+say so, and its module docstring no longer says that every refusal
+names each entry and says to remove it.
+
+HOSTED_SKILL_LINE, 1 text in tools/check-release-links.py and
+tools/check-release-checksum-live.py, passes over only the 6 retired
+instructions redirect names that redirects_body writes. Before, it
+also passed over names that no rule answers for, such as
+/downloads/cleanlanguage.txt, though its comment says that any
+near-miss name is read. A redirect line that names 1 of those is now
+read as a skill-side line.
+
+The texts on the check 6 exemption for site/_headers say what the code
+does: no pair exempts a name while the current pair is not validated.
+Item 10 of the docstring of tools/check-release-links.py says, as the
+docstring of plugin_sentence_problems() does, that the message names
+the release number of a sentence that names another release, or the
+count of sentences when it is not 1.
+
+tools/check-release-checksum-live.py: the constant SKILL_SIDE, which
+nothing read, and its comment are removed. The docstring gives the
+sidecar form on 1 line, and names the pre-tag state, not the pre-tag
+window, as the state in which the release due is the SKILL.md version.
+Its 2 sentences on the redirect lines that the gate does not read no
+longer count the skill-side lines, which check 9 holds as 3 or, in the
+paired pre-tag window, 4.
+
+Release dry run
+
+tools/release-dry-run.sh compared the numbers of a hosted version from
+the left and returned at the first that differed, before it read the
+length of the later ones. So it read 0.0.1000000000000000000 as below
+1.0.19 and evicted the lone plugin zip of that version. It also took
+the 4 files of a version such as 0.00.1 as a complete pair and kept
+them. comparable_version reads the form of the version and the length
+of all 3 numbers before any comparison, and below_first_paired and
+above_first_paired call it. A regular file of either zip family whose
+version is not X.Y.Z in canonical form, each number without a leading
+zero and of at most 18 digits, stops the run with a message that names
+the file, before any file is kept or evicted. When SKILL.md at HEAD
+names a version that is not in that form, a lone plugin zip below
+1.0.19 stops the run with a message that says so; the message called
+such a version above 1.0.19.
+
+The comments on below_first_paired and above_first_paired say that the
+Python tools compare a number of more than 18 digits, where the script
+reads the version as not below and as above. The comment on cleanup()
+names all 3 of its targets in its opening sentence: the temporary
+file, the throwaway worktree and the temporary folder of step 1d.
+
+Changelog builder
+
+tools/build-changelog.py caught Exception only. A
+tools/release-notes-text.py that called sys.exit(0) while it loaded,
+or whose format_problem did, ended a write and a --check with exit 0,
+with nothing written and a stale CHANGELOG.md passed. The tool catches
+BaseException at the load and at the call of format_problem, and ends
+with exit 1 and a reason that names the checker and the exception. A
+format_problem that raises gives that reason, where it gave a
+traceback. A checker that ends the process with os._exit is not
+caught.
+
+Site generator and install page gate
+
+tools/build-site.py changes behaviour: it refuses 2 forms of
+site-src/site.json that it built before. A nav_hidden member on a page
+that nav does not name, which had no effect, now stops the build, and
+so does a nav_hidden that starts or ends with white space, which was
+written into the span.
+
+tools/check-install-page.py: a br whose only hiding is 1 closed
+details reads as a space in the folded text, so a check command whose
+zip name a br splits no longer names the zip. The gate refused that
+page before by PAGE_TAGS alone. The message on the place of a download
+says that the downloads stand under their heading, not that they come
+first: a paragraph between the heading and the first download passes.
+The docstring of section_problems() names the rules that place the
+Pick your AI row. The note on the main guard says that the vendored
+parser ends no p at a dialog or a search start tag. The release record
+is no longer called exact: a further member passes.
+
+The message on a download that is the nearest download around no
+accepted link says what makes a link accepted and that an empty
+download fails too. The docstring of download_problems() says, as the
+code does, that each download is the nearest download around exactly 1
+of the 4 offered links. No text of the gate says the check label any
+more: each names the element with the check id, which is all that the
+code reads. GATE_SHA256 in tools/test-install-page.py records the
+gate. No page under site/ and no text under site-src/pages/ changes.
+
+The battery and the registry gate
+
+The header of tools/run_all_checks.sh names the bash --version step of
+workflow-isolation.yml among the workflow steps that have no run line.
+tools/test-run-all-checks.py holds, for each entry of its exception
+table, the words of the header that name the step, and fails when the
+header lacks them. The comment on the pool of jobs no longer says that
+no stale pid is ever signalled; it points to the residual that names
+the pid-reuse window.
+
+tools/check-orchestration-registry.py: validate() refuses an empty
+path, which it read as the path of an absent optional registry; main()
+refuses an argv that is no list or tuple and names its type; and the
+name of a type is printed with ascii(), so a stream of ASCII takes it.
+The comment of main() cites the lines of its 2 in-tree callers as they
+stand now, and tools/test-orch-stage2-hooks.py the lines of the gate's
+rule on argv[2].
+
+Texts
+
+The note of .aiqt/pin.toml on .aiqt/core/ownership.toml and
+.aiqt/manifest.toml says that no check compares the files of this
+repository with those 2 files, where it said that no check reads them:
+the scans of every tracked file read them. It says that the 2 files
+are the pack's inventory of its own release, that only the paths
+listed in pin.toml are vendored, that an update must not copy the
+pack's files over this repository's own files at the other paths, and
+that .aiqt/frozen.json is not adopted.
+
+The comment and the name of the scan step of
+.github/workflows/orchestration-registry.yml say that the scan also
+reads the name of each tracked path. site/README.md and
+.github/workflows/pages-build.yml say that an export to
+cleanlanguage_site goes through an export pull request, as CLAUDE.md
+asks, and that a push that skips it is not gated.
+.claude/rules/external/verifier-panel.md says that FAILED LEG is the 1
+place that states the cost-cap rule.
+
+Tests of the release links
+
+tools/test-release-links.py holds, in new cases and rows: the refusal
+of a version that is not canonical; the plugin-named strays and the
+short paths beside a malformed SHA256SUMS; the names that
+HOSTED_SKILL_LINE reads and the 6 retired names; 4 refusals of
+validate_pairs (a family entry that is no pair file, a pair above the
+current version, a SHA256SUMS that names a version with no hosted pair
+file, a 6th pair); the same SHA256SUMS rule of check 9; the check 6
+exemptions for site/_headers and site/_redirects; the window line,
+each refused target, the check 5 exemption and its end once the
+checksum is published; and a run of the writer and the gate from a
+flip through the next bump to the next flip. The case of the plugin
+checksum flip also holds the skill entries of the pair in static_files
+and the skill latest line. The case that compares the committed
+site/_redirects with the writer passes window while release.json holds
+the zero placeholder.
+
+1 case runs comparable_version, below_first_paired and
+above_first_paired of tools/release-dry-run.sh in bash and compares
+the last 2 with the writer's; for 2 versions with a number of 19
+digits, which the writer reads as below, it requires not below and
+above. The docstring of RedirectHopTest counts the 3 off-site rules of
+the committed site/_redirects.
+
+The 4 copies of unhosted_redirect_lines(), in
+tools/test-release-links.py, tools/test-install-page.py,
+tools/test-build-site.py and tools/test-release-checksum-live.py, take
+the GitHub zip of the release in site-src/release.json
+(release_zip_url) and use it while the /download/checksum line names a
+hosted sidecar, so a tree in the window still yields the lines the
+writer writes while nothing is hosted.
+
+tools/test-release-checksum-live.py: the case of version 1.00.14
+requires the reason of the refusal as well as exit 2. Cases and 1
+assertion hold the zip name in a sidecar, the success line of the
+published state, the full match of the instructions names, the pre-tag
+window at the latch, and a SKILL.md version that cannot be compared.
+
+tools/test-release-dry-run-refs.py: the hosted tree wrote its 4 kept
+pairs at the 4 patch levels below the release, and stopped with an
+AssertionError for a release whose patch level is under 4.
+versions_below gives the kept versions and borrows from the minor and
+the major number, so release 1.1.0 keeps 1.0.9 to 1.0.6 and release
+2.0.0 keeps 1.9.9 to 1.9.6. 1 case holds that function. No case builds
+the hosted tree at a release other than that of the checkout. 1 case
+runs the dry run 3 times: with a lone plugin zip whose version has a
+number of 19 digits, with the 4 files of version 0.00.1, and with
+version 1.00.0 at HEAD. Each run must end with exit 1 and its message.
+1 case refuses the removal of the temporary folder in step 1d and
+reads the whole message with the name of the folder, so a message with
+an empty name fails. The docstring says that git reads the parent of
+the folder as the only ceiling directory only when the path of the
+parent holds no colon. A fixture comment says that step 4 searches
+only for the names that the run evicted.
+
+Tests of the install page and the site generator
+
+tools/test-install-page.py: cases that asked only for exit 1 name the
+message of their own rule: the 4 retired attributes, a missing or
+duplicated id, the parent link, a step list, a route heading, a
+verified line or a family link that reads as hidden, and a step list
+or a route heading without visible text or without its family's name.
+A case may give its words as a tuple and so state its whole set of
+problems: run_gate() then fails it when a problem line of the gate
+holds none of those words, and problem_set_problems() holds the
+reading on a stand-in for the gate. The case of the technical id that
+stands only inside a noscript also states the message that the first
+element with that id is no details. 1 case reads both messages of a
+zip name that a br splits, and 1 case plants a section in a hidden
+span and reads the message of PAGE_TAGS.
+
+Words that a case gives as a Whole are a whole message of the gate.
+The 2 cases that hold a whole problem require it as 1 line of the
+output, where they passed with it as a part of the output, and the
+case of the committed tree requires the pass message as all that the
+gate writes, where it asked only for exit 0. problem_set_problems()
+holds that reading too. The case of an emptied download holds the new
+message. The comments and docstrings on the link back say that its
+href is exactly /use/#test, and the comment on the callout link no
+longer gives words of the callout, which the gate does not read.
+
+in_steps() raises an AssertionError for a change that gives the steps
+back as they are, as edit() does for a text that the file does not
+hold, and inventory_case_problems() holds that refusal.
+
+tools/test-build-site.py: 4 cases hold the 2 nav_hidden rules, each
+with exit 3 of --check and the words of the refusal, and the
+case on an anchor that /use/ lacks is named after the general part,
+where its edit is.
+
+Other tests
+
+tools/test-build-changelog.py: cases hold a checker that exits or
+raises while it loads and inside format_problem, mode 0644 of the
+written file, the no-follow open, the type check after the open, the
+removal of the temporary file after a failed write, a notes folder
+that cannot be listed and a CHANGELOG.md that cannot be read, with
+negative controls. The reader of the notes names of the repository
+case refuses 2.md, as the tool does. The docstring counts 3 cases that
+load the checker in the process of the test besides the repository
+case.
+
+tools/test-skill-version-consumers.py: 1 case reads the syntax tree of
+the file and requires every literal git commit list to hold -c
+gc.auto=0. It does not run git.
+
+tools/test-run-all-checks.py: the 4 cases on a refused job count also
+require the words of the refusal. Further cases each run a copy of the
+script with 1 edit that trips 1 guard. The docstring lists the guards
+that no case trips, and the texts on the closed pipe no longer say
+that every write after the banner fails. The test records the digest
+of the script.
+
+tools/test-orchestration-registry.py holds 1 case for each of the 3
+rules of tools/check-orchestration-registry.py above, and its 0xff
+case raises, where it skipped, when the second write fails after the
+first file was written.
+
+tools/test-ci-status.sh: the near-slug case on page 2 also requires
+the report line of the page 2 run, which a gate that read page 1 alone
+would not print. The case on the conversion limit requires the start
+of the message of that limit, as CPython 3.14.4 words it. 1 case holds
+that a right wrapper integrity followed by more text is a problem of
+shape.
+
+tools/test-headers.py: the texts say that OWNED_PATTERN excludes the 4
+exact names of the hosted instructions files, and the texts and the
+name of 1 test no longer call a lone plugin zip below the latch the
+committed layout. The docstring of
+tools/test-workflow-launch-isolation.py says that the test is on each
+Python launch.
+
+tools/test-no-private-references.py: 2 cases hold that a submodule
+entry is not read while its path name is, and that a blob is read as
+the index names it under a replace ref. tools/test-check-flow-mode.py:
+the constant and the test on the count of decisions are named for what
+they pin, 1 case makes each rule change in a rewrapped pinned
+paragraph and requires the check to fail, and the 2 digests of the
+panel rules are recorded.
