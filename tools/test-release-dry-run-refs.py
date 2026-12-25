@@ -923,8 +923,8 @@ PRESENT_SEARCHES = (
     ('"version": "1.0.1"', "site-src/release.json"),
     (f'"checksum": "{DRY_CHECKSUM}"', "site-src/release.json"),
     ("releases/download/v1.0.1/cleanlanguage-1.0.1.zip", "site/install/index.html"),
-    ("zip, version 1.0.1", "site/install/index.html"),
-    ("Download the skill (cleanlanguage-1.0.1.zip)", "site/install/index.html"),
+    ("Download the skill (zip", "site/install/index.html"),
+    ("shasum -a 256 -c cleanlanguage-1.0.1.zip.sha256", "site/install/index.html"),
     (f'<code class="sum" id="published-checksum">{DRY_CHECKSUM}</code>', "site/verify/index.html"),
     ("sha256sum cleanlanguage-1.0.1.zip", "site/verify/index.html"),
     (f'article:modified_time" content="{DRY_DATE}"', "site/install/index.html"),
@@ -1061,8 +1061,8 @@ def pages(found):
                            "/install/copilot/ /install/ 301\n"
                            "/install/other-ai /install/ 301\n"
                            "/install/other-ai/ /install/ 301\n",
-        "site/install/index.html": stamps + f'<a href="{url}">zip, version {version}</a>\n'
-                                   f"Download the skill (cleanlanguage-{version}.zip)\n",
+        "site/install/index.html": stamps + f'<a href="{url}">Download the skill (zip)</a>\n'
+                                   f"shasum -a 256 -c cleanlanguage-{version}.zip.sha256\n",
         "site/verify/index.html": stamps + f"cleanlanguage-{version}.zip.sha256\n"
                                   f"published checksum for version {version} is "
                                   f'<code class="sum" id="published-checksum">{checksum}</code>\n'

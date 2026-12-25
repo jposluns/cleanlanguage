@@ -52,7 +52,7 @@ What it verifies
    ``tools/set-release-links.py`` and ``tools/build-site.py`` refuse it. A real
    SHA-256 has that many 0 digits with a probability of about 10^-58.
 8. On the install and verify pages, every ``version X.Y.Z`` label names that
-   version, and each page names the release at least once. The install page
+   version, and each page names the release at least once. The verify page
    carries exactly 1 GitHub plugin zip link and 1 SHA256SUMS link naming the
    release (plugin_link_counts). The verify page is
    in 1 of 2 states, chosen by ``release.json``, and is checked against what
@@ -137,17 +137,18 @@ What it verifies
    Where it gives a clearer report, the gate also names a published page that
    carries the not-yet-published note or shows a checksum other than
    ``release.json``. Neither the equality nor the rule reads the stylesheet and
-   script files the page loads. The verify page loads 3 stylesheets, the
-   baseline's ``fonts.css``, ``palettes.css`` and ``baseline.css`` under
+   script files the page loads. The verify page loads 3 baseline stylesheets,
+   ``fonts.css``, ``palettes.css`` and ``baseline.css`` under
    ``assets/baseline/``, and 2 baseline scripts, ``scheme.js`` and ``copy.js``,
    each with the baseline version as its ``?v=`` token;
    ``tools/check-baseline-pin.py`` holds each to the digest that the pinned
    baseline version publishes, so an edit to one fails that gate, and a new
    baseline version changes the tokens, so it fails the pin in
-   ``tools/test-build-site.py`` until the pin is updated on purpose. A
-   site-owned stylesheet, ``site-src/assets/site.css``, which the site does not
-   have, would add a link to the page, which fails that pin, and SITE_CSS_PIN
-   there pins its content.
+   ``tools/test-build-site.py`` until the pin is updated on purpose. The page
+   loads a 4th stylesheet, the site-owned ``assets/site.css``, which the
+   generator copies from ``site-src/assets/site.css``, with the first 12
+   digits of its SHA-256 as its ``?v=`` token, and SITE_CSS_PIN there pins
+   its content.
 9. The hosted zip side, recorded by ``site/downloads/SHA256SUMS``, is in 1
    of 3 states (check_hosted). In every state, a ``site/downloads/`` entry
    whose name starts with ``cleanlanguage`` but is neither a real hosted
@@ -224,14 +225,15 @@ What it verifies
    the hosted files are held to the files by ``tools/build-site.py --check``,
    and their ``site/_headers`` rules by ``tools/check-headers.py``.
 10. The sentence on what the plugin install command installs names that
-   version, in ``INSTALL.md`` and on the built install page
+   version, in ``INSTALL.md`` and on the built verify page
    (plugin_sentence_problems). Each of the 2 files carries the sentence
    exactly once, with the SKILL.md version as its release number. A file
-   that carries it with another number, not at all or twice fails, and the
+   that carries it with another number, not at all or twice fails, and so
+   does a built install page that carries it, and the
    message names the file, the number found and the number wanted: the
    release number of a sentence that names another release, or the count of
-   sentences when it is not 1. The rule reads the number only: the comment
-   at PLUGIN_SENTENCE says what it does not see.
+   sentences when it is not 1, or not 0 on the install page. The rule reads
+   the number only: the comment at PLUGIN_SENTENCE says what it does not see.
 
 What it does not verify
 -----------------------
@@ -327,7 +329,7 @@ RELEASE_URL = re.compile(
 )
 ZIP_NAME = re.compile(r"cleanlanguage-(?P<version>[0-9][0-9.]*)\.zip")
 PLUGIN_ZIP_NAME = re.compile(r"cleanlanguage-plugin-(?P<version>[0-9][0-9.]*)\.zip")
-# The GitHub plugin zip (and its .sha256) and SHA256SUMS links, which the install page carries: RELEASE_URL never
+# The GitHub plugin zip (and its .sha256) and SHA256SUMS links, which the verify page carries: RELEASE_URL never
 # matches them, so they are checked on their own. SHA256SUMS names no version, so its tag is held to the release.
 PLUGIN_RELEASE_URL = re.compile(
     r"https://github\.com/jposluns/cleanlanguage/releases/download/"
@@ -433,10 +435,10 @@ BLOCK_ANCESTORS = (
 NAMED_ZIP = re.compile(r"cleanlanguage-([0-9][0-9.]*[0-9])\.zip")
 VERSION_LABEL = re.compile(r"\bversion ([0-9]+\.[0-9]+\.[0-9]+)\b")
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
-# The sentence on what the plugin install command installs, as INSTALL.md and the built install page carry it (check
+# The sentence on what the plugin install command installs, as INSTALL.md and the built verify page carry it (check
 # 10). Its 1 group is the release number: any run of characters that is not white space, so a number in another form
 # is read and reported, not passed over as a missing sentence. tools/build-site.py writes the number of the page from
-# site-src/release.json (the release.version token of site-src/pages/install.html), and tools/set-release-links.py
+# site-src/release.json (the release.version token of site-src/pages/verify.html), and tools/set-release-links.py
 # writes the number of INSTALL.md. What the rule does not see: it reads the number only, not which commit the shared
 # marketplace names. So between a release and the update of the marketplace the sentence runs ahead, and it does so
 # from the version bump on: it names the new release while the install command still installs the commit of the
@@ -846,9 +848,9 @@ def check_release_source(expected: str, redirects: str) -> tuple[list[str], bool
             problems.append(f"{relative} names no release version")
         for version in sorted(labels - {expected}):
             problems.append(f"{relative} names version {version}, but SKILL.md says {expected}")
-        # The install page carries exactly 1 GitHub plugin zip link and 1 SHA256SUMS link naming the release, so a
+        # The verify page carries exactly 1 GitHub plugin zip link and 1 SHA256SUMS link naming the release, so a
         # page that drops either, or points it elsewhere, such as at the general releases page, fails.
-        if page == INSTALL_PAGE:
+        if page == VERIFY_PAGE:
             for kind, count in plugin_link_counts(text, expected).items():
                 if count != 1:
                     problems.append(f"{relative} carries {count} {kind} links naming release v{expected}, not 1")
@@ -895,16 +897,16 @@ def check_release_source(expected: str, redirects: str) -> tuple[list[str], bool
 
 
 def plugin_sentence_problems(expected: str) -> list[str]:
-    """Check 10: INSTALL.md, read below REPO_ROOT when the rule runs, and the built install page each carry the
+    """Check 10: INSTALL.md, read below REPO_ROOT when the rule runs, and the built verify page each carry the
     sentence on what the plugin install command installs (PLUGIN_SENTENCE) exactly once, naming release
-    ``expected``. Each problem names the file, the number found and the number wanted: the release number of a
-    sentence that names another release, or the count of sentences when it is not 1. An INSTALL.md that is missing
-    or is not a regular file exits 3 (require_regular). The comment at PLUGIN_SENTENCE says what the rule does not
-    see."""
+    ``expected``, and the built install page does not carry it. Each problem names the file, the number found and
+    the number wanted: the release number of a sentence that names another release, or the count of sentences when
+    it is not 1, or not 0 on the install page. An INSTALL.md that is missing or is not a regular file exits 3
+    (require_regular). The comment at PLUGIN_SENTENCE says what the rule does not see."""
     problems: list[str] = []
     wanted = (f"The install command installs the plugin from the exact commit of release {expected} that the shared "
               f"marketplace names, so the installed copy matches that release.")
-    for path in (REPO_ROOT / "INSTALL.md", INSTALL_PAGE):
+    for path, count in ((REPO_ROOT / "INSTALL.md", 1), (VERIFY_PAGE, 1), (INSTALL_PAGE, 0)):
         require_regular(path)
         relative = path.relative_to(REPO_ROOT).as_posix()
         try:
@@ -912,9 +914,10 @@ def plugin_sentence_problems(expected: str) -> list[str]:
         except (OSError, UnicodeError) as error:
             die(f"{relative} could not be read: {error}")
         found = PLUGIN_SENTENCE.findall(text)
-        if len(found) != 1:
+        if len(found) != count:
+            remedy = f"it must carry this sentence once: {wanted}" if count else "the verify page carries the sentence"
             problems.append(f"{relative} carries {len(found)} sentences on the release that the plugin install "
-                            f"command installs, not 1; it must carry this sentence once: {wanted}")
+                            f"command installs, not {count}; {remedy}")
         for number in found:
             if number != expected:
                 problems.append(f"{relative} says that the plugin install command installs the commit of release "
@@ -924,7 +927,7 @@ def plugin_sentence_problems(expected: str) -> list[str]:
 
 def plugin_link_counts(text: str, expected: str) -> dict[str, int]:
     """The number of GitHub plugin zip links (the zip, not its .sha256) and of SHA256SUMS links in ``text`` that name
-    release v``expected``, by kind; check 8 requires 1 of each on the install page."""
+    release v``expected``, by kind; check 8 requires 1 of each on the verify page."""
     counts = {"plugin zip": 0, "SHA256SUMS": 0}
     for hit in PLUGIN_RELEASE_URL.finditer(text):
         if hit.group("tag") != f"v{expected}":

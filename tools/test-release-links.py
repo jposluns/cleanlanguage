@@ -75,25 +75,26 @@ SUM = "2b57d83fcbe567d5d617a8d2416770e5a832002aa5f01e196ef6d1bcd12f1336"
 URL = "https://github.com/jposluns/cleanlanguage/releases/download/v{v}/cleanlanguage-{v}.zip"
 PLUGIN_URL = "https://github.com/jposluns/cleanlanguage/releases/download/v{v}/cleanlanguage-plugin-{v}.zip"
 SUMS_URL = "https://github.com/jposluns/cleanlanguage/releases/download/v{v}/SHA256SUMS"
-# The install page carries 1 GitHub plugin zip link and 1 SHA256SUMS link naming the release (check 8).
+# The verify page carries 1 GitHub plugin zip link and 1 SHA256SUMS link naming the release (check 8).
 PLUGIN_LINKS = '<a href="' + PLUGIN_URL + '">cleanlanguage-plugin-{v}.zip</a><a href="' + SUMS_URL + '">SHA256SUMS</a>'
-# The sentence on what the plugin install command installs, which INSTALL.md and the install page each carry exactly
-# once, naming the release (check 10).
+# The sentence on what the plugin install command installs, which INSTALL.md and the verify page each carry exactly
+# once, naming the release, and the install page does not carry (check 10).
 SENTENCE = ("The install command installs the plugin from the exact commit of release {v} that the shared marketplace "
             "names, so the installed copy matches that release.")
 INSTALL_DOC = "# Install CleanLanguage\n\n" + SENTENCE + "\n"
-INSTALL = ('<a href="' + URL + '">cleanlanguage-{v}.zip</a><p class="lbl size">zip, version {v}</p><p>for example <code>cleanlanguage-{v}.zip</code></p>'
-           + PLUGIN_LINKS + "<p>" + SENTENCE + "</p>")
+INSTALL = '<a href="' + URL + '">cleanlanguage-{v}.zip</a><p class="lbl size">zip, version {v}</p><p>for example <code>cleanlanguage-{v}.zip</code></p>'
 ZEROS = "0" * 64
 OTHER = "0123456789abcdef" * 4
 
 
 def verify_page(v: str, checksum: str) -> str:
     """A verify page laid out as tools/build-site.py writes it: the download block the generator renders for ``v``
-    and ``checksum`` (the gate's download_block), inside the elements build() writes around it (BLOCK_ANCESTORS)."""
+    and ``checksum`` (the gate's download_block), inside the elements build() writes around it (BLOCK_ANCESTORS),
+    and after the block the plugin zip and SHA256SUMS links and the sentence on the plugin install command."""
     return ('<!doctype html>\n<html lang="en" class="site-cleanlanguage">\n<head><title>Verify</title></head>\n<body>\n'
             '<main id="main-content">\n<div class="wrap"><div class="doc"><h1>Verify your download</h1>\n'
-            + gate.download_block(v, checksum) + '<div class="next"></div></div></div>\n</main>\n</body>\n</html>\n')
+            + gate.download_block(v, checksum) + PLUGIN_LINKS.format(v=v) + "<p>" + SENTENCE.format(v=v) + "</p>"
+            + '<div class="next"></div></div></div>\n</main>\n</body>\n</html>\n')
 
 
 class Page:
@@ -250,14 +251,14 @@ class ReleaseSourceTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("site/install/index.html names no release version", output)
 
-    def test_the_install_page_carries_1_plugin_zip_link_and_1_sums_link(self):
-        # The success line counts the plugin zip and SHA256SUMS links, and the install page must carry exactly 1 of
+    def test_the_verify_page_carries_1_plugin_zip_link_and_1_sums_link(self):
+        # The success line counts the plugin zip and SHA256SUMS links, and the verify page must carry exactly 1 of
         # each naming the release: both pointed at the general releases page, as a review probe did, fails.
         code, output = self.run_gate()
         self.assertEqual(code, 0, output)
         self.assertIn(", and 2 plugin zip and SHA256SUMS links across 1 file)", output)
         releases = "https://github.com/jposluns/cleanlanguage/releases"
-        page = INSTALL.format(v="1.0.14")
+        page = VERIFY.format(v="1.0.14", sum=SUM)
         plugin, sums = PLUGIN_URL.format(v="1.0.14"), SUMS_URL.format(v="1.0.14")
         for label, changed, counts in (
             ("both at the releases page", page.replace(plugin, releases).replace(sums, releases),
@@ -267,12 +268,23 @@ class ReleaseSourceTest(unittest.TestCase):
             ("a second plugin zip link", page + f'<a href="{plugin}">again</a>', ("2 plugin zip",)),
         ):
             with self.subTest(label):
-                self.write(gate.INSTALL_PAGE, changed)
+                self.assertNotEqual(changed, page)
+                self.write(gate.VERIFY_PAGE, changed)
                 code, output = self.run_gate()
                 self.assertEqual(code, 1, output)
                 for count in counts:
-                    self.assertIn(f"site/install/index.html carries {count} links naming release v1.0.14, not 1",
+                    self.assertIn(f"site/verify/index.html carries {count} links naming release v1.0.14, not 1",
                                   output)
+
+    def test_the_links_on_the_install_page_do_not_stand_for_those_of_the_verify_page(self):
+        # A verify page that lost both links fails although the install page carries them.
+        page = VERIFY.format(v="1.0.14", sum=SUM)
+        self.write(gate.VERIFY_PAGE, page.replace(PLUGIN_LINKS.format(v="1.0.14"), ""))
+        self.write(gate.INSTALL_PAGE, INSTALL.format(v="1.0.14") + PLUGIN_LINKS.format(v="1.0.14"))
+        code, output = self.run_gate()
+        self.assertEqual(code, 1, output)
+        for kind in ("plugin zip", "SHA256SUMS"):
+            self.assertIn(f"  - site/verify/index.html carries 0 {kind} links naming release v1.0.14, not 1\n", output)
 
     # The reports of the verify page rule (download_block_problems), and the end of each in either state.
     BLOCK = "site/verify/index.html does not carry the download block that tools/build-site.py writes for this state"
@@ -690,9 +702,9 @@ class ReleaseSourceTest(unittest.TestCase):
 
 
 class PluginSentenceTest(unittest.TestCase):
-    """Check 10: INSTALL.md and the built install page each carry the sentence on what the plugin install command
-    installs exactly once, naming the SKILL.md version, on the fixture of ReleaseSourceTest (SKILL.md 1.0.14). Each
-    failure names the file, the number found and the number wanted."""
+    """Check 10: INSTALL.md and the built verify page each carry the sentence on what the plugin install command
+    installs exactly once, naming the SKILL.md version, and the built install page does not carry it, on the fixture
+    of ReleaseSourceTest (SKILL.md 1.0.14). Each failure names the file, the number found and the number wanted."""
 
     NAMES = ReleaseSourceTest.NAMES
     setUp = ReleaseSourceTest.setUp
@@ -704,9 +716,10 @@ class PluginSentenceTest(unittest.TestCase):
               "release 1.0.14 that the shared marketplace names, so the installed copy matches that release.\n")
 
     def files(self) -> tuple:
-        """Each file the rule reads, as the name the gate reports it by, its path and its fixture text."""
+        """Each file that must carry the sentence, as the name the gate reports it by, its path and its fixture
+        text."""
         return (("INSTALL.md", gate.REPO_ROOT / "INSTALL.md", INSTALL_DOC.format(v="1.0.14")),
-                ("site/install/index.html", gate.INSTALL_PAGE, INSTALL.format(v="1.0.14")))
+                ("site/verify/index.html", gate.VERIFY_PAGE, VERIFY.format(v="1.0.14", sum=SUM)))
 
     def test_the_right_state_passes(self):
         for name, path, text in self.files():
@@ -768,6 +781,22 @@ class PluginSentenceTest(unittest.TestCase):
                                      f"release 1.0.13, but SKILL.md says 1.0.14\n" in output, other == "1.0.13",
                                      output)
 
+    def test_the_sentence_on_the_install_page_fails(self):
+        # The install page with the sentence, beside the verify page that carries it: with the right number, and
+        # with another, which is reported as that number too. INSTALL.md and the verify page are not reported.
+        self.assertEqual(gate.PLUGIN_SENTENCE.findall(gate.INSTALL_PAGE.read_text(encoding="utf-8")), [])
+        for number in ("1.0.14", "1.0.13"):
+            with self.subTest(number=number):
+                self.write(gate.INSTALL_PAGE, INSTALL.format(v="1.0.14") + "<p>" + SENTENCE.format(v=number) + "</p>")
+                code, output = self.run_gate()
+                self.assertEqual(code, 1, output)
+                self.assertIn("  - site/install/index.html carries 1 sentences on the release that the plugin install "
+                              "command installs, not 0; the verify page carries the sentence\n", output)
+                self.assertEqual("  - site/install/index.html says that the plugin install command installs the "
+                                 "commit of release 1.0.13, but SKILL.md says 1.0.14\n" in output, number == "1.0.13",
+                                 output)
+                self.assertEqual(output.count("the plugin install command installs"), 1 + (number == "1.0.13"), output)
+
     def test_a_missing_install_doc_fails_closed(self):
         (gate.REPO_ROOT / "INSTALL.md").unlink()
         code, output = self.run_gate()
@@ -775,17 +804,21 @@ class PluginSentenceTest(unittest.TestCase):
         self.assertIn("check-release-links: INSTALL.md does not exist", output)
 
     def test_the_committed_files_carry_the_sentence_for_the_committed_release(self):
-        # The committed tree: INSTALL.md and the built install page carry the sentence once with the version of
+        # The committed tree: INSTALL.md and the built verify page carry the sentence once with the version of
         # site-src/release.json, and the page source carries it once with the release.version token, never with a
-        # number typed by hand, so tools/build-site.py writes the number of the built page.
+        # number typed by hand, so tools/build-site.py writes the number of the built page. The built install page
+        # and its source do not carry it.
         repo = WriterTest.REPO
         version = json.loads((repo / "site-src/release.json").read_text(encoding="utf-8"))["version"]
-        for name in ("INSTALL.md", "site/install/index.html"):
+        for name in ("INSTALL.md", "site/verify/index.html"):
             with self.subTest(name):
                 self.assertEqual(gate.PLUGIN_SENTENCE.findall((repo / name).read_text(encoding="utf-8")), [version])
-        source = (repo / "site-src/pages/install.html").read_text(encoding="utf-8")
+        source = (repo / "site-src/pages/verify.html").read_text(encoding="utf-8")
         self.assertEqual(gate.PLUGIN_SENTENCE.findall(source), ["{{release.version}}"])
         self.assertEqual(source.count("<p>" + SENTENCE.format(v="{{release.version}}") + "</p>\n"), 1)
+        for name in ("site/install/index.html", "site-src/pages/install.html"):
+            with self.subTest(name):
+                self.assertEqual(gate.PLUGIN_SENTENCE.findall((repo / name).read_text(encoding="utf-8")), [])
 
 
 class VersionParseTest(unittest.TestCase):
@@ -806,8 +839,7 @@ class VersionParseTest(unittest.TestCase):
         gate.RELEASE_JSON.write_text(
             '{"version": "1.0.14", "tag": "v1.0.14", "checksum": "%s"}' % ("a" * 64), encoding="utf-8"
         )
-        gate.INSTALL_PAGE.write_text("<p>zip, version 1.0.14</p>" + PLUGIN_LINKS.format(v="1.0.14")
-                                     + "<p>" + SENTENCE.format(v="1.0.14") + "</p>", encoding="utf-8")
+        gate.INSTALL_PAGE.write_text("<p>zip, version 1.0.14</p>", encoding="utf-8")
         # INSTALL.md, which check 10 reads below REPO_ROOT, agrees with them too.
         (root / "INSTALL.md").write_text(INSTALL_DOC.format(v="1.0.14"), encoding="utf-8")
         gate.REPO_ROOT = root
@@ -1054,7 +1086,7 @@ class VersionParseTest(unittest.TestCase):
         self.assertNotIn("names the file", out)
 
     def test_plugin_zip_and_sums_links_are_held_to_the_release(self):
-        # The install page's GitHub plugin zip and SHA256SUMS links: RELEASE_URL never matches them, so each is
+        # The verify page's GitHub plugin zip and SHA256SUMS links: RELEASE_URL never matches them, so each is
         # checked on its own; pointed at the current release they pass, and pointed at an older one each fails.
         base = "https://github.com/jposluns/cleanlanguage/releases/download/"
 
