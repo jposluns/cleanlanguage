@@ -594,7 +594,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "c7d53b98c18eef95cb05dc9f6ee564c9defcaea97ec6106e14decde45d4b0cfe"
+GATE_SHA256 = "2932e6a7441cc3fd0a8634ba63fdeaf6df14396a2e5fea0b83ec6edc1fcbf765"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -1693,15 +1693,17 @@ CASES = [
     ("the committed tree", None, 0),
     ("a family link pointing elsewhere", edit(PAGE, 'href="#chatgpt"', 'href="#gemini"'),
         (1, "the gemini family link appears 2 times")),
-    ("a family link removed", edit(PAGE, CLAUDE_LINK + " ", ""), (1, "the claude family link appears 0 times")),
+    ("a family link removed", edit(PAGE, CLAUDE_LINK + " ", ""),
+        (1, f"{PAGE}: the claude family link appears 0 times; it must appear exactly once, as the 1 link whose href is "
+            "exactly #claude that is no callout link.")),
     ("a family link duplicated", edit(PAGE, OTHER_LINK, OTHER_LINK + ' <a class="btn inline" href="#copilot">Copilot</a>'),
         (1, "the copilot family link appears 2 times")),
     ("a family link that is not a button", edit(PAGE, '<a class="btn inline" href="#copilot"', '<a href="#copilot"'), 1),
     # A button needs both classes, so a family link with btn alone fails.
     ("a family link with the class btn only", edit(PAGE, '<a class="btn inline" href="#copilot"', '<a class="btn" href="#copilot"'),
         (1, "the copilot family link is not a button (the classes btn and inline)")),
-    # The callout link (the gate's callout_link_problems()): beside the 5 family links the page holds exactly 1 more
-    # link to a route heading, the link to #other-ai in the "No page for skills?" callout, in 1 form and place and
+    # The callout link (the gate's callout_link_problems()): beside the 5 family links the page holds exactly 1
+    # link whose href is exactly #other-ai in a div with the class "callout", in 1 form and place and
     # with that family's name as its text. A gate without a part of that rule gives none of its words, so the cases
     # of that part fail on it. The first is the page as it stood before the words became a link. A link to
     # #other-ai outside a callout, and a link to another family's route heading in a callout, still count as family
@@ -3402,7 +3404,8 @@ CASES = [
     # Each finds the file line by its start tags, whatever words its link holds now.
     ("a Markdown download emptied of its file line",
         lambda root: edit(PAGE, span_of(root, PAGE, '<p class="file">' + MD_8K, "</a></p>"), "")(root),
-        (1, "offers none of the 4 files")),
+        (1, f"{PAGE}: a download (div.download) is the nearest download around none of the links that this gate "
+            "accepts as the 1 offer of a file; each download offers exactly 1 file (template line 171).")),
     ("a 2nd checksum in a Markdown download", double_sum, (1, "not exactly 1")),
     ("a download link outside a p with the class file",
         edit(PAGE, '<p class="file">' + MD_8K, "<p>" + MD_8K),

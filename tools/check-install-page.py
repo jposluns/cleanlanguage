@@ -142,8 +142,8 @@ What it verifies
    other than ``title``, ``script`` or ``style``. Beside the 5 family links
    the page holds exactly 1 callout link
    (``CALLOUT_LINK``, ``callout_link_problems``): a link whose href is
-   exactly ``#other-ai`` in the "No page for skills?" callout, which sends a
-   reader whose assistant has no page for skills on to the route for other
+   exactly ``#other-ai`` in a ``div`` with the class ``callout``, which sends a
+   reader on to the route for other
    AI systems. A link whose href is exactly ``#other-ai`` counts as the
    callout link, and not
    as a family link, only while the parser holds it inside a ``div`` with
@@ -1180,7 +1180,7 @@ FAMILY_NAMES = {"claude": "Claude", "chatgpt": "ChatGPT", "gemini": "Gemini", "c
 # The in-page address each family link must have: the route heading's id on /install/ (check 1).
 FAMILY_TARGETS = {f"#{fam}": fam for fam in FAMILIES}
 # Check 1 (callout_link_problems): the href of the callout link, which is no family link:
-# the link of the "No page for skills?" callout to the route for other AI systems. A link
+# the link in a div with the class "callout" to the route for other AI systems. A link
 # whose href is exactly this string counts as the callout link, and not as a family link, only while the parser holds
 # it inside a div
 # with the class "callout" (callout_links); the page holds exactly 1, in 1 exact form and place, whose visible text
@@ -2722,7 +2722,7 @@ def callout_links(parser: PageParser) -> list[dict]:
 
 
 def callout_link_problems(where: str, parser: PageParser) -> list[str]:
-    """Check 1's rule for the callout link, the link of the "No page for skills?" callout to the route for other
+    """Check 1's rule for the callout link, the link in a div with the class "callout" to the route for other
     AI systems: the page holds exactly 1 link whose href is exactly CALLOUT_LINK inside a div with the class
     "callout" (callout_links), and it has 1 exact form and place. It is an a whose only attribute is href and which
     holds no element; it stands directly in a p with no attribute, which stands directly in a div whose only
@@ -3090,10 +3090,9 @@ def download_problems(where: str, parser: PageParser) -> list[str]:
                                 "and the closing p.")
     for element in downloads:
         if element["order"] not in claimed:
-            problems.append(f"{where}: a download (div.download) offers none of the 4 files by its link (an href of "
-                            "the form SKILL_ZIP, or exactly 1 of MARKDOWN_DOWNLOADS) outside every "
-                            "element of INERT_ELEMENTS in a p with the class \"file\"; each download offers exactly "
-                            "1 file, so an empty download fails (template line 171).")
+            problems.append(f"{where}: a download (div.download) is the nearest download around none of the links "
+                            "that this gate accepts as the 1 offer of a file; each download offers exactly "
+                            "1 file (template line 171).")
     check = next((element for element in parser.elements if element["id"] == "check"), None)
     if check is None:
         problems.append(f'{where}: the check procedure\'s label (the element with the "check" id) is missing; the '
@@ -3669,7 +3668,7 @@ def main() -> int:
         return 1
 
     print(
-        "Every check that the docstring of tools/check-install-page.py lists passes.\n"
+        "Every check of this gate passes.\n"
         "This gate does not scan the page's other text and links for forged checksums, sentence copies, zip names, "
         "versions or download offers."
     )

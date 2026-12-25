@@ -99,9 +99,9 @@ under a different licence: its part Parts under their own terms
 names vendored third-party material alone, by the NOTICE file. It
 leaves out the Next block. Its callout holds the licensing policy,
 not the owner's note that the section quotes, and stands first, not
-after the summary. It ends with a sentence on the licence text and
+after the summary. The page ends with a sentence on the licence text and
 legal advice in other words than those of the section. This message
-gives no reason for the difference, as for the Next block. The top
+gives no reason for these differences, as for the Next block. The top
 bar has no Licence item: section 2 of the specification places the
 links to this page in the About line and the value paragraph of the
 home page, where both stand.
