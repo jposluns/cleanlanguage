@@ -594,7 +594,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "24a7ad995e292a91930ba9a0f8980056346c52a164c6aa6c5437401a555bdca1"
+GATE_SHA256 = "b6eca84e3221598059d486cedb3d9d60d55a5925dfa962ffc0bc82932ad5d930"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -2090,8 +2090,8 @@ CASES = [
     ("a route section with 1 short paragraph in place of its paragraphs",
         claude_paragraphs("<p>Use the skill.</p>"), 0),
     # The h2 elements of the page carry exactly the ids of the gate's SECTION_IDS, each once and in that order, each
-    # directly in div.doc, shown and with visible text; the technical fold stands between the last 2, each moved id
-    # after the last, and each route heading before the heading of the other ways (section_problems,
+    # directly in div.doc, shown and with visible text; the technical fold, a details, stands between the last 2,
+    # each moved id after the last, and each route heading before the heading of the other ways (section_problems,
     # moved_id_problems and route_checked).
     ("an h2 without its id", edit(PAGE, PLUGIN_START, "<h2>"), (1, "the h2 elements of the page carry the ids")),
     ("a further h2 in a route section", edit(PAGE, COPILOT_H3, "<h2>Notes</h2>\n" + COPILOT_H3),
@@ -2117,6 +2117,11 @@ CASES = [
         (1, 'the h2 with the "moved" id has no text that reads as visible')),
     ("the technical fold moved before the other-ways heading", move_line('<details id="technical">', WAYS_LABEL),
         (1, 'the element with the "technical" id does not come after the heading of the other ways')),
+    ("the technical fold replaced by a paragraph with its id",
+        change_line('<details id="technical">', lambda line: line.replace(
+            '<details id="technical"><summary>', '<p id="technical">').replace("</summary><p>", " ").replace(
+            "</p></details>", "</p>")),
+        (1, 'the first element with the "technical" id is a p, not a details')),
     ("a moved section id moved before the moved heading", move_line('<p id="test">', '<h2 id="moved">'),
         (1, 'the element with the id "test" comes before the heading of the moved sections')),
     ("a route heading moved after the other-ways heading", move_line(OTHER_H3, '<details id="technical">'),

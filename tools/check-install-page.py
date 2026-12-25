@@ -219,9 +219,10 @@ What it verifies
    downloads and check, plugin, chat assistants, other ways, moved sections,
    and no further ``h2`` divides a part; each stands directly in the
    ``div.doc`` that holds the downloads heading, is not hidden and has
-   visible text; and the element with the ``technical`` id, the fold of the
-   other ways, comes after the ``other-ways`` heading and before the
-   ``moved`` heading (``section_problems``). The general part runs from the
+   visible text; and the first element with the ``technical`` id, the fold
+   of the other ways, is a ``details`` and comes after the ``other-ways``
+   heading and before the ``moved`` heading (``section_problems``). The
+   general part runs from the
    chat-assistant heading (the ``h2`` with the ``chat`` id) to the "Pick
    your AI" label. It holds exactly 1 ``ol.steps``, the general steps that
    serve every route, directly in the element that holds that heading, and
@@ -2886,8 +2887,9 @@ def section_problems(where: str, parser: PageParser) -> list[str]:
     downloads and check, plugin, chat assistants, other ways, moved sections, and no further h2 divides a part;
     each stands directly in the element that holds the downloads heading (the h2 with the "get" id), which
     opening_problems() pins as div.doc, does not read as hidden and has text that reads as visible; and the first
-    element with the "technical" id, the fold of the other ways, comes after the heading with the "other-ways" id
-    and before the heading with the "moved" id. The other rules place what each part holds by these headings:
+    element with the "technical" id, the fold of the other ways, is a details and comes after the heading with the
+    "other-ways" id and before the heading with the "moved" id. The other rules place what each part holds by these
+    headings:
     download_problems() the downloads, the check label and the check fold before the plugin heading,
     route_checked() the general steps, the link to the test, the "Pick your AI" row and the 5 route sections
     between the chat-assistant heading (the h2 with the "chat" id) and the heading of the other ways, and
@@ -2918,6 +2920,10 @@ def section_problems(where: str, parser: PageParser) -> list[str]:
         problems.append(f'{where}: the element with the "technical" id does not come after the heading of the other '
                         'ways (the h2 with the "other-ways" id) and before the heading of the moved sections (the '
                         'h2 with the "moved" id); the other ways stand under their own heading.')
+    holder = next((element for element in parser.elements if element["id"] == "technical"), None)
+    if holder is not None and holder["tag"] != "details":
+        problems.append(f'{where}: the first element with the "technical" id is a {holder["tag"]}, not a details; '
+                        "that id stands on the fold of the other ways.")
     return problems
 
 
@@ -3646,8 +3652,9 @@ def main() -> int:
         "exactly one h1 on the page, the "
         "h1 and that label with text read as visible, neither read as hidden and neither with a bidi control, bdo or "
         "dir, each link with its family's name as the text read as visible and no bidi control, bdo or dir, none of "
-        "them read as hidden, holds exactly 1 callout link, the link to #other-ai in the general part's callout, in "
-        "its 1 form and place, read as shown with that family's name as its text, and keeps its ids; the 4 downloads "
+        "them read as hidden, holds exactly 1 callout link, the link to #other-ai in a div.callout, in "
+        "its 1 form and place, read as shown with that family's name as its text, and keeps the pick, technical and "
+        "check ids; the 4 downloads "
         "sit on the page, read as shown and "
         "in no details, directly in div.doc after the downloads heading and before the next h2, "
         "the skill zip and each of the 3 Markdown files offered by exactly 1 shown link in a p.file "
@@ -3660,13 +3667,13 @@ def main() -> int:
         "the skill download in the state of the sum-block token that site-src/release.json records, directly after "
         "its label (this gate does not scan the page's other text and links for forged checksums, sentence copies, "
         "zip names, versions or download offers), the "
-        "check label directly "
-        "after the last download, the check fold, 1 closed details with a shown summary, directly after that label, "
+        "element with the check id directly "
+        "after the last download, the check fold, 1 closed details with a shown summary, directly after that element, "
         "and the 3 check commands directly in that fold and nowhere else, each naming the recorded version's zip "
         "in text whose only hiding is that fold; the page's h2 elements are exactly those with the ids get, "
         "plugin, chat, other-ways and moved, in that order, each directly in div.doc, read as shown with text read "
         "as visible, the technical fold between the last 2; the general part, from the chat heading to the pick "
-        "label, holds exactly 1 step list, directly in div.doc, and exactly 1 link to the test, read as shown with "
+        "label, holds exactly 1 step list, directly in div.doc, and exactly 1 link to /use/#test, read as shown with "
         "text read as visible, that passes the pins of a link back; each route section has 1 h3 with its family's "
         "id, before the other-ways heading, that names its "
         "family in text read as visible with no bidi control, bdo or dir, a verified line read as shown with text "
@@ -3675,7 +3682,8 @@ def main() -> int:
         "list has a step whose text reads as visible, and no h3 carries an id "
         "outside the five families or no id; ids "
         "are unique, the moved sections' old ids stay on the page, each on a p directly in div.doc whose only "
-        "attribute is that id, after the moved heading, and which holds 1 link alone, directly in it, with href as "
+        "attribute is that id, after the moved heading, and which holds 1 link, directly in it, and no other element, "
+        "the link with href as "
         "its only attribute and no element in it, a shown link onward to its section's new address with visible "
         "text of its own, "
         "every checked element, its ancestors and what it holds are of the tags and carry only the classes "
