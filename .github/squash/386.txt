@@ -1,4 +1,4 @@
-Regroup the site into 5 page slots and fold the install pages (#384)
+Regroup the site into 5 page slots and fold the install pages (#386)
 
 The site bar now holds 5 page slots: About, Install, Use
 CleanLanguage, Details and For AI. They replace The standard,
