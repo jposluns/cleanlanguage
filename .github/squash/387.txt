@@ -1,4 +1,4 @@
-Repair release link, dry run, install page and battery checks and texts (#387)
+Repair release link, dry run, install page and battery checks (#387)
 
 Release links: the writer and the 2 gates
 
