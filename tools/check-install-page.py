@@ -266,11 +266,12 @@ What it verifies
    string; that link is not hidden, has visible
    text and stands directly in a ``p`` with the class ``file`` that sits
    in a download, and each download is the nearest download around
-   exactly 1 of those 4 links. The check label has the same parent as the
+   exactly 1 of those 4 links. The element with the ``check`` id has the
+   same parent as the
    last download and comes after it, with no element of that parent
    between them (``download_problems``). The element directly after the
-   check label,
-   among the elements of the label's parent, is the check fold: 1
+   element with the ``check`` id,
+   among the elements of its parent, is the check fold: 1
    ``details`` without ``open``, not hidden, with a ``summary`` directly in
    it that is not hidden and has visible text. Each of the 3 check commands
    (a ``pre`` with an id of ``CHECK_COMMANDS``, exactly once each on the
@@ -1248,7 +1249,8 @@ MOVED_IDS = {
     "spelling": "/use/#spelling", "test": "/use/#test",
 }
 # Check 1 (download_problems): the ids of the check procedure's 3 commands, 1 per system, each of which stands
-# directly in the check fold, the 1 closed details that directly follows the check label, and nowhere else. The
+# directly in the check fold, the 1 closed details that directly follows the element with the "check" id, and
+# nowhere else. The
 # commands are no checked elements of check 8: the class, attribute and tag pins do not read them or the fold.
 CHECK_COMMANDS = ("check-win", "check-mac", "check-linux")
 # Check 4 (section_problems): the id of each h2 of the page, in the order of the page: the downloads with the check,
@@ -1256,7 +1258,8 @@ CHECK_COMMANDS = ("check-win", "check-mac", "check-linux")
 # sections. The page holds these 5 h2 elements and no other.
 SECTION_IDS = ("get", "plugin", "chat", "other-ways", "moved")
 # Check 3: the ids that the id loop of check_install_page() requires outside every element of INERT_ELEMENTS, beside
-# the family ids and MOVED_IDS: the "Pick your AI" label, the "technical" fold, the check label and the 5 h2 elements.
+# the family ids and MOVED_IDS: the "Pick your AI" label, the "technical" fold, the element with the "check" id and
+# the 5 h2 elements.
 TEMPLATE_IDS = ["pick", "technical", "check", *SECTION_IDS]
 RETIRED_ATTRS = ("data-picker", "data-family-link", "data-family-section", "data-picker-reset", "data-picker-status")
 ALLOWED_SCRIPTS = ("copy.js", "search.js", "rail.js")
@@ -2968,8 +2971,9 @@ def download_problems(where: str, parser: PageParser) -> list[str]:
     outside every element of INERT_ELEMENTS (the 1 link whose href has the form of the skill zip's, SKILL_ZIP, and,
     for each string of MARKDOWN_DOWNLOADS, the 1 link whose href is exactly that string), each read as shown with
     visible text and sitting in a p with the class "file" in a
-    download; each download (div.download) holds exactly 1 of the 4 offered links, so 2 of them crowded into 1
-    download fail, and so does a download that offers no file, an empty div.download included; each Markdown
+    download; each download (div.download) is the nearest download (enclosing_download) around exactly 1 of the 4
+    offered links, so 2 of them crowded into 1
+    download fail, and so does a download that is the nearest around none, an empty div.download included; each Markdown
     download holds exactly 1 checksum, a code with the class "sum", read as shown with visible text, whose text is
     exactly the SHA-256 of that download's committed file under site/ (markdown_checksums), the value
     tools/build-site.py writes there, with no other character, white space included, so a forged or mistyped
@@ -3100,7 +3104,10 @@ def download_problems(where: str, parser: PageParser) -> list[str]:
     for element in downloads:
         if element["order"] not in claimed:
             problems.append(f"{where}: a download (div.download) is the nearest download around none of the links "
-                            "that this gate accepts as the 1 offer of a file; each download offers exactly "
+                            "that this gate accepts as the 1 offer of a file: the 1 link outside every element of "
+                            "INERT_ELEMENTS whose href has the form of the skill zip's (SKILL_ZIP), or is exactly a "
+                            'string of MARKDOWN_DOWNLOADS, where it stands directly in a p with the class "file" in '
+                            "a download; an empty download fails too; each download offers exactly "
                             "1 file (template line 171).")
     check = next((element for element in parser.elements if element["id"] == "check"), None)
     if check is None:
@@ -3119,7 +3126,7 @@ def download_problems(where: str, parser: PageParser) -> list[str]:
             problems.append(f'{where}: the check procedure\'s label (the element with the "check" id) does not come '
                             "directly after the last download among the elements of that download's parent; the one "
                             "check procedure sits directly under the download lines (template line 171).")
-    # The check fold: the element directly after the check label among the elements of the label's parent, a
+    # The check fold: the element directly after the element with the "check" id among the elements of its parent, a
     # details without open that does not read as hidden. With no such element no command is in its place, failing
     # closed.
     check_fold = None

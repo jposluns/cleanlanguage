@@ -297,7 +297,11 @@ problems: its output must hold each of those words, and each line by which
 the gate writes a problem must hold 1 of them (run_gate()), which
 problem_set_problems() holds on a stand-in for the gate. A case that gives
 1 string, or a code alone, passes whatever other problems its fault sets
-off. 1 case, of LOCKED_CASES, runs the gate through LOCK_PROBE in place
+off. Words that a case gives as a Whole are a whole message of the gate
+(holds_words()): 2 cases each hold 1 whole problem, a line of the output
+after its start, and the case of the committed tree holds the pass message,
+all that the gate writes when it passes; problem_set_problems() holds that
+reading too. 1 case, of LOCKED_CASES, runs the gate through LOCK_PROBE in place
 of the gate alone: the probe loads the copy of the gate, wraps its
 occupied() to record each folder it could not list, sets the folder
 LOCKED_FOLDER to mode 000 and runs the gate's main(). It exits 4 unless
@@ -465,7 +469,8 @@ self-closing tag in an svg is not 1 of SVG_SHAPES directly in it, or where the
 parser keeps any element but an li directly in an li open around a sibling
 (check 8). The checks of CLASS_PIN, ATTRIBUTE_PIN and TAG_PIN read the checked
 elements through the gate's install_kinds() and route_checked()
-(checked_kinds()), as the gate holds them, so of the links to /use/#test they
+(checked_kinds()), as the gate holds them, so of the links whose href is
+exactly /use/#test they
 read only the required link back, the 1 link of the general part, which reads
 as shown, with visible text, and passes the pins of a link back, and they must
 also pass with a further link to the downloads in a
@@ -600,7 +605,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "2932e6a7441cc3fd0a8634ba63fdeaf6df14396a2e5fea0b83ec6edc1fcbf765"
+GATE_SHA256 = "88dacc526d53f07de87cec41439072139722735220e571b52cf9940cd10f3f9b"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -691,7 +696,7 @@ SITE_CSP = f"  Content-Security-Policy: {SHARED_CSP}" + NEXT_RULE
 DRAFT_RULE = f"\n/draft/*\n  ! Content-Security-Policy\n  Content-Security-Policy: {SHARED_CSP}\n  X-Robots-Tag: noindex\n"
 OTHER_LINK = '<a class="btn inline" href="#other-ai">Other AI systems</a>'
 CLAUDE_LINK = '<a class="btn inline" href="#claude">Claude</a>'
-# The callout link of the committed page, the link of the "No page for skills?" callout to the route for other AI
+# The callout link of the committed page, the link in a div with the class "callout" to the route for other AI
 # systems, the start tag of that callout with that of its paragraph, and the words that open each problem of the
 # gate's rule for that link (its callout_link_problems()), which name it.
 CALLOUT_LINK = '<a href="#other-ai">Other AI systems</a>'
@@ -1295,8 +1300,9 @@ def flip_probe(name: str):
     return apply
 
 
-# The start tag of a link to /use/#test: the first on the page is the general part's, its required link back to the
-# test, so an unanchored edit of TEST_LINK changes it; the 2nd is the onward link of the moved "test" id.
+# The start tag of a link whose href is exactly /use/#test: the first on the page is the general part's, its required
+# link back to the test, so an unanchored edit of TEST_LINK changes it; the 2nd is the onward link of the moved "test"
+# id.
 TEST_LINK = '<a href="/use/#test">'
 # The route headings of the folded page, each an h3 with its family's id.
 CLAUDE_H3 = '<h3 id="claude">Claude</h3>'
@@ -1309,8 +1315,8 @@ ONE_STEP = STEPS + "<li><span>Save the file.</span></li></ol>"
 
 
 def test_link(change):
-    """Write change(link) over the general part's link to the test: the first link to /use/#test of the page, from
-    its start tag to its end tag, whatever words it holds now."""
+    """Write change(link) over the general part's link to the test: the first link of the page whose start tag is
+    TEST_LINK, from its start tag to its end tag, whatever words it holds now."""
     def apply(root: Path) -> None:
         link = span_of(root, PAGE, TEST_LINK, "</a>")
         edit(PAGE, link, change(link))(root)
@@ -1717,13 +1723,22 @@ def move_downloads(count: int, before: str, also: tuple[str, ...] = ()):
     return apply
 
 
+class Whole(str):
+    """Words that a case gives as a whole message of the gate, not as a part of its output (holds_words()): with the
+    code 0 all that the gate writes but its last line feed, and with any other code 1 whole problem, the line that
+    PROBLEM_LINE starts."""
+
+
+# All that the gate writes when it passes, but its last line feed.
+PASS_MESSAGE = Whole("Every check of this gate passes.\nThis gate does not scan the page's other text and links for "
+                     "forged checksums, sentence copies, zip names, versions or download offers.")
 CASES = [
-    ("the committed tree", None, 0),
+    ("the committed tree", None, (0, PASS_MESSAGE)),
     ("a family link pointing elsewhere", edit(PAGE, 'href="#chatgpt"', 'href="#gemini"'),
         (1, "the gemini family link appears 2 times")),
     ("a family link removed", edit(PAGE, CLAUDE_LINK + " ", ""),
-        (1, f"{PAGE}: the claude family link appears 0 times; it must appear exactly once, as the 1 link whose href is "
-            "exactly #claude that is no callout link.")),
+        (1, Whole(f"{PAGE}: the claude family link appears 0 times; it must appear exactly once, as the 1 link whose "
+                  "href is exactly #claude that is no callout link."))),
     ("a family link duplicated", edit(PAGE, OTHER_LINK, OTHER_LINK + ' <a class="btn inline" href="#copilot">Copilot</a>'),
         (1, "the copilot family link appears 2 times")),
     ("a family link that is not a button", edit(PAGE, '<a class="btn inline" href="#copilot"', '<a href="#copilot"'), 1),
@@ -2230,7 +2245,8 @@ CASES = [
         (1, "a step list carries the class 'fresh'")),
     ("a step with a class", edit(PAGE, STEPS + "<li>", STEPS + '<li class="fresh">'),
         (1, "a step carries the class 'fresh'")),
-    # The pins hold the required link back to the test, the 1 link to /use/#test of the general part, which on the
+    # The pins hold the required link back to the test, the 1 link of the general part whose href is exactly
+    # /use/#test, which on the
     # committed page is a link with no class in a paragraph; a link that fails the pins of a link back cannot be it,
     # and a replacement link in the committed form passes. A 2nd link to the test in the general part fails, in a
     # paragraph or in a step; a link to the test in a route section is outside that part and passes.
@@ -3512,8 +3528,11 @@ CASES = [
     # Each finds the file line by its start tags, whatever words its link holds now.
     ("a Markdown download emptied of its file line",
         lambda root: edit(PAGE, span_of(root, PAGE, '<p class="file">' + MD_8K, "</a></p>"), "")(root),
-        (1, f"{PAGE}: a download (div.download) is the nearest download around none of the links that this gate "
-            "accepts as the 1 offer of a file; each download offers exactly 1 file (template line 171).")),
+        (1, Whole(f"{PAGE}: a download (div.download) is the nearest download around none of the links that this gate "
+                  "accepts as the 1 offer of a file: the 1 link outside every element of INERT_ELEMENTS whose href "
+                  "has the form of the skill zip's (SKILL_ZIP), or is exactly a string of MARKDOWN_DOWNLOADS, where "
+                  'it stands directly in a p with the class "file" in a download; an empty download fails too; each '
+                  "download offers exactly 1 file (template line 171)."))),
     ("a 2nd checksum in a Markdown download", double_sum, (1, "not exactly 1")),
     ("a download link outside a p with the class file",
         edit(PAGE, '<p class="file">' + MD_8K, "<p>" + MD_8K),
@@ -4050,8 +4069,8 @@ def diff_problems(pin: list[str], held: list[tuple[str, str]]) -> list[str]:
 
 def checked_kinds(gate, relative: str, parser) -> list:
     """The checked elements of the folded install page, each with its kind, as the gate's pins hold them:
-    install_kinds(), and the link back of route_checked(), which holds only the 1 link to /use/#test of the general
-    part, where it reads as shown, with visible text, and passes the pins of a link back."""
+    install_kinds(), and the link back of route_checked(), which holds only the 1 link of the general part whose href
+    is exactly /use/#test, where it reads as shown, with visible text, and passes the pins of a link back."""
     return gate.install_kinds(parser) + gate.route_checked(gate.WHERE, parser)[0]
 
 
@@ -8077,9 +8096,19 @@ def letter_case_problems() -> list[str]:
 PROBLEM_LINE = "  - "
 
 
+def holds_words(output: str, word: str, code: int) -> bool:
+    """Whether output, what the gate wrote, holds word as run_gate() reads it: as a part of it, or, where word is a
+    Whole, as the whole output but its last line feed with the code 0, and as 1 whole line after PROBLEM_LINE with
+    any other code."""
+    if not isinstance(word, Whole):
+        return word in output
+    return output == word + "\n" if code == 0 else PROBLEM_LINE + word in output.splitlines()
+
+
 def run_gate(name: str, root: Path, expected) -> list[str]:
     """The failure of the case name unless the gate, or the case's probe of PROBED, run on the copy at root as a
-    separate process, exits with expected's code and, where expected is (code, words), its output holds those words.
+    separate process, exits with expected's code and, where expected is (code, words), its output holds those words
+    (holds_words()): as a part of it, or, where the words are a Whole, as a whole message.
     Where words is a tuple, the case states its whole set of problems: the output must hold each of its words, and
     each line of the output that starts with PROBLEM_LINE, as the gate writes a problem, must hold 1 of them."""
     command = [sys.executable, "-I", str(root / "tools" / GATE.name)]
@@ -8093,7 +8122,7 @@ def run_gate(name: str, root: Path, expected) -> list[str]:
     named = words if isinstance(words, tuple) else (words,)
     unnamed = [line for line in output.splitlines() if isinstance(words, tuple) and line.startswith(PROBLEM_LINE)
                and not any(word in line for word in named)]
-    if result.returncode != code or not all(word in output for word in named) or unnamed:
+    if result.returncode != code or not all(holds_words(output, word, code) for word in named) or unnamed:
         return [f"{name}: exit {result.returncode}, expected {code}" + (f" and {words!r}" if words else "")
                 + (f", with {len(unnamed)} problem{'' if len(unnamed) == 1 else 's'} that the case does not name"
                    if unnamed else "")
@@ -8105,25 +8134,34 @@ def problem_set_problems() -> list[str]:
     """A problem unless run_gate(), on a stand-in for the gate that writes 2 problems and exits 1, passes a case that
     names 1 of them as (1, words), fails a case that states that 1 as its whole set, (1, (words,)), saying that the
     case does not name 1 problem, passes a case that states both, and fails a case that states both and words that
-    the output does not hold."""
+    the output does not hold; unless it passes a case that gives 1 of the 2 problems as a Whole and fails a case that
+    gives a part of that problem as a Whole; and unless, on a stand-in that writes 2 lines and exits 0, it passes a
+    case that gives both lines as a Whole and fails a case that gives the first line alone as a Whole."""
     problems: list[str] = []
     with tempfile.TemporaryDirectory() as scratch:
         root = Path(scratch)
         (root / "tools").mkdir()
-        (root / "tools" / GATE.name).write_text(
-            f"import sys\nprint('Install page problems found:\\n{PROBLEM_LINE}qza\\n{PROBLEM_LINE}qzb')\nsys.exit(1)\n",
-            encoding="utf-8")
-        for expected, wanted in (
-                ((1, "qza"), []),
-                ((1, ("qza",)), ["a stand-in: exit 1, expected 1 and ('qza',), with 1 problem that the case does not "
-                                 "name: - qzb"]),
-                ((1, ("qza", "qzb")), []),
-                ((1, ("qza", "qzb", "qzc")), ["a stand-in: exit 1, expected 1 and ('qza', 'qzb', 'qzc'): Install page "
-                                              "problems found:\n  - qza\n  - qzb"])):
-            found = run_gate("a stand-in", root, expected)
-            if found != wanted:
-                problems.append(f"run_gate() gives {found!r} for a gate that writes the problems qza and qzb and a "
-                                f"case that expects {expected!r}, not {wanted!r}")
+        for code, lines, rows in (
+                (1, f"Install page problems found:\\n{PROBLEM_LINE}qza\\n{PROBLEM_LINE}qzb", (
+                    ((1, "qza"), []),
+                    ((1, ("qza",)), ["a stand-in: exit 1, expected 1 and ('qza',), with 1 problem that the case does "
+                                     "not name: - qzb"]),
+                    ((1, ("qza", "qzb")), []),
+                    ((1, ("qza", "qzb", "qzc")), ["a stand-in: exit 1, expected 1 and ('qza', 'qzb', 'qzc'): Install "
+                                                  "page problems found:\n  - qza\n  - qzb"]),
+                    ((1, Whole("qza")), []),
+                    ((1, Whole("qz")), ["a stand-in: exit 1, expected 1 and 'qz': Install page problems found:\n"
+                                        "  - qza\n  - qzb"]))),
+                (0, "qza\\nqzb", (
+                    ((0, Whole("qza\nqzb")), []),
+                    ((0, Whole("qza")), ["a stand-in: exit 0, expected 0 and 'qza': qza\nqzb"])))):
+            (root / "tools" / GATE.name).write_text(f"import sys\nprint('{lines}')\nsys.exit({code})\n",
+                                                    encoding="utf-8")
+            for expected, wanted in rows:
+                found = run_gate("a stand-in", root, expected)
+                if found != wanted:
+                    problems.append(f"run_gate() gives {found!r} for a gate that writes {lines!r} with exit {code} "
+                                    f"and a case that expects {expected!r}, not {wanted!r}")
     return problems
 
 
