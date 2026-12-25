@@ -99,8 +99,12 @@ under a different licence: its part Parts under their own terms
 names vendored third-party material alone, by the NOTICE file. It
 leaves out the Next block. Its callout holds the licensing policy,
 not the owner's note that the section quotes, and stands first, not
-after the summary. This message gives no reason for the difference,
-as for the Next block.
+after the summary. It ends with a sentence on the licence text and
+legal advice in other words than those of the section. This message
+gives no reason for the difference, as for the Next block. The top
+bar has no Licence item: section 2 of the specification places the
+links to this page in the About line and the value paragraph of the
+home page, where both stand.
 
 The plugin sentence. The install page and INSTALL.md carry a new
 sentence on what the plugin install command installs: the plugin
@@ -157,9 +161,11 @@ Gate changes:
   headings carry exactly the ids get, plugin, chat, other-ways and
   moved, in that order. The 4 downloads stand directly in div.doc,
   after the heading with the id get and before the next h2, in no
-  fold. The element with the id check comes directly after the last
-  of them, and directly after it the check fold: 1 closed details
-  that holds the 3 check commands. The general part, from the chat
+  fold. The element with the id check has the same parent as the
+  last of them and comes after it, with no element of that parent
+  between them, and the next element of that parent after it is the
+  check fold: 1 closed details that holds the 3 check commands. The
+  general part, from the chat
   heading to the label with the id pick, holds exactly 1 step list
   and, outside the elements that the gate reads as inert, exactly 1
   link whose href is exactly /use/#test. The page holds exactly 1
@@ -182,8 +188,8 @@ Gate changes:
   div.doc that holds the heading with the id get, which holds 1
   link, directly in it, and no other element. The link carries href
   as its only attribute, holds no element and has text of its own
-  that it reads as visible. That text is read as a browser builds the
-  tree, in which a link that opens inside an open link ends the
+  that the gate reads as visible. That text is read as a browser builds
+  the tree, in which a link that opens inside an open link ends the
   first one. Each of the 3 Markdown downloads has 1 form too: its
   div.download holds exactly the elements that the committed page
   gives it, in that order and nesting, each with exactly the

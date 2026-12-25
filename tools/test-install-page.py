@@ -594,7 +594,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "e59312d37b469610f6782804ba8332f3dedf0c32e190d01c12c16b779f783377"
+GATE_SHA256 = "c7d53b98c18eef95cb05dc9f6ee564c9defcaea97ec6106e14decde45d4b0cfe"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -690,8 +690,8 @@ CLAUDE_LINK = '<a class="btn inline" href="#claude">Claude</a>'
 # gate's rule for that link (its callout_link_problems()), which name it.
 CALLOUT_LINK = '<a href="#other-ai">Other AI systems</a>'
 CALLOUT_START = '<div class="callout"><p>'
-CALLOUT_WHAT = ('the callout link (the link to #other-ai in a div with the class "callout", the link of that '
-                "callout to the route for Other AI systems)")
+CALLOUT_WHAT = ('the callout link (the link whose href is exactly #other-ai in a div with the class "callout", the '
+                "link of that callout to the route for Other AI systems)")
 CALLOUT_FORM = CALLOUT_WHAT + " is not in its 1 form and place"
 CALLOUT_TEXT = CALLOUT_WHAT + ' reads as hidden, or its visible text is not "Other AI systems"'
 SELECT = f"/assets/baseline/select.js?v={BASELINE}"
@@ -1520,8 +1520,8 @@ FORGED_MD_SUM = "the SHA-256 of site/downloads/cleanlanguage-instructions.md"
 SUM_NOT_CODE = 'carries the class "sum" but is not a code'
 SUM_HIDDEN = 'a checksum element (a code with the class "sum") reads as hidden'
 SUM_OUTSIDE = 'sits outside every download (div.download)'
-MOVED_LINK = "holds no link onward to"
-MOVED_EXTRA = "links (a elements), not the 1 link onward to"
+MOVED_LINK = "holds no link whose href is exactly"
+MOVED_EXTRA = "links (a elements), not the 1 link whose href is exactly"
 MOVED_FORM = "is not in the 1 form of a moved id"
 DOWNLOAD_PLACE = "a download (div.download) does not stand directly in div.doc, after the downloads heading"
 MD_FORM = "is not in the 1 form of a Markdown download"
@@ -2127,6 +2127,11 @@ CASES = [
             '<details id="technical"><summary>', '<pre id="technical">').replace("</summary><p>", " ").replace(
             "</p></details>", "</pre>")),
         (1, 'the first element with the "technical" id is a pre, not a details')),
+    ("the technical fold replaced by a main with its id",
+        change_line('<details id="technical">', lambda line: line.replace(
+            '<details id="technical"><summary>', '<main id="technical">').replace("</summary><p>", " ").replace(
+            "</p></details>", "</main>")),
+        (1, 'the first element with the "technical" id is a main, not a details')),
     ("a moved section id moved before the moved heading", move_line('<p id="test">', '<h2 id="moved">'),
         (1, 'the element with the id "test" comes before the heading of the moved sections')),
     ("a route heading moved after the other-ways heading", move_line(OTHER_H3, '<details id="technical">'),
@@ -2182,11 +2187,11 @@ CASES = [
         (1, "a span inside a link back is a span, " + TAG_GIVEN)),
     ("a further link to the test in the general part",
         test_link(lambda link: link + ', <a href="/use/#test">or test it later</a>'),
-        (1, "holds 2 links to /use/#test")),
+        (1, "holds 2 links whose href is exactly /use/#test")),
     ("a further link to the test in a general step",
         in_steps(lambda steps: steps.replace(
             "</span></li></ol>", ' <a href="/use/#test">Test it</a>.</span></li></ol>')),
-        (1, "holds 2 links to /use/#test")),
+        (1, "holds 2 links whose href is exactly /use/#test")),
     ("a further link to the test in a route section",
         edit(PAGE, COPILOT_H3, '<p><a href="/use/#test">Test it</a></p>\n' + COPILOT_H3), 0),
     ("the link back replaced by another plain link",
@@ -2422,7 +2427,7 @@ CASES = [
     ("a download link hidden by the class vh on its p.file",
         edit(PAGE, '<p class="file"><a href="/downloads/cleanlanguage-instructions-8k.md">',
              '<p class="file vh"><a href="/downloads/cleanlanguage-instructions-8k.md">'),
-        (1, 'the download link whose href is "/downloads/cleanlanguage-instructions-8k.md" reads as hidden')),
+        (1, 'the download link whose href is exactly "/downloads/cleanlanguage-instructions-8k.md" reads as hidden')),
     ("the check label moved below the other-ai route", both(
         edit(PAGE, '<p class="lbl blk" id="check">Check your download</p>\n', ""),
         edit(PAGE, '<h3 id="other-ai">Other AI systems</h3>',
@@ -2542,13 +2547,13 @@ CASES = [
     # The general part needs exactly 1 link to /use/#test, which is shown, has visible text and passes the pins of a
     # link back; the first edit of the address hits it, the page's first.
     ("the general part without its link to the test", edit(PAGE, 'href="/use/#test"', 'href="/use/"'),
-        (1, "holds 0 links to /use/#test")),
+        (1, "holds 0 links whose href is exactly /use/#test")),
     ("the general part whose only test link is inside a noscript",
         test_link(lambda link: "<noscript>" + link + "</noscript>"),
-        (1, "holds 0 links to /use/#test")),
+        (1, "holds 0 links whose href is exactly /use/#test")),
     ("the link to the test moved from the general part into a route section",
         move_test_link(lambda link: edit(PAGE, COPILOT_H3, f"<p>{link}</p>\n" + COPILOT_H3)),
-        (1, "holds 0 links to /use/#test")),
+        (1, "holds 0 links whose href is exactly /use/#test")),
     ("the general part whose test link is hidden", edit(PAGE, 'href="/use/#test"', 'href="/use/#test" hidden'),
         (1, "reads as hidden or has no text that reads as visible")),
     ("the general part whose test link is empty", test_link(lambda link: TEST_LINK + "</a>"),
