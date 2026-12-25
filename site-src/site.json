@@ -53,7 +53,7 @@
     {"id": "patterns", "path": "patterns/", "title": "Patterns", "nav_label": "Patterns", "source": "patterns.html", "rail": "list", "scripts": ["copy.js"], "modified": "2026-12-25", "published": "2026-07-27",
      "description": "Spot and remove the AI writing patterns that sound generic: dash overuse, contrast framing, filler, fake enthusiasm, and corporate jargon."},
     {"id": "install", "path": "install/", "title": "Install CleanLanguage", "nav_label": "Install it", "nav_hidden": "CleanLanguage", "source": "install.html", "scripts": ["copy.js"], "modified": "2026-12-25", "published": "2026-07-27",
-     "description": "Download CleanLanguage with its checksum, add it to your AI in 4 steps, and read the short section for Claude, ChatGPT, Gemini, Copilot, or other AI systems, all on 1 page. No command line, coding, or GitHub experience needed."},
+     "description": "Add CleanLanguage to your AI assistant as a plugin or as a skill: the plugin lines for Claude Code, the skill download, what each assistant uses and its help page, the block that keeps it on, the instruction files, and the hash check."},
     {"id": "verify", "path": "verify/", "title": "Verify", "nav_label": "Verify", "source": "verify.html", "scripts": ["copy.js"], "modified": "2026-12-25", "published": "2026-07-27",
      "description": "Optional steps to confirm that the CleanLanguage download matches its published SHA-256 checksum. If you trust the source, you can skip this."},
     {"id": "instructions", "path": "for-ai/", "title": "Instructions", "nav_label": "For AI", "source": "instructions.html", "scripts": ["copy.js"], "modified": "2026-12-25", "published": "2026-08-15",

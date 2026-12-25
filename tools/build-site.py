@@ -42,10 +42,13 @@ Sources
   the committed page to equal and ``tools/test-build-site.py`` pins.
 - ``site-src/pages/<page>.html``: the hand-written content of each page, with
   ``{{token}}`` placeholders.
-- ``site-src/assets/site.css``, optional: only the measured per-site constants
-  ``--sw`` and ``--logo-inset`` (baseline README, "Per-site constants"),
-  loaded after ``baseline.css``, when the statement or the logo changes. This
-  site uses the values shipped in ``baseline.css``, so there is no such file.
+- ``site-src/assets/site.css``, optional: the stylesheet of the site's own,
+  loaded after ``baseline.css`` on every page. It holds the styles of the
+  install page (the 2 choices, the large button and the table of assistants),
+  since the Content-Security-Policy of ``site/_headers`` admits no inline
+  style. It sets neither of the measured per-site constants ``--sw`` and
+  ``--logo-inset`` (baseline README, "Per-site constants"): this site uses
+  the values shipped in ``baseline.css``.
 - Generated from the skill's own files: the Examples pairs
   (``references/examples.md``), the By channel lists
   (``references/context-modes.md``), the checklist (``references/qa-checklist.md``)
@@ -411,9 +414,12 @@ which elements a source may carry; the tree rules below settle where. An
 element is added only after a review of its parsing rules and of those rules.
 
 ``SOURCE_ATTRIBUTES`` admits only the attribute names the committed sources
-use (``alt``, ``aria-hidden``, ``aria-label``, ``class``, ``data-copy``,
-``hidden``, ``href``, ``id``, ``rel``, ``src``, ``tabindex``, ``target`` and
-``type``; no ``details`` carries any). What a browser does with an attribute
+use (``alt``, ``aria-hidden``, ``aria-label``, ``class``, ``colspan``,
+``data-copy``, ``hidden``, ``href``, ``id``, ``rel``, ``role``, ``scope``,
+``src``, ``tabindex``, ``target`` and ``type``; no ``details`` carries any;
+``colspan`` and ``scope`` sit on the ``th`` cells of the install page's
+table and ``role`` on its 2 ``code`` blocks, and none of the 3 hides or
+moves an element). What a browser does with an attribute
 is open-ended: in a ``details`` name group it closes all but 1 open member,
 so a value paragraph inside a later open member is hidden, while every other
 rule reads that member as open and would pass it. The rules model
@@ -492,7 +498,13 @@ comes before its ``span.t``. After the class pins,
 - a ``data-copy`` attribute other than on a ``button.copy`` (so with
   ``hidden``, first in a ``pre.hascopy``) whose value is that pre's ``id``
   and whose content is only the text ``Copy``, as the committed sources
-  write it (``COPY_BUTTON_PIN``): ``copy.js`` selects every
+  write it, or, in the second form that the install page uses
+  (``copy_beside_code()``), on a ``button.copy`` with ``hidden`` that holds
+  only the text ``Copy``, last in a ``pre.oneline`` or ``pre.asktext`` whose
+  only other child is a ``code`` with the ``id`` that is the button's value
+  and that holds no text of its own; ``site-src/assets/site.css`` sets the
+  button back to ``position: static`` there, so a browser shows it in source
+  order (``COPY_BUTTON_PIN``): ``copy.js`` selects every
   ``button[data-copy]``, shows it and, on a copy, replaces its content with
   plain text, whatever its classes, so this pin refuses a hidden, unclassed
   button with ``data-copy`` holding ``About``, a hidden span, then ``this
@@ -719,8 +731,8 @@ SOURCE_ELEMENTS = {"a", "button", "caption", "code", "details", "div", "em", "h1
 # the committed sources use, as with_about() reads them; no details carries any. Adding one is a deliberate change:
 # review first what it makes a browser do (as at a details name group, where a browser closes all but 1 open member),
 # against the rules that read the parsed page.
-SOURCE_ATTRIBUTES = {"alt", "aria-hidden", "aria-label", "class", "data-copy", "hidden", "href", "id", "rel", "src",
-                     "tabindex", "target", "type"}
+SOURCE_ATTRIBUTES = {"alt", "aria-hidden", "aria-label", "class", "colspan", "data-copy", "hidden", "href", "id", "rel",
+                     "role", "scope", "src", "tabindex", "target", "type"}
 # The only class names a page source may carry (module docstring, "Page source grammar"): those the committed sources
 # use, as with_about() reads them. A stylesheet rule can hide or move an element by a class it names, in a descendant
 # selector (.scheme .sun, .figure .stack and, from baseline 1.18.0, table.stack thead set display: none) or alone
@@ -728,11 +740,12 @@ SOURCE_ATTRIBUTES = {"alt", "aria-hidden", "aria-label", "class", "data-copy", "
 # pins it), which the rules do not read apart from the hiding reader's bare single classes. Adding one
 # is a deliberate change: review first what each stylesheet rule that names it does, against the rules that read the
 # parsed page.
-SOURCE_CLASSES = {"accent", "after", "arrow", "before", "blk", "btn", "callout", "clause", "clauses", "code-note",
-                  "copy", "d", "described", "doc", "download", "entries", "file", "first", "gold", "hascopy", "hero",
-                  "hero-art", "hero-text", "inline", "intro", "lbl", "lead", "meta", "n", "next", "num", "pair", "plan",
-                  "prompt-flow", "rail", "rail-logo", "region", "sec", "size", "start", "statement", "steps", "sum",
-                  "t", "tablewrap", "up", "value", "verified", "vh", "wide"}
+SOURCE_CLASSES = {"accent", "after", "arrow", "asktext", "before", "blk", "boxes", "btn", "callout", "choices",
+                  "clause", "clauses", "code-note", "copy", "d", "described", "doc", "download", "entries", "file",
+                  "first", "gold", "hascopy", "hero", "hero-art", "hero-text", "inline", "intro", "lbl", "lead",
+                  "measure-full", "meta", "n", "next", "num", "oneline", "pair", "plan", "prompt-flow", "rail",
+                  "rail-logo", "region", "sec", "size", "start", "statement", "steps", "sub", "sum", "t", "tablewrap",
+                  "up", "value", "verified", "vh", "where", "wide"}
 # The only class names that the landing page source's value region (the div.region nearest its p.value) and the
 # elements inside it may carry: those the committed landing page uses there. No rule of baseline.css of baseline 1.18.0
 # whose class parts are these, wrap and site.json's site_class hides an element or positions one absolutely, other than
@@ -776,7 +789,12 @@ PLACED_CLASSES = {
 # first in a pre.hascopy) whose value is that pre's id and whose content is only the text Copy.
 COPY_BUTTON_PIN = ("copy.js shows every button with data-copy and replaces its content on a copy, so a page source "
                    "carries it only on a button.copy with hidden, first in a pre.hascopy whose id is its value, "
-                   "holding only the text Copy (COPY_BUTTON_PIN)")
+                   "or last in a pre.oneline or pre.asktext, directly after its only other child, a code whose id "
+                   "is its value, holding only the text Copy (COPY_BUTTON_PIN)")
+# The second pinned form of the copy button (copy_beside_code()), which the install page uses: the pre elements with
+# one of these class names hold a code element and then the button, and site-src/assets/site.css sets the button
+# back to position: static there (pre.oneline .copy, pre.asktext .copy), so a browser shows it in source order.
+COPY_BESIDE_CLASSES = {"oneline", "asktext"}
 # The children of the elements whose grid template places them by area, as the committed sources order them: for the
 # element with each class name (for entries, each a inside it), the slots in order, each the element and class names
 # (sorted) that may fill it. Each slot is filled at most once, and the element holds no text other than whitespace,
@@ -891,7 +909,8 @@ UPPERCASE_SELECTORS = (
     "dl.record dt", ".picker a", ".chips a", ".chips button", ".figure svg .t", ".srcview .view h4", ".region .about",
     ".control dt", ".note > .label", ".reg-cap", ".fig .cap", "table.stack td[data-th]::before",
 )
-RESET_SELECTORS = (".lbl.file", "table.matrix tbody th", "table.matrix th .org", ".reg-cap .count", ".navmenu-panel")
+RESET_SELECTORS = (".lbl.file", "table.matrix tbody th", "table.matrix th .org", ".reg-cap .count", ".navmenu-panel",
+                   ".choices .btn.inline")
 # The general categories of the characters, besides VALUE_SPACES and VALUE_SIGNS, that the text of the landing page's
 # value paragraph may hold, read after NFC: letters (Lu, Ll and Lt), decimal digits (Nd), punctuation (P), and
 # currency and math symbols (Sc and Sm). Its text uses Lu, Ll, Nd, Pd and Po today. No Default_Ignorable_Code_Point
@@ -2888,6 +2907,26 @@ def shape_name(tag: str, classes: list[str]) -> str:
     return tag + "".join(f".{name}" for name in sorted(set(classes)))
 
 
+def copy_beside_code(shape: PageScan, index: int) -> bool:
+    """Whether the element at index, as shape reads it, is the copy button in its second pinned form
+    (COPY_BUTTON_PIN): a button.copy with hidden that holds only the text Copy and no element, last in a pre with a
+    class name of COPY_BESIDE_CLASSES that holds no text other than whitespace directly and exactly 2 children, a
+    code and then the button, the button's data-copy value being that code's id."""
+    tag, classes, attrs, _, parent, _ = shape.elements[index]
+    if tag != "button" or "copy" not in classes or "hidden" not in attrs or parent is None:
+        return False
+    above = shape.elements[parent]
+    if above[0] != "pre" or not COPY_BESIDE_CLASSES & set(above[1]) or parent in shape.texts:
+        return False
+    children = [number for number, child in enumerate(shape.elements) if child[4] == parent]
+    if len(children) != 2 or children[1] != index or shape.elements[children[0]][0] != "code":
+        return False
+    target = shape.elements[children[0]][2].get("id")
+    return (bool(target) and attrs.get("data-copy") == target
+            and not any(child[4] == index for child in shape.elements)
+            and "".join(shape.own_texts.get(index, [])) == "Copy")
+
+
 def placement_pin(shape: PageScan, where: str, logo_alt: str | None) -> None:
     """Refuse a page source, as shape (with_about()'s PageScan) reads it, with a class name of PLACED_CLASSES on an
     element other than its pinned element, without its companion classes or attributes, under another parent, or
@@ -2899,8 +2938,9 @@ def placement_pin(shape: PageScan, where: str, logo_alt: str | None) -> None:
     Each refusal names where the start tag starts."""
     for index, (tag, classes, attrs, at, parent, after) in enumerate(shape.elements):
         above = shape.elements[parent] if parent is not None else None
+        beside = copy_beside_code(shape, index)
         for name in classes:
-            if name not in PLACED_CLASSES:
+            if name not in PLACED_CLASSES or (name == "copy" and beside):
                 continue
             element, companions, parents, needs, first = PLACED_CLASSES[name]
             fits = any(wanted == "*" or (above is None if wanted == "" else above is not None and (
@@ -2915,7 +2955,7 @@ def placement_pin(shape: PageScan, where: str, logo_alt: str | None) -> None:
                                  "stylesheet rule places an element with it out of its source order, so a page source "
                                  f"carries it only on {place}, {'first ' if first else ''}inside {inside} "
                                  "(PLACED_CLASSES)")
-        if "data-copy" in attrs and (tag != "button" or "copy" not in classes or above is None
+        if "data-copy" in attrs and not beside and (tag != "button" or "copy" not in classes or above is None
                                      or attrs["data-copy"] != above[2].get("id")
                                      or any(child[4] == index for child in shape.elements)
                                      or "".join(shape.own_texts.get(index, [])) != "Copy"):
@@ -3356,13 +3396,6 @@ def build(
     _, channel_sections = parse_sections(read_text(root, REFS / "context-modes.md"), str(REFS / "context-modes.md"))
     _, checklist_sections = parse_sections(read_text(root, REFS / "qa-checklist.md"), str(REFS / "qa-checklist.md"))
     instructions = read_text(root, DOWNLOADS / "cleanlanguage-instructions.md").rstrip("\n")
-    # Each AI chat assistant has its own setup section on the install page, an h3 with an id (the five per-assistant
-    # pages folded into /install/ under site template 1.2); the home page counts them. The count reads the source
-    # with html.parser, as tools/check-install-page.py reads the built page, so an h3 inside an HTML comment does not
-    # count and the 2 readings agree.
-    families = assistant_sections(read_text(root, SRC / "pages" / "install.html"))
-    if families == 0:
-        raise BuildError("site-src/pages/install.html holds no assistant setup section (an h3 with an id); the home page would read 0 assistants")
     values = {
         "base": base,
         **release,
@@ -3376,7 +3409,6 @@ def build(
         "count.examples": str(example_count),
         "count.channels": str(len(channel_sections)),
         "count.modes": str(operating_mode_count(root)),
-        "count.families": str(families),
         "examples": examples_html,
         "channels": render_reference_sections(channel_sections, "", "Channel", str(REFS / "context-modes.md")),
         "checklist": render_clauses(checklist_sections, str(REFS / "qa-checklist.md")),

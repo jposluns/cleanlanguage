@@ -1,68 +1,84 @@
-<div class="doc"><p class="up"><a href="{{base}}">Home</a></p><p class="lbl first">Install</p>
+<div class="doc"><p class="up"><a href="{{base}}">Home</a></p>
 <h1>Install CleanLanguage</h1>
 <!--rail-->
-<p class="meta">CleanLanguage is a small file of written rules you add to your AI once, so its drafts come out precise, direct, and natural while your facts are kept; you do not need a command line, a developer account, or knowledge of GitHub.</p>
-<p class="lbl sec">Downloads</p>
-<h2 id="get">Download CleanLanguage</h2>
-<p>CleanLanguage comes in 2 forms. Download the one your assistant can use; if you are not sure, get both.{{release.install_lead}}</p>
-<p>For a chat assistant, such as Claude, ChatGPT, Gemini, or Copilot, download a file here, then go to <a href="#chat">the steps for your chat assistant</a>.</p>
-<p class="lbl blk">The skill</p>
-<div class="download"><p class="file"><a href="{{release.zip_url}}" target="_blank" rel="noopener noreferrer">Download the skill ({{release.zip_name}})<span class="vh"> (opens in a new tab)</span></a></p>{{release.sum_block}}<p>For AI assistants that can use skills, like Claude, ChatGPT, Gemini, and Copilot Studio. It installs the full standard so it is available in any chat.</p></div>
-<p class="lbl blk">The instructions file</p>
-<div class="download"><p class="file"><a href="/downloads/cleanlanguage-instructions.md">Download the instructions file (cleanlanguage-instructions.md)</a></p><p class="lbl size">Markdown, full, {{size.full}}, SHA-256</p><code class="sum">{{sum.full}}</code><p>For assistants that cannot use skills. It is the same standard in a text file, in 3 sizes. Pick the largest that your assistant accepts: the 2 smaller files carry less of the finer detail. <a href="https://github.com/jposluns/cleanlanguage/blob/main/site/downloads/cleanlanguage-instructions.md" target="_blank" rel="noopener noreferrer">View the original on GitHub<span class="vh"> (opens in a new tab)</span></a>.</p></div>
-<div class="download"><p class="file"><a href="/downloads/cleanlanguage-instructions-11k.md">Download the {{size.11k}} file (cleanlanguage-instructions-11k.md)</a></p><p class="lbl size">Markdown, condensed, {{size.11k}}, SHA-256</p><code class="sum">{{sum.11k}}</code><p>The condensed instructions file, for assistants with a tighter instruction limit.</p></div>
-<div class="download"><p class="file"><a href="/downloads/cleanlanguage-instructions-8k.md">Download the {{size.8k}} file (cleanlanguage-instructions-8k.md)</a></p><p class="lbl size">Markdown, compact, {{size.8k}}, SHA-256</p><code class="sum">{{sum.8k}}</code><p>The compact instructions file, for a Microsoft 365 Copilot agent and other assistants that cap instructions at 8000 characters.</p></div>
-<p class="lbl blk" id="check">Check your download</p>
-<details><summary>Optional: check that your file arrived as published</summary><p>This check confirms that the file arrived exactly as published, which matters most on an untrusted network.{{release.install_check}} First open a terminal, a window for typed commands, in your Downloads folder:</p>
-<ul><li>On Windows: open your Downloads folder in File Explorer, click the address bar, type <code>powershell</code>, and press Enter.</li><li>On macOS: press Command+Space, type <code>Terminal</code>, press Return, then type <code>cd Downloads</code> and press Return.</li></ul>
-<p>Copy the command for your system, paste it into the window, and press Enter. To check another file, put its name in place of <code>{{release.zip_name}}</code>.</p>
-<p class="lbl blk">Windows (PowerShell)</p>
-<pre id="check-win" class="hascopy"><button class="copy" type="button" data-copy="check-win" hidden>Copy</button>Get-FileHash {{release.zip_name}} -Algorithm SHA256</pre>
-<p class="lbl blk">macOS</p>
-<pre id="check-mac" class="hascopy"><button class="copy" type="button" data-copy="check-mac" hidden>Copy</button>shasum -a 256 {{release.zip_name}}</pre>
-<p class="lbl blk">Linux</p>
-<pre id="check-linux" class="hascopy"><button class="copy" type="button" data-copy="check-linux" hidden>Copy</button>sha256sum {{release.zip_name}}</pre>
-<p>{{release.install_compare}} Letter case does not matter. A match means your copy matches the published file. If the 2 differ, delete the file, download it again, and check once more. If the values still differ after a fresh download, do not install the file and <a href="https://github.com/jposluns/cleanlanguage/issues" target="_blank" rel="noopener noreferrer">report it on GitHub<span class="vh"> (opens in a new tab)</span></a>. The <a href="{{base}}verify/">Verify your download</a> page explains checksums.</p></details>
-<p>The skill downloads from GitHub; if your network blocks it, use the <a href="{{base}}for-ai/">instructions page</a> instead.</p>
-<p class="lbl sec">Plugin</p>
-<h2 id="plugin">Install the plugin in your AI development assistant</h2>
-<p>This section is for Claude Code. Add the shared jposluns plugin marketplace, then install the plugin from it:</p>
-<pre id="plugin-install" class="hascopy"><button class="copy" type="button" data-copy="plugin-install" hidden>Copy</button>/plugin marketplace add jposluns/plugins
-/plugin install cleanlanguage@jposluns</pre>
-<p>The install command installs the plugin from the exact commit of release {{release.version}} that the shared marketplace names, so the installed copy matches that release.</p>
-<p>The release also has the plugin as a zip to read and keep, <a href="{{release.plugin_zip_url}}" target="_blank" rel="noopener noreferrer">{{release.plugin_zip_name}}<span class="vh"> (opens in a new tab)</span></a>, with its checksum in the list <a href="{{release.sums_url}}" target="_blank" rel="noopener noreferrer">SHA256SUMS<span class="vh"> (opens in a new tab)</span></a>.</p>
-<p class="lbl sec">Chat assistants</p>
-<h2 id="chat">Install the skill or the instructions file in your AI chat assistant</h2>
-<p>These steps are for any AI assistant that can install a skill. Use a computer: skill upload is documented for desktop browsers, not for the mobile apps.</p>
-<ol class="steps"><li><span>Download the skill from <a href="#get">the downloads above</a>.</span></li><li><span>Open the page for skills in your assistant.</span></li><li><span>Upload the zip file, and turn the skill on if there is a switch for it.</span></li><li><span>Start a new chat and ask for the skill by name. For example, type <code>Apply the CleanLanguage skill to this text:</code> and paste your text.</span></li></ol>
-<p>Then <a href="{{base}}use/#test">test it</a>, or <a href="{{base}}use/#spelling">choose your spelling</a>.</p>
-<p class="lbl accent blk">No page for skills?</p>
-<div class="callout"><p>If there is none, or the upload is refused, download an instructions file from <a href="#get">the downloads above</a>, or copy its text from the <a href="{{base}}for-ai/">instructions page</a>. Add it as <a href="#other-ai">Other AI systems</a> below describes, or paste it into each new chat with the words: <code>Follow these writing rules for this conversation.</code></p></div>
-<p class="lbl blk" id="pick">Pick your AI</p>
-<p><a class="btn inline" href="#claude">Claude</a> <a class="btn inline" href="#chatgpt">ChatGPT</a> <a class="btn inline" href="#gemini">Gemini</a> <a class="btn inline" href="#copilot">Copilot</a> <a class="btn inline" href="#other-ai">Other AI systems</a></p>
-<h3 id="claude">Claude</h3>
-<p class="verified">Last verified 27 August 2026.</p>
-<p>Click your <strong>name</strong> in the bottom-left corner, then <strong>Settings</strong>, then <strong>Customize</strong> (on a Team account, <strong>Skills</strong> under Customize). Click <strong>Add</strong>, then <strong>Upload skill</strong>, select the zip, and click <strong>Save</strong>.</p>
-<h3 id="chatgpt">ChatGPT</h3>
-<p class="verified">Last verified 27 August 2026.</p>
-<p>Click <strong>Plugins</strong> in the left menu bar, then <strong>Skills</strong> at the top, then the <strong>plus</strong>, then <strong>Upload from your computer</strong>. Select the zip, and click the <strong>X</strong> when the green check mark appears.</p>
-<h3 id="gemini">Gemini</h3>
-<p class="verified">Not tried yet. The steps follow Google&rsquo;s help pages as read on 24 December 2026.</p>
-<p>Open <code>gemini.google.com</code>, then click <strong>Customize</strong>, then <strong>Skills</strong>, then <strong>Create</strong>, then <strong>Upload</strong>. Choose the skill you downloaded and click <strong>Create</strong> at the top; Google is still changing this page, so see <a href="https://support.google.com/gemini/answer/17094296" target="_blank" rel="noopener noreferrer">Google&rsquo;s help on skills in Gemini<span class="vh"> (opens in a new tab)</span></a>. No Skills page, or the upload is refused? Click <strong>Settings</strong> at the bottom, then <strong>Gems</strong>, then <strong>New Gem</strong>, paste the text of the instructions file into the Instructions box, and click <strong>Save</strong>.</p>
-<h3 id="copilot">Copilot</h3>
-<p class="verified">Last verified 1 September 2026.</p>
-<p><strong>Copilot Studio</strong> takes the skill: open <code>copilotstudio.microsoft.com</code>, open your list of agents, click <strong>New agent</strong>, then <strong>Skills</strong>, upload the zip, and finish creating the agent. A <strong>Microsoft 365 Copilot agent</strong> cannot load a skill. To make one, open the agents panel, click <strong>New agent</strong>, then <strong>Skip</strong>, name the agent, paste all of <code>cleanlanguage-instructions-8k.md</code> into the <strong>Instructions</strong> box, and click <strong>Create</strong>.</p>
-<h3 id="other-ai">Other AI systems</h3>
-<p class="verified">Platform-independent, so there is no interface to verify.</p>
-<p>CleanLanguage also works with local models, API-based assistants, and other systems. Add the instructions file as custom instructions, project knowledge, a system prompt, or an attached reference file. Then tell the AI: <code>Use the CleanLanguage instructions for every response unless I explicitly tell you not to.</code></p>
-<details><summary>For a whole organization</summary><ul><li>Claude: an owner uploads the zip once under Organization settings, then Skills, and it then appears for every member.</li><li>ChatGPT: for a team workspace, an administrator opens Workspace settings, then Skills, uploads the zip with the plus, and then sets who has access from the ... menu of the skill.</li><li>Copilot: an administrator creates the agent once in Copilot Studio, then publishes and deploys it to the organization.</li></ul></details>
-<p class="lbl sec">Other ways</p>
-<h2 id="other-ways">Other ways to install</h2>
-<details id="technical"><summary>Install from the GitHub repository (technical users)</summary><p>Developers can install the full Agent Skill from the <a href="https://github.com/jposluns/cleanlanguage" target="_blank" rel="noopener noreferrer">GitHub repository<span class="vh"> (opens in a new tab)</span></a> for ChatGPT, Claude Code, Gemini CLI, and compatible Agent Skills clients.</p></details>
-<h2 id="moved">Sections that moved from this page</h2>
-<p id="test"><a href="{{base}}use/#test">Test it</a></p>
-<p id="specimen"><a href="{{base}}use/#specimen">The specimen</a></p>
-<p id="how-to-use"><a href="{{base}}use/#how-to-use">How to use CleanLanguage</a></p>
-<p id="spelling"><a href="{{base}}use/#spelling">Choose your spelling</a></p>
-<p id="assurance"><a href="{{base}}about/#assurance">Trust and assurance</a></p>
-<div class="next"><p>Try the standard on your own writing.</p><a class="start" href="{{base}}use/">Next: Use CleanLanguage <span class="arrow" aria-hidden="true">&rarr;</span></a></div></div>
+<p class="meta">Add CleanLanguage to the AI assistant you already use, as a plugin or as a skill.</p>
+<ul class="boxes choices measure-full">
+<li id="plugin"><h2>Plugin</h2>
+<p>For Claude Code: run these lines, one at a time.</p>
+<pre class="oneline"><code id="plugin-add">/plugin marketplace add jposluns/plugins</code><button class="copy" type="button" data-copy="plugin-add" aria-label="Copy the first line" hidden>Copy</button></pre>
+<pre class="oneline"><code id="plugin-get">/plugin install cleanlanguage@jposluns</code><button class="copy" type="button" data-copy="plugin-get" aria-label="Copy the second line" hidden>Copy</button></pre></li>
+<li id="skill"><h2>Skill</h2>
+<p>For most other assistants: one file to add.</p>
+<a id="get" class="btn inline" href="{{release.zip_url}}" target="_blank" rel="noopener noreferrer">Download the skill (zip, 62 KB)<span class="vh"> (opens in a new tab)</span></a></li>
+</ul>
+<h2 id="where">How and where to add it</h2>
+<div class="tablewrap"><table class="where"><caption class="vh">What each assistant uses, and its help page</caption>
+<thead><tr><th scope="col">Assistant</th><th scope="col">Use</th><th scope="col">How</th></tr></thead>
+<tbody>
+<tr><th id="chat" colspan="3" scope="rowgroup">Chat assistants</th></tr>
+<tr><td>Claude</td><td><a href="{{release.zip_url}}" target="_blank" rel="noopener noreferrer">Skill zip<span class="vh"> (opens in a new tab)</span></a></td><td><a href="https://support.claude.com/en/articles/12512180-use-skills-in-claude" target="_blank" rel="noopener noreferrer">Claude help<span class="vh"> (opens in a new tab)</span></a></td></tr>
+<tr><td>ChatGPT<span class="sub">Business, Enterprise, Healthcare and Edu plans</span></td><td><a href="{{release.zip_url}}" target="_blank" rel="noopener noreferrer">Skill zip<span class="vh"> (opens in a new tab)</span></a></td><td><a href="https://help.openai.com/en/articles/20001066-skills-in-chatgpt" target="_blank" rel="noopener noreferrer">ChatGPT help<span class="vh"> (opens in a new tab)</span></a></td></tr>
+<tr><td>Gemini</td><td><a href="#instruction-file">Instruction file</a></td><td><a href="https://support.google.com/gemini/answer/17094296" target="_blank" rel="noopener noreferrer">Gemini help<span class="vh"> (opens in a new tab)</span></a></td></tr>
+<tr><td>Grok</td><td><a href="{{release.zip_url}}" target="_blank" rel="noopener noreferrer">Skill zip<span class="vh"> (opens in a new tab)</span></a></td><td><a href="https://grok.com/help/customization/skills" target="_blank" rel="noopener noreferrer">Grok help<span class="vh"> (opens in a new tab)</span></a></td></tr>
+<tr><td>Microsoft 365 Copilot<span class="sub">Premium</span></td><td><a href="#instruction-file">Instruction file</a></td><td><a href="https://support.microsoft.com/en-us/microsoft-365-copilot/create-edit-skills-copilot" target="_blank" rel="noopener noreferrer">Microsoft 365 Copilot help<span class="vh"> (opens in a new tab)</span></a></td></tr>
+<tr><td>Perplexity</td><td><a href="#instruction-file">Instruction file</a></td><td><a href="https://www.perplexity.ai/help-center/en/articles/13914413-how-to-use-computer-skills" target="_blank" rel="noopener noreferrer">Perplexity help<span class="vh"> (opens in a new tab)</span></a></td></tr>
+<tr><td>Manus</td><td><a href="{{release.zip_url}}" target="_blank" rel="noopener noreferrer">Skill zip<span class="vh"> (opens in a new tab)</span></a></td><td><a href="https://manus.im/docs/features/skills" target="_blank" rel="noopener noreferrer">Manus help<span class="vh"> (opens in a new tab)</span></a></td></tr>
+</tbody>
+<tbody>
+<tr><th colspan="3" scope="rowgroup">Development tools</th></tr>
+<tr><td>Claude Code</td><td><a href="#plugin">Plugin</a></td><td><a href="https://code.claude.com/docs/en/plugins/install" target="_blank" rel="noopener noreferrer">Claude Code help<span class="vh"> (opens in a new tab)</span></a></td></tr>
+<tr><td>Codex</td><td><a href="{{release.zip_url}}" target="_blank" rel="noopener noreferrer">Skill<span class="vh"> (opens in a new tab)</span></a></td><td><a href="https://learn.chatgpt.com/docs/build-skills" target="_blank" rel="noopener noreferrer">Codex help<span class="vh"> (opens in a new tab)</span></a></td></tr>
+<tr><td>Cursor / now Grok Build</td><td><a href="{{release.zip_url}}" target="_blank" rel="noopener noreferrer">Skill<span class="vh"> (opens in a new tab)</span></a></td><td><a href="https://docs.grok.com/build/agents-window/help/customization/skills" target="_blank" rel="noopener noreferrer">Grok Build help<span class="vh"> (opens in a new tab)</span></a></td></tr>
+<tr><td>GitHub Copilot</td><td><a href="{{release.zip_url}}" target="_blank" rel="noopener noreferrer">Skill<span class="vh"> (opens in a new tab)</span></a></td><td><a href="https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/add-skills" target="_blank" rel="noopener noreferrer">GitHub Copilot help<span class="vh"> (opens in a new tab)</span></a></td></tr>
+<tr><td>VS Code</td><td><a href="{{release.zip_url}}" target="_blank" rel="noopener noreferrer">Skill<span class="vh"> (opens in a new tab)</span></a></td><td><a href="https://code.visualstudio.com/docs/agent-customization/agent-skills" target="_blank" rel="noopener noreferrer">VS Code help<span class="vh"> (opens in a new tab)</span></a></td></tr>
+<tr><td>Microsoft Copilot Studio</td><td><a href="{{release.zip_url}}" target="_blank" rel="noopener noreferrer">Skill zip<span class="vh"> (opens in a new tab)</span></a></td><td><a href="https://learn.microsoft.com/en-us/microsoft-copilot-studio/agents-experience/skills-add-existing" target="_blank" rel="noopener noreferrer">Microsoft Copilot Studio help<span class="vh"> (opens in a new tab)</span></a></td></tr>
+<tr><td>Antigravity</td><td><a href="{{release.zip_url}}" target="_blank" rel="noopener noreferrer">Skill<span class="vh"> (opens in a new tab)</span></a></td><td><a href="https://antigravity.google/docs/skills/" target="_blank" rel="noopener noreferrer">Antigravity help<span class="vh"> (opens in a new tab)</span></a></td></tr>
+<tr><td>Gemini CLI</td><td><a href="{{release.zip_url}}" target="_blank" rel="noopener noreferrer">Skill<span class="vh"> (opens in a new tab)</span></a></td><td><a href="https://geminicli.com/docs/cli/using-agent-skills/" target="_blank" rel="noopener noreferrer">Gemini CLI help<span class="vh"> (opens in a new tab)</span></a></td></tr>
+<tr><td>Windsurf / now Devin Desktop</td><td><a href="{{release.zip_url}}" target="_blank" rel="noopener noreferrer">Skill<span class="vh"> (opens in a new tab)</span></a></td><td><a href="https://docs.devin.ai/desktop/devin-local/customizations" target="_blank" rel="noopener noreferrer">Devin Desktop help<span class="vh"> (opens in a new tab)</span></a></td></tr>
+<tr><td>JetBrains Junie</td><td><a href="{{release.zip_url}}" target="_blank" rel="noopener noreferrer">Skill<span class="vh"> (opens in a new tab)</span></a></td><td><a href="https://junie.jetbrains.com/docs/agent-skills.html" target="_blank" rel="noopener noreferrer">JetBrains Junie help<span class="vh"> (opens in a new tab)</span></a></td></tr>
+<tr><td>Kiro</td><td><a href="{{release.zip_url}}" target="_blank" rel="noopener noreferrer">Skill<span class="vh"> (opens in a new tab)</span></a></td><td><a href="https://kiro.dev/docs/skills/" target="_blank" rel="noopener noreferrer">Kiro help<span class="vh"> (opens in a new tab)</span></a></td></tr>
+<tr><td>Cline</td><td><a href="{{release.zip_url}}" target="_blank" rel="noopener noreferrer">Skill<span class="vh"> (opens in a new tab)</span></a></td><td><a href="https://docs.cline.bot/customization/skills" target="_blank" rel="noopener noreferrer">Cline help<span class="vh"> (opens in a new tab)</span></a></td></tr>
+<tr><td>OpenCode</td><td><a href="{{release.zip_url}}" target="_blank" rel="noopener noreferrer">Skill<span class="vh"> (opens in a new tab)</span></a></td><td><a href="https://opencode.ai/docs/skills/" target="_blank" rel="noopener noreferrer">OpenCode help<span class="vh"> (opens in a new tab)</span></a></td></tr>
+<tr><td>Replit</td><td><a href="{{release.zip_url}}" target="_blank" rel="noopener noreferrer">Skill<span class="vh"> (opens in a new tab)</span></a></td><td><a href="https://docs.replit.com/features/agent/skills" target="_blank" rel="noopener noreferrer">Replit help<span class="vh"> (opens in a new tab)</span></a></td></tr>
+<tr><td>Another tool</td><td><a href="{{release.zip_url}}" target="_blank" rel="noopener noreferrer">Skill<span class="vh"> (opens in a new tab)</span></a></td><td><a href="https://agentskills.io/clients" target="_blank" rel="noopener noreferrer">Tools that take skills<span class="vh"> (opens in a new tab)</span></a></td></tr>
+</tbody>
+</table></div>
+<h2 id="always">Keep it on</h2>
+<p>Do this once, and CleanLanguage applies to all work going forward.</p>
+<ul class="boxes choices measure-full">
+<li><h2>In a chat assistant</h2><p><strong>For every chat:</strong> paste this into the global instructions in your assistant&rsquo;s settings. <strong>For one project:</strong> paste it into that project&rsquo;s instructions.</p>
+<pre class="asktext"><code id="say-chat" tabindex="0" role="group" aria-label="The block for your instructions">## CleanLanguage: the standard for all writing
+
+- ALWAYS write to the CleanLanguage standard: answers, documents, code comments, commit texts, and messages. Use the CleanLanguage skill (`cleanlanguage`) where it is installed.
+- Precedence, highest first: (1) factual, technical, legal, contractual, policy, and semantic accuracy; (2) the user's stated audience, purpose, tone, length, and format; (3) names, dates, figures, commitments, qualifications, and domain terms; (4) citations, quotations, links, and each claim's tie to its source; (5) organization, clarity, and directness; (6) removal of generic AI patterns.
+- Keep every fact, figure, name, quotation, link target, and stated uncertainty. Never sacrifice correctness to a style rule.
+- Never invent a fact, a source, a citation, or an owner. Mark an inference or an estimate as such.
+- Lead with the answer. Write direct sentences in plain words, with a technical term where it is clearest.
+- No filler: no throat-clearing, meta-commentary, empty intensifiers, softeners, or business jargon.
+- No praise or reassurance unless the situation calls for it. No formulaic negative-to-positive contrasts.
+- No em dash and no en dash: use the punctuation the sentence needs; in a range, a hyphen or `to`.
+- Use Oxford English with -ize spellings, unless the user's instructions select another variant.
+- Check the text against these rules and revise it before you deliver it. Deliver only the finished text; do not mention the rules.</code><button class="copy" type="button" data-copy="say-chat" aria-label="Copy the block for your instructions" hidden>Copy</button></pre></li>
+<li><h2>In a code project</h2><p><strong>For one project:</strong> paste this near the top of CLAUDE.md or AGENTS.md, right after the title. <strong>For all projects:</strong> paste it into the global file, for example <code>~/.claude/CLAUDE.md</code>.</p>
+<pre class="asktext"><code id="say-code" tabindex="0" role="group" aria-label="The block for CLAUDE.md or AGENTS.md">## CleanLanguage: the standard for all writing
+
+- ALWAYS write to the CleanLanguage standard: answers, documents, code comments, commit texts, and messages. Use the CleanLanguage plugin if it is installed; otherwise use the CleanLanguage skill.
+- Precedence, highest first: (1) factual, technical, legal, contractual, policy, and semantic accuracy; (2) the user's stated audience, purpose, tone, length, and format; (3) names, dates, figures, commitments, qualifications, and domain terms; (4) citations, quotations, links, and each claim's tie to its source; (5) organization, clarity, and directness; (6) removal of generic AI patterns.
+- Keep every fact, figure, name, quotation, link target, and stated uncertainty. Never sacrifice correctness to a style rule.
+- Never invent a fact, a source, a citation, or an owner. Mark an inference or an estimate as such.
+- Lead with the answer. Write direct sentences in plain words, with a technical term where it is clearest.
+- No filler: no throat-clearing, meta-commentary, empty intensifiers, softeners, or business jargon.
+- No praise or reassurance unless the situation calls for it. No formulaic negative-to-positive contrasts.
+- No em dash and no en dash: use the punctuation the sentence needs; in a range, a hyphen or `to`.
+- Use Oxford English with -ize spellings, unless the user's instructions select another variant.
+- Check the text against these rules and revise it before you deliver it. Deliver only the finished text; do not mention the rules.</code><button class="copy" type="button" data-copy="say-code" aria-label="Copy the block for CLAUDE.md or AGENTS.md" hidden>Copy</button></pre></li>
+</ul>
+<details><summary>If your assistant doesn&rsquo;t accept skills and needs an instruction file</summary>
+<p id="instruction-file">Use the instruction file. Open it, copy the text, and paste it into your assistant&rsquo;s standing instructions. Take the largest one that fits.</p>
+<ul><li><a href="/downloads/cleanlanguage-instructions.md">Full</a> ({{size.full}})</li><li><a href="/downloads/cleanlanguage-instructions-11k.md">11k</a> (at most 11,000 characters)</li><li><a href="/downloads/cleanlanguage-instructions-8k.md">8k</a> (at most 8,000 characters)</li></ul></details>
+<details><summary>If you want to validate the hash of your download</summary>
+<p>Save the checksum file <a href="{{release.sum_url}}" target="_blank" rel="noopener noreferrer"><code>{{release.zip_name}}.sha256</code><span class="vh"> (opens in a new tab)</span></a> beside the zip. In that folder, on macOS or Linux, run:</p>
+<pre id="check" class="hascopy"><button class="copy" type="button" data-copy="check" aria-label="Copy the command" hidden>Copy</button>shasum -a 256 -c {{release.zip_name}}.sha256</pre>
+<p><strong>OK</strong> after the file name: the download is good.</p>
+<p><strong>FAILED</strong>, or an error: do not use the file. Delete the zip and the checksum file, download both again, and repeat the check. If it fails again, <a href="https://posluns.ca/security/" target="_blank" rel="noopener noreferrer">report it<span class="vh"> (opens in a new tab)</span></a>.</p></details>
+</div>

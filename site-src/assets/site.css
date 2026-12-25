@@ -1,0 +1,24 @@
+/* Install page: the 2 choices, the large button and the table of assistants. Colours come from the palette tokens.
+   The page loads no inline style (the Content-Security-Policy of site/_headers sets style-src 'self'), so these
+   rules live in the stylesheet of the site's own, which tools/build-site.py loads after baseline.css. */
+pre.oneline { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+pre.oneline .copy, pre.asktext .copy { position: static; }
+pre.oneline .copy { margin-left: auto; }
+.boxes.choices { grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); }
+.choices > li { display: flex; flex-direction: column; container-type: inline-size; }
+.doc .choices h2 { font: 700 1.4rem/1.3 "Public Sans", system-ui, sans-serif; margin: 0 0 0.3rem; }
+.choices p { margin: 0 0 0.9rem; }
+/* The longer command is 40 characters: the size follows the box, so that each command stays on 1 line. */
+.choices pre.oneline { margin: 0 0 0.5rem; padding: 0.55rem 0.9rem; font-size: clamp(0.7rem, calc((100cqw - 1.8rem) / 24.2), 0.84rem); }
+.choices pre.oneline:last-child { margin-bottom: 0; }
+.choices pre.asktext { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 0.6rem; margin: 0; padding: 0.8rem 0.9rem; font-size: 0.84rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.choices pre.asktext code { display: block; max-height: 15rem; overflow-y: auto; }
+.choices pre.asktext .copy { align-self: flex-end; }
+.choices .btn.inline { flex: 1 0 auto; display: flex; align-items: center; justify-content: center; min-height: 4.5rem; margin: 0; padding: 1rem 1.2rem; border-radius: 0.5rem; background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-size: 1.15rem; font-weight: 600; line-height: 1.3; letter-spacing: 0; text-transform: none; text-align: center; }
+.choices .btn.inline:hover { background: var(--text); border-color: var(--text); color: var(--bg); }
+.where { max-width: 50rem; }
+.where thead th:first-child { width: 42%; }
+.where thead th:nth-child(2) { width: 24%; }
+.where tbody th { padding-top: 1.5rem; padding-bottom: 0.4rem; color: var(--accent); }
+.where td:first-child { font-weight: 600; }
+@media (max-width: 600px) { .where :is(th, td):not(:last-child) { padding-right: 0.7rem; } .where th { letter-spacing: 0.1em; } }

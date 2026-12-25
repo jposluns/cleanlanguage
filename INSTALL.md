@@ -1,6 +1,6 @@
 # Install CleanLanguage
 
-These instructions cover ChatGPT, Claude, Gemini, Copilot, and other AI systems. The install page of the site, [cleanlanguage.ai/install](https://cleanlanguage.ai/install/), holds the downloads, the general steps for any AI assistant that can install a skill, and a short section for each AI.
+These instructions cover ChatGPT, Claude, Gemini, Copilot, and other AI systems. The install page of the site, [cleanlanguage.ai/install](https://cleanlanguage.ai/install/), holds the plugin lines for Claude Code, the skill download, a table of what each assistant uses with a link to its help page, a block that keeps CleanLanguage on, the instruction files, and the hash check of the download.
 
 Upgrading from a version before 1.0.11? The skill's internal name changed from `clean-language` to `cleanlanguage`, so uploading the new file adds a second skill beside the old one. Remove the old CleanLanguage skill first, then install the new file.
 
