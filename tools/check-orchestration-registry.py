@@ -78,7 +78,10 @@ registry path or an operand echoes it verbatim only when it is safe to print; a 
 control (0x00 to 0x1f, or 0x7f to 0x9f), format (any character of category Cf), line or paragraph
 separator (U+2028, U+2029), or surrogate character is printed repr-escaped (the spelling the operand
 refusals use), so no operand can put raw terminal control bytes, a line break a log viewer honours,
-or visually reordering characters into gate output.
+or visually reordering characters into gate output. An in-process caller passes main() and
+validate() plain str values only: an operand or a registry path of any other type (bytes, a pathlib
+path, an instance of a subclass of str) is refused with exit 1, in a message that names its type and
+never the object.
 """
 import json
 import math
@@ -90,6 +93,12 @@ import stat
 import sys
 import unicodedata
 
+# A known limit: os.path.abspath calls os.getcwd() when __file__ is relative, and that call has no
+# handler here. Python makes the script path absolute at start-up when it can, so __file__ stays
+# relative only when the gate is started by a relative script path from a folder that cannot be named
+# (a removed one, or one deeper than PATH_MAX under a folder that cannot be read; both were run on
+# Linux). The gate then ends here in a traceback with exit 1, before main() and before any operand
+# is read, so it never passes. An absolute script path has no such limit.
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_REGISTRY = os.path.join(ROOT, ".aiqt", "orchestration.json")
 # The vendored hook definitions. The orch_yield_tool PreToolUse matcher there bounds what a `yield_tools`
@@ -325,6 +334,17 @@ def _has_display_unsafe_char(text):
     return any(unicodedata.category(ch) in ("Cc", "Cf", "Cs", "Zl", "Zp") for ch in text)
 
 
+def _type_name(value):
+    # Name the type of a value that is refused for its type, and nothing of the value itself. The
+    # name is read with the descriptor of `type`, which gives the name the interpreter holds for
+    # the class: `type(value).__name__` would give what a metaclass chooses to answer instead. A
+    # class can be given any name, an instance of a str subclass included, so the name is taken as
+    # a plain str of its own characters and printed as its repr, which escapes every character
+    # that is unsafe to print.
+    name = type.__dict__["__name__"].__get__(type(value))
+    return repr(name if type(name) is str else str.__str__(name))
+
+
 def _display(path):
     # Name a registry path or operand in gate output. A safe path is echoed verbatim, so the
     # caller-facing messages keep their long-standing spelling; a path carrying a control (0x00
@@ -472,6 +492,24 @@ def _hook_matcher_tools(event, hook_name, key):
 
 
 def validate(path, absent_refusal=None):
+    # A registry path is a plain str and nothing else. The callers hand one: main() passes an
+    # operand it has put to the same test, or DEFAULT_REGISTRY; the workflow and
+    # tools/run_all_checks.sh start the gate as a process; and the in-process calls of the suite
+    # pass a plain str wherever they expect a verdict, and another object only in the case on
+    # this refusal. Any other object is refused here, first, before any look at a file and
+    # before the object is asked anything. Bytes, a pathlib path, an object with __fspath__, and
+    # an instance of a subclass of str or of bytes can each answer str(), repr(), format(),
+    # os.fspath(), or decode() with a text that names another file than the one the os calls
+    # read, so a rule below would judge one path while the gate opened or named another. The test
+    # is on the type itself: isinstance would let an instance of a str subclass through. It is
+    # there against a mistaken call, not against hostile code in the same process. The
+    # refusal names the type and never the object. From here on `path` is a plain str: the rules,
+    # the lstat, the open, and every message below receive that 1 value.
+    if type(path) is not str:
+        _fail("registry path is an object of the type named {}, not a plain str; the gate reads a "
+              "registry path from a plain str only, and refuses any other object by its type, "
+              "before any look at a file and without asking the object for its "
+              "text".format(_type_name(path)))
     # `absent_refusal`, when given, is the refusal text an operand-shape rule in main() prepared
     # for the case that `path` does not exist: main() does not lstat the operand itself, so the
     # lstat below is the ONE presence decision (no shape rule has an lstat of its own that could
@@ -481,10 +519,25 @@ def validate(path, absent_refusal=None):
     # kernel refuses a NUL inside argv at exec time, and main() refuses a NUL operand before it
     # calls validate(), so only an in-process validate() call can carry one this far; without this
     # check that call would end in an uncaught traceback rather than a verdict.
-    if "\0" in str(path):
+    if "\0" in path:
         _fail("registry path {!r} contains a NUL character; no filesystem path can contain one, so "
               "it is refused rather than raised out of os.lstat as an uncaught "
-              "ValueError".format(str(path)))
+              "ValueError".format(path))
+    # A str path can hold a character that the filesystem encoding cannot encode. On POSIX that
+    # is, with UTF-8, a lone surrogate outside 0xDC80 to 0xDCFF (the form os.fsdecode gives a
+    # byte that is not valid, which encodes back to that byte), and with a narrower encoding,
+    # ASCII for example, every other character outside that encoding as well; both were run on
+    # Linux. os.lstat raises UnicodeEncodeError on such a path, a ValueError as for the NUL, so
+    # it is refused the same way. os.fsencode is the encoding the os calls apply, and no look at
+    # the path. Python decodes the command line with the same encoding and error handler, so an
+    # operand read from it encodes back to its bytes and passes; only an in-process call can
+    # carry such a path.
+    try:
+        os.fsencode(path)
+    except UnicodeEncodeError as exc:
+        _fail("registry path {!r} cannot be encoded for the file system ({}); no filesystem path "
+              "can be spelled that way, so it is refused rather than raised out of os.lstat as an "
+              "uncaught UnicodeEncodeError".format(path, exc.reason))
     # Presence, matching the hook: a genuine FileNotFoundError on lstat is absence (pass); any other
     # stat fault (a permission error, a symlink loop) or a read failure (a dangling symlink follows to a
     # missing target) is a present-but-unreadable registry, which the hook classifies `bad`, so fail
@@ -1132,14 +1185,14 @@ def main(argv):
     #     and is usually the residue of an unset or empty shell variable, as in `... "$REG"`;
     #   - an operand containing a NUL character, which no filesystem path can contain: os.lstat
     #     raises ValueError (not OSError) on it. Without this refusal validate() refuses it instead, but only
-    #     as the single operand, with no leading dash and, if relative, from a folder that exists. The kernel
+    #     as the single operand and with no leading dash. The kernel
     #     refuses a NUL inside argv at exec time, so only an in-process main() call can carry one here;
     #   - an operand whose first character is a Unicode dash (category Pd, such as an en dash, or
     #     the minus sign U+2212): the copy-paste-mangled spelling of an ASCII option, which the
     #     startswith("-") rule above cannot see;
     #   - a RELATIVE operand naming a path that does not exist from the current directory. The
     #     in-tree callers (.github/workflows/orchestration-registry.yml:181 and
-    #     tools/run_all_checks.sh:366) pass the relative ".aiqt/orchestration.json" from the
+    #     tools/run_all_checks.sh:369) pass the relative ".aiqt/orchestration.json" from the
     #     repository root, where the committed registry exists, so a missing relative operand means
     #     the gate was started from the wrong directory, never a deliberately named absent registry;
     #   - an ABSOLUTE operand that ends with "/", "/.", or "/.." and names no existing path: that
@@ -1161,8 +1214,18 @@ def main(argv):
     # A plain ABSOLUTE operand naming a nonexistent path still passes as absent, as does the
     # absolute DEFAULT_REGISTRY: absence keeps the suite inert by design, and an absolute spelling
     # does not depend on where the caller sits.
-    operands = argv[1:]
+    # The operands are taken out of argv once, into a plain list, so the rules, the refusal text,
+    # and validate() all use the same values.
+    operands = list(argv[1:])
     for operand in operands:
+        # An operand is the text of a command-line argument, a plain str. The rules below, and
+        # the refusal text prepared further down, test an operand with its own methods and print
+        # it with {!r}, and an instance of a str subclass can answer both with anything. So any
+        # other type is refused first, by the test validate() applies, naming the type only.
+        if type(operand) is not str:
+            _fail("operand is an object of the type named {}, not a plain str; an operand is the "
+                  "text of a command-line argument, and the gate refuses any other object by its "
+                  "type, without asking the object for its text".format(_type_name(operand)))
         if not operand:
             _fail("operand {!r} is empty; an empty operand cannot name a registry (it is usually "
                   "the residue of an unset shell variable), so it is refused rather than read as "
@@ -1194,11 +1257,19 @@ def main(argv):
     # order of the chain below: relative beats trailing beats "..".
     absent_refusal = None
     if operands and not os.path.isabs(operands[0]):
-        absent_refusal = ("relative operand {!r} does not exist from the current directory ({!r}); the "
+        # The refusal names the current directory for its reader. That is no look at the operand,
+        # and os.getcwd() raises OSError when the directory cannot be named (it was removed, for
+        # example). The failure decides nothing: the text is prepared with words for that case,
+        # and validate() judges the operand by its lstat as it does from any other directory.
+        try:
+            where = repr(os.getcwd())
+        except OSError as exc:
+            where = "which cannot be named: {}".format(exc)
+        absent_refusal = ("relative operand {!r} does not exist from the current directory ({}); the "
                           "in-tree callers pass a relative registry path from the repository root, so a "
                           "missing relative operand means the gate ran in the wrong directory, and it is "
                           "refused rather than read as the path of an absent optional "
-                          "registry".format(operands[0], os.getcwd()))
+                          "registry".format(operands[0], where))
     elif operands and (
             operands[0].endswith("/") or operands[0].endswith("/.") or operands[0].endswith("/..")):
         absent_refusal = ("absolute operand {!r} ends with \"/\", \"/.\", or \"/..\" and names no existing "
