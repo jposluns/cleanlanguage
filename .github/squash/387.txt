@@ -50,10 +50,10 @@ read as a skill-side line.
 
 The texts on the check 6 exemption for site/_headers say what the code
 does: no pair exempts a name while the current pair is not validated.
-Item 10 of the docstring of tools/check-release-links.py says, as the
-docstring of plugin_sentence_problems() does, that the message names
-the release number of a sentence that names another release, or the
-count of sentences when it is not 1.
+The 10th entry in the docstring of tools/check-release-links.py says,
+as the docstring of plugin_sentence_problems() does, that the
+message names the release number of a sentence that names another
+release, or the count of sentences when it is not 1.
 
 tools/check-release-checksum-live.py: the constant SKILL_SIDE, which
 nothing read, and its comment are removed. The docstring gives the
