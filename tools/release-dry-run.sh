@@ -793,6 +793,21 @@ for previous in site/downloads/cleanlanguage-[0-9]*.zip \
     family_files+=("${previous}")
   fi
 done
+# The writer counts each name that starts with cleanlanguage-plugin to the
+# plugin family (family_entries of tools/set-release-links.py), and the 2
+# plugin globs above take only a name with a digit after
+# cleanlanguage-plugin-. So a regular file whose name starts with
+# cleanlanguage-plugin and is not cleanlanguage-plugin-, digits and dots that
+# start with a digit, and .zip or .zip.sha256 stops the run here, with a
+# message that names the file; the loop below reads the version of every
+# other file of family_files. The skill globs take each name that the writer
+# counts to the skill family (SKILL_SIDE).
+for previous in site/downloads/cleanlanguage-plugin*; do
+  if [ -f "${previous}" ] && [ ! -L "${previous}" ]; then
+    [[ "${previous##*/}" =~ ^cleanlanguage-plugin-[0-9][0-9.]*\.zip(\.sha256)?$ ]] \
+      || fail "${previous} is hosted under a name that starts with cleanlanguage-plugin and is not cleanlanguage-plugin-X.Y.Z.zip or cleanlanguage-plugin-X.Y.Z.zip.sha256, so the dry run stops instead of keeping or evicting a file by that name"
+  fi
+done
 # pair_files VERSION: set pair_files to the 4 file paths of the hosted pair of
 # VERSION under site/downloads/, both zips and both sidecars.
 pair_files() {
