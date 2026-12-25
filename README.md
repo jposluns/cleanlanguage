@@ -5,14 +5,14 @@ Clean Language is a cross-platform editorial standard for AI writing. It support
 It removes common AI-writing patterns such as robotic tone, filler, contrast framing, em dashes and en dashes, fake enthusiasm, repeated conclusions, business jargon, and vague claims while preserving factual, technical, legal, policy, contractual, and standards meaning.
 
 <p align="center">
-  <a href="https://cleanlanguage.ai/install/claude/"><img alt="Set up in Claude" src="https://img.shields.io/badge/Set_up_in_Claude-C15F3C?style=for-the-badge&logo=anthropic&logoColor=white"></a>
-  <a href="https://cleanlanguage.ai/install/chatgpt/"><img alt="Set up in ChatGPT" src="https://img.shields.io/badge/Set_up_in_ChatGPT-111111?style=for-the-badge&logo=openai&logoColor=white"></a>
-  <a href="https://cleanlanguage.ai/install/gemini/"><img alt="Set up in Gemini" src="https://img.shields.io/badge/Set_up_in_Gemini-3154D9?style=for-the-badge&logo=googlegemini&logoColor=white"></a>
-  <a href="https://cleanlanguage.ai/install/copilot/"><img alt="Set up in Copilot" src="https://img.shields.io/badge/Set_up_in_Copilot-0A6ED1?style=for-the-badge"></a>
+  <a href="https://cleanlanguage.ai/install/#claude"><img alt="Set up in Claude" src="https://img.shields.io/badge/Set_up_in_Claude-C15F3C?style=for-the-badge&logo=anthropic&logoColor=white"></a>
+  <a href="https://cleanlanguage.ai/install/#chatgpt"><img alt="Set up in ChatGPT" src="https://img.shields.io/badge/Set_up_in_ChatGPT-111111?style=for-the-badge&logo=openai&logoColor=white"></a>
+  <a href="https://cleanlanguage.ai/install/#gemini"><img alt="Set up in Gemini" src="https://img.shields.io/badge/Set_up_in_Gemini-3154D9?style=for-the-badge&logo=googlegemini&logoColor=white"></a>
+  <a href="https://cleanlanguage.ai/install/#copilot"><img alt="Set up in Copilot" src="https://img.shields.io/badge/Set_up_in_Copilot-0A6ED1?style=for-the-badge"></a>
 </p>
 
 <p align="center">
-  <a href="https://cleanlanguage.ai/install/">Detailed installation instructions</a> ·
+  <a href="https://cleanlanguage.ai/install/">Install CleanLanguage</a> ·
   <a href="https://cleanlanguage.ai">Project website</a> ·
   <a href="INSTALL.md">Repository installation guide</a>
 </p>
@@ -34,7 +34,7 @@ Clean Language uses 1 canonical skill definition for Claude, ChatGPT, Gemini, Co
 
 - **Claude:** download the packaged Skill, upload it through Claude's Skills interface, and enable it.
 - **ChatGPT:** create or upload a Skill using the Clean Language instructions.
-- **Gemini:** create a reusable Gem or install the Agent Skill through Gemini CLI.
+- **Gemini:** upload the Skill, create a Gem on an account without a Skills page, or install the Agent Skill through Gemini CLI.
 - **Copilot Studio:** create an agent and upload the full skill zip (recommended). **Microsoft 365 Copilot agent:** create the agent, paste the 8k instructions, and add the full standard as reference.
 - **Other AI systems:** use the portable instructions as custom instructions, project knowledge, or a system prompt.
 
