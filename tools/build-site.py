@@ -35,6 +35,9 @@ Sources
   and says that it appears after that version is published, once a separate
   site update (the post-release steps ``flip_steps()`` names) adds it, and to
   compare the checksum of the downloaded file with it then (``sum_tokens()``).
+  In that state the install page's hash fold holds 1 paragraph with no link,
+  command or Copy button (``hash_fold()``), and its download button states no
+  size (``zip_size()``).
   ``verify_download_block()`` renders the verify page's download block alone,
   which ``tools/check-release-links.py`` and
   ``tools/check-release-checksum-live.py`` require on the page, and
@@ -977,7 +980,7 @@ NEAR_PLACEHOLDER_ZEROS = 56
 # The verify page's own words for each state of its checksum (sum_tokens()): part of the note that stands in for the
 # checksum while release.json holds the placeholder, and the start of the sentence that shows the published checksum.
 # Section 4 of site-src/pages/disclosure.html quotes both, and tools/test-build-site.py fails if either is missing from
-# that section.
+# that section. The install page's hash fold holds the first too while release.json holds the placeholder (hash_fold()).
 CHECKSUM_PENDING_NOTE = "appears here after that version is published, once a separate site update adds it"
 CHECKSUM_PUBLISHED_PHRASE = "The published checksum for version"
 # The form of a page path of site-src/site.json other than the empty path of the home page, matched against the whole
@@ -1362,39 +1365,33 @@ def release_tokens(version: str, tag: str, checksum: str) -> dict:
         "release.plugin_zip_url": f"https://github.com/{REPO_SLUG}/releases/download/{tag}/{plugin_zip_name}",
         "release.sums_url": f"https://github.com/{REPO_SLUG}/releases/download/{tag}/SHA256SUMS",
         **sum_tokens(version, checksum, f"{zip_url}.sha256"),
-        **install_tokens(version, checksum),
+        "release.hash_fold": hash_fold(version, checksum, zip_name, f"{zip_url}.sha256"),
     }
 
 
-def install_tokens(version: str, checksum: str) -> dict:
-    """The install page's sentences on the checksums of its downloads in each state of release.json, as
-    release.sum_lead is the verify page's: the lead of the downloads (release.install_lead), the comparison sentence
-    that opens the check procedure (release.install_check) and the comparison step after the commands
-    (release.install_compare). With a published checksum all 4 downloads show a checksum, and the 3 sentences say
-    so. While the checksum is the zero placeholder only the 3 instructions files show one (the skill download shows
-    the note of sum_tokens() in its place), so the 3 sentences name the instructions files alone, and the second
-    says of the skill what that note says, in its words: that its checksum appears after the version is published,
-    once a separate site update adds it, and that the reader compares the checksum of the file with it then."""
+def hash_fold(version: str, checksum: str, zip_name: str, sum_url: str) -> str:
+    """What the install page's fold on the hash of the download holds after its summary (release.hash_fold), in each
+    state of release.json. With a published checksum: the link to the checksum file, the command for macOS and Linux
+    (pre#check) and the command for Windows (pre#check-win), each with its Copy button and the result that shows a
+    good download, and what to do when the check fails. While the checksum is the zero placeholder: 1 paragraph with
+    the id check, in the words of CHECKSUM_PENDING_NOTE, with no link, command or button."""
     if checksum == PLACEHOLDER_CHECKSUM:
-        return {
-            "release.install_lead": " Each instructions file shows its SHA-256 checksum under its link, and the check "
-                                    "procedure follows the downloads.",
-            "release.install_check": " Calculate the checksum of the file you downloaded. For an instructions file, "
-                                     "compare it with the value shown under its download link above. The checksum "
-                                     f"for version {version} of the skill appears under its link after that version "
-                                     "is published, once a separate site update adds it; compare the checksum of "
-                                     "your file with it then.",
-            "release.install_compare": "For an instructions file, compare the value your computer prints with the "
-                                       "checksum shown under the file you downloaded.",
-        }
-    return {
-        "release.install_lead": " Each download shows its SHA-256 checksum under its link, and the check procedure "
-                                "follows the downloads.",
-        "release.install_check": " Calculate the checksum of the file you downloaded and compare it with the value "
-                                 "shown under its download link above.",
-        "release.install_compare": "Compare the value your computer prints with the checksum shown under the file "
-                                   "you downloaded.",
-    }
+        return f'<p id="check">The checksum file for version {version} {CHECKSUM_PENDING_NOTE}.</p>'
+    return "\n".join((
+        f"<p>Save the checksum file {external(sum_url, f'<code>{zip_name}.sha256</code>')} beside the zip. In that "
+        "folder, on macOS or Linux, run:</p>",
+        '<pre id="check" class="hascopy"><button class="copy" type="button" data-copy="check" '
+        f'aria-label="Copy the command for macOS and Linux" hidden>Copy</button>shasum -a 256 -c {zip_name}.sha256</pre>',
+        "<p><strong>OK</strong> after the file name: the download is good.</p>",
+        "<p>On Windows, in PowerShell, run:</p>",
+        '<pre id="check-win" class="hascopy"><button class="copy" type="button" data-copy="check-win" '
+        f'aria-label="Copy the command for Windows" hidden>Copy</button>Get-FileHash {zip_name} -Algorithm SHA256</pre>',
+        "<p>Open the checksum file in Notepad. Compare the hash that PowerShell prints with the one in the file; "
+        "letter case does not matter. <strong>The same</strong>: the download is good.</p>",
+        "<p><strong>FAILED</strong>, a different hash, or an error: do not use the file. Delete the zip and the "
+        "checksum file, download both again, and repeat the check. If it fails again, "
+        f"{external('https://posluns.ca/security/', 'report it')}.</p>",
+    ))
 
 
 def sum_tokens(version: str, checksum: str, sum_url: str) -> dict:
@@ -3284,28 +3281,18 @@ def file_sha256(root: Path, name: str) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-class SectionCounter(HTMLParser):
-    """The number of assistant setup sections in install page markup: each h3 start tag with an id attribute, read
-    with html.parser, so an h3 inside an HTML comment does not count and the count agrees with the h3 elements that
-    tools/check-install-page.py reads on the built page (its route_checked holds every h3 to a family id)."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.count = 0
-
-    def handle_starttag(self, tag: str, attrs) -> None:
-        if tag == "h3" and any(name == "id" for name, _ in attrs):
-            self.count += 1
-
-    def handle_startendtag(self, tag: str, attrs) -> None:
-        self.handle_starttag(tag, attrs)
-
-
-def assistant_sections(markup: str) -> int:
-    counter = SectionCounter()
-    counter.feed(markup)
-    counter.close()
-    return counter.count
+def zip_size(root: Path, release: dict) -> str:
+    """What the install page's download button says of the skill zip (size.zip): "zip, N KB", with N KB as file_kb()
+    gives it for the zip of the release hosted under site/downloads/, when release.json holds a published checksum
+    and that file has it as its SHA-256; otherwise "zip" alone, with no size: while the checksum is the zero
+    placeholder, while no file has the zip's name there, and while the file there has another SHA-256."""
+    name = release["release.zip_name"]
+    if release["release.checksum"] == PLACEHOLDER_CHECKSUM:
+        return "zip"
+    require_input_folders(root, DOWNLOADS / name)
+    if not os.path.lexists(root / DOWNLOADS / name) or file_sha256(root, name) != release["release.checksum"]:
+        return "zip"
+    return f"zip, {file_kb(root, name)}"
 
 
 def file_chars(root: Path, name: str) -> str:
@@ -3399,6 +3386,7 @@ def build(
     values = {
         "base": base,
         **release,
+        "size.zip": zip_size(root, release),
         "size.full": file_kb(root, "cleanlanguage-instructions.md"),
         "size.11k": file_kb(root, "cleanlanguage-instructions-11k.md"),
         "size.8k": file_kb(root, "cleanlanguage-instructions-8k.md"),

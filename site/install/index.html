@@ -78,23 +78,24 @@
 <pre class="oneline"><code id="plugin-get">/plugin install cleanlanguage@jposluns</code><button class="copy" type="button" data-copy="plugin-get" aria-label="Copy the second line" hidden>Copy</button></pre></li>
 <li id="skill"><h2>Skill</h2>
 <p>For most other assistants: one file to add.</p>
+<p>Add it on a computer: skill upload is documented for desktop browsers, not for mobile apps. The zip comes from GitHub; if your network blocks that, use the <a href="#instruction-file">instruction file</a>.</p>
 <a id="get" class="btn inline" href="https://github.com/jposluns/cleanlanguage/releases/download/v1.0.19/cleanlanguage-1.0.19.zip" target="_blank" rel="noopener noreferrer">Download the skill (zip, 62 KB)<span class="vh"> (opens in a new tab)</span></a></li>
 </ul>
 <h2 id="where">How and where to add it</h2>
-<div class="tablewrap"><table class="where"><caption class="vh">What each assistant uses, and its help page</caption>
+<div id="pick" class="tablewrap"><table class="where"><caption class="vh">What each assistant uses, and its help page</caption>
 <thead><tr><th scope="col">Assistant</th><th scope="col">Use</th><th scope="col">How</th></tr></thead>
 <tbody>
 <tr><th id="chat" colspan="3" scope="rowgroup">Chat assistants</th></tr>
-<tr><td>Claude</td><td><a href="https://github.com/jposluns/cleanlanguage/releases/download/v1.0.19/cleanlanguage-1.0.19.zip" target="_blank" rel="noopener noreferrer">Skill zip<span class="vh"> (opens in a new tab)</span></a></td><td><a href="https://support.claude.com/en/articles/12512180-use-skills-in-claude" target="_blank" rel="noopener noreferrer">Claude help<span class="vh"> (opens in a new tab)</span></a></td></tr>
-<tr><td>ChatGPT<span class="sub">Business, Enterprise, Healthcare and Edu plans</span></td><td><a href="https://github.com/jposluns/cleanlanguage/releases/download/v1.0.19/cleanlanguage-1.0.19.zip" target="_blank" rel="noopener noreferrer">Skill zip<span class="vh"> (opens in a new tab)</span></a></td><td><a href="https://help.openai.com/en/articles/20001066-skills-in-chatgpt" target="_blank" rel="noopener noreferrer">ChatGPT help<span class="vh"> (opens in a new tab)</span></a></td></tr>
-<tr><td>Gemini</td><td><a href="#instruction-file">Instruction file</a></td><td><a href="https://support.google.com/gemini/answer/17094296" target="_blank" rel="noopener noreferrer">Gemini help<span class="vh"> (opens in a new tab)</span></a></td></tr>
+<tr id="claude"><td>Claude</td><td><a href="https://github.com/jposluns/cleanlanguage/releases/download/v1.0.19/cleanlanguage-1.0.19.zip" target="_blank" rel="noopener noreferrer">Skill zip<span class="vh"> (opens in a new tab)</span></a></td><td><a href="https://support.claude.com/en/articles/12512180-use-skills-in-claude" target="_blank" rel="noopener noreferrer">Claude help<span class="vh"> (opens in a new tab)</span></a></td></tr>
+<tr id="chatgpt"><td>ChatGPT<span class="sub">Business, Enterprise, Healthcare and Edu plans</span></td><td><a href="https://github.com/jposluns/cleanlanguage/releases/download/v1.0.19/cleanlanguage-1.0.19.zip" target="_blank" rel="noopener noreferrer">Skill zip<span class="vh"> (opens in a new tab)</span></a></td><td><a href="https://help.openai.com/en/articles/20001066-skills-in-chatgpt" target="_blank" rel="noopener noreferrer">ChatGPT help<span class="vh"> (opens in a new tab)</span></a></td></tr>
+<tr id="gemini"><td>Gemini</td><td><a href="#instruction-file">Instruction file</a></td><td><a href="https://support.google.com/gemini/answer/17094296" target="_blank" rel="noopener noreferrer">Gemini help<span class="vh"> (opens in a new tab)</span></a></td></tr>
 <tr><td>Grok</td><td><a href="https://github.com/jposluns/cleanlanguage/releases/download/v1.0.19/cleanlanguage-1.0.19.zip" target="_blank" rel="noopener noreferrer">Skill zip<span class="vh"> (opens in a new tab)</span></a></td><td><a href="https://grok.com/help/customization/skills" target="_blank" rel="noopener noreferrer">Grok help<span class="vh"> (opens in a new tab)</span></a></td></tr>
-<tr><td>Microsoft 365 Copilot<span class="sub">Premium</span></td><td><a href="#instruction-file">Instruction file</a></td><td><a href="https://support.microsoft.com/en-us/microsoft-365-copilot/create-edit-skills-copilot" target="_blank" rel="noopener noreferrer">Microsoft 365 Copilot help<span class="vh"> (opens in a new tab)</span></a></td></tr>
+<tr id="copilot"><td>Microsoft 365 Copilot<span class="sub">Premium</span></td><td><a href="#instruction-file">Instruction file</a></td><td><a href="https://support.microsoft.com/en-us/microsoft-365-copilot/create-edit-skills-copilot" target="_blank" rel="noopener noreferrer">Microsoft 365 Copilot help<span class="vh"> (opens in a new tab)</span></a></td></tr>
 <tr><td>Perplexity</td><td><a href="#instruction-file">Instruction file</a></td><td><a href="https://www.perplexity.ai/help-center/en/articles/13914413-how-to-use-computer-skills" target="_blank" rel="noopener noreferrer">Perplexity help<span class="vh"> (opens in a new tab)</span></a></td></tr>
 <tr><td>Manus</td><td><a href="https://github.com/jposluns/cleanlanguage/releases/download/v1.0.19/cleanlanguage-1.0.19.zip" target="_blank" rel="noopener noreferrer">Skill zip<span class="vh"> (opens in a new tab)</span></a></td><td><a href="https://manus.im/docs/features/skills" target="_blank" rel="noopener noreferrer">Manus help<span class="vh"> (opens in a new tab)</span></a></td></tr>
 </tbody>
-<tbody>
-<tr><th colspan="3" scope="rowgroup">Development tools</th></tr>
+<tbody id="other-ways">
+<tr><th id="technical" colspan="3" scope="rowgroup">Development tools</th></tr>
 <tr><td>Claude Code</td><td><a href="#plugin">Plugin</a></td><td><a href="https://code.claude.com/docs/en/plugins/install" target="_blank" rel="noopener noreferrer">Claude Code help<span class="vh"> (opens in a new tab)</span></a></td></tr>
 <tr><td>Codex</td><td><a href="https://github.com/jposluns/cleanlanguage/releases/download/v1.0.19/cleanlanguage-1.0.19.zip" target="_blank" rel="noopener noreferrer">Skill<span class="vh"> (opens in a new tab)</span></a></td><td><a href="https://learn.chatgpt.com/docs/build-skills" target="_blank" rel="noopener noreferrer">Codex help<span class="vh"> (opens in a new tab)</span></a></td></tr>
 <tr><td>Cursor / now Grok Build</td><td><a href="https://github.com/jposluns/cleanlanguage/releases/download/v1.0.19/cleanlanguage-1.0.19.zip" target="_blank" rel="noopener noreferrer">Skill<span class="vh"> (opens in a new tab)</span></a></td><td><a href="https://docs.grok.com/build/agents-window/help/customization/skills" target="_blank" rel="noopener noreferrer">Grok Build help<span class="vh"> (opens in a new tab)</span></a></td></tr>
@@ -112,44 +113,50 @@
 <tr><td>Another tool</td><td><a href="https://github.com/jposluns/cleanlanguage/releases/download/v1.0.19/cleanlanguage-1.0.19.zip" target="_blank" rel="noopener noreferrer">Skill<span class="vh"> (opens in a new tab)</span></a></td><td><a href="https://agentskills.io/clients" target="_blank" rel="noopener noreferrer">Tools that take skills<span class="vh"> (opens in a new tab)</span></a></td></tr>
 </tbody>
 </table></div>
+<p>For now, Gemini, Microsoft 365 Copilot, and Perplexity use the instruction file.</p>
 <h2 id="always">Keep it on</h2>
 <p>Do this once, and CleanLanguage applies to all work going forward.</p>
 <ul class="boxes choices measure-full">
 <li><h2>In a chat assistant</h2><p><strong>For every chat:</strong> paste this into the global instructions in your assistant&rsquo;s settings. <strong>For one project:</strong> paste it into that project&rsquo;s instructions.</p>
 <pre class="asktext"><code id="say-chat" tabindex="0" role="group" aria-label="The block for your instructions">## CleanLanguage: the standard for all writing
 
-- ALWAYS write to the CleanLanguage standard: answers, documents, code comments, commit texts, and messages. Use the CleanLanguage skill (`cleanlanguage`) where it is installed.
+- ALWAYS write to the CleanLanguage standard: answers, documents, code comments, commit texts, and messages. Use the `cleanlanguage` skill where it is installed.
 - Precedence, highest first: (1) factual, technical, legal, contractual, policy, and semantic accuracy; (2) the user's stated audience, purpose, tone, length, and format; (3) names, dates, figures, commitments, qualifications, and domain terms; (4) citations, quotations, links, and each claim's tie to its source; (5) organization, clarity, and directness; (6) removal of generic AI patterns.
-- Keep every fact, figure, name, quotation, link target, and stated uncertainty. Never sacrifice correctness to a style rule.
-- Never invent a fact, a source, a citation, or an owner. Mark an inference or an estimate as such.
+- Keep every fact, figure, name, quotation, link target, and stated uncertainty. Never trade correctness for style.
+- Never invent a fact, source, citation, or owner. Mark an inference or estimate as such.
 - Lead with the answer. Write direct sentences in plain words, with a technical term where it is clearest.
-- No filler: no throat-clearing, meta-commentary, empty intensifiers, softeners, or business jargon.
-- No praise or reassurance unless the situation calls for it. No formulaic negative-to-positive contrasts.
-- No em dash and no en dash: use the punctuation the sentence needs; in a range, a hyphen or `to`.
-- Use Oxford English with -ize spellings, unless the user's instructions select another variant.
-- Check the text against these rules and revise it before you deliver it. Deliver only the finished text; do not mention the rules.</code><button class="copy" type="button" data-copy="say-chat" aria-label="Copy the block for your instructions" hidden>Copy</button></pre></li>
+- No filler: throat-clearing, meta-commentary, empty intensifiers, softeners, or business jargon.
+- No praise or reassurance unless the situation needs it. No formulaic negative-to-positive contrasts.
+- No em or en dash: use the punctuation the sentence needs; in a range, a hyphen or `to`.
+- Use Oxford English with -ize spellings unless the user selects another variant.
+- Quoted text keeps its own dashes and spelling.
+- Check the text against these rules and revise it before delivery. Deliver only the finished text; do not mention the rules, but report any problem you found.</code><button class="copy" type="button" data-copy="say-chat" aria-label="Copy the block for your instructions" hidden>Copy</button></pre></li>
 <li><h2>In a code project</h2><p><strong>For one project:</strong> paste this near the top of CLAUDE.md or AGENTS.md, right after the title. <strong>For all projects:</strong> paste it into the global file, for example <code>~/.claude/CLAUDE.md</code>.</p>
 <pre class="asktext"><code id="say-code" tabindex="0" role="group" aria-label="The block for CLAUDE.md or AGENTS.md">## CleanLanguage: the standard for all writing
 
 - ALWAYS write to the CleanLanguage standard: answers, documents, code comments, commit texts, and messages. Use the CleanLanguage plugin if it is installed; otherwise use the CleanLanguage skill.
 - Precedence, highest first: (1) factual, technical, legal, contractual, policy, and semantic accuracy; (2) the user's stated audience, purpose, tone, length, and format; (3) names, dates, figures, commitments, qualifications, and domain terms; (4) citations, quotations, links, and each claim's tie to its source; (5) organization, clarity, and directness; (6) removal of generic AI patterns.
-- Keep every fact, figure, name, quotation, link target, and stated uncertainty. Never sacrifice correctness to a style rule.
-- Never invent a fact, a source, a citation, or an owner. Mark an inference or an estimate as such.
+- Keep every fact, figure, name, quotation, link target, and stated uncertainty. Never trade correctness for style.
+- Never invent a fact, source, citation, or owner. Mark an inference or estimate as such.
 - Lead with the answer. Write direct sentences in plain words, with a technical term where it is clearest.
-- No filler: no throat-clearing, meta-commentary, empty intensifiers, softeners, or business jargon.
-- No praise or reassurance unless the situation calls for it. No formulaic negative-to-positive contrasts.
-- No em dash and no en dash: use the punctuation the sentence needs; in a range, a hyphen or `to`.
-- Use Oxford English with -ize spellings, unless the user's instructions select another variant.
-- Check the text against these rules and revise it before you deliver it. Deliver only the finished text; do not mention the rules.</code><button class="copy" type="button" data-copy="say-code" aria-label="Copy the block for CLAUDE.md or AGENTS.md" hidden>Copy</button></pre></li>
+- No filler: throat-clearing, meta-commentary, empty intensifiers, softeners, or business jargon.
+- No praise or reassurance unless the situation needs it. No formulaic negative-to-positive contrasts.
+- No em or en dash: use the punctuation the sentence needs; in a range, a hyphen or `to`.
+- Use Oxford English with -ize spellings unless the user selects another variant.
+- Quoted text keeps its own dashes and spelling.
+- Check the text against these rules and revise it before delivery. Deliver only the finished text; do not mention the rules, but report any problem you found.</code><button class="copy" type="button" data-copy="say-code" aria-label="Copy the block for CLAUDE.md or AGENTS.md" hidden>Copy</button></pre></li>
 </ul>
 <details><summary>If your assistant doesn&rsquo;t accept skills and needs an instruction file</summary>
 <p id="instruction-file">Use the instruction file. Open it, copy the text, and paste it into your assistant&rsquo;s standing instructions. Take the largest one that fits.</p>
-<ul><li><a href="/downloads/cleanlanguage-instructions.md">Full</a> (29 KB)</li><li><a href="/downloads/cleanlanguage-instructions-11k.md">11k</a> (at most 11,000 characters)</li><li><a href="/downloads/cleanlanguage-instructions-8k.md">8k</a> (at most 8,000 characters)</li></ul></details>
+<ul id="other-ai"><li><a href="/downloads/cleanlanguage-instructions.md">Full</a> (29 KB)</li><li><a href="/downloads/cleanlanguage-instructions-11k.md">11k</a> (at most 11,000 characters)</li><li><a href="/downloads/cleanlanguage-instructions-8k.md">8k</a> (at most 8,000 characters)</li></ul></details>
 <details><summary>If you want to validate the hash of your download</summary>
 <p>Save the checksum file <a href="https://github.com/jposluns/cleanlanguage/releases/download/v1.0.19/cleanlanguage-1.0.19.zip.sha256" target="_blank" rel="noopener noreferrer"><code>cleanlanguage-1.0.19.zip.sha256</code><span class="vh"> (opens in a new tab)</span></a> beside the zip. In that folder, on macOS or Linux, run:</p>
-<pre id="check" class="hascopy"><button class="copy" type="button" data-copy="check" aria-label="Copy the command" hidden>Copy</button>shasum -a 256 -c cleanlanguage-1.0.19.zip.sha256</pre>
+<pre id="check" class="hascopy"><button class="copy" type="button" data-copy="check" aria-label="Copy the command for macOS and Linux" hidden>Copy</button>shasum -a 256 -c cleanlanguage-1.0.19.zip.sha256</pre>
 <p><strong>OK</strong> after the file name: the download is good.</p>
-<p><strong>FAILED</strong>, or an error: do not use the file. Delete the zip and the checksum file, download both again, and repeat the check. If it fails again, <a href="https://posluns.ca/security/" target="_blank" rel="noopener noreferrer">report it<span class="vh"> (opens in a new tab)</span></a>.</p></details>
+<p>On Windows, in PowerShell, run:</p>
+<pre id="check-win" class="hascopy"><button class="copy" type="button" data-copy="check-win" aria-label="Copy the command for Windows" hidden>Copy</button>Get-FileHash cleanlanguage-1.0.19.zip -Algorithm SHA256</pre>
+<p>Open the checksum file in Notepad. Compare the hash that PowerShell prints with the one in the file; letter case does not matter. <strong>The same</strong>: the download is good.</p>
+<p><strong>FAILED</strong>, a different hash, or an error: do not use the file. Delete the zip and the checksum file, download both again, and repeat the check. If it fails again, <a href="https://posluns.ca/security/" target="_blank" rel="noopener noreferrer">report it<span class="vh"> (opens in a new tab)</span></a>.</p></details>
 </div></div>
 </main>
 <footer class="family wrap"><div class="bar"><ul class="cards rainbow" aria-label="The 7 project sites"><li class="slice slice-4"><a class="card" href="/" aria-current="page"><img src="/assets/baseline/logos/cleanlanguage.svg" alt=""><span class="cname">CleanLanguage<span class="tld">.ai</span></span><span class="vh"> (this site)</span></a></li><li class="slice slice-5"><a class="card" href="https://aiqt.ai/" target="_blank" rel="noopener noreferrer"><img src="/assets/baseline/logos/aiqt.svg" alt=""><span class="cname">AIQT<span class="tld">.ai</span></span><span class="vh"> (opens in a new tab)</span></a></li><li class="slice slice-6"><a class="card" href="https://grclibrary.ai/" target="_blank" rel="noopener noreferrer"><img src="/assets/baseline/logos/grclibrary.svg" alt=""><span class="cname">GRCLibrary<span class="tld">.ai</span></span><span class="vh"> (opens in a new tab)</span></a></li><li class="slice slice-1"><a class="card" href="https://secureconfig.ai/" target="_blank" rel="noopener noreferrer"><img src="/assets/baseline/logos/secureconfig.svg" alt=""><span class="cname">SecureConfig<span class="tld">.ai</span></span><span class="vh"> (opens in a new tab)</span></a></li><li class="slice slice-2"><a class="card" href="https://opfiles.ai/" target="_blank" rel="noopener noreferrer"><img src="/assets/baseline/logos/opfiles.svg" alt=""><span class="cname">OPFiles<span class="tld">.ai</span></span><span class="vh"> (opens in a new tab)</span></a></li><li class="slice slice-3"><a class="card" href="https://auditthis.ai/" target="_blank" rel="noopener noreferrer"><img src="/assets/baseline/logos/auditthis.svg" alt=""><span class="cname">AuditThis<span class="tld">.ai</span></span><span class="vh"> (opens in a new tab)</span></a></li><li class="slice slice-vr"><a class="card" href="https://vendorreplies.ai/" target="_blank" rel="noopener noreferrer"><img src="/assets/baseline/logos/vendorreplies.png" alt=""><span class="cname">VendorReplies<span class="tld">.ai</span></span><span class="vh"> (opens in a new tab)</span></a></li></ul><ul class="tail" aria-label="Jeff Posluns elsewhere"><li class="tile tile-1"><a class="card" href="https://github.com/jposluns" target="_blank" rel="noopener noreferrer"><img class="only-light" src="/assets/baseline/marks/github-invertocat-black.svg" alt=""><img class="only-dark" src="/assets/baseline/marks/github-invertocat-white.svg" alt=""><span class="cname vh">GitHub</span><span class="vh"> (opens in a new tab)</span></a></li><li class="tile tile-2"><a class="card" href="https://www.linkedin.com/in/jposluns/" target="_blank" rel="noopener noreferrer"><img src="/assets/baseline/marks/linkedin-in-bug.png" alt=""><span class="cname vh">LinkedIn</span><span class="vh"> (opens in a new tab)</span></a></li><li class="tile tile-3"><a class="card" href="https://orcid.org/0009-0000-7775-2233" target="_blank" rel="noopener noreferrer"><img src="/assets/baseline/marks/orcid-id.svg" alt=""><span class="cname vh">ORCID</span><span class="vh"> (opens in a new tab)</span></a></li></ul><div class="tile sigtile"><a class="sig" href="https://posluns.ca/" target="_blank" rel="noopener noreferrer" aria-label="A Jeff at Posluns dot ca project: posluns.ca (opens in a new tab)"><span class="pre">A </span>jeff<span class="gold">@</span>posluns<span class="gold">.ca</span><span class="post"> Project</span></a></div></div></footer>
