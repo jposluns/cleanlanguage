@@ -1,0 +1,471 @@
+! form 1
+! kept-ids chatgpt claude copilot gemini other-ai other-ways pick technical
+! retired-ids assurance how-to-use moved specimen spelling test
+! flat-zip none
+. 0 div class="doc"
+. 1 p class="up"
+. 2 a href="/"
+. 3 "Home"
+. 1 h1
+. 2 "Install CleanLanguage"
+. 1 div class="rail"
+. 2 img class="rail-logo" src="/assets/baseline/logos/cleanlanguage.svg" alt="A document with a green check mark and a pen, the CleanLanguage mark"
+. 1 p class="meta"
+. 2 "Add CleanLanguage to the AI assistant you already use, as a plugin or as a skill."
+. 1 ul class="boxes choices measure-full"
+. 2 li id="plugin"
+. 3 h2
+. 4 "Plugin"
+. 3 p
+. 4 "For Claude Code: run these lines, one at a time."
+. 3 pre class="oneline"
+. 4 code id="plugin-add"
+. 5 "/plugin marketplace add jposluns/plugins"
+. 4 button class="copy" type="button" data-copy="plugin-add" aria-label="Copy the first line" hidden
+. 5 "Copy"
+. 3 pre class="oneline"
+. 4 code id="plugin-get"
+. 5 "/plugin install cleanlanguage@jposluns"
+. 4 button class="copy" type="button" data-copy="plugin-get" aria-label="Copy the second line" hidden
+. 5 "Copy"
+. 2 li id="skill"
+. 3 h2
+. 4 "Skill"
+. 3 p
+. 4 "For most other assistants: one file to add."
+. 3 p
+. 4 "Add it on a computer: skill upload is documented for desktop browsers, not for mobile apps. The zip comes from GitHub; if your network blocks that, use the "
+. 4 a href="#instruction-file"
+. 5 "instruction file"
+. 4 "."
+. 3 a id="get" class="btn inline" href="{zip_url}" target="_blank" rel="noopener noreferrer"
+. 4 "Download the skill ({size.zip})"
+. 4 span class="vh"
+. 5 " (opens in a new tab)"
+. 1 h2 id="where"
+. 2 "How and where to add it"
+. 1 div id="pick" class="tablewrap"
+. 2 table class="where"
+. 3 caption class="vh"
+. 4 "What each assistant uses, and its help page"
+. 3 thead
+. 4 tr
+. 5 th scope="col"
+. 6 "Assistant"
+. 5 th scope="col"
+. 6 "Use"
+. 5 th scope="col"
+. 6 "How"
+. 3 tbody
+. 4 tr
+. 5 th id="chat" colspan="3" scope="rowgroup"
+. 6 "Chat assistants"
+. 4 tr id="claude"
+. 5 td
+. 6 "Claude"
+. 5 td
+. 6 a href="{zip_url}" target="_blank" rel="noopener noreferrer"
+. 7 "Skill zip"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 5 td
+. 6 a href="https://support.claude.com/en/articles/12512180-use-skills-in-claude" target="_blank" rel="noopener noreferrer"
+. 7 "Claude help"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 4 tr id="chatgpt"
+. 5 td
+. 6 "ChatGPT"
+. 6 span class="sub"
+. 7 "Business, Enterprise, Healthcare and Edu plans"
+. 5 td
+. 6 a href="{zip_url}" target="_blank" rel="noopener noreferrer"
+. 7 "Skill zip"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 5 td
+. 6 a href="https://help.openai.com/en/articles/20001066-skills-in-chatgpt" target="_blank" rel="noopener noreferrer"
+. 7 "ChatGPT help"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 4 tr id="gemini"
+. 5 td
+. 6 "Gemini"
+. 5 td
+. 6 a href="#instruction-file"
+. 7 "Instruction file"
+. 5 td
+. 6 a href="https://support.google.com/gemini/answer/17094296" target="_blank" rel="noopener noreferrer"
+. 7 "Gemini help"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 4 tr
+. 5 td
+. 6 "Grok"
+. 5 td
+. 6 a href="{zip_url}" target="_blank" rel="noopener noreferrer"
+. 7 "Skill zip"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 5 td
+. 6 a href="https://grok.com/help/customization/skills" target="_blank" rel="noopener noreferrer"
+. 7 "Grok help"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 4 tr id="copilot"
+. 5 td
+. 6 "Microsoft 365 Copilot"
+. 6 span class="sub"
+. 7 "Premium"
+. 5 td
+. 6 a href="#instruction-file"
+. 7 "Instruction file"
+. 5 td
+. 6 a href="https://support.microsoft.com/en-us/microsoft-365-copilot/create-edit-skills-copilot" target="_blank" rel="noopener noreferrer"
+. 7 "Microsoft 365 Copilot help"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 4 tr
+. 5 td
+. 6 "Perplexity"
+. 5 td
+. 6 a href="#instruction-file"
+. 7 "Instruction file"
+. 5 td
+. 6 a href="https://www.perplexity.ai/help-center/en/articles/13914413-how-to-use-computer-skills" target="_blank" rel="noopener noreferrer"
+. 7 "Perplexity help"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 4 tr
+. 5 td
+. 6 "Manus"
+. 5 td
+. 6 a href="{zip_url}" target="_blank" rel="noopener noreferrer"
+. 7 "Skill zip"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 5 td
+. 6 a href="https://manus.im/docs/features/skills" target="_blank" rel="noopener noreferrer"
+. 7 "Manus help"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 3 tbody id="other-ways"
+. 4 tr
+. 5 th id="technical" colspan="3" scope="rowgroup"
+. 6 "Development tools"
+. 4 tr
+. 5 td
+. 6 "Claude Code"
+. 5 td
+. 6 a href="#plugin"
+. 7 "Plugin"
+. 5 td
+. 6 a href="https://code.claude.com/docs/en/plugins/install" target="_blank" rel="noopener noreferrer"
+. 7 "Claude Code help"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 4 tr
+. 5 td
+. 6 "Codex"
+. 5 td
+. 6 a href="{zip_url}" target="_blank" rel="noopener noreferrer"
+. 7 "Skill"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 5 td
+. 6 a href="https://learn.chatgpt.com/docs/build-skills" target="_blank" rel="noopener noreferrer"
+. 7 "Codex help"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 4 tr
+. 5 td
+. 6 "Cursor / now Grok Build"
+. 5 td
+. 6 a href="{zip_url}" target="_blank" rel="noopener noreferrer"
+. 7 "Skill"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 5 td
+. 6 a href="https://docs.grok.com/build/agents-window/help/customization/skills" target="_blank" rel="noopener noreferrer"
+. 7 "Grok Build help"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 4 tr
+. 5 td
+. 6 "GitHub Copilot"
+. 5 td
+. 6 a href="{zip_url}" target="_blank" rel="noopener noreferrer"
+. 7 "Skill"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 5 td
+. 6 a href="https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/add-skills" target="_blank" rel="noopener noreferrer"
+. 7 "GitHub Copilot help"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 4 tr
+. 5 td
+. 6 "VS Code"
+. 5 td
+. 6 a href="{zip_url}" target="_blank" rel="noopener noreferrer"
+. 7 "Skill"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 5 td
+. 6 a href="https://code.visualstudio.com/docs/agent-customization/agent-skills" target="_blank" rel="noopener noreferrer"
+. 7 "VS Code help"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 4 tr
+. 5 td
+. 6 "Microsoft Copilot Studio"
+. 5 td
+. 6 a href="{zip_url}" target="_blank" rel="noopener noreferrer"
+. 7 "Skill zip"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 5 td
+. 6 a href="https://learn.microsoft.com/en-us/microsoft-copilot-studio/agents-experience/skills-add-existing" target="_blank" rel="noopener noreferrer"
+. 7 "Microsoft Copilot Studio help"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 4 tr
+. 5 td
+. 6 "Antigravity"
+. 5 td
+. 6 a href="{zip_url}" target="_blank" rel="noopener noreferrer"
+. 7 "Skill"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 5 td
+. 6 a href="https://antigravity.google/docs/skills/" target="_blank" rel="noopener noreferrer"
+. 7 "Antigravity help"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 4 tr
+. 5 td
+. 6 "Gemini CLI"
+. 5 td
+. 6 a href="{zip_url}" target="_blank" rel="noopener noreferrer"
+. 7 "Skill"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 5 td
+. 6 a href="https://geminicli.com/docs/cli/using-agent-skills/" target="_blank" rel="noopener noreferrer"
+. 7 "Gemini CLI help"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 4 tr
+. 5 td
+. 6 "Windsurf / now Devin Desktop"
+. 5 td
+. 6 a href="{zip_url}" target="_blank" rel="noopener noreferrer"
+. 7 "Skill"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 5 td
+. 6 a href="https://docs.devin.ai/desktop/devin-local/customizations" target="_blank" rel="noopener noreferrer"
+. 7 "Devin Desktop help"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 4 tr
+. 5 td
+. 6 "JetBrains Junie"
+. 5 td
+. 6 a href="{zip_url}" target="_blank" rel="noopener noreferrer"
+. 7 "Skill"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 5 td
+. 6 a href="https://junie.jetbrains.com/docs/agent-skills.html" target="_blank" rel="noopener noreferrer"
+. 7 "JetBrains Junie help"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 4 tr
+. 5 td
+. 6 "Kiro"
+. 5 td
+. 6 a href="{zip_url}" target="_blank" rel="noopener noreferrer"
+. 7 "Skill"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 5 td
+. 6 a href="https://kiro.dev/docs/skills/" target="_blank" rel="noopener noreferrer"
+. 7 "Kiro help"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 4 tr
+. 5 td
+. 6 "Cline"
+. 5 td
+. 6 a href="{zip_url}" target="_blank" rel="noopener noreferrer"
+. 7 "Skill"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 5 td
+. 6 a href="https://docs.cline.bot/customization/skills" target="_blank" rel="noopener noreferrer"
+. 7 "Cline help"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 4 tr
+. 5 td
+. 6 "OpenCode"
+. 5 td
+. 6 a href="{zip_url}" target="_blank" rel="noopener noreferrer"
+. 7 "Skill"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 5 td
+. 6 a href="https://opencode.ai/docs/skills/" target="_blank" rel="noopener noreferrer"
+. 7 "OpenCode help"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 4 tr
+. 5 td
+. 6 "Replit"
+. 5 td
+. 6 a href="{zip_url}" target="_blank" rel="noopener noreferrer"
+. 7 "Skill"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 5 td
+. 6 a href="https://docs.replit.com/features/agent/skills" target="_blank" rel="noopener noreferrer"
+. 7 "Replit help"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 4 tr
+. 5 td
+. 6 "Another tool"
+. 5 td
+. 6 a href="{zip_url}" target="_blank" rel="noopener noreferrer"
+. 7 "Skill"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 5 td
+. 6 a href="https://agentskills.io/clients" target="_blank" rel="noopener noreferrer"
+. 7 "Tools that take skills"
+. 7 span class="vh"
+. 8 " (opens in a new tab)"
+. 1 p
+. 2 "For now, Gemini, Microsoft 365 Copilot, and Perplexity use the instruction file."
+. 1 h2 id="always"
+. 2 "Keep it on"
+. 1 p
+. 2 "Do this once, and CleanLanguage applies to all work going forward."
+. 1 ul class="boxes choices measure-full"
+. 2 li
+. 3 h2
+. 4 "In a chat assistant"
+. 3 p
+. 4 strong
+. 5 "For every chat:"
+. 4 " paste this into the global instructions in your assistant\u2019s settings. "
+. 4 strong
+. 5 "For one project:"
+. 4 " paste it into that project\u2019s instructions."
+. 3 pre class="asktext"
+. 4 code id="say-chat" tabindex="0" role="group" aria-label="The block for your instructions"
+. 5 "## CleanLanguage: the standard for all writing"
+. 5 ""
+. 5 "- ALWAYS write to the CleanLanguage standard: answers, documents, code comments, commit texts, and messages. Use the `cleanlanguage` skill where it is installed."
+. 5 "- Precedence, highest first: (1) factual, technical, legal, contractual, policy, and semantic accuracy; (2) the user's stated audience, purpose, tone, length, and format; (3) names, dates, figures, commitments, qualifications, and domain terms; (4) citations, quotations, links, and each claim's tie to its source; (5) organization, clarity, and directness; (6) removal of generic AI patterns."
+. 5 "- Keep every fact, figure, name, quotation, link target, and stated uncertainty. Never trade correctness for style."
+. 5 "- Never invent a fact, source, citation, or owner. Mark an inference or estimate as such."
+. 5 "- Lead with the answer. Write direct sentences in plain words, with a technical term where it is clearest."
+. 5 "- No filler: throat-clearing, meta-commentary, empty intensifiers, softeners, or business jargon."
+. 5 "- No praise or reassurance unless the situation needs it. No formulaic negative-to-positive contrasts."
+. 5 "- No em or en dash: use the punctuation the sentence needs; in a range, a hyphen or `to`."
+. 5 "- Use Oxford English with -ize spellings unless the user selects another variant."
+. 5 "- Quoted text keeps its own dashes and spelling."
+. 5 "- Check the text against these rules and revise it before delivery. Deliver only the finished text; do not mention the rules, but report any problem you found."
+. 4 button class="copy" type="button" data-copy="say-chat" aria-label="Copy the block for your instructions" hidden
+. 5 "Copy"
+. 2 li
+. 3 h2
+. 4 "In a code project"
+. 3 p
+. 4 strong
+. 5 "For one project:"
+. 4 " paste this near the top of CLAUDE.md or AGENTS.md, right after the title. "
+. 4 strong
+. 5 "For all projects:"
+. 4 " paste it into the global file, for example "
+. 4 code
+. 5 "~/.claude/CLAUDE.md"
+. 4 "."
+. 3 pre class="asktext"
+. 4 code id="say-code" tabindex="0" role="group" aria-label="The block for CLAUDE.md or AGENTS.md"
+. 5 "## CleanLanguage: the standard for all writing"
+. 5 ""
+. 5 "- ALWAYS write to the CleanLanguage standard: answers, documents, code comments, commit texts, and messages. Use the CleanLanguage plugin if it is installed; otherwise use the CleanLanguage skill."
+. 5 "- Precedence, highest first: (1) factual, technical, legal, contractual, policy, and semantic accuracy; (2) the user's stated audience, purpose, tone, length, and format; (3) names, dates, figures, commitments, qualifications, and domain terms; (4) citations, quotations, links, and each claim's tie to its source; (5) organization, clarity, and directness; (6) removal of generic AI patterns."
+. 5 "- Keep every fact, figure, name, quotation, link target, and stated uncertainty. Never trade correctness for style."
+. 5 "- Never invent a fact, source, citation, or owner. Mark an inference or estimate as such."
+. 5 "- Lead with the answer. Write direct sentences in plain words, with a technical term where it is clearest."
+. 5 "- No filler: throat-clearing, meta-commentary, empty intensifiers, softeners, or business jargon."
+. 5 "- No praise or reassurance unless the situation needs it. No formulaic negative-to-positive contrasts."
+. 5 "- No em or en dash: use the punctuation the sentence needs; in a range, a hyphen or `to`."
+. 5 "- Use Oxford English with -ize spellings unless the user selects another variant."
+. 5 "- Quoted text keeps its own dashes and spelling."
+. 5 "- Check the text against these rules and revise it before delivery. Deliver only the finished text; do not mention the rules, but report any problem you found."
+. 4 button class="copy" type="button" data-copy="say-code" aria-label="Copy the block for CLAUDE.md or AGENTS.md" hidden
+. 5 "Copy"
+. 1 details
+. 2 summary
+. 3 "If your assistant doesn\u2019t accept skills and needs an instruction file"
+. 2 p id="instruction-file"
+. 3 "Use the instruction file. Open it, copy the text, and paste it into your assistant\u2019s standing instructions. Take the largest one that fits."
+. 2 ul id="other-ai"
+. 3 li
+. 4 a href="/downloads/cleanlanguage-instructions.md"
+. 5 "Full"
+. 4 " ({size.full})"
+. 3 li
+. 4 a href="/downloads/cleanlanguage-instructions-11k.md"
+. 5 "11k"
+. 4 " (at most 11,000 characters)"
+. 3 li
+. 4 a href="/downloads/cleanlanguage-instructions-8k.md"
+. 5 "8k"
+. 4 " (at most 8,000 characters)"
+. 1 details
+. 2 summary
+. 3 "If you want to validate the hash of your download"
+p 2 p
+p 3 "Save the checksum file "
+p 3 a href="{sum_url}" target="_blank" rel="noopener noreferrer"
+p 4 code
+p 5 "{zip_name}.sha256"
+p 4 span class="vh"
+p 5 " (opens in a new tab)"
+p 3 " beside the zip. In that folder, on macOS or Linux, run:"
+p 2 pre id="check" class="hascopy"
+p 3 button class="copy" type="button" data-copy="check" aria-label="Copy the command for macOS and Linux" hidden
+p 4 "Copy"
+p 3 "shasum -a 256 -c {zip_name}.sha256"
+p 2 p
+p 3 strong
+p 4 "OK"
+p 3 " after the file name: the download is good."
+p 2 p
+p 3 "On Windows, in PowerShell, run:"
+p 2 pre id="check-win" class="hascopy"
+p 3 button class="copy" type="button" data-copy="check-win" aria-label="Copy the command for Windows" hidden
+p 4 "Copy"
+p 3 "Get-FileHash {zip_name} -Algorithm SHA256"
+p 2 p
+p 3 "Open the checksum file in Notepad. Compare the hash that PowerShell prints with the one in the file; letter case does not matter. "
+p 3 strong
+p 4 "The same"
+p 3 ": the download is good."
+p 2 p
+p 3 strong
+p 4 "FAILED"
+p 3 ", a different hash, or an error: do not use the file. Delete the zip and the checksum file, download both again, and repeat the check. If it fails again, "
+p 3 a href="https://posluns.ca/security/" target="_blank" rel="noopener noreferrer"
+p 4 "report it"
+p 4 span class="vh"
+p 5 " (opens in a new tab)"
+p 3 "."
+z 2 p id="check"
+z 3 "The checksum file for version {version} appears here after that version is published, once a separate site update adds it."

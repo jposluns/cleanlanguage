@@ -1165,31 +1165,18 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 PAGE = REPO_ROOT / "site" / "install" / "index.html"
 HEADERS = REPO_ROOT / "site" / "_headers"
 REDIRECTS = REPO_ROOT / "site" / "_redirects"
-# Check 8: the release record that tools/build-site.py builds the page from; release_record() reads it and holds
-# the form of its version, tag and checksum. sum_block_problems() holds the skill download to it, and
-# download_problems() the zip name of each check command. Residual, stated here where the guard is defined: no
-# check reads the page's other text or links for a checksum or a version, so a checksum-shaped value or another
-# version in plain prose passes this gate (the module docstring, check 8).
+# The release record that tools/build-site.py builds the page from; release_record() reads it and holds the form of
+# its version, tag and checksum. release_state() reads from it which of the 2 states the page is in, and
+# outline_values() the release values that the outline names by a token.
 RELEASE = REPO_ROOT / "site-src" / "release.json"
+# The outline: the content of the page, div.doc, line by line, for both states of the release record (load_outline,
+# outline_problems). tools/test-install-page.py --print-outline writes its node lines from 2 builds.
+OUTLINE = REPO_ROOT / "tools" / "install-page-outline.txt"
+# The folder of the hosted files whose sizes the page states (outline_values).
+DOWNLOADS = REPO_ROOT / "site" / "downloads"
 WHERE = "site/install/index.html"
 
 FAMILIES = ["claude", "chatgpt", "gemini", "copilot", "other-ai"]
-# The name each route heading (the h3 with the family's id) must hold in its visible text, both read by name_text:
-# without regard to case, with U+0000 and the characters of ZERO_WIDTH other than U+00A0 deleted, and with each run of
-# whitespace, U+00A0 included, read as 1 space; in the heading, each br that no element hides also reads as 1 space
-# (PageParser). In the "Pick your AI" row, each family link's visible text, read by name_text, is exactly its family's
-# name (check 1).
-FAMILY_NAMES = {"claude": "Claude", "chatgpt": "ChatGPT", "gemini": "Gemini", "copilot": "Copilot", "other-ai": "Other AI systems"}
-# The in-page address each family link must have: the route heading's id on /install/ (check 1).
-FAMILY_TARGETS = {f"#{fam}": fam for fam in FAMILIES}
-# Check 1 (callout_link_problems): the href of the callout link, which is no family link:
-# the link in a div with the class "callout" to the route for other AI systems. A link
-# whose href is exactly this string counts as the callout link, and not as a family link, only while the parser holds
-# it inside a div
-# with the class "callout" (callout_links); the page holds exactly 1, in 1 exact form and place, whose visible text
-# is that family's name in FAMILY_NAMES. A link whose href is exactly another key of FAMILY_TARGETS counts as a family
-# link wherever it sits.
-CALLOUT_LINK = "#other-ai"
 # Check 7: the only rules of site/_redirects whose source can match an install page, and the only rules whose
 # destination reaches_install reads, failing closed, as able to reach the install page or a path under it: the 301 of
 # each folded family page in each of its 2 spellings, exactly "/install/<family> /install/ 301" and
@@ -1208,59 +1195,6 @@ PLACEHOLDER_CHECKSUM = "0" * 64
 NEAR_PLACEHOLDER_ZEROS = 56
 # Check 8: a version as site-src/release.json and the page may name one, X.Y.Z with no part holding a leading zero.
 RELEASE_VERSION = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
-# Check 8: the skill download's label and the line feed after it, which the committed page places directly before
-# the skill download's div, as tools/build-site.py writes the lines; sum_block_problems() requires them directly
-# before the page's first div.download, read as a parsed element.
-SKILL_LABEL = '<p class="lbl blk">The skill</p>\n'
-# Check 8: the placeholder state of the {{release.sum_block}} token, as tools/build-site.py writes it while
-# site-src/release.json holds the zero placeholder; skill_download_div() builds the whole skill download around it,
-# and sum_block_text() writes that download in place of the exact release state of the recorded version and checksum.
-PLACEHOLDER_SUM_BLOCK = (
-    '<p class="lbl size">zip, version {version}</p><p>The checksum for version {version} appears here after that '
-    'version is published, once a separate site update adds it; compare the checksum of your file with it then.</p>'
-)
-# Check 1 (download_problems): the hrefs of the 3 Markdown downloads' links, as
-# site-src/pages/install.html writes them, and the form of the skill download's zip link, the href that
-# tools/build-site.py writes for {{release.zip_url}} (the zip of any 1 version; check 8 ties the release-state
-# block's version to the page's). Outside every element of INERT_ELEMENTS the page holds, for each of the 3, exactly
-# 1 link whose href is exactly that string, and exactly 1 link whose href has that form.
-MARKDOWN_DOWNLOADS = ("/downloads/cleanlanguage-instructions.md", "/downloads/cleanlanguage-instructions-11k.md",
-                      "/downloads/cleanlanguage-instructions-8k.md")
-# Check 1 (download_problems): the elements that the committed page puts in the closing p of a Markdown download,
-# by the download's href, each as element_tree() reads it: the link to the original on GitHub, with its span of the
-# class vh, in the download of the full file, and no element in the other 2 (markdown_form).
-MARKDOWN_NOTES = {
-    MARKDOWN_DOWNLOADS[0]: (
-        ("a", {"href": "https://github.com/jposluns/cleanlanguage/blob/main/site/downloads/cleanlanguage-instructions.md",
-               "target": "_blank", "rel": "noopener noreferrer"}, (("span", {"class": "vh"}, ()),)),
-    ),
-}
-SKILL_ZIP = re.compile(r"https://github\.com/jposluns/cleanlanguage/releases/download/"
-                       r"v(?P<version>(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))"
-                       r"/cleanlanguage-(?P=version)\.zip")
-# Check 3 (moved_id_problems): the id of each section that the split moved off /install/, with the address it moved
-# to. A split target keeps every old id, linking each departed section onward (template line 165), so each of these
-# ids stays on /install/, on an element in 1 exact form: a p whose only attribute is that id, which stands directly
-# in the element that holds the downloads heading and holds 1 a, directly in it, and no other element; that a
-# carries href as its only attribute and holds no element, and it is a shown link to that address with visible text
-# of its own.
-MOVED_IDS = {
-    "assurance": "/about/#assurance", "how-to-use": "/use/#how-to-use", "specimen": "/use/#specimen",
-    "spelling": "/use/#spelling", "test": "/use/#test",
-}
-# Check 1 (download_problems): the ids of the check procedure's 3 commands, 1 per system, each of which stands
-# directly in the check fold, the 1 closed details that directly follows the element with the "check" id, and
-# nowhere else. The
-# commands are no checked elements of check 8: the class, attribute and tag pins do not read them or the fold.
-CHECK_COMMANDS = ("check-win", "check-mac", "check-linux")
-# Check 4 (section_problems): the id of each h2 of the page, in the order of the page: the downloads with the check,
-# the plugin, the chat assistants (the general steps, then the 5 route sections), the other ways and the moved
-# sections. The page holds these 5 h2 elements and no other.
-SECTION_IDS = ("get", "plugin", "chat", "other-ways", "moved")
-# Check 3: the ids that the id loop of check_install_page() requires outside every element of INERT_ELEMENTS, beside
-# the family ids and MOVED_IDS: the "Pick your AI" label, the "technical" fold, the element with the "check" id and
-# the 5 h2 elements.
-TEMPLATE_IDS = ["pick", "technical", "check", *SECTION_IDS]
 RETIRED_ATTRS = ("data-picker", "data-family-link", "data-family-section", "data-picker-reset", "data-picker-status")
 ALLOWED_SCRIPTS = ("copy.js", "search.js", "rail.js")
 # The scheme.js tag must be written in exactly this form, with no defer, before the stylesheet links (specification
@@ -1268,9 +1202,12 @@ ALLOWED_SCRIPTS = ("copy.js", "search.js", "rail.js")
 SCHEME_TAG = re.compile(r'<script data-cfasync="false" src="/assets/baseline/scheme\.js\?v=[0-9]+\.[0-9]+\.[0-9]+"></script>')
 # Every other script tag with a src must be written in exactly this form.
 DEFERRED_TAG = re.compile(r'<script src="/assets/baseline/([a-z]+\.js)\?v=[0-9]+\.[0-9]+\.[0-9]+" defer></script>')
-# Every stylesheet link must be written in exactly this form, naming 1 of the 3 stylesheets that the rule pin of
-# tools/test-install-page.py reads.
-SHEET_TAG = re.compile(r'<link rel="stylesheet" href="/assets/baseline/(fonts|palettes|baseline)\.css\?v=[0-9]+\.[0-9]+\.[0-9]+">')
+# Every stylesheet link must be written in exactly 1 of these 2 forms: 1 of the 3 baseline stylesheets with a
+# ?v=X.Y.Z token, or the site's own stylesheet, /assets/site.css, with a token of 12 hex digits, as tools/build-site.py
+# writes it (SITE_SHEET). They are the 4 stylesheets that the rule pin of tools/test-install-page.py reads.
+SITE_SHEET = r"/assets/site\.css\?v=[0-9a-f]{12}"
+SHEET_TAG = re.compile(r'<link rel="stylesheet" href="(?:/assets/baseline/(fonts|palettes|baseline)\.css'
+                       r'\?v=[0-9]+\.[0-9]+\.[0-9]+|' + SITE_SHEET + r')">')
 # Each page begins with exactly this, as tools/build-site.py writes it: the doctype that can keep a browser in
 # standards mode, where class selectors match class names with regard to case, as the class pin and the rule pin read
 # them (check 8).
@@ -1382,25 +1319,25 @@ INVISIBLE = "".join(chr(code) for first, last in (
 ) for code in range(first, last + 1) if chr(code) not in ZERO_WIDTH)
 # The characters has_visible_text deletes before it looks for a visible one, as a table for str.translate.
 UNSEEN = dict.fromkeys(map(ord, ZERO_WIDTH + INVISIBLE + "\0"))
-# The opening of /install/'s content, as site-src/pages/install.html builds it (check 1): the body's first elements
-# and the first elements of main > div.wrap > div.doc, each a tag and a class it carries (None: any), the
-# downloads heading with the "get" id. Each element of DOC_OPENING holds exactly the elements named in its last
-# item, so after the parent link, the opening label, the hero's h1, div.rail and p.meta the downloads section
-# opens at once, as the template orders the page (its line 171): the downloads and the check first, then the routes.
+# What stands around the content of /install/, as tools/build-site.py builds it (check 1): the body's first
+# elements, each a tag and a class it carries (None: any), then the 1 element that the main holds and the 1 element
+# that this holds, div.doc, whose content the outline holds (outline_problems).
 BODY_OPENING = (("a", "skip"), ("header", "mast"), ("main", None))
 MAIN_OPENING = (("div", "wrap"), ("div", "doc"))
-DOC_OPENING = (
-    ("p", "up", None, ("a",)), ("p", "lbl", None, ()), ("h1", None, None, ()), ("div", "rail", None, ("img",)),
-    ("p", "meta", None, ()), ("p", "lbl", None, ()), ("h2", None, "get", ()),
+# Check 1: the elements that the parser holds open around div.doc, the outermost first, each with exactly the
+# attributes and values that tools/build-site.py writes (opening_problems): by another class or attribute on 1 of
+# them a stylesheet rule or a browser may hide or move everything that the outline holds.
+DOC_ANCESTORS = (
+    ("html", {"lang": "en", "class": "site-cleanlanguage"}), ("body", {}), ("main", {"id": "main-content"}),
+    ("div", {"class": "wrap"}),
 )
-# Check 1: the parent link, the first element of DOC_OPENING, held whole (parent_link_problems()), as
-# site-src/pages/install.html builds it at base /: PARENT_LINK. The p carries the class attribute PARENT_CLASS,
-# exactly, and no other attribute, and holds 1 a and no text other than whitespace; the a carries the href PARENT_HREF,
-# the address of the home page, and no other attribute, and holds the text PARENT_TEXT and no element; and neither
-# reads as hidden by the rules of check 1. This holds what a reader sees, not the bytes of the markup: an HTML comment
-# in either, other quote marks round a value, a tag name in upper case and a character reference each pass.
-PARENT_CLASS, PARENT_HREF, PARENT_TEXT = "up", "/", "Home"
-PARENT_LINK = f'<p class="{PARENT_CLASS}"><a href="{PARENT_HREF}">{PARENT_TEXT}</a></p>'
+# The node lines of the outline: a state, "." for both states of the release record, "p" for the published state
+# only and "z" for the placeholder state only, then the depth of the node, with div.doc at 0, then the node.
+OUTLINE_NODE = re.compile(r"([.pz]) ((?:0|[1-9][0-9]*) \S.*)")
+# The record lines of the outline, in their order, each "! " then its name, a space and its words (load_outline).
+OUTLINE_RECORDS = ("form", "kept-ids", "retired-ids", "flat-zip")
+# The form of the outline that this gate reads, the words of its "form" record.
+OUTLINE_FORM = "1"
 
 INLINE_RULE = (
     "the site's own pages must not use inline code (template specification, section 5), and this gate "
@@ -1476,7 +1413,6 @@ def inert_elements() -> tuple[str, ...]:
 # may put it off-screen until it has focus, depending on its containing block. Classes that the rules of baseline.css
 # give display: none, or clip: rect(0 0 0 0) with width: 1px and height: 1px, only as a descendant (.figure .stack,
 # .figure .wide, .family .cards .cname, .family .sig .pre and .post) are not listed; the docstring names them.
-# No checked element, ancestor or element it holds may carry any of these: none is in CLASS_PIN (check 8).
 HIDING_CLASSES = ("vh", "visually-hidden", "only-dark", "skip")
 # The HTML standard's rendering rules may hide these with no stylesheet: display: none on datalist, rp, script and
 # title, and on noscript when scripting is on. The parser here reads each as an element that can hold the checked
@@ -1485,96 +1421,35 @@ HIDING_CLASSES = ("vh", "visually-hidden", "only-dark", "skip")
 # (with scripting on), meter, object (when it loads), progress and video only as fallback, and that of select only in
 # its control, so they hide here too, which can refuse more than a browser may hide. Of the other elements that the
 # HTML standard's rendering rules may hide, the void elements cannot hold that markup, as the parser never holds 1
-# open; the parser holds head open as it holds any element that is not void, but check 8's tag pin refuses a checked
-# element inside it (PIN_ANCESTOR_TAGS omits head), as check 1 does on /install/ in html > head (HEAD_TAGS); check 5
+# open; the parser holds head open as it holds any element that is not void, and check 1 refuses an element in
+# html > head outside HEAD_TAGS (outside_problems); check 5
 # refuses style, template, noembed and noframes (the docstring names them); a popover attribute, a dialog without open
 # and a details without open are tested in is_hiding_element and PageParser.
 HIDING_ELEMENTS = (
     "datalist", "noscript", "rp", "script", "title", "audio", "canvas", "meter", "object", "progress", "select", "video"
 )
-# Check 8: for each kind of checked element, the classes the committed page gives, by tag, that element (the first
-# map), each of its ancestors (the second) and each element it holds (the third); any other tag there carries no class
-# on that page, so it may carry none. tools/test-install-page.py fails unless these are exactly the sets the
-# committed page gives, and pins every stylesheet rule that it reads, conservatively, as able to match an element with
-# these names and classes (tools/test-install-page.py reads each link that can be a required link back,
-# checked_kinds).
-PIN_ANCESTORS = {"html": ("site-cleanlanguage",), "div": ("doc", "wrap")}
-CLASS_PIN = {
-    "the hero's h1": ({}, PIN_ANCESTORS, {}),
-    'the "pick" label': ({"p": ("blk", "lbl")}, PIN_ANCESTORS, {}),
-    "the paragraph of family links": ({}, PIN_ANCESTORS, {"a": ("btn", "inline")}),
-    "a family link": ({"a": ("btn", "inline")}, PIN_ANCESTORS, {}),
-    "a route heading": ({}, PIN_ANCESTORS, {}),
-    "a verified line": ({"p": ("verified",)}, PIN_ANCESTORS, {}),
-    "a step list": ({"ol": ("steps",)}, PIN_ANCESTORS, {}),
-    "a step": ({}, {**PIN_ANCESTORS, "ol": ("steps",)}, {}),
-    "a link back": ({}, PIN_ANCESTORS, {}),
-}
-# Check 8: the attributes that an attribute selector of a rule the rule pin holds names, hidden aside, which the gate
-# reads as hiding; no checked element, ancestor or element it holds may carry one. tools/test-install-page.py fails
-# unless these are exactly the attributes the pinned rules name, so a pinned rule that names an attribute the committed
-# pages give 1 of those elements (href, say) makes the gate refuse them; check 8 in the docstring gives the procedure.
-RULE_ATTRIBUTES = (
-    "aria-current", "aria-disabled", "aria-pressed", "data-col-toggles", "data-grp", "data-heat", "data-preset",
-    "data-scheme", "data-th", "open",
-)
-# Check 8: for each kind of checked element, the attributes the committed page gives, by tag, that element (the first
-# map), each of its ancestors (the second) and each element it holds (the third); any other tag there carries no
-# attribute on that page, so it may carry none. A presentation attribute (color, bgcolor, align, width) or any other
-# attribute there fails, whatever the element. tools/test-install-page.py fails unless these are exactly the sets the
-# committed page gives.
-PIN_ANCESTOR_ATTRS = {"html": ("class", "lang"), "main": ("id",), "div": ("class",)}
-ATTRIBUTE_PIN = {
-    "the hero's h1": ({}, PIN_ANCESTOR_ATTRS, {}),
-    'the "pick" label': ({"p": ("class", "id")}, PIN_ANCESTOR_ATTRS, {}),
-    "the paragraph of family links": ({}, PIN_ANCESTOR_ATTRS, {"a": ("class", "href")}),
-    "a family link": ({"a": ("class", "href")}, PIN_ANCESTOR_ATTRS, {}),
-    "a route heading": ({"h3": ("id",)}, PIN_ANCESTOR_ATTRS, {}),
-    "a verified line": ({"p": ("class",)}, PIN_ANCESTOR_ATTRS, {}),
-    "a step list": ({"ol": ("class",)}, PIN_ANCESTOR_ATTRS, {"a": ("href",)}),
-    "a step": ({}, {**PIN_ANCESTOR_ATTRS, "ol": ("class",)}, {"a": ("href",)}),
-    "a link back": ({"a": ("href",)}, PIN_ANCESTOR_ATTRS, {}),
-}
-# Check 8: for each kind of checked element, the tags the committed page gives that element (the first tuple), each of
-# its ancestors (the second) and each element it holds (the third). Any other tag there fails, with or without a class
-# or an attribute, so a marquee around a checked element fails. tools/test-install-page.py fails unless these are
-# exactly the tags the committed page gives.
-PIN_ANCESTOR_TAGS = ("body", "div", "html", "main")
-TAG_PIN = {
-    "the hero's h1": (("h1",), PIN_ANCESTOR_TAGS, ()),
-    'the "pick" label': (("p",), PIN_ANCESTOR_TAGS, ()),
-    "the paragraph of family links": (("p",), PIN_ANCESTOR_TAGS, ("a",)),
-    "a family link": (("a",), (*PIN_ANCESTOR_TAGS, "p"), ()),
-    "a route heading": (("h3",), PIN_ANCESTOR_TAGS, ()),
-    "a verified line": (("p",), PIN_ANCESTOR_TAGS, ()),
-    "a step list": (("ol",), PIN_ANCESTOR_TAGS, ("a", "code", "li", "span")),
-    "a step": (("li",), (*PIN_ANCESTOR_TAGS, "ol"), ("a", "code", "span")),
-    "a link back": (("a",), (*PIN_ANCESTOR_TAGS, "p"), ()),
-}
-# Check 8: the attributes that the committed page gives an element of each tag, anywhere on it, checked or not; a
-# tag not listed carries none there, so it may carry none. Any other attribute on any element of the page fails, so a
-# presentation attribute that sizes a box outside the checked scope (height on the rail's img) fails, and so do dir and
-# hidden on any element but those listed. tools/test-install-page.py fails unless this is exactly what the committed
-# page gives.
+# Check 8: the attributes that the page gives an element of each tag, anywhere on it, in either state of the release
+# record; a tag not listed carries none there, so it may carry none. Any other attribute on any element of the page
+# fails, so a presentation attribute that sizes a box outside the outline (height on an img of the footer, say)
+# fails, and so do dir and hidden on any element but those listed. tools/test-install-page.py fails unless this is
+# exactly what the page gives, as tools/build-site.py builds it in the 2 states.
 PAGE_ATTRIBUTES = {
-    "a": ("aria-current", "aria-label", "class", "href", "rel", "target"),
-    "button": ("aria-pressed", "class", "data-copy", "data-scheme-toggle", "hidden", "type"),
+    "a": ("aria-current", "aria-label", "class", "href", "id", "rel", "target"),
+    "button": ("aria-label", "aria-pressed", "class", "data-copy", "data-scheme-toggle", "hidden", "type"),
+    "caption": ("class",),
     "circle": ("cx", "cy", "r"),
-    "code": ("class",),
-    "details": ("id",),
-    "div": ("class",),
+    "code": ("aria-label", "id", "role", "tabindex"),
+    "div": ("class", "id"),
     "footer": ("class",),
     "h2": ("id",),
-    "h3": ("id",),
     "header": ("class",),
     "html": ("class", "lang"),
     "img": ("alt", "class", "src"),
-    "li": ("class",),
+    "li": ("class", "id"),
     "link": ("href", "rel", "type"),
     "main": ("id",),
     "meta": ("charset", "content", "name", "property"),
     "nav": ("aria-label", "class"),
-    "ol": ("class",),
     "p": ("aria-live", "class", "id", "role"),
     "path": ("d",),
     "pre": ("class", "id"),
@@ -1584,15 +1459,19 @@ PAGE_ATTRIBUTES = {
         "aria-hidden", "class", "fill", "focusable", "height", "stroke", "stroke-linecap", "stroke-linejoin",
         "stroke-width", "viewbox", "width",
     ),
-    "ul": ("aria-label", "class"),
+    "table": ("class",),
+    "tbody": ("id",),
+    "th": ("colspan", "id", "scope"),
+    "tr": ("id",),
+    "ul": ("aria-label", "class", "id"),
 }
-# Check 8: the tags of every element of the committed page, checked or not; an element of any other tag there fails,
-# shown or hidden, so a marquee, a bdo or a bdi anywhere on it fails. tools/test-install-page.py fails unless this is
-# exactly what the committed page gives.
+# Check 8: the tags of every element of the page, in either state of the release record; an element of any other tag
+# there fails, shown or hidden, so a marquee, a bdo or a bdi anywhere on it fails. tools/test-install-page.py fails
+# unless this is exactly what the page gives, as tools/build-site.py builds it in the 2 states.
 PAGE_TAGS = (
-    "a", "body", "button", "circle", "code", "details", "div", "footer", "h1", "h2", "h3", "head", "header", "html",
-    "img", "li", "link", "main", "meta", "nav", "ol", "p", "path", "pre", "script", "span", "strong", "summary", "svg",
-    "title", "ul",
+    "a", "body", "button", "caption", "circle", "code", "details", "div", "footer", "h1", "h2", "head", "header",
+    "html", "img", "li", "link", "main", "meta", "nav", "p", "path", "pre", "script", "span", "strong", "summary",
+    "svg", "table", "tbody", "td", "th", "thead", "title", "tr", "ul",
 )
 # Checks 6 and 7: the first path segment of every file the committed page loads (each src, each href of a link other
 # than the canonical link, and each url() of the 3 stylesheets, read from the stylesheet's address). Every src on the
@@ -1693,14 +1572,6 @@ def has_visible_text(data: str) -> bool:
     return bool(data.translate(UNSEEN).strip())
 
 
-def name_text(data: str) -> str:
-    """A comparison string to find a family's name in: U+0000 and the characters of ZERO_WIDTH deleted, except the
-    no-break space, which str.split reads as whitespace, each run of whitespace read as 1 space, and the case folded.
-    The letters stay in their stored order: deleting a bidi control does not apply the order it may give them, and
-    the characters of INVISIBLE are kept."""
-    return " ".join(data.translate({ord(c): None for c in ZERO_WIDTH.replace("\u00a0", "") + "\0"}).split()).casefold()
-
-
 class PageParser(HTMLParser):
     """Collects the static markup the install page is checked against."""
 
@@ -1730,9 +1601,12 @@ class PageParser(HTMLParser):
         # committed page folds no step list, so check 4 refuses each that reads as hidden.
         self.steps: list[dict] = []
         # Each element, in the order of self.order, with the order of the element the parser holds open around it,
-        # for the pin of /install/'s opening (check 1).
+        # for the pin of what stands around /install/'s content (check 1).
         self.elements: list[dict] = []
         self.texts: list[tuple[int, int]] = []
+        # Each element, as its record of self.elements, and each text, as the string that the parser gives, in the
+        # order of the page, with the number of elements that the parser holds open around it (outline_lines).
+        self.nodes: list[tuple[int, dict | str]] = []
         self.page_hidden = False
         # Whether any html or body start tag carries dir: a browser may add it to the page's own element (reorderers).
         self.page_dir = False
@@ -1824,18 +1698,20 @@ class PageParser(HTMLParser):
                 "inert": inert,
             }
             self.anchors.append(anchor)
-        # "dir" records a bdo element or a dir attribute on the element itself, shown or hidden (reorderers), "attrs"
-        # the names of its attributes (check 8), "values" its attributes with their values (check 9), "at" the
-        # offset of its start tag in the text that parse() fed (check 8, skill_download_at), and "folded" the text
-        # in it whose only hiding is 1 closed details, which a reader sees once that fold is opened (check 1,
-        # download_problems).
+        # "dir" records a bdo element or a dir attribute on the element itself, shown or hidden, "attrs" the names
+        # of its attributes (check 8), "values" its attributes with their values (check 9), "written" each attribute
+        # as the start tag writes it, in its order, None for 1 without a value (outline_lines), "at" the offset of
+        # its start tag in the text that parse() fed, and "folded" the text in it whose only hiding is 1 closed
+        # details, which a reader sees once that fold is opened.
         line, column = self.getpos()
         at = self.line_starts[line - 1] + column if line - 1 < len(self.line_starts) else -1
         self.elements.append(
             {"tag": tag, "classes": classes, "id": attrs.get("id"), "hidden": hiding, "order": self.order,
              "parent": parent["order"] if parent else None, "text": False, "chars": "", "bidi": False,
-             "dir": tag == "bdo" or "dir" in attrs, "attrs": tuple(attrs), "values": attrs, "at": at, "folded": ""}
+             "dir": tag == "bdo" or "dir" in attrs, "attrs": tuple(attrs), "values": attrs, "at": at, "folded": "",
+             "written": tuple((k.lower(), v) for k, v in attrs_list)}
         )
+        self.nodes.append((len(self.stack), self.elements[-1]))
         heading = None
         if tag == "h1":
             heading = {"hidden": hiding, "text": False, "chars": "", "order": self.order, "bidi": False}
@@ -1936,8 +1812,10 @@ class PageParser(HTMLParser):
                 if record is not None:
                     record["chars"] += data
         # Text other than whitespace that sits directly in an element, or outside every element (None), shown or
-        # hidden, with the order of the last start tag before it, for the pin of /install/'s opening; and visible text
-        # counts for every open element.
+        # hidden, with the order of the last start tag before it, for the pin of what stands around /install/'s
+        # content; every text, whitespace included, for the outline (self.nodes); and visible text counts for every
+        # open element.
+        self.nodes.append((len(self.stack), data))
         if data.strip(" \t\n\f\r"):
             self.texts.append((self.stack[-1]["order"] if self.stack else None, self.order))
         if not hidden and has_visible_text(data):
@@ -2069,6 +1947,11 @@ def common_checks(where: str, text: str, parser: PageParser) -> list[str]:
         if not any(sheet.match(text, at) for at, _, _ in loads.sheets):
             problems.append(f'{where}: no stylesheet link starts <link rel="stylesheet" href="/assets/baseline/{name}'
                             '?v=X.Y.Z", the only form in which this gate reads that file as loaded.')
+    site_sheet = re.compile(r'<link rel="stylesheet" href="' + SITE_SHEET + r'">')
+    if not any(site_sheet.match(text, at) for at, _, _ in loads.sheets):
+        problems.append(f'{where}: no stylesheet link is written as <link rel="stylesheet" href="/assets/site.css?v= '
+                        'then 12 hex digits and ">, the only form in which this gate reads the site\'s own stylesheet '
+                        "as loaded.")
     scheme_tags = [at for at, _, _ in loads.scripts if SCHEME_TAG.match(text, at)]
     deferred = []
     for at, attrs, tag in loads.scripts:
@@ -2110,14 +1993,15 @@ def common_checks(where: str, text: str, parser: PageParser) -> list[str]:
                         "none.")
     elif scheme_tags[0] in loads.outside_head or any(at in loads.outside_head for at, _, _ in loads.sheets):
         problems.append(f"{where}: the scheme.js tag or a stylesheet link starts outside <head>.")
-    # Every stylesheet is 1 of the 3 the rule pin reads; the text match also finds a tag in a comment or in text.
+    # Every stylesheet is 1 of the 4 the rule pin reads; the text match also finds a tag in a comment or in text.
     sheet_tags = [tag for _, _, tag in loads.sheets]
     sheet_tags += [match.group(0) for match in re.finditer(r"<link\b[^>]*>", text, re.I)
                    if "stylesheet" in match.group(0).lower()]
     for tag in dict.fromkeys(sheet_tags):
         if not SHEET_TAG.fullmatch(tag):
             problems.append(f"{where}: {tag} is not 1 of fonts.css, palettes.css and baseline.css from /assets/baseline/ "
-                            "with a ?v=X.Y.Z token, the only stylesheets that the rule pin reads.")
+                            "with a ?v=X.Y.Z token, nor /assets/site.css with a token of 12 hex digits, the only "
+                            "stylesheets that the rule pin reads.")
     # Check 8: a browser may add the attributes of a later html or body start tag to the page's own element.
     for tag in parser.later_attrs:
         problems.append(f"{where}: a later html or body start tag carries attributes ({tag}), which a browser may add "
@@ -2151,7 +2035,8 @@ def load_path(target: str) -> str | None:
 def page_attribute_problems(where: str, parser: PageParser) -> list[str]:
     """Check 8: each element of the page, checked or not, of a tag outside PAGE_TAGS, and each attribute that 1 carries
     outside PAGE_ATTRIBUTES; and check 6: each src that is not a path under 1 of LOADED_SEGMENTS, and each src and each
-    href of a link other than the canonical link whose load_path is not 1 of pinned_files."""
+    href of a link other than the canonical link whose load_path is not 1 of pinned_files, but the href of a link
+    that is, whole, SITE_SHEET, the site's own stylesheet, which the baseline pin does not hold."""
     problems: dict[str, None] = {}
     for element in parser.elements:
         tag = ("an " if element["tag"][:1] in "aeiou" else "a ") + element["tag"]
@@ -2162,7 +2047,8 @@ def page_attribute_problems(where: str, parser: PageParser) -> list[str]:
         if element["tag"] == "link" and element["values"].get("rel") != "canonical":
             targets.append(element["values"].get("href"))
         for target in targets:
-            if target is not None and load_path(target) not in pinned_files():
+            if target is not None and load_path(target) not in pinned_files() and not (
+                    element["tag"] == "link" and re.fullmatch(SITE_SHEET, target)):
                 problems[f"{where}: {tag} may load {target!r}, which is not 1 of the files tools/check-baseline-pin.py "
                          "pins, read as a path from the site's root with no . or .. segment (load_path); no check here "
                          "reads what another file holds."] = None
@@ -2177,106 +2063,6 @@ def page_attribute_problems(where: str, parser: PageParser) -> list[str]:
                      "(LOADED_SEGMENTS), where check 7 refuses each header but those of INSTALL_HEADERS and every "
                      "redirect rule but 1 that sends an exact, unoccupied source to a pinned logo with the status "
                      "301."] = None
-    return list(problems)
-
-
-def reorderers(where: str, parser: PageParser, last: dict, what: str) -> list[str]:
-    """Checks 1 and 4: each element that starts before the element last ends (last, its ancestors, everything in it
-    and every element before it, shown or hidden) that is a bdo or carries dir, and any html or body start tag with
-    dir, anywhere. Each can show the text of last, or the text before it, in another order: a dir on an ancestor
-    can reorder what it holds, and a browser can reopen a formatting element that an end tag closed out of order, with
-    its attributes, inside a later element (after <p><b dir="rtl"></p> the b can be open again in the h1)."""
-    inside = {last["order"]}
-    for element in parser.elements:
-        if element["parent"] in inside:
-            inside.add(element["order"])
-    names = ", ".join(".".join([element["tag"], *element["classes"]]) for element in parser.elements
-                      if element["dir"] and element["order"] <= max(inside))
-    problems: list[str] = []
-    if names:
-        problems.append(f"{where}: an element that starts before {what} ends is a bdo or carries dir ({names}); either "
-                        f"may show {what}, or the text above it, in another order.")
-    if parser.page_dir:
-        problems.append(f"{where}: an html or body start tag carries dir, which a browser may apply to the page's own "
-                        "element; it may show the page's text in another order.")
-    return problems
-
-
-def install_kinds(parser: PageParser) -> list[tuple[str, dict]]:
-    """Check 8: the checked elements of /install/, each with its kind in CLASS_PIN, but the links to the test, of
-    which route_checked() holds only the required link back, the 1 link of the general part whose href is exactly
-    /use/#test: the first h1 (the
-    hero's), the element with the "pick" id, each family link (an a whose href is 1 of FAMILY_TARGETS and which is
-    no callout link, callout_links) and each
-    element that holds 1, each route heading (an h3 whose id is a family's), each p.verified, each ol.steps and
-    each li whose nearest open list is an ol.steps. The callout link is no checked element: callout_link_problems()
-    holds it to its own exact form."""
-    by_order = {element["order"]: element for element in parser.elements}
-    asides = {anchor["order"] for anchor in callout_links(parser)}
-    links = [anchor for anchor in parser.anchors if anchor["href"] in FAMILY_TARGETS and anchor["order"] not in asides]
-    kinds = [("the hero's h1", element) for element in parser.elements if element["tag"] == "h1"][:1]
-    kinds += [('the "pick" label', element) for element in parser.elements if element["id"] == "pick"][:1]
-    rows = dict.fromkeys(link["parent"][1] for link in links if link["parent"])
-    kinds += [("the paragraph of family links", by_order[order]) for order in rows]
-    kinds += [("a family link", by_order[link["order"]]) for link in links]
-    for element in parser.elements:
-        if element["tag"] == "h3" and element["id"] in FAMILIES:
-            kinds.append(("a route heading", element))
-        elif element["tag"] == "p" and "verified" in element["classes"]:
-            kinds.append(("a verified line", element))
-        elif element["tag"] == "ol" and "steps" in element["classes"]:
-            kinds.append(("a step list", element))
-        elif element["tag"] == "li":
-            parent = element["parent"]
-            while parent is not None and by_order[parent]["tag"] not in ("ol", "ul"):
-                parent = by_order[parent]["parent"]
-            if parent is not None and by_order[parent]["tag"] == "ol" and "steps" in by_order[parent]["classes"]:
-                kinds.append(("a step", element))
-    return kinds
-
-
-def pin_positions(parser: PageParser, element: dict) -> list[tuple[int, dict]]:
-    """Check 8: element (0), each of its ancestors, as the parser holds them open (1), and each element it holds (2)."""
-    by_order = {other["order"]: other for other in parser.elements}
-    positions = [(0, element)]
-    parent = element["parent"]
-    while parent is not None:
-        positions.append((1, by_order[parent]))
-        parent = by_order[parent]["parent"]
-    inside = {element["order"]}
-    for other in parser.elements:
-        if other["parent"] in inside:
-            inside.add(other["order"])
-            positions.append((2, other))
-    return positions
-
-
-def class_pin_problems(where: str, parser: PageParser, kinds: list[tuple[str, dict]]) -> list[str]:
-    """Check 8: each tag of a checked element, an ancestor or an element it holds outside TAG_PIN, each class that 1
-    of them carries outside CLASS_PIN, each attribute of RULE_ATTRIBUTES that 1 of them carries, and each other
-    attribute that 1 of them carries outside ATTRIBUTE_PIN."""
-    problems: dict[str, None] = {}
-    for kind, element in kinds:
-        for position, other in pin_positions(parser, element):
-            allowed = CLASS_PIN[kind][position].get(other["tag"], ())
-            given = ATTRIBUTE_PIN[kind][position].get(other["tag"], ())
-            tag = ("an " if other["tag"][:1] in "aeiou" else "a ") + other["tag"]
-            what = (kind, f"{tag} around {kind}", f"{tag} inside {kind}")[position]
-            if other["tag"] not in TAG_PIN[kind][position]:
-                problems[f"{where}: {what} is {tag}, a tag that the committed page does not give an element there "
-                         f"(TAG_PIN); by a tag outside that pin a browser may hide, scroll or move {kind}."] = None
-            for name in other["classes"]:
-                if name not in allowed:
-                    problems[f"{where}: {what} carries the class {name!r}, which the committed page does not give "
-                             f"{tag} there (CLASS_PIN); a stylesheet rule for it can hide or move {kind}."] = None
-            for name in other["attrs"]:
-                if name in RULE_ATTRIBUTES:
-                    problems[f"{where}: {what} carries the attribute {name!r}, which a pinned stylesheet rule names "
-                             f"(RULE_ATTRIBUTES); that rule may hide or move {kind}."] = None
-                elif name not in given:
-                    problems[f"{where}: {what} carries the attribute {name!r}, which the committed page does not give "
-                             f"{tag} there (ATTRIBUTE_PIN); by an attribute outside that pin a browser may hide, "
-                             f"colour or move {kind}."] = None
     return list(problems)
 
 
@@ -2522,24 +2308,6 @@ def server_entry_problems() -> list[str]:
             for name in SERVER_ENTRIES if (REPO_ROOT / name).exists() or (REPO_ROOT / name).is_symlink()]
 
 
-def page_tag_problems(where: str, parser: PageParser, kinds: list[tuple[str, dict]]) -> list[str]:
-    """Check 8: each html or body start tag with an attribute that is not, as the parser holds it open, an ancestor of
-    every checked element. A browser may add its attributes to the page's own html or body element, around every checked
-    element, while the class pin reads only the ancestors the parser holds open; so a first body start tag that comes
-    late, after a page whose opening body was removed, cannot carry an attribute past it."""
-    shared: set[int] | None = None
-    for _, element in kinds:
-        chain = {other["order"] for position, other in pin_positions(parser, element) if position == 1}
-        shared = chain if shared is None else shared & chain
-    tags = [f"<{element['tag']} {' '.join(element['attrs'])}>" for element in parser.elements
-            if element["tag"] in ("html", "body") and element["attrs"] and element["order"] not in (shared or set())]
-    if tags:
-        return [f"{where}: an html or body start tag that is not an ancestor of every checked element carries "
-                f"attributes ({', '.join(tags)}), which a browser may add to the page's own element, around every "
-                "checked element."]
-    return []
-
-
 def outside_problems(where: str, parser: PageParser) -> list[str]:
     """Check 1: each element or text that a browser can move into the body, above its first element, and that the
     pin, which reads only what the body holds, does not read: an element, other than html, outside every element; an
@@ -2564,622 +2332,68 @@ def outside_problems(where: str, parser: PageParser) -> list[str]:
     problems: list[str] = []
     if names:
         problems.append(f"{where}: the elements {names} sit outside the head and the body, or in the head, which may "
-                        "not hold them; a browser may move them into the body, above the family links.")
+                        "not hold them; a browser may move them into the body, above the page's content.")
     if any(parent is None or parent in html or (parent in head and parent not in raw) for parent, _ in parser.texts):
         problems.append(f"{where}: text other than whitespace sits outside the head and the body, or in the head; a "
-                        "browser may move it into the body, above the family links.")
+                        "browser may move it into the body, above the page's content.")
     return problems
-
-
-def parent_link_problems(where: str, parser: PageParser, children: dict, up: dict) -> list[str]:
-    """Check 1's pin of the parent link, the p.up that opens div.doc (up), with the elements that each element holds
-    (children). A reader sees the whole element as PARENT_LINK: the p carries the class attribute PARENT_CLASS,
-    exactly, and no other attribute, does not read as hidden, and holds no text other than whitespace outside its
-    link; its 1 a, which opening_problems() counts, carries the href PARENT_HREF and no other attribute, does not
-    read as hidden, holds no element, and has the text PARENT_TEXT, exactly, as its text that reads as visible. Each
-    problem starts with the same words, which name the pinned element. Markup that reads the same passes: an HTML
-    comment, other quote marks round a value, a tag name in upper case, a character reference. A link to another
-    page, to another site or to the page itself, a link with no address or no text, and a hiding class on the p each
-    fail here."""
-    lead = f"{where}: the parent link is not {PARENT_LINK}, read as shown and holding no other element or text: "
-    reasons: list[str] = []
-    if up["values"] != {"class": PARENT_CLASS}:
-        reasons.append(f"its p carries the attributes {up['values']}, not the class attribute \"{PARENT_CLASS}\" "
-                       "alone")
-    if up["hidden"]:
-        reasons.append("its p reads as hidden in the static markup")
-    if any(parent == up["order"] for parent, _ in parser.texts):
-        reasons.append("text other than whitespace sits in its p outside the link")
-    held = children.get(up["order"], [])
-    if len(held) == 1 and held[0]["tag"] == "a":
-        link = held[0]
-        if link["values"] != {"href": PARENT_HREF}:
-            reasons.append(f"its link carries the attributes {link['values']}, not the href \"{PARENT_HREF}\" alone, "
-                           "the address of the home page")
-        if link["hidden"]:
-            reasons.append("its link reads as hidden in the static markup")
-        inside = [child["tag"] for child in children.get(link["order"], [])]
-        if inside:
-            reasons.append(f"its link holds the elements {inside}, not text alone")
-        if link["chars"] != PARENT_TEXT:
-            reasons.append(f"its link has the text {link['chars']!r} read as visible, not {PARENT_TEXT!r}")
-    return [lead + reason + "." for reason in reasons]
 
 
 def opening_problems(where: str, parser: PageParser) -> list[str]:
-    """Check 1's pin of the opening of /install/'s content: BODY_OPENING, then MAIN_OPENING, then DOC_OPENING, whose
-    first element is the parent link, held whole by parent_link_problems(), and whose last element is the
-    downloads heading with the "get" id, with the hero's h1 shown and with visible text.
-    Every element counts, shown or hidden, so only the page's own opening passes."""
+    """Check 1's pin of what stands around /install/'s content: the first elements of the first body are
+    BODY_OPENING, the main among them holds 1 element, div.wrap, and that holds 1 element, div.doc (MAIN_OPENING);
+    the elements that the parser holds open around that div.doc are those of DOC_ANCESTORS, each with exactly its
+    attributes and values; and no text other than whitespace sits directly in that body, main or div.wrap. Every
+    element counts, shown or hidden. outline_problems() holds what that div.doc holds."""
     children: dict = {}
     for element in parser.elements:
         children.setdefault(element["parent"], []).append(element)
+    by_order = {element["order"]: element for element in parser.elements}
     body = next((element for element in parser.elements if element["tag"] == "body"), None)
-    # The body's first elements, then the first element in main and the first in div.wrap, then div.doc's first ones.
     path = children.get(body["order"], [])[:len(BODY_OPENING)] if body else []
+    # The body's first elements, then every element in main and every element in div.wrap, 1 each.
     for _ in MAIN_OPENING:
-        path += children.get(path[-1]["order"], [])[:1] if path else []
-    doc = children.get(path[-1]["order"], [])[:len(DOC_OPENING)] if path else []
-    pinned = BODY_OPENING + MAIN_OPENING + tuple((tag, name) for tag, name, _, _ in DOC_OPENING)
-    if len(path + doc) != len(pinned) or any(
+        held = children.get(path[-1]["order"], []) if path else []
+        path = path + held if len(held) == 1 else []
+    pinned = BODY_OPENING + MAIN_OPENING
+    if len(path) != len(pinned) or any(
             element["tag"] != tag or (name is not None and name not in element["classes"])
-            for element, (tag, name) in zip(path + doc, pinned)):
+            for element, (tag, name) in zip(path, pinned)):
         return [
-            f"{where}: the opening of the page's content is not a.skip, header.mast and main, then div.wrap and "
-            "div.doc inside it, and, first in that div.doc, the parent link (p.up), the opening label (p.lbl), the "
-            "h1, div.rail, p.meta, the downloads label (p.lbl) and the downloads heading (h2); the "
-            "downloads and the check sit right under that heading, as the template orders the page."
+            f"{where}: what stands around the page's content is not a.skip, header.mast and main as the body's "
+            "first elements, div.wrap alone in that main and div.doc alone in that div.wrap; the outline holds what "
+            "that div.doc holds."
         ]
     problems: list[str] = []
-    for element, (_, _, gid, inside) in zip(doc, DOC_OPENING):
-        held = tuple(child["tag"] for child in children.get(element["order"], []))
-        if gid is not None and element["id"] != gid:
-            problems.append(f'{where}: the heading that opens the downloads section does not carry the "{gid}" '
-                            "id.")
-        if held != inside:
-            problems.append(
-                f"{where}: the {element['tag']} at the opening of div.doc holds the elements {list(held)}, not "
-                f"{list(inside)}; the opening of the page's content is pinned."
-            )
-    problems += parent_link_problems(where, parser, children, doc[0])
-    # Text directly in the body, main, div.wrap or div.doc before the downloads heading sits above the opening.
-    holders = {body["order"], *(element["order"] for element in path[len(BODY_OPENING) - 1:])}
-    if any(parent in holders and before < doc[-1]["order"] for parent, before in parser.texts):
-        problems.append(
-            f"{where}: text sits directly in the body, main, div.wrap or div.doc before the downloads heading; "
-            "the opening of the page's content is pinned."
-        )
-    hero = next((record for record in parser.h1 if record["order"] == doc[2]["order"]), None)
-    if hero is None or hero["hidden"] or not hero["text"]:
-        problems.append(f"{where}: the hero's h1 reads as hidden or has no text that reads as visible.")
-    else:
-        if any(char in BIDI_CONTROLS for char in hero["chars"]):
-            problems.append(f"{where}: the hero's h1 holds a bidi control, which may show its letters in another "
-                            "order.")
-        if hero["bidi"]:
-            problems.append(f"{where}: the hero's h1 holds a bdo element or a dir attribute, which may show its "
-                            "letters in another order.")
-    return problems
-
-
-def row_problems(where: str, parser: PageParser, found: list[dict]) -> list[str]:
-    """Check 1's pin of the "Pick your AI" row: the 5 family links found sit in 1 paragraph, in FAMILIES order, that
-    holds only them, directly after the "pick" label, with no text other than whitespace between the label and the
-    row; the label carries the class lbl (p.lbl with the pick id) and is shown with visible text and no bidi control,
-    bdo or dir; and no element that starts before the row ends is a bdo or carries dir (reorderers)."""
-    if len(found) != len(FAMILIES):
-        return []
-    by_order = {element["order"]: element for element in parser.elements}
-    children: dict = {}
-    for element in parser.elements:
-        children.setdefault(element["parent"], []).append(element)
-    problems: list[str] = []
-    parents = {link["parent"] for link in found}
-    if len(parents) != 1 or next(iter(parents)) is None or next(iter(parents))[0] != "p":
-        problems.append(f"{where}: the family links do not have 1 paragraph as their parent.")
-        return problems
-    if [link["order"] for link in found] != sorted(link["order"] for link in found):
-        problems.append(f"{where}: the family links are not in the order {', '.join(FAMILIES)}.")
-    row = by_order[next(iter(parents))[1]]
-    held = tuple(child["tag"] for child in children.get(row["order"], []))
-    if held != ("a",) * len(FAMILIES):
-        problems.append(f"{where}: the paragraph of family links holds the elements {list(held)}, not the "
-                        f"{len(FAMILIES)} family links alone.")
-    # The row holds the family links and the whitespace between them, and nothing else.
-    if any(parent == row["order"] for parent, _ in parser.texts):
-        problems.append(f"{where}: text other than whitespace sits directly in the paragraph of family links; it "
-                        "holds only the family links.")
-    pick = next((element for element in parser.elements if element["id"] == "pick"), None)
-    if pick is None:
-        pass  # check 3 names the missing id.
-    else:
-        after = [element for element in children.get(pick["parent"], []) if element["order"] > pick["order"]]
-        if pick["parent"] != row["parent"] or not after or after[0]["order"] != row["order"]:
-            problems.append(f'{where}: the paragraph of family links does not come directly after the "pick" label.')
-        elif any(parent == pick["parent"] and pick["order"] <= at < row["order"] for parent, at in parser.texts):
-            problems.append(f'{where}: text other than whitespace sits between the "pick" label and the paragraph of '
-                            "family links.")
-        if "lbl" not in pick["classes"]:
-            problems.append(f'{where}: the "pick" label does not carry the class lbl; the "Pick your AI" label is '
-                            "p.lbl with the pick id.")
-        if pick["hidden"]:
-            problems.append(f'{where}: the "pick" label reads as hidden in the static markup.')
-        elif not pick["text"]:
-            problems.append(f'{where}: the "pick" label has no text that reads as visible.')
-        elif any(char in BIDI_CONTROLS for char in pick["chars"]) or pick["bidi"]:
-            problems.append(f'{where}: the "pick" label holds a bidi control, a bdo element or a dir attribute, '
-                            "which may show its letters in another order.")
-    return problems + reorderers(where, parser, row, "the paragraph of family links")
-
-
-def callout_links(parser: PageParser) -> list[dict]:
-    """Check 1: each link whose href is exactly CALLOUT_LINK and which the parser holds inside a div with the class
-    "callout", at any depth, shown or hidden, inside an element of INERT_ELEMENTS or not, as its anchor record.
-    check_install_page() and install_kinds() leave these links, and no other, out of the family links, and
-    callout_link_problems() holds them to exactly 1 link in its 1 form. A link with exactly that href anywhere else
-    counts as a family link, so a 2nd one outside a callout fails as a 2nd family link."""
-    by_order = {element["order"]: element for element in parser.elements}
-
-    def in_callout(order: int) -> bool:
-        parent = by_order[order]["parent"]
-        while parent is not None:
-            if by_order[parent]["tag"] == "div" and "callout" in by_order[parent]["classes"]:
-                return True
-            parent = by_order[parent]["parent"]
-        return False
-
-    return [anchor for anchor in parser.anchors if anchor["href"] == CALLOUT_LINK and in_callout(anchor["order"])]
-
-
-def callout_link_problems(where: str, parser: PageParser) -> list[str]:
-    """Check 1's rule for the callout link, the link in a div with the class "callout" to the route for other
-    AI systems: the page holds exactly 1 link whose href is exactly CALLOUT_LINK inside a div with the class
-    "callout" (callout_links), and it has 1 exact form and place. It is an a whose only attribute is href and which
-    holds no element; it stands directly in a p with no attribute, which stands directly in a div whose only
-    attribute is the class "callout", exactly; that div stands directly in the element that holds the
-    chat-assistant heading (the h2 with the "chat" id), which opening_problems() pins as div.doc, after that
-    heading, and the link comes before the first route heading (the first h3), so the callout sends the reader on
-    from the chat-assistant part, above the routes. The link does not read as hidden, and its visible text, read as
-    a browser builds the link (the anchor records of PageParser), is exactly the family's name in FAMILY_NAMES,
-    "Other AI systems", compared by name_text as a family link's label is, with no bidi control, bdo or dir. Any
-    other form fails: a class or another attribute on the link, on its p or on the callout, an element in the link
-    or between it and the callout, a callout inside another element of div.doc, 2 such links, none, and other words
-    as its text. It reads no other word of the callout."""
-    links = callout_links(parser)
-    name = FAMILY_NAMES[FAMILY_TARGETS[CALLOUT_LINK]]
-    what = (f'the callout link (the link whose href is exactly {CALLOUT_LINK} in a div with the class "callout", the '
-            f'link of that callout to the route for {name})')
-    if len(links) != 1:
-        return [f"{where}: {what} appears {len(links)} times; it must appear exactly once."]
-    link = links[0]
-    by_order = {element["order"]: element for element in parser.elements}
-    held = sum(1 for element in parser.elements if element["parent"] == link["order"])
-    element = by_order[link["order"]]
-    paragraph = by_order[element["parent"]] if element["parent"] is not None else None
-    callout = by_order[paragraph["parent"]] if paragraph is not None and paragraph["parent"] is not None else None
-    chat = next((other for other in parser.elements if other["tag"] == "h2" and other["id"] == "chat"), None)
-    routes_at = min((other["order"] for other in parser.elements if other["tag"] == "h3"), default=None)
-    form = (element["attrs"], held, paragraph is not None and (paragraph["tag"], paragraph["attrs"]),
-            callout is not None and (callout["tag"], callout["values"]))
-    placed = (callout is not None and chat is not None and chat["parent"] is not None
-              and callout["parent"] == chat["parent"] and chat["order"] < callout["order"]
-              and routes_at is not None and link["order"] < routes_at)
-    problems: list[str] = []
-    if form != (("href",), 0, ("p", ()), ("div", {"class": "callout"})) or not placed:
-        problems.append(f"{where}: {what} is not in its 1 form and place: an a whose only attribute is href and which "
-                        "holds no element, directly in a p with no attribute, directly in a div whose only attribute "
-                        'is the class "callout", which stands directly in the element that holds the chat-assistant '
-                        'heading (the h2 with the "chat" id), after that heading, the link before the first route '
-                        "heading (the first h3).")
-    if link["hidden"] or not link["text"] or name_text(link["chars"]) != name_text(name):
-        problems.append(f'{where}: {what} reads as hidden, or its visible text is not "{name}", that family\'s name '
-                        "in FAMILY_NAMES, read as a browser builds the link.")
-    if any(char in BIDI_CONTROLS for char in link["chars"]) or link["bidi"]:
-        problems.append(f"{where}: {what} holds a bidi control, a bdo element or a dir attribute, which may show its "
-                        "letters in another order.")
-    return problems
-
-
-def enclosing_download(by_order: dict, element: dict) -> dict | None:
-    """Checks 1 and 8: the download (div.download) that the parser holds open around element, or None outside every
-    download, read by the parent orders of by_order; download_problems() places each download line with it, and
-    rendered_problems() reads a sum element outside every download as forged, failing closed."""
-    parent = element["parent"]
+    around: list[dict] = []
+    parent = path[-1]["parent"]
     while parent is not None:
-        holder = by_order[parent]
-        if holder["tag"] == "div" and "download" in holder["classes"]:
-            return holder
-        parent = holder["parent"]
-    return None
-
-
-def element_tree(children: dict, element: dict) -> tuple:
-    """Check 1: element as its tag, its attributes with their values, and the trees of the elements directly in it,
-    in their order (children: the elements that each element holds, by its order). It reads no text."""
-    return (element["tag"], element["values"],
-            tuple(element_tree(children, child) for child in children.get(element["order"], [])))
-
-
-def markdown_form(href: str) -> tuple:
-    """Check 1: the 1 form of the Markdown download that offers href, as element_tree() reads the committed page:
-    a div whose only attribute is the class "download", which holds 4 elements, in this order and nesting, and no
-    other: a p whose only attribute is the class "file", with 1 a whose only attribute is that href and which holds
-    no element; a p whose only attribute is the class "lbl size", which holds no element; a code whose only
-    attribute is the class "sum", which holds no element; and the closing p, which carries no attribute and holds
-    the elements of MARKDOWN_NOTES for that href, or none."""
-    return ("div", {"class": "download"}, (
-        ("p", {"class": "file"}, (("a", {"href": href}, ()),)),
-        ("p", {"class": "lbl size"}, ()),
-        ("code", {"class": "sum"}, ()),
-        ("p", {}, MARKDOWN_NOTES.get(href, ())),
-    ))
-
-
-def rendered_problems(where: str, parser: PageParser) -> list[str]:
-    """Check 8's structural rule for the checksum elements: every element carrying the class "sum", shown or
-    hidden, is a code, is not hidden and sits in a download (div.download), where download_problems() holds each
-    shown checksum to its own file's SHA-256 and check 8 holds the skill download byte for byte, so the sum
-    elements are an enumerated allow list. It runs no scan of the reader's text for checksum-shaped runs, sentence
-    copies, zip names or version strings outside those elements (the module docstring, check 8, states that
-    residual)."""
-    problems: list[str] = []
-    by_order = {element["order"]: element for element in parser.elements}
-    for element in parser.elements:
-        if "sum" not in element["classes"]:
-            continue
-        if element["tag"] != "code":
-            problems.append(f"{where}: a {element['tag']} element carries the class \"sum\" but is not a code; only "
-                            "the enumerated checksum elements, each a shown code in a download, carry that class.")
-        elif element["hidden"]:
-            problems.append(f"{where}: a checksum element (a code with the class \"sum\") reads as hidden in the "
-                            "static markup; each checksum element is shown, so none can sit on the page unread.")
-        elif enclosing_download(by_order, element) is None:
-            problems.append(f"{where}: a checksum element (a code with the class \"sum\") sits outside every "
-                            "download (div.download); each checksum element sits in its own download, under the "
-                            "file it belongs to (template line 171).")
-    return problems
-
-
-def moved_id_problems(where: str, parser: PageParser) -> list[str]:
-    """Check 3's rule for the ids of the moved sections (template line 165: a split target keeps every old id,
-    linking each departed section onward): the first element carrying each id of MOVED_IDS has 1 exact form. It is
-    a p whose only attribute is that id; it stands directly in the element that holds the downloads heading
-    (the h2 with the "get" id), which opening_problems() pins as div.doc; it holds 1 a, directly in it, and no
-    other element; and that a carries href as its only attribute and holds no element. Any other form fails: a
-    class or another attribute on the p or on its link, an element between the p and its link or beside the link, an
-    element in the link, another tag for the holder, and a holder inside another element of div.doc. The link is a
-    link to the moved section's address, not hidden and with text of its own that reads as visible, so a reader
-    landing on the old anchor can follow the section onward and meets no other link there. The link's text is read
-    as a browser builds the tree: an a start tag inside an open a ends the first one, so only text before the next
-    a start tag counts for a link (the anchor records of PageParser, not the element records, whose text counts
-    what a nested a holds too). An empty link fails, and so does a 2nd a in the holder, nested in the first or
-    beside it, whatever its href. Each such element comes after the heading of the moved sections (the h2 with the
-    "moved" id), the last h2 of the page (section_problems). The id loop of check_install_page() names an id of
-    MOVED_IDS that is missing outside every element of INERT_ELEMENTS, as it names a missing id of TEMPLATE_IDS."""
-    by_order = {element["order"]: element for element in parser.elements}
-    anchors = {anchor["order"]: anchor for anchor in parser.anchors}
-    children: dict = {}
-    for element in parser.elements:
-        children.setdefault(element["parent"], []).append(element)
-    get = next((element for element in parser.elements if element["tag"] == "h2" and element["id"] == "get"), None)
-    moved = next((element for element in parser.elements if element["tag"] == "h2" and element["id"] == "moved"), None)
-    problems: list[str] = []
-    for gid, target in MOVED_IDS.items():
-        holder = next((element for element in parser.elements if element["id"] == gid), None)
-        if holder is None:
-            continue
-        # The moved sections stand last on the page, under their own heading; section_problems() names a page
-        # without that heading.
-        if moved is not None and holder["order"] < moved["order"]:
-            problems.append(f"{where}: the element with the id \"{gid}\" comes before the heading of the moved "
-                            'sections (the h2 with the "moved" id); the moved sections stand last on the page, '
-                            "under that heading.")
-        # The holder as its tag, the names of its attributes and, for each element directly in it, that element's
-        # tag, the names of its attributes and the number of elements directly in it. The holder is in its place
-        # when the element around it is the element around the downloads heading; with no element around
-        # either, it is not, failing closed.
-        form = (holder["tag"], holder["attrs"], tuple(
-            (child["tag"], child["attrs"], len(children.get(child["order"], [])))
-            for child in children.get(holder["order"], [])))
-        placed = get is not None and get["parent"] is not None and holder["parent"] == get["parent"]
-        if form != ("p", ("id",), (("a", ("href",), 0),)) or not placed:
-            problems.append(f"{where}: the element with the id \"{gid}\" is not in the 1 form of a moved id: a p "
-                            "whose only attribute is that id, directly in the element that holds the downloads "
-                            'heading (the h2 with the "get" id), which holds 1 a, directly in it, and no other '
-                            "element, that a with href as its only attribute and with no element in it.")
-        links = []
-        for element in parser.elements:
-            if element["tag"] == "a":
-                parent = element["parent"]
-                while parent is not None and parent != holder["order"]:
-                    parent = by_order[parent]["parent"]
-                if parent == holder["order"]:
-                    links.append(element)
-        onward = [link for link in links if link["values"].get("href") == target and not link["hidden"]
-                  and anchors[link["order"]]["text"]]
-        if not onward:
-            problems.append(f"{where}: the element with the id \"{gid}\" holds no link whose href is exactly "
-                            f"{target}, read as "
-                            "shown with visible text of its own, as a browser builds the link (an a that starts "
-                            "inside an open a ends it); a split target keeps every old id, linking each departed "
-                            "section onward (template line 165).")
-        elif len(links) != 1:
-            problems.append(f"{where}: the element with the id \"{gid}\" holds {len(links)} links (a elements), not "
-                            f"the 1 link whose href is exactly {target} alone; a split target keeps every old id, "
-                            "linking each departed section onward (template line 165).")
-    return problems
-
-
-def section_problems(where: str, parser: PageParser) -> list[str]:
-    """Check 4's rule for the order of the page: the h2 elements of the page, shown or hidden, carry exactly the
-    ids of SECTION_IDS, each once and in that order (get, plugin, chat, other-ways, moved), so the page runs
-    downloads and check, plugin, chat assistants, other ways, moved sections, and no further h2 divides a part;
-    each stands directly in the element that holds the downloads heading (the h2 with the "get" id), which
-    opening_problems() pins as div.doc, does not read as hidden and has text that reads as visible; and the first
-    element with the "technical" id, the fold of the other ways, is a details and comes after the heading with the
-    "other-ways" id and before the heading with the "moved" id. The other rules place what each part holds by these
-    headings:
-    download_problems() the downloads, the element with the "check" id and the check fold before the plugin heading,
-    route_checked() the general steps and the link to the test between the chat-assistant heading (the h2 with
-    the "chat" id) and the "Pick your AI" label, and each route heading before the heading of the other ways,
-    check_install_page() each family link of the "Pick your AI" row after the "chat" id and before the first
-    route heading, row_problems() that row directly after its label, and moved_id_problems() the moved ids
-    after the heading of the moved sections. It reads no words of a heading."""
-    problems: list[str] = []
-    headings = [element for element in parser.elements if element["tag"] == "h2"]
-    found = [element["id"] for element in headings]
-    if found != list(SECTION_IDS):
-        problems.append(f"{where}: the h2 elements of the page carry the ids {found}, not {list(SECTION_IDS)}, each "
-                        "once and in that order; the page runs downloads and check, plugin, chat assistants, other "
-                        "ways, moved sections.")
-    get = next((element for element in headings if element["id"] == "get"), None)
-    for element in headings:
-        if element["id"] not in SECTION_IDS:
-            continue
-        if get is None or get["parent"] is None or element["parent"] != get["parent"]:
-            problems.append(f'{where}: the h2 with the "{element["id"]}" id does not stand directly in the element '
-                            'that holds the downloads heading (the h2 with the "get" id); each part of the page '
-                            "opens with its heading there.")
-        if element["hidden"]:
-            problems.append(f'{where}: the h2 with the "{element["id"]}" id reads as hidden in the static markup.')
-        elif not element["text"]:
-            problems.append(f'{where}: the h2 with the "{element["id"]}" id has no text that reads as visible.')
-    ways = next((element["order"] for element in headings if element["id"] == "other-ways"), None)
-    moved = next((element["order"] for element in headings if element["id"] == "moved"), None)
-    technical = parser.id_first.get("technical")
-    if technical is not None and ways is not None and moved is not None and not ways < technical < moved:
-        problems.append(f'{where}: the element with the "technical" id does not come after the heading of the other '
-                        'ways (the h2 with the "other-ways" id) and before the heading of the moved sections (the '
-                        'h2 with the "moved" id); the other ways stand under their own heading.')
-    holder = next((element for element in parser.elements if element["id"] == "technical"), None)
-    if holder is not None and holder["tag"] != "details":
-        problems.append(f'{where}: the first element with the "technical" id is a {holder["tag"]}, not a details; '
-                        "that id stands on the fold of the other ways.")
-    return problems
-
-
-def download_problems(where: str, parser: PageParser) -> list[str]:
-    """Check 1's rule for the downloads and the check procedure (template line 171: the downloads outside any fold,
-    each with its checksum value directly under it, and the one check procedure directly under the download lines):
-    the page holds exactly 4 downloads (div.download), each neither hidden, by the rules of check 1, nor inside any
-    details, open or closed; each download stands directly in the div.doc that holds the downloads heading
-    (the h2 with the "get" id) as its child, after that heading and before the next h2 start tag on the page, so a
-    download in the bar, above the h1, under a later heading or inside another element of that div.doc fails, and so
-    does every download on a page without such a heading in a div.doc; the skill download and the 3 Markdown
-    downloads are each offered by
-    exactly 1 link
-    outside every element of INERT_ELEMENTS (the 1 link whose href has the form of the skill zip's, SKILL_ZIP, and,
-    for each string of MARKDOWN_DOWNLOADS, the 1 link whose href is exactly that string), each read as shown with
-    visible text and sitting in a p with the class "file" in a
-    download; each download (div.download) is the nearest download (enclosing_download) around exactly 1 of the 4
-    offered links, so 2 of them crowded into 1
-    download fail, and so does a download that is the nearest around none, an empty div.download included; each Markdown
-    download holds exactly 1 checksum, a code with the class "sum", read as shown with visible text, whose text is
-    exactly the SHA-256 of that download's committed file under site/ (markdown_checksums), the value
-    tools/build-site.py writes there, with no other character, white space included, so a forged or mistyped
-    checksum in a Markdown download's code.sum fails; each Markdown download, from its div.download inwards, holds
-    exactly the elements that the committed page gives it, in that order and nesting, each with exactly the
-    attributes and values of the committed form, and no other element, class or attribute (markdown_form: the p
-    with the class "file" and its 1 a, the p with the classes "lbl" and "size", the code with the class "sum", and
-    the closing p with what MARKDOWN_NOTES gives it), so that code holds no element and the text held to the
-    SHA-256 is all the text in it; the rule reads no text of the other 3 elements, and no text directly in the div
-    (the skill
-    download's checksum lines are the {{release.sum_block}} token, which check 8 binds, at the token's one place, to
-    the state of site-src/release.json); a link outside a download is not read here for a download shape (the
-    module docstring, check 8, states that residual); the check procedure's label (the element with the "check" id) is neither
-    hidden nor inside any details and comes directly after the last download among the elements of that download's
-    parent, with no element between; the element directly after that label, among the elements of the label's
-    parent, is the check fold: 1 details without open, a closed details, which does not read as hidden and holds a
-    summary, directly in it, read as shown with visible text, by which a reader opens it; and each of the check
-    procedure's 3 commands (a pre with an id of CHECK_COMMANDS, exactly once each on the page) stands directly in
-    that fold, so in no other details and nowhere else, has folded text, the text whose only hiding is that closed
-    details, which a reader sees once the fold is opened, so a command that is empty or that another hider hides
-    fails, and names cleanlanguage-<version>.zip for the version that site-src/release.json records
-    (release_record) in that text, so the one check procedure checks the offered download. The check is optional,
-    so the page folds its procedure; the element with the "check" id stays outside any fold. It does not read the
-    procedure's prose, the labels between the commands, or the rest of the commands' wording, which
-    tools/build-site.py --check ties to site-src/pages;
-    check 6 of tools/check-release-links.py holds every bare zip name on a page to the release, and no scan here
-    reads the page for another version string."""
-    by_order = {element["order"]: element for element in parser.elements}
-
-    def folded(element: dict) -> bool:
-        parent = element["parent"]
-        while parent is not None:
-            if by_order[parent]["tag"] == "details":
-                return True
-            parent = by_order[parent]["parent"]
-        return False
-
-    def download_of(element: dict) -> dict | None:
-        return enclosing_download(by_order, element)
-
-    problems: list[str] = []
-    downloads = [element for element in parser.elements if element["tag"] == "div" and "download" in element["classes"]]
-    if not downloads:
-        problems.append(f"{where}: the page has no download (div.download); the downloads sit on the page, outside "
-                        "any fold (template line 171).")
-    elif len(downloads) != 4:
-        problems.append(f"{where}: the page holds {len(downloads)} downloads (div.download), not 4; it offers "
-                        "exactly the skill zip and the 3 Markdown files (template line 171).")
-    for element in downloads:
-        if element["hidden"] or folded(element):
-            problems.append(f"{where}: a download (div.download) reads as hidden in the static markup or sits in a "
-                            "details; the downloads sit outside any fold (template line 171).")
-    # The place of the downloads: directly in the div.doc that holds the downloads heading (the h2 with the
-    # "get" id) as its child, after that heading and before the next h2 start tag on the page. Where the page has
-    # no such heading in a div.doc, no download is in its place, failing closed.
-    get = next((element for element in parser.elements if element["tag"] == "h2" and element["id"] == "get"), None)
-    doc = by_order.get(get["parent"]) if get is not None else None
-    if doc is not None and not (doc["tag"] == "div" and "doc" in doc["classes"]):
-        doc = None
-    later = min((element["order"] for element in parser.elements
-                 if element["tag"] == "h2" and get is not None and element["order"] > get["order"]), default=None)
-    for element in downloads:
-        if doc is None or element["parent"] != doc["order"] or element["order"] < get["order"] \
-                or (later is not None and element["order"] > later):
-            problems.append(f"{where}: a download (div.download) does not stand directly in div.doc, after the "
-                            'downloads heading (the h2 with the "get" id) and before the next h2; the '
-                            "downloads stand under that heading, as the template orders the page.")
-    children: dict = {}
-    for element in parser.elements:
-        children.setdefault(element["parent"], []).append(element)
-    offers = [("the skill zip's", None, [anchor for anchor in parser.anchors
-                                         if not anchor["inert"] and SKILL_ZIP.fullmatch(anchor["href"])])]
-    offers += [(f'exactly "{href}"', href,
-                [anchor for anchor in parser.anchors if not anchor["inert"] and anchor["href"] == href])
-               for href in MARKDOWN_DOWNLOADS]
-    claimed: dict[int, str] = {}
-    for name, offered, links in offers:
-        if len(links) != 1:
-            problems.append(f"{where}: {len(links)} links whose href is {name} sit outside every element of "
-                            "INERT_ELEMENTS; the skill download and the 3 Markdown downloads each offer their file "
-                            "by exactly 1 link (template line 171).")
-            continue
-        link = links[0]
-        if link["hidden"] or not link["text"]:
-            problems.append(f"{where}: the download link whose href is {name} reads as hidden or has no text that "
-                            "reads as visible; each download and its link are shown (template line 171).")
-        holder = by_order[link["order"]]
-        file_line = holder["parent"] is not None and by_order[holder["parent"]]["tag"] == "p" \
-            and "file" in by_order[holder["parent"]]["classes"]
-        download = download_of(holder)
-        if not file_line or download is None:
-            problems.append(f"{where}: the download link whose href is {name} does not sit in a p with the class "
-                            '"file" in a download (div.download), as the committed page places each download line.')
-            continue
-        if download["order"] in claimed:
-            problems.append(f"{where}: the download links whose hrefs are {claimed[download['order']]} and {name} "
-                            "sit in 1 download (div.download); each download offers exactly 1 file, with its own "
-                            "checksum value directly under it (template line 171).")
-        claimed.setdefault(download["order"], name)
-        if name != "the skill zip's":
-            sums = [element for element in parser.elements if element["tag"] == "code" and "sum" in element["classes"]
-                    and not element["hidden"] and element["text"] and download_of(element) is download]
-            if not sums:
-                problems.append(f"{where}: the download whose link's href is {name} holds no checksum (a code with "
-                                "the class \"sum\") read as shown with visible text; each download shows its "
-                                "checksum value directly under it (template line 171).")
-            elif len(sums) != 1:
-                problems.append(f"{where}: the download whose link's href is {name} holds {len(sums)} checksums "
-                                "(a code with the class \"sum\") read as shown with visible text, not exactly 1; "
-                                "each download shows its checksum value directly under it (template line 171).")
-            elif (digest := markdown_checksums()[offered]) is None:
-                problems.append(f"{where}: site{offered} could not be read, so the checksum under the download "
-                                f"whose link's href is {name} cannot be compared with that file's SHA-256; each "
-                                "download shows its own file's checksum value (template line 171).")
-            elif sums[0]["chars"] != digest:
-                problems.append(f"{where}: the checksum under the download whose link's href is {name} is not "
-                                f"{digest}, the SHA-256 of site{offered}, the value tools/build-site.py writes "
-                                "there, with no other character; each download shows its own file's checksum value "
-                                "directly under it (template line 171).")
-            if element_tree(children, download) != markdown_form(offered):
-                problems.append(f"{where}: the download whose link's href is {name} is not in the 1 form of a "
-                                "Markdown download (markdown_form), in which its div.download holds exactly the "
-                                "elements that the committed page gives it, in that order and nesting, each with "
-                                "exactly the attributes and values of the committed form, and no other element, "
-                                'class or attribute: the p with the class "file" and its 1 a, the p with the '
-                                'classes "lbl" and "size", the code with the class "sum", which holds no element, '
-                                "and the closing p.")
-    for element in downloads:
-        if element["order"] not in claimed:
-            problems.append(f"{where}: a download (div.download) is the nearest download around none of the links "
-                            "that this gate accepts as the 1 offer of a file: the 1 link outside every element of "
-                            "INERT_ELEMENTS whose href has the form of the skill zip's (SKILL_ZIP), or is exactly a "
-                            'string of MARKDOWN_DOWNLOADS, where it stands directly in a p with the class "file" in '
-                            "a download; an empty download fails too; each download offers exactly "
-                            "1 file (template line 171).")
-    check = next((element for element in parser.elements if element["id"] == "check"), None)
-    if check is None:
-        problems.append(f'{where}: the check procedure\'s label (the element with the "check" id) is missing; the '
-                        "one check procedure sits under the download lines, its label outside any fold (template "
-                        "line 171).")
-    elif check["hidden"] or folded(check):
-        problems.append(f'{where}: the check procedure\'s label (the element with the "check" id) reads as hidden in '
-                        "the static markup or sits in a details; the label of the one check procedure sits outside "
-                        "any fold (template line 171).")
-    if check is not None and downloads:
-        last = max(downloads, key=lambda element: element["order"])
-        between = any(element["parent"] == last["parent"] and last["order"] < element["order"] < check["order"]
-                      for element in parser.elements)
-        if check["parent"] != last["parent"] or check["order"] < last["order"] or between:
-            problems.append(f'{where}: the check procedure\'s label (the element with the "check" id) does not come '
-                            "directly after the last download among the elements of that download's parent; the one "
-                            "check procedure sits directly under the download lines (template line 171).")
-    # The check fold: the element directly after the element with the "check" id among the elements of its parent, a
-    # details without open that does not read as hidden. With no such element no command is in its place, failing
-    # closed.
-    check_fold = None
-    if check is not None:
-        after = [element for element in children.get(check["parent"], []) if element["order"] > check["order"]]
-        if after and after[0]["tag"] == "details" and "open" not in after[0]["values"] and not after[0]["hidden"]:
-            check_fold = after[0]
-    if check_fold is None:
-        problems.append(f"{where}: the element directly after the check procedure's label (the element with the "
-                        '"check" id), among the elements of that label\'s parent, is not the check fold: 1 details '
-                        "without open, a closed details, that does not read as hidden in the static markup; the "
-                        "commands of the one check procedure sit in that fold, directly under its label.")
-    elif not any(child["tag"] == "summary" and child["text"] for child in children.get(check_fold["order"], [])):
-        problems.append(f"{where}: the check fold (the details directly after the check procedure's label, the "
-                        'element with the "check" id) holds no summary, directly in it, with text that reads as '
-                        "visible; a reader opens the fold by its summary.")
-    for cid in CHECK_COMMANDS:
-        commands = [element for element in parser.elements if element["tag"] == "pre" and element["id"] == cid]
-        if len(commands) != 1:
-            problems.append(f'{where}: the check procedure\'s {cid} command (a pre with the id "{cid}") appears '
-                            f"{len(commands)} times; the one check procedure, 1 command per system, sits directly "
-                            "under the download lines (template line 171).")
-            continue
-        command = commands[0]
-        if check_fold is None or command["parent"] != check_fold["order"]:
-            problems.append(f"{where}: the check procedure's {cid} command does not stand directly in the check "
-                            "fold, the 1 closed details that directly follows the check procedure's label (the "
-                            'element with the "check" id); the 3 commands stand in that fold and nowhere else.')
-        elif not has_visible_text(command["folded"]):
-            problems.append(f"{where}: the check procedure's {cid} command has no text that a reader sees once the "
-                            "check fold is opened: it is empty, or it reads as hidden in the static markup by more "
-                            "than that fold.")
-        elif f"cleanlanguage-{release_record()[0]}.zip" not in command["folded"]:
-            problems.append(f"{where}: the check procedure's {cid} command does not name "
-                            f"cleanlanguage-{release_record()[0]}.zip, the zip of the version that "
-                            "site-src/release.json records, in the text that a reader sees once the check fold is "
-                            "opened; the one check procedure checks the offered download (template line 171).")
+        around.insert(0, by_order[parent])
+        parent = by_order[parent]["parent"]
+    found = [(element["tag"], element["values"]) for element in around]
+    if found != list(DOC_ANCESTORS):
+        problems.append(
+            f"{where}: the elements around div.doc are {found}, not {list(DOC_ANCESTORS)}, each with exactly those "
+            "attributes and values (DOC_ANCESTORS); by another class or attribute on 1 of them a stylesheet rule or "
+            "a browser may hide or move the page's content."
+        )
+    holders = {body["order"], *(element["order"] for element in path[len(BODY_OPENING) - 1:-1])}
+    if any(parent in holders for parent, _ in parser.texts):
+        problems.append(f"{where}: text other than whitespace sits directly in the body, main or div.wrap; the page's "
+                        "content stands in div.doc, which the outline holds.")
     return problems
 
 
 @functools.cache
 def release_record() -> tuple[str, str]:
-    """Check 8: the version and checksum of site-src/release.json, the record tools/build-site.py builds the page
+    """The version and checksum of site-src/release.json, the record tools/build-site.py builds the page
     from, held to this form (exit 3 otherwise): a JSON object whose version is RELEASE_VERSION, whose tag is v
     then that version, and whose checksum is 64 lower-case hex digits, either the all-zero placeholder or a value
     that is not near it (NEAR_PLACEHOLDER_ZEROS), as load_release() of tools/build-site.py holds the record it
     reads. A member name written twice in 1 object of the file is refused as not valid JSON (exit 3), as
     unique_members() of tools/build-site.py refuses it: json.loads() alone keeps the last of 2 members with 1 name
-    and reports nothing of the first. The record decides the one state in which the page may hold the
-    {{release.sum_block}} token (sum_block_problems), so the skill download, at its one place, carries the recorded
-    version and, in the release state, the recorded checksum, and each check command names the recorded version's
-    zip (download_problems). No check reads the page's other text or links for a checksum or a version (the module
-    docstring, check 8, states that residual)."""
+    and reports nothing of the first. The record decides which node lines of the outline the page must give
+    (release_state) and the release values that those lines name by a token (outline_values)."""
 
     def unique(pairs: list[tuple[str, object]]) -> dict:
         found: dict = {}
@@ -3210,300 +2424,158 @@ def release_record() -> tuple[str, str]:
     return version, checksum
 
 
-@functools.cache
-def markdown_checksums() -> dict[str, str | None]:
-    """Checks 1 and 8: the SHA-256 digest, in lower-case hex, of each Markdown download's committed file under
-    site/, by the download's href (MARKDOWN_DOWNLOADS), the value tools/build-site.py writes into the page for the
-    download's checksum token; None where the file cannot be read, which every caller reads as a problem, failing
-    closed. Each Markdown download's code.sum must carry its own digest (download_problems), and every element
-    with the class sum must be a shown code in a download (rendered_problems). A checksum-shaped value in any other
-    text of the page, such as a plain paragraph or a code without that class, is not read (the module docstring,
-    check 8, states that residual)."""
-    digests: dict[str, str | None] = {}
-    for href in MARKDOWN_DOWNLOADS:
-        try:
-            digests[href] = hashlib.sha256((REPO_ROOT / "site" / href.lstrip("/")).read_bytes()).hexdigest()
-        except OSError:
-            digests[href] = None
-    return digests
+def load_outline() -> tuple[dict[str, str], list[tuple[int, str, str]]]:
+    """The outline, tools/install-page-outline.txt, read once for each call and held to this form (exit 3
+    otherwise): ASCII, every line ended by a line feed, with no carriage return and no empty line; first the record
+    lines, 1 for each name of OUTLINE_RECORDS in that order, each "! " then the name, a space and its words, the
+    words of "form" being OUTLINE_FORM; then at least 1 node line and nothing else, each as OUTLINE_NODE reads it. It
+    returns the words of each record by its name, and each node line as its line number in the file, its state and
+    the rest of the line, the depth and the node. outline_problems() compares the node lines with the page; no
+    check of this gate reads the words of the records after "form"."""
+    try:
+        text = OUTLINE.read_bytes().decode("ascii")
+    except (OSError, UnicodeError) as error:
+        die(f"tools/{OUTLINE.name} could not be read as ASCII: {error}")
+    if not text.endswith("\n") or "\r" in text:
+        die(f"tools/{OUTLINE.name} does not end with a line feed, or holds a carriage return")
+    lines = text[:-1].split("\n")
+    records: dict[str, str] = {}
+    for name, line in zip(OUTLINE_RECORDS, lines):
+        if not line.startswith(f"! {name} ") or not line[len(name) + 3:].strip():
+            die(f'tools/{OUTLINE.name} line {len(records) + 1} is not the record "! {name}" with its words')
+        records[name] = line[len(name) + 3:]
+    if len(records) != len(OUTLINE_RECORDS) or records["form"] != OUTLINE_FORM:
+        die(f"tools/{OUTLINE.name} does not start with the {len(OUTLINE_RECORDS)} records {list(OUTLINE_RECORDS)}, "
+            f'the first of them "! form {OUTLINE_FORM}"')
+    nodes: list[tuple[int, str, str]] = []
+    for number, line in enumerate(lines[len(OUTLINE_RECORDS):], len(OUTLINE_RECORDS) + 1):
+        match = OUTLINE_NODE.fullmatch(line)
+        if match is None:
+            die(f"tools/{OUTLINE.name} line {number} is not a node line: a state (., p or z), a depth and a node")
+        nodes.append((number, match.group(1), match.group(2)))
+    if not nodes:
+        die(f"tools/{OUTLINE.name} holds no node line")
+    return records, nodes
 
 
-def skill_download_div(version: str, checksum: str) -> str:
-    """Check 8: the whole skill download, byte for byte as tools/build-site.py writes it for these release values,
-    from its div.download start tag to its own </div>: the file line with the skill zip link, whose visible text
-    says what a click does and keeps the zip's name, "Download the skill (cleanlanguage-<version>.zip)", the
-    {{release.sum_block}} token in the placeholder state (PLACEHOLDER_SUM_BLOCK) where checksum is the all-zero
-    placeholder and in the release state otherwise, and the download's closing paragraph. The tag segment of the
-    zip link and of the checksum-file link is exactly v then the version, so the page built for
-    site-src/release.json carries no traversal, query, fragment or other tag there."""
+def release_state() -> str:
+    """The state of the release record, as the outline names it: "z" while site-src/release.json holds the all-zero
+    placeholder as its checksum, and "p" while it holds any other, a published checksum (release_record)."""
+    return "z" if release_record()[1] == PLACEHOLDER_CHECKSUM else "p"
+
+
+def outline_values() -> list[tuple[str, str]]:
+    """The release values that the outline names by a token, each as the text that the page gives and the token that
+    outline_lines() writes in its place, in the order in which it replaces them: the address of the checksum file
+    ({sum_url}), the address of the skill zip ({zip_url}), the zip's name ({zip_name}) and the version ({version}),
+    each formed from the version of site-src/release.json as release_tokens() of tools/build-site.py forms it; then
+    the 2 sizes, each replaced only with the brackets round it: ({size.zip}), which is "zip, N KB" for the zip of
+    that name under site/downloads/ while the record holds a published checksum and that file is a regular file
+    whose SHA-256 is that checksum, and "zip" otherwise, as zip_size() of tools/build-site.py gives it; and
+    ({size.full}), "N KB" for site/downloads/cleanlanguage-instructions.md. N is the size of the file in bytes,
+    divided by 1000 and rounded as round() rounds it. A size whose file cannot be read is left out, so the page's
+    line that states it differs from the outline's."""
+    version, checksum = release_record()
     zip_name = f"cleanlanguage-{version}.zip"
     zip_url = f"https://github.com/jposluns/cleanlanguage/releases/download/v{version}/{zip_name}"
-    if checksum == PLACEHOLDER_CHECKSUM:
-        block = PLACEHOLDER_SUM_BLOCK.format(version=version)
-    else:
-        block = (
-            f'<p class="lbl size">zip, version {version}, SHA-256</p>'
-            f'<p>The published checksum for version {version} is:</p>'
-            f'<code class="sum" id="published-checksum">{checksum}</code>'
-            f'<p>The same value is in the <a href="{zip_url}.sha256" target="_blank" rel="noopener noreferrer">'
-            'published checksum file<span class="vh"> (opens in a new tab)</span></a>, '
-            'if you would rather compare files than read.</p>'
-        )
-    return (
-        f'<div class="download"><p class="file"><a href="{zip_url}" target="_blank" rel="noopener noreferrer">'
-        f'Download the skill ({zip_name})<span class="vh"> (opens in a new tab)</span></a></p>' + block
-        + '<p>For AI assistants that can use skills, like Claude, ChatGPT, Gemini, and Copilot Studio. '
-          'It installs the full standard so it is available in any chat.</p></div>'
-    )
+    values = [(zip_url + ".sha256", "{sum_url}"), (zip_url, "{zip_url}"), (zip_name, "{zip_name}"),
+              (version, "{version}")]
+    size_zip = "zip"
+    try:
+        if checksum != PLACEHOLDER_CHECKSUM and stat.S_ISREG(os.lstat(DOWNLOADS / zip_name).st_mode):
+            data = (DOWNLOADS / zip_name).read_bytes()
+            if hashlib.sha256(data).hexdigest() == checksum:
+                size_zip = f"zip, {round(len(data) / 1000)} KB"
+    except OSError:
+        pass
+    values.append((f"({size_zip})", "({size.zip})"))
+    try:
+        values.append((f"({round(os.stat(DOWNLOADS / 'cleanlanguage-instructions.md').st_size / 1000)} KB)",
+                       "({size.full})"))
+    except OSError:
+        pass
+    return values
 
 
-def skill_download_at(text: str) -> int:
-    """Check 8: the offset in text of the start tag of the page's first div.download, read as a parsed element in
-    document order, so a tag in a comment, another attribute order or other spacing never stands in for it; -1 where
-    the page holds none. sum_block_problems() holds the text at that offset to the exact skill download of the
-    recorded state, and sum_block_text() writes the placeholder state over the exact release state there."""
-    downloads = [element for element in parse(text).elements
-                 if element["tag"] == "div" and "download" in element["classes"]]
-    return downloads[0]["at"] if downloads else -1
+def outline_lines(parser: PageParser) -> list[str]:
+    """The content of the page as the node lines of the outline write it, without their state: 1 line for each
+    element and each text that the first div with the class doc holds, that div included, in the order of the page,
+    as its depth, a space and the node; none where the page holds no such div. The depth is the number of elements
+    that the parser holds open between the node and that div, which stands at 0. An element is its tag, then each
+    attribute as its start tag writes it, in that order: a space and the name, then, unless it has no value, "="
+    and the value as a JSON string in ASCII. A text is a JSON string in ASCII, so each character outside ASCII
+    shows as an escape. Texts with no element between them read as 1 text. Outside a pre, a text that is only
+    ASCII whitespace gives no line, and each run of ASCII whitespace in any other reads as 1 space; in a pre, a
+    text gives 1 line for each of its lines, whitespace and empty lines included. In each value and each text,
+    every "{" and "}" is doubled first, and then each release value of outline_values() is replaced by its token,
+    so a token on a line stands for that release value and for no other text of the page. Comments give no line."""
+    values = outline_values()
+
+    def written(value: str) -> str:
+        value = value.replace("{", "{{").replace("}", "}}")
+        for held, token in values:
+            value = value.replace(held, token)
+        return json.dumps(value)
+
+    doc = next((index for index, (_, node) in enumerate(parser.nodes) if isinstance(node, dict)
+                and node["tag"] == "div" and "doc" in node["classes"]), None)
+    if doc is None:
+        return []
+    base = parser.nodes[doc][0]
+    lines: list[str] = []
+    open_tags: list[str] = []
+    index = doc
+    while index < len(parser.nodes) and (index == doc or parser.nodes[index][0] > base):
+        depth, node = parser.nodes[index]
+        index += 1
+        if isinstance(node, dict):
+            del open_tags[depth - base:]
+            open_tags.append(node["tag"])
+            lines.append(f"{depth - base} {node['tag']}" + "".join(
+                f" {name}" if value is None else f" {name}={written(value)}" for name, value in node["written"]))
+            continue
+        while index < len(parser.nodes) and isinstance(parser.nodes[index][1], str) and parser.nodes[index][0] == depth:
+            node += parser.nodes[index][1]
+            index += 1
+        if "pre" in open_tags[:depth - base]:
+            lines += [f"{depth - base} {written(line)}" for line in node.split("\n")]
+        elif node.strip(" \t\n\f\r"):
+            lines.append(f"{depth - base} {written(ASCII_WHITESPACE.sub(' ', node))}")
+    return lines
 
 
-def sum_block_text(text: str) -> str:
-    """Check 8: the page's markup with the skill download, where the page's first div.download (skill_download_at)
-    is, byte for byte, the whole skill download in the release state of site-src/release.json
-    (skill_download_div), with the skill download's label and its line feed (SKILL_LABEL) directly before it,
-    replaced by the same download in the placeholder state of the recorded version, the state whose markup the pins
-    of check 8 hold. Only that one place is replaced, and only while the record carries a published checksum, so a
-    block in any other form or place keeps its markup: sum_block_problems() names a first download that is not the
-    recorded state, and wherever a release-state block stays a parsed element, the id on its code fails
-    PAGE_ATTRIBUTES (page_attribute_problems); sum_block_problems() reads the first download alone and names no
-    block outside it. check_install_page() reads the page through this for every check but
-    sum_block_problems() and the count of duplicated ids of served_id_problems(), which read the page as served, so
-    the gate accepts the token in exactly the recorded state at that place and nothing more."""
-    version, checksum = release_record()
-    if checksum == PLACEHOLDER_CHECKSUM:
-        return text
-    expected = skill_download_div(version, checksum)
-    place = skill_download_at(text)
-    if place < 0 or not text.startswith(expected, place):
-        return text
-    if place < len(SKILL_LABEL) or not text.startswith(SKILL_LABEL, place - len(SKILL_LABEL)):
-        return text
-    return text[:place] + skill_download_div(version, PLACEHOLDER_CHECKSUM) + text[place + len(expected):]
-
-
-def sum_block_problems(where: str, text: str) -> list[str]:
-    """Check 8's binding of the page to site-src/release.json (release_record): the page's first div.download,
-    read as a parsed element in document order (skill_download_at), so a comment, attribute order or spacing
-    cannot move it, is, byte for byte, the whole skill download in the one state the record names
-    (skill_download_div), with the skill download's label and its line feed (SKILL_LABEL) directly before it, as
-    tools/build-site.py writes the lines. It runs no scan of the raw markup for a forged checksum-shaped run, a
-    sentence copy or a zip name outside that download (the module docstring, check 8, states that residual). A page
-    without a
-    div.download is left to download_problems(), which names the missing downloads."""
-    version, checksum = release_record()
-    state = "placeholder" if checksum == PLACEHOLDER_CHECKSUM else "release"
-    problems: list[str] = []
-    place = skill_download_at(text)
-    if place >= 0 and (place < len(SKILL_LABEL) or not text.startswith(SKILL_LABEL, place - len(SKILL_LABEL))
-                       or not text.startswith(skill_download_div(version, checksum), place)):
-        problems.append(f"{where}: the first download (div.download) is not, directly after the skill download's "
-                        f"label, byte for byte the skill download in the {state} state of the "
-                        f"{{{{release.sum_block}}}} token for version {version} of site-src/release.json; the skill "
-                        "download shows the recorded version and, in the release state, the recorded checksum, and "
-                        "nothing else.")
-    return problems
-
-
-def served_id_problems(where: str, served: PageParser, parser: PageParser) -> list[str]:
-    """Check 3 (duplicates) on the page as served: each id that served, the parser of the page before
-    sum_block_text() replaces the skill download, counts more than once and that parser, the parser of the page
-    after it, on which common_checks() counts the ids, does not, so that an id is named once. A 2nd element with the
-    id published-checksum, beside the 1 that the replacement takes out, is such an id."""
-    return [f'{where}: the id "{dup_id}" appears {count} times.' for dup_id, count in sorted(served.id_counts.items())
-            if count > 1 and parser.id_counts[dup_id] <= 1]
+def outline_problems(where: str, parser: PageParser) -> list[str]:
+    """The first place at which the page's content (outline_lines) differs from the node lines of the outline
+    (load_outline) for the state of the release record (release_state), those with the state "." and those with
+    that state, in their order: a line of the outline that the page gives otherwise or not at all, or a line that
+    the page gives after the outline's last. It names the line of the outline by its number in the file, and
+    nothing after that first place."""
+    state = release_state()
+    held = [(number, node) for number, mark, node in load_outline()[1] if mark in (".", state)]
+    found = outline_lines(parser)
+    for (number, node), line in zip(held, found):
+        if node != line:
+            return [f"{where}: line {number} of tools/{OUTLINE.name} expects {node}; the page gives {line}."]
+    if len(found) < len(held):
+        number, node = held[len(found)]
+        return [f"{where}: line {number} of tools/{OUTLINE.name} expects {node}; the page gives no further node."]
+    if len(found) > len(held):
+        return [f"{where}: tools/{OUTLINE.name} expects no node after its line {held[-1][0] if held else 0}; the "
+                f"page gives {found[len(held)]}."]
+    return []
 
 
 def check_install_page(text: str) -> list[str]:
-    """Checks 1 to 6 and 8 on /install/: check 8's binding of the page to site-src/release.json
-    (sum_block_problems) and the count of duplicated ids (served_id_problems) on the page as served, then every
-    other check on the page read through sum_block_text()."""
-    problems = sum_block_problems(WHERE, text)
-    served = parse(text)
-    text = sum_block_text(text)
+    """Checks 1 to 6 and 8 on /install/: the checks that hold on the page as a whole (common_checks), the 1 h1,
+    what stands around the page's content (opening_problems, outside_problems) and the content itself, line by line
+    (outline_problems)."""
     parser = parse(text)
     where = WHERE
-    problems += common_checks(where, text, parser) + served_id_problems(where, served, parser)
-    chat_at = parser.id_first.get("chat")
-    routes_at = min((element["order"] for element in parser.elements if element["tag"] == "h3"), default=None)
-    found: list[dict] = []
-    # A link whose href is exactly a key of FAMILY_TARGETS is a family link unless it is a callout link, which
-    # callout_link_problems() holds.
-    asides = {anchor["order"] for anchor in callout_links(parser)}
-    for fam in FAMILIES:
-        mine = [anchor for anchor in parser.anchors if anchor["href"] == f"#{fam}" and anchor["order"] not in asides]
-        if len(mine) != 1:
-            problems.append(f"{where}: the {fam} family link appears {len(mine)} times; it must appear exactly once, "
-                            f"as the 1 link whose href is exactly #{fam} that is no callout link.")
-            continue
-        link = mine[0]
-        found.append(link)
-        if "btn" not in link["classes"] or "inline" not in link["classes"]:
-            problems.append(f"{where}: the {fam} family link is not a button (the classes btn and inline).")
-        if link["current"]:
-            problems.append(f"{where}: the {fam} family link carries aria-current in the static markup.")
-        if link["hidden"]:
-            problems.append(f"{where}: the {fam} family link reads as hidden in the static markup.")
-        if not link["text"]:
-            problems.append(f"{where}: the {fam} family link has no text that reads as visible.")
-        elif name_text(link["chars"]) != name_text(FAMILY_NAMES[fam]):
-            problems.append(f'{where}: the {fam} family link\'s visible label is not "{FAMILY_NAMES[fam]}", its '
-                            "family's name in FAMILY_NAMES.")
-        if any(char in BIDI_CONTROLS for char in link["chars"]) or link["bidi"]:
-            problems.append(f"{where}: the {fam} family link's label holds a bidi control, a bdo element or a dir "
-                            "attribute, which may show its letters in another order.")
-        if chat_at is not None and link["order"] < chat_at:
-            problems.append(f'{where}: the {fam} family link comes before the "chat" id; the downloads, the check, '
-                            "the plugin and the chat-assistant heading come first, as the page orders its parts.")
-        if routes_at is not None and link["order"] > routes_at:
-            problems.append(f'{where}: the {fam} family link comes after the first route heading; the "Pick your AI" '
-                            "row leads into the routes.")
+    problems = common_checks(where, text, parser)
     if len(parser.h1) != 1:
         problems.append(f"{where}: {len(parser.h1)} <h1> elements; exactly 1 is required.")
-    problems += row_problems(where, parser, found) + callout_link_problems(where, parser)
-    problems += section_problems(where, parser) + download_problems(where, parser)
-    problems += rendered_problems(where, parser) + moved_id_problems(where, parser)
     problems += opening_problems(where, parser) + outside_problems(where, parser)
-    backs, held = route_checked(where, parser)
-    problems += held
-    kinds = install_kinds(parser) + backs
-    problems += class_pin_problems(where, parser, kinds) + page_tag_problems(where, parser, kinds)
-    for gid in TEMPLATE_IDS + FAMILIES + sorted(MOVED_IDS):
-        if gid not in parser.id_live:
-            problems.append(
-                f'{where}: the id "{gid}" is missing outside every element of INERT_ELEMENTS; existing deep links use it.'
-            )
-    return problems
-
-
-def route_checked(where: str, parser: PageParser) -> tuple[list[tuple[str, dict]], list[str]]:
-    """Checks 4 and 8: the required link back, with the kind "a link back", and the problems of the general steps,
-    of that link and of the route sections. The general part runs from the chat-assistant heading (the h2 with the
-    "chat" id) to the "Pick your AI" label (the first element with the "pick" id). It holds exactly 1 step list
-    (ol.steps), the general steps, which stands directly in the element that holds that heading; and exactly 1
-    link whose href is exactly /use/#test outside every element of INERT_ELEMENTS, the required link back, which is
-    not hidden and
-    has visible text, so a 2nd link with exactly that href in that part fails, in a step too; this returns that
-    link, and
-    check_install_page() holds it to the pins of a link back (check 8) with the other checked elements, so a link
-    that fails them fails the page. A page without that heading is named by section_problems(), a page without
-    that label by the id loop of check_install_page(), and a label before that heading by the rule for the family
-    links there, so a page without the general part fails. A route section runs from its heading, the 1 h3 with
-    the family's id, to the next h2 or h3 start tag; each has a shown p.verified with visible text and at least 1
-    paragraph, a p with no class, read as shown with visible text, and its heading comes before the heading of
-    the other ways (the h2 with the "other-ways" id). A route section needs no step list and no link to the test:
-    the general steps and their link serve all 5 routes. Page-wide, every h3 carries a family id, the headings
-    sit in FAMILIES order, a
-    step list that reads as hidden fails, a closed details included, since the committed page folds no step list,
-    and a step list without a step whose text reads as visible fails. tools/test-install-page.py reads the checked
-    elements through install_kinds() and this, so its inventories of the pins have this scope. The refusal of the
-    link back names both filters, and on a page that parse() does not hide as a whole the filter on not hidden is
-    implied by the filter on visible text: the parser never counts text inside a hiding element, so there a link
-    that it reads as hidden has no visible text, which hidden_link_problems() of tools/test-install-page.py checks
-    on the fragments of its HIDDEN_LINKS. Only on a page that parse() hides as a whole (by a frameset start tag, or
-    a hiding html or body start tag, anywhere) may a link that reads as hidden keep its text, and there every h1 and
-    route heading reads as hidden too, so checks 1 and 4 refuse the page."""
-    by_order = {element["order"]: element for element in parser.elements}
-    problems: list[str] = []
-    kinds: list[tuple[str, dict]] = []
-    headings = [element for element in parser.elements if element["tag"] == "h3"]
-    for element in headings:
-        if element["id"] is None:
-            problems.append(f"{where}: an h3 carries no id; every h3 on the page is a route heading with its "
-                            "family's id.")
-        elif element["id"] not in FAMILIES:
-            problems.append(f"{where}: an h3 carries the id {element['id']!r}, not a family's id; "
-                            "tools/build-site.py counts each h3 with an id as an assistant setup section, so the "
-                            "home page's count would change with it.")
-    for element in parser.elements:
-        if element["tag"] == "p" and "verified" in element["classes"]:
-            if element["hidden"]:
-                problems.append(f"{where}: a verified line reads as hidden in the static markup.")
-            elif not element["text"]:
-                problems.append(f"{where}: a verified line has no text that reads as visible.")
-    boundaries = sorted(element["order"] for element in parser.elements if element["tag"] in ("h2", "h3"))
-    for record in parser.steps:
-        if record["hidden"]:
-            problems.append(f"{where}: a step list reads as hidden in the static markup or sits in a closed details; "
-                            "the committed page folds no step list, so each is shown, outside any fold.")
-        elif not record["text"]:
-            problems.append(f"{where}: a step list has no step (li) with text that reads as visible.")
-    # The general part: from the chat-assistant heading to the "Pick your AI" label. Where the page has no such
-    # part, section_problems(), the id loop or the rule for the family links names what is missing or out of place.
-    chat = next((element for element in parser.elements if element["tag"] == "h2" and element["id"] == "chat"), None)
-    pick = parser.id_first.get("pick")
-    if chat is not None and pick is not None and chat["order"] < pick:
-        part = 'the general part, between the chat-assistant heading (the h2 with the "chat" id) and the "pick" label,'
-        lists = [element for element in parser.elements if element["tag"] == "ol" and "steps" in element["classes"]
-                 and chat["order"] < element["order"] < pick]
-        if len(lists) != 1:
-            problems.append(f'{where}: {part} holds {len(lists)} step lists (<ol class="steps">), not exactly 1, '
-                            "the general steps that serve every route.")
-        elif lists[0]["parent"] != chat["parent"]:
-            problems.append(f"{where}: the step list of {part} does not stand directly in the element that holds "
-                            "that heading; the general steps stand in the page's content, in no other element.")
-        links = [anchor for anchor in parser.anchors if anchor["href"] == "/use/#test" and not anchor["inert"]
-                 and chat["order"] < anchor["order"] < pick]
-        if len(links) != 1:
-            problems.append(f"{where}: {part} holds {len(links)} links whose href is exactly /use/#test outside "
-                            "every element of INERT_ELEMENTS, not exactly 1; the next step after the general steps "
-                            "is the test.")
-        elif links[0]["hidden"] or not links[0]["text"]:
-            problems.append(f"{where}: the link to /use/#test in {part} reads as hidden or has no text that reads "
-                            "as visible.")
-        else:
-            kinds.append(("a link back", by_order[links[0]["order"]]))
-    ways = next((element["order"] for element in parser.elements
-                 if element["tag"] == "h2" and element["id"] == "other-ways"), None)
-    orders: list[int] = []
-    for fam in FAMILIES:
-        mine = [element for element in headings if element["id"] == fam]
-        if len(mine) != 1:
-            problems.append(f"{where}: the {fam} route heading (an h3 with the id \"{fam}\") appears {len(mine)} "
-                            "times; it must appear exactly once.")
-            continue
-        heading = mine[0]
-        orders.append(heading["order"])
-        if heading["hidden"]:
-            problems.append(f"{where}: the {fam} route heading reads as hidden in the static markup.")
-        if not heading["text"]:
-            problems.append(f"{where}: the {fam} route heading has no text that reads as visible.")
-        elif name_text(FAMILY_NAMES[fam]) not in name_text(heading["chars"]):
-            problems.append(f'{where}: the {fam} route heading does not name "{FAMILY_NAMES[fam]}" in text that '
-                            "reads as visible.")
-        if any(char in BIDI_CONTROLS for char in heading["chars"]):
-            problems.append(f"{where}: the {fam} route heading holds a bidi control, which may show its letters in "
-                            "another order.")
-        if heading["bidi"]:
-            problems.append(f"{where}: the {fam} route heading holds a bdo element or a dir attribute, which may "
-                            "show its letters in another order.")
-        if ways is not None and heading["order"] > ways:
-            problems.append(f'{where}: the {fam} route heading comes after the heading of the other ways (the h2 '
-                            'with the "other-ways" id); the 5 route sections stand under the chat-assistant '
-                            "heading, before the other ways.")
-        end = min((order for order in boundaries if order > heading["order"]), default=parser.order + 1)
-        section = f"the {fam} route section"
-        verified = [element for element in parser.elements if element["tag"] == "p"
-                    and "verified" in element["classes"] and heading["order"] < element["order"] < end]
-        if not any(not element["hidden"] and element["text"] for element in verified):
-            problems.append(f'{where}: {section} has no <p class="verified"> line, read as shown with visible text, '
-                            "saying when its steps were last verified.")
-        if not any(element["tag"] == "p" and not element["classes"] and not element["hidden"] and element["text"]
-                   and heading["order"] < element["order"] < end for element in parser.elements):
-            problems.append(f"{where}: {section} has no paragraph (a p with no class), read as shown with visible "
-                            "text, that says how to set that assistant up.")
-    if orders != sorted(orders):
-        problems.append(f"{where}: the route headings are not in the order {', '.join(FAMILIES)}.")
-    return kinds, problems
+    return problems + outline_problems(where, parser)
 
 
 def decoded_segment(segment: str) -> str | None:
@@ -3663,7 +2735,7 @@ def main() -> int:
             elements = "1 h1 element" if found == 1 else f"{found} h1 elements"
             die(f"html.parser on this Python reads {name} otherwise than Python 3.14.4 does: it reads {elements} in "
                 f"{fragment!r}, not {expected} (READING_PROBES)")
-    for path in (PAGE, HEADERS, REDIRECTS, RELEASE):
+    for path in (PAGE, HEADERS, REDIRECTS, RELEASE, OUTLINE):
         if not path.is_file():
             die(f"{path.relative_to(REPO_ROOT)} does not exist")
     try:

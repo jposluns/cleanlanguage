@@ -1299,7 +1299,9 @@ class WriterTest(unittest.TestCase):
         for text in (install, verify):
             self.assertNotIn(f"cleanlanguage-{self.current}.zip", text)
             self.assertNotIn(f"version {self.current}", text)
-        self.assertIn(f"<code>cleanlanguage-{self.next}.zip</code>", install)
+        # The install page names the release file in its 2 hash commands, each at the end of its pre.
+        self.assertIn(f"shasum -a 256 -c cleanlanguage-{self.next}.zip.sha256</pre>", install)
+        self.assertIn(f"Get-FileHash cleanlanguage-{self.next}.zip -Algorithm SHA256</pre>", install)
         self.assertIn(f"sha256sum cleanlanguage-{self.next}.zip", verify)
         self.assertIn('<code class="sum" id="published-checksum">' + "a" * 64 + "</code>", verify)
         self.assertIn(f"published checksum for version {self.next} is", verify)
@@ -1602,6 +1604,11 @@ class WriterTest(unittest.TestCase):
         (self.root / "cleanlanguage/skills/cleanlanguage/SKILL.md").write_text(
             (self.REPO / "cleanlanguage/skills/cleanlanguage/SKILL.md").read_text(encoding="utf-8"), encoding="utf-8")
         release = json.loads((self.REPO / "site-src/release.json").read_text(encoding="utf-8"))
+        # The install page states the size of the hosted skill zip, which unhost() took from the copy, so the copy
+        # gets the committed zip back where the committed tree holds 1.
+        hosted_zip = f"site/downloads/cleanlanguage-{release['version']}.zip"
+        if (self.REPO / hosted_zip).is_file():
+            shutil.copyfile(self.REPO / hosted_zip, self.root / hosted_zip)
         planned = writer.rewrite(release["version"], release["tag"], release["checksum"], "2026-11-04")
         self.assertNotIn(self.root / "site-src/site.json", planned)
 
