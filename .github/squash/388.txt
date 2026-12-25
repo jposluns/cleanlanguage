@@ -1,10 +1,11 @@
 Write the project name as 1 word on the site (#388)
 
-By the owner's decision the project is named CleanLanguage, 1 word,
-on every page of the website. The page sources under site-src/pages/
-and the titles, descriptions and logo alt text of site-src/site.json
-now carry that form in headings, prose, link texts, prompts and
-labels, and so do README.md, INSTALL.md and site/README.md.
+By the owner's decision the project is named CleanLanguage, 1 word.
+The page sources under site-src/pages/ and the titles, descriptions
+and logo alt text of site-src/site.json now carry that form in
+headings, prose, link texts, prompts and labels, and the pages under
+site/ are rebuilt from them. INSTALL.md and site/README.md carry it
+too, and so does README.md outside its licence section.
 
 The page at /use/ has the main heading Use CleanLanguage under the
 label Use. Its earlier heading, The same facts, in fewer words, is
@@ -15,15 +16,35 @@ are unchanged. No page date changes.
 
 tools/test-build-site.py holds the new alt text of the logo, the
 digests of the verify page in its 2 states and of the licence page,
-which the new name moves, and a case group, check_project_name, on
-the 4 texts above and on the 1-word name in site-src/pages/ and
-site-src/site.json. tools/test-install-page.py writes the new name
-in 1 fixture paragraph.
+which the new name moves, and a case group, check_project_name. The
+group holds the texts above in the built pages /use/ and /install/.
+It also reads the text of each page source, of each string of
+site-src/site.json and of each built page, with character references
+resolved, tags taken away and white space folded, and fails where it
+holds the name in 2 words. It leaves out the 4 built pages whose
+content the generator makes from the skill's files: /examples/,
+/channels/, /checklist/ and /for-ai/. tools/test-install-page.py
+writes the new name in 1 fixture paragraph.
 
-Still in 2 words, for the next release, since they ship in a release
-or must equal a file that does: the skill and the plugin manifests
-under cleanlanguage/, the files under site/downloads/ and the page
-/for-ai/ that embeds 1 of them, tools/build-portable-text.py, and
-NOTICE.md, which tools/check-agent-plugin-manifest.py holds equal to
-cleanlanguage/NOTICE.md, with the 2 lines of README.md that repeat
-it.
+The 2-word form, Clean Language, stays in 3 groups of files.
+
+The files under cleanlanguage/ are the skill and the plugin as a
+release packages them, and keep that form until the next release:
+SKILL.md and 1 reference file, the 2 plugin manifests, the agent
+configuration, the title of the icon and NOTICE.md.
+
+Other files copy or repeat those. tools/build-portable-text.py writes
+the full and the 29k instructions files under site/downloads/ from
+the skill, and the page /for-ai/ shows the full file. The 8k and 11k
+files there are written by hand, and tools/check-portable-text-sync.sh
+holds the first line of all 4 files to 1 text in 2 words. NOTICE.md
+is held equal to cleanlanguage/NOTICE.md by
+tools/check-agent-plugin-manifest.py, and 2 lines of the licence
+section of README.md repeat it.
+
+This change does not touch the rest: the rules in CLAUDE.md and under
+.claude/rules/, the 2 baseline documents, the marketplace file, the
+release workflow, the changelog and its builder, the texts of 5 tools
+and of 5 tests, 3 earlier landing texts and the 2 logo files under
+site/assets/. tools/test-build-site.py holds the 2-word form as the
+one that it refuses.

@@ -60,7 +60,7 @@ A release of the current version provides the assets below. Earlier releases dif
 - a `.sha256` checksum for each of those 3 zips;
 - `SHA256SUMS`, which holds the checksums of the 2 version-named zips in 1 file.
 
-Upgrading from a version before 1.0.11? The skill's internal name changed from `clean-language` to `cleanlanguage`, so uploading the new file adds a second skill beside the old one. Remove the old CleanLanguage skill first, then install the new file.
+Upgrading from a version before 1.0.11? The skill's internal name changed from `clean-language` to `cleanlanguage`, so uploading the new file adds a second skill beside the old one. Remove the old skill, the one whose internal name is `clean-language`, first, then install the new file.
 
 The package contains prose instructions, metadata, reference material, PNG and SVG icons, and the licence and notice files. It contains no executable scripts, software dependencies, or instructions that require external network access.
 
