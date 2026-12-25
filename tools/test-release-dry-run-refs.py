@@ -250,8 +250,8 @@ cleanup cannot remove the file of the check and writes its message, 3 times: wit
 refused with exit 3 and made to a pipe with no reader, each by the function of the cleanup case.
 Each run must end by TERM, as its exit status shows, and leave that file in TMPDIR, the message must
 be on standard error only when its write is made, and the function must have refused that write once
-in each of the other 2 runs. No case sends a signal while mktemp runs, or makes the exit cleanup's
-removal of a folder fail.
+in each of the other 2 runs. No case sends a signal while mktemp runs, and only the hosted gate-removal
+case makes the exit cleanup's removal of a folder fail.
 
 1 more case, the line-ending case, runs the locale case and the second signal case again, each
 once with a writer of the file made later that ends the line later with a CRLF and once with one
@@ -698,7 +698,7 @@ message "fatal: not a git repository" fails the second run, so the top-folder ca
 .git, with a bound of 1 second and with first on PATH a git stand-in that sleeps for 30 seconds.
 The question must fail with the message that the stand-in ran longer than its bound and was killed.
 
-3 more cases, the hosted-state cases, run the script with the real tools on a hosted tree that they
+5 more cases, the hosted-state cases, run the script with the real tools on a hosted tree that they
 build once, in a temporary folder. That tree is a clone of the checkout, made with git clone
 --no-local, since the page metadata gate reads the history of each page, with the tracked files of
 the checkout written over it and committed when they differ, so the code under test is the
@@ -745,10 +745,28 @@ and the entries of site/downloads/ there. The run must exit 0 with the success m
 must have made that record once, in a folder named tree, as the throwaway copy is, and those entries
 must be those of the hosted tree: the copy holds the 4 files of the oldest pair, which step 1a
 evicts from the worktree and a version-bump pull request still ships, and no file of the dry-run
-version's pair. A script whose copy lacks an evicted pair fails this case. These 3 cases are the
-exception to the first sentence of the residual of the test below: they run the real packaging,
-gates and site rewrite, with only the git wrapper and, in the fault case and the copy case, a grep
-stand-in first on PATH.
+version's pair. A script whose copy lacks an evicted pair fails this case. The hosted copy-failure
+case runs the script once with a cp stand-in, first on PATH, that runs cp for every call other than
+the one given exactly -R, a full stop and a target named tree, the copy of the worktree that the
+pre-tag placeholder step makes into its temporary folder, whose target it records and which it
+fails with exit 1, with nothing copied. The run must exit 1 with the script's message that it could
+not copy the worktree as its last line, the stand-in must have refused 1 copy, into a folder of the
+run's TMPDIR, and the entries that mktemp names in that TMPDIR must be the same after the run as
+before it. That folder holds the folder of the evicted files by then, and the run ends before the
+step removes it, so a script whose exit cleanup does not remove it fails this case. The hosted
+gate-removal case runs the script once with a python3 stand-in, first on PATH, that records the
+folder above the one it runs in and exits 7 when it is given exactly -I and check-release-links in
+a folder named tree, and otherwise runs python3, and with an rm stand-in, first on PATH too, that
+exits 1 with nothing removed when it is given exactly -rf and the folder recorded, the temporary
+folder of that step, and otherwise runs rm. The run must exit 1, the python3 stand-in must have
+refused that gate once, and the last 2 lines of standard error must be the script's message that a
+gate refused the pre-tag placeholder state with exit 7 and then the exit cleanup's message that it
+could not remove that folder, which names it. A script that removes that folder before it reads
+what the gates returned ends at the refused removal, without the first of those 2 messages, and
+fails this case. These 5 cases are the exception to the first sentence of the residual of the test
+below: they run the real packaging, gates and site rewrite, with only the git wrapper and, first
+on PATH, a grep stand-in in the fault case and the copy case, a cp stand-in in the copy-failure
+case, and a python3 and an rm stand-in in the gate-removal case.
 
 2 more cases, the source cases, run no script: each builds the hosted tree once more, in the same
 way, from a source other than the checkout, a clone of the hosted tree on a branch of its own. The
@@ -3901,6 +3919,22 @@ if [ "$#" -eq 3 ] && [ "$1" = -q ] && [ "$2" = {record} ] && [ "$3" = site-src/r
 fi
 exec {real} "$@"
 """
+# The commands of the stand-ins of the copy-failure case and the gate-removal case, which the docstring
+# describes: each stand-in runs its commands and then the real tool, for every call that they do not end.
+HOSTED_CP = """if [ "$#" -eq 3 ] && [ "$1" = -R ] && [ "$2" = . ] && [ "${{3##*/}}" = tree ]; then
+  printf '%s\\n' "$3" >> {case}/refused || exit 97
+  exit 1
+fi
+"""
+HOSTED_PYTHON = """if [ "$*" = '-I tools/check-release-links.py' ] && [ "$(basename "$(pwd)")" = tree ]; then
+  dirname "$(pwd)" >> {case}/refused || exit 97
+  exit 7
+fi
+"""
+HOSTED_RM = """if [ "$#" -eq 2 ] && [ "$1" = -rf ] && [ -f {case}/refused ] && [ "$2" = "$(cat {case}/refused)" ]; then
+  exit 1
+fi
+"""
 
 
 def hosted_tree(tmp: Path, env: dict, today: str, source: Path = REPO_ROOT, name: str = "hosted",
@@ -4024,10 +4058,11 @@ class HostedStateCases(unittest.TestCase):
         return [f"cleanlanguage-{version}.zip", f"cleanlanguage-{version}.zip.sha256",
                 f"cleanlanguage-plugin-{version}.zip", f"cleanlanguage-plugin-{version}.zip.sha256"]
 
-    def dry_run(self, name: str, fault: str = "", copy: bool = False):
+    def dry_run(self, name: str, fault: str = "", copy: bool = False, stand_ins: tuple = ()):
         """Run the hosted tree's own copy of the script with the git wrapper and, given fault, the grep
-        stand-in of the fault case or, given copy, that of the copy case, both written to a folder named
-        name, first on PATH, and return that folder and what run_bounded returns."""
+        stand-in of the fault case or, given copy, that of the copy case, or, given stand_ins, a stand-in
+        for each (tool, commands) of it, all written to a folder named name, first on PATH, and return
+        that folder and what run_bounded returns."""
         case = self.tmp / name
         case.mkdir()
         (case / "git").write_text(HOSTED_GIT.format(case=shlex.quote(str(case)),
@@ -4050,10 +4085,46 @@ class HostedStateCases(unittest.TestCase):
                                                                case=shlex.quote(str(case)),
                                                                real=shlex.quote(real_grep)), encoding="utf-8")
             (case / "grep").chmod(0o755)
+        for tool, commands in stand_ins:
+            real = shutil.which(tool, path=self.env["PATH"])
+            self.assertIsNotNone(real, f"no {tool} on PATH")
+            (case / tool).write_text("#!/bin/sh\n" + commands.format(case=shlex.quote(str(case)))
+                                     + f"exec {shlex.quote(real)} \"$@\"\n", encoding="utf-8")
+            (case / tool).chmod(0o755)
         env = dict(self.env)
         env["PATH"] = str(case) + os.pathsep + env["PATH"]
         return case, run_bounded(["bash", "--noprofile", "--norc", "tools/release-dry-run.sh"], env, self.root,
                                  HOSTED_TIMEOUT)
+
+    def test_a_copy_of_the_worktree_that_fails_leaves_no_temporary_folder(self):
+        # The docstring describes this case: the cp stand-in fails the copy of the worktree of step 1d, so
+        # the run ends while the temporary folder of that step is there, and only the exit cleanup removes it.
+        before = temporary_files(self.tmp)
+        case, (code, out, err) = self.dry_run("copy-failure", stand_ins=(("cp", HOSTED_CP),))
+        refused = lines_of(case / "refused") if (case / "refused").exists() else []
+        self.assertEqual([Path(target).parent.parent for target in refused], [self.tmp],
+                         f"the cp stand-in did not refuse 1 copy into a folder of TMPDIR\n{out}{err}")
+        self.assertEqual(code, 1, f"the run with the failing copy exited {code}, not 1\n{out}{err}")
+        self.assertEqual(last_line(err), "release-dry-run: could not copy the worktree for the pre-tag "
+                         "placeholder state", f"the run did not end at the copy of step 1d\n{out}{err}")
+        self.assertEqual(temporary_files(self.tmp), before,
+                         "the run left in its TMPDIR an entry that mktemp names, which was not there before it")
+
+    def test_a_gate_refusal_is_reported_when_the_temporary_folder_cannot_be_removed(self):
+        # The docstring describes this case: the python3 stand-in refuses the first gate of step 1d in the
+        # throwaway copy, and the rm stand-in refuses the removal of the temporary folder of that step.
+        case, (code, out, err) = self.dry_run("gate-removal",
+                                              stand_ins=(("python3", HOSTED_PYTHON), ("rm", HOSTED_RM)))
+        refused = lines_of(case / "refused") if (case / "refused").exists() else []
+        self.assertEqual(len(refused), 1, "the python3 stand-in did not refuse the gate once, in the throwaway "
+                         f"copy\n{out}{err}")
+        self.assertEqual(code, 1, f"the run with the refused gate exited {code}, not 1\n{out}{err}")
+        self.assertEqual(err.split("\n")[-3:],
+                         ["release-dry-run: a gate refused the pre-tag placeholder state (exit 7), which a "
+                          "version-bump pull request ships",
+                          f"release-dry-run: the exit cleanup could not remove the folder {refused[0]}", ""],
+                         "the run did not end with the message of the refused gate and then that of the exit "
+                         f"cleanup\n{out}{err}")
 
     def test_the_copy_of_the_pre_tag_state_holds_the_evicted_pair(self):
         # The docstring describes this case. The hosted tree holds 5 pairs, the cap, so step 1a evicts the
