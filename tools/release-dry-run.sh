@@ -407,8 +407,9 @@ export_settings core.attributesFile=/dev/null
 turn_off_filters "${filter_drivers}${attributes_drivers}"
 # The exit cleanup tries to remove what the run leaves in TMPDIR: the
 # temporary file of the check of GIT_ATTR_SOURCE below, while the
-# script holds its name, and the throwaway worktree, once the script holds the
-# name of its folder. It is set before either exists, and bash runs it on every
+# script holds its name, the throwaway worktree, once the script holds the
+# name of its folder, and the temporary folder of step 1d, while the script
+# holds its name. It is set before any of them exists, and bash runs it on every
 # exit of the run from here on, an exit through fail or one that a signal such
 # as HUP, INT or TERM causes included. It tries to unregister the worktree only
 # once git worktree add has succeeded, which worktree_added records, and
@@ -420,16 +421,24 @@ turn_off_filters "${filter_drivers}${attributes_drivers}"
 # run that would otherwise exit 0, while a run that already fails, or that a
 # signal is ending, keeps its own status, even when the exit cleanup cannot
 # write those names. A signal
-# that no trap can catch, such as KILL, leaves both
+# that no trap can catch, such as KILL, leaves them
 # behind, and a signal that ends the run after mktemp has made the file or the
 # folder and before the script holds its name leaves that entry behind, since
 # the exit cleanup then has no name to remove; the run's own removal of the
 # file, below, has a window of the same kind, and so has the record that git
 # worktree add has succeeded, since a signal that ends the run after that git
-# call and before that record leaves the registration behind.
+# call and before that record leaves the registration behind. The exit
+# cleanup also tries to remove the temporary folder of step 1d, which holds
+# the copy of the worktree and the copies of the evicted files, with the same
+# care: only while the script holds its name, which only the mktemp of step 1d
+# gives it, so the folder is one that this run made. It names that folder too
+# when it could not remove it. Step 1d clears that name before its own removal
+# of the folder, so that removal has a window of the same kind as that of the
+# file.
 attr_source_log=""
 worktree=""
 worktree_added=""
+pretag_dir=""
 cleanup() {
   local status=$? left=""
   if [ -n "${attr_source_log}" ]; then
@@ -443,6 +452,10 @@ cleanup() {
     fi
     rm -rf "${worktree}" \
       || left+="release-dry-run: the exit cleanup could not remove the folder ${worktree}"$'\n'
+  fi
+  if [ -n "${pretag_dir}" ]; then
+    rm -rf "${pretag_dir}" \
+      || left+="release-dry-run: the exit cleanup could not remove the folder ${pretag_dir}"$'\n'
   fi
   if [ -n "${left}" ]; then
     # These names are written as fail writes its message (see fail).
@@ -705,20 +718,22 @@ tree_drivers="$(git "${git_off[@]}" ls-tree -r --name-only "${dry_commit}" \
 turn_off_filters "${tree_drivers%.}"
 
 # Seed the modified-date fields with an old sentinel so the writer must restamp
-# them for the gates and assertions to pass: the modified dates of the install
-# and verify pages in site-src/site.json, which the generator stamps into the
-# pages, and the same stamps in the committed pages and the sitemap. Publish
-# dates are left untouched.
+# them for the gates and assertions to pass: the modified dates of the install,
+# verify and instructions pages in site-src/site.json, which the generator
+# stamps into the pages, and the same stamps in the committed pages and the
+# sitemap. The instructions page (site/for-ai/index.html) is seeded like the
+# other 2 because a release always changes its embedded text, so the writer
+# must restamp it too. Publish dates are left untouched.
 python3 -I - "${seed_date}" <<'PYSEED'
 import sys, re, pathlib
 d = sys.argv[1]
 sj = pathlib.Path("site-src/site.json"); t = sj.read_text(encoding="utf-8")
-for page_id in ("install", "verify"):
+for page_id in ("install", "verify", "instructions"):
     t, n = re.subn(r'(\{"id": "' + page_id + r'", [^\n]*?"modified": ")\d{4}-\d{2}-\d{2}(")', rf'\g<1>{d}\g<2>', t, count=1)
     if n != 1:
         sys.exit(f"seed: expected 1 modified date for {page_id} in site-src/site.json, got {n}")
 sj.write_text(t, encoding="utf-8")
-for f in ("site/install/index.html", "site/verify/index.html"):
+for f in ("site/install/index.html", "site/verify/index.html", "site/for-ai/index.html"):
     p = pathlib.Path(f); t = p.read_text(encoding="utf-8")
     t, a = re.subn(r'(<meta property="article:modified_time" content=")\d{4}-\d{2}-\d{2}(")', rf'\g<1>{d}\g<2>', t, count=1)
     t, b = re.subn(r'("dateModified":\s*")\d{4}-\d{2}-\d{2}(")', rf'\g<1>{d}\g<2>', t, count=1)
@@ -726,7 +741,7 @@ for f in ("site/install/index.html", "site/verify/index.html"):
         sys.exit(f"seed: expected 1 modified stamp and 1 dateModified in {f}, got {a} and {b}")
     p.write_text(t, encoding="utf-8")
 sm = pathlib.Path("site/sitemap.xml"); t = sm.read_text(encoding="utf-8")
-for slug in ("install", "verify"):
+for slug in ("install", "verify", "for-ai"):
     t, n = re.subn(r'(<loc>https://cleanlanguage\.ai/' + slug + r'/</loc>\s*<lastmod>)\d{4}-\d{2}-\d{2}(</lastmod>)', rf'\g<1>{d}\g<2>', t, count=1)
     if n != 1:
         sys.exit(f"seed: expected 1 sitemap lastmod for /{slug}/, got {n}")
@@ -734,6 +749,8 @@ sm.write_text(t, encoding="utf-8")
 PYSEED
 grep -q "article:modified_time\" content=\"${seed_date}\"" site/install/index.html \
   || fail "the sentinel seed did not take on the install page"
+grep -q "article:modified_time\" content=\"${seed_date}\"" site/for-ai/index.html \
+  || fail "the sentinel seed did not take on the instructions page"
 grep -q "\"id\": \"install\", .*\"modified\": \"${seed_date}\"" site-src/site.json \
   || fail "the sentinel seed did not take in site-src/site.json"
 
@@ -793,7 +810,12 @@ plugin_sidecar_digest="$(sha256sum < "dist/cleanlanguage-plugin-${dry_version}.z
 # hosted skill side, never a pre-pair layout, so the dry run fails on it too
 # instead of evicting it, as it does on a lone plugin zip below that version
 # while the SKILL.md version at HEAD is above it (above_first_paired), since
-# each release above it follows a flip that hosted the pair before. An entry
+# each release above it follows a flip that hosted the pair before. A regular
+# file of either family whose version is not X.Y.Z in canonical form, each
+# number without a leading zero and of at most 18 digits, stops the run,
+# which names the file, before any file is kept or evicted, and a lone plugin
+# zip below FIRST_PAIRED_VERSION stops it too while the SKILL.md version at
+# HEAD is not in that form. An entry
 # of such a name that is not a regular file is left in place, so the writer
 # refuses it as it would in a real release.
 family_files=()
@@ -816,20 +838,28 @@ pair_files() {
 # The first release whose post-publish site update hosts the version pair; mirrors FIRST_PAIRED_VERSION of
 # tools/set-release-links.py and the 3 gates (tools/test-release-links.py pins their value).
 first_paired_version="1.0.19"
+# comparable_version VERSION: succeed only when VERSION is X.Y.Z with canonical components (no leading zero), each of
+# at most 18 digits, and then leave the 3 components in BASH_REMATCH[1] to BASH_REMATCH[3]. The length of every
+# component is read before any 2 components are compared.
+comparable_version() {
+  local i
+  [[ "$1" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || return 1
+  for i in 1 2 3; do
+    [ "${#BASH_REMATCH[i]}" -le 18 ] || return 1
+  done
+  return 0
+}
 # below_first_paired VERSION: succeed only when VERSION is X.Y.Z with canonical components (no leading zero) and
-# below first_paired_version, as below_first_paired of the 4 Python tools reads it; any other spelling, a component
-# longer than 18 digits included, is never below, so an unreadable version fails closed (the dry run then stops
-# instead of evicting).
+# below first_paired_version, as below_first_paired of the 4 Python tools reads it; any other spelling is never
+# below, nor is a version with a component longer than 18 digits, which those tools compare, so an unreadable
+# version fails closed (the dry run then stops instead of evicting).
 below_first_paired() {
   local candidate found i
-  [[ "$1" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || return 1
+  comparable_version "$1" || return 1
   candidate=("${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}")
-  [[ "${first_paired_version}" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || return 1
+  comparable_version "${first_paired_version}" || return 1
   found=("${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}")
   for i in 0 1 2; do
-    if [ "${#candidate[i]}" -gt 18 ] || [ "${#found[i]}" -gt 18 ]; then
-      return 1
-    fi
     if [ "${candidate[i]}" -lt "${found[i]}" ]; then
       return 0
     fi
@@ -839,19 +869,16 @@ below_first_paired() {
   done
   return 1
 }
-# above_first_paired VERSION: succeed when VERSION is above first_paired_version, or is not X.Y.Z with canonical
-# components or has a component longer than 18 digits, as above_first_paired of the writer and the 2 release gates
-# reads it, so an unreadable version counts as above and fails closed (the dry run stops then, too).
+# above_first_paired VERSION: succeed when VERSION is above first_paired_version or is not X.Y.Z with canonical
+# components, as above_first_paired of the writer and the 2 release gates reads it, or has a component longer than
+# 18 digits, which the writer compares, so an unreadable version counts as above (the dry run stops then, too).
 above_first_paired() {
   local candidate found i
-  [[ "$1" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || return 0
+  comparable_version "$1" || return 0
   candidate=("${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}")
-  [[ "${first_paired_version}" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || return 0
+  comparable_version "${first_paired_version}" || return 0
   found=("${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}")
   for i in 0 1 2; do
-    if [ "${#candidate[i]}" -gt 18 ] || [ "${#found[i]}" -gt 18 ]; then
-      return 0
-    fi
     if [ "${candidate[i]}" -gt "${found[i]}" ]; then
       return 0
     fi
@@ -877,6 +904,8 @@ for previous in "${family_files[@]}"; do
   found_version="${found_version#cleanlanguage-}"
   found_version="${found_version%.zip.sha256}"
   found_version="${found_version%.zip}"
+  comparable_version "${found_version}" \
+    || fail "${previous} is hosted under the version ${found_version}, which is not X.Y.Z in canonical form, each number without a leading zero and of at most 18 digits, so the dry run stops instead of keeping or evicting a file by that version"
   case "${seen_versions}" in
     *" ${found_version} "*) continue ;;
   esac
@@ -894,6 +923,8 @@ for previous in "${family_files[@]}"; do
     fail "site/downloads/ hosts an incomplete pair of version ${found_version}; in the paired layout every hosted pair is complete, both zips and both .zip.sha256 sidecars, so the dry run stops instead of evicting it"
   elif ! below_first_paired "${found_version}"; then
     fail "site/downloads/ hosts the plugin zip of version ${found_version} without its pair; from version ${first_paired_version} a hosted version is a complete pair, both zips and both .zip.sha256 sidecars, in the pre-tag window as in the published state, so the dry run stops instead of evicting it"
+  elif ! comparable_version "${version}"; then
+    fail "site/downloads/ hosts the plugin zip of version ${found_version} without its pair, and SKILL.md at HEAD names version ${version}, which is not X.Y.Z in canonical form, each number without a leading zero and of at most 18 digits, so the dry run cannot compare it with ${first_paired_version} and stops instead of evicting this lone zip"
   elif above_first_paired "${version}"; then
     fail "site/downloads/ hosts the plugin zip of version ${found_version} without its pair, and SKILL.md at HEAD names version ${version}, above ${first_paired_version}, whose release followed a flip that hosted the pair, so this lone zip is a rollback and the dry run stops instead of evicting it"
   else
@@ -920,7 +951,20 @@ if [ "${#complete_versions[@]}" -gt 4 ]; then
     done
   done
 fi
+# Step 1d reads the hosted files as a version-bump pull request ships them,
+# the evicted ones included, so each evicted file is copied, before it goes,
+# into a folder that is made here in the worktree, and step 1d moves that
+# folder out of the worktree before it copies the worktree. mkdir fails the
+# run when an entry of that name is there already. On an exit of the run
+# before that move, the folder goes with the worktree that holds it, which
+# the exit cleanup tries to remove.
+evicted_hold=".release-dry-run-evicted"
+if [ "${#evicted_files[@]}" -gt 0 ]; then
+  mkdir -- "${evicted_hold}" || fail "could not make the folder ${evicted_hold} for the evicted files"
+fi
 for previous in "${evicted_files[@]}"; do
+  cp -- "${previous}" "${evicted_hold}/${previous##*/}" \
+    || fail "could not keep a copy of the previously hosted ${previous} for step 1d"
   rm -f -- "${previous}" || fail "could not remove the previously hosted ${previous}"
 done
 cp -- "dist/cleanlanguage-${dry_version}.zip" "site/downloads/cleanlanguage-${dry_version}.zip" \
@@ -947,6 +991,138 @@ for output in cleanlanguage.zip cleanlanguage.zip.sha256 \
     || fail "the refused build left dist/${output} in place"
 done
 
+# 1c. The human version-bump commit that the synthetic bump stands in for
+#     also reconciles the 4 portable renderings under site/downloads/ with
+#     the bumped skill, which tools/check-portable-text-sync.sh holds a real
+#     bump to: tools/build-portable-text.py regenerates the 2 generated
+#     renderings, and the maintainer brings the 2 hand-maintained condensed
+#     ones into line, whose Version and Released lines the stamp below
+#     rewrites in place, keeping whatever follows them on each line. The
+#     writer of step 2 then regenerates every page whose output changes, so
+#     site/for-ai/index.html embeds the regenerated text and names the
+#     dry-run version, as the site does once a real bump lands. Without this
+#     reconciliation, that page and the renderings keep the version the bump
+#     replaced, so the gates of step 3 would read a tree that no release
+#     produces.
+#     This reconciliation runs in the working tree after the synthetic bump
+#     commit rather than inside it, and that split is faithful to a real
+#     release: every gate of step 3 reads the working tree, where this step
+#     has been applied, and the release packager archives only the
+#     cleanlanguage/ directory of HEAD (git archive HEAD cleanlanguage in
+#     tools/release-package.sh), so nothing under site/downloads/ is ever a
+#     packaging input and the split cannot make the packaged artefacts and
+#     the gated tree diverge.
+python3 -I tools/build-portable-text.py
+python3 -I - "${dry_version}" "${dry_date}" <<'PYCOND'
+import re
+import sys
+from pathlib import Path
+version, date = sys.argv[1], sys.argv[2]
+for name in ("site/downloads/cleanlanguage-instructions-11k.md",
+             "site/downloads/cleanlanguage-instructions-8k.md"):
+    p = Path(name)
+    lines = p.read_bytes().decode("utf-8").split("\n")
+    vi = next((i for i, l in enumerate(lines) if l.startswith("Version:")), None)
+    if vi is None:
+        sys.exit(f"stamp: {name} has no Version: line")
+    lines[vi], n = re.subn(r"^(Version:[ \t]*)[0-9][0-9.]*", r"\g<1>" + version,
+                           lines[vi], count=1)
+    if n != 1:
+        sys.exit(f"stamp: the Version: line of {name} holds no number to replace")
+    if vi + 1 < len(lines) and lines[vi + 1].startswith("Released:"):
+        lines[vi + 1], n = re.subn(r"^(Released:[ \t]*)[0-9]{4}-[0-9]{2}-[0-9]{2}",
+                                   r"\g<1>" + date, lines[vi + 1], count=1)
+        if n != 1:
+            sys.exit(f"stamp: the Released: line of {name} holds no date to replace")
+    else:
+        lines.insert(vi + 1, "Released: " + date)
+    p.write_bytes("\n".join(lines).encode("utf-8"))
+PYCOND
+for rendering in site/downloads/cleanlanguage-instructions.md \
+  site/downloads/cleanlanguage-instructions-29k.md \
+  site/downloads/cleanlanguage-instructions-11k.md \
+  site/downloads/cleanlanguage-instructions-8k.md; do
+  grep -qE "^Version:[[:space:]]*${dry_version}([[:space:]]|\$)" "${rendering}" \
+    || fail "could not set the dry-run version in the rendering ${rendering}"
+done
+
+# 1d. The pre-tag placeholder state. A version-bump pull request ships the
+#     bumped skill, the reconciled renderings and the zero-placeholder
+#     record, with every page regenerated from them, and the required gates
+#     read that tree in CI, so the dry run holds the same gates to the same
+#     state here: in a throwaway copy of the worktree, with the zips of
+#     step 1a removed (a bump pull request commits no artefact), the files
+#     that step 1a evicted from the worktree put back, each at its path (a
+#     bump pull request deletes no hosted file), and dist/
+#     and the .git link removed (no gate below reads history, and the copy
+#     must never act on the repository), the real writer is run with the
+#     zero placeholder and the pages and sitemap are regenerated, then each
+#     gate of step 3 that reads the release-dependent surfaces must pass.
+#     3 gates of step 3 are not run here. check-page-metadata reads each
+#     page's git history, which the copy deliberately lacks. The check mode
+#     of generate-sitemap is left out because this step writes the sitemap
+#     itself, with --write, so that check would compare the file with the
+#     output of the generator that has just written it. check-baseline-pin
+#     is left out because the pin and the files that it pins are untouched:
+#     neither the writer nor the sitemap generator writes them, so step 3
+#     checks them once for the whole run. The flip of step 2 then
+#     continues from the worktree itself, in which this step changes 1
+#     thing, and only when step 1a evicted a file: before it copies the
+#     worktree, it moves the folder of the evicted files, which step 1a
+#     made there, into its own temporary folder, so that the worktree is
+#     without that folder again. It then moves each evicted file from
+#     there into the copy. When 1 of these moves or the copy fails, the
+#     run fails at once and leaves that temporary folder to the exit
+#     cleanup. Once the gates have run, the step first fails the run on a
+#     gate that refused, which again leaves the folder to the exit
+#     cleanup, so a removal that fails never keeps the message of that
+#     refusal from the run. Only then does it clear the name of the
+#     folder, so that the exit cleanup cannot remove a folder that another
+#     process makes later under that name, and then remove the folder
+#     itself, through a second variable: a removal that fails there fails
+#     the run with a message that names the folder. The folder stays
+#     behind when that removal fails, and when a signal ends the run after
+#     the step has cleared the name and before it has removed the folder,
+#     since the exit cleanup has no name to remove by then.
+placeholder_checksum="0000000000000000000000000000000000000000000000000000000000000000"
+pretag_dir="$(mktemp -d)" || fail "could not make a folder for the pre-tag placeholder state"
+if [ "${#evicted_files[@]}" -gt 0 ]; then
+  mv -- "${evicted_hold}" "${pretag_dir}/evicted" \
+    || fail "could not move the folder ${evicted_hold} of the evicted files out of the worktree"
+fi
+cp -R . "${pretag_dir}/tree" || fail "could not copy the worktree for the pre-tag placeholder state"
+rm -rf "${pretag_dir}/tree/.git" "${pretag_dir}/tree/dist"
+rm -f "${pretag_dir}/tree/site/downloads/cleanlanguage-${dry_version}.zip" \
+  "${pretag_dir}/tree/site/downloads/cleanlanguage-plugin-${dry_version}.zip" \
+  "${pretag_dir}/tree/site/downloads/cleanlanguage-${dry_version}.zip.sha256" \
+  "${pretag_dir}/tree/site/downloads/cleanlanguage-plugin-${dry_version}.zip.sha256"
+for previous in "${evicted_files[@]}"; do
+  mv -- "${pretag_dir}/evicted/${previous##*/}" "${pretag_dir}/tree/${previous}" \
+    || fail "could not put the evicted ${previous} into the copy for the pre-tag placeholder state"
+done
+# Inside the ( ) below set -e is suspended, because the subshell's status is
+# tested by the || that follows it, so the steps are chained with && and the
+# first failing one ends the subshell with its own status.
+pretag_rc=0
+(
+  cd "${pretag_dir}/tree" \
+    && python3 -I tools/set-release-links.py --version "${dry_version}" --tag "${dry_tag}" \
+      --checksum "${placeholder_checksum}" --date "${dry_date}" \
+    && python3 -I tools/generate-sitemap.py --write \
+    && grep -q "\"checksum\": \"${placeholder_checksum}\"" site-src/release.json \
+    && python3 -I tools/check-release-links.py \
+    && python3 -I tools/check-links.py \
+    && python3 -I tools/check-install-page.py \
+    && python3 -I tools/build-site.py --check \
+    && python3 -I tools/check-instructions-page.py \
+    && python3 -I tools/check-headers.py
+) || pretag_rc=$?
+[ "${pretag_rc}" -eq 0 ] \
+  || fail "a gate refused the pre-tag placeholder state (exit ${pretag_rc}), which a version-bump pull request ships"
+pretag_folder="${pretag_dir}"
+pretag_dir=""
+rm -rf "${pretag_folder}" || fail "could not remove the folder ${pretag_folder} of the pre-tag placeholder state"
+
 # 2. Point the site at the dry-run release, exactly as the orchestrator's
 #    post-release flip does,
 #    including the real checksum of the skill zip built in step 1, read
@@ -964,12 +1140,12 @@ python3 -I tools/generate-sitemap.py --write
 # 3. The writer's own gate, then these gates that the site pull request
 #    also triggers: link check, page metadata, the sitemap, and the install
 #    page. The portable text gate runs on every pull request, the site pull
-#    request included, but it is not run here: the synthetic
-#    version bump above changes the skill without the portable renderings
-#    that gate compares, and stands in for a human commit that gate already
-#    covers in real pull requests; the Released date agreement across the
-#    renderings is likewise proved by that gate on the real bump pull
-#    request. Of that workflow's steps, only the instructions page gate runs
+#    request included, but it is not run here: it compares a recorded
+#    skill-source hash that the maintainer re-records with its --update on a
+#    real bump, and the dry run records no hash under tools/, so step 1c
+#    stamps and regenerates the renderings that the gates below read, while
+#    that gate's own proof stays with the real bump pull request. Of that
+#    workflow's steps, only the instructions page gate runs
 #    below. check-page-metadata can only pass if the writer restamped the
 #    sentinel dates seeded above.
 python3 -I tools/check-release-links.py
@@ -1012,30 +1188,30 @@ assert_contains site/verify/index.html "cleanlanguage-${dry_version}.zip.sha256"
 assert_contains site/verify/index.html "${checksum}"
 assert_contains site/verify/index.html "published checksum for version ${dry_version} is"
 # No page may still name the release it replaced, in a URL or written out bare
-# (the install page's example download name, the verify page's hash commands).
+# (the install page's download label and hash commands, the verify page's hash commands).
 for page in site/install/index.html site/verify/index.html; do
   assert_lacks "${page}" "${page} still names cleanlanguage-${version}.zip after the rewrite" \
     -F "cleanlanguage-${version}.zip"
 done
 # The generated pages name the new version everywhere: the download block, the
-# version labels, the checksum, the hash commands, and the install page's example
-# filename (the version text the old writer left behind), and no old version.
+# version labels, the checksum, the hash commands, and the label of the install
+# page's skill download, which names the zip outside a URL, and no old version.
 assert_contains site-src/release.json "\"version\": \"${dry_version}\""
 assert_contains site-src/release.json "\"checksum\": \"${checksum}\""
 assert_contains site/install/index.html "releases/download/${dry_tag}/cleanlanguage-${dry_version}.zip"
 assert_contains site/install/index.html "zip, version ${dry_version}"
-assert_contains site/install/index.html "for example <code>cleanlanguage-${dry_version}.zip</code>"
+assert_contains site/install/index.html "Download the skill (cleanlanguage-${dry_version}.zip)"
 assert_contains site/verify/index.html "<code class=\"sum\" id=\"published-checksum\">${checksum}</code>"
 assert_contains site/verify/index.html "sha256sum cleanlanguage-${dry_version}.zip"
 for page in site/install/index.html site/verify/index.html; do
   assert_lacks "${page}" "${page} still names version ${version} after the flip" "version ${version}\b"
 done
-for page in site/install/index.html site/verify/index.html; do
+for page in site/install/index.html site/verify/index.html site/for-ai/index.html; do
   assert_contains "${page}" "article:modified_time\" content=\"${dry_date}\""
   assert_contains "${page}" "\"dateModified\": \"${dry_date}\""
   assert_lacks "${page}" "the sentinel date survived in ${page}; stamping did not run" "${seed_date}"
 done
-for name in install verify; do
+for name in install verify instructions; do
   assert_contains site-src/site.json "\"id\": \"${name}\", .*\"modified\": \"${dry_date}\""
 done
 assert_lacks site-src/site.json "the sentinel date survived in site-src/site.json; stamping did not run" "${seed_date}"
@@ -1045,6 +1221,39 @@ assert_contains site/_redirects "^/privacy https://posluns.ca/privacy/ 301$"
 assert_contains site/_redirects "^/privacy/ https://posluns.ca/privacy/ 301$"
 assert_contains site/_redirects "^/favicon.svg /assets/baseline/logos/cleanlanguage-favicon.svg 301$"
 assert_contains site/_redirects "^/apple-touch-icon.png /assets/baseline/logos/cleanlanguage-touch.png 301$"
+# The 8 moved and folded page addresses keep their 301 lines across the
+# flip, each with and without its trailing slash, so no recorded move is
+# lost when the writer rewrites the file whole.
+for line in "/standard /details/ 301" \
+  "/standard/ /details/ 301" \
+  "/demo /use/ 301" \
+  "/demo/ /use/ 301" \
+  "/instructions /for-ai/ 301" \
+  "/instructions/ /for-ai/ 301" \
+  "/install/claude /install/ 301" \
+  "/install/claude/ /install/ 301" \
+  "/install/chatgpt /install/ 301" \
+  "/install/chatgpt/ /install/ 301" \
+  "/install/gemini /install/ 301" \
+  "/install/gemini/ /install/ 301" \
+  "/install/copilot /install/ 301" \
+  "/install/copilot/ /install/ 301" \
+  "/install/other-ai /install/ 301" \
+  "/install/other-ai/ /install/ 301"; do
+  moved_line_rc=0
+  grep -qxF -- "${line}" site/_redirects || moved_line_rc=$?
+  case "${moved_line_rc}" in
+    0) ;;
+    1) fail "expected site/_redirects to hold the moved-page line: ${line}" ;;
+    *) fail "could not search site/_redirects for a moved-page line (grep exit ${moved_line_rc})" ;;
+  esac
+done
+# The instructions page was rebuilt from the renderings of step 1c, so its
+# embedded text names the dry-run version and no longer the replaced one.
+assert_contains site/for-ai/index.html "Version: ${dry_version}\b"
+assert_lacks site/for-ai/index.html \
+  "site/for-ai/index.html still embeds version ${version} after the bump" \
+  "Version: ${version}\b"
 # The hosted side after the flip: the plugin latest line, and
 # site/downloads/SHA256SUMS byte for byte the dist/SHA256SUMS of the build,
 # compared by the sha256 held before 1b.
@@ -1111,7 +1320,7 @@ done
 # grep -q exits on its first match, so the entry is captured first and read
 # from a here-string: a pipe into it would rest on the writer making only 1
 # write, and any later write would take a SIGPIPE that pipefail reports.
-for name in install verify; do
+for name in install verify for-ai; do
   entry="$(grep -A1 "<loc>https://cleanlanguage.ai/${name}/</loc>" site/sitemap.xml)" \
     && grep -q "<lastmod>${dry_date}</lastmod>" <<< "${entry}" \
     || fail "the sitemap lastmod for /${name}/ was not stamped to ${dry_date}"

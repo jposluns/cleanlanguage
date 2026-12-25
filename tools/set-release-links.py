@@ -21,6 +21,11 @@ What it updates
   full-colour logo of its own project, so a release never drops them.
 * ``site-src/release.json``: the version, tag and checksum that every version
   string of the generated pages comes from.
+* ``INSTALL.md``: the release number in its sentence on what the plugin
+  install command installs (install_doc), which check 10 of
+  ``tools/check-release-links.py`` holds to the SKILL.md version; no other
+  byte of the file. An ``INSTALL.md`` that is missing or does not carry the
+  sentence exactly once is refused (exit 2) before any write.
 * The generated pages under ``site/``, regenerated in-process by
   ``tools/build-site.py`` with those values: the download blocks of the install
   and verify pages, their version labels, the displayed checksum and the
@@ -36,7 +41,9 @@ What it updates
   latest line, ``/downloads/cleanlanguage-plugin-latest.zip`` sent with 302
   to ``/downloads/cleanlanguage-plugin-<v>.zip``, and, in the paired
   layout, the skill latest line and ``/claude/download`` and ``/download``
-  pointing at the hosted skill zip), the hosted names in ``static_files``
+  pointing at the hosted skill zip, and, with the zero placeholder too,
+  ``/download/checksum`` pointing at the ``.zip.sha256`` sidecar of that
+  zip), the hosted names in ``static_files``
   of ``site-src/site.json`` (every file of every hosted pair and
   ``downloads/SHA256SUMS``; in the plugin-only layout kept from before
   pairs were hosted, the plugin zip and ``downloads/SHA256SUMS``), the
@@ -79,11 +86,13 @@ What it updates
   while ``site/downloads`` holds an entry check 9 fails: a name that starts
   with ``cleanlanguage`` and is neither a hosted instructions file nor a
   version-named zip or ``.zip.sha256`` sidecar of either family
-  (stray_entries), any family entry while ``SHA256SUMS`` is absent, a
-  plugin entry other than the zip of the version the run leaves hosted
-  while the layout is not paired, and, in the paired layout, any entry that
-  validate_pairs refuses. The message names each entry and says to remove
-  it in the same pull request. With the zero placeholder (the pre-tag
+  (stray_entries, and family_entries for such a name that starts with
+  ``cleanlanguage-plugin``), any family entry while ``SHA256SUMS`` is
+  absent, a plugin entry other than the zip of the version the run leaves
+  hosted while the layout is not paired, and, in the paired layout, any
+  entry that validate_pairs refuses. A refusal by
+  refuse_other_plugin_entries names each entry and says to remove it in the
+  same pull request. With the zero placeholder (the pre-tag
   window) and no ``--plugin-checksum``, a committed ``SHA256SUMS`` that names
   ``--version`` or a later version is refused (exit 2) before any write, in
   ``--check`` mode as in a write: check 9 and the live gate hold the hosted
@@ -103,6 +112,9 @@ Usage
 
     tools/set-release-links.py --version 1.0.12 --checksum <sha256> --date 2026-09-01
 
+``--version`` is refused (exit 2) before any write, in ``--check`` mode as in
+a write, unless it is X.Y.Z in canonical form (version_key), so ``1.0.019``
+is refused.
 ``--tag`` defaults to ``v<version>``. ``--check`` reports what would change and
 exits non-zero if anything would, without writing. ``--checksum`` is the zero
 placeholder until the release is published, and the published checksum after
@@ -188,6 +200,13 @@ SHA256 = re.compile(r"^[0-9a-f]{64}$")
 # and tools/check-release-links.py refuse it; a real SHA-256 has that many with a probability of about 10^-58.
 PLACEHOLDER = "0" * 64
 NEAR_PLACEHOLDER_ZEROS = 56
+# The sentence of INSTALL.md on what the plugin install command installs, with the release number as its 1 group,
+# which install_doc sets to --version and check 10 of tools/check-release-links.py holds to the SKILL.md version, in
+# INSTALL.md and on the built install page; the comment at this pattern in that gate says what the rule does not
+# see. tools/set-release-links.py and tools/check-release-links.py carry this pattern with the same text;
+# tools/test-release-links.py holds the 2 equal.
+PLUGIN_SENTENCE = re.compile(r"The install command installs the plugin from the exact commit of release (\S+) that "
+                             r"the shared marketplace names, so the installed copy matches that release\.")
 # site/downloads/SHA256SUMS, the record of the hosted version and its checksums: 2 lines in sha256sum form, the skill
 # zip line first and then the plugin zip line (their LC_ALL=C name order), both naming the 1 hosted version. Each
 # version component is canonical (no leading zero), so no 2 spellings name 1 version.
@@ -334,21 +353,24 @@ def flip_steps() -> str:
             "and the 4 files of the oldest pair removed when more than 5 pairs would stay, in 1 pass")
 
 
-def redirects_body(zip_url: str, sum_url: str, hosted: str | None = None, paired: bool = False) -> str:
+def redirects_body(zip_url: str, sum_url: str, hosted: str | None = None, paired: bool = False,
+                   window: bool = False) -> str:
     """The text of site/_redirects; with hosted, a plugin version, it also holds the plugin latest line for it. With
     paired (the complete pair of hosted is hosted), /claude/download and /download point at the hosted skill zip
     instead of the GitHub asset, the skill latest line sits beside the plugin latest line, and /download/checksum
-    stays on the GitHub .sha256."""
+    stays on the GitHub .sha256, except with window too (the pre-tag window, a run that writes the zero
+    placeholder), where it points at the hosted .zip.sha256 sidecar of that skill zip."""
     dropped = "".join(f"/assets/baseline/logos/{name} /assets/baseline/logos/{target} 301\n"
                       for name, target in DROPPED_LOGOS.items())
     plugin = f"{PLUGIN_LATEST} /downloads/cleanlanguage-plugin-{hosted}.zip 302\n" if hosted is not None else ""
     download = f"/downloads/cleanlanguage-{hosted}.zip" if paired else zip_url
+    checksum = f"/downloads/cleanlanguage-{hosted}.zip.sha256" if paired and window else sum_url
     skill = f"{SKILL_LATEST} /downloads/cleanlanguage-{hosted}.zip 302\n" if paired else ""
     plugin = skill + plugin
     return (
         f"/claude/download {download} 302\n"
         f"/download {download} 302\n"
-        f"/download/checksum {sum_url} 302\n"
+        f"/download/checksum {checksum} 302\n"
         f"/downloads/cleanlanguage-instructions.txt /downloads/cleanlanguage-instructions-11k.md 301\n"
         f"/downloads/clean-language-instructions.txt /downloads/cleanlanguage-instructions-11k.md 301\n"
         f"/downloads/cleanlanguage-short.md /downloads/cleanlanguage-instructions-11k.md 301\n"
@@ -357,6 +379,24 @@ def redirects_body(zip_url: str, sum_url: str, hosted: str | None = None, paired
         f"/downloads/cleanlanguage-11k.md /downloads/cleanlanguage-instructions-11k.md 302\n"
         f"/downloads/cleanlanguage-8k.md /downloads/cleanlanguage-instructions-8k.md 302\n"
         f"{plugin}"
+        # Each moved or folded page address in both spellings, as /privacy below: no folder is left at the old
+        # address for Pages to add the trailing slash for, and a rule matches only its exact source.
+        f"/standard /details/ 301\n"
+        f"/standard/ /details/ 301\n"
+        f"/demo /use/ 301\n"
+        f"/demo/ /use/ 301\n"
+        f"/instructions /for-ai/ 301\n"
+        f"/instructions/ /for-ai/ 301\n"
+        f"/install/claude /install/ 301\n"
+        f"/install/claude/ /install/ 301\n"
+        f"/install/chatgpt /install/ 301\n"
+        f"/install/chatgpt/ /install/ 301\n"
+        f"/install/gemini /install/ 301\n"
+        f"/install/gemini/ /install/ 301\n"
+        f"/install/copilot /install/ 301\n"
+        f"/install/copilot/ /install/ 301\n"
+        f"/install/other-ai /install/ 301\n"
+        f"/install/other-ai/ /install/ 301\n"
         f"/privacy https://posluns.ca/privacy/ 301\n"
         f"/privacy/ https://posluns.ca/privacy/ 301\n"
         f"/favicon.svg /assets/baseline/logos/cleanlanguage-favicon.svg 301\n"
@@ -638,7 +678,8 @@ def family_entries() -> list[str]:
 
 def stray_entries() -> list[str]:
     """The names, sorted, of every entry of site/downloads whose name starts with cleanlanguage but is in neither
-    hosted zip family and is not a real hosted instructions file name (INSTRUCTIONS): a near-miss name, such as
+    hosted zip family as family_entries lists them (every name that starts with cleanlanguage-plugin, and each name
+    SKILL_SIDE fullmatches) and is not a real hosted instructions file name (INSTRUCTIONS): a near-miss name, such as
     cleanlanguage.zip, cleanlanguage-skill-latest.zip, cleanlanguage-1.0.zip, cleanlanguage-instructions.zip or a
     .bak copy, which no family pattern reads, so without this listing nothing would refuse it. An entry at a real
     instructions file name that is not a regular file is refused (exit 2), since the spared name must answer for a
@@ -934,9 +975,10 @@ def rewrite(version: str, tag: str, checksum: str, date: str,
                 f"SHA256SUMS names this release")
         # The pre-tag window: while release.json holds the zero placeholder, the hosted plugin side is the previous
         # release's, so check 9 and the live gate hold the hosted version below the SKILL.md version (this run's
-        # version). A committed SHA256SUMS that names this version or a later one is refused. A --version that is not
-        # X.Y.Z is not compared here; a committed version that version_key cannot read (a component longer than int()
-        # reads) cannot be shown below it, so it is refused.
+        # version). A committed SHA256SUMS that names this version or a later one is refused. main refuses a
+        # --version that version_key cannot read, so only a direct call brings one here, where it is not compared; a
+        # committed version that version_key cannot read (a component longer than int() reads) cannot be shown below
+        # it, so it is refused.
         if (sums is not None and checksum == PLACEHOLDER and version_key(version) is not None
                 and (version_key(committed) is None or version_key(committed) >= version_key(version))):
             die(f"site/downloads/SHA256SUMS names the plugin zip of version {sums.group(4)}, but this run writes the "
@@ -973,9 +1015,11 @@ def rewrite(version: str, tag: str, checksum: str, date: str,
                         f"would fail; restore the previously hosted files, or pass {flip_steps()}")
                 check_kept_plugin(committed, sums.group(3))
     planned: dict[Path, str | bytes] = {SITE / "_redirects": redirects_body(zip_url, sum_url, hosted,
-                                                                            versions is not None)}
+                                                                            versions is not None,
+                                                                            checksum == PLACEHOLDER)}
     release = {"version": version, "tag": tag, "checksum": checksum}
     planned[REPO_ROOT / "site-src" / "release.json"] = json.dumps(release, indent=2) + "\n"
+    planned[REPO_ROOT / "INSTALL.md"] = install_doc(version)
     # site/_headers is planned only when its owned rules change, as site-src/site.json is only when it changes. The
     # writer removes owned rules by its own block reading (owned_headers), refusing a file that holds a carriage
     # return or a block that a header line opens; main then runs check 7's own code on the text the run leaves,
@@ -994,6 +1038,27 @@ def rewrite(version: str, tag: str, checksum: str, date: str,
                 f"{plugin_checksum}  cleanlanguage-plugin-{version}.zip\n")
     planned.update(site_pages(release, date, hosted, versions))
     return planned
+
+
+def install_doc(version: str) -> bytes:
+    """INSTALL.md with the release number of its sentence on what the plugin install command installs
+    (PLUGIN_SENTENCE) set to version, and every other byte kept. An INSTALL.md that is missing, is not UTF-8 or does
+    not carry the sentence exactly once is refused (exit 2), in --check mode as in a write: check 10 of
+    tools/check-release-links.py fails such a file, and the writer does not guess where the sentence belongs."""
+    data = regular_bytes(REPO_ROOT / "INSTALL.md")
+    if data is None:
+        die("INSTALL.md could not be read: it does not exist")
+    try:
+        text = data.decode("utf-8")
+    except UnicodeError as error:
+        die(f"INSTALL.md could not be read: {error}")
+    found = list(PLUGIN_SENTENCE.finditer(text))
+    if len(found) != 1:
+        die(f"INSTALL.md carries {len(found)} sentences on the release that the plugin install command installs, not "
+            f"1, so check 10 of tools/check-release-links.py would fail; it must carry this sentence once: The install "
+            f"command installs the plugin from the exact commit of release {version} that the shared marketplace "
+            f"names, so the installed copy matches that release.")
+    return (text[:found[0].start(1)] + version + text[found[0].end(1):]).encode("utf-8")
 
 
 def load_generator():
@@ -1027,6 +1092,19 @@ def output_name(page: dict) -> str:
     return page["path"] if page["path"].endswith(".html") else page["path"] + "index.html"
 
 
+def unique_members(pairs: list[tuple[str, object]]) -> dict:
+    """The object that site-src/site.json writes as pairs, refusing a member name written twice in it, as
+    unique_members() of tools/build-site.py does for the file it reads itself: json.loads() keeps the last of 2
+    members with 1 name, and site_pages() gives build() the parsed file, so build() does not read the file and its
+    own refusal does not run. The ValueError is json.loads()'s to pass on; site_pages() reports it (exit 2)."""
+    found: dict = {}
+    for name, value in pairs:
+        if name in found:
+            raise ValueError(f"the member name {name!r} appears twice in 1 object")
+        found[name] = value
+    return found
+
+
 def site_pages(release: dict, date: str, hosted: str | None = None,
                versions: list[str] | None = None) -> dict[Path, str | bytes]:
     """The generated pages with this release's values, and site.json with the hosted entries of static_files (every
@@ -1043,14 +1121,15 @@ def site_pages(release: dict, date: str, hosted: str | None = None,
         die("site-src/site.json could not be read: it does not exist")
     try:
         original = data.decode("utf-8")
-        pages = json.loads(original)["pages"]
+        pages = json.loads(original, object_pairs_hook=unique_members)["pages"]
         names = [(page["id"], output_name(page), bool(page.get("noindex"))) for page in pages]
     except (OSError, UnicodeError, ValueError, KeyError, TypeError) as error:
         die(f"site-src/site.json could not be read: {error}")
     planned: dict[Path, str | bytes] = {}
     statics = hosted_statics(original, hosted, versions)
     try:
-        out, outputs, _ = module.build(REPO_ROOT, release=release, config=json.loads(statics))
+        out, outputs, _ = module.build(REPO_ROOT, release=release,
+                                       config=json.loads(statics, object_pairs_hook=unique_members))
         text = statics
         for page_id, name, noindex in names:
             path = REPO_ROOT / out / name
@@ -1058,7 +1137,8 @@ def site_pages(release: dict, date: str, hosted: str | None = None,
             if not noindex and outputs[name] != current:
                 text = stamp_modified(text, page_id, date)
         if text != statics:
-            out, outputs, _ = module.build(REPO_ROOT, release=release, config=json.loads(text))
+            out, outputs, _ = module.build(REPO_ROOT, release=release,
+                                           config=json.loads(text, object_pairs_hook=unique_members))
         if text != original:
             planned[site_json] = text
     except (module.BuildError, module.Unreadable) as error:
@@ -1104,6 +1184,11 @@ def main() -> int:
     # --version and --date are checked with re.fullmatch, since a $ anchor admits a final LF.
     if not re.fullmatch(r"[0-9][0-9.]*", args.version):
         die(f"{args.version!r} is not a version number")
+    # A --version that version_key cannot read is refused before rewrite reads or plans anything: the bound of the
+    # pre-tag window compares it with the hosted version, and SHA256SUMS and the hosted names spell a version in
+    # canonical form only.
+    if version_key(args.version) is None:
+        die(f"{args.version!r} is not X.Y.Z in canonical form: 3 numbers that int() reads, none with a leading zero")
     checksum = valid_checksum(args.checksum, "")
     plugin_checksum = None
     if args.plugin_checksum is not None:

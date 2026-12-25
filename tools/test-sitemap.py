@@ -41,6 +41,11 @@ engine = _load_sibling("sitemap_engine")
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 INSTALL_GATE = TOOLS_DIR / "check-install-page.py"
+# The "include" pattern of tools/sitemap-config.json that read the family pages below /install/ until they were
+# folded into the install page, and the folders of the 3 pages that moved: /standard/ to /details/, /demo/ to /use/
+# and /instructions/ to /for-ai/ (site/_redirects sends each old address on with a 301).
+RETIRED_PATTERN = "install/*/index.html"
+MOVED_PAGES = ("standard", "demo", "instructions")
 
 
 # The ast classes of a type parameter, each of which binds its name; a Python older than 3.12 has none of them.
@@ -297,13 +302,41 @@ class LiveTreeTest(unittest.TestCase):
         ok, message = engine.verify(cfg, REPO_ROOT)
         self.assertTrue(ok, message)
 
-    def test_committed_config_includes_family_pages(self):
+    def test_committed_config_excludes_retired_family_pages(self):
         cfg = engine.load_config(REPO_ROOT / "tools" / "sitemap-config.json")
         urls = {url for url, _ in engine.build_entries(cfg, REPO_ROOT)}
-        # The families come from the literal FAMILIES that gate_families() reads in the install gate, so a family added
-        # to that literal must be in the sitemap too.
+        self.assertIn(f"{cfg['base_url']}/install/", urls)
+        # The families come from the literal FAMILIES that gate_families() reads in the install gate. Each family's
+        # page is folded into /install/ and its path 301-redirects there (the CleanLanguage row of the site table), so
+        # the sitemap holds the install page and no retired family page may come back as an entry.
         for fam in gate_families():
-            self.assertIn(f"{cfg['base_url']}/install/{fam}/", urls)
+            self.assertNotIn(f"{cfg['base_url']}/install/{fam}/", urls)
+        # The 3 pages that moved to new addresses, which 301-redirect as well: a folder restored at an old address
+        # would be an entry again under */index.html. Each address is held in the 1 form that derive_url() of the
+        # engine writes, with its final slash; the engine writes no address without one, so that form is not read.
+        for moved in MOVED_PAGES:
+            self.assertNotIn(f"{cfg['base_url']}/{moved}/", urls)
+
+    def test_committed_config_reads_no_page_below_the_install_page(self):
+        # The committed tree holds no page below site/install/, so a run on it gives the same entries whether or
+        # not the retired pattern install/*/index.html is back in "include" of tools/sitemap-config.json. This case
+        # runs the committed config, as load_config() reads it, on a throwaway tree that holds the home page, the
+        # install page and a page for each family below it, the tree from before the fold, and holds the entries to
+        # the first 2 pages. With the retired pattern back, or any other that reads 2 levels, each family page is
+        # an entry and the case fails.
+        cfg = engine.load_config(REPO_ROOT / "tools" / "sitemap-config.json")
+        base = cfg["base_url"]
+        below = [f"install/{fam}" for fam in gate_families()]
+        with tempfile.TemporaryDirectory() as d:
+            root = make_repo(Path(d), {"": {"canonical": f"{base}/"},
+                                       **{where: {"canonical": f"{base}/{where}/"} for where in ["install", *below]}})
+            urls = [url for url, _ in engine.build_entries(cfg, root)]
+            # The control: the same tree, read with the retired pattern added to the committed "include", gives an
+            # entry for every family page, so this tree does show the pattern when it is back.
+            retired = dict(cfg, include=[*cfg["include"], RETIRED_PATTERN])
+            control = [url for url, _ in engine.build_entries(retired, root)]
+        self.assertEqual(urls, [f"{base}/", f"{base}/install/"])
+        self.assertEqual(control, [f"{base}/", f"{base}/install/", *sorted(f"{base}/{where}/" for where in below)])
 
 
 # The gate's binding of FAMILIES. Each mutant leaves FAMILIES unbound, binds, deletes or changes it, makes such a change

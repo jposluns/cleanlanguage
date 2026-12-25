@@ -1,0 +1,84 @@
+Read odd operands of the registry gate without a traceback (#385)
+
+tools/check-orchestration-registry.py called os.getcwd() with no handler
+while it prepared the refusal of a missing relative operand. From a
+folder that os.getcwd() cannot name, a removed folder for example, a
+relative operand that reached that call therefore ended in a traceback,
+whether it named a valid registry or nothing. The rules on an empty
+operand, a NUL, a leading dash and a second operand ran before that call
+and refused cleanly. The refusal of a missing relative operand now has
+words for a folder that cannot be named, and validate() judges the
+operand as from any other folder. Its single lstat call stays the only
+look at the operand.
+
+validate() served every object that os.lstat takes, and its messages
+printed str(path). For an object that is no plain str the path that was
+read and the path that was named could differ: validate() named a bytes
+path by its repr, raised ValueError in os.lstat on a bytes path with a 0
+byte, and read the registry behind an instance of a str subclass while
+it named the file that the str() of that instance returned. Every caller
+outside the suite hands over a plain str: main() passes the text of its
+operand or the default path, and the workflow and
+tools/run_all_checks.sh start the gate as a process. validate() now
+refuses, as its first step and before any look at a file, each registry
+path whose type is not exactly str, and main() refuses each such operand
+before any other rule judges it, both with exit 1. That covers bytes, a
+pathlib path, every other path object and an instance of a subclass of
+str or of bytes. The refusal names the type, by the name the interpreter
+holds for it, and never the object. The type test is there against a
+mistaken call, not against hostile code in the same process.
+
+A str path that the file system encoding cannot encode raised
+UnicodeEncodeError, a ValueError, in os.lstat. On Linux that is, with
+UTF-8, a path with a lone surrogate outside 0xDC80 to 0xDCFF, and with
+ASCII also a path with any other character outside ASCII. validate() now
+refuses such a path with exit 1, as it refuses the NUL. An operand that
+Python read from the command line can be encoded again, so only an
+in-process call reaches this rule.
+
+For a plain str that the file system encoding can encode, handed over in
+a plain list, the exit and the output change in 1 case only: the
+relative operand from a folder that cannot be named, as above. A gate
+started as a process gets plain str operands only, so the refusal by
+type changes no command line.
+
+Each traceback ended the gate with exit 1, so none let an invalid
+registry pass. For a gate started as a process, only 1 kind of input
+goes from exit 1 to exit 0: a relative operand that names a valid
+registry from a folder that cannot be named. It ended in a traceback,
+refused by no rule, and is now validated in full. In the other
+direction, an object that is no plain str and that named a valid or an
+absent registry passed validate() with exit 0 and is refused now. main()
+now takes its operands out of argv once, into a plain list.
+
+A limit stays. Started by a relative script path from a folder that
+cannot be named, the gate still ends in a traceback with exit 1: it
+calls os.path.abspath(__file__) at import, before main(). A run on Linux
+gave that for a removed folder and for a folder deeper than PATH_MAX
+under a folder that cannot be read. An absolute script path has no such
+limit. A comment at that call says so.
+
+Tests: 6 new cases in tools/test-orchestration-registry.py: 3 for the
+removed folder, 1 for a str path with a lone surrogate that cannot be
+encoded, 1 for a str path to a file whose name holds the byte 0xff, and
+1 for the refusal by type. That last case hands bytes, a pathlib path, a
+path object, an instance of a str subclass and an instance of a bytes
+subclass with its own decode() to validate() and to main(), each naming
+a valid registry. It requires exit 1, the words of the refusal, no
+os.lstat, no os.open and no call of a method that its own classes
+record, the only methods that it sees, and it fails with the refusal
+taken out of validate(). Its last part hands main() a list whose slice
+holds the valid registry and whose index gives a broken one, and
+requires exit 0. No case sets an ASCII encoding. In a run of the whole
+suite under ASCII on Linux, 5 older cases fail, each because it puts a
+character outside ASCII on a command line; their comments now say what
+they need. The 2 cases for an accepted operand now also require OK and
+the operand in the output. The cases on a path that vanishes count a
+look by os.lstat, os.stat, os.access, os.path.exists or os.path.lexists
+on any spelling of the same file, and their comment lists what they
+still do not see. The suite holds 224 cases.
+
+The comment in tools/test-orch-stage2-hooks.py that cites the gate's
+rule on a script path ending in .py now names its lines, 780 to 782, and
+the gate cites the call in tools/run_all_checks.sh at its present line,
+369.

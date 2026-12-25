@@ -43,7 +43,7 @@ manifest = ".aiqt/manifest.toml"
 # Only the paths below are vendored here.
 # This repository's own files at the other paths those 2 files name, such as README.md, LICENSE,
 # CHANGELOG.md and tools/, are not pack files, and an update or re-vendor must not copy the
-# pack's files over them. No check in this repository reads those 2 files, and
+# pack's files over them. No check in this repository compares its files with those 2 files, and
 # .aiqt/frozen.json, the write-scope floor generated from the ownership map and the only floor the
 # vendored hooks read, is not adopted.
 paths = [

@@ -1,0 +1,33 @@
+Compare the generated texts as bytes (#382)
+
+tools/build-portable-text.py --check compares the 2 generated texts,
+site/downloads/cleanlanguage-instructions.md and its 29k twin, as bytes.
+No generated file changes, and the mode that writes them stays as it is.
+
+The docstring of the tool and a comment of
+tools/check-portable-text-sync.sh say that both files are checked byte
+for byte. The check read them as text, which turns CR LF and a lone CR
+into a line feed, so a file with such line ends passed. A byte that is
+not UTF-8 ended the check in a traceback.
+
+- Each file is read in binary and compared with the UTF-8 bytes of the
+  generated text. A carriage return, a byte order mark, a byte that is
+  not UTF-8 and a missing last line feed all fail with exit 1; a byte
+  order mark and a missing last line feed did so before too.
+- The first line that differs is shown as bytes, with its number and its
+  line end, so a difference in the line end alone is visible.
+- The class BuilderCheckComparesBytesTest in
+  tools/test-skill-release-date.py holds 9 tests. The local battery and
+  2 workflows already run that file.
+
+Limits: the tool still reads the skill source as text, so a CR LF or a
+lone CR in place of a line feed there does not change what it generates,
+but a CR inside a line is read as a line feed and can change it. The
+repository has no .gitattributes, so a checkout that turns line ends
+into CR LF now fails this check. A folder in place of a generated file,
+or a file that cannot be read, still ends in a traceback with exit 1.
+
+Checks: python3 -I tools/test-skill-release-date.py exits 0 after 86
+tests; with the tool as it was before, 7 of the 9 new tests fail, and
+the other 2 hold the case of a missing file and the files as built.
+bash tools/check-portable-text-sync.sh exits 0.

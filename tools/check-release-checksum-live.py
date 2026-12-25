@@ -226,15 +226,16 @@ Behaviour:
     names; no file of an older kept pair is read. The committed skill zip of that version, when
     it is hosted, is held to the skill line of the committed ``SHA256SUMS``,
     each committed ``.zip.sha256`` sidecar of that version's 2 zips is held
-    to its zip's digest and name, '<digest>
-    <zip name>' with 1 LF (to that zip's line in ``SHA256SUMS`` when the zip
+    to its zip's digest and name, '<digest>  <zip name>' with 1 LF (to
+    that zip's line in ``SHA256SUMS`` when the zip
     is absent), and such a sidecar that is not a regular file, a broken
     symbolic link included, exits 3. From FIRST_PAIRED_VERSION the hosted
     version must be a complete pair, both zips and both
     sidecars, so the unhosted layout is refused whenever the page's release
     is at or above it, and the plugin-only layout whenever the hosted
     version is at or above it or the release due (the SKILL.md version in
-    the pre-tag window, the page's release otherwise) is above it, in the
+    the pre-tag state, the page's release otherwise) is above it
+    (above_first_paired), in the
     pre-tag window as in the published state; in
     every state a hosted pair file of the hosted version pulls in the rest
     of its pair.
@@ -258,7 +259,7 @@ Behaviour:
     ``SHA256SUMS`` and the hosted version's 4 pair files), and every
     ``site/_redirects`` line
     this gate
-    does not read there (the plugin latest line, the 3 skill-side lines and
+    does not read there (the plugin latest line, the skill-side lines and
     any hijacked hosted path included) are held by check 9
     (``tools/check-release-links.py``), not by this gate; in the unhosted
     state this gate fails every committed ``cleanlanguage*`` entry other
@@ -469,9 +470,6 @@ REPO = "jposluns/cleanlanguage"
 # version component is canonical (no leading zero), so no 2 spellings name 1 version.
 SUMS_LINES = re.compile(rb"([0-9a-f]{64})  cleanlanguage-((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))\.zip\n"
                         rb"([0-9a-f]{64})  cleanlanguage-plugin-((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))\.zip\n")
-# The hosted skill zip cleanlanguage-<v>.zip and its .zip.sha256 sidecar, version-anchored with canonical components,
-# so the hosted cleanlanguage-instructions*.md static files are never read as a family entry.
-SKILL_SIDE = re.compile(r"cleanlanguage-((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))\.zip(\.sha256)?")
 # The hosted instructions static files, the 1 cleanlanguage-named family under site/downloads that is not a hosted
 # zip family: cleanlanguage-instructions.md and its 3 committed size-labelled renderings (8k, 11k and 29k), anchored to those exact file names, so
 # the unhosted scan of check_plugin_side lists every other cleanlanguage* entry, a near-miss name such as a bare
@@ -491,7 +489,7 @@ INSTRUCTIONS = re.compile(r"cleanlanguage-instructions(?:-(?:8|11|29)k)?\.md")
 # tools/test-release-links.py holds the 2 equal.
 HOSTED_SKILL_LINE = re.compile(r"/downloads/(?:SHA256SUMS[^ \n]*|cleanlanguage(?!-plugin)"
                                r"(?!-instructions(?:-(?:8|11|29)k)?\.md(?=$| ))"
-                               r"(?!(?:-instructions)?(?:-(?:8|11|29)k|-short)?\.(?:md|txt)(?=$| ))[^ \n]*)")
+                               r"(?!(?:-instructions\.txt|-short\.md|(?:-(?:8|11|29)k)?\.md)(?=$| ))[^ \n]*)")
 # The first release that publishes the plugin zip and SHA256SUMS on GitHub. From this version on, the install page
 # links to the plugin zip of the release it names, and the published state downloads that zip and checks it against
 # the published SHA256SUMS (github_plugin_zip_code).
@@ -1537,7 +1535,7 @@ def check_plugin_side(version: str, redirects: str, pending: bool, current: str 
     cleanlanguage* entry
     or 2nd plugin zip, the completeness, cap and not-above-current bound of the older kept pairs, the bytes, digests
     and file types of those older pairs' zips and sidecars, and the redirect lines this gate
-    does not read there (the plugin latest line and the 3 skill-side lines included) are
+    does not read there (the plugin latest line and the skill-side lines included) are
     held by check 9 (tools/check-release-links.py), not here; in the unhosted state this gate fails every committed
     cleanlanguage* entry other than the real hosted instructions files (an entry at one of those names that is not a
     regular file exits 3) and any plugin or hosted skill line of site/_redirects. The pair latch: from

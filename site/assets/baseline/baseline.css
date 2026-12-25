@@ -1,12 +1,15 @@
-/* baseline.css 1.17.0: the shared stylesheet of the sites that use this template (the Atrium direction).
+/* baseline.css 1.18.0: the shared stylesheet of the sites that use this template (the Atrium direction).
    Newsreader for text and headings, Public Sans for labels and navigation, JetBrains Mono for code,
    Dancing Script for the signature; the fonts are declared in fonts.css.
    Scale: perfect fourth (1.333) on a 1.1875rem base. From 1.17.0, H2 sections and adjacent bands gain separator
    hairlines (owner, 2026-12-04).
    Colour comes only from the tokens in palettes.css, the family tokens and the component tokens below; the site
    class on <html> is the only per-site switch. From 1.9.1 the family and component tokens are declared inside
-   :where(), with no specificity, so that a site's own site-palette.css (loaded before this file) overrides any
-   of them; tools/check_palette.py checks every override. Specification: docs/site-template-spec.md. */
+   :where(), with no specificity, so that a site's own site-palette.css (loaded before this file) overrides any of
+   them; tools/check_palette.py checks every override. From 1.17.3 the gold heading inks (--heading-fg,
+   --banner-ink and --band-dark-heading) are fixed fleet branding, which no site may override (owner ruling
+   2026-12-09 (17:35), panels Q-GOLD2 and Q-GOLD3 (18:08, 18:57), confirmed by the owner 19:14).
+   Specification: docs/site-template-spec.md. */
 
 /* Family signature tokens (the link-preview cards): gold and silver, checked at 4.5:1 or better on every site background in each mode;
    the 3 ordering colours for aiqt are the text-safe accents of the green, orange and red sites from palettes.css. */
@@ -40,18 +43,45 @@
   --band-tint-bg: var(--surface-sunken);
   --pair-before-bg: var(--surface-sunken); --pair-before-bg-on-tint: var(--bg); --pair-after-bg: var(--surface-raised); --pair-panel-bg: var(--code-bg);
   --box-bg: var(--surface-raised); --box-border: var(--rule);
-  --band-dark-bg: var(--text); --band-dark-fg: var(--bg); --band-dark-heading: var(--glow); --band-dark-link: var(--glow); --band-dark-focus: var(--bg);
+  --band-dark-bg: var(--text); --band-dark-fg: var(--bg); --band-dark-heading: var(--banner-ink); --band-dark-link: var(--glow); --band-dark-focus: var(--bg);
   /* from 1.11.2: the warm inline ink (span.warm), site-settable; the gate holds it at 4.5:1 as text. */
   --ink-warm: var(--accent);
-  /* from 1.11.3: the heading ink of plain and tinted bands (their h2 and h3), site-settable; unset it is --text,
-     the colour those headings inherited until 1.11.2, so nothing changes until a site sets it. .band-dark headings
-     keep --band-dark-heading. The gate holds it at 4.5:1 as text on --bg and --band-tint-bg. */
-  --heading-fg: var(--text);
+  /* from 1.18.0: the statement's emphasis (.statement em), site-settable (owner, 2026-12-12 (09:22): visual
+     separation, accent emphasis by default, each project may choose). The statement's emphasized ending is set apart
+     from the title, in the site's accent by default; a site may set the token to the heading colour,
+     var(--heading-fg), in its site-palette.css. The gate holds it at 4.5:1 as text on --bg. */
+  --statement-em-fg: var(--accent);
+  /* from 1.11.3: the heading ink. Through 1.17.0 it coloured only the h2 and h3 headings of plain and tinted bands,
+     and a site could set it; from 1.17.3 (owner, 2026-12-05) it colours every page title and section heading (h1,
+     h2, h3 and .doc h4), so titles read in their own colour, distinct from body text. Every site block in
+     palettes.css declares it, light and dark, with one gold pair for every site (light #5c4900, dark #d1b55d, owner
+     ruling 2026-12-09 (17:35), panels Q-GOLD2 and Q-GOLD3 (18:08, 18:57), confirmed by the owner 19:14;
+     gen_palettes.py emits it); this file declares no value for it, and each colour declaration that reads it falls
+     back to --text (var(--heading-fg, var(--text))). From 1.17.3 it is fixed fleet branding, not site-owned, like
+     --banner-ink and --band-dark-heading: the palette gate fails a site-palette.css that declares any of the three
+     (owner ruling 2026-12-09 (17:35), panels Q-GOLD2 and Q-GOLD3 (18:08, 18:57), confirmed by the owner 19:14).
+     Every heading of a dark band (h1, h2, h3 and .doc h4) keeps --band-dark-heading; an entry card's headings read
+     --heading-fg on the card's own surface, inside a dark band too; the wide banner, in every variant (.banner-fill
+     included), sets its title and tagline on the --banner-scrim backing over the picture, in --banner-ink (the pale
+     gold #d8c384, one value for every site, declared in every site block of palettes.css; owner ruling 2026-12-09
+     (17:35), panels Q-GOLD2 and Q-GOLD3 (18:08, 18:57), confirmed by the owner 19:14) and --banner-tagline
+     (gate-checked, section 7.36), and the banner title reads --heading-fg on the narrow layout's panel. The gate
+     holds it at 4.5:1 as text on --bg, --band-tint-bg, --box-bg, --surface-raised and --callout-bg (the source view
+     and the banner's narrow panel paint --surface-raised directly, so a --box-bg override cannot stand in for it),
+     and requires heading and body ink to be at least 5.0 apart in OKLab (x 100). A dark band's heading must be at
+     least 15.0 from the band's text in both schemes and 4.5:1 on the band; it is gold in both (owner ruling
+     2026-12-09 (17:35), panels Q-GOLD2 and Q-GOLD3 (18:08, 18:57), confirmed by the owner 19:14) and keeps its own
+     ink, independent of --heading-fg: in light mode it reads the pale gold --banner-ink (1.17.0 read the paler
+     --glow), so it stands out from the band's pale text, and in dark mode it is the dark gold #d1b55d, declared
+     below as the band's own value (1.17.0 read --accent). */
 }
 @media (prefers-color-scheme: dark) { :where(:root:not([data-scheme="light"])) { --chip-unavailable-bg: var(--bg); --chip-unavailable-border: var(--rule-strong); } }
-/* From 1.11.0, the dark band in dark mode: a well below the page in --surface-sunken, with the page's own text colours. */
-@media (prefers-color-scheme: dark) { :where(:root:not([data-scheme="light"])) { --band-dark-bg: var(--surface-sunken); --band-dark-fg: var(--text); --band-dark-heading: var(--accent); --band-dark-link: var(--link); --band-dark-focus: var(--focus); } }
-:where(:root[data-scheme="dark"]) { --band-dark-bg: var(--surface-sunken); --band-dark-fg: var(--text); --band-dark-heading: var(--accent); --band-dark-link: var(--link); --band-dark-focus: var(--focus); }
+/* From 1.11.0, the dark band in dark mode: a well below the page in --surface-sunken, with the page's own text colours;
+   from 1.17.3 (owner ruling 2026-12-09 (17:35), panels Q-GOLD2 and Q-GOLD3 (18:08, 18:57), confirmed by the owner
+   19:14) its headings are the dark gold #d1b55d, no longer --accent. The band keeps its own ink,
+   independent of --heading-fg (the same gold value, never a reference to it), so a heading rule cannot move it. */
+@media (prefers-color-scheme: dark) { :where(:root:not([data-scheme="light"])) { --band-dark-bg: var(--surface-sunken); --band-dark-fg: var(--text); --band-dark-heading: #d1b55d; --band-dark-link: var(--link); --band-dark-focus: var(--focus); } }
+:where(:root[data-scheme="dark"]) { --band-dark-bg: var(--surface-sunken); --band-dark-fg: var(--text); --band-dark-heading: #d1b55d; --band-dark-link: var(--link); --band-dark-focus: var(--focus); }
 :where(:root[data-scheme="dark"]) { --chip-unavailable-bg: var(--bg); --chip-unavailable-border: var(--rule-strong); }
 *, *::before, *::after { box-sizing: border-box; }
 /* Hidden means hidden, whatever display a component gives the element: `.doc section` and `.doc article` are
@@ -123,7 +153,11 @@ a:hover { color: var(--link-hover); text-decoration-color: currentColor; }
    column holds the light and dark switch (button.scheme, scheme.js) after the links, outside the scrolling row,
    so it never scrolls away. The gap after the wordmark is its margin, not a column gap, so that the 3rd column
    takes no space when the switch is absent or hidden (no script, or a page on 1.5.1 markup). */
-.mast { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "brand pages scheme"; align-items: center; column-gap: 0; padding: 1rem var(--pad) 0.9rem; }
+/* From 1.18.0 the grid has a 4th area, menu, for the Install menu of a split install section (details.navmenu,
+   specification 7.40), between the wordmark and the links. On a page without the menu its column is auto and
+   empty, so the page lays out exactly as in 1.17.3. position: relative makes the bar the containing block of the
+   menu panel at 1000 px and below, so the panel spans the bar and never passes the window edge. */
+.mast { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: "brand menu pages scheme"; align-items: center; column-gap: 0; padding: 1rem var(--pad) 0.9rem; position: relative; }
 /* The wordmark, in the style of the link-preview cards: bold name, gold .ai, gold rule beneath */
 .brand { grid-area: brand; margin-right: clamp(1.2rem, 2.5vw, 2.5rem); display: inline-grid; gap: 0.3rem; color: var(--text); text-decoration: none; font: 700 clamp(1.6rem, 1.9vw, 2.2rem)/1 "Public Sans", system-ui, sans-serif; letter-spacing: -0.015em; padding: 0.35rem 0 0.1rem; white-space: nowrap; }
 .brand .tld { color: var(--gold); }
@@ -144,6 +178,27 @@ a:hover { color: var(--link-hover); text-decoration-color: currentColor; }
 .scheme:hover { color: var(--nav-hover-fg); }
 .scheme svg { display: block; width: 1.5rem; height: 1.5rem; }
 .scheme .sun { display: none; }
+/* The Install menu (from 1.18.0, specification 7.40): a native disclosure outside the scrolling row of links, so
+   the panel is never clipped by it and the .nav a rules never reach the panel links. It works by keyboard and with
+   no script; scheme.js adds closing on Escape, on a pointer press outside it and when focus leaves it. The summary
+   takes the navigation's voice in a 44 px target; it shows --nav-current-fg while the page is one of its links. The
+   panel is opaque, on --box-bg with a --rule-strong edge; its links are at least 44 px tall, in --text, not upper
+   case. Above 1000 px the panel opens under the summary; at 1000 px and below it spans the bar. */
+.navmenu { grid-area: menu; position: relative; margin: 0 clamp(1rem, 1.6vw, 2rem) 0 0; font: 500 clamp(0.66rem, 0.45vw + 0.36rem, 0.74rem)/1 "Public Sans", system-ui, sans-serif; letter-spacing: 0.16em; text-transform: uppercase; }
+.navmenu > summary { display: flex; align-items: center; min-block-size: 2.75rem; padding: 0; font-weight: 500; color: var(--nav-fg); white-space: nowrap; list-style: none; cursor: pointer; }
+.navmenu > summary::-webkit-details-marker { display: none; }
+.navmenu > summary::after { content: " \25BE" / ""; white-space: pre; }
+.navmenu[open] > summary::after { content: " \25B4" / ""; }
+.navmenu > summary:hover { color: var(--nav-hover-fg); }
+.navmenu:has(a[aria-current="page"]) > summary { color: var(--nav-current-fg); }
+.navmenu-panel { position: absolute; z-index: 20; top: 100%; inset-inline-start: 0; inline-size: max-content; max-inline-size: min(20rem, calc(100vw - 2 * var(--pad))); max-block-size: 70vh; overflow: auto; margin: 0.2rem 0 0; padding: 0.3rem 0; list-style: none; background: var(--box-bg); border: 1px solid var(--rule-strong); border-radius: 0.5rem; font: 500 0.95rem/1.3 "Public Sans", system-ui, sans-serif; letter-spacing: normal; text-transform: none; }
+.navmenu-panel li { margin: 0; padding: 0; }
+.navmenu-panel a { display: flex; align-items: center; min-block-size: 2.75rem; box-sizing: border-box; padding: 0.4rem 1rem; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+.navmenu-panel a:hover { text-decoration: underline; text-decoration-color: var(--brand); }
+.navmenu-panel a[aria-current="page"] { font-weight: 700; box-shadow: inset 3px 0 0 var(--brand); }
+/* The panel scrolls when it is taller than 70vh, so the ring is drawn inside each link, where the scrolling box
+   cannot clip it. */
+.navmenu-panel a:focus-visible { outline-offset: -3px; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-scheme="light"]) .scheme .sun { display: block; }
   :root:not([data-scheme="light"]) .scheme .moon { display: none; }
@@ -164,7 +219,7 @@ a:hover { color: var(--link-hover); text-decoration-color: currentColor; }
    the floor it breaks once, at the meaningful point: the emphasized part never splits, so a 1-sentence statement breaks
    before it and a 2-sentence statement breaks between the sentences. README: re-measure --sw when a statement changes (tools/measure.js). */
 .statement { grid-area: title; font-weight: 300; font-size: clamp(2.6rem, 98cqw / var(--sw), 5rem); line-height: 1.06; letter-spacing: -0.015em; margin: 0 0 1rem; --sw: 20; }
-.statement em { font-style: italic; font-weight: 300; color: var(--accent); white-space: nowrap; }
+.statement em { font-style: italic; font-weight: 300; color: var(--statement-em-fg); white-space: nowrap; }
 .site-secureconfig .statement { --sw: 13.712; } .site-opfiles .statement { --sw: 15.070; } .site-auditthis .statement { --sw: 12.562; }
 .site-cleanlanguage .statement { --sw: 12.824; } .site-aiqt .statement { --sw: 19.868; } .site-grclibrary .statement { --sw: 13.069; }
 /* The dark widths apply in system dark mode (sites never set data-scheme) and under a forced dark scheme. */
@@ -186,6 +241,11 @@ a:hover { color: var(--link-hover); text-decoration-color: currentColor; }
    Used by the site plan, the family footer, the scope paragraph and every stand-alone block. */
 .region { display: grid; grid-template-columns: var(--label-col) minmax(0, 1fr); gap: 0.4rem 2.5rem; padding: 0 0 2.6rem; align-items: start; }
 .region > .lbl { padding-top: 0.5rem; }
+/* From 1.17.3 a region's label is the region's heading (owner, 2026-12-06: the landing page's Start here, What it
+   gives you and About this project): it reads --heading-fg, in a colour apart from the muted tile descriptions
+   and links and from the body text, and keeps the region's spacing above it. A dark band's rule below sets it
+   in the band's heading ink. */
+.region > .lbl { color: var(--heading-fg, var(--text)); }
 .region p { margin: 0 0 1.1rem; }
 .region p:last-child { margin-bottom: 0; }
 
@@ -345,6 +405,10 @@ details ul ul { margin: 0.2rem 0 0.4rem; }
 /* Code and prompt blocks */
 pre, .code { font: 400 0.95rem/1.55 "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--code-bg); color: var(--text); padding: 1.3rem 1.4rem; border-radius: 0.3rem; margin: 0.4rem 0 1.6rem; position: relative; white-space: pre-wrap; overflow-wrap: anywhere; font-variant-numeric: lining-nums tabular-nums; }
 pre.hascopy { padding-top: 3.2rem; }
+/* A command line with its copy button (from 1.18.0, the install pages' Claude Code block): the button sits at the
+   right of the first line instead of above it, so a short command takes 1 line of height. */
+pre.hascopy.cmd { padding: 0.8rem 6.4rem 0.8rem 1rem; margin: 0.4rem 0 1rem; }
+pre.hascopy.cmd .copy { top: 0.45rem; right: 0.6rem; }
 code { font: 400 0.9em/1.4 "JetBrains Mono", ui-monospace, monospace; background: var(--code-bg); padding: 0.1em 0.35em; border-radius: 0.2rem; overflow-wrap: anywhere; }
 pre code { background: none; padding: 0; font-size: inherit; }
 .copy, .btn { position: absolute; top: 0.8rem; right: 0.8rem; font: 500 0.7rem/1 "Public Sans", system-ui, sans-serif; letter-spacing: 0.16em; text-transform: uppercase; background: transparent; color: var(--button-fg); border: 1px solid var(--button-border); border-radius: 999px; padding: 0.55rem 0.9rem; cursor: pointer; }
@@ -358,22 +422,78 @@ pre code { background: none; padding: 0; font-size: inherit; }
 .prompt-flow { max-height: none; overflow: visible; }
 
 /* Tables: header hairline only, tracked header, 0.6rem row padding. A table wider than its wrapper scrolls inside it;
-   a long token wraps inside its own cell only in a fixed-layout table (table.fixed with colgroup widths). */
+   from 1.17.3 (prepared as 1.17.2) a long code token may wrap inside its own cell in any table (the td code rule below), and the
+   wrapper shows an edge shadow on each side where columns continue (secureconfig's fleet report of 2026-12-05:
+   the checklist's Command column at 390 px scrolled with no cue). The shadow is the masthead navigation's
+   device, CSS only: the cover gradients (background-attachment: local) slide with the content and hide the
+   scroll-anchored shadow gradients at an end the reader has reached, so a table that fits shows nothing; both
+   schemes read the tokens from the palette. The covers read the surface the table sits on through
+   --tablewrap-cover, default --bg, which the tinted band, the callout and note, and the cards set on
+   themselves below, so the token inherits from the nearest surface and a fitting table on any such surface,
+   nested ones included, shows no page-coloured strip. An opaque cell background (a row tint, a heat step, a
+   sticky header row) paints over the wrapper's shadow where it covers it. A table with a sticky column shows
+   no scroll cue (its pinned column already signals that it scrolls): the pinned cells would paint over the
+   left shadow, so the :has() rule below removes the wrapper's gradients there, and a browser without :has()
+   keeps them, its pinned column covering the left one. Through 1.17.0 a long token wrapped inside its own cell
+   only in a fixed-layout table (table.fixed with colgroup widths). */
 /* position: relative makes the wrapper the containing block of visually hidden text (.vh) inside cells, so that
    text is clipped by the wrapper and cannot widen the page (from 1.5.0). */
-.tablewrap { position: relative; overflow-x: auto; margin: 0.4rem 0 1.6rem; -webkit-overflow-scrolling: touch; }
+.tablewrap { position: relative; overflow-x: auto; margin: 0.4rem 0 1.6rem; -webkit-overflow-scrolling: touch;
+  background: linear-gradient(90deg, var(--tablewrap-cover, var(--bg)) 40%, transparent) left / 2.4rem 100% no-repeat local, linear-gradient(270deg, var(--tablewrap-cover, var(--bg)) 40%, transparent) right / 2.4rem 100% no-repeat local,
+    linear-gradient(90deg, color-mix(in srgb, var(--rule-strong) 55%, transparent), transparent) left / 0.9rem 100% no-repeat scroll, linear-gradient(270deg, color-mix(in srgb, var(--rule-strong) 55%, transparent), transparent) right / 0.9rem 100% no-repeat scroll; }
 .tablewrap:focus-visible { outline-offset: 4px; }
+.tablewrap:has(> table.sticky-col) { background: none; }
+/* The surfaces that may hold a table set the cover colour on themselves to their own background token, so the
+   covers blend into the surface and a fitting table shows no cue there. The custom property inherits, so the
+   nearest surface wins: a table in a callout inside a card reads the callout's colour. A dark band holds no
+   tables (section 7.37), so it sets nothing. */
+.band-tint { --tablewrap-cover: var(--band-tint-bg); }
+.callout, .note { --tablewrap-cover: var(--callout-bg); }
+.boxes > li, dl.record.entry-card { --tablewrap-cover: var(--box-bg); }
 table { border-collapse: collapse; width: 100%; font-size: 1.05rem; line-height: 1.45; font-variant-numeric: lining-nums tabular-nums; }
 th { text-align: left; font: 500 0.68rem/1.4 "Public Sans", system-ui, sans-serif; letter-spacing: 0.18em; text-transform: uppercase; color: var(--th-fg); padding: 0 1.2rem 0.6rem 0; border-bottom: 1px solid var(--th-rule); vertical-align: bottom; white-space: nowrap; }
 td { padding: 0.6rem 1.2rem 0.6rem 0; vertical-align: top; overflow-wrap: break-word; }
-td code { white-space: normal; overflow-wrap: break-word; }
+/* From 1.17.3 (prepared as 1.17.2) code in a cell may break anywhere: unlike break-word, overflow-wrap: anywhere lowers the token's
+   min-content width, so an auto-layout column can narrow and a long command wraps in place of setting the
+   column's floor (through 1.17.0 the break-word here never took effect: auto layout keeps a cell at least as
+   wide as its longest unbreakable token, so the break it allows never arises). td keeps break-word, so text
+   columns keep their typical widths and a table of short cells is laid out as before. */
+td code { white-space: normal; overflow-wrap: anywhere; }
 td.id code { white-space: nowrap; }
+/* A commit hash (code.hash, section 7.10) reads as one unit, so it keeps the default wrapping and stays whole
+   in a squeezed column; its 7 characters never set a column's floor. */
+td code.hash { overflow-wrap: normal; }
 table.fixed { table-layout: fixed; min-width: 56rem; }
 table.fixed th { white-space: normal; }
-/* Column widths for fixed tables: col.w<N> for N in steps of 5, plus the 5 widths the framework registry uses. */
-.fixed col.w5 { width: 5%; } .fixed col.w10 { width: 10%; } .fixed col.w15 { width: 15%; } .fixed col.w20 { width: 20%; } .fixed col.w25 { width: 25%; } .fixed col.w30 { width: 30%; } .fixed col.w35 { width: 35%; } .fixed col.w40 { width: 40%; } .fixed col.w45 { width: 45%; } .fixed col.w50 { width: 50%; } .fixed col.w55 { width: 55%; } .fixed col.w60 { width: 60%; } .fixed col.w65 { width: 65%; } .fixed col.w70 { width: 70%; } .fixed col.w75 { width: 75%; } .fixed col.w80 { width: 80%; } .fixed col.w85 { width: 85%; } .fixed col.w90 { width: 90%; } .fixed col.w95 { width: 95%; }
-.fixed col.w11 { width: 11%; } .fixed col.w14 { width: 14%; } .fixed col.w16 { width: 16%; } .fixed col.w17 { width: 17%; } .fixed col.w26 { width: 26%; }
+/* Column widths for fixed-layout tables (table.fixed, and table.fit from 1.17.3): col.w<N> for N in steps of 5, plus the 5 widths the framework registry uses. */
+:is(.fixed, .fit) col.w5 { width: 5%; } :is(.fixed, .fit) col.w10 { width: 10%; } :is(.fixed, .fit) col.w15 { width: 15%; } :is(.fixed, .fit) col.w20 { width: 20%; } :is(.fixed, .fit) col.w25 { width: 25%; } :is(.fixed, .fit) col.w30 { width: 30%; } :is(.fixed, .fit) col.w35 { width: 35%; } :is(.fixed, .fit) col.w40 { width: 40%; } :is(.fixed, .fit) col.w45 { width: 45%; } :is(.fixed, .fit) col.w50 { width: 50%; } :is(.fixed, .fit) col.w55 { width: 55%; } :is(.fixed, .fit) col.w60 { width: 60%; } :is(.fixed, .fit) col.w65 { width: 65%; } :is(.fixed, .fit) col.w70 { width: 70%; } :is(.fixed, .fit) col.w75 { width: 75%; } :is(.fixed, .fit) col.w80 { width: 80%; } :is(.fixed, .fit) col.w85 { width: 85%; } :is(.fixed, .fit) col.w90 { width: 90%; } :is(.fixed, .fit) col.w95 { width: 95%; }
+:is(.fixed, .fit) col.w11 { width: 11%; } :is(.fixed, .fit) col.w14 { width: 14%; } :is(.fixed, .fit) col.w16 { width: 16%; } :is(.fixed, .fit) col.w17 { width: 17%; } :is(.fixed, .fit) col.w26 { width: 26%; }
 th:last-child, td:last-child { padding-right: 0; }
+/* Opt-in table devices (from 1.17.3, specification 7.39), each a class on the table, so a site needs no table
+   rules in its own site.css; markup without them renders as before, and both read only palette tokens, so they
+   hold in light and dark. table.fit: fixed layout at the column's own width, with no 56rem floor (unlike
+   table.fixed above, which is built to grow and scroll): the columns share the width, headers wrap, and long
+   cell text, including identifiers in td.id, wraps inside its column. Reserve td.nowrap and unwrapped
+   inline labels (code.hash and .tag) for values that fit their column at the intended widths. A fit header
+   may also break inside a single long token (overflow-wrap: anywhere), since fixed-layout columns cannot
+   grow for their content. table.stack: at 600 px and below the
+   header row is hidden and each row becomes a block, bounded below by a hairline, each cell a full-width line;
+   a cell names its column in data-th (<td data-th="Status">) and shows that name as a small label over its
+   text, generated from the attribute, in the header row's own ink (--th-fg). Above 600 px a table.stack is a
+   plain table and data-th has no effect. Not for the sticky devices below: a stacked block has no columns to pin.
+   A stacked row or cell marked [hidden] stays hidden (the block rule skips it), and a long identifier in td.id
+   wraps inside its block, so nothing forces sideways scrolling. */
+table.fit { table-layout: fixed; }
+table.fit th { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  table.stack thead { display: none; }
+  table.stack, table.stack :is(tbody, tr, th, td):not([hidden]) { display: block; }
+  table.stack :is(tbody, tr, th, td)[hidden] { display: none; }
+  table.stack td.id, table.stack td.id code { white-space: normal; overflow-wrap: anywhere; }
+  table.stack tr { padding: 0.6rem 0; border-bottom: 1px solid var(--rule-strong); }
+  table.stack :is(th, td) { padding: 0.25rem 0; border-bottom: 0; white-space: normal; }
+  table.stack td[data-th]::before { content: attr(data-th); display: block; font: 500 0.68rem/1.4 "Public Sans", system-ui, sans-serif; letter-spacing: 0.18em; text-transform: uppercase; color: var(--th-fg); margin-bottom: 0.1rem; }
+}
 /* Sticky tables (from 1.5.0). A sticky header can stick only to its nearest scroll container, and .tablewrap is one,
    so the wrapper of a sticky table is a bounded box that scrolls in both directions: the header row stays at the
    box's top while the reader scrolls inside it. Mark the wrapper .bounded; 1.4.1 markup (.tablewrap holding
@@ -417,6 +537,10 @@ col.r16 { --colw: 16rem; } col.r18 { --colw: 18rem; } col.r20 { --colw: 20rem; }
    td.nowrap (and td.id) stay on 1 line, for example a count-only column. */
 td.nowrap, td.nowrap code { white-space: nowrap; }
 table.matrix.cells-wrap td:not(.nowrap, .id), table.matrix.cells-wrap td:not(.nowrap, .id) code { white-space: normal; }
+/* Fitting tables let even monospaced identifier cells and their code wrap. Keep only short, explicit
+   nowrap cells, abbreviated hashes and tags on one line. */
+table.fit td:not(.nowrap),
+table.fit td:not(.nowrap) :is(code, .mono):not(.hash, .tag) { white-space: normal; overflow-wrap: anywhere; }
 /* The capped pinned column, opt-in: table.sticky-col.pin-cap gives the first column a capped width, overridable with
    --pin-col (the pin-r<N> classes set it), and lets its labels wrap. table.sticky-col without pin-cap renders as in
    1.6.1. The default's 8rem minimum keeps half of a 320 px window for data. */
@@ -475,12 +599,56 @@ table.matrix thead th[data-grp="6"] { border-bottom: 3px solid var(--grp-6); } t
 /* Definition lists: tracked dt, serif dd */
 dl.record { margin: 0; }
 /* From 1.17.0 the record term takes the label voice's size (0.72rem, 0.2em tracking, as .lbl), one label style
-   across cards and records, and each definition gains a little more room below, so the groups read apart. */
+   across cards and records. From 1.17.3 (prepared as 1.17.1) the gap between items is 0.9rem whether the items are flat dt and dd
+   pairs or div-wrapped groups (a wrapped group's dd is its div's last child, so through 1.17.0 the last-child
+   rule zeroed the gap and wrapped items ran together); the label keeps its 0.15rem offset, tight to its own
+   sentence, and in .cols the grid gap spaces the groups, so their divs take no margin. The .cols grid rules
+   are the 1.17.0 rules, unconditional, and .cols takes one div per dt and dd pair; a flat list that carries
+   .cols sets the dt and the dd as separate grid cells, a documented limit of .cols, not a supported layout.
+   The list itself keeps margin 0, as in 1.17.0; running text that directly follows a record list (a p, ul
+   or ol sibling) takes the document's paragraph gap as its top margin (the same clamp as .doc p), so the
+   gap before running text matches a paragraph's, while a record list that ends a box adds nothing below
+   itself, and consecutive record lists keep the sibling rule's single 0.9rem (the document grid does not
+   collapse margins); an entry card keeps its own margins, so it is left out on either side. A dd whose
+   last child is a block (a p carries its own 1.1rem) ends flush, as .boxes > li > :last-child does, and
+   the zero reaches that block's own last child (a list's last item, a wrapper div's last paragraph), so
+   that gap stays single too; a block nested deeper inside a dd (for example a paragraph inside a list
+   item) keeps its own margin and is outside the flush-ending guarantee. */
 dl.record dt { font: 500 0.72rem/1.4 "Public Sans", system-ui, sans-serif; letter-spacing: 0.2em; text-transform: uppercase; color: var(--text-muted); margin: 0 0 0.15rem; }
-dl.record dd { margin: 0 0 1.1rem; font-size: 1.05rem; line-height: 1.45; }
+dl.record dd { margin: 0 0 0.9rem; font-size: 1.05rem; line-height: 1.45; }
 dl.record dd:last-child { margin-bottom: 0; }
+dl.record dd > :last-child, dl.record dd > :last-child > :last-child { margin-bottom: 0; }
+dl.record > div { margin: 0 0 0.9rem; }
+dl.record > div:last-child { margin-bottom: 0; }
 dl.record.cols { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0.6rem 2rem; }
+dl.record.cols > div { margin: 0; }
 dl.record.cols div { break-inside: avoid; }
+dl.record:not(.entry-card) + dl.record:not(.entry-card) { margin-top: 0.9rem; }
+dl.record:not(.entry-card) + p:where(:not(.lbl)), dl.record:not(.entry-card) + ul, dl.record:not(.entry-card) + ol { margin-top: max(0px, min(var(--para-gap, 1.1rem), 1.1rem)); }
+/* A section heading directly after a record list (from 1.17.3, prepared as 1.17.2): the list ends flush and the heading row opened
+   at margin 0, so the next section's hairline sat tight on the last item's text (the opfiles Standard page's
+   Conformance section). The heading row takes the paragraph gap, as running text does above: on wide screens
+   the label and the heading take it together, so the 2 hairline segments and the label's alignment with its
+   heading are unchanged. The :where() holds each selector at the specificity of the rule it supplements, so
+   the stacked-label rules (1000 px and below, later in the file, and left-rail pages, more specific) still
+   win. In 1.17.3, stacked labels for subsequent sections (.lbl.sec:not(.first)) get a 3.2rem top margin.
+   An h2 with no label keeps its own hairline at every width, so the third selector applies at every width. */
+:where(:is(.doc, .doc > section, .doc > article) > dl.record:not(.entry-card)) + p.lbl.sec,
+:where(:is(.doc, .doc > section, .doc > article) > dl.record:not(.entry-card)) + p.lbl.sec + h2,
+:is(.doc, .doc > section, .doc > article) > :where(dl.record:not(.entry-card)) + h2 { margin-top: max(0px, min(var(--para-gap, 1.1rem), 1.1rem)); }
+/* Entry card (from 1.17.3, prepared as 1.17.1, the aiqt.ai UX revision, item 6): a record list in a card, for disclosure entries,
+   on the card-grid tokens, so each theme reads the colours from its own palette. The card carries its own text
+   colour, and inside a dark band its links keep the page's link, hover and focus colours, and its .lbl and .meta
+   lines keep the card's muted colour, because the card paints the raised surface, not the band: the band's
+   inverted colours would sit on it unreadably. From 1.17.3 the card's h2 and h3 read --heading-fg, as every
+   heading on a raised card surface does (as prepared for 1.17.1 and 1.17.2, they kept the card's --text inside a dark band). The gate
+   checks --text, --text-muted, --link and --heading-fg on --box-bg (check_palette.py, COMPONENT_PAIRS). */
+dl.record.entry-card { padding: 1.1rem 1.2rem; margin: 0.4rem 0 1.6rem; color: var(--text); background: var(--box-bg); border: 1px solid var(--box-border); border-radius: 0.5rem; }
+.band-dark dl.record.entry-card a { color: var(--link); }
+.band-dark dl.record.entry-card a:hover { color: var(--link-hover); }
+.band-dark dl.record.entry-card a:focus-visible { outline-color: var(--focus); }
+.band-dark dl.record.entry-card :is(h2, h3) { color: var(--heading-fg, var(--text)); }
+.band-dark dl.record.entry-card :is(.lbl, .meta) { color: var(--text-muted); }
 
 /* Before and after */
 .pair { display: grid; grid-template-columns: 1fr; gap: 1rem; margin: 0.4rem 0 1.6rem; }
@@ -522,9 +690,17 @@ dl.record.cols div { break-inside: avoid; }
 .download > p.file:not(:last-child) { --file-line-gap: var(--download-line-gap, 1.1rem); }
 .download .file a { text-decoration-color: var(--brand); text-decoration-thickness: 2px; }
 .download .size { margin: 0.3rem 0 0.9rem; }
-.download code.sum { display: block; background: var(--code-bg); padding: 0.9rem 1rem; border-radius: 0.3rem; font-size: 0.85rem; overflow-wrap: anywhere; white-space: normal; margin: 0 0 0.9rem; }
+.download code.sum, .hashcheck code.sum { display: block; background: var(--code-bg); padding: 0.9rem 1rem; border-radius: 0.3rem; font-size: 0.85rem; overflow-wrap: anywhere; white-space: normal; margin: 0 0 0.9rem; }
 .download pre { margin: 0; font-size: 0.8rem; padding: 0.9rem 1rem; }
 .doc .download > :last-child { margin-bottom: 0; }
+/* The primary download (from 1.18.0, specification 7.11): the file link of an install page's one main download,
+   drawn as a large button with a --brand edge; no new token. */
+.download.primary .file a { display: inline-flex; align-items: center; min-block-size: 2.75rem; box-sizing: border-box; padding: 0.55rem 1.2rem; border: 2px solid var(--brand); border-radius: 0.5rem; text-decoration: none; }
+.download.primary .file a:hover { background: var(--box-bg); }
+/* The hash check (from 1.18.0, specification 7.41): a closed details under the download it checks, whose summary
+   is one line where it fits and wraps rather than overflowing at 320 px. The digest keeps the code.sum look. */
+.hashcheck > summary { font-weight: 400; overflow-wrap: anywhere; }
+.hashcheck ul { margin: 0.4rem 0 0.8rem; }
 
 /* Install selector: 6 tracked labels in a row */
 .picker { display: flex; flex-wrap: wrap; gap: 0.4rem 1.8rem; margin: 0.4rem 0 1.4rem; padding: 0; list-style: none; }
@@ -577,7 +753,10 @@ dl.record.cols div { break-inside: avoid; }
 .srcview pre { margin: 0; }
 .srcview .view { background: var(--surface-raised); border-radius: 0.3rem; padding: 1.3rem 1.4rem; font-size: 0.95rem; }
 .srcview .view .gen { font: 400 0.78rem/1.5 "Public Sans", system-ui, sans-serif; color: var(--text-muted); margin: 0 0 0.8rem; }
-.srcview .view h4 { font: 500 0.72rem/1.4 "Public Sans", system-ui, sans-serif; letter-spacing: 0.2em; text-transform: uppercase; margin: 0 0 0.6rem; color: var(--text); }
+/* The view's h4 is a .doc h4, a section heading, so from 1.17.3 it reads --heading-fg (owner, 2026-12-05;
+   --text through 1.17.0): this rule outweighs the zero-specificity heading rule below, so it names the ink itself.
+   The view paints --surface-raised (--box-bg), a surface the gate checks the heading ink on. */
+.srcview .view h4 { font: 500 0.72rem/1.4 "Public Sans", system-ui, sans-serif; letter-spacing: 0.2em; text-transform: uppercase; margin: 0 0 0.6rem; color: var(--heading-fg, var(--text)); }
 .srcview .view ul { margin: 0; padding: 0; list-style: none; }
 .srcview .view li { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
 .srcview .lbl { margin-bottom: 0.5rem; }
@@ -607,8 +786,10 @@ dl.record.cols div { break-inside: avoid; }
    sits below the page on --surface-sunken in the page's own colours. A dark band holds headings, paragraphs, lists and
    links only; its colours are component tokens the palette gate checks on every site.
    Colours a site may set in site-palette.css with no template change (from 1.11.0, owner, 2026-11-06), each checked
-   by the palette gate: the bands (--band-tint-bg, --band-dark-*), the banner frame (--banner-from, --banner-to), the
-   before-and-after boxes (--pair-before-bg, --pair-before-bg-on-tint for a before box on a tinted band, --pair-after-bg,
+   by the palette gate: the bands (--band-tint-bg, --band-dark-* except --band-dark-heading, which from 1.17.3 is
+   fixed fleet branding, owner ruling 2026-12-09 (17:35), panels Q-GOLD2 and Q-GOLD3 (18:08, 18:57), confirmed by
+   the owner 19:14), the banner frame (--banner-from, --banner-to), the before-and-after
+   boxes (--pair-before-bg, --pair-before-bg-on-tint for a before box on a tinted band, --pair-after-bg,
    --pair-panel-bg for the inner message or code panel) and the card grid (--box-bg, --box-border). */
 /* --band-pad (from 1.11.1, requested by vendorreplies.ai): a site may set the bands' top and bottom spacing in its
    site.css; unset, the 1.11.0 spacing applies. */
@@ -617,19 +798,53 @@ dl.record.cols div { break-inside: avoid; }
 .band + .band { border-top: 1px solid var(--rule); }
 .band-tint { background: var(--band-tint-bg); }
 .band-dark { background: var(--band-dark-bg); color: var(--band-dark-fg); }
-.band-dark h2, .band-dark h3 { color: var(--band-dark-heading); }
+/* From 1.17.3 every heading level a dark band can carry keeps the band's own heading ink: h1 and .doc h4 join
+   h2 and h3 (owner, 2026-12-05; through 1.17.0 only h2 and h3 were recoloured, the levels section 7.37 allows a
+   dark band, so an h1 or .doc h4 there fell back to the band's body colour). The entry-card rule above, with
+   higher specificity, keeps a card's h2 and h3 on --heading-fg over the card's own raised surface. */
+.band-dark :is(h1, h2, h3), .doc h4:is(.band-dark *) { color: var(--band-dark-heading, #fff); }
+/* From 1.17.3 a source view's h4 inside a dark band keeps --heading-fg: the view paints --surface-raised, not the
+   band, so the band's heading ink would sit on it unreadably (1.70:1 for aiqt in light mode). The band rule above
+   ties with the source-view rule and comes later, so this rule names the view and outweighs it. A region label
+   inside a dark band takes the band's heading ink, as the band's other headings do. */
+.band-dark .srcview .view h4 { color: var(--heading-fg, var(--text)); }
+.band-dark .region > .lbl { color: var(--band-dark-heading, #fff); }
 .band-dark .lbl, .band-dark .meta { color: var(--band-dark-fg); }
 .band-dark a { color: var(--band-dark-link); }
 .band-dark a:focus-visible { outline-color: var(--band-dark-focus); }
-/* From 1.11.3 (requested by vendorreplies.ai, owner, 2026-11-07): the h2 and h3 headings of a plain or tinted band
-   read --heading-fg, default var(--text), the colour they inherited until 1.11.2, so with the token unset nothing
-   changes. :not(.band-dark) keeps a dark band's headings on --band-dark-heading (a dark band's markup is
-   class="band band-dark", which .band alone would match). The selector also reaches an h3 inside a card-grid box
-   in such a band (until 1.11.2 that h3 took var(--text) from the .boxes h3 rule, so the default changes nothing
-   there either). From 1.11.4 :where(:not(.band-dark *)) keeps the headings of a dark band nested inside a plain or
-   tinted band (markup section 7.37 forbids: a band is a direct child of main) on --band-dark-heading; :where adds no
-   specificity, so on valid markup nothing changes. */
-:is(.band, .band-tint):not(.band-dark) :is(h2, h3):where(:not(.band-dark *)) { color: var(--heading-fg); }
+/* From 1.11.3 (requested by vendorreplies.ai, owner, 2026-11-07) the h2 and h3 headings of plain and tinted bands
+   read --heading-fg. From 1.17.3 (owner, 2026-12-05) every page title and section heading reads it: h1, h2, h3 and
+   .doc h4, on plain pages, on plain and tinted bands and on the raised card surfaces (.boxes h3, the entry card
+   and the source view's h4, each named in its own rule), in the gold every site block of palettes.css declares
+   (one pair for every site, owner ruling 2026-12-09 (17:35), panels Q-GOLD2 and Q-GOLD3 (18:08, 18:57), confirmed
+   by the owner 19:14), distinct from body text. :where() keeps the specificity at
+   zero, so every deliberate heading colour still wins the cascade. The two guards defer to explicit rules
+   elsewhere: the :not(.band-dark *) guard leaves every heading of a dark band (h1, h2, h3 and .doc h4) to the
+   .band-dark rules above, which set --band-dark-heading, the band's own gate-checked ink, while the entry-card
+   rule keeps a card's h2 and h3 on --heading-fg over the card's own surface; the :not(.banner-text *) guard leaves
+   the banner title to the banner rules below, which set it on the --banner-scrim backing in --banner-ink over the
+   picture (gate-checked, section 7.36, in every variant, .banner-fill included) and to --heading-fg on the narrow
+   layout's --surface-raised panel. */
+:where(h1, h2, h3, .doc h4):where(:not(.band-dark *)):where(:not(.banner-text *)) { color: var(--heading-fg, var(--text)); }
+/* Clear space above section headings (owner, 2026-12-05). The :where() rules give a heading in ordinary flow,
+   outside a document grid, at least a 1.5rem top margin and never less than the browser's own (owner, 2026-12-07:
+   the rule must never reduce a larger margin): max() keeps the default 0.83em of an h2 and 1em of an h3 where
+   that is larger (a 30 px demo-page h2 keeps its 24.9 px), and at zero specificity they yield to every margin
+   set below or elsewhere in the stylesheet. A
+   document grid section gains the same 1.5rem above its hairline: beside its label on wide screens (label and
+   heading together, so the two segments stay aligned), and above the stacked label at 1000 px and below and on
+   left-rail pages (the label stays tight on its heading). A band's first heading keeps the band padding, an h2
+   after a record keeps its own gap, and a card's first heading keeps the card padding. */
+:where(h2) { margin-block-start: max(1.5rem, 0.83em); }
+:where(h3) { margin-block-start: max(1.5rem, 1em); }
+:is(.doc, .doc > section, .doc > article) > h2:not(.lbl + h2, :first-child, dl.record + h2) { margin-top: 1.5rem; }
+@media (min-width: 1001px) {
+  :is(.doc:not(.left-rail), .doc:not(.left-rail) > section, .doc:not(.left-rail) > article) > :is(.lbl.sec:not(.first), .lbl.sec:not(.first) + :is(h2, h3)) { margin-top: 1.5rem; }
+}
+@media (max-width: 1000px) {
+  :is(.doc, .doc > section, .doc > article) > .lbl.sec:not(.first) { margin-top: 3.2rem; }
+}
+:is(.doc.left-rail, .doc.left-rail > section, .doc.left-rail > article) > .lbl.sec:not(.first) { margin-top: 3.2rem; }
 .band > .wrap > :first-child, .band .doc > :first-child { margin-top: 0; }
 
 /* Card grid (from 1.11.0, owner, 2026-11-06): a list of short boxes set side by side, as many as fit at 15rem or wider
@@ -640,7 +855,7 @@ dl.record.cols div { break-inside: avoid; }
 .boxes > li { margin: 0; padding: 1.2rem 1.4rem; background: var(--box-bg); border: 1px solid var(--box-border); border-radius: 0.5rem; font-size: 1.05rem; line-height: 1.55; }
 .boxes > li > :first-child { margin-top: 0; }
 .boxes > li > :last-child { margin-bottom: 0; }
-.boxes h3 { margin: 0 0 0.4rem; font: 700 1.1rem/1.3 "Public Sans", system-ui, sans-serif; color: var(--text); }
+.boxes h3 { margin-block-end: 0.4rem; font: 700 1.1rem/1.3 "Public Sans", system-ui, sans-serif; color: var(--heading-fg, var(--text)); }
 .boxes-numbered > li { counter-increment: bx; }
 .boxes-numbered > li::before { content: counter(bx); display: inline-block; min-width: 1.9rem; margin-bottom: 0.5rem; padding: 0.15rem 0.5rem; border: 1px solid var(--rule-strong); border-radius: 999px; font: 700 0.95rem/1.4 "Public Sans", system-ui, sans-serif; color: var(--accent); text-align: center; }
 
@@ -650,26 +865,50 @@ dl.record.cols div { break-inside: avoid; }
        <div class="banner-text"><h1>Title</h1><p class="banner-tagline">Tagline</p></div></header>
    The picture is framed by a band in --banner-from and --banner-to (component tokens, by default the site's --brand
    and --accent; a site may set its own in site-palette.css). The text sits over the picture in the third that
-   data-text names (start by default), in white with a dark shadow, so it reads on any picture dark enough to carry
-   it: the site checks that with the overflow and contrast review of its banner. Below 52rem of width the text moves
-   under the picture, on a --surface-raised panel inside the frame, in --text. A page with a banner keeps its <h1> in the banner and has no .hero. */
-:where(:root) { --banner-from: var(--brand); --banner-to: var(--accent); }
+   data-text names (start by default). From 1.17.3 (owner, 2026-12-05: the heading rule allows no banner exception)
+   the title and the tagline each sit on a solid --banner-scrim backing, the title in --banner-ink (from 1.17.3 the
+   pale gold #d8c384, one value for every site, declared in every site block of palettes.css, owner ruling
+   2026-12-09 (17:35), panels Q-GOLD2 and Q-GOLD3 (18:08, 18:57), confirmed by the owner 19:14; this file declares
+   no value for it, and the title's colour declaration falls back
+   to #fff, var(--banner-ink, #fff)) and the tagline in --banner-tagline, a softer,
+   still readable tint, so the title is visibly distinct from the tagline by colour as well as by scale and weight
+   (800 at up to 4.6rem against 600 at up to 1.6rem), in both schemes. The gate checks each ink at 4.5:1 on
+   --banner-scrim, holds the title and tagline at least 5.0 apart in OKLab (x 100) in both layouts, and holds the
+   wide title ink at least 5.0 from --text (through 1.17.0 the text sat directly on the picture in white with a dark
+   shadow, and its contrast was left to the site's banner review). --banner-tagline and --banner-scrim are
+   site-settable in site-palette.css, gate-checked like the rest; --banner-ink is fixed fleet branding, not
+   site-owned, and the palette gate fails a site-palette.css that declares it (owner ruling 2026-12-09 (17:35),
+   panels Q-GOLD2 and Q-GOLD3 (18:08, 18:57), confirmed by the owner 19:14). Below 52rem
+   of width the text moves under the picture, on a --surface-raised panel inside the frame, in --text, with the title
+   in --heading-fg (from 1.17.3, owner, 2026-12-05; --text through 1.17.0), so the title stays distinct from the
+   tagline on the panel too. A page with a banner keeps its <h1> in the banner and has no .hero. */
+:where(:root) { --banner-from: var(--brand); --banner-to: var(--accent); --banner-scrim: #15181c; --banner-tagline: #b8c2cc; }
 .banner { position: relative; margin: 0; padding: clamp(0.6rem, 1.6vw, 1.2rem); background: linear-gradient(135deg, var(--banner-from) 0%, var(--banner-to) 100%); }
 .banner picture, .banner img { display: block; width: 100%; height: auto; border-radius: 0.5rem; }
 .banner img { aspect-ratio: auto; object-fit: cover; max-height: 34rem; }
-.banner-text { position: absolute; inset: clamp(0.6rem, 1.6vw, 1.2rem); display: flex; flex-direction: column; justify-content: center; padding: clamp(1rem, 4vw, 3.5rem); width: 66%; color: #fff; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.75), 0 1px 3px rgba(0, 0, 0, 0.9); pointer-events: none; }
+.banner-text { position: absolute; inset: clamp(0.6rem, 1.6vw, 1.2rem); display: flex; flex-direction: column; justify-content: center; padding: clamp(1rem, 4vw, 3.5rem); width: 66%; color: var(--banner-ink, #fff); pointer-events: none; }
 .banner[data-text="centre"] .banner-text { width: auto; align-items: center; text-align: center; }
 .banner[data-text="end"] .banner-text { left: auto; align-items: flex-end; text-align: end; }
-.banner-text h1 { margin: 0; font: 800 clamp(2.2rem, 6vw, 4.6rem)/1.02 "Public Sans", system-ui, sans-serif; letter-spacing: -0.02em; }
-.banner-tagline { margin: 0.6rem 0 0; font: 600 clamp(1.05rem, 2.1vw, 1.6rem)/1.3 "Public Sans", system-ui, sans-serif; }
-/* .banner-fill on the banner: the title filled with the frame's gradient instead of white, with a dark drop shadow
-   (vendorreplies.ai's look). On the narrow layout's panel the title is in --text, because a light gradient end can
-   fall under 3:1 there. */
-.banner-fill .banner-text h1 { background: linear-gradient(135deg, var(--banner-from) 0%, var(--banner-to) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.85)); }
+.banner-text :is(h1, h2) { margin: 0; font: 800 clamp(2.2rem, 6vw, 4.6rem)/1.02 "Public Sans", system-ui, sans-serif; letter-spacing: -0.02em; }
+/* From 1.17.3 the wide layout's title and tagline sit on the --banner-scrim backing: the title in --banner-ink,
+   the tagline in --banner-tagline, each gate-checked at 4.5:1 on the backing, so both read on any picture, and
+   the title is visibly distinct from the tagline by colour. The rule reaches every banner variant: through 1.17.0
+   .banner-fill (vendorreplies.ai's look) filled the title with the frame's gradient over the bare picture, a
+   ground the gate cannot check and one a permitted --banner-from and --banner-to override could paint in the
+   tagline's own colour, so from 1.17.3 the filled title takes the same checked --banner-ink on the same backing
+   and the class stays as an accepted no-op. :where() keeps the title rule at the specificity of
+   .banner-text :is(h1, h2), so the narrow-layout rules below still win. width: fit-content shrinks each backing to its
+   text, placed by the flex alignment that data-text sets. */
+:where(.banner) .banner-text :is(h1, h2) { width: fit-content; padding: 0.12em 0.45em; border-radius: 0.45rem; background: var(--banner-scrim); }
+.banner-tagline { margin: 0.6rem 0 0; font: 600 clamp(1.05rem, 2.1vw, 1.6rem)/1.3 "Public Sans", system-ui, sans-serif; width: fit-content; padding: 0.3em 0.7em; border-radius: 0.45rem; color: var(--banner-tagline); background: var(--banner-scrim); }
 @media (max-width: 52rem) {
-  .banner-text { position: static; width: auto; margin-top: clamp(0.6rem, 1.6vw, 1.2rem); padding: 0.9rem 1rem; border-radius: 0.5rem; background: var(--surface-raised); color: var(--text); text-shadow: none; }
+  .banner-text { position: static; width: auto; margin-top: clamp(0.6rem, 1.6vw, 1.2rem); padding: 0.9rem 1rem; border-radius: 0.5rem; background: var(--surface-raised); color: var(--text); }
   .banner[data-text] .banner-text { align-items: flex-start; text-align: start; }
-  .banner-fill .banner-text h1 { background: none; color: var(--text); filter: none; }
+  /* On the panel the title reads the heading ink (from 1.17.3), gate-checked on --surface-raised (--box-bg);
+     the tagline keeps the panel's --text, so the title stays visually distinct here as on every page. The wide
+     layout's scrim backings come off: the panel itself is the checked backing here. */
+  .banner-text :is(h1, h2) { color: var(--heading-fg, var(--text)); width: auto; padding: 0; background: none; }
+  .banner-tagline { color: var(--text); width: auto; padding: 0; background: none; }
 }
 
 /* Family footer: 1 bar at the content width. The 6 project cards, current site first, on the rotated
@@ -883,7 +1122,11 @@ mark.marker { color: inherit; padding: 0 0.08em; background: linear-gradient(tra
 
 /* iPad portrait and narrower: 1 column, labels above content, rail under the h1 */
 @media (max-width: 1000px) {
-  .mast { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "brand scheme" "pages pages"; row-gap: 0.2rem; }
+  /* From 1.18.0 the menu leads the wrapped row of links; with no menu its column is empty and the rows are as in
+     1.17.3. Its panel spans the bar. */
+  .mast { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "brand brand scheme" "menu pages pages"; row-gap: 0.2rem; }
+  .navmenu { position: static; }
+  .navmenu-panel { inset-inline: var(--pad); inline-size: auto; max-inline-size: none; }
   .brand { margin-right: 0; }
   /* Stacked-masthead navigation (from 1.17.0, owner, 2026-12-04): wherever the links sit on their own full-width
      row (1000 px and below), the navigation wraps onto additional rows instead of scrolling, and long links may
@@ -1029,6 +1272,8 @@ mark.marker { color: inherit; padding: 0 0.08em; background: linear-gradient(tra
    the heat steps and the group tags; the preset selectors name the contexts whose display rules they must
    outrank. */
 @media print {
+  .navmenu-panel { display: none; }
+  .navmenu > summary::after { content: none; }
   .tablewrap, .tablewrap.bounded, .tablewrap:has(> table.sticky) { max-height: none; overflow: visible; }
   table.sticky thead th, table.sticky-col :is(th, td):first-child { position: static; }
   table thead { display: table-header-group; }

@@ -8,7 +8,13 @@
    The page follows the device setting (prefers-color-scheme) until the reader presses the switch; a press sets
    data-scheme="light" or "dark" on <html> and stores it in localStorage under "scheme". aria-pressed is "true"
    while dark mode is showing. Blocked storage is caught: the choice then lasts for the page only. Without this
-   script the button keeps its hidden attribute, so no reader sees a switch that does nothing. */
+   script the button keeps its hidden attribute, so no reader sees a switch that does nothing.
+   From 1.18.0 it also closes the Install menu of a split install section (details.navmenu in header.mast,
+   specification 7.40). The menu is a native disclosure and works without this script; wireMenus() adds closing:
+   Escape closes an open menu and moves focus to its summary, a pointer press outside it closes it without moving
+   focus, and focus leaving it closes it. It runs on DOMContentLoaded on its own, so a page without the switch
+   still gets it, and it returns at once on a page with no menu. It closes a menu by removing the open attribute
+   only. */
 (function () {
   "use strict";
   var KEY = "scheme";
@@ -56,5 +62,34 @@
     sync();
   }
 
-  if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", wire); } else { wire(); }
+  function wireMenus() {
+    var menus = document.querySelectorAll("details.navmenu");
+    if (!menus.length) { return; }
+    function close(menu, refocus) {
+      if (!menu.open) { return; }
+      menu.removeAttribute("open");
+      if (refocus) {
+        var summary = menu.querySelector("summary");
+        if (summary) { summary.focus(); }
+      }
+    }
+    document.addEventListener("keydown", function (event) {
+      if (event.key !== "Escape") { return; }
+      Array.prototype.forEach.call(menus, function (menu) { close(menu, true); });
+    });
+    document.addEventListener("pointerdown", function (event) {
+      Array.prototype.forEach.call(menus, function (menu) {
+        if (!menu.contains(event.target)) { close(menu, false); }
+      });
+    });
+    Array.prototype.forEach.call(menus, function (menu) {
+      menu.addEventListener("focusout", function (event) {
+        var next = event.relatedTarget;
+        if (next && !menu.contains(next)) { close(menu, false); }
+      });
+    });
+  }
+
+  function start() { wire(); wireMenus(); }
+  if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", start); } else { start(); }
 })();

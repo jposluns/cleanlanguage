@@ -77,8 +77,13 @@ PLUGIN_URL = "https://github.com/jposluns/cleanlanguage/releases/download/v{v}/c
 SUMS_URL = "https://github.com/jposluns/cleanlanguage/releases/download/v{v}/SHA256SUMS"
 # The install page carries 1 GitHub plugin zip link and 1 SHA256SUMS link naming the release (check 8).
 PLUGIN_LINKS = '<a href="' + PLUGIN_URL + '">cleanlanguage-plugin-{v}.zip</a><a href="' + SUMS_URL + '">SHA256SUMS</a>'
+# The sentence on what the plugin install command installs, which INSTALL.md and the install page each carry exactly
+# once, naming the release (check 10).
+SENTENCE = ("The install command installs the plugin from the exact commit of release {v} that the shared marketplace "
+            "names, so the installed copy matches that release.")
+INSTALL_DOC = "# Install CleanLanguage\n\n" + SENTENCE + "\n"
 INSTALL = ('<a href="' + URL + '">cleanlanguage-{v}.zip</a><p class="lbl size">zip, version {v}</p><p>for example <code>cleanlanguage-{v}.zip</code></p>'
-           + PLUGIN_LINKS)
+           + PLUGIN_LINKS + "<p>" + SENTENCE + "</p>")
 ZEROS = "0" * 64
 OTHER = "0123456789abcdef" * 4
 
@@ -152,6 +157,8 @@ class ReleaseSourceTest(unittest.TestCase):
                    + "/download/checksum " + URL.format(v="1.0.14") + ".sha256 302\n")
         self.write(gate.RELEASE_JSON, '{"version": "1.0.14", "tag": "v1.0.14", "checksum": "%s"}' % SUM)
         self.write(gate.INSTALL_PAGE, INSTALL.format(v="1.0.14"))
+        # INSTALL.md, which check 10 reads below REPO_ROOT, beside the install page.
+        self.write(root / "INSTALL.md", INSTALL_DOC.format(v="1.0.14"))
         self.write(gate.VERIFY_PAGE, VERIFY.format(v="1.0.14", sum=SUM))
 
     def tearDown(self):
@@ -682,6 +689,105 @@ class ReleaseSourceTest(unittest.TestCase):
         self.assertEqual(code, 3)
 
 
+class PluginSentenceTest(unittest.TestCase):
+    """Check 10: INSTALL.md and the built install page each carry the sentence on what the plugin install command
+    installs exactly once, naming the SKILL.md version, on the fixture of ReleaseSourceTest (SKILL.md 1.0.14). Each
+    failure names the file, the number found and the number wanted."""
+
+    NAMES = ReleaseSourceTest.NAMES
+    setUp = ReleaseSourceTest.setUp
+    tearDown = ReleaseSourceTest.tearDown
+    write = staticmethod(ReleaseSourceTest.write)
+    run_gate = ReleaseSourceTest.run_gate
+
+    WANTED = ("it must carry this sentence once: The install command installs the plugin from the exact commit of "
+              "release 1.0.14 that the shared marketplace names, so the installed copy matches that release.\n")
+
+    def files(self) -> tuple:
+        """Each file the rule reads, as the name the gate reports it by, its path and its fixture text."""
+        return (("INSTALL.md", gate.REPO_ROOT / "INSTALL.md", INSTALL_DOC.format(v="1.0.14")),
+                ("site/install/index.html", gate.INSTALL_PAGE, INSTALL.format(v="1.0.14")))
+
+    def test_the_right_state_passes(self):
+        for name, path, text in self.files():
+            self.assertEqual(path.read_text(encoding="utf-8"), text)
+            self.assertEqual(text.count(SENTENCE.format(v="1.0.14")), 1, name)
+        code, output = self.run_gate()
+        self.assertEqual(code, 0, output)
+        self.assertNotIn("the plugin install command installs", output)
+
+    def test_a_wrong_number_in_either_file_fails(self):
+        # The number typed by hand and left behind by a release, and a number in another form: each is read and
+        # reported with the file, the number found and the number wanted, and the other file is not reported.
+        for index in range(2):
+            for number in ("1.0.13", "1.0.15", "1.0", "v1.0.14", "1.0.14-rc1"):
+                self.tearDown()
+                self.setUp()
+                name, path, text = self.files()[index]
+                with self.subTest(name=name, number=number):
+                    self.write(path, text.replace(SENTENCE.format(v="1.0.14"), SENTENCE.format(v=number)))
+                    code, output = self.run_gate()
+                    self.assertEqual(code, 1, output)
+                    self.assertIn(f"  - {name} says that the plugin install command installs the commit of release "
+                                  f"{number}, but SKILL.md says 1.0.14\n", output)
+                    self.assertEqual(output.count("the plugin install command installs"), 1, output)
+
+    def test_a_missing_sentence_in_either_file_fails(self):
+        # The sentence taken out, and the sentence reworded, which the rule reads as missing.
+        for index in range(2):
+            for label, old, new in (("taken out", SENTENCE.format(v="1.0.14"), ""),
+                                    ("reworded", "the exact commit of release", "release")):
+                self.tearDown()
+                self.setUp()
+                name, path, text = self.files()[index]
+                changed = text.replace(old, new)
+                with self.subTest(name=name, label=label):
+                    self.assertNotEqual(changed, text)
+                    self.write(path, changed)
+                    code, output = self.run_gate()
+                    self.assertEqual(code, 1, output)
+                    self.assertIn(f"  - {name} carries 0 sentences on the release that the plugin install command "
+                                  f"installs, not 1; " + self.WANTED, output)
+                    self.assertEqual(output.count("the plugin install command installs"), 1, output)
+
+    def test_a_sentence_that_stands_twice_in_either_file_fails(self):
+        # Twice with the right number, and once with the right number beside once with another: the second form is
+        # reported as 2 sentences and as the other number.
+        for index in range(2):
+            for other in ("1.0.14", "1.0.13"):
+                self.tearDown()
+                self.setUp()
+                name, path, text = self.files()[index]
+                with self.subTest(name=name, other=other):
+                    self.write(path, text + "\n" + SENTENCE.format(v=other) + "\n")
+                    code, output = self.run_gate()
+                    self.assertEqual(code, 1, output)
+                    self.assertIn(f"  - {name} carries 2 sentences on the release that the plugin install command "
+                                  f"installs, not 1; " + self.WANTED, output)
+                    self.assertEqual(f"  - {name} says that the plugin install command installs the commit of "
+                                     f"release 1.0.13, but SKILL.md says 1.0.14\n" in output, other == "1.0.13",
+                                     output)
+
+    def test_a_missing_install_doc_fails_closed(self):
+        (gate.REPO_ROOT / "INSTALL.md").unlink()
+        code, output = self.run_gate()
+        self.assertEqual(code, 3, output)
+        self.assertIn("check-release-links: INSTALL.md does not exist", output)
+
+    def test_the_committed_files_carry_the_sentence_for_the_committed_release(self):
+        # The committed tree: INSTALL.md and the built install page carry the sentence once with the version of
+        # site-src/release.json, and the page source carries it once with the release.version token, never with a
+        # number typed by hand, so tools/build-site.py writes the number of the built page.
+        repo = WriterTest.REPO
+        version = json.loads((repo / "site-src/release.json").read_text(encoding="utf-8"))["version"]
+        for name in ("INSTALL.md", "site/install/index.html"):
+            with self.subTest(name):
+                self.assertEqual(gate.PLUGIN_SENTENCE.findall((repo / name).read_text(encoding="utf-8")), [version])
+        source = (repo / "site-src/pages/install.html").read_text(encoding="utf-8")
+        self.assertEqual(gate.PLUGIN_SENTENCE.findall(source), ["{{release.version}}"])
+        self.assertEqual(source.count("<p>" + SENTENCE.format(v="{{release.version}}") + "</p>\n"), 1)
+
+
 class VersionParseTest(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -700,7 +806,10 @@ class VersionParseTest(unittest.TestCase):
         gate.RELEASE_JSON.write_text(
             '{"version": "1.0.14", "tag": "v1.0.14", "checksum": "%s"}' % ("a" * 64), encoding="utf-8"
         )
-        gate.INSTALL_PAGE.write_text("<p>zip, version 1.0.14</p>" + PLUGIN_LINKS.format(v="1.0.14"), encoding="utf-8")
+        gate.INSTALL_PAGE.write_text("<p>zip, version 1.0.14</p>" + PLUGIN_LINKS.format(v="1.0.14")
+                                     + "<p>" + SENTENCE.format(v="1.0.14") + "</p>", encoding="utf-8")
+        # INSTALL.md, which check 10 reads below REPO_ROOT, agrees with them too.
+        (root / "INSTALL.md").write_text(INSTALL_DOC.format(v="1.0.14"), encoding="utf-8")
         gate.REPO_ROOT = root
         gate.SITE_ROOT = root / "site"
         gate.SKILL = root / "SKILL.md"
@@ -1008,15 +1117,19 @@ HOSTED_RULE = re.compile(r"/downloads/(cleanlanguage-[^/\s]*\.zip(\.sha256)?|SHA
 HOSTED_STATIC_LINE = re.compile(r',\n    "downloads/(cleanlanguage-[^"]*\.zip(\.sha256)?|SHA256SUMS)"')
 
 
-def unhosted_redirect_lines(lines: list[str]) -> list[str]:
+def unhosted_redirect_lines(lines: list[str], release_zip: str | None = None) -> list[str]:
     """The lines of site/_redirects in the unhosted state, derived from ``lines``, the committed file's: no line
     naming cleanlanguage-plugin or the skill latest zip, and /claude/download and /download sent to the GitHub asset
     that the /download/checksum line names without its .sha256, as redirects_body() of tools/set-release-links.py
-    writes them while nothing is hosted. On lines already in the unhosted state this changes nothing.
+    writes them while nothing is hosted. While the /download/checksum line names a hosted sidecar (the paired
+    pre-tag window), the 2 are sent to ``release_zip`` (release_zip_url) and that line to its .sha256. On lines
+    already in the unhosted state this changes nothing.
     tools/test-install-page.py, tools/test-build-site.py and tools/test-release-checksum-live.py carry the same
     helper for their fixtures."""
     checksum = next((line.split(" ") for line in lines if line.startswith("/download/checksum ")), [])
     zip_url = checksum[1][:-len(".sha256")] if len(checksum) == 3 and checksum[1].endswith(".zip.sha256") else None
+    if zip_url is not None and zip_url.startswith("/downloads/"):
+        zip_url = release_zip
     kept = []
     for line in lines:
         if "cleanlanguage-plugin" in line or "cleanlanguage-skill-latest" in line:
@@ -1025,8 +1138,22 @@ def unhosted_redirect_lines(lines: list[str]) -> list[str]:
         if zip_url is not None and len(fields) == 3 and fields[0] in ("/claude/download", "/download") \
                 and fields[1].startswith("/downloads/"):
             line = " ".join((fields[0], zip_url, fields[2]))
+        elif zip_url is not None and len(fields) == 3 and fields[0] == "/download/checksum" \
+                and fields[1].startswith("/downloads/"):
+            line = " ".join((fields[0], zip_url + ".sha256", fields[2]))
         kept.append(line)
     return kept
+
+
+def release_zip_url(root: Path) -> str | None:
+    """The GitHub zip of the release that site-src/release.json under ``root`` names, as rewrite() of
+    tools/set-release-links.py forms it, or None while that file is absent."""
+    path = root / "site-src/release.json"
+    if not path.exists():
+        return None
+    release = json.loads(path.read_bytes().decode("utf-8"))
+    return (f"https://github.com/jposluns/cleanlanguage/releases/download/{release['tag']}"
+            f"/cleanlanguage-{release['version']}.zip")
 
 
 def unhost(root: Path) -> None:
@@ -1048,7 +1175,7 @@ def unhost(root: Path) -> None:
     redirects = root / "site/_redirects"
     if redirects.exists():
         lines = redirects.read_bytes().decode("utf-8").split("\n")
-        redirects.write_bytes("\n".join(unhosted_redirect_lines(lines)).encode("utf-8"))
+        redirects.write_bytes("\n".join(unhosted_redirect_lines(lines, release_zip_url(root))).encode("utf-8"))
     headers = root / "site/_headers"
     if headers.exists():
         text = headers.read_bytes().decode("utf-8")
@@ -1082,6 +1209,7 @@ class WriterTest(unittest.TestCase):
     INPUTS = (
         "tools/build-site.py",
         "tools/check-install-page.py",
+        "INSTALL.md",
         "site-src",
         "cleanlanguage/skills/cleanlanguage/SKILL.md",
         "cleanlanguage/skills/cleanlanguage/references",
@@ -1148,7 +1276,8 @@ class WriterTest(unittest.TestCase):
 
     def test_a_staged_draft_gets_the_redirects_and_no_live_page(self):
         # While a draft is staged, the writer writes what the offline gate's draft advice says: site/_redirects,
-        # release.json, the modified dates and the hosted static_files entries in site.json, the draft's pages and, on
+        # release.json, INSTALL.md, the modified dates and the hosted static_files entries in site.json, the draft's
+        # pages and, on
         # the hosted zip side, site/_headers, site/downloads/SHA256SUMS and, on a flip, the 2 .zip.sha256 sidecars;
         # no live page.
         site_json = self.root / "site-src/site.json"
@@ -1162,7 +1291,52 @@ class WriterTest(unittest.TestCase):
         self.assertEqual([name for name in planned if name.startswith("site/") and not name.startswith("site/draft/")],
                          ["site/_redirects"])
         self.assertEqual(sorted(name for name in planned if not name.startswith("site/")),
-                         ["site-src/release.json", "site-src/site.json"])
+                         ["INSTALL.md", "site-src/release.json", "site-src/site.json"])
+
+    def test_the_install_doc_sentence_gets_the_new_release(self):
+        # The writer sets the release number of the sentence of INSTALL.md to --version and keeps every other byte,
+        # and the gate passes the tree it leaves; a second run changes nothing.
+        doc = self.root / "INSTALL.md"
+        before = doc.read_text(encoding="utf-8")
+        self.assertEqual(writer.PLUGIN_SENTENCE.findall(before), [self.current])
+        self.assertEqual(self.plan()["INSTALL.md"],
+                         before.replace(SENTENCE.format(v=self.current), SENTENCE.format(v=self.next)))
+        self.apply(ZEROS)
+        after = doc.read_bytes()
+        self.assertEqual(writer.PLUGIN_SENTENCE.findall(after.decode("utf-8")), [self.next])
+        self.assertEqual(self.gate_code(), 0)
+        self.apply(ZEROS)
+        self.assertEqual(doc.read_bytes(), after)
+
+    def test_an_install_doc_without_exactly_1_sentence_is_refused(self):
+        # INSTALL.md without the sentence, with the sentence twice, or missing: the run is refused (exit 2) before
+        # any write, in --check mode as in a write, since check 10 of the gate would fail the tree it left.
+        doc = self.root / "INSTALL.md"
+        text = doc.read_text(encoding="utf-8")
+        sentence = SENTENCE.format(v=self.current)
+        release = self.root / "site-src/release.json"
+        committed = release.read_bytes()
+        for label, changed, message in (
+            ("no sentence", text.replace(sentence, ""), "INSTALL.md carries 0 sentences on the release"),
+            ("the sentence twice", text + "\n" + sentence + "\n", "INSTALL.md carries 2 sentences on the release"),
+            ("no file", None, "INSTALL.md could not be read: it does not exist"),
+        ):
+            for check in (False, True):
+                with self.subTest(label=label, check=check):
+                    if changed is None:
+                        doc.unlink(missing_ok=True)
+                    else:
+                        doc.write_text(changed, encoding="utf-8")
+                    argv = ["set-release-links.py", "--version", self.next, "--checksum", ZEROS, "--date",
+                            "2026-11-04", *(["--check"] if check else [])]
+                    err = io.StringIO()
+                    with unittest.mock.patch("sys.argv", argv), contextlib.redirect_stdout(io.StringIO()), \
+                            contextlib.redirect_stderr(err):
+                        with self.assertRaises(SystemExit) as stop:
+                            writer.main()
+                    self.assertEqual(stop.exception.code, 2, err.getvalue())
+                    self.assertIn(message, err.getvalue())
+                    self.assertEqual(release.read_bytes(), committed)
 
     def apply(self, checksum: str) -> str:
         """Write what the writer plans for ``checksum`` into the copy, returning the verify page."""
@@ -1357,21 +1531,40 @@ class WriterTest(unittest.TestCase):
                      "/downloads/cleanlanguage-29k.md /downloads/cleanlanguage-instructions-29k.md 302",
                      "/downloads/cleanlanguage-11k.md /downloads/cleanlanguage-instructions-11k.md 302",
                      "/downloads/cleanlanguage-8k.md /downloads/cleanlanguage-instructions-8k.md 302",
+                     "/standard /details/ 301",
+                     "/standard/ /details/ 301",
+                     "/demo /use/ 301",
+                     "/demo/ /use/ 301",
+                     "/instructions /for-ai/ 301",
+                     "/instructions/ /for-ai/ 301",
+                     "/install/claude /install/ 301",
+                     "/install/claude/ /install/ 301",
+                     "/install/chatgpt /install/ 301",
+                     "/install/chatgpt/ /install/ 301",
+                     "/install/gemini /install/ 301",
+                     "/install/gemini/ /install/ 301",
+                     "/install/copilot /install/ 301",
+                     "/install/copilot/ /install/ 301",
+                     "/install/other-ai /install/ 301",
+                     "/install/other-ai/ /install/ 301",
                      f"/download https://github.com/jposluns/cleanlanguage/releases/download/v{self.next}/cleanlanguage-{self.next}.zip 302"):
             self.assertIn(line + "\n", redirects)
-        # The 14 fixed and release lines, and 1 line for each of the 22 logo files the site no longer serves.
-        self.assertEqual(len(redirects.splitlines()), 14 + 22)
+        # The 30 fixed, moved-page and release lines, the 3 moved pages' and the 5 folded family pages' 301s among
+        # them, each with and without its trailing slash, and 1 line for each of the 22 logo files the site no
+        # longer serves.
+        self.assertEqual(len(redirects.splitlines()), 30 + 22)
 
     def test_the_committed_redirects_match_the_writer(self):
         # The committed file is exactly what the writer writes for the current release and the plugin version the
         # committed SHA256SUMS names (none in the unhosted state), paired when the committed tree hosts the version's
-        # skill zip beside the plugin zip, so a release keeps it.
+        # skill zip beside the plugin zip, and with window while the committed release.json holds the zero
+        # placeholder, so a release keeps it.
         release = json.loads((self.REPO / "site-src/release.json").read_text(encoding="utf-8"))
         url = f"https://github.com/jposluns/cleanlanguage/releases/download/{release['tag']}/cleanlanguage-{release['version']}.zip"
         hosted = committed_hosted_version(self.REPO)
         paired = hosted is not None and (self.REPO / f"site/downloads/cleanlanguage-{hosted}.zip").is_file()
         self.assertEqual((self.REPO / "site/_redirects").read_bytes().decode("utf-8"),
-                         writer.redirects_body(url, url + ".sha256", hosted, paired))
+                         writer.redirects_body(url, url + ".sha256", hosted, paired, release["checksum"] == ZEROS))
 
     def test_a_release_that_changes_nothing_restamps_nothing(self):
         (self.root / "cleanlanguage/skills/cleanlanguage/SKILL.md").write_text(
@@ -1450,6 +1643,13 @@ class WriterTest(unittest.TestCase):
         self.assertIn(f"/download /downloads/cleanlanguage-{self.next}.zip 302\n", redirects)
         self.assertEqual(self.hosted_statics(), [f"downloads/{name}", f"downloads/{name}.sha256",
                                                  "downloads/SHA256SUMS"])
+        # hosted_statics lists the plugin entries and SHA256SUMS only, so the skill entries of the pair and the
+        # skill latest line are held here.
+        self.assertIn(f"/downloads/cleanlanguage-skill-latest.zip /downloads/cleanlanguage-{self.next}.zip 302\n",
+                      redirects)
+        statics = json.loads((self.root / "site-src/site.json").read_text(encoding="utf-8"))["static_files"]
+        self.assertEqual([entry for entry in statics if writer.HOSTED_STATIC.fullmatch(entry)],
+                         [f"downloads/{entry}" for entry in writer.pair_names(self.next)] + ["downloads/SHA256SUMS"])
         headers = (self.root / "site/_headers").read_text(encoding="utf-8")
         self.assertTrue(headers.endswith(
             "\n\n" + "\n\n".join(writer.owned_header_rules(self.next, [self.next])) + "\n"), headers)
@@ -2211,7 +2411,7 @@ class RedirectHopTest(unittest.TestCase):
     - The host is not observed. A host that changes a string in that alphabet, for example by serving `/a` for
       `/a.html` (the HTML check covers this), by redirecting `/x/` to `/x`, or by treating a `.` in a path specially,
       is outside the argument. Unknown: Cloudflare Pages behaviour, which cannot be observed offline.
-    - The 5 off-site rules are checked only as exact strings. The test does not follow them, so their hops at GitHub
+    - The 3 off-site rules are checked only as exact strings. The test does not follow them, so their hops at GitHub
       and posluns.ca stay unchecked.
     - The test reads the committed file. Whether the deployed file equals it is outside this test.
     - The closed form narrows the contract on purpose. An earlier version of this test read each destination as a
@@ -3010,9 +3210,9 @@ class WholePageTest(unittest.TestCase):
         # and still fails a wrong live page. Without a draft, it still says to run tools/build-site.py.
         # The advice says what each tool writes and points to the whole promotion.
         staged = ("site-src/site.json names base /draft/, so a draft is staged: tools/build-site.py writes only the "
-                  "draft, and tools/set-release-links.py writes site/_redirects, site-src/release.json, the modified "
-                  "dates and the hosted static_files entries in site-src/site.json, the draft's pages and, on the "
-                  "hosted zip side, site/_headers, site/downloads/SHA256SUMS and, on a flip, the 2 .zip.sha256 "
+                  "draft, and tools/set-release-links.py writes site/_redirects, site-src/release.json, INSTALL.md, the "
+                  "modified dates and the hosted static_files entries in site-src/site.json, the draft's pages and, on "
+                  "the hosted zip side, site/_headers, site/downloads/SHA256SUMS and, on a flip, the 2 .zip.sha256 "
                   "sidecars of the release's pair, so neither writes the live verify page, and this gate renders "
                   "that page at base / from the sources, the draft's changes included.")
         remedy = ("Promotion after the owner approves it is the remedy: the pull request of step 5 under \"Staging at "
@@ -3039,7 +3239,7 @@ class WholePageTest(unittest.TestCase):
                 self.page.write_text(page, encoding="utf-8")
                 config = json.loads(original)
                 config["base"] = "/draft/"
-                next(entry for entry in config["pages"] if entry["id"] == "install")["nav_label"] = "Install it"
+                next(entry for entry in config["pages"] if entry["id"] == "install")["nav_label"] = "Install now"
                 site_json.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
                 exclude_draft_home(self.root)
                 with contextlib.redirect_stdout(io.StringIO()):
@@ -3090,6 +3290,7 @@ class WorkflowPathsTest(unittest.TestCase):
     COVERING = {
         "tools/build-site.py": "tools/build-site.py",
         "tools/check-install-page.py": "tools/check-install-page.py",
+        "INSTALL.md": "*.md",
         "site-src": "site-src/**",
         "cleanlanguage/skills/cleanlanguage/SKILL.md": "cleanlanguage/**/*.md",
         "cleanlanguage/skills/cleanlanguage/references": "cleanlanguage/**/*.md",
@@ -3153,6 +3354,22 @@ FIXED_LINES = ("/claude/download {zip_url} 302\n"
                "/downloads/cleanlanguage-29k.md /downloads/cleanlanguage-instructions-29k.md 302\n"
                "/downloads/cleanlanguage-11k.md /downloads/cleanlanguage-instructions-11k.md 302\n"
                "/downloads/cleanlanguage-8k.md /downloads/cleanlanguage-instructions-8k.md 302\n"
+               "/standard /details/ 301\n"
+               "/standard/ /details/ 301\n"
+               "/demo /use/ 301\n"
+               "/demo/ /use/ 301\n"
+               "/instructions /for-ai/ 301\n"
+               "/instructions/ /for-ai/ 301\n"
+               "/install/claude /install/ 301\n"
+               "/install/claude/ /install/ 301\n"
+               "/install/chatgpt /install/ 301\n"
+               "/install/chatgpt/ /install/ 301\n"
+               "/install/gemini /install/ 301\n"
+               "/install/gemini/ /install/ 301\n"
+               "/install/copilot /install/ 301\n"
+               "/install/copilot/ /install/ 301\n"
+               "/install/other-ai /install/ 301\n"
+               "/install/other-ai/ /install/ 301\n"
                "/privacy https://posluns.ca/privacy/ 301\n"
                "/privacy/ https://posluns.ca/privacy/ 301\n"
                "/favicon.svg /assets/baseline/logos/cleanlanguage-favicon.svg 301\n"
@@ -3559,8 +3776,12 @@ class HostedPairTest(unittest.TestCase):
     """Check 9, the paired layout: once any skill-family file or plugin sidecar is hosted, every hosted version is a
     complete pair (both zips and both .zip.sha256 sidecars, each sidecar giving its zip's digest), at most 5 versions,
     none above the current one, the current pair hashing to the SHA256SUMS lines, and site/_redirects holding exactly
-    the 3 skill-side lines beside the plugin latest line; and the check 6 exemption of hosted-pair names in
-    site/_redirects, without which the pre-tag paired state cannot pass. On the fixture of ReleaseSourceTest."""
+    the 3 skill-side lines beside the plugin latest line, and in the pre-tag window a 4th, /download/checksum to the
+    hosted sidecar of the current skill zip, in place of the line to the published .sha256, with check 5's rule that
+    site/_redirects holds a release-asset URL exempt there alone; and the check 6 exemption of hosted-pair names in
+    site/_redirects, without which the pre-tag paired state cannot pass, and in site/_headers: each validated pair's
+    names there while the current pair is validated, and only the current pair's names in site/_redirects. On the
+    fixture of ReleaseSourceTest."""
 
     NAMES = ReleaseSourceTest.NAMES
     setUp = ReleaseSourceTest.setUp
@@ -3591,12 +3812,13 @@ class HostedPairTest(unittest.TestCase):
                    f"{hashlib.sha256(skill).hexdigest()}  cleanlanguage-{version}.zip\n"
                    f"{hashlib.sha256(plugin).hexdigest()}  cleanlanguage-plugin-{version}.zip\n")
 
-    def pair_redirects(self, version: str, skip: str = "", extra: str = "") -> None:
-        """site/_redirects of the paired layout for version, without any line holding skip, plus extra."""
+    def pair_redirects(self, version: str, skip: str = "", extra: str = "", checksum: str | None = None) -> None:
+        """site/_redirects of the paired layout for version, without any line holding skip, plus extra, with
+        /download/checksum sent to checksum (the published .sha256 of 1.0.14 when None)."""
         target = f"/downloads/cleanlanguage-{version}.zip"
         lines = [f"/claude/download {target} 302",
                  f"/download {target} 302",
-                 "/download/checksum " + URL.format(v="1.0.14") + ".sha256 302",
+                 "/download/checksum " + (checksum or URL.format(v="1.0.14") + ".sha256") + " 302",
                  f"/downloads/cleanlanguage-skill-latest.zip {target} 302",
                  f"/downloads/cleanlanguage-plugin-latest.zip /downloads/cleanlanguage-plugin-{version}.zip 302"]
         text = "".join(line + "\n" for line in lines if not (skip and skip in line)) + extra
@@ -3608,15 +3830,88 @@ class HostedPairTest(unittest.TestCase):
         self.write(gate.RELEASE_JSON, '{"version": "%s", "tag": "v%s", "checksum": "%s"}' % (version, version, digest))
         self.write(gate.VERIFY_PAGE, VERIFY.format(v=version, sum=digest))
 
+    # The hosted sidecar of the skill zip of 1.0.13, the /download/checksum target of its paired pre-tag window.
+    SIDECAR = "/downloads/cleanlanguage-1.0.13.zip.sha256"
+    # The report of the 4th skill-side line of that window when site/_redirects does not hold it.
+    NO_SIDECAR_LINE = (f"site/_redirects holds the skill-side line '/download/checksum {SIDECAR} 302' 0 times; it "
+                       "must hold it exactly once while the pair of version 1.0.13 is hosted")
+
     def test_the_paired_pre_tag_state_passes(self):
         # /download names the hosted previous pair while SKILL.md names 1.0.14: check 9 validates the pair, and its
-        # exemption keeps check 6 off the site/_redirects names of the hosted version.
+        # exemption keeps check 6 off the site/_redirects names of the hosted version. /download/checksum names the
+        # hosted sidecar of that zip, so no line of this site/_redirects holds a release-asset URL, and check 5's
+        # rule that it holds one is exempt here.
         self.pre_tag()
         self.host_pair("1.0.13")
         self.set_current("1.0.13")
-        self.pair_redirects("1.0.13")
+        self.pair_redirects("1.0.13", checksum=self.SIDECAR)
+        self.assertNotIn("github.com", gate.REDIRECTS.read_text(encoding="utf-8"))
         code, output = self.run_gate()
         self.assertEqual(code, 0, output)
+
+    def test_the_paired_pre_tag_state_refuses_every_other_checksum_target(self):
+        # In the paired pre-tag window (1.0.13 current, the pair of 1.0.12 kept, SKILL.md 1.0.14) only the hosted
+        # sidecar of the current skill zip passes as the /download/checksum target: the published .sha256 of the
+        # release due, the published .sha256 and the hosted sidecar of a 3rd version, and a sidecar that is not
+        # hosted each fail, and each report says that the 4th skill-side line is held 0 times.
+        for label, target, reasons in (
+            ("the GitHub file of the release due", URL.format(v="1.0.14") + ".sha256", ()),
+            ("the GitHub file of a 3rd version", URL.format(v="1.0.12") + ".sha256",
+             ("site/_redirects links at version 1.0.12, but SKILL.md says 1.0.14",)),
+            ("the hosted sidecar of a 3rd version", "/downloads/cleanlanguage-1.0.12.zip.sha256",
+             ("site/_redirects holds the skill-side line '/download/checksum "
+              "/downloads/cleanlanguage-1.0.12.zip.sha256 302', but the hosted pair is version 1.0.13",
+              "site/_redirects names the file cleanlanguage-1.0.12.zip, but SKILL.md says 1.0.14")),
+            ("a sidecar that is not hosted", "/downloads/cleanlanguage-1.0.11.zip.sha256",
+             ("site/_redirects holds the skill-side line '/download/checksum "
+              "/downloads/cleanlanguage-1.0.11.zip.sha256 302', but the hosted pair is version 1.0.13",)),
+        ):
+            with self.subTest(label):
+                self.tearDown()
+                self.setUp()
+                self.pre_tag()
+                self.host_pair("1.0.12")
+                self.host_pair("1.0.13")
+                self.set_current("1.0.13")
+                self.pair_redirects("1.0.13", checksum=target)
+                self.assert_fails(self.NO_SIDECAR_LINE, *reasons)
+
+    def test_the_window_target_needs_its_sidecar_hosted(self):
+        # The line names the sidecar of the current skill zip, but that sidecar is not hosted: the pair is
+        # incomplete, so check 9 does not validate it and check 5's exemption does not hold either.
+        self.pre_tag()
+        self.host_pair("1.0.13")
+        self.set_current("1.0.13")
+        self.pair_redirects("1.0.13", checksum=self.SIDECAR)
+        (self.downloads() / "cleanlanguage-1.0.13.zip.sha256").unlink()
+        self.assert_fails("the hosted pair of version 1.0.13 is incomplete: "
+                          "site/downloads/cleanlanguage-1.0.13.zip.sha256 missing",
+                          "site/_redirects contains no release-asset URL")
+
+    def test_the_window_target_fails_once_the_checksum_is_published(self):
+        # The published paired state of 1.0.14 with /download/checksum left on the hosted sidecar of its own skill
+        # zip: the line to the published .sha256 is held 0 times, the sidecar line is no skill-side line of this
+        # state, and site/_redirects holds no release-asset URL, which only the pre-tag window exempts.
+        self.paired()
+        self.pair_redirects("1.0.14", checksum="/downloads/cleanlanguage-1.0.14.zip.sha256")
+        self.assert_fails("site/_redirects contains no release-asset URL",
+                          "site/_redirects holds the line '/download/checksum " + URL.format(v="1.0.14")
+                          + ".sha256 302' 0 times; it must hold it exactly once",
+                          "site/_redirects holds the skill-side line '/download/checksum "
+                          "/downloads/cleanlanguage-1.0.14.zip.sha256 302', but the hosted pair is version 1.0.14")
+
+    def test_the_window_target_fails_in_the_plugin_only_window(self):
+        # The pre-tag window of the plugin-only layout hosts no sidecar, so /download/checksum stays on the
+        # published .sha256 of the release due there, and the sidecar target fails.
+        self.pre_tag()
+        HostedPluginTest.host(self, "1.0.13", OTHER)
+        text = gate.REDIRECTS.read_text(encoding="utf-8")
+        published = "/download/checksum " + URL.format(v="1.0.14") + ".sha256 302"
+        self.assertEqual(text.count(published + "\n"), 1)
+        self.write(gate.REDIRECTS, text.replace(published, f"/download/checksum {self.SIDECAR} 302"))
+        self.assert_fails(f"site/_redirects holds the line '{published}' 0 times; it must hold it exactly once",
+                          f"site/_redirects holds the skill-side line '/download/checksum {self.SIDECAR} 302', but "
+                          "no skill zip is hosted")
 
     def test_the_paired_published_state_passes_with_a_kept_older_pair(self):
         self.publish("1.0.14")
@@ -3698,6 +3993,51 @@ class HostedPairTest(unittest.TestCase):
                    + "/downloads/cleanlanguage-skill-latest.zip /downloads/cleanlanguage-1.0.13.zip 302\n")
         self.assert_fails("site/_redirects holds the skill-side line '/downloads/cleanlanguage-skill-latest.zip "
                           "/downloads/cleanlanguage-1.0.13.zip 302', but no skill zip is hosted")
+
+    def test_a_current_version_with_no_hosted_pair_file_fails(self):
+        self.pre_tag()
+        self.host_pair("1.0.12")
+        self.set_current("1.0.13")
+        self.pair_redirects("1.0.13")
+        self.assert_fails("site/downloads/SHA256SUMS names version 1.0.13, but no file of its pair is hosted")
+
+    def kept_pair_with_headers(self) -> None:
+        """The passing published paired state of 1.0.14 with the kept pair of 1.0.13, and a site/_headers that
+        names the 4 files of each of the 2 pairs."""
+        self.paired()
+        self.host_pair("1.0.13")
+        self.write(gate.SITE_ROOT / "_headers", "".join(f"/downloads/{name}\n  X-Robots-Tag: noindex\n\n"
+                                                        for version in ("1.0.13", "1.0.14")
+                                                        for name in gate.pair_file_names(version)))
+
+    def test_the_headers_names_of_each_validated_pair_are_exempt_from_check_6(self):
+        # site/_headers names the skill zip of the kept pair of 1.0.13 while SKILL.md says 1.0.14: check 9 validated
+        # both pairs whole, so check 6 does not scan that name and the gate passes.
+        self.kept_pair_with_headers()
+        code, output = self.run_gate()
+        self.assertEqual(code, 0, output)
+
+    def test_the_headers_exemption_needs_its_pair_and_the_current_pair_validated(self):
+        # A sidecar that gives another digest leaves its pair not validated. With the kept pair so broken, check 6
+        # reports its name in site/_headers; with the current pair so broken and the kept pair whole, no pair
+        # exempts anything, so check 6 reports the kept pair's name too.
+        for broken in ("1.0.13", "1.0.14"):
+            with self.subTest(broken):
+                self.tearDown()
+                self.setUp()
+                self.kept_pair_with_headers()
+                self.write(self.downloads() / f"cleanlanguage-{broken}.zip.sha256",
+                           f"{OTHER}  cleanlanguage-{broken}.zip\n")
+                self.assert_fails(f"site/downloads/cleanlanguage-{broken}.zip.sha256 does not name",
+                                  "site/_headers names the file cleanlanguage-1.0.13.zip, but SKILL.md says 1.0.14")
+
+    def test_the_redirects_exemption_covers_the_current_pair_only(self):
+        # A rule that names the skill zip of the kept pair of 1.0.13, which check 9 validated whole: check 6 still
+        # reports that name in site/_redirects, where only the names of the current pair are exempt.
+        self.paired()
+        self.host_pair("1.0.13")
+        self.pair_redirects("1.0.14", extra="/old /downloads/cleanlanguage-1.0.13.zip 302\n")
+        self.assert_fails("site/_redirects names the file cleanlanguage-1.0.13.zip, but SKILL.md says 1.0.14")
 
 
 class LatchTest(unittest.TestCase):
@@ -3800,8 +4140,9 @@ class StrayEntryTest(unittest.TestCase):
     family and is not a real hosted instructions file name (a near-miss instructions name included), a repeated
     source of any rule in site/_redirects, a shareable short path that is missing, repeated or pointed elsewhere
     (short_path_problems), and a hosted leading-zero version alias, whose spelling the canonical version components
-    refuse; an entry at a real instructions file name that is not a regular file exits 3. On the fixture of
-    ReleaseSourceTest."""
+    refuse; an entry at a real instructions file name that is not a regular file exits 3. A name that starts with
+    cleanlanguage-plugin and is no version-named zip or sidecar is such a stray, and beside a SHA256SUMS that is not
+    2 well-formed lines the strays and the short paths are still judged. On the fixture of ReleaseSourceTest."""
 
     NAMES = ReleaseSourceTest.NAMES
     setUp = ReleaseSourceTest.setUp
@@ -3916,6 +4257,51 @@ class StrayEntryTest(unittest.TestCase):
         line = "/downloads/cleanlanguage-latest.zip /downloads/cleanlanguage-instructions.md 302"
         self.write(gate.REDIRECTS, gate.REDIRECTS.read_text(encoding="utf-8") + line + "\n")
         self.assert_fails(f"site/_redirects holds the skill-side line {line!r}, but no skill zip is hosted")
+
+    def test_a_redirect_rule_for_a_txt_name_that_no_rule_answers_for_fails(self):
+        # /downloads/cleanlanguage.txt is no retired instructions redirect name, so a rule that takes it as a source
+        # is a skill-side line and fails while no skill zip answers for it.
+        self.host("1.0.14", SUM)
+        line = "/downloads/cleanlanguage.txt /downloads/cleanlanguage-instructions.md 302"
+        self.write(gate.REDIRECTS, gate.REDIRECTS.read_text(encoding="utf-8") + line + "\n")
+        self.assert_fails(f"site/_redirects holds the skill-side line {line!r}, but no skill zip is hosted")
+
+    def test_a_plugin_named_entry_that_is_no_release_file_is_a_stray_in_each_state(self):
+        # A name that starts with cleanlanguage-plugin and is no version-named zip or .zip.sha256 sidecar is named
+        # as a stray in every state, also beside a SHA256SUMS that is not 2 well-formed lines, where no other rule
+        # of check 9 names it.
+        for label, build in (("unhosted", lambda: self.downloads().mkdir(parents=True, exist_ok=True)),
+                             ("published", lambda: self.host("1.0.14", SUM)),
+                             ("malformed", lambda: self.write(self.downloads() / "SHA256SUMS", "garbage\n"))):
+            for name in ("cleanlanguage-plugin.zip", "cleanlanguage-plugin-latest.zip",
+                         "cleanlanguage-plugin-1.0.014.zip", "cleanlanguage-plugin-1.0.14.zip.bak"):
+                with self.subTest((label, name)):
+                    self.tearDown()
+                    self.setUp()
+                    build()
+                    (self.downloads() / name).write_bytes(b"stray")
+                    self.assert_fails(f"site/downloads/{name} is hosted, but it is not SHA256SUMS, a hosted "
+                                      "instructions file or a version-named zip or .zip.sha256 sidecar of a hosted "
+                                      "family")
+
+    def test_the_short_paths_are_judged_beside_a_malformed_sums(self):
+        # A SHA256SUMS that is not 2 well-formed lines is a problem, and the short paths are still judged beside it:
+        # each of the 3 while no skill-family file or sidecar is hosted, and /download/checksum once one is.
+        for paired, sources in ((False, ("/claude/download", "/download", "/download/checksum")),
+                                (True, ("/download/checksum",))):
+            for source in sources:
+                with self.subTest((paired, source)):
+                    self.tearDown()
+                    self.setUp()
+                    self.write(self.downloads() / "SHA256SUMS", "garbage\n")
+                    if paired:
+                        (self.downloads() / "cleanlanguage-1.0.14.zip").write_bytes(b"zip")
+                    target = URL.format(v="1.0.14") + (".sha256" if source == "/download/checksum" else "")
+                    text = gate.REDIRECTS.read_text(encoding="utf-8")
+                    self.write(gate.REDIRECTS, text.replace(f"{source} {target} 302\n", ""))
+                    self.assert_fails("site/downloads/SHA256SUMS is not 2 lines in sha256sum form",
+                                      f"site/_redirects holds the line '{source} {target} 302' 0 times; it must "
+                                      "hold it exactly once")
 
     def test_a_leading_zero_hosted_version_fails_the_sums_form(self):
         # 1.0.014 aliases 1.0.14 numerically; the canonical components of SUMS_LINES refuse the spelling, so no
@@ -4114,12 +4500,17 @@ class WriterLatchTest(unittest.TestCase):
 class PairedWriterTest(unittest.TestCase):
     """The writer's side of the paired layout: a flip whose tree commits the published skill zip beside the plugin
     zip hosts the complete pair (both sidecars written, the skill-side redirect lines, the owned header rules and
-    static_files entries), refuses a committed skill zip that does not hash to --checksum, and a keeping run refuses
-    a kept sidecar that does not give its zip's digest."""
+    static_files entries), the placeholder run of the next release sends /download/checksum to the hosted sidecar
+    of the kept skill zip until the flip to that release, a flip
+    refuses a committed skill zip that does not hash to --checksum, and a keeping run refuses
+    a kept sidecar that does not give its zip's digest, a kept family entry that is no pair file, a kept pair above
+    the current version, a SHA256SUMS naming a version with no hosted pair file and a 6th kept pair; and a --version
+    that is not X.Y.Z in canonical form is refused before any write."""
 
     setUp = WriterTest.setUp
     tearDown = WriterTest.tearDown
     gate_code = WriterTest.gate_code
+    tree_bytes = WriterTest.tree_bytes
     REPO = WriterTest.REPO
     INPUTS = WriterTest.INPUTS
 
@@ -4171,6 +4562,77 @@ class PairedWriterTest(unittest.TestCase):
                                      "--check"])
         self.assertEqual(code, 0, err)
 
+    def checksum_line(self) -> str:
+        """The /download/checksum line of the copy's site/_redirects, which must hold exactly 1."""
+        lines = [line for line in (self.root / "site" / "_redirects").read_text(encoding="utf-8").split("\n")
+                 if line.startswith("/download/checksum ")]
+        self.assertEqual(len(lines), 1, lines)
+        return lines[0]
+
+    def test_the_bump_after_a_flip_sends_the_checksum_path_to_the_hosted_sidecar(self):
+        # A flip to self.next, the bump to the release after it, and the flip to that release, each by the writer's
+        # main, with the gate run on each tree. Published, /download/checksum names the published .sha256 of the
+        # release; in the paired pre-tag window between them it names the hosted sidecar of the zip that /download
+        # and /claude/download name, and site/_redirects holds no release-asset URL.
+        url = "https://github.com/jposluns/cleanlanguage/releases/download/v{v}/cleanlanguage-{v}.zip.sha256"
+        self.flipped()
+        self.assertEqual(self.checksum_line(), "/download/checksum " + url.format(v=self.next) + " 302")
+        self.assertEqual(self.gate_code(), 0)
+        due = self.later(1)
+        skill = self.root / "cleanlanguage/skills/cleanlanguage/SKILL.md"
+        text, found = re.subn(r"^Version: [0-9.]+", "Version: " + due, skill.read_text(encoding="utf-8"), count=1,
+                              flags=re.M)
+        self.assertEqual(found, 1)
+        skill.write_text(text, encoding="utf-8")
+        code, err = self.run_writer(["--version", due, "--checksum", ZEROS, "--date", "2026-12-14"])
+        self.assertEqual(code, 0, err)
+        hosted = f"/downloads/cleanlanguage-{self.next}.zip"
+        redirects = (self.root / "site" / "_redirects").read_text(encoding="utf-8")
+        for line in (f"/claude/download {hosted} 302", f"/download {hosted} 302",
+                     f"/download/checksum {hosted}.sha256 302"):
+            self.assertEqual(redirects.split("\n").count(line), 1, line)
+        self.assertNotIn("github.com", redirects)
+        self.assertEqual(self.gate_code(), 0)
+        # The published .sha256 of the release due, which the writer wrote there before, now fails the gate.
+        (self.root / "site" / "_redirects").write_text(
+            redirects.replace(f"/download/checksum {hosted}.sha256 302\n",
+                              "/download/checksum " + url.format(v=due) + " 302\n"), encoding="utf-8")
+        self.assertEqual(self.gate_code(), 1)
+        downloads = self.root / "site" / "downloads"
+        skill_zip, plugin_zip = b"skill zip of the release due\n", b"plugin zip of the release due\n"
+        (downloads / f"cleanlanguage-{due}.zip").write_bytes(skill_zip)
+        (downloads / f"cleanlanguage-plugin-{due}.zip").write_bytes(plugin_zip)
+        code, err = self.run_writer(["--version", due, "--checksum", hashlib.sha256(skill_zip).hexdigest(),
+                                     "--date", "2026-12-15", "--plugin-checksum",
+                                     hashlib.sha256(plugin_zip).hexdigest()])
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.checksum_line(), "/download/checksum " + url.format(v=due) + " 302")
+        self.assertEqual(self.gate_code(), 0)
+
+    def test_only_the_paired_window_moves_the_checksum_line(self):
+        # redirects_body with window: the unhosted and the plugin-only layout keep every byte, and the paired
+        # layout changes the /download/checksum line alone, to the hosted sidecar.
+        zip_url = URL.format(v="1.0.14")
+        for hosted, paired in ((None, False), ("1.0.13", False)):
+            self.assertEqual(writer.redirects_body(zip_url, zip_url + ".sha256", hosted, paired, True),
+                             writer.redirects_body(zip_url, zip_url + ".sha256", hosted, paired))
+        published = writer.redirects_body(zip_url, zip_url + ".sha256", "1.0.13", True)
+        self.assertEqual(published.count(f"/download/checksum {zip_url}.sha256 302\n"), 1)
+        self.assertEqual(writer.redirects_body(zip_url, zip_url + ".sha256", "1.0.13", True, True),
+                         published.replace(f"/download/checksum {zip_url}.sha256 302\n",
+                                           "/download/checksum /downloads/cleanlanguage-1.0.13.zip.sha256 302\n"))
+
+    def test_the_unhosted_lines_of_each_state_are_the_writers(self):
+        # unhosted_redirect_lines derives, from what the writer writes in each hosted state, the paired pre-tag
+        # window included, the lines the writer writes for the same release while nothing is hosted.
+        zip_url = URL.format(v="1.0.14")
+        unhosted = writer.redirects_body(zip_url, zip_url + ".sha256")
+        for hosted, paired, window in ((None, False, False), ("1.0.13", False, False), ("1.0.13", True, False),
+                                       ("1.0.13", True, True)):
+            with self.subTest(hosted=hosted, paired=paired, window=window):
+                body = writer.redirects_body(zip_url, zip_url + ".sha256", hosted, paired, window)
+                self.assertEqual("\n".join(unhosted_redirect_lines(body.split("\n"), zip_url)), unhosted)
+
     def test_a_flip_with_a_mismatched_skill_zip_is_refused(self):
         _, plugin_sum = self.commit_pair_zips()
         code, err = self.run_writer(self.flip_argv("a" * 64, plugin_sum))
@@ -4202,6 +4664,93 @@ class PairedWriterTest(unittest.TestCase):
         self.assertEqual(code, 2, err)
         self.assertIn(f"site/downloads/cleanlanguage-{self.next}.zip.sha256 does not name "
                       f"site/downloads/cleanlanguage-{self.next}.zip with its digest", err)
+
+    def flipped(self) -> list[str]:
+        """Flip the copy to self.next, hosting its pair, and return the argv of the keeping run that follows."""
+        skill_sum, plugin_sum = self.commit_pair_zips()
+        code, err = self.run_writer(self.flip_argv(skill_sum, plugin_sum))
+        self.assertEqual(code, 0, err)
+        return ["--version", self.next, "--checksum", skill_sum, "--date", "2026-12-13"]
+
+    def host_pair(self, version: str) -> None:
+        """Commit the complete pair of version in the copy: both zips, each with the sidecar giving its digest."""
+        for name in (f"cleanlanguage-{version}.zip", f"cleanlanguage-plugin-{version}.zip"):
+            data = f"{name}\n".encode("ascii")
+            (self.root / "site" / "downloads" / name).write_bytes(data)
+            (self.root / "site" / "downloads" / f"{name}.sha256").write_text(
+                f"{hashlib.sha256(data).hexdigest()}  {name}\n", encoding="utf-8")
+
+    def assert_refused_unchanged(self, argv: list[str], reason: str) -> None:
+        """The run with argv, written and with --check, exits 2 with reason and leaves every file as it was."""
+        for check in (False, True):
+            with self.subTest(argv[1], check=check):
+                before = self.tree_bytes()
+                code, err = self.run_writer(argv + (["--check"] if check else []))
+                self.assertEqual(code, 2, err)
+                self.assertIn(f"set-release-links: {reason}", err)
+                self.assertEqual(self.tree_bytes(), before)
+
+    def later(self, steps: int) -> str:
+        major_minor, patch = self.next.rsplit(".", 1)
+        return f"{major_minor}.{int(patch) + steps}"
+
+    def test_a_version_not_in_canonical_form_is_refused_before_any_write(self):
+        # The pair of self.next is hosted and published, and SKILL.md then names that release with a leading zero
+        # in its patch number. The placeholder run for that spelling is refused (exit 2) with nothing written: the
+        # bound of the pre-tag window cannot compare it, and without the refusal in main the run wrote it (exit 0)
+        # beside a SHA256SUMS naming the same release. The other spellings that version_key cannot read are refused
+        # with the same reason.
+        self.flipped()
+        major_minor, patch = self.next.rsplit(".", 1)
+        alias = f"{major_minor}.0{patch}"
+        skill = self.root / "cleanlanguage/skills/cleanlanguage/SKILL.md"
+        text, found = re.subn(r"^Version: [0-9.]+", "Version: " + alias, skill.read_text(encoding="utf-8"), count=1,
+                              flags=re.M)
+        self.assertEqual(found, 1)
+        skill.write_text(text, encoding="utf-8")
+        for version in (alias, "0" + self.next, major_minor, self.next + ".0"):
+            self.assertIsNone(writer.version_key(version))
+            self.assert_refused_unchanged(
+                ["--version", version, "--checksum", ZEROS, "--date", "2026-12-13"],
+                f"{version!r} is not X.Y.Z in canonical form: 3 numbers that int() reads, none with a leading zero\n")
+
+    def test_a_kept_family_entry_that_is_no_pair_file_is_refused(self):
+        argv = self.flipped()
+        (self.root / "site" / "downloads" / "cleanlanguage-plugin-latest.zip").write_bytes(b"stray")
+        self.assert_refused_unchanged(
+            argv, "site/downloads/cleanlanguage-plugin-latest.zip is hosted, but it is not a version-named zip or "
+                  ".zip.sha256 sidecar of a hosted pair, so check 9 of tools/check-release-links.py would fail; "
+                  "remove it in the same pull request\n")
+
+    def test_a_kept_pair_above_the_current_version_is_refused(self):
+        argv = self.flipped()
+        self.host_pair(self.later(1))
+        self.assert_refused_unchanged(
+            argv, f"site/downloads hosts the pair of version {self.later(1)}, but this run leaves version "
+                  f"{self.next} current; no hosted version may be above the current version, so check 9 of "
+                  "tools/check-release-links.py would fail; remove that pair's files in the same pull request\n")
+
+    def test_a_kept_sums_that_names_a_version_with_no_hosted_pair_file_is_refused(self):
+        # SHA256SUMS names the version after self.next, none of whose 4 files is hosted beside the pair of
+        # self.next, and the placeholder run for the version after that one keeps it.
+        self.flipped()
+        (self.root / "site" / "downloads" / "SHA256SUMS").write_text(
+            f"{'a' * 64}  cleanlanguage-{self.later(1)}.zip\n{'b' * 64}  cleanlanguage-plugin-{self.later(1)}.zip\n",
+            encoding="utf-8")
+        self.assert_refused_unchanged(
+            ["--version", self.later(2), "--checksum", ZEROS, "--date", "2026-12-13"],
+            f"site/downloads/SHA256SUMS names version {self.later(1)}, but no file of its pair is hosted; host the "
+            "complete pair, or pass the published release checksum (--checksum) and --plugin-checksum")
+
+    def test_a_sixth_kept_pair_is_refused(self):
+        argv = self.flipped()
+        for patch in range(1, 6):
+            self.host_pair(f"0.0.{patch}")
+        self.assert_refused_unchanged(
+            argv, "6 version pairs are hosted, but at most 5 may be; remove the oldest pair's files, "
+                  "site/downloads/cleanlanguage-0.0.1.zip, site/downloads/cleanlanguage-0.0.1.zip.sha256, "
+                  "site/downloads/cleanlanguage-plugin-0.0.1.zip, "
+                  "site/downloads/cleanlanguage-plugin-0.0.1.zip.sha256, in the same pull request\n")
 
 
 class SiteEntryTypeTest(unittest.TestCase):
@@ -4489,6 +5038,15 @@ class SharedTextTest(unittest.TestCase):
                                   "tools/check-release-checksum-live.py")}
         self.assertEqual(len(set(texts.values())), 1, texts)
 
+    def test_the_plugin_sentence_pattern_is_1_text_in_the_writer_and_the_gate(self):
+        # The writer sets the number that check 10 reads, so both read 1 sentence: the pattern is 1 text in the 2
+        # tools, it reads the sentence of the fixtures, and its 1 group is the release number.
+        texts = {relative: assignment_pattern(relative, "PLUGIN_SENTENCE")
+                 for relative in ("tools/set-release-links.py", "tools/check-release-links.py")}
+        self.assertEqual(len(set(texts.values())), 1, texts)
+        self.assertEqual(writer.PLUGIN_SENTENCE.pattern, gate.PLUGIN_SENTENCE.pattern)
+        self.assertEqual(gate.PLUGIN_SENTENCE.findall(SENTENCE.format(v="1.0.14")), ["1.0.14"])
+
     def test_the_owned_rule_pattern_is_1_text_in_the_writer_and_check_7(self):
         self.assertEqual(writer.OWNED_RULE_PATH.pattern, headers_gate.OWNED_PATTERN.pattern)
 
@@ -4516,6 +5074,23 @@ class SharedTextTest(unittest.TestCase):
                            ("/downloads/cleanlanguage-8" "k.md x 302", False)):
             with self.subTest(line):
                 self.assertEqual(bool(gate.HOSTED_SKILL_LINE.search(line)), read)
+        # The retired instructions redirect names are the 6 sources that redirects_body writes under
+        # /downloads/cleanlanguage, and no other: each of their lines is passed over, and each of the 10 other names
+        # of their shape (an optional -instructions, an optional size or -short label, .md or .txt) is read, as a
+        # source and as a target.
+        body = writer.redirects_body(URL.format(v="1.0.14"), URL.format(v="1.0.14") + ".sha256")
+        retired = [line for line in body.split("\n") if line.startswith("/downloads/cleanlanguage")]
+        self.assertEqual(len(retired), 6, retired)
+        for line in retired:
+            with self.subTest(line):
+                self.assertIsNone(gate.HOSTED_SKILL_LINE.search(line))
+        for name in ("cleanlanguage.txt", "cleanlanguage-8k.txt", "cleanlanguage-11k.txt", "cleanlanguage-29k.txt",
+                     "cleanlanguage-short.txt", "cleanlanguage-instructions-8k.txt",
+                     "cleanlanguage-instructions-11k.txt", "cleanlanguage-instructions-29k.txt",
+                     "cleanlanguage-instructions-short.md", "cleanlanguage-instructions-short.txt"):
+            with self.subTest(name):
+                self.assertIsNotNone(gate.HOSTED_SKILL_LINE.search(f"/downloads/{name} /install/ 302"))
+                self.assertIsNotNone(gate.HOSTED_SKILL_LINE.search(f"/old /downloads/{name} 302"))
 
     def test_the_instructions_pattern_is_1_text_in_the_4_tools(self):
         texts = {relative: assignment_pattern(relative, "INSTRUCTIONS") for relative in LATCH_TOOLS}
@@ -4574,6 +5149,29 @@ class SharedTextTest(unittest.TestCase):
         self.assertIn(f'first_paired_version="{writer.FIRST_PAIRED_VERSION}"\n', script)
         self.assertIn("\nabove_first_paired() {\n", script)
         self.assertIn('\n  elif above_first_paired "${version}"; then\n', script)
+
+    def test_the_dry_run_latch_helpers_read_a_version_as_the_writer_does(self):
+        # Behaviour, beside the text held above: the 2 bash helpers of tools/release-dry-run.sh, taken from the
+        # script with its first_paired_version line and with comparable_version, which both call, and run in 1 bash
+        # process, succeed for exactly the versions for which below_first_paired and above_first_paired of the
+        # writer return True. A version with a number of 19 digits is the exception: the writer compares it, and the
+        # bash helpers read it as not below and as above.
+        script = (Path(__file__).resolve().parent / "release-dry-run.sh").read_text(encoding="utf-8")
+        parts = [re.search(r'^first_paired_version="[0-9.]+"\n', script, re.M).group(0)]
+        for name in ("comparable_version", "below_first_paired", "above_first_paired"):
+            parts.append(re.search(rf"^{name}\(\) \{{\n.*?^\}}\n", script, re.M | re.S).group(0))
+        versions = ("1.0.18", "1.0.19", "1.0.20", "0.9.99", "1.1.0", "2.0.0", "1.0", "1.0.019", "01.0.19",
+                    "1.0.19.0", "1.0.x", "", "0.0.999999999999999999")
+        too_long = ("0.0.1000000000000000000", "0.1000000000000000000.0")
+        probe = "".join(f"below_first_paired '{version}'; printf '%s ' \"$?\"\n"
+                        f"above_first_paired '{version}'; printf '%s\\n' \"$?\"\n" for version in versions + too_long)
+        done = subprocess.run(["bash", "-c", "".join(parts) + probe], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stdout, "".join(f"{int(not writer.below_first_paired(version))} "
+                                              f"{int(not writer.above_first_paired(version))}\n"
+                                              for version in versions) + "1 0\n" * len(too_long), done.stderr)
+        for version in too_long:
+            self.assertTrue(writer.below_first_paired(version), version)
 
 
 class PreTagBoundTest(unittest.TestCase):
@@ -5250,6 +5848,21 @@ class WriterGuardTest(unittest.TestCase):
             return "site-src/site.json could not be read: it does not exist"
 
         self.assert_refused_unchanged([("site-src/site.json removed", prepare)])
+
+    def test_a_site_json_with_a_member_name_written_twice_is_refused(self):
+        # json.loads() keeps the last of 2 members with 1 name, and the writer gives the generator the parsed file, so
+        # the generator's own refusal of the file does not run: the writer refuses a second base and a second id of
+        # a page entry itself (unique_members), each of which a plain json.loads() reads as the committed file.
+        def alter(old, new, name):
+            def prepare() -> str:
+                self.replace_once("site-src/site.json", old, new)
+                return f"site-src/site.json could not be read: the member name {name!r} appears twice in 1 object"
+            return prepare
+
+        self.assert_refused_unchanged([
+            ("a second base", alter('"base": "/",', '"base": "/draft/", "base": "/",', "base")),
+            ("a second id in a page entry", alter('{"id": "install",', '{"id": "copy", "id": "install",', "id")),
+        ])
 
 
 if __name__ == "__main__":

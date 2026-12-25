@@ -1,0 +1,113 @@
+Cross the app part of a required check run in the CI status tests (#375)
+
+tools/ci-status.py counts a required GitHub Actions job only when its
+check run carries the exact display name and the github-actions app
+slug. It does not compare the app id, but an id that is neither an
+integer nor null makes the whole reading unreadable. The earlier
+fixtures of tools/test-ci-status.sh built the app part of a run as 1
+fixed piece, so most pairings of a slug with an id were never read.
+
+This change adds 174 lines to tools/test-ci-status.sh and removes 2.
+171 of the added lines hold 263 new cases and their comments. The
+other 3 replace the 2 removed lines, a comment on the 2 earlier cases
+that refuse a duplicate id or slug in the app object. That comment
+said that a second id, like a second slug, could make a run of another
+app read as the pinned one. No required check is matched by id, so a
+second id could only hide a malformed first one, and the new comment
+says so. No earlier case is changed, and tools/ci-status.py is not
+changed either.
+
+255 of the cases are a matrix, 85 at each of 3 positions of the Plugin
+manifests run in the reading: first, middle and last. It crosses:
+
+- the app: absent, null, 4 values that are neither an object nor null,
+  or an object;
+- the slug: absent, null, the exact github-actions slug, or 1 of 4 near
+  forms that differ from it in case or in a space at 1 end;
+- the id: absent, null, the github-actions app id 15368, another
+  integer, 0, an integer above 2 to the 63, a negative integer, a
+  numeric string, true, false or a float.
+
+At each position, 2 of the 85 cases give a slug that is neither a
+string nor null, the number 7, with 2 ids only.
+
+In every case of the matrix each of the 6 runs of the reading is
+completed with success, and the reading is for the base main. 5 runs
+are fixed: the other 4 required runs under the github-actions slug
+with no id, and a Cloudflare Pages run. Only the app part of the
+Plugin manifests run varies. The integer ids of the matrix are 15368,
+85455, 0, 9223372036854775809 and -1. At each position the cases read:
+
+- green (exit 0): the exact slug with an absent or null id or 1 of
+  those 5 integers;
+- not green (exit 2), with Plugin manifests named as not registered:
+  an absent or null app, and an absent, null or near slug with an
+  absent or null id or 1 of those 5 integers;
+- unreadable (exit 3): each of the 4 apps that are neither an object
+  nor null; each slug of the list above with the id "15368", true,
+  false or 15368.0; and the slug 7 with the id 15368 or "15368".
+
+72 cases of the matrix pair 1 of those 4 ids with an absent, null or
+near slug.
+
+The comments give rules behind these verdicts, some with the place
+where the rule is written. That the slug is compared as a whole string
+stands in the header of the test file and in the matcher of the tool,
+not in the header of the tool. Which error is named when the slug and
+the id are both malformed follows the reading order of the code. The
+digit limit below belongs to the interpreter.
+
+The other 8 cases stand outside the matrix. 4 give each of the other 4
+required runs a near slug, and the reading names that check. 2 put the
+Plugin manifests run on page 2 of 2, once with the exact slug and once
+with a near slug.
+
+The last 2 hold the behaviour of the Python that runs the tool, not a
+rule of the tool. By default, CPython 3.11 and later convert a decimal
+string of up to 4300 digits to an integer and refuse a longer one. The
+largest id of 4300 digits reads green, and the smallest positive id of
+4301 digits makes the reading unreadable. On a Python without that
+default the second case fails although the tool is unchanged, and the
+workflow that runs this suite does not pin a Python version.
+
+The known gaps of the new cases follow. The list may not be complete.
+
+- A pass needs 2 readings with the same checks. The app id is not part
+  of that comparison, so 2 readings that differ only in an app id
+  confirm each other. No case holds this.
+- Every fixture with a malformed id serves it on the first reading, so
+  no case holds the check of the id on a later reading. The same is
+  true of an app that is neither an object nor null and of a slug that
+  is neither a string nor null: no case of the suite holds either
+  check on a reading after the first.
+- No new case gives a required run an id that is an array or an object.
+  Earlier cases give the ids [], {} and [85455] to the Cloudflare Pages
+  run and the ids [], {} and [9] to a github-actions run named extra.
+  Neither is a required run.
+- No new case gives a slug that is neither a string nor null an id other
+  than 15368 and the string "15368". An earlier case pairs such a slug
+  with the id 85455 on the Cloudflare Pages run.
+- The digit limit is not tested for a negative integer.
+- The matrix is not crossed with --base draft or with --wait.
+- The needle of the 4301-digit case ends at the exception type,
+  ValueError, which a duplicate JSON key would raise too. The payload of
+  the case holds no duplicate key.
+- No case of the suite gives a run with a required display name under
+  another app slug the conclusion skipped or neutral, so no case holds
+  that the tool counts such a completed run as passed.
+- No case of the suite gives the app object a key other than slug and
+  id.
+- No case of the suite gives a run with a required display name an
+  empty slug.
+- The only id over the digit limit, the 4301-digit one, is given only
+  under the exact slug.
+- The 2 earlier cases of a duplicate key in the app object stand on
+  the Cloudflare Pages run, and both values of the duplicate id are
+  integers. No case gives the app object of a required run a duplicate
+  slug or id, or any app object a duplicate id whose first value is
+  malformed.
+- In every new case the run whose app part varies is completed with
+  success: none gives it another conclusion or an unfinished status.
+
+bash tools/test-ci-status.sh, run on this text of the file, exits 0 and
+prints 1693 ok lines.

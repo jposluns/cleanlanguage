@@ -29,6 +29,13 @@ it; a reading case requires that. A command line that is neither such a run text
 an exception fails, so does a command line that repeats, and so does an entry of EXCEPTIONS that
 names no step of a selected workflow.
 
+Header. Each entry of EXCEPTIONS holds the words with which the header of the script names its
+step, the comment lines after the script's first line and before its first line that is no
+comment. 4 header cases require that header, with every run of white space made 1 space, to hold
+the words of every entry, and that header without each of the 3 distinct words in turn to fail,
+naming them. So a step added to EXCEPTIONS fails until the header names it in the words that the
+entry gives; the cases read those words alone, not the rest of the header.
+
 Install step. The exception for the install step of plugin-validate.yml is keyed on its whole run
 text, INSTALL_RUN, so a step that differs from it in any way fails as a run text that the script
 does not run. INSTALL_GUARDS writes out each check of that step a second time, as a label and its
@@ -155,10 +162,10 @@ makes the script exit 1, naming that command with exit 127, while every other co
 once; with the script's standard output on /dev/full the script exits 1, naming the failed write;
 with that output a pipe that this test closes after reading exactly the line of the first replay
 banner, and one it closes after exactly the last, while the matched command's padded output
-overfills any pipe buffer, so the close always lands before the script can pass the matched banner
-and every write after that banner fails, the script exits 1, naming the failed write, with every
-command run exactly once; the padded replay's cat fails there too, and exactly 1 write of the
-runner's own output fails, after which the run stops at once; a stub that stops its own process
+overfills any pipe buffer, so the close always lands before the script can pass the matched
+banner, the script exits 1, naming the failed write, with every command run exactly once; the
+padded replay's cat fails on the closed pipe, and exactly 1 write of the runner's own output
+fails, after which the run stops at once; a stub that stops its own process
 group makes the script exit 1, naming a wait -n that reaped no started job, while every command
 runs exactly once and cleanup still reaps the stopped group and removes the work folder; a stub
 that leaves a read-only folder holding a file in its private TMPDIR still ends in exit 0, since the
@@ -183,9 +190,22 @@ a $0 that starts with a dash still resolves the repository root, through dirname
 so every command runs exactly once and the script exits 0; a copy of the script in which 1 run
 line is replaced by a direct append to the declared array exits 1 with no command run, naming
 the run-line count mismatch, a case that fails without the script's count of its own run lines;
-RUN_ALL_CHECKS_JOBS set to 0, to empty, to 65 or to abc makes the script exit 1 with no command run;
+RUN_ALL_CHECKS_JOBS set to 0, to empty, to 65 or to abc makes the script exit 1 with no command run,
+naming the refused job count; 9 copies of the script, each with 1 edit that trips 1 guard, exit 1
+with no command run, naming that guard: a run line with no command, with an empty argument and
+with an argument holding white space, a start-order entry that no run line declares, that 2 run
+lines declare and that is named twice, python3 failing on the default job count and printing 9
+for it, both with RUN_ALL_CHECKS_JOBS unset, and the bash floor raised to 99, a case that holds
+the message and the exit of the floor and not its comparison with 5.1, since BASH_VERSINFO
+cannot be set;
 with RUN_ALL_CHECKS_JOBS unset, the default job count runs every command exactly once and the script
-exits 0. A case whose script does not exit within a wait's time bound has the process group the
+exits 0. No case trips these guards of the script: the bash floor on a bash older than 5.1, a
+failed read of the script's own file for the count of run lines, a failed dirname, cd or pwd on
+the way to the repository root, a work folder or a private TMPDIR that cannot be made, a fork
+that starts no new background job, a wait -n that reaps a pid the script did not start, a
+receipt write that fails inside a job, and, in plugin_manifests, a plugin-validate.yml that pins
+no CLAUDE_CODE_VERSION, a claude --version that fails and a staging folder that cannot be made.
+A case whose script does not exit within a wait's time bound has the process group the
 script leads killed and the timeout named as that case's failure, with the bash version the script
 ran under and the process state of the hung script, its State line of /proc/<pid>/status and its
 wchan, each read before that kill, in the failure text, so a blocked child in that
@@ -226,6 +246,22 @@ kill and the reap; a kill or reap Exception propagates over a read Exception but
 note added to a read interrupt, which propagates in its place with its cause and context
 untouched; a kill or reap interrupt propagates itself, the read's exception its context; and a
 kill that fails is never followed by the unbounded wait for a script that was never killed.
+
+Cleanup waits. 15 cleanup wait cases compare the script with CLEANUP_TEXT, the whole text of its
+cleanup function as this test records it, since a bare wait there can loop forever after a
+trapped signal. The committed script must pass cleanup_wait_failures, which states the 3
+conditions and what still passes: the script holds the recorded text exactly once, starting at
+the start of a line; it holds exactly 1 definition of cleanup, in any spelling that the check
+counts; and the line trap cleanup EXIT stands in it exactly once, after that text. Nothing inside
+the function is parsed, so a change to cleanup fails until CLEANUP_TEXT changes with it. 14
+altered copies of the script, each written to a temporary folder, must each fail: a bare wait in
+place of the reaping loop, no reaping loop, the reaping loop before the loops that send TERM and
+KILL, a bare wait after a brace group whose first line ends in a comment that holds "; }" and
+whose closing brace stands in column 0, a bare wait after an expansion over 2 lines with a quoted
+closing brace on its first line and its own closing brace in column 0, a second cleanup function
+in each of 3 spellings, no cleanup function, a script cut off inside cleanup, the recorded text
+after false && on its first line, no line trap cleanup EXIT, that line twice, and that line
+before the function alone.
 
 The cases pin the commands, not the script's other shell text, so the test also fails unless the
 sha256 of the committed script is SCRIPT_SHA256. To change the script, read the whole change,
@@ -278,7 +314,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "tools" / "run_all_checks.sh"
 # The sha256 of the committed bytes of SCRIPT; a reviewer records a new digest only after reading
 # the change to SCRIPT.
-SCRIPT_SHA256 = "dfe2d80cacf9a9d56d0dcda8490ba20d5f65222366d7344e7a62c5cfcadea3c5"
+SCRIPT_SHA256 = "bd8a4993815aa0a04a228aa72678bbd6524651bd908e0d167b4787d1eb100662"
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 PIN_WORKFLOW = WORKFLOWS / "plugin-validate.yml"
 STAGED_RUN = "\n".join((
@@ -520,24 +556,30 @@ def install_variants() -> tuple:
     return tuple((label, "\n".join(run)) for label, run in variants)
 
 
-# (workflow, run text): the command line of the script that stands in for that step, and why.
+# The words with which the header of the script names the steps of the Plugin manifests job.
+MANIFESTS_WORDS = "the 5 run texts of the Plugin manifests job"
+# (workflow, run text): the command line of the script that stands in for that step, why, and the
+# words with which the header of the script names the step, which header_failures requires of it.
 EXCEPTIONS = {
     ("plugin-validate.yml", INSTALL_RUN):
         ("plugin_manifests", "the script installs nothing and runs no install.cjs; it checks the pinned "
          "version instead, the shape check of tools/test-ci-status.sh reads the 3 pins, and "
-         "install_cases reads the checks of this step"),
+         "install_cases reads the checks of this step", MANIFESTS_WORDS),
     ("plugin-validate.yml", "claude --version"):
-        ("plugin_manifests", "the script reads claude --version and compares it with the pin"),
+        ("plugin_manifests", "the script reads claude --version and compares it with the pin", MANIFESTS_WORDS),
     ("plugin-validate.yml", STAGED_RUN):
-        ('claude plugin validate "${staged}/skills" --strict', "the script stages every skill the same way"),
+        ('claude plugin validate "${staged}/skills" --strict', "the script stages every skill the same way",
+         MANIFESTS_WORDS),
     ("pr-text.yml", 'python3 -I tools/check-pr-text.py --event "$GITHUB_EVENT_PATH"'):
         ("python3 -I tools/test-check-pr-text.py",
-         "the suite runs the gate's --event mode on payload fixtures, not on the pull request's own payload"),
+         "the suite runs the gate's --event mode on payload fixtures, not on the pull request's own payload",
+         "the event step of pr-text.yml"),
     ("workflow-isolation.yml", "bash --version"):
         ("python3 -I tools/test-run-all-checks.py",
          "the step only prints the runner's bash version, as evidence for a run in which the step after "
          "it times out; it checks nothing, and this test reports the same version in a timed-out "
-         "behaviour case's failure text"),
+         "behaviour case's failure text",
+         "The bash --version step of workflow-isolation.yml"),
 }
 RUN_LINE = re.compile(r"run (.+)")
 CLAUDE_LINE = re.compile(r"  (claude .+) \|\| status=1")
@@ -683,6 +725,191 @@ def serial_class_lines(path: Path = SCRIPT) -> list:
     return re.findall(r'  "([^"\n]*)"', match.group(1))
 
 
+# The whole text of the cleanup function of the script, every byte from the line cleanup() { to
+# its closing brace, a comment in it included, as cleanup_wait_failures requires the script to
+# hold it. This text reaps each recorded job leader with a wait that names its pid, since a bare
+# wait can loop forever after a trapped signal interrupts the pool's wait -n -p. A change to
+# cleanup in the script needs a reviewed change of this text in the same pull request.
+CLEANUP_TEXT = """cleanup() {
+  trap '' HUP INT TERM QUIT PIPE
+  local pid
+  for pid in $(jobs -p); do
+    live[$pid]=1
+  done
+  for pid in "${!live[@]}"; do
+    kill -s TERM -- "-$pid" 2>/dev/null
+    kill -s CONT -- "-$pid" 2>/dev/null
+  done
+  if [ "${#live[@]}" -gt 0 ]; then
+    python3 -I -c 'import time; time.sleep(1)' 2>/dev/null
+  fi
+  for pid in "${!live[@]}"; do
+    kill -s KILL -- "-$pid" 2>/dev/null
+    kill -s CONT -- "-$pid" 2>/dev/null
+  done
+  for pid in "${!live[@]}"; do
+    wait -- "$pid" 2>/dev/null
+  done
+  if [ -n "${work:-}" ]; then
+    chmod -R u+rwx "$work" 2>/dev/null
+    rm -rf "$work" || { echo "run_all_checks: the work folder could not be removed" >&2; exit 1; }
+  fi
+}
+"""
+# The line of the script that sets the exit trap to cleanup.
+CLEANUP_TRAP = "trap cleanup EXIT"
+# What a failure of cleanup_wait_failures ends with: one on the recorded text or on the count of
+# the definitions with CLEANUP_WHY, one on the line of the exit trap with CLEANUP_TRAP_WHY.
+CLEANUP_WHY = ("the recorded text reaps each recorded job leader with a wait that names its pid, "
+               "since a bare wait can loop forever after a trapped signal, so a change to cleanup "
+               "needs a reviewed change of CLEANUP_TEXT in tools/test-run-all-checks.py too")
+CLEANUP_TRAP_WHY = ("this check passes only a script that sets its exit trap to cleanup with that "
+                    "1 line, so a change to it needs a reviewed change of this check too")
+# The reaping loop of CLEANUP_TEXT and the lines before it that send the signals;
+# CLEANUP_WAIT_EDITS alters them.
+CLEANUP_LOOP = (
+    '  for pid in "${!live[@]}"; do\n'
+    '    wait -- "$pid" 2>/dev/null\n'
+    '  done\n'
+)
+CLEANUP_SIGNALS = (
+    '  for pid in "${!live[@]}"; do\n'
+    '    kill -s TERM -- "-$pid" 2>/dev/null\n'
+    '    kill -s CONT -- "-$pid" 2>/dev/null\n'
+    '  done\n'
+    '  if [ "${#live[@]}" -gt 0 ]; then\n'
+    "    python3 -I -c 'import time; time.sleep(1)' 2>/dev/null\n"
+    '  fi\n'
+    '  for pid in "${!live[@]}"; do\n'
+    '    kill -s KILL -- "-$pid" 2>/dev/null\n'
+    '    kill -s CONT -- "-$pid" 2>/dev/null\n'
+    '  done\n'
+)
+# The altered copies of the script that cleanup_wait_cases requires to fail. Each entry is a
+# label, the edits that make the copy, applied in order, and a text that 1 failure of the copy
+# must hold. An edit is a text that the script must hold exactly once and the text that replaces
+# it in the copy, or None for a copy cut off after that text.
+CLEANUP_DIFFERS = "differs from the recorded text, which the script holds 0 times"
+CLEANUP_SECOND = "holds 2 definitions of a cleanup function"
+CLEANUP_HEAD_LINE = "\ncleanup() {\n"
+CLEANUP_TRAP_LINE = "\n" + CLEANUP_TRAP + "\n"
+CLEANUP_WAIT_EDITS = (
+    ("a bare wait in place of the reaping loop", ((CLEANUP_LOOP, "  wait\n"),), CLEANUP_DIFFERS),
+    ("no reaping loop", ((CLEANUP_LOOP, ""),), CLEANUP_DIFFERS),
+    ("the reaping loop before the loops that send TERM and KILL",
+     ((CLEANUP_SIGNALS + CLEANUP_LOOP, CLEANUP_LOOP + CLEANUP_SIGNALS),), CLEANUP_DIFFERS),
+    ("a bare wait after a brace group whose first line ends in a comment that holds a "
+     "semicolon and a closing brace", ((CLEANUP_LOOP, CLEANUP_LOOP + "  { : # ; }\n}\n  wait\n"),),
+     CLEANUP_DIFFERS),
+    ("a bare wait after an expansion over 2 lines with a quoted closing brace on its first line",
+     ((CLEANUP_LOOP, CLEANUP_LOOP + "  : ${x:-'}'\n}\n  wait\n"),), CLEANUP_DIFFERS),
+    ("a second cleanup function later in the script",
+     ((CLEANUP_TRAP_LINE, "\ncleanup () {\n  wait\n}" + CLEANUP_TRAP_LINE),), CLEANUP_SECOND),
+    ("a second cleanup function after the word function",
+     ((CLEANUP_TRAP_LINE, "\nfunction cleanup {\n  wait\n}" + CLEANUP_TRAP_LINE),), CLEANUP_SECOND),
+    ("a second cleanup function whose name a backslash and a line feed split",
+     ((CLEANUP_TRAP_LINE, "\nclean\\\nup() {\n  wait\n}" + CLEANUP_TRAP_LINE),), CLEANUP_SECOND),
+    ("no cleanup function", ((CLEANUP_HEAD_LINE, "\ntidy() {\n"),),
+     "holds 0 definitions of a cleanup function"),
+    ("a script cut off inside cleanup", ((CLEANUP_LOOP, None),), CLEANUP_DIFFERS),
+    ("the recorded text after false && on its first line",
+     ((CLEANUP_HEAD_LINE, "\nfalse && cleanup() {\n"),), "but not from the start of a line"),
+    ("no line that sets the exit trap to cleanup", ((CLEANUP_TRAP_LINE, "\n"),),
+     f"holds the line {CLEANUP_TRAP} 0 times"),
+    ("the line that sets the exit trap to cleanup twice",
+     ((CLEANUP_TRAP_LINE, CLEANUP_TRAP_LINE + CLEANUP_TRAP + "\n"),),
+     f"holds the line {CLEANUP_TRAP} 2 times"),
+    ("the line that sets the exit trap to cleanup before the function alone",
+     ((CLEANUP_TRAP_LINE, "\n"), (CLEANUP_HEAD_LINE, CLEANUP_TRAP_LINE + "cleanup() {\n")),
+     "before the end of the recorded text"),
+)
+
+
+def cleanup_wait_failures(path: Path = SCRIPT) -> list:
+    """The ways in which the script at path fails the comparison of its cleanup function with
+    CLEANUP_TEXT, as a list of failure texts, empty when it passes. A bare wait, which names no
+    pid, can loop forever after a trapped signal interrupts the pool's wait -n -p, printing that
+    a pid is not a child of this shell and never returning, so the recorded text reaps each
+    recorded job leader with a wait of its own. tools/test-run-all-checks-term-stress.py is the
+    manual tool that can reproduce that hang; this check is the deterministic guard that the
+    battery runs. It compares text and parses nothing inside the function. The script passes
+    only when all 3 of these hold:
+
+    - It holds CLEANUP_TEXT, the whole function from the line cleanup() { to its closing brace,
+      exactly once, and that 1 copy starts at the start of a line.
+    - It holds exactly 1 definition of cleanup. Once each backslash that a line feed follows is
+      taken out with that line feed, a definition is counted wherever the word function, white
+      space and the word cleanup stand, or the word cleanup and a pair of parentheses, with or
+      without white space.
+    - The line trap cleanup EXIT stands in it exactly once, after that copy.
+
+    A failure of the first 2 conditions says how cleanup differs from the recorded text, why
+    that text waits for each named pid, and that a change to cleanup needs a reviewed change of
+    CLEANUP_TEXT too; a failure of the third names the count or the place of that line.
+
+    Residual: the check closes a change to the text that it compares and nothing else. Text
+    outside the function that changes what runs still passes, such as a later definition of
+    cleanup that a sourced file makes, or that eval makes from text in which the count above
+    finds no definition, another exit trap, or a redefined kill or wait."""
+    name = path.name
+    text = path.read_bytes().decode("utf-8")
+    found = []
+    held = text.count(CLEANUP_TEXT)
+    start = text.find(CLEANUP_TEXT)
+    if held != 1:
+        found.append(f"cleanup in {name} differs from the recorded text, which the script holds "
+                     f"{held} times, not exactly once; {CLEANUP_WHY}")
+    elif start > 0 and text[start - 1] != "\n":
+        found.append(f"cleanup in {name} differs from the recorded text, which the script holds "
+                     f"once, but not from the start of a line; {CLEANUP_WHY}")
+    spelled = len(re.findall(r"\bfunction\s+cleanup\b|\bcleanup\s*\(\s*\)",
+                             text.replace("\\\n", "")))
+    if spelled != 1:
+        found.append(f"{name} holds {spelled} definitions of a cleanup function, not the 1 of the "
+                     f"recorded text; {CLEANUP_WHY}")
+    traps = [match.start() for match in re.finditer(f"^{re.escape(CLEANUP_TRAP)}$", text, re.M)]
+    if len(traps) != 1:
+        found.append(f"{name} holds the line {CLEANUP_TRAP} {len(traps)} times, not exactly once "
+                     f"after the recorded text of cleanup; {CLEANUP_TRAP_WHY}")
+    elif held == 1 and traps[0] < start + len(CLEANUP_TEXT):
+        found.append(f"{name} holds the line {CLEANUP_TRAP} before the end of the recorded text "
+                     f"of cleanup, not after it; {CLEANUP_TRAP_WHY}")
+    return found
+
+
+def cleanup_wait_cases(failures: list) -> int:
+    """The cleanup wait cases. The committed script must pass cleanup_wait_failures, and each
+    altered copy of CLEANUP_WAIT_EDITS, written in turn to a temporary folder, must fail it with
+    the failure that its entry names; a copy that cannot be made, because the script no longer
+    holds a text to alter exactly once, fails its case too. Returns the count of the cases, 1 for
+    the committed script and 1 for each altered copy, whatever they find."""
+    failures.extend(cleanup_wait_failures())
+    text = SCRIPT.read_bytes().decode("utf-8")
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = Path(tmp) / SCRIPT.name
+        for label, edits, want in CLEANUP_WAIT_EDITS:
+            altered = text
+            for old, new in edits:
+                if text.count(old) != 1 or altered.count(old) != 1:
+                    failures.append(f"cleanup wait, {label}: tools/run_all_checks.sh holds the text "
+                                    f"{old!r} {text.count(old)} times, not once, or an earlier "
+                                    "edit of the entry changed that, so no altered copy was made")
+                    altered = None
+                    break
+                if new is None:
+                    altered = altered[:altered.index(old) + len(old)]
+                else:
+                    altered = altered.replace(old, new)
+            if altered is None:
+                continue
+            copy.write_bytes(altered.encode("utf-8"))
+            found = cleanup_wait_failures(copy)
+            if not any(want in failure for failure in found):
+                failures.append(f"cleanup wait, {label}: the altered copy gave the failures "
+                                f"{found!r}, none of which holds {want!r}")
+    return 1 + len(CLEANUP_WAIT_EDITS)
+
+
 def coverage(failures: list) -> tuple:
     steps, count = workflow_steps(failures)
     lines = script_lines()
@@ -710,6 +937,38 @@ def coverage(failures: list) -> tuple:
             failures.append(f"the command line {line!r} of tools/run_all_checks.sh is no run text of a "
                             "selected workflow")
     return count, len(steps), lines
+
+
+def header_text(text: str) -> str:
+    """The header of the script text: its comment lines after the first line and before the first
+    line that is no comment, each without its number sign, with every run of white space made 1
+    space, so words that the header wraps over 2 lines are found."""
+    header = []
+    for line in text.split("\n")[1:]:
+        if not line.startswith("#"):
+            break
+        header.append(line[1:])
+    return " ".join(" ".join(header).split())
+
+
+def header_failures(header: str) -> list:
+    """A failure for each entry of EXCEPTIONS whose header words header does not hold."""
+    return [f"the header of tools/run_all_checks.sh lacks the words {words!r}, with which it names the "
+            f"exception for {key[0]} {key[1][:40]!r}"
+            for key, (_, _, words) in EXCEPTIONS.items() if words not in header]
+
+
+def header_cases(failures: list) -> int:
+    """The header cases. The header of the committed script must hold the header words of every
+    entry of EXCEPTIONS, and that header without each of those words in turn must fail, naming the
+    words; the count of cases."""
+    header = header_text(SCRIPT.read_bytes().decode("utf-8"))
+    failures += header_failures(header)
+    each = sorted({words for _, _, words in EXCEPTIONS.values()})
+    for words in each:
+        if not any(repr(words) in failure for failure in header_failures(header.replace(words, ""))):
+            failures.append(f"header, without the words {words!r}: header_failures does not name them")
+    return 1 + len(each)
 
 
 def install_problems(run: str) -> list:
@@ -1227,7 +1486,7 @@ def run_case(lines: list, pinned: tuple, failures: list, codes: str = "", versio
     full_stdout, the script's standard output is /dev/full, so its every write to it fails. With
     close_stdout_after, the script's standard output is a pipe that this test stops reading, and
     closes, as soon as the read line is exactly that text, with SIGPIPE ignored at the script's
-    start, so bash cannot trap PIPE and every write of the script's own output after the matched
+    start, so bash cannot trap PIPE and a write to that pipe after the matched
     line fails with an error instead of a signal; the caller pads the matched command's stub, so
     the script is still blocked on that command's captured output when the close lands, never past
     it, and the race on the pipe buffer is gone; what was read stands in for the captured output.
@@ -1682,8 +1941,8 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
 
     # The close lands after the test reads exactly the matched banner line, and the matched
     # command's stub is padded, so the script is still blocked writing that command's captured
-    # output when its standard output closes: every write after the matched banner fails,
-    # whatever the pipe buffer held, with no timing left in the case.
+    # output when its standard output closes: that write fails, and so does the runner's next
+    # write to it, whatever the pipe buffer held, with no timing left in the case.
     for label, target in (("a write failing after the first replay banner", declared[0]),
                           ("a write failing after the last replay banner", declared[-1])):
         cases += 1
@@ -2047,6 +2306,47 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
         if code != 1 or log:
             failures.append(f"{label}: the script exits {code} with the calls {calls(log)!r}, "
                             "not 1 with no command run")
+        # Without the job-count guard a count of 0, of empty or of abc still ends in exit 1 with no
+        # command run, through the pool, so the guard's own words are required too.
+        if "not an integer from 1 to 64" not in output:
+            failures.append(f"{label}: the output does not name the refused job count\n{output[-2000:]}")
+
+    # Guards that end the run before any command starts, each as a label, the job count, the edit
+    # of the script copy that trips the guard, and the words with which the script must name it:
+    # the 3 refusals of the function run, on 1 run line; the 3 refusals of the start-order check,
+    # on the first serial_class entry or on its run line; the 2 checks of the default job count,
+    # with RUN_ALL_CHECKS_JOBS unset and the text that python3 runs replaced; and the bash floor.
+    # BASH_VERSINFO cannot be set, so the floor case raises the floor in the script copy to 99
+    # and holds only the message and the exit of that guard, not its comparison with 5.1.
+    line = unique_py[7]
+    entry = serial[0] if serial else ""
+    count = "print(min(os.cpu_count() or 1, 8))"
+    for label, value, edit, words in (
+            ("a run line with no command", 4, (f"run {line}\n", "run\n"), "a run line declares no command"),
+            ("a run line with an empty argument", 4, (f"run {line}\n", f"run {line} ''\n"),
+             "a run line holds an empty argument"),
+            ("a run line with an argument holding white space", 4, (f"run {line}\n", f"run {line} 'a b'\n"),
+             "the run argument a b holds white space"),
+            ("a start-order entry that no run line declares", 4, (f'  "{entry}"\n', f'  "{entry} --absent"\n'),
+             f"the start order names {entry} --absent, which no run line declares"),
+            ("a start-order entry that 2 run lines declare", 4, (f"run {entry}\n", f"run {entry}\nrun {entry}\n"),
+             f"the start order names {entry}, which more than 1 run line declares"),
+            ("a start-order entry named twice", 4, (f'  "{entry}"\n', f'  "{entry}"\n  "{entry}"\n'),
+             f"the start order names {entry} twice"),
+            ("python3 failing on the default job count", None, (count, "raise SystemExit(1)"),
+             "python3 reported no processor count for the default job count"),
+            ("python3 printing 9 as the default job count", None, (count, "print(9)"),
+             "python3 printed 9, not a default job count from 1 to 8"),
+            ("the bash floor raised to 99", 4,
+             ('[ "${BASH_VERSINFO[0]:-0}" -lt 5 ]', '[ "${BASH_VERSINFO[0]:-0}" -lt 99 ]'),
+             "bash 5.1 or later is required")):
+        cases += 1
+        code, log, output = run_case(lines, pinned, failures, jobs=value, script_sub=edit)
+        if code != 1 or log:
+            failures.append(f"{label}: the script exits {code} with the calls {calls(log)!r}, "
+                            "not 1 with no command run")
+        if words not in output:
+            failures.append(f"{label}: the output does not hold {words!r}\n{output[-2000:]}")
 
     cases += 1
     code, log, output = run_case(lines, pinned, failures, jobs=None)
@@ -2750,6 +3050,8 @@ def main() -> int:
         digest = hashlib.sha256(SCRIPT.read_bytes()).hexdigest()
         if digest != SCRIPT_SHA256:
             failures.append(f"tools/run_all_checks.sh has sha256 {digest}, not the reviewed {SCRIPT_SHA256}")
+        waits = cleanup_wait_cases(failures)
+        headers = header_cases(failures)
         reads = reading(failures)
         installs = install_cases(failures)
         count, steps, lines = coverage(failures)
@@ -2765,7 +3067,7 @@ def main() -> int:
         return 1
     print(f"OK: {count} workflows, {steps} run steps, {len(lines)} command lines in tools/run_all_checks.sh, "
           f"{cases} behaviour cases, {reads} reading cases, {installs} install step cases, "
-          f"{evidence} hung evidence cases")
+          f"{evidence} hung evidence cases, {waits} cleanup wait cases, {headers} header cases")
     return 0
 
 

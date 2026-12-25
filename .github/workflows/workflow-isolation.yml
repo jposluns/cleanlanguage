@@ -62,7 +62,7 @@ name: Workflow launch isolation
 # in a job with no if:. It also fails unless the triggers of
 # release-dry-run.yml are exactly a bare pull_request, a push on main and a
 # bare workflow_dispatch, and that workflow has exactly 1 job, dry-run,
-# whose timeout-minutes is the integer 30, with no if: or continue-on-error
+# whose timeout-minutes is the integer 45, with no if: or continue-on-error
 # on that job and no if:, continue-on-error or timeout-minutes on any of its
 # steps. See that test for what it does not catch. portable-text-sync.yml
 # also runs it, but a pull request that adds a filter to that workflow which

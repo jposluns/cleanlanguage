@@ -13,7 +13,7 @@ name: Portable text sync
 # here rather than at release time. For all else that it checks, and for
 # what it does and does not prove, see tools/check-portable-text-sync.sh.
 #
-# The second checks that site/instructions/index.html still embeds the portable
+# The second checks that site/for-ai/index.html still embeds the portable
 # text exactly, and that it carries no inline script or style. The page renders
 # the text statically because the site's own pages must not use inline code;
 # the security policy allows inline scripts, so a browser would not block one,

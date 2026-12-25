@@ -4,9 +4,31 @@
            <p class="vh" role="status" data-picker-status></p>
            <section id="claude" data-family-section="claude">...</section>
    Without this script every section stays visible and the links are plain in-page anchors.
-   Accepts ?ai=<family> and #<family> on load, and follows later hash changes. */
+   Accepts ?ai=<family> and #<family> on load, and follows later hash changes.
+   From 1.18.0, the opt-in forward of a split install landing (specification 7.12, "Split mode"): on a page with an
+   element carrying data-picker-forward, a known ?ai=<family> value replaces the address with the href of that
+   page's own link carrying data-family-link="<family>", so the reader lands on that assistant's page. An unknown
+   value, or none, leaves the page alone; the address is only ever one of the page's own links, never one taken from
+   the query. data-picker-alias on the same element maps old values to families, as space-separated old:new pairs
+   (data-picker-alias="other:other-ai"). */
 (function () {
   "use strict";
+  var forward = document.querySelector("[data-picker-forward]");
+  if (forward) {
+    var asked = /[?&]ai=([a-z-]+)/.exec(location.search);
+    if (asked) {
+      var wanted = asked[1];
+      (forward.getAttribute("data-picker-alias") || "").split(/\s+/).forEach(function (pair) {
+        var parts = pair.split(":");
+        if (parts.length === 2 && parts[0] === wanted && parts[1]) { wanted = parts[1]; }
+      });
+      var target = null;
+      Array.prototype.forEach.call(document.querySelectorAll("a[data-family-link]"), function (a) {
+        if (!target && a.getAttribute("data-family-link") === wanted && a.getAttribute("href")) { target = a.href; }
+      });
+      if (target) { location.replace(target); return; }
+    }
+  }
   var picker = document.querySelector("[data-picker]");
   if (!picker) { return; }
   var links = picker.querySelectorAll("a[data-family-link]");

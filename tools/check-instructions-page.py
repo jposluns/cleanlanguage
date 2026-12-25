@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check the instructions page renders the portable text exactly, and statically.
 
-``site/instructions/index.html`` shows the full Clean Language rule set so a
+``site/for-ai/index.html`` shows the full Clean Language rule set so a
 reader can copy it without downloading anything. The text is embedded in the
 page rather than fetched at runtime, which means the page now holds a second copy
 of ``site/downloads/cleanlanguage-instructions.md`` and the 2 can drift. This
@@ -140,7 +140,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SOURCE = REPO_ROOT / "site" / "downloads" / "cleanlanguage-instructions.md"
-PAGE = REPO_ROOT / "site" / "instructions" / "index.html"
+PAGE = REPO_ROOT / "site" / "for-ai" / "index.html"
 # (page, the copy button the template puts first in the block, or None)
 COPY_BUTTON = '<button class="copy" type="button" data-copy="instructions-text" hidden>Copy</button>'
 PAGES = [(PAGE, COPY_BUTTON)]
