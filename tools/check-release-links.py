@@ -180,7 +180,12 @@ What it verifies
    ``<sha256>  cleanlanguage-plugin-<v>.zip`` (SUMS_LINES, canonical
    components, so no 2 spellings name 1 version), each ended by LF;
    a file that is not, or cannot be read, is a failure, never the unhosted
-   state. The layout is paired once any skill-family file or plugin sidecar
+   state. Beside a file that is not, the short paths are judged as above,
+   except that in the paired layout, while ``release.json`` holds the zero
+   placeholder, no ``/download/checksum`` line is demanded: the only state
+   that passes there once the file is whole is the pre-tag window, whose
+   line names the sidecar of the version that the file names.
+   The layout is paired once any skill-family file or plugin sidecar
    is hosted; then every hosted version is a complete pair (both zips and
    both ``.zip.sha256`` sidecars), at most MAX_HOSTED_VERSIONS versions,
    none above the current one, each sidecar exactly
@@ -942,7 +947,9 @@ def check_hosted(expected: str, redirects: str, placeholder: bool) -> tuple[list
     the 4th skill-side line, to the hosted .zip.sha256 sidecar of that zip). In every state a stray
     cleanlanguage-named entry (stray_entries) and any repeated redirect source are failures, and so, in every state
     but the paired pre-tag window, is a missing, repeated or redirected shareable short path
-    (short_path_problems), and in every state, pre-tag window and published alike, the unhosted layout
+    (short_path_problems; beside a SHA256SUMS that is not 2 well-formed lines it is not called in the paired layout
+    while release.json holds the zero placeholder), and in every state, pre-tag window and published alike, the
+    unhosted layout
     fails unless the SKILL.md version is below FIRST_PAIRED_VERSION (below_first_paired), and the plugin-only layout
     fails unless the hosted version is below it and the SKILL.md version is not above it (above_first_paired).
     Returns the problems found; whether the
@@ -961,8 +968,11 @@ def check_hosted(expected: str, redirects: str, placeholder: bool) -> tuple[list
     plugin_lines = [line for line in redirects.split("\n") if "cleanlanguage-plugin" in line]
     skill_lines = [line for line in redirects.split("\n") if HOSTED_SKILL_LINE.search(line)]
     problems: list[str] = []
-    # Every state: a stray cleanlanguage-named entry is in neither hosted family, so nothing else would flag it.
-    for name in stray_entries(downloads):
+    # Every state: a stray cleanlanguage-named entry is in neither hosted family, so nothing else would flag it. A
+    # stray whose name starts with cleanlanguage-plugin is in plugins too: the rules of the plugin-only and the
+    # paired layout below pass over it, so each names it in this 1 line.
+    strays = stray_entries(downloads)
+    for name in strays:
         problems.append(f"site/downloads/{name} is hosted, but it is not SHA256SUMS, a hosted instructions file or "
                         f"a version-named zip or .zip.sha256 sidecar of a hosted family")
     # Every state: Cloudflare Pages serves the first matching rule, so a repeated source, whatever it is, shadows or
@@ -1010,9 +1020,13 @@ def check_hosted(expected: str, redirects: str, placeholder: bool) -> tuple[list
     if match is None:
         problems.append("site/downloads/SHA256SUMS is not 2 lines in sha256sum form, '<sha256>  "
                         "cleanlanguage-<version>.zip' and then '<sha256>  cleanlanguage-plugin-<version>.zip'")
-        # The short paths are judged here too: /download/checksum in either layout, and /claude/download and
-        # /download while the layout is not paired; in the paired layout those 2 need the version this file names.
-        problems += short_path_problems(redirects, expected, paired)
+        # The short paths are judged here too: /claude/download and /download while the layout is not paired (in the
+        # paired layout those 2 need the version this file names), and /download/checksum in either layout, but not
+        # in the paired layout while release.json holds the zero placeholder. The only state that passes there once
+        # this file is whole is the pre-tag window, whose /download/checksum line names the hosted sidecar of the
+        # version this file names, so short_path_problems, which demands the published .sha256, is not called.
+        if not (paired and placeholder):
+            problems += short_path_problems(redirects, expected, paired)
         return problems, False, set(), set()
     skill_sum, skill_version, plugin_sum, hosted = match.groups()
     zip_name = f"cleanlanguage-plugin-{hosted}.zip"
@@ -1066,22 +1080,20 @@ def check_hosted(expected: str, redirects: str, placeholder: bool) -> tuple[list
                 problems.append(f"site/downloads/{zip_name} hashes to {digest}, but site/downloads/SHA256SUMS gives "
                                 f"{plugin_sum}")
         for name in plugins:
-            if name != zip_name:
+            if name != zip_name and name not in strays:
                 problems.append(f"site/downloads/{name} is hosted, but site/downloads/SHA256SUMS names {zip_name}")
         for line in skill_lines:
             problems.append(f"site/_redirects holds the skill-side line {line!r}, but no skill zip is hosted")
         problems += latest_line_problems(plugin_lines, zip_name)
         problems += short_path_problems(redirects, expected, paired=False)
         return problems, window, set(), set()
-    # The paired layout: every entry of either family groups into complete pairs.
+    # The paired layout: every entry of either family groups into complete pairs. An entry of plugins that is no
+    # version-named zip or .zip.sha256 sidecar is a stray, which the stray rule above names.
     groups: dict[str, set[str]] = {}
     exempt: set[str] = set()
     for name in plugins + skills:
         entry = PLUGIN_SIDE.fullmatch(name) or SKILL_SIDE.fullmatch(name)
-        if entry is None:
-            problems.append(f"site/downloads/{name} is hosted, but it is not a version-named zip or .zip.sha256 "
-                            f"sidecar of a hosted pair")
-        else:
+        if entry is not None:
             groups.setdefault(entry.group(1), set()).add(name)
     if hosted not in groups:
         problems.append(f"site/downloads/SHA256SUMS names version {hosted}, but no file of its pair is hosted")
@@ -1156,7 +1168,9 @@ def short_path_problems(redirects: str, expected: str, paired: bool) -> list[str
     plugin-only) the /claude/download and /download lines pointing at its published zip exactly once each, so no pull
     request can drop, repeat or redirect one of them; in the paired layout check_hosted holds /claude/download and
     /download to the hosted skill zip instead (the 3 skill-side lines), and in the paired pre-tag window it does not
-    call this: there it holds /download/checksum to the hosted sidecar of that zip (the 4th skill-side line)."""
+    call this: there it holds /download/checksum to the hosted sidecar of that zip (the 4th skill-side line). Nor
+    does it call this in the paired layout beside a SHA256SUMS that is not 2 well-formed lines while release.json
+    holds the zero placeholder: the version of that sidecar cannot be read there."""
     zip_url = f"https://github.com/jposluns/cleanlanguage/releases/download/v{expected}/cleanlanguage-{expected}.zip"
     lines = redirects.split("\n")
     required = [f"/download/checksum {zip_url}.sha256 302"]

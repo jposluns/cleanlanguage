@@ -1428,20 +1428,29 @@ class BoundedLaunchTest(unittest.TestCase):
         # The comment at the fixture commit says what gc.auto=0 is for, so
         # every literal list of this file that starts with git and holds
         # the word commit must hold -c and then gc.auto=0 before that word.
+        # A word of the list that is no constant keeps its place, as None,
+        # so the 2 words must stand side by side: the sample list, with a
+        # name between them, does not hold them so.
         # Residual: a commit whose arguments are not such a list is not
         # seen, and the case does not run git, so it does not show what git
         # does with the setting.
-        tree = ast.parse(Path(__file__).resolve().read_text(encoding="utf-8"))
-        commits = []
-        for node in ast.walk(tree):
-            if isinstance(node, ast.List):
-                words = [item.value for item in node.elts if isinstance(item, ast.Constant)]
-                if words[:1] == ["git"] and "commit" in words:
-                    commits.append((node.lineno, words[:words.index("commit")]))
+        def commits_of(source: str) -> list:
+            commits = []
+            for node in ast.walk(ast.parse(source)):
+                if isinstance(node, ast.List):
+                    words = [item.value if isinstance(item, ast.Constant) else None for item in node.elts]
+                    if words[:1] == ["git"] and "commit" in words:
+                        commits.append((node.lineno, words[:words.index("commit")]))
+            return commits
+
+        commits = commits_of(Path(__file__).resolve().read_text(encoding="utf-8"))
         self.assertTrue(commits, "no git commit was found")
         for line, before in commits:
             with self.subTest(line=line):
                 self.assertIn(("-c", "gc.auto=0"), list(zip(before, before[1:])))
+        sample = commits_of('["git", "-c", name, "gc.auto=0", "commit", "-q", "-m", "A commit"]')
+        self.assertEqual(sample, [(1, ["git", "-c", None, "gc.auto=0"])])
+        self.assertNotIn(("-c", "gc.auto=0"), list(zip(sample[0][1], sample[0][1][1:])))
 
     def test_a_background_process_is_killed_after_a_build(self):
         marker = self.marker()

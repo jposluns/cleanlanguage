@@ -605,7 +605,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "88dacc526d53f07de87cec41439072139722735220e571b52cf9940cd10f3f9b"
+GATE_SHA256 = "615a9f9fbf5c7663f6533c4e37bc8f5c645943b4dc216b2b208db2e672bd64b9"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -2564,12 +2564,15 @@ CASES = [
         (1, "is not the check fold")),
     ("the check fold with a paragraph in place of its summary",
         both(edit(PAGE, FOLD_START, "<details><p>"), edit(PAGE, "</summary>", "</p>")),
-        (1, "the check fold (the details directly after the check procedure's label) holds no summary")),
+        (1, "the check fold (the details directly after the check procedure's label, the element with the \"check\" "
+            "id) holds no summary")),
     ("the check fold with its summary hidden", edit(PAGE, FOLD_START, '<details><summary class="vh">'),
-        (1, "the check fold (the details directly after the check procedure's label) holds no summary")),
+        (1, "the check fold (the details directly after the check procedure's label, the element with the \"check\" "
+            "id) holds no summary")),
     ("the check fold with an empty summary",
         lambda root: edit(PAGE, span_of(root, PAGE, FOLD_START, "</summary>"), FOLD_START + "</summary>")(root),
-        (1, "the check fold (the details directly after the check procedure's label) holds no summary")),
+        (1, "the check fold (the details directly after the check procedure's label, the element with the \"check\" "
+            "id) holds no summary")),
     ("a check command in the check fold with the class vh",
         edit(PAGE, '<pre id="check-mac" class="hascopy">', '<pre id="check-mac" class="hascopy vh">'),
         (1, "the check procedure's check-mac command has no text that a reader sees once the check fold is opened")),
