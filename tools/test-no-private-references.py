@@ -467,8 +467,9 @@ class Cases(unittest.TestCase):
     def test_a_form_split_across_a_line_break_is_read(self):
         for first, second in (("Fixed i_tem", "0 today."), ("Fixed i_tem-", "0 today."),
                               ("# Fixed i_tem  ", "#   0 today."), ("* Fixed i_tem\r", " * 0 today."),
-                              ("Follows D_-", "0 today.")):
-            with self.subTest(first=first):
+                              ("Follows D_-", "0 today."), ("Follows D_-", "-- 0 today."),
+                              ("Fixed i_tem", "---\t0 today.")):
+            with self.subTest(first=first, second=second):
                 self.put("notes.md", "First line.\n" + unmask(first) + "\n" + unmask(second) + "\n")
                 failures = self.scan()[0]
                 self.assertEqual(len(failures), 1, failures)

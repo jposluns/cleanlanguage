@@ -4953,12 +4953,22 @@ def check_unsearchable_input_folder(failures: list[str]) -> int:
 def check_hosted_static_missing(failures: list[str]) -> int:
     """In the unhosted state, which the case builds in its copy (unhost), with no site/downloads/SHA256SUMS hosted, a
     static_files entry for the plugin zip of the
-    release, or for SHA256SUMS, added alone fails --check (exit 1) with the message for a listed file that is
-    missing. 1 more case reads the copy as unhost() leaves it: site/_redirects sends /claude/download and /download
-    to the GitHub zip of site-src/release.json (release_zip_url) and /download/checksum to its .sha256, no line of
-    site/_redirects names a zip, a .zip.sha256 sidecar or SHA256SUMS under /downloads/, and no line of site/_headers
-    is the URL pattern of one."""
+    release, or for SHA256SUMS, added alone fails --check (an exit other than 0) with the message for a listed file
+    that is missing. 1 more case reads the copy as unhost() leaves it: site/_redirects sends /claude/download and
+    /download to the GitHub zip of site-src/release.json (release_zip_url) and /download/checksum to its .sha256, no
+    line of site/_redirects names a zip whose name starts with cleanlanguage-, its .zip.sha256 sidecar or SHA256SUMS
+    under /downloads/, and no line of site/_headers that is no comment names one, anywhere in the line. 2 more cases
+    hold that reading of site/_headers: it must name a rule for the skill zip of the release that unhost() keeps, in
+    a file with CRLF line ends and under a pattern that is the absolute URL of the zip."""
     ran = 0
+    hosted = re.compile(r"/downloads/(cleanlanguage-[^/\s]*\.zip(\.sha256)?|SHA256SUMS)")
+
+    def header_lines(root: Path) -> list[str]:
+        # The lines of site/_headers, split at a line feed only, that are no comment and name a hosted file anywhere
+        # in the line, so a rule that ends with a carriage return or starts with a scheme and a host is named too.
+        lines = (root / "site/_headers").read_bytes().decode("utf-8").split("\n")
+        return [line for line in lines if hosted.search(line) and not line.strip().startswith("#")]
+
     with tempfile.TemporaryDirectory() as scratch:
         root = make_root(Path(scratch))
         unhost(root)
@@ -4970,13 +4980,24 @@ def check_hosted_static_missing(failures: list[str]) -> int:
         if found != [zip_url, zip_url, f"{zip_url}.sha256"]:
             failures.append(f"unhosted copy: site/_redirects sends /claude/download, /download and /download/checksum "
                             f"to {found}, expected {zip_url}, 2 times, and then its .sha256")
-        hosted = re.compile(r"/downloads/(cleanlanguage-[^/\s]*\.zip(\.sha256)?|SHA256SUMS)")
-        headers = (root / "site/_headers").read_bytes().decode("utf-8").split("\n")
-        named = ([line for line in redirects if hosted.search(line)]
-                 + [line for line in headers if hosted.fullmatch(line)])
+        named = [line for line in redirects if hosted.search(line)] + header_lines(root)
         if named:
             failures.append(f"unhosted copy: site/_redirects or site/_headers still names a hosted file: {named}")
     version = json.loads((REPO_ROOT / "site-src/release.json").read_text(encoding="utf-8"))["version"]
+    rule = f"/downloads/cleanlanguage-{version}.zip"
+    for kind, pattern, end in (("CRLF line ends", rule, "\r\n"),
+                               ("an absolute URL as its pattern", "https://cleanlanguage.ai" + rule, "\n")):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = make_root(Path(scratch))
+            headers = root / "site/_headers"
+            text = headers.read_bytes().decode("utf-8") + f"\n{pattern}\n  X-Robots-Tag: noindex\n"
+            headers.write_bytes(text.replace("\n", end).encode("utf-8"))
+            unhost(root)
+            ran += 1
+            kept = pattern + end[:-1]
+            if kept not in header_lines(root):
+                failures.append(f"unhosted copy, a hosted rule with {kind}: the case does not name the line {kept!r} "
+                                f"that unhost() keeps in site/_headers")
     for entry in (f"downloads/cleanlanguage-plugin-{version}.zip", "downloads/SHA256SUMS"):
         with tempfile.TemporaryDirectory() as scratch:
             root = make_root(Path(scratch))

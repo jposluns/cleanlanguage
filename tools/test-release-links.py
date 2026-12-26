@@ -5956,6 +5956,15 @@ class WriterGuardTest(unittest.TestCase):
                 return "site-src/site.json could not be read: pages: the entry at position 1 is not an object"
             return prepare
 
+        def later_entry(value):
+            def prepare() -> str:
+                number = self.demo_position()
+                self.assertGreater(number, 1)
+                self.replace_once("site-src/site.json", '    {"id": "demo", ', f'    {value},\n    {{"id": "demo", ')
+                return (f"site-src/site.json could not be read: pages: the entry at position {number} is not an "
+                        f"object")
+            return prepare
+
         def path(old, new, found):
             def prepare() -> str:
                 number = self.demo_position()
@@ -5982,6 +5991,8 @@ class WriterGuardTest(unittest.TestCase):
             ("a page entry that is null", entry("null")),
             ("a page entry that is a list", entry('["demo"]')),
             ("a page entry that is true", entry("true")),
+            # The entries before it are objects, so a reader that checks only the first entry does not refuse it.
+            ("a page entry after the first that is a number", later_entry("7")),
             ("a path that is a number", path('"path": "use/"', '"path": 7', "7")),
             ("a path that is null", path('"path": "use/"', '"path": null', "None")),
             ("a path that is a list", path('"path": "use/"', '"path": ["use/"]', "['use/']")),
