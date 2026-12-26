@@ -1065,14 +1065,16 @@ class PairLatchTest(unittest.TestCase):
                          ".zip.sha256 sidecars.")
 
     def test_a_hosted_family_without_sha256sums_fails(self):
-        # SHA256SUMS is the record of the hosted zips: a hosted family name without it fails, below the latch as
-        # at it.
-        for name in ("cleanlanguage-plugin-1.0.18.zip", self.LATCHED):
+        # SHA256SUMS is the record of the hosted zips: a hosted family name without it fails, a plugin zip below the
+        # latch as at it, a skill zip and the sidecar of either family.
+        for name in ("cleanlanguage-plugin-1.0.18.zip", self.LATCHED, "cleanlanguage-1.0.19.zip",
+                     "cleanlanguage-1.0.19.zip.sha256", f"{self.LATCHED}.sha256"):
             with self.subTest(name=name):
                 self.tearDown()
                 self.setUp()
                 self.host(name)
-                self.expect_fail(GOOD_LINES + zip_rule_lines(name),
+                rule = sidecar_rule_lines(name) if name.endswith(".sha256") else zip_rule_lines(name)
+                self.expect_fail(GOOD_LINES + rule,
                                  f"site/downloads/{name} is hosted, but site/downloads/SHA256SUMS, the record of "
                                  "the hosted zips, is absent.")
 
