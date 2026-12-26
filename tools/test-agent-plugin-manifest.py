@@ -61,8 +61,7 @@ EPERM, EACCES, EOPNOTSUPP or ENOSYS from the call that makes it, the smoke
 case or subtest skips with a message that names the kind of node, its path
 and the error; the seam still tests the gate's refusal of that kind. Any
 other error from that call, such as a path that already exists, or a socket
-path longer than a socket address holds, as under a long TMPDIR, is raised,
-so the case errors.
+path longer than a socket address holds, is raised, so the case errors.
 test_make_node_skips_only_on_refusal tests this policy. It names the 4
 refusal errors itself, not through REFUSAL_ERRNOS, and requires a skip on
 each of them, for a test node at cleanlanguage/node and for a FIFO at
@@ -80,6 +79,14 @@ OSError, whose message is "embedded null character in path". A skip on any
 error of that set fails it; the residuals below name what it does not
 catch. unittest counts a skipped case as skipped, not as failed, so a run
 whose other cases pass ends with OK (skipped=N) and exit 0.
+bind_socket makes each Unix socket. Where /proc/self/fd is a folder, as on
+Linux, it names the socket through a descriptor of the socket's folder, so
+the length of the path plays no part. Elsewhere, as on macOS, it names the
+whole path, so there a long TMPDIR still gives a path longer than a socket
+address holds. test_bind_socket_in_long_folder requires, for a folder of
+the fixture whose name alone is longer than a socket address holds, a
+socket at the path given and nothing else in that folder; where
+/proc/self/fd is not a folder, it skips and says so.
 The script then prints, after unittest's summary, each skip that unittest
 recorded, with the test's id, which for a subtest carries its parameters, so
 each skipped subtest is named once.
@@ -139,6 +146,8 @@ These residuals remain:
   that FakeNode describes that kind as the kernel does. No unprivileged run
   can make a block device, so that kind has no smoke case, and a character
   device has one only where the run has the CAP_MKNOD capability.
+- Where /proc/self/fd is a folder, no case takes the branch of bind_socket
+  that names the whole path.
 - Deleting the lines that print the skip records fails no case; unittest's
   own summary still reads skipped=N.
 - The seam has been run on Python 3.14 only. If a Python release reaches the
@@ -179,6 +188,9 @@ LICENCE_TEXTS = {
 }
 # Seconds the gate may take to refuse a FIFO copy.
 FIFO_TIMEOUT = 10
+# Where this is a folder, as on Linux, FD_FOLDER/N/name is the file name in
+# the folder that the descriptor N has open. macOS has no such folder.
+FD_FOLDER = "/proc/self/fd"
 # The errors with which the OS refuses to make a kind of node: the run lacks
 # the privilege (EPERM, EACCES), or the file system or the kernel does not
 # support that kind (EOPNOTSUPP, ENOSYS). make_node skips only on these.
@@ -241,9 +253,19 @@ def single_edits(data: bytes, every_kind_at=None):
 
 def bind_socket(path: Path) -> None:
     """Bind a Unix socket at ``path`` and close it, which leaves the socket
-    file in place."""
+    file in place. Where FD_FOLDER is a folder, the bind names the file
+    through a descriptor of its folder, so the length of ``path`` plays no
+    part. Elsewhere the bind names ``path`` itself, and a path longer than a
+    socket address holds is an error."""
     with socket.socket(socket.AF_UNIX) as listener:
-        listener.bind(str(path))
+        if not os.path.isdir(FD_FOLDER):
+            listener.bind(str(path))
+            return
+        folder = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            listener.bind(f"{FD_FOLDER}/{folder}/{path.name}")
+        finally:
+            os.close(folder)
 
 
 class FifoWitness:
@@ -874,6 +896,21 @@ class AgentPluginManifestTest(unittest.TestCase):
                 self.make_node("a Unix socket", copy, bind_socket, copy)
                 self.assert_real_kind(copy, "socket")
                 self.expect_exit(1, f"cleanlanguage/{name} is not a regular file")
+
+    def test_bind_socket_in_long_folder(self):
+        # The name of the folder alone is longer than a socket address
+        # holds, under any TMPDIR. bind_socket must leave a socket at the
+        # path given and nothing else in that folder. Where FD_FOLDER is not
+        # a folder, bind_socket names the whole path, which cannot work
+        # here, so the case skips, naming that.
+        if not os.path.isdir(FD_FOLDER):
+            self.skipTest(f"{FD_FOLDER} is not a folder, so bind_socket names the whole path")
+        folder = gate.REPO_ROOT / ("long-" + "x" * 120)
+        folder.mkdir()
+        node = folder / "socket"
+        self.make_node("a Unix socket", node, bind_socket, node)
+        self.assert_real_kind(node, "socket")
+        self.assertEqual(os.listdir(folder), ["socket"])
 
     def test_licence_copy_device_fails(self):
         # A character device with the numbers of /dev/null reads as empty

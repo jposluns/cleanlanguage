@@ -1,0 +1,29 @@
+Bind the test socket without regard to the path length (#391)
+
+tools/test-agent-plugin-manifest.py bound the Unix socket of
+test_licence_copy_socket_fails by its whole path. Linux holds at most
+107 bytes of path in a socket address, so under a TMPDIR with a long
+path both subtests ended with the error "AF_UNIX path too long" and
+the suite with exit 1, with nothing wrong in the tree.
+
+Where /proc/self/fd is a folder, as on Linux, bind_socket now names
+the socket through a descriptor of the socket's folder, so the length
+of the path plays no part. The socket lies at the same path as before,
+and the working directory of the process does not change. Elsewhere,
+as on macOS, bind_socket names the whole path as before, so a long
+TMPDIR still ends there with that error.
+
+A new case, test_bind_socket_in_long_folder, binds a socket in a
+folder of the fixture whose name alone is longer than a socket address
+holds, and requires a socket at that path and nothing else in the
+folder. Where /proc/self/fd is not a folder, it skips and says so.
+Where it is one, no case takes the branch of bind_socket that names
+the whole path, and the module docstring lists that among its
+residuals.
+
+The module docstring no longer names a long TMPDIR as a cause of that
+error on every host, and says where it still is one.
+
+tools/test-ask-mode-guard.py is not changed: its socket case skips
+under such a TMPDIR, as its comment says, and the suite ends with
+exit 0.
