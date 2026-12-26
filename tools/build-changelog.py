@@ -38,7 +38,10 @@ The tool fails closed. It refuses, naming the reason:
    exception only when str() gives it as a plain string. These refusals
    are for a checker that breaks by mistake: the checker is trusted code
    of this repository and runs inside this process, so a checker written
-   to mislead the tool is not guarded against;
+   to mislead the tool is not guarded against. A mistake of the checker
+   that shows outside the load and the call of format_problem, such as a
+   VERSION that is a pattern of bytes, ends the run with a traceback and
+   exit 1, with no reason named;
 2. a release-notes folder that is missing, is not a folder, is a symbolic link
    or cannot be listed;
 3. an entry of that folder that is a symbolic link, is not a regular file, is

@@ -17,12 +17,14 @@ format_problem on each bullet line below, as a 1-line notes file of version
 1.0.11: every line of PRIVATE_LINES must be refused with a reason that quotes
 the text the case names, and every line of PLAIN must pass. The third, the
 case of a note that breaks the format, calls it for the reason that the tool
-must then give. 2 more cases load the text of the tool in this process and
-call its read_regular or its write with a stand-in for the os module, and 1
-calls report, the function of this file that prints the result of the suite.
-Every case but the repository case, the 2 that call format_problem on each
-bullet line, the 2 that load the tool and the 1 that calls report copies the
-tool and the checker into a temporary tree, writes the notes and
+must then give. 4 more cases load the tool in this process: 2 load its text
+and call its read_regular or its write with a stand-in for the os module,
+and 2, the case of the 3 fixture notes and the case of the hard link, load
+its file through header(), for the header of the text that they expect. 1
+case calls report, the function of this file that prints the result of the
+suite. Every case but the repository case, the 2 that call format_problem on
+each bullet line, the 2 with the stand-in and the 1 that calls report copies
+the tool and the checker into a temporary tree, writes the notes and
 CHANGELOG.md that the case sets, runs the tool, or for 1 case the checker,
 there with python3 -I as a separate process, and compares its exit status,
 its standard error and, where the case says so, the bytes of CHANGELOG.md

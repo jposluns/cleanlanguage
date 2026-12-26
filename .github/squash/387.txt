@@ -95,11 +95,9 @@ the file, before any file is kept or evicted. So does a regular file
 whose name starts with cleanlanguage-plugin, which the writer counts
 to the plugin family, and is not cleanlanguage-plugin-, digits and
 dots that start with a digit, and .zip or .zip.sha256: the globs of
-the script do not take a name such as cleanlanguage-plugin-v1.0.18.zip,
-which only the writer refused. When SKILL.md at HEAD
-names a version that is not in that form, a lone plugin zip below
-1.0.19 stops the run with a message that says so; the message called
-such a version above 1.0.19.
+the script do not take a name such as cleanlanguage-plugin-v1.0.18.zip.
+When SKILL.md at HEAD names a version that is not in that form, a lone
+plugin zip below 1.0.19 stops the run with a message that says so.
 
 The comments on below_first_paired and above_first_paired say that the
 Python tools compare a number of more than 18 digits, where the script
