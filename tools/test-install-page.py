@@ -602,7 +602,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "487dbe840354ee72c8d29dcee4e06b89efc53c35889bc2dbd9b4d8276848388d"
+GATE_SHA256 = "643d1fec5115de8fbf849f13dcca5a184b5075f8beb859fd73f035a8287a57d3"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -745,7 +745,8 @@ PLUGIN_LINE = " is not exactly `/plugin "
 PLUGIN_ORDER = "code#plugin-add and code#plugin-get do not stand in that order"
 COPY_TEXT = "the text of the pre that holds it"
 COPY_TWICE = "each must name an id of its own"
-COPY_NO_ID = ", which a Copy button names; it must hold exactly 1, outside every element of INERT_ELEMENTS."
+COPY_NO_ID = ("the id {}, which a Copy button names, stands on {} of the page's elements; it must stand on exactly 1, "
+              "outside every element of INERT_ELEMENTS.")
 BLOCK_SIZE = "say-chat holds 1,501 characters, more than 1,500."
 BLOCK_LINE = "say-code differs from say-chat on line {}; only line 3 may differ"
 BUTTON_SIZE = "the button says "
@@ -791,14 +792,16 @@ ZIP_URL = (f"https://github.com/jposluns/cleanlanguage/releases/download/v{SITE_
 # Whether the committed release record holds a published checksum, not the all-zero placeholder.
 PUBLISHED = json.loads((REPO_ROOT / RELEASE_JSON).read_bytes().decode("utf-8"))["checksum"] != "0" * 64
 # The gate's messages for a page without the doctype, a Link header in site/_headers, and a header outside
-# INSTALL_HEADERS under a URL pattern that the gate reads, failing closed, as able to match an install page.
+# INSTALL_HEADERS under a URL pattern that the gate reads, failing closed, as able to match the install page or a file
+# the install page loads, in the words that only that message holds.
 NO_DOCTYPE = "the page does not begin with <!doctype html>"
 LINK_SET = "sets a Link header"
-INSTALL_HEADER = "which this gate reads, failing closed, as able to match the install page"
+INSTALL_HEADER = ("which this gate reads, failing closed, as able to match the install page or a file the install page "
+                  "loads")
 # The gate's messages for a meta, link or base element outside its HEAD_PIN, and a rule of site/_redirects whose
-# source the gate reads, failing closed, as able to match an install page or a file the page loads.
+# source the gate reads, failing closed, as able to match the install page or a file the page loads.
 HEAD_PINNED = "(HEAD_PIN)"
-REDIRECT = ("which this gate reads, failing closed, as able to match an install page or a file the install pages load; "
+REDIRECT = ("which this gate reads, failing closed, as able to match the install page or a file the page loads; "
             "a rule that matches such a path can send the reader away")
 # The gate's words, after REDIRECT, for the only rules that pass although reaches_install reads their source as able
 # to match an install page: the exact 301 of each folded family page, with and without its trailing slash, each
@@ -1089,7 +1092,7 @@ SHEET_CASES = (
 )
 # Runs the gate under a faked version tuple outside SUPPORTED_PYTHONS, 1 on each side of 3.14: 3.13.3, the
 # Cloudflare Pages image default, and 3.15.0. Only the gate's own guard prints OWN_REFUSAL; the catch of
-# UnsupportedPython prints its line after the pages are read.
+# UnsupportedPython prints its line after the page is read.
 FAKED_VERSIONS = ((3, 13, 3), (3, 15, 0))
 VERSION_PROBE = (
     "import sys, runpy; "
@@ -1681,20 +1684,20 @@ CASES = [
              f"the Copy button for plugin-add would copy {PLUGIN_ADD!r}, not {PLUGIN_GET!r}, " + COPY_TEXT))),
     ("a Copy button naming an id that no element carries, the outline following",
         follow('data-copy="say-code"', 'data-copy="say-gone"', 'data-copy="say-code"', 'data-copy="say-gone"'),
-        (1, ("the page holds 0 elements with the id say-gone" + COPY_NO_ID,))),
+        (1, (COPY_NO_ID.format("say-gone", 0),))),
     # An id counts for a Copy button only outside every element of INERT_ELEMENTS: here 1 element carries
     # plugin-add, in a noscript, and then 2 do, the page's own and a copy in a noscript at the end of the content.
     ("the first plugin line in a noscript",
         edit(PAGE, f'<code id="plugin-add">{PLUGIN_ADD}</code>',
              f'<noscript><code id="plugin-add">{PLUGIN_ADD}</code></noscript>'),
-        (1, ("the page holds a noscript, " + PAGE_TAG, OUTLINED, "the page holds 1 elements with the id plugin-add"
-             + COPY_NO_ID, "<noscript" + HIDES,
+        (1, ("the page holds a noscript, " + PAGE_TAG, OUTLINED, COPY_NO_ID.format("plugin-add", 1),
+             "<noscript" + HIDES,
              COPY_BLOCK + "plugin-add" + NOT_SEEN, "the element with the id plugin-add" + COPY_NAMED + NOT_SEEN))),
     ("a copy of the first plugin line in a noscript at the end of the content",
         edit(PAGE, DOC_END, f'<noscript><code id="plugin-add">{PLUGIN_ADD}</code></noscript>' + DOC_END),
         (1, ("the page holds a noscript, " + PAGE_TAG, "expects no node after its line",
              'the id "plugin-add" appears 2 times.',
-             "code#plugin-add" + PLUGIN_LINE, "the page holds 2 elements with the id plugin-add" + COPY_NO_ID,
+             "code#plugin-add" + PLUGIN_LINE, COPY_NO_ID.format("plugin-add", 2),
              "<noscript" + HIDES, "the element with the id plugin-add" + COPY_NAMED + NOT_SEEN))),
     ("a Copy button after its pre, the outline following",
         both(change_line('data-copy="say-code"', lambda line: re.sub(r"(<button .*</button>)</pre>", r"</pre>\1", line)),
@@ -1718,7 +1721,7 @@ CASES = [
     ("the code block without its id, the outline following",
         follow('<code id="say-code" ', "<code ", '. 4 code id="say-code" ', ". 4 code "),
         (1, ("the page holds 0 elements with the id say-code, not 1.",
-             "the page holds 0 elements with the id say-code" + COPY_NO_ID))),
+             COPY_NO_ID.format("say-code", 0)))),
     # size_problems(): the button states the size of the hosted zip of a published release and no size with the
     # placeholder; each instruction file keeps to the limit that the page states beside its link, and the full
     # file has the size stated there. A file that gives no size fails.
@@ -1842,8 +1845,8 @@ CASES = [
     # its text; the h1, the table, the download button and each summary read as shown and hold visible text, and so
     # do each pre with a Copy button and the element that the button names, in a closed fold too; none of those
     # texts holds a character that may show nothing or reorder letters; each Copy button carries hidden; the
-    # download button leads to the skill zip of the release record; and 1 fold holds a link to each of the 3
-    # instruction files.
+    # address of the download button is exactly that of the skill zip of the release record; and 1 fold holds, for
+    # each of the 3 instruction files, a link whose address is exactly "/downloads/" and its name.
     ("the class vh on the download button, the outline following",
         follow('<a id="get" class="btn inline"', '<a id="get" class="btn inline vh"',
                '. 3 a id="get" class="btn inline"', '. 3 a id="get" class="btn inline vh"'),
@@ -2662,7 +2665,7 @@ CASES = [
     # An interior empty segment fails path_segment() itself, so the source is read, failing closed, as able to
     # match the install page or a file the page loads, before the exact-path reading sees it.
     ("a redirect with an empty segment", append(REDIRECTS, "/assets//baseline/logos/aiqt-old.svg /x.svg 301\n"),
-        (1, "able to match an install page or a file the install pages load")),
+        (1, "able to match the install page or a file the page loads")),
     ("a redirect with a percent sign", append(REDIRECTS, "/assets/baseline/logos/aiqt%2Dold.svg /x.svg 301\n"),
         (1, NOT_EXACT)),
     ("a redirect with a question mark", append(REDIRECTS, "/assets/baseline/logos/aiqt-old.svg?a=1 /x.svg 301\n"),
@@ -3786,7 +3789,7 @@ READER_SHA256 = {
     "pinned_files": "3bd69b5a098bac275f719dff08f9a3dcc7794db1372361a76e072a653c09517f",
     "reaches_install": "be81c8b70d07bb5d0ac4db0b1d54f641558aae970eba6ab1a6d1e2f92c9cb8e7",
     "redirect_break": "775340540fd3db064acb684840f4eb493f12474e564b8e70ab788f809d1d8cac",
-    "redirect_problems": "b87201f86c73975755f1e065e823d1c44018b024434a9d291635840a13ac1081",
+    "redirect_problems": "7b62e6bc1f2eb8fd17601e924480cb1469945bba26c48c805587cfc36db6e57e",
     "target_problem": "9ab8d4bcd7a3c5ca07cc7aa9ec13f69d4e24e6fb087e6f5a27015101ae5a22cd",
     "EXACT_SEGMENT": "8c6c96af990441a69281d416c0b374cdf4bc9351ab4cac03c0370b9b325e619d",
     "INSTALL_REDIRECTS": "50740661e318be5b14f2369fc7e5e2336e81547ff723d193f65c659bfdca0c05",

@@ -438,8 +438,8 @@ WHOLE_FOLDERS = ("tools/vendor/**", "site/downloads/**")
 HAND_EDITED = ("site/downloads/cleanlanguage-instructions-11k.md", "site/downloads/cleanlanguage-instructions-8k.md")
 # What the runs of tools/set-release-links.py and of tools/check-portable-text-sync.sh --update both read, through
 # tools/build-site.py, which the first loads and the second runs, to build and check the site: that code and the
-# checker it loads, the site's settings, release values and pin, the pages of site-src/pages/, the release
-# downloads other than those of HAND_EDITED, and the vendored HTML parser.
+# checker it loads, the site's settings, release values and pin, the pages of site-src/pages/, the site's own
+# stylesheet, the release downloads other than those of HAND_EDITED, and the vendored HTML parser.
 SITE_BUILD_READS = (
     "tools/build-site.py",
     "tools/check-install-page.py",
@@ -462,6 +462,7 @@ SITE_BUILD_READS = (
     "site-src/pages/disclosure.html",
     "site-src/pages/license.html",
     "site-src/pages/404.html",
+    "site-src/assets/site.css",
     "site/downloads/**",
     "tools/vendor/**",
 )
@@ -496,8 +497,8 @@ UNDECLARED_READS = {
     "site/_redirects": (
         *SITE_BUILD_READS,
         *SITE_PAGES,
-        *HAND_EDITED,
         "site/404.html",
+        "site/assets/site.css",
         "site/_redirects",
         "site/_headers",
         "INSTALL.md",
@@ -1745,11 +1746,11 @@ class RegenerateTest(unittest.TestCase):
     def test_control_undeclared_reads_name_each_read_and_nothing_stale(self):
         # Negative control: a new read of a file in a folder that UNDECLARED_READS lists only as a listing, or that
         # held hand-edited files and was once listed whole, fails, and the real reads of the files of HAND_EDITED
-        # by the release writer are covered only by UNDECLARED_READS naming them, never by their folder of
-        # WHOLE_FOLDERS, while a read of another file in such a folder passes, as the residuals say; a
-        # key that is not a registry target, a path that covers no read of its entry's run, a folder of
-        # WHOLE_FOLDERS that no entry lists, and a path of HAND_EDITED that is not a file in such a folder each
-        # fail; and a source in a folder whose listing UNDECLARED_READS names, or one moved there from
+        # by the run of tools/check-portable-text-sync.sh --update are covered only by UNDECLARED_READS naming
+        # them, never by their folder of WHOLE_FOLDERS, while a read of another file in such a folder passes, as
+        # the residuals say; a key that is not a registry target, a path that covers no read of its entry's run, a
+        # folder of WHOLE_FOLDERS that no entry lists, and a path of HAND_EDITED that is not a file in such a folder
+        # each fail; and a source in a folder whose listing UNDECLARED_READS names, or one moved there from
         # UNDECLARED_READS, passes.
         found, runs = entries(), observations()
         targets = [entry["target"] for entry in found]
@@ -1765,8 +1766,9 @@ class RegenerateTest(unittest.TestCase):
                                 for number, run in enumerate(runs))
                 problems = source_problems(found, mutated)
                 self.assertEqual(any(f"reads {read}, " in problem for problem in problems), fails, problems)
-        unlisted = dict(UNDECLARED_READS, **{"site/_redirects": tuple(
-            path for path in UNDECLARED_READS["site/_redirects"] if path not in HAND_EDITED)})
+        recorded = "tools/portable-text-skill-source.sha256"
+        unlisted = dict(UNDECLARED_READS, **{recorded: tuple(
+            path for path in UNDECLARED_READS[recorded] if path not in HAND_EDITED)})
         for undeclared, whole, hand, needle in (
                 (unlisted, WHOLE_FOLDERS, HAND_EDITED, f"reads {HAND_EDITED[0]}, "),
                 (unlisted, WHOLE_FOLDERS, HAND_EDITED, f"reads {HAND_EDITED[1]}, "),

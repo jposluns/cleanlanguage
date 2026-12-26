@@ -282,7 +282,7 @@ What it verifies
    ``/draft/*`` rule appears only while a new
    version is staged, and ``tools/check-headers.py`` check 5 holds it to its
    exact lines. The policy allows ``'unsafe-inline'``, so it lets a browser run
-   inline code on these pages. The site's own pages must not use it
+   inline code on this page. The site's own pages must not use it
    (template specification, section 5), and check 5 and
    ``tools/check-inline-code.py`` enforce that rule. No rule sets a ``Link``
    header, which a browser can read as a stylesheet load that check 6 and the
@@ -320,7 +320,7 @@ What it verifies
    leaves and which a slash-collapsing normalizer may drop before it
    resolves a ``..`` after it, or a
    ``..`` that climbs above the root) is refused, failing closed. The gate
-   reads a pattern as able to match an install page unless the first
+   reads a pattern as able to match the install page unless the first
    segment of that normalized path is not empty, is
    made only of ASCII letters and digits, ``.``, ``_``, ``~`` and ``-``, is
    neither ``.`` nor ``..``, and is not ``install`` in any letter case. So
@@ -341,7 +341,7 @@ What it verifies
    ``/assets/`` fails, 1 for an exact path that the redirect reading below
    accepts as a source included.
    ``site/_redirects`` is read by ``redirect_problems``, rule by rule,
-   because a redirect of an install page can send the reader away from the
+   because a redirect of the install page can send the reader away from the
    page and a rewrite (status 200) can serve other content at its address,
    and a redirect or a rewrite of a stylesheet, a script, a font or an
    image that a page loads can make the browser load other content in its
@@ -355,14 +355,14 @@ What it verifies
    ``str.splitlines()`` would end a line at some of them, so that a field
    after one would go unjudged, and the gate does not know how Cloudflare
    Pages reads each. A rule whose source ``reaches_install`` reads as able
-   to match an install page fails, unless the whole rule, fields and all, is
+   to match the install page fails, unless the whole rule, fields and all, is
    the 301 of a folded family page, exactly
    ``/install/<family> /install/ 301`` or
    ``/install/<family>/ /install/ 301`` (``INSTALL_REDIRECTS``, each family
    in both spellings, since a rule is read as matching only its exact
    source and no folder is left at the folded address for Pages to add the
    slash for) and each
-   exactly once, so of the rules that reach an install page exactly the 10
+   exactly once, so of the rules that reach the install page exactly the 10
    committed 301s pass, and a rewrite (status 200) of 1 of them, another
    status, another destination, an 11th rule into ``/install/``, a splat or
    placeholder form and a duplicate all fail; the file must hold all 10, so a
@@ -574,7 +574,7 @@ What it verifies
    which can send the reader away from the page,
    ``content-security-policy``, which can block
    the stylesheets, and ``default-style``, which selects among stylesheets
-   that carry a ``title``; these pages have none to select, because check 6
+   that carry a ``title``; this page has none to select, because check 6
    holds each stylesheet to an exact form without one, so it fails only as
    an ``http-equiv`` that the committed page does not carry. So do a ``base``, whose
    ``href`` a browser may already ignore here, because ``site/_headers`` sets
@@ -631,7 +631,7 @@ What it verifies
     here); nor does
     it read a zone feature that can change the HTML in transit (Email Address
     Obfuscation, Rocket Loader or the automatic Web Analytics script, say), or
-    whether Pages serves a file other than the page at an install page URL
+    whether Pages serves a file other than the page at the install page URL
     (``tools/build-site.py --check`` refuses any file under ``site/`` that is
     neither generated nor listed in ``static_files``), or
     ``tools/pages-build.sh``, the script of the 6 site gates, which this gate
@@ -754,7 +754,7 @@ guarantees. ``tools/test-install-page.py`` fails unless every version listed
 here is listed there too, and unless this guard, not the catch, refuses a faked
 Python 3.13 and 3.15 with its own message. From 3.9 on, this guard as written
 meets every unsupported version first. Should the lists part, the catch still
-exits 3 with no result line, after the pages are read; without it, the
+exits 3 with no result line, after the page is read; without it, the
 exception would end the gate with exit 1.
 
 ``tools/test-install-page.py`` runs every case on the Python that runs it, and
@@ -837,7 +837,7 @@ DOWNLOADS = REPO_ROOT / "site" / "downloads"
 WHERE = "site/install/index.html"
 
 FAMILIES = ["claude", "chatgpt", "gemini", "copilot", "other-ai"]
-# Check 7: the only rules of site/_redirects whose source can match an install page, and the only rules whose
+# Check 7: the only rules of site/_redirects whose source can match the install page, and the only rules whose
 # destination reaches_install reads, failing closed, as able to reach the install page or a path under it: the 301 of
 # each folded family page in each of its 2 spellings, exactly "/install/<family> /install/ 301" and
 # "/install/<family>/ /install/ 301", each
@@ -869,7 +869,7 @@ SITE_SHEET = r"/assets/site\.css\?v=[0-9a-f]{12}"
 SHEET_TAG = re.compile(r'<link rel="stylesheet" href="(?:/assets/baseline/(fonts|palettes|baseline)\.css'
                        r'\?v=[0-9]+\.[0-9]+\.[0-9]+|' + SITE_SHEET + r')">')
 # Each page begins with exactly this, as tools/build-site.py writes it: the doctype that can keep a browser in
-# standards mode, where class selectors match class names with regard to case, as the class pin and the rule pin read
+# standards mode, where class selectors match class names with regard to case, as the outline and the rule pin compare
 # them (check 8).
 DOCTYPE = "<!doctype html>\n"
 DRAFT_PATTERN = "/draft/*"
@@ -925,8 +925,8 @@ HEADINGS = ("h1", "h2", "h3", "h4", "h5", "h6")
 # element, with the parents at whose end tag a browser may close it too, so that such a parent's end tag with it left
 # open inside is not refused where that parent counts as opened (TABLE_PARTS). A p in a span is not among them: a
 # browser may ignore that </span> and keep the span open. An li in an li is: a browser may close the first at the
-# second's start tag, while the parser holds the second inside the first, so the class, attribute and tag pins read
-# the first as an ancestor of the second, and the list's end tag closes both and is not refused.
+# second's start tag, while the parser holds the second inside the first, and the list's end tag closes both and is
+# not refused.
 P_PARENTS = (
     "address", "article", "aside", "blockquote", "caption", "dd", "details", "dialog", "div", "dt", "fieldset",
     "figcaption", "figure", "footer", "form", "header", "hgroup", "li", "main", "nav", "section", "td", "th",
@@ -1880,7 +1880,7 @@ def target_problem(fields: list[str]) -> str | None:
 
 def redirect_problems(redirects: str) -> list[str]:
     """Check 7: each line of site/_redirects that holds a character that redirect_break() refuses; each rule whose
-    source fails, whatever its destination and status, when reaches_install reads it as able to match an install page,
+    source fails, whatever its destination and status, when reaches_install reads it as able to match the install page,
     unless the whole rule, fields and all, is 1 of INSTALL_REDIRECTS, the 301 of a folded family page in 1 of its 2
     spellings, not yet seen (so a rewrite of 1 of the 10, an 11th rule into /install/ and a duplicate fail); each rule
     of INSTALL_REDIRECTS that the file does not hold, so each of the 10 is required exactly once (every moved page
@@ -1901,8 +1901,8 @@ def redirect_problems(redirects: str) -> list[str]:
     reach /install/ nor holds a dot segment, is not judged further. The lines end only at a line feed."""
     problems: list[str] = []
     seen: list[tuple[str, str, str]] = []
-    reach = ("which this gate reads, failing closed, as able to match an install page or a file the install pages "
-             "load; a rule that matches such a path can send the reader away from the page or serve other content.")
+    reach = ("which this gate reads, failing closed, as able to match the install page or a file the page loads; a "
+             "rule that matches such a path can send the reader away from the page or serve other content.")
     for number, line in enumerate(redirects.split("\n"), 1):
         for char in dict.fromkeys(char for char in line if redirect_break(char)):
             problems.append(f"site/_redirects line {number} holds the character U+{ord(char):04X}; a line of "
@@ -1928,12 +1928,12 @@ def redirect_problems(redirects: str) -> list[str]:
         if requested in REQUESTED_FILES:
             problems.append(head + f"which this gate reads, failing closed, as able to match /{requested}, a file "
                             "that a browser may request from the site's root without a link for any page, the "
-                            "install pages included; a rule that matches it can send the browser elsewhere or serve "
+                            "install page included; a rule that matches it can send the browser elsewhere or serve "
                             "other content there.")
             continue
         if fold(path_segment(source)) not in LOADED_SEGMENTS:
             if len(fields) >= 2 and reaches_install(fields[1]):
-                # The source does not reach an install page, so only the destination field sends the reader there.
+                # The source does not reach the install page, so only the destination field sends the reader there.
                 # The reading above refuses every rule whose source's first segment is 1 of REQUESTED_FILES,
                 # whatever its destination. A rule whose source's first segment is 1 of LOADED_SEGMENTS is refused
                 # below, before its destination is read, when its source is not an exact path; otherwise
@@ -2429,8 +2429,8 @@ def copy_problems(where: str, parser: PageParser) -> list[str]:
         name = button["values"]["data-copy"]
         targets = [element for element in parser.elements if element["id"] == name]
         if len(targets) != 1 or name not in parser.id_live:
-            problems.append(f"{where}: the page holds {len(targets)} elements with the id {name}, which a Copy button "
-                            "names; it must hold exactly 1, outside every element of INERT_ELEMENTS.")
+            problems.append(f"{where}: the id {name}, which a Copy button names, stands on {len(targets)} of the page's "
+                            "elements; it must stand on exactly 1, outside every element of INERT_ELEMENTS.")
             continue
         holder = by_order.get(button["parent"])
         while holder is not None and holder["tag"] != "pre":
@@ -2785,7 +2785,7 @@ def dot_segment(destination: str) -> bool:
 
 
 def reaches_install(pattern: str) -> bool:
-    """Whether a URL pattern of site/_headers can match an install page (check 7), read from its text alone and
+    """Whether a URL pattern of site/_headers can match the install page (check 7), read from its text alone and
     failing closed: it can, unless the first segment of its path, after any https:// and host and after
     normalization (path_segment: a backslash read as "/", percent-encodings decoded and dot segments resolved,
     with a path that cannot be normalized read as ""), is LITERAL_SEGMENT, neither "." nor "..", and not "install"
@@ -2795,7 +2795,7 @@ def reaches_install(pattern: str) -> bool:
 
 
 def reaches_page(pattern: str) -> bool:
-    """Whether this gate reads a URL pattern of site/_headers, failing closed, as able to match an install page or a
+    """Whether this gate reads a URL pattern of site/_headers, failing closed, as able to match the install page or a
     file the page loads (check 7): reaches_install, or a first segment of its path that is 1 of LOADED_SEGMENTS in any
     letter case. Every rule of site/_headers is read with it; site/_redirects is read by redirect_problems()."""
     return reaches_install(pattern) or path_segment(pattern).lower() in LOADED_SEGMENTS
@@ -2803,7 +2803,7 @@ def reaches_page(pattern: str) -> bool:
 
 def check_headers(headers: str) -> list[str]:
     """Check 7: the site-wide policy and the headers under each URL pattern that reaches_page() reads as able to match
-    an install page or a file the page loads, read with the parser of tools/check-headers.py."""
+    the install page or a file the page loads, read with the parser of tools/check-headers.py."""
     problems: list[str] = []
     entries = load_tool("check-headers.py").parse(headers)
     site_csp = [

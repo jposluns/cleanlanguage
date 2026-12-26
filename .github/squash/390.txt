@@ -126,6 +126,13 @@ zip name of the link text, which the page lost.
 
 tools/test-release-dry-run-refs.py holds the same 2 searches.
 
+tools/test-gensrc-regenerate.py lists site-src/assets/site.css and
+site/assets/site.css among the reads that no entry declares, and no
+longer lists the 11k and 8k instruction files for site/_redirects,
+whose run no longer opens them. Its control case takes those 2 files
+out of the list for tools/portable-text-skill-source.sha256, whose
+run reads them, and requires a problem that names each.
+
 .github/workflows/install-page.yml also runs on a change to the
 outline, to tools/build-site.py and to what that tool reads, because
 the test builds the page for the outline.
