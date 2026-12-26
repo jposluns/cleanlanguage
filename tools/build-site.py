@@ -789,8 +789,8 @@ PLACED_CLASSES = {
 }
 # The refusal of a data-copy attribute outside the copy button as the committed sources write it (placement_pin()):
 # copy.js shows every button with data-copy whose value names an element, which the rules read as hidden, and on a
-# copy replaces its content with plain text, so the attribute sits only on a button.copy (PLACED_CLASSES: with hidden,
-# first in a pre.hascopy) whose value is that pre's id and whose content is only the text Copy.
+# copy replaces its content with plain text, so the attribute sits only on a button.copy with hidden that holds only
+# the text Copy, first in a pre.hascopy whose id is its value (PLACED_CLASSES) or as copy_beside_code() reads it.
 COPY_BUTTON_PIN = ("copy.js shows every button with data-copy and replaces its content on a copy, so a page source "
                    "carries it only on a button.copy with hidden, first in a pre.hascopy whose id is its value, "
                    "or last in a pre.oneline or pre.asktext, directly after its only other child, a code whose id "

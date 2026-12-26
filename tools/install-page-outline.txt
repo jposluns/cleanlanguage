@@ -1,5 +1,5 @@
 ! form 1
-! kept-ids chatgpt claude copilot gemini other-ai other-ways pick technical
+! kept-ids chat chatgpt claude copilot gemini instruction-file other-ai other-ways pick technical
 ! retired-ids assurance check-linux check-mac how-to-use moved plugin-install published-checksum specimen spelling test
 ! flat-zip none
 . 0 div class="doc"

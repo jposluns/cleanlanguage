@@ -1826,6 +1826,10 @@ SOURCE_PASSES = [
     # The copy button as the committed sources write it, its data-copy naming its pre.
     ("a button.copy with data-copy naming its pre.hascopy", inject(
         '<pre id="c1" class="hascopy"><button class="copy" type="button" data-copy="c1" hidden>Copy</button>x</pre>')),
+    # Its second form (copy_beside_code()): last in a pre.oneline, after a code whose id it names.
+    ("a button.copy with data-copy naming the code before it in a pre.oneline", inject(
+        '<pre class="oneline"><code id="c1">x</code><button class="copy" type="button" data-copy="c1" hidden>Copy'
+        "</button></pre>")),
 ]
 
 
@@ -4091,8 +4095,9 @@ def check_release_flip(failures: list[str]) -> int:
     in the published state the install page's hash fold is INSTALL_FOLD["published"], whole, with no word of the
     placeholder state on the page. The copy hosts STAND_IN_ZIP under the release's name and its release.json holds
     that file's SHA-256, so the download button says "zip, 12 KB"; with a hosted zip of another size in its place,
-    which no longer has that SHA-256, and with no hosted zip, the button says "zip" alone. It counts as 1 case for
-    the first build and 1 for each of the 2 others."""
+    which no longer has that SHA-256, and with no hosted zip, the button says "zip" alone; with a folder of the zip's
+    name, the build stops with exit 3 and names it. It counts as 1 case for the first build and 1 for each of the 3
+    others."""
     with tempfile.TemporaryDirectory() as scratch:
         root = make_root(Path(scratch))
         skill = root / "cleanlanguage/skills/cleanlanguage/SKILL.md"
@@ -4144,7 +4149,12 @@ def check_release_flip(failures: list[str]) -> int:
             if install.count(INSTALL_BUTTON.format(words)) != 1 or install.count("Download the skill (") != 1:
                 failures.append(f"release flip, {name}: the install page does not carry the download button "
                                 f"{INSTALL_BUTTON.format(words)!r} as its only one")
-    return len(sizes)
+        hosted.mkdir()
+        result = run(root, "--out", str(Path(scratch) / "out-folder"))
+        if result.returncode != 3 or "site/downloads/cleanlanguage-9.8.7.zip is not a regular file" not in result.stderr:
+            failures.append(f"release flip, a folder of the zip's name: exit {result.returncode}, expected 3 naming "
+                            f"it ({result.stderr.strip()[:200]})")
+    return len(sizes) + 1
 
 
 def check_release_placeholder(failures: list[str]) -> int:

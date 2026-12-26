@@ -23,16 +23,17 @@ command installs and the links to the plugin zip and to SHA256SUMS
 move to a new section, /verify/#plugin. The parent link, the label
 above the h1, the list of moved sections and the Next block are gone.
 
-Old addresses. The outline records 8 ids as kept: #claude, #chatgpt
+Old addresses. The outline records 10 ids as kept: #claude, #chatgpt
 and #gemini on the rows of those assistants, #copilot on the row
 Microsoft 365 Copilot, #pick around the table, #other-ways and
 #technical on the group Development tools and its heading, #other-ai
-on the list of instruction files. #get is the download button, #plugin
-the Plugin box, #chat the heading Chat assistants. The outline records
-10 ids as retired, and none of them stands on the page: #check-mac,
-#check-linux, #plugin-install, #published-checksum, #moved, #test,
-#specimen, #how-to-use, #spelling and #assurance. The 5 old paths
-under /install/ still answer with a 301 to /install/.
+on the list of instruction files, #chat on the heading Chat
+assistants and #instruction-file on the first paragraph of the first
+fold. #get is the download button, #plugin the Plugin box. The outline
+records 10 ids as retired, and none of them stands on the page:
+#check-mac, #check-linux, #plugin-install, #published-checksum,
+#moved, #test, #specimen, #how-to-use, #spelling and #assurance. The 5
+old paths under /install/ still answer with a 301 to /install/.
 
 Each of the 14 built pages loads a 4th stylesheet, the site's own
 /assets/site.css, with the styles of the install page. The home page
@@ -40,7 +41,10 @@ card, a sentence of /use/, sections 3 and 4 of the disclosure page,
 INSTALL.md and site/README.md follow the new page, and the 4 badges
 of README.md lead to /install/#chat. INSTALL.md and README.md send a
 Gemini user to a new skill, not to a Gem, and /use/ no longer names a
-Gem. Only /install/ gets a new date.
+Gem. INSTALL.md gives that skill a name, for example cleanlanguage.
+The disclosure page says that the steps are on the help pages except
+for the 2 plugin lines for Claude Code. Only /install/ and
+/disclosure/ get a new date.
 
 tools/build-site.py writes the hash fold and the size on the button:
 zip, N KB while the release record holds a published checksum and the
@@ -49,27 +53,36 @@ checksum is the placeholder, nothing has the zip's name there or the
 file has another SHA-256. With a published checksum, a folder or a
 link of that name stops the build with exit 3. It admits 3 more
 attributes, 7 more class names and a 2nd form of the copy button,
-after a code in a pre. It no longer writes 3 sentences
-on download checksums, sets the 3 tokens for the checksums of the
-instruction files or counts h3 sections: the page has none.
+after a code in a pre. It no longer writes 3 sentences on download
+checksums, sets the 3 tokens for the checksums of the instruction
+files or counts h3 sections: the page has none.
 
 tools/check-install-page.py holds div.doc line by line against a new
 file, tools/install-page-outline.txt, in each state of the release
 record, and names the first line that differs. 10 rules hold whatever
 the outline says: the zip and download links, the kind of each row,
 the plugin lines, the copy buttons, the 2 blocks, the sizes, the hash
-fold, the folds, the ids and what a reader must see. By the 10th, the
-h1, the element around the table, the download button, each summary,
-each pre with a Copy button and each element that a Copy button names
-read as shown and hold text with no zero-width or bidi character, a
-pre shows the text that its button copies, the download button leads
-to the skill zip of the release, and 1 fold links the 3 instruction
-files. It asks for 4 stylesheet links and holds
-each ?v= token under /assets/baseline/ to the pinned version. It no
-longer holds the family links, the route headings, the step list, the
-download blocks, the parent link or the class, attribute and tag
-pins: the page has none of those elements, and the outline holds the
-classes and attributes of div.doc.
+fold, the folds, the ids, and what may hide and what must show. By the
+9th, each kept id stands, and #instruction-file on the first paragraph
+of the first fold. By the 10th, no element in div.doc hides but those
+of 1 list, MAY_HIDE, each with exactly its attributes, its place and
+its text: the span that says that a link opens in a new tab, last in a
+link with target _blank, the caption of the table, and a Copy button
+with hidden in a pre. A closed fold hides its content; every other
+element that hides fails and is named. The h1, the table, the
+download button, each summary, each pre with a Copy button and each
+element that a Copy button names hold text that is more than
+whitespace and characters that may show nothing, and none of those
+characters but the no-break space: a zero-width, bidi or control
+character fails, and so does a soft hyphen or U+FE0F. Each Copy
+button carries hidden, the download button leads to the skill zip of
+the release, and 1 fold links the 3 instruction files. It asks for 4
+stylesheet links and holds each ?v= token under /assets/baseline/ to
+the pinned version. It no longer holds the family links, the route
+headings, the step list, the download blocks or the parent link,
+which the page lost, or the class pin: the outline holds the classes
+and attributes of div.doc. It keeps its pins of the attributes and of
+the tags of the whole page (PAGE_ATTRIBUTES, PAGE_TAGS).
 
 tools/test-install-page.py holds the outline compare, the form of the
 outline file, the 10 rules, also where the outline follows an edit of
@@ -77,17 +90,24 @@ the page, and what stands around div.doc. It fails unless the outline
 is byte for byte what its --print-outline prints. Its rule pin,
 tools/install-page-rules.txt, reads 4 stylesheets and the classes of
 the whole page and of the outline, where it read the gate's class
-pin. The cases of the checks that the gate lost are gone.
+pin. It runs a copy of the gate without each entry of MAY_HIDE, which
+must refuse the page. The cases of the checks that the gate lost are
+gone.
 
-tools/test-build-site.py holds the table of 22 rows, no h3, the 8
-kept ids, the hash fold in each release state, the button text, the
-digest of site.css and new digests of the verify and licence pages.
-It no longer holds the h3 ids, the count of assistants or the closing
-block of /install/, which the pages lost.
+tools/test-build-site.py holds the table of 22 rows, no h3, 8 ids of
+the earlier page, the hash fold in each release state, the button
+text, the exit 3 for a folder in place of the zip, the 2nd form of
+the copy button, the digest of site.css and new digests of the verify
+and licence pages. It no longer holds the h3 ids, the count of
+assistants or the closing block of /install/, which the pages lost.
 
 tools/check-release-links.py holds the plugin zip link, the
 SHA256SUMS link and the plugin sentence on the verify page, where it
 held them on the install page, which fails if it has the sentence.
+Its docstring says that the install page carries a version label only
+in the placeholder state.
+
+tools/check-inline-code.py: its docstring names 1 install page.
 
 tools/set-release-links.py: 1 comment names the verify page, and the
 docstring lists what the 2 pages show of a release.

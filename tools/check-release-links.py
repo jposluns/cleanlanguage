@@ -28,7 +28,7 @@ What it verifies
    with no release-asset URL fails, except in the paired pre-tag window of
    check 9 while it validated the current pair whole.
 6. Every version-named zip file name written out on a page outside a release
-   URL, such as an example download name or the file in a hash command, names
+   URL, such as the words of a link or the file in a hash command, names
    that same version, so a page cannot send the reader looking for an old file.
    This covers every page under ``site/``. The exceptions are exact states
    of check 9: the skill zip line of ``site/downloads/SHA256SUMS`` is not
@@ -52,7 +52,9 @@ What it verifies
    ``tools/set-release-links.py`` and ``tools/build-site.py`` refuse it. A real
    SHA-256 has that many 0 digits with a probability of about 10^-58.
 8. On the install and verify pages, every ``version X.Y.Z`` label names that
-   version, and each page names the release at least once. The verify page
+   version, and each page names the release at least once, by such a label
+   or by the name of its skill zip; the install page carries such a label
+   only while ``release.json`` holds the zero placeholder. The verify page
    carries exactly 1 GitHub plugin zip link and 1 SHA256SUMS link naming the
    release (plugin_link_counts). The verify page is
    in 1 of 2 states, chosen by ``release.json``, and is checked against what

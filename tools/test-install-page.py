@@ -602,7 +602,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "9eff5b7f31ed048ee2098ad647e97eaa9a7a9f740797f5ce580b5c06aa0753f5"
+GATE_SHA256 = "487dbe840354ee72c8d29dcee4e06b89efc53c35889bc2dbd9b4d8276848388d"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -730,9 +730,10 @@ BODY_TEXT = "text other than whitespace sits directly in the body, main or div.w
 # instruction file, a file over its limit and a file that gives no size (its size_problems()); a hash command, a
 # .sha256 link in the placeholder state or to another file, and a checksum value or the class sum (its
 # hash_fold_problems()); the folds and an id on 1 (its fold_problems()); a kept id that is missing, a retired
-# id, an in-page link to no id and the place of the copilot id (its id_problems()); and a part that shows no text,
-# a character that may show nothing or reorder letters, a pre that shows other text than its button copies, the
-# address of the download button and the fold of the 3 instruction files (its shown_problems()).
+# id, an in-page link to no id and the places of the copilot id and of the instruction-file id (its id_problems());
+# and an element that hides in div.doc outside MAY_HIDE, a part that shows no text, a character that may show
+# nothing or reorder letters, a Copy button without hidden, the address of the download button and the fold of the
+# 3 instruction files (its shown_problems()).
 OTHER_ZIP = "not the skill zip of release v"
 NO_FILE = "names no regular file under site/"
 LINKED_TWICE = "2 times, not once."
@@ -744,7 +745,7 @@ PLUGIN_LINE = " is not exactly `/plugin "
 PLUGIN_ORDER = "code#plugin-add and code#plugin-get do not stand in that order"
 COPY_TEXT = "the text of the pre that holds it"
 COPY_TWICE = "each must name an id of its own"
-COPY_NO_ID = "names no id that exactly 1 element carries"
+COPY_NO_ID = ", which a Copy button names; it must hold exactly 1, outside every element of INERT_ELEMENTS."
 BLOCK_SIZE = "say-chat holds 1,501 characters, more than 1,500."
 BLOCK_LINE = "say-code differs from say-chat on line {}; only line 3 may differ"
 BUTTON_SIZE = "the button says "
@@ -756,16 +757,19 @@ NO_SIZE = "; the page states its size."
 HASH_COMMAND = "pre#{} is not `"
 SUM_LINK = "the page links a .sha256 file"
 OTHER_SUM = "not the checksum file of the skill zip of release v"
-SUM_SHOWN = "the page shows a 64 digit value or the class sum"
+SUM_CLASS = "site/install/index.html: the page holds an element with the class sum."
+SUM_VALUE = "site/install/index.html: the text of the page holds a 64 digit value."
 FOLDS = "it must hold 2, each closed, with its summary first"
 FOLD_ID = "no details or summary may carry an id"
 KEPT = "keeps it for existing links (kept-ids)"
 RETIRED = "the retired id test is back"
 NO_ID = " names no id."
 COPILOT = "copilot is not on the row of Microsoft 365 Copilot"
+FILE_PLACE = "instruction-file is not on the first p directly in the first details."
+HIDES = "> hides; in div.doc nothing may hide but a closed details, as rule h holds it, and the elements of MAY_HIDE"
 NOT_SEEN = " reads as hidden or holds no text that reads as visible."
 UNSEEN_CHAR = ", which may show nothing or show the letters around it in another order."
-COPY_SHOWN = " shows other text than the button would copy from it; the pre may hold no hidden text beside its button."
+NOT_HIDDEN = " does not carry hidden, which copy.js takes away"
 GET_BUTTON = "the download button, a#get,"
 GET_ADDRESS = ", not to the skill zip of release v"
 COPY_BLOCK = "the pre that holds the Copy button for "
@@ -1482,12 +1486,12 @@ CASES = [
     ("the committed tree", None, (0, PASS_MESSAGE)),
     # The outline compare: the gate names the first place at which the content of div.doc differs from the node lines
     # of tools/install-page-outline.txt for the state of the release record, and nothing after it. Each of these
-    # cases states its whole set of problems, so the outline compare alone refuses the edit, or, where the case
-    # names a 2nd problem, the outline compare and 1 rule of what the content means.
+    # cases states its whole set of problems: the outline compare alone, or, where the case names more, the outline
+    # compare and each problem that another check of the gate gives for the same edit.
     ("the class vh added to div.tablewrap",
         edit(PAGE, '<div id="pick" class="tablewrap">', '<div id="pick" class="tablewrap vh">'),
         (1, ('expects 1 div id="pick" class="tablewrap"; the page gives 1 div id="pick" class="tablewrap vh".',
-             "the element around a table" + NOT_SEEN))),
+             '<div id="pick" class="tablewrap vh"' + HIDES, "a table" + NOT_SEEN))),
     ("a paragraph added after the h1", edit(PAGE, HERO, HERO + "\n<p>Note.</p>"),
         (1, ('expects 1 div class="rail"; the page gives 1 p.',))),
     ("a line removed from the outline only", edit(OUTLINE, "\n. 1 h1\n", "\n"),
@@ -1523,13 +1527,14 @@ CASES = [
         lambda root: edit(PAGE, span_of(root, PAGE, "<tr><td>Claude Code</td>", "</tr>\n</tbody>\n</table>"),
                           "</tbody>\n</table>")(root),
         (1, ('expects 4 tr; the page gives 1 h2 id="always".',))),
-    # The 8 ids that the outline records as kept, each of which the gate's id_problems() names too, and 4 more ids:
-    # 2 that in-page links name, the id of the download button, and 1 that no rule but the outline holds.
+    # The 10 ids that the outline records as kept, each of which the gate's id_problems() names too, and 2 more ids:
+    # 1 that an in-page link names, and the id of the download button.
     *[(f"the page without the {gid} id", edit(PAGE, f' id="{gid}"', ""), (1, (OUTLINED, *words)))
-      for gid, words in (("chatgpt", (KEPT,)), ("claude", (KEPT,)), ("copilot", (KEPT, COPILOT)), ("gemini", (KEPT,)),
+      for gid, words in (("chat", (KEPT,)), ("chatgpt", (KEPT,)), ("claude", (KEPT,)), ("copilot", (KEPT, COPILOT)),
+                         ("gemini", (KEPT,)),
+                         ("instruction-file", (KEPT, "the link #instruction-file" + NO_ID, FILE_PLACE)),
                          ("other-ai", (KEPT,)), ("other-ways", (KEPT,)), ("pick", (KEPT,)), ("technical", (KEPT,)),
-                         ("plugin", ("the link #plugin" + NO_ID,)), ("get", (NO_BUTTON,)), ("chat", ()),
-                         ("instruction-file", ("the link #instruction-file" + NO_ID,)))],
+                         ("plugin", ("the link #plugin" + NO_ID,)), ("get", (NO_BUTTON,)))],
     # The outline holds what a reader sees, not the bytes of the markup: a character reference for the same letter
     # and an HTML comment give the same lines, so each passes.
     ("a character reference for a letter of the h1", edit(PAGE, HERO, HERO.replace("Install", "Inst&#97;ll")), 0),
@@ -1580,7 +1585,7 @@ CASES = [
         (3, "holds no node line")),
     ("the outline with an id both kept and retired", edit(OUTLINE, "! retired-ids ", "! retired-ids claude "),
         (3, "names an id twice in them")),
-    ("the outline with 2 spaces between 2 kept ids", edit(OUTLINE, "! kept-ids chatgpt ", "! kept-ids chatgpt  "),
+    ("the outline with 2 spaces between 2 kept ids", edit(OUTLINE, "! kept-ids chat ", "! kept-ids chat  "),
         (3, "as ids with 1 space between them")),
     ("the outline with a flat-zip record that names no zip", edit(OUTLINE, "! flat-zip none\n", "! flat-zip a file\n"),
         (3, 'does not give its record "flat-zip" as "none" or as the name of 1 zip file')),
@@ -1676,20 +1681,28 @@ CASES = [
              f"the Copy button for plugin-add would copy {PLUGIN_ADD!r}, not {PLUGIN_GET!r}, " + COPY_TEXT))),
     ("a Copy button naming an id that no element carries, the outline following",
         follow('data-copy="say-code"', 'data-copy="say-gone"', 'data-copy="say-code"', 'data-copy="say-gone"'),
-        (1, ("the Copy button for say-gone " + COPY_NO_ID,))),
+        (1, ("the page holds 0 elements with the id say-gone" + COPY_NO_ID,))),
     # An id counts for a Copy button only outside every element of INERT_ELEMENTS: here 1 element carries
-    # plugin-add, in a noscript.
+    # plugin-add, in a noscript, and then 2 do, the page's own and a copy in a noscript at the end of the content.
     ("the first plugin line in a noscript",
         edit(PAGE, f'<code id="plugin-add">{PLUGIN_ADD}</code>',
              f'<noscript><code id="plugin-add">{PLUGIN_ADD}</code></noscript>'),
-        (1, ("the page holds a noscript, " + PAGE_TAG, OUTLINED, "the Copy button for plugin-add " + COPY_NO_ID,
+        (1, ("the page holds a noscript, " + PAGE_TAG, OUTLINED, "the page holds 1 elements with the id plugin-add"
+             + COPY_NO_ID, "<noscript" + HIDES,
              COPY_BLOCK + "plugin-add" + NOT_SEEN, "the element with the id plugin-add" + COPY_NAMED + NOT_SEEN))),
+    ("a copy of the first plugin line in a noscript at the end of the content",
+        edit(PAGE, DOC_END, f'<noscript><code id="plugin-add">{PLUGIN_ADD}</code></noscript>' + DOC_END),
+        (1, ("the page holds a noscript, " + PAGE_TAG, "expects no node after its line",
+             'the id "plugin-add" appears 2 times.',
+             "code#plugin-add" + PLUGIN_LINE, "the page holds 2 elements with the id plugin-add" + COPY_NO_ID,
+             "<noscript" + HIDES, "the element with the id plugin-add" + COPY_NAMED + NOT_SEEN))),
     ("a Copy button after its pre, the outline following",
         both(change_line('data-copy="say-code"', lambda line: re.sub(r"(<button .*</button>)</pre>", r"</pre>\1", line)),
              edit(OUTLINE, '. 4 button class="copy" type="button" data-copy="say-code"',
                   '. 3 button class="copy" type="button" data-copy="say-code"'),
              edit(OUTLINE, 'AGENTS.md" hidden\n. 5 "Copy"', 'AGENTS.md" hidden\n. 4 "Copy"')),
-        (1, ("the Copy button for say-code stands in no pre.",))),
+        (1, ("the Copy button for say-code stands in no pre.", 'data-copy="say-code" aria-label="Copy the block for '
+             'CLAUDE.md or AGENTS.md" hidden' + HIDES))),
     # block_problems(): the chat block holds 1,500 characters at most, and the code block differs from it only on
     # line 3, which ends with the plugin sentence.
     ("the chat block at 1,500 characters, the outline following",
@@ -1704,7 +1717,8 @@ CASES = [
         (1, (BLOCK_LINE.format(3),))),
     ("the code block without its id, the outline following",
         follow('<code id="say-code" ', "<code ", '. 4 code id="say-code" ', ". 4 code "),
-        (1, ("the page holds 0 elements with the id say-code, not 1.", "the Copy button for say-code " + COPY_NO_ID))),
+        (1, ("the page holds 0 elements with the id say-code, not 1.",
+             "the page holds 0 elements with the id say-code" + COPY_NO_ID))),
     # size_problems(): the button states the size of the hosted zip of a published release and no size with the
     # placeholder; each instruction file keeps to the limit that the page states beside its link, and the full
     # file has the size stated there. A file that gives no size fails.
@@ -1771,10 +1785,10 @@ CASES = [
         (1, (HOSTED, HASH_COMMAND.format("check"), HASH_COMMAND.format("check-win"))))]),
     ("a paragraph with the class sum at the end of the content, the outline following",
         both(edit(PAGE, DOC_END, '<p class="sum">x</p>' + DOC_END), append(OUTLINE, '. 1 p class="sum"\n. 2 "x"\n')),
-        (1, (SUM_SHOWN,))),
+        (1, (Whole(SUM_CLASS),))),
     ("a 64 digit value at the end of the content, the outline following",
         both(edit(PAGE, DOC_END, f"<p>{SUM_CHECKSUM}</p>" + DOC_END), append(OUTLINE, f'. 1 p\n. 2 "{SUM_CHECKSUM}"\n')),
-        (1, (SUM_SHOWN,))),
+        (1, (Whole(SUM_VALUE),))),
     # fold_problems(): the page holds 2 folds, each closed, with its summary first, and no fold or summary carries
     # an id. The page attribute pin refuses open and an id on a details too, whatever the outline says.
     ("open on the first fold, the outline following",
@@ -1785,7 +1799,7 @@ CASES = [
                     ". 1 details\n", '. 1 details id="instruction-file"\n'),
              follow('<p id="instruction-file">', "<p>", '. 2 p id="instruction-file"\n', ". 2 p\n")),
         (1, ("a details carries the attribute 'id', " + NONE_GIVEN,
-             "a details carries the id instruction-file; " + FOLD_ID))),
+             "a details carries the id instruction-file; " + FOLD_ID, FILE_PLACE))),
     ("a 3rd fold at the end of the content, the outline following",
         both(edit(PAGE, DOC_END, "<details><summary>More</summary><p>x</p></details>" + DOC_END),
              append(OUTLINE, '. 1 details\n. 2 summary\n. 3 "More"\n. 2 p\n. 3 "x"\n')),
@@ -1793,9 +1807,10 @@ CASES = [
     ("a paragraph before the summary of the first fold, the outline following",
         follow("<details><summary>", "<details><p>Note.</p><summary>",
                ". 1 details\n", '. 1 details\n. 2 p\n. 3 "Note."\n'),
-        (1, ("the page holds 2 details, 1 of them closed with 1 summary, first in it; " + FOLDS,))),
+        (1, ("the page holds 2 details, 1 of them closed with 1 summary, first in it; " + FOLDS, FILE_PLACE))),
     # id_problems(): each id that the outline records as kept stands, none that it records as retired is back,
-    # each in-page link names an id, and the copilot id is on the row of Microsoft 365 Copilot.
+    # each in-page link names an id, the copilot id is on the row of Microsoft 365 Copilot, and the
+    # instruction-file id is on the first p directly in the first details.
     ("the claude id removed, the outline following",
         follow('<tr id="claude">', "<tr>", '. 4 tr id="claude"\n', ". 4 tr\n"),
         (1, ("the id claude is missing; tools/install-page-outline.txt " + KEPT,))),
@@ -1815,59 +1830,148 @@ CASES = [
         both(edit(PAGE, DOC_END, '<p><a href="#instruction-files">x</a></p>' + DOC_END),
              append(OUTLINE, '. 1 p\n. 2 a href="#instruction-files"\n. 3 "x"\n')),
         (1, ("the link #instruction-files" + NO_ID,))),
-    # shown_problems(): the h1, the element around the table, the download button and each summary read as shown
-    # and hold visible text, and so do each pre with a Copy button and the element that the button names, in a
-    # closed fold too; none of those texts holds a character that may show nothing or reorder letters; such a pre
-    # shows the text that its button copies; the download button leads to the skill zip of the release record;
-    # and 1 fold holds a link to each of the 3 instruction files.
+    ("the chat id removed, the outline following",
+        follow('<th id="chat" colspan="3"', '<th colspan="3"', '. 5 th id="chat" colspan="3"', '. 5 th colspan="3"'),
+        (1, ("the id chat is missing; tools/install-page-outline.txt " + KEPT,))),
+    ("the instruction-file id moved to the first link of the first fold, the outline following",
+        both(follow('<p id="instruction-file">', "<p>", '. 2 p id="instruction-file"\n', ". 2 p\n"),
+             follow('<ul id="other-ai"><li>', '<ul id="other-ai"><li id="instruction-file">',
+                    '. 2 ul id="other-ai"\n. 3 li\n', '. 2 ul id="other-ai"\n. 3 li id="instruction-file"\n')),
+        (1, (FILE_PLACE,))),
+    # shown_problems(): in div.doc no element hides but those of MAY_HIDE, each with its attributes, its place and
+    # its text; the h1, the table, the download button and each summary read as shown and hold visible text, and so
+    # do each pre with a Copy button and the element that the button names, in a closed fold too; none of those
+    # texts holds a character that may show nothing or reorder letters; each Copy button carries hidden; the
+    # download button leads to the skill zip of the release record; and 1 fold holds a link to each of the 3
+    # instruction files.
     ("the class vh on the download button, the outline following",
         follow('<a id="get" class="btn inline"', '<a id="get" class="btn inline vh"',
                '. 3 a id="get" class="btn inline"', '. 3 a id="get" class="btn inline vh"'),
-        (1, (GET_BUTTON + NOT_SEEN,))),
+        (1, ('<a id="get" class="btn inline vh" href=', GET_BUTTON + NOT_SEEN))),
     ("the class vh on div.tablewrap, the outline following",
         follow('<div id="pick" class="tablewrap">', '<div id="pick" class="tablewrap vh">',
                '. 1 div id="pick" class="tablewrap"\n', '. 1 div id="pick" class="tablewrap vh"\n'),
-        (1, ("the element around a table" + NOT_SEEN,))),
+        (1, ('<div id="pick" class="tablewrap vh"' + HIDES, "a table" + NOT_SEEN))),
+    # 5 pages that hide a part beside text that shows, each of which only the list of what may hide refuses.
+    ("the class vh on the table beside a paragraph in div.tablewrap, the outline following",
+        both(follow('<div id="pick" class="tablewrap"><table class="where">',
+                    '<div id="pick" class="tablewrap"><p>Note.</p><table class="where vh">',
+                    '. 2 table class="where"\n', '. 2 p\n. 3 "Note."\n. 2 table class="where vh"\n')),
+        (1, ('<table class="where vh"' + HIDES, '<caption class="vh"' + HIDES, "a table" + NOT_SEEN))),
+    ("the words of the h1 in a span with the class vh beside a full stop, the outline following",
+        follow(HERO, '<h1><span class="vh">Install CleanLanguage</span>.</h1>', '. 2 "Install CleanLanguage"\n',
+               '. 2 span class="vh"\n. 3 "Install CleanLanguage"\n. 2 "."\n'),
+        (1, (Whole('site/install/index.html: <span class="vh"' + HIDES + ", each with exactly its attributes, its "
+                   "place and its text."),))),
+    ("the words of a summary in a span with the class vh beside a full stop, the outline following",
+        follow("<summary>If you want to validate the hash of your download</summary>",
+               '<summary><span class="vh">If you want to validate the hash of your download</span>.</summary>',
+               '. 3 "If you want to validate the hash of your download"\n',
+               '. 3 span class="vh"\n. 4 "If you want to validate the hash of your download"\n. 3 "."\n'),
+        (1, ('<span class="vh"' + HIDES,))),
+    ("the words of the links of a row in spans with the class vh, the outline following",
+        both(follow('<a href="#plugin">Plugin</a>', '<a href="#plugin"><span class="vh">Plugin</span></a>',
+                    '. 7 "Plugin"\n', '. 7 span class="vh"\n. 8 "Plugin"\n'),
+             follow('rel="noopener noreferrer">Claude Code help<', 'rel="noopener noreferrer"><span class="vh">Claude '
+                    'Code help</span><', '. 7 "Claude Code help"\n', '. 7 span class="vh"\n. 8 "Claude Code help"\n')),
+        (1, ("the row Claude Code offers , which is none of", '<span class="vh"' + HIDES))),
+    ("the class vh on the paragraph with the instruction-file id, the outline following",
+        follow(FOLD_PARAGRAPH, '<p id="instruction-file" class="vh">', '. 2 p id="instruction-file"\n',
+               '. 2 p id="instruction-file" class="vh"\n'),
+        (1, ('<p id="instruction-file" class="vh"' + HIDES,))),
+    # The span that may hide stands last in a link with target="_blank": before the words of its link it fails.
+    ("the new tab span of the download button before its words, the outline following",
+        both(change_line('<a id="get"', lambda line: re.sub(r">(Download the skill \([^()<]*\))(<span.*</span>)</a>",
+                                                            r">\2\1</a>", line)),
+             edit(OUTLINE, '. 4 "Download the skill ({size.zip})"\n. 4 span class="vh"\n. 5 " (opens in a new tab)"\n',
+                  '. 4 span class="vh"\n. 5 " (opens in a new tab)"\n. 4 "Download the skill ({size.zip})"\n')),
+        (1, ('<span class="vh"' + HIDES,))),
+    # Each entry of MAY_HIDE holds elements of the committed page: a copy of the gate without it refuses that page.
+    *[(f"the gate without the {tag} of MAY_HIDE", edit(f"tools/{GATE.name}", entry, ""), (1, (start, HIDES)))
+      for tag, start, entry in (
+          ("span", '<span class="vh"',
+           '    ("span", {"class": "vh"}, ("a", "target", "_blank"), True, " (opens in a new tab)"),\n'),
+          ("caption", '<caption class="vh"',
+           '    ("caption", {"class": "vh"}, ("table", "class", "where"), False, "What each assistant uses, and its '
+           'help page"),\n'),
+          ("button", '<button class="copy" type="button" data-copy=',
+           '    ("button", {"class": "copy", "type": "button", "data-copy": None, "aria-label": None, "hidden": ""},\n'
+           '     ("pre", None, None), False, "Copy"),\n'))],
+    ("a Copy button without hidden, the outline following",
+        follow('aria-label="Copy the first line" hidden>', 'aria-label="Copy the first line">',
+               'aria-label="Copy the first line" hidden\n', 'aria-label="Copy the first line"\n'),
+        (1, ("the Copy button for plugin-add" + NOT_HIDDEN,))),
     ("the summary of the hash fold emptied, the outline following",
         follow("<summary>If you want to validate the hash of your download</summary>", "<summary></summary>",
                '. 3 "If you want to validate the hash of your download"\n', ""),
         (1, ("a summary" + NOT_SEEN,))),
+    # An h1 of 1 character that shows nothing: the gate names the h1 as showing no text, and the character.
     *[(f"an h1 that holds only {name}, the outline following",
        follow(HERO, f"<h1>{char}</h1>", '. 2 "Install CleanLanguage"', f'. 2 "\\u{ord(char):04x}"'),
-       (1, ("the h1" + NOT_SEEN,)))
-      for name, char in (("a zero-width space", "\u200b"), ("a right-to-left override", "\u202e"))],
+       (1, ("the h1" + NOT_SEEN, f"the h1 holds the character U+{ord(char):04X}" + UNSEEN_CHAR)))
+      for name, char in (("a zero-width space", "\u200b"), ("a right-to-left override", "\u202e"),
+                         ("an interlinear annotation anchor", "\ufff9"), ("the control character U+0001", "\x01"))],
     ("a zero-width space in the h1, the outline following",
         follow(HERO, "<h1>Install\u200b CleanLanguage</h1>",
                '. 2 "Install CleanLanguage"', '. 2 "Install\\u200b CleanLanguage"'),
         (1, ("the h1 holds the character U+200B" + UNSEEN_CHAR,))),
+    ("a right-to-left override inside a word of the h1, the outline following",
+        follow(HERO, "<h1>Install Clean\u202eLanguage</h1>",
+               '. 2 "Install CleanLanguage"', '. 2 "Install Clean\\u202eLanguage"'),
+        (1, ("the h1 holds the character U+202E" + UNSEEN_CHAR,))),
+    # The rule does not judge where a character of UNSEEN shows, so it refuses 2 that hide nothing where they stand.
+    ("a soft hyphen in the name of a row, the outline following",
+        follow("<td>Manus</td>", "<td>Ma\u00adnus</td>", '. 6 "Manus"', '. 6 "Ma\\u00adnus"'),
+        (1, ("a table holds the character U+00AD" + UNSEEN_CHAR,))),
+    ("a check mark and U+FE0F in the summary of the hash fold, the outline following",
+        follow("<summary>If you want to validate", "<summary>\u2714\ufe0f If you want to validate",
+               '. 3 "If you want to validate', '. 3 "\\u2714\\ufe0f If you want to validate'),
+        (1, ("a summary holds the character U+FE0F" + UNSEEN_CHAR,))),
     ("the first plugin line in a span with the class vh, the outline following",
         follow(f'<code id="plugin-add">{PLUGIN_ADD}</code>', f'<span class="vh"><code id="plugin-add">{PLUGIN_ADD}</code></span>',
                f'. 4 code id="plugin-add"\n. 5 "{PLUGIN_ADD}"', f'. 4 span class="vh"\n. 5 code id="plugin-add"\n. 6 "{PLUGIN_ADD}"'),
-        (1, (COPY_BLOCK + "plugin-add" + NOT_SEEN, "the element with the id plugin-add" + COPY_NAMED + NOT_SEEN))),
+        (1, ('<span class="vh"' + HIDES, COPY_BLOCK + "plugin-add" + NOT_SEEN,
+             "the element with the id plugin-add" + COPY_NAMED + NOT_SEEN))),
     ("2 words of the chat block in a span with the class vh, the outline following",
         follow('your instructions">## CleanLanguage: the', 'your instructions">## <span class="vh">CleanLanguage: </span>the',
                '. 5 "## CleanLanguage: the standard for all writing"',
                '. 5 "## "\n. 5 span class="vh"\n. 6 "CleanLanguage: "\n. 5 "the standard for all writing"'),
-        (1, (COPY_BLOCK + "say-chat" + COPY_SHOWN,))),
-    # A pre in a closed fold: the text that a reader sees once the fold is opened is the text that its button copies.
+        (1, ('<span class="vh"' + HIDES,))),
+    # A pre in a closed fold: there too, no word of it may hide.
     *([("the -c of the shasum command in a span with the class vh, the outline following",
         follow("</button>shasum -a 256 -c ", '</button>shasum -a 256 <span class="vh">-c</span> ',
                'p 3 "shasum -a 256 -c {zip_name}.sha256"',
                'p 3 "shasum -a 256 "\np 3 span class="vh"\np 4 "-c"\np 3 " {zip_name}.sha256"'),
-        (1, (COPY_BLOCK + "check" + COPY_SHOWN,)))] if PUBLISHED else []),
+        (1, ('<span class="vh"' + HIDES,)))] if PUBLISHED else []),
     ("the download button leading to another site, the outline following",
         follow(f'class="btn inline" href="{ZIP_URL}"', 'class="btn inline" href="https://example.org/"',
                '. 3 a id="get" class="btn inline" href="{zip_url}"', '. 3 a id="get" class="btn inline" href="https://example.org/"'),
         (1, (GET_BUTTON + " leads to https://example.org/" + GET_ADDRESS,))),
+    ("the download button with an address that only starts with that of the zip, the outline following",
+        follow(f'class="btn inline" href="{ZIP_URL}"', f'class="btn inline" href="{ZIP_URL}/x"',
+               '. 3 a id="get" class="btn inline" href="{zip_url}"', '. 3 a id="get" class="btn inline" href="{zip_url}/x"'),
+        (1, (GET_BUTTON + f" leads to {ZIP_URL}/x" + GET_ADDRESS,))),
     ("the first fold without its 3 links, the outline following",
         both(*(follow(f'<a href="/downloads/cleanlanguage-instructions{size}.md">{words}</a> (', f"{words} (",
                       f'. 4 a href="/downloads/cleanlanguage-instructions{size}.md"\n. 5 "{words}"\n. 4 " (',
                       f'. 4 "{words} (')
                for size, words in (("", "Full"), ("-11k", "11k"), ("-8k", "8k")))),
         (1, (NO_FILES,))),
+    ("the link to the 8k file moved into the hash fold, the outline following",
+        both(follow(f"<li>{MD_8K}8k</a> (at most 8,000 characters)</li>", "",
+                    f'. 3 li\n. 4 a href="/downloads/cleanlanguage-instructions-8k.md"\n. 5 "8k"\n'
+                    '. 4 " (at most 8,000 characters)"\n', ""),
+             follow("<summary>If you want to validate the hash of your download</summary>",
+                    "<summary>If you want to validate the hash of your download</summary>"
+                    f"<ul><li>{MD_8K}8k</a> (at most 8,000 characters)</li></ul>",
+                    '. 3 "If you want to validate the hash of your download"\n',
+                    '. 3 "If you want to validate the hash of your download"\n. 2 ul\n. 3 li\n'
+                    '. 4 a href="/downloads/cleanlanguage-instructions-8k.md"\n. 5 "8k"\n'
+                    '. 4 " (at most 8,000 characters)"\n')),
+        (1, (NO_FILES,))),
     ("the list of the 3 instruction files with the class vh, the outline following",
         follow('<ul id="other-ai">', '<ul id="other-ai" class="vh">', '. 2 ul id="other-ai"\n', '. 2 ul id="other-ai" class="vh"\n'),
-        (1, (NO_FILES,))),
+        (1, ('<ul id="other-ai" class="vh"' + HIDES, NO_FILES))),
     # What stands around div.doc: the main holds div.wrap alone and that holds div.doc alone, each element around
     # div.doc carries exactly its attributes and values, and no text sits directly in the body, main or div.wrap.
     # The class vh on div.wrap hides all that it holds, so shown_problems() names each part that it reads too.

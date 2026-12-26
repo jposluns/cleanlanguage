@@ -108,7 +108,7 @@ Follow these writing rules for this conversation.
 
 Not tried yet. The steps follow Google's help pages.
 
-On a computer, open gemini.google.com, then click **Customize**, then **Skills**, then **Create**, then **Create manually**, and paste the text of the [instructions file](https://cleanlanguage.ai/downloads/cleanlanguage-instructions.md) into the new skill; Google is still changing this page, so see [Google's help on skills in Gemini](https://support.google.com/gemini/answer/17094296).
+On a computer, open gemini.google.com, then click **Customize**, then **Skills**, then **Create**, then **Create manually**, and paste the text of the [instructions file](https://cleanlanguage.ai/downloads/cleanlanguage-instructions.md) into the new skill, for example named `cleanlanguage`; Google is still changing this page, so see [Google's help on skills in Gemini](https://support.google.com/gemini/answer/17094296).
 
 ## Copilot
 
