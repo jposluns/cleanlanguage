@@ -405,7 +405,10 @@ the script's message that the version at HEAD is not in that form and cannot be 
 evicts the zip of the first run and passes, a script that takes the 4 files of the second run as a
 complete pair keeps them and passes, a script that does not read the file of the third run passes,
 and a script that reads the version of the fourth run as above 1.0.19 ends with another message, so
-each fails this case.
+each fails this case. Each run has a git stand-in first on PATH that copies the site/downloads/ of
+the dry run's worktree when the exit cleanup removes that worktree, and the copy must hold the files
+of the commit, each with its bytes, and no other entry. A script that evicts or adds a hosted file
+before it stops with the same message fails this case.
 
 1 more case, the dirname case, runs the dry run with a dirname stand-in, first on PATH, that records
 each of its runs, prints what dirname prints for its arguments, so a cd given that output would
@@ -829,8 +832,11 @@ case, at git commit's refusal of a commit that changes nothing.
 1 more case, the kept-version case, requires versions_below, which gives the hosted tree the
 versions of its kept pairs, to give 1.0.18 to 1.0.15 for 1.0.19, 1.0.9 to 1.0.6 for 1.1.0 and 1.9.9
 to 1.9.6 for 2.0.0, to give no version when 0 are asked for, and to fail the test for 0.0.3, which
-has 3 versions below it. The hosted-state cases build the hosted tree at the version of the
-checkout and, in the pre-tag window case, at the next one.
+has 3 versions below it. 1 more case reads the syntax tree of this file and requires hosted_tree to
+bind kept, the version by which it names the 2 zips of each older pair, in 1 place, as the target of
+a loop over versions_below(version, older); it builds no tree. A hosted_tree that counts the patch
+levels below the release itself fails this case. The hosted-state cases build the hosted tree at
+the version of the checkout and, in the pre-tag window case, at the next one.
 
 Every git and bash process runs with a fixed environment: HOME and TMPDIR in the temporary folder,
 the global and system git configuration pointed at the null device, the commit identity and the
@@ -1998,6 +2004,24 @@ EXIT_CODES = ("Exit codes: 0 every step, gate, and assertion passed 1 something 
 UNREGISTERED = "release-dry-run: the exit cleanup could not unregister the worktree "
 
 
+# The git wrapper of the hosted-version case. On the exit cleanup's git worktree remove it copies the
+# site/downloads/ of that worktree into the case's folder, and it runs the real git for every call.
+VERSION_GIT = """#!/bin/sh
+previous=
+last=
+remove=
+for arg in "$@"; do
+  if [ "${{previous}}" = worktree ] && [ "${{arg}}" = remove ]; then remove=yes; fi
+  previous="${{arg}}"
+  last="${{arg}}"
+done
+if [ -n "${{remove}}" ]; then
+  cp -R "${{last}}/site/downloads" {case}/downloads || exit 97
+fi
+exec {real} "$@"
+"""
+
+
 def recording_stand_in(folder: Path, tool: str, commands: str) -> None:
     """Write folder/tool, a stand-in that appends its name and its arguments, joined by spaces, as a line
     of folder/events and then runs commands."""
@@ -2785,11 +2809,23 @@ class FailClosedCases(unittest.TestCase):
                                  encoding="utf-8")
                 fixture.git("add", "-A")
                 fixture.git("commit", "-q", "-m", "The hosted files and the version of the run")
-                code, out, err = run_script(fixture.script, fixture.env)
+                hosted = {path.name: path.read_bytes() for path in (fixture.main / "site/downloads").iterdir()}
+                wrapper, case = fixture.tmp / "wrapper", fixture.tmp / "case"
+                wrapper.mkdir()
+                case.mkdir()
+                (wrapper / "git").write_text(VERSION_GIT.format(case=shlex.quote(str(case)),
+                                                                real=shlex.quote(real_git(fixture.env))),
+                                             encoding="utf-8")
+                (wrapper / "git").chmod(0o755)
+                code, out, err = run_script(fixture.script, fixture.env, wrapper)
                 self.assertEqual((code, "every step, gate, and assertion passed" in out), (1, False),
                                  f"exit {code}\n{out}{err}")
                 self.assertEqual(last_line(err), message,
                                  f"the run did not end with exactly the message for that version\n{err}")
+                self.assertTrue((case / "downloads").is_dir(),
+                                "the stand-in did not copy site/downloads/ at the exit cleanup's git worktree remove")
+                self.assertEqual({path.name: path.read_bytes() for path in (case / "downloads").iterdir()}, hosted,
+                                 "the run did not leave the hosted files as the commit holds them")
 
 
 # The 2 functions of step 4 whose calls the call case reads.
@@ -4442,6 +4478,24 @@ class KeptVersionCases(unittest.TestCase):
         self.assertEqual(versions_below("1.1.0", 0), [])
         with self.assertRaisesRegex(AssertionError, "^version 0.0.3 has fewer than 4 versions below it "):
             versions_below("0.0.3", 4)
+
+    def test_the_hosted_tree_takes_its_kept_versions_from_versions_below(self):
+        # The docstring describes this case, which reads the syntax tree of this file and builds no tree.
+        module = ast.parse(Path(__file__).read_text(encoding="utf-8"))
+        builders = [node for node in module.body if isinstance(node, ast.FunctionDef) and node.name == "hosted_tree"]
+        self.assertEqual(len(builders), 1, "this file does not define hosted_tree once")
+        bound = [node for node in ast.walk(builders[0])
+                 if isinstance(node, ast.Name) and node.id == "kept" and isinstance(node.ctx, ast.Store)]
+        loops = [node for node in ast.walk(builders[0]) if isinstance(node, ast.For) and node.target in bound]
+        self.assertEqual((len(bound), len(loops)), (1, 1), "hosted_tree does not bind kept as the target of 1 loop alone")
+        self.assertEqual(ast.dump(loops[0].iter),
+                         ast.dump(ast.parse("versions_below(version, older)", mode="eval").body),
+                         "the loop of hosted_tree does not take kept from versions_below(version, older)")
+        names = {"".join(part.value if isinstance(part, ast.Constant) else "{" + ast.unparse(part.value) + "}"
+                         for part in node.values)
+                 for node in ast.walk(loops[0]) if isinstance(node, ast.JoinedStr)}
+        self.assertLessEqual({"cleanlanguage-{kept}.zip", "cleanlanguage-plugin-{kept}.zip"}, names,
+                             "the loop of hosted_tree does not name the 2 zips of an older pair by kept")
 
 
 # The names and paths of the texts that the text case reads, which its docstring paragraph lists.

@@ -114,10 +114,18 @@ tools/release-notes-text.py that called sys.exit(0) while it loaded,
 or whose format_problem did, ended a write and a --check with exit 0,
 with nothing written and a stale CHANGELOG.md passed. The tool catches
 BaseException at the load and at the call of format_problem, and ends
-with exit 1 and a reason that names the checker and the exception. A
+with exit 1 and a reason that names the checker and the type of the
+exception. error_text() adds the text of the exception only when str()
+gives it as a plain string: an exception whose __str__ exits with
+status 0 ended the run with exit 0 from inside the handler. A
 format_problem that raises gives that reason, where it gave a
-traceback. A checker that ends the process with os._exit is not
-caught.
+traceback. A returned problem that is no plain string is refused by
+the name of its type, where the tool printed it and an object whose
+__str__ exits with status 0 ended the run with exit 0. type_name()
+reads the name as type holds it, not as an attribute that a metaclass
+can replace. A checker that ends the process with os._exit is not
+caught, nor is code of the checker that runs outside those 2 places,
+such as a module __getattr__ that exits when the tool reads VERSION.
 
 Site generator and install page gate
 
@@ -154,17 +162,19 @@ The header of tools/run_all_checks.sh names the bash --version step of
 workflow-isolation.yml among the workflow steps that have no run line.
 tools/test-run-all-checks.py holds, for each entry of its exception
 table, the words of the header that name the step, and fails when the
-header lacks them. The comment on the pool of jobs no longer says that
-no stale pid is ever signalled; it points to the residual that names
-the pid-reuse window.
+header lacks them. The header and the comment on the pool of jobs no
+longer say that no stale pid is ever signalled; each points to the
+residual that names the pid-reuse window.
 
 tools/check-orchestration-registry.py: validate() refuses an empty
 path, which it read as the path of an absent optional registry; main()
 refuses an argv that is no list or tuple and names its type; and the
 name of a type is printed with ascii(), so a stream of ASCII takes it.
 The comment of main() cites the lines of its 2 in-tree callers as they
-stand now, and tools/test-orch-stage2-hooks.py the lines of the gate's
-rule on argv[2].
+stand now, and names the empty shape beside the NUL shape as one that
+validate() refuses too, in its own wording.
+tools/test-orch-stage2-hooks.py cites the lines of the gate's rule on
+argv[2].
 
 Texts
 
@@ -186,8 +196,8 @@ asks, and that a push that skips it is not gated. site/README.md also
 says, on site/_redirects, that /download/checksum points at the hosted
 sidecar of the skill zip between a version bump and the release tag,
 while the pair is hosted and release.json holds the zero placeholder.
-.claude/rules/external/verifier-panel.md says that FAILED LEG is the 1
-place that states the cost-cap rule.
+.claude/rules/external/verifier-panel.md says that FAILED LEG states
+the cost-cap rule.
 
 Tests of the release links
 
@@ -210,7 +220,10 @@ writer and the gate from a flip through the next bump to the next flip.
 The case of the plugin checksum flip also holds the skill entries of
 the pair in static_files and the skill latest line. The case that
 compares the committed site/_redirects with the writer passes window
-while release.json holds the zero placeholder.
+while release.json holds the zero placeholder. The 2 cases that drop
+or redirect a short path replace whole lines of site/_redirects: a
+replace of the text of the /download line also took the end of the
+/claude/download line.
 
 1 case runs comparable_version, below_first_paired and
 above_first_paired of tools/release-dry-run.sh in bash and compares
@@ -238,23 +251,27 @@ pairs at the 4 patch levels below the release, and stopped with an
 AssertionError for a release whose patch level is under 4.
 versions_below gives the kept versions and borrows from the minor and
 the major number, so release 1.1.0 keeps 1.0.9 to 1.0.6 and release
-2.0.0 keeps 1.9.9 to 1.9.6. 1 case holds that function. The cases build
-the hosted tree at the release of the checkout and at the next one, at
-no other. 1 case runs the dry run 4 times: with a lone plugin zip whose
-version has a number of 19 digits, with the 4 files of version 0.00.1,
-with cleanlanguage-plugin-v0.8.0.zip, whose name holds no digit directly
+2.0.0 keeps 1.9.9 to 1.9.6. 1 case holds that function, and 1 reads
+the syntax tree of the test and requires hosted_tree to take the
+versions of its kept pairs from it. The cases build the hosted tree at
+the release of the checkout and at the next one, at no other. 1 case
+runs the dry run 4 times: with a lone plugin zip whose version has a
+number of 19 digits, with the 4 files of version 0.00.1, with
+cleanlanguage-plugin-v0.8.0.zip, whose name holds no digit directly
 after the prefix, and with version 1.00.0 at HEAD. Each run must end
-with exit 1 and its message. 1 case refuses the removal of the temporary
-folder in step 1d and reads the whole message with the name of the
-folder, so a message with an empty name fails. The docstring says that
-git reads the parent of the folder as the only ceiling directory only
-when the path of the parent holds no colon. A fixture comment says that
-step 4 searches only for the names that the run evicted.
+with exit 1 and its message, and must leave the hosted files of its
+worktree as the commit holds them. 1 case refuses the removal of the
+temporary folder in step 1d and reads the whole message with the name
+of the folder, so a message with an empty name fails. The docstring
+says that git reads the parent of the folder as the only ceiling
+directory only when the path of the parent holds no colon. A fixture
+comment says that step 4 searches only for the names that the run
+evicted.
 
 Tests of the install page and the site generator
 
 tools/test-install-page.py: cases that asked only for exit 1 name the
-message of their own rule: the 4 retired attributes, a missing or
+message of their own rule: the 5 retired attributes, a missing or
 duplicated id, the parent link, a step list, a route heading, a
 verified line or a family link that reads as hidden, and a step list
 or a route heading without visible text or without its family's name.
@@ -290,14 +307,17 @@ where its edit is.
 Other tests
 
 tools/test-build-changelog.py: cases hold a checker that exits or
-raises while it loads and inside format_problem, mode 0644 of the
-written file, the no-follow open, the type check after the open, the
-removal of the temporary file after a failed write, a notes folder
-that cannot be listed and a CHANGELOG.md that cannot be read, with
-negative controls. The reader of the notes names of the repository
-case refuses 2.md, as the tool does. The docstring counts 3 cases that
-load the checker in the process of the test besides the repository
-case.
+raises while it loads and inside format_problem, an error and a
+returned problem whose __str__ or type name exits with status 0, mode
+0644 of the written file, the no-follow open, the type check after the
+open, the removal of the temporary file after a failed write, a notes
+folder that cannot be listed and a CHANGELOG.md that cannot be read,
+with negative controls. A user who reads a file of mode 0, such as
+root, runs neither the refusals of a denied read nor the 2 controls of
+those last 2, and the suite says so in a line after its last line. The
+reader of the notes names of the repository case refuses 2.md, as the
+tool does. The docstring counts 3 cases that load the checker in the
+process of the test besides the repository case.
 
 tools/test-skill-version-consumers.py: 1 case reads the syntax tree of
 the file and requires every literal git commit list to hold -c
@@ -319,15 +339,17 @@ first file was written.
 
 tools/test-ci-status.sh: the near-slug case on page 2 also requires
 the report line of the page 2 run, which a gate that read page 1 alone
-would not print. The case on the conversion limit requires the start
-of the message of that limit, as CPython 3.14.4 words it. 1 case holds
+would not print. The case on the conversion limit requires, after the
+gate's own words, the type of the exception, ValueError, and that the
+gate's words for a duplicate key are absent; it holds no word of the
+message, which the Python that runs the gate words. 1 case holds
 that a right wrapper integrity followed by more text is a problem of
 shape.
 
 tools/test-headers.py: the texts say that OWNED_PATTERN excludes the 4
-exact names of the hosted instructions files, and the texts and the
-name of 1 test no longer call a lone plugin zip below the latch the
-committed layout. The docstring of
+exact names of the hosted instructions files, and the case on them
+hosts each of the 4. The texts and the name of 1 test no longer call a
+lone plugin zip below the latch the committed layout. The docstring of
 tools/test-workflow-launch-isolation.py says that the test is on each
 Python launch.
 
@@ -340,4 +362,5 @@ paragraph and requires the check to fail, and the 2 digests of the
 panel rules are recorded. That case and
 test_each_rule_change_in_a_pinned_paragraph_fails find the text that
 they change with each run of white space in it standing for any run of
-white space.
+white space. The texts of the test say that the check does not read
+verifier-panel.md and that the scans of every tracked file read it.

@@ -4180,6 +4180,15 @@ class LatchTest(unittest.TestCase):
                 self.assertEqual(code, 0, output)
 
 
+def with_line(text, line, replacement):
+    """``text`` with its 1 whole line ``line`` given as ``replacement``, which is empty or ends with a line feed. A
+    replace of the text of the /download line alone also takes the end of the /claude/download line."""
+    lines = text.splitlines(keepends=True)
+    if lines.count(line + "\n") != 1:
+        raise AssertionError(f"the text holds the line {line!r} {lines.count(line + chr(10))} times, not once")
+    return "".join(replacement if held == line + "\n" else held for held in lines)
+
+
 class StrayEntryTest(unittest.TestCase):
     """Check 9 refuses, in every state, a cleanlanguage-named entry of site/downloads that is in neither hosted zip
     family and is not a real hosted instructions file name (a near-miss instructions name included), a repeated
@@ -4293,7 +4302,7 @@ class StrayEntryTest(unittest.TestCase):
                     self.setUp()
                     target = URL.format(v="1.0.14") + (".sha256" if source == "/download/checksum" else "")
                     text = gate.REDIRECTS.read_text(encoding="utf-8")
-                    self.write(gate.REDIRECTS, text.replace(f"{source} {target} 302\n", replacement))
+                    self.write(gate.REDIRECTS, with_line(text, f"{source} {target} 302", replacement))
                     self.assert_fails(f"site/_redirects holds the line '{source} {target} 302' 0 times; it must hold "
                                       "it exactly once, so the shareable short path reaches the release asset of "
                                       "v1.0.14")
@@ -4351,7 +4360,7 @@ class StrayEntryTest(unittest.TestCase):
                         (self.downloads() / "cleanlanguage-1.0.14.zip").write_bytes(b"zip")
                     target = URL.format(v="1.0.14") + (".sha256" if source == "/download/checksum" else "")
                     text = gate.REDIRECTS.read_text(encoding="utf-8")
-                    self.write(gate.REDIRECTS, text.replace(f"{source} {target} 302\n", ""))
+                    self.write(gate.REDIRECTS, with_line(text, f"{source} {target} 302", ""))
                     self.assert_fails("site/downloads/SHA256SUMS is not 2 lines in sha256sum form",
                                       f"site/_redirects holds the line '{source} {target} 302' 0 times; it must "
                                       "hold it exactly once")

@@ -85,6 +85,18 @@ case expects. The cases:
   --check over a stale CHANGELOG.md each exit 1 with a reason that names the
   checker and the exception, print no traceback and leave CHANGELOG.md as it
   was;
+- a checker that raises, while it loads or inside format_problem, an error
+  whose own code exits with status 0 when the tool takes its text or its
+  type name: in its __str__, in the __format__ of the str that its __str__
+  gives, or in the __name__ of its metaclass. A write and a --check over a
+  stale CHANGELOG.md each exit 1 with a reason that ends with the type
+  name, or with the type name, a colon and a space for the third error,
+  whose text is empty, and leave CHANGELOG.md as it was;
+- a checker whose format_problem returns a problem that is no plain string:
+  an object whose __str__ exits with status 0, a str of a subclass whose
+  __str__ does, and an object whose type name does. Those runs each exit 1
+  with a reason that ends with the type name and leave CHANGELOG.md as it
+  was;
 - read_regular, called in this process with an lstat that reports a regular
   file, refuses a symbolic link when it opens it and the null device after
   it opens it;
@@ -106,9 +118,19 @@ refuses; weaken either half of the type check of the loaded checker, on
 VERSION or on format_problem, to a presence check; write into CHANGELOG.md
 instead of replacing it; narrow the catch at the load of the checker to
 Exception, and the catch at the call of format_problem to Exception and to
-SystemExit; and remove the mode change of the written file, the no-follow
-flag of the open, the type check after the open and the removal of the
-temporary file after a failed write. The controls of the checker remove its
+SystemExit; build the reason at the load or at the call from the caught
+error itself; take the text of a caught error outside a catch, or keep a
+text that is no plain string; read the type name as an attribute of the
+type, which the case of the errors and the case of the returned problems
+must each catch; drop the type check of a returned problem or admit a
+subclass of str; and remove the mode change of the written file, the
+no-follow flag of the open, the type check after the open and the removal
+of the temporary file after a failed write. Where the process can be denied
+a read, 2 more controls of the tool remove the refusal of a release-notes
+that cannot be listed and of a CHANGELOG.md that cannot be opened. A user
+who reads a file of mode 0, such as root, runs neither the 3 refusals of a
+denied read nor those 2 controls: the suite then holds none of the 3, and
+a line after its last line says so. The controls of the checker remove its
 private reference check, which the case of a private reference through the
 tool and the case of the checker run on its own must each catch. The other
 controls of the checker change PRIVATE_REFERENCE, and the case of the rule
@@ -578,6 +600,59 @@ def case_checker_call_stops(tool: dict, tmp: Path) -> list:
     return failures
 
 
+# Classes of a checker, each named Silent, whose own code exits with status 0 when the tool takes the
+# text or the type name of an instance. Uncaught, each ends the tool with exit status 0. An error
+# comes with the end of the line that the reason must hold after its last colon.
+CHECKER_HEAD = "import re\nimport sys\nVERSION = re.compile('[0-9]+(?:[.][0-9]+)+')\n"
+STR_EXITS = "    def __str__(self):\n        sys.exit(0)\n"
+NAME_EXITS = "class Meta(type):\n    @property\n    def __name__(cls):\n        sys.exit(0)\n"
+SILENT_ERRORS = (
+    ("whose __str__ exits", "class Silent(Exception):\n" + STR_EXITS, "Silent\n"),
+    ("whose __str__ gives a str whose __format__ exits",
+     "class Text(str):\n    def __format__(self, spec):\n        sys.exit(0)\n"
+     "class Silent(Exception):\n    def __str__(self):\n        return Text('text')\n", "Silent\n"),
+    ("whose type name exits", NAME_EXITS + "class Silent(Exception, metaclass=Meta):\n    pass\n", "Silent: \n"),
+)
+SILENT_PROBLEMS = (
+    ("an object whose __str__ exits", "class Silent:\n" + STR_EXITS),
+    ("a str whose __str__ exits", "class Silent(str):\n" + STR_EXITS),
+    ("an object whose type name exits", NAME_EXITS + "class Silent(metaclass=Meta):\n    pass\n"),
+)
+
+
+def case_checker_error_text(tool: dict, tmp: Path) -> list:
+    """A checker that raises each error of SILENT_ERRORS while it loads and inside format_problem."""
+    failures = []
+    for number, (label, classes, tail) in enumerate(SILENT_ERRORS):
+        for where, text, reason in (
+                ("while it loads", f"import sys\n{classes}raise Silent()\n",
+                 "build-changelog: could not load tools/release-notes-text.py: "),
+                ("inside format_problem",
+                 f"{CHECKER_HEAD}{classes}def format_problem(name, version, data):\n    raise Silent()\n",
+                 "build-changelog: tools/release-notes-text.py could not check release-notes/1.0.9.md: ")):
+            sub = tmp / f"{number}-{where.split()[0]}"
+            sub.mkdir()
+            base = make_tree(sub, tool, {"1.0.9.md": NOTES["1.0.9.md"]})
+            (base / "tools" / "release-notes-text.py").write_bytes(text.encode("utf-8"))
+            failures += stopped(f"a checker that raises, {where}, an error {label}", base, reason + tail)
+    return failures
+
+
+def case_checker_problem_type(tool: dict, tmp: Path) -> list:
+    """A checker whose format_problem returns each problem of SILENT_PROBLEMS, none a plain string."""
+    failures = []
+    for number, (label, classes) in enumerate(SILENT_PROBLEMS):
+        sub = tmp / str(number)
+        sub.mkdir()
+        base = make_tree(sub, tool, {"1.0.9.md": NOTES["1.0.9.md"]})
+        (base / "tools" / "release-notes-text.py").write_bytes(
+            f"{CHECKER_HEAD}{classes}def format_problem(name, version, data):\n    return Silent()\n".encode("utf-8"))
+        failures += stopped(f"a checker whose format_problem returns {label}", base,
+                            "build-changelog: tools/release-notes-text.py returned no plain string as the problem "
+                            "of release-notes/1.0.9.md: Silent\n")
+    return failures
+
+
 class StandInOs:
     """The os module, with the functions in changed in place of its own."""
 
@@ -774,7 +849,8 @@ def case_refusals(tool: dict, tmp: Path) -> list:
 CASES = (case_order, case_write_then_check, case_write_replaces, case_format, case_bad_bytes, case_rule_refuses,
          case_rule_passes, case_private, case_plain, case_publish_check, case_duplicate, case_check_not_exact,
          case_check_missing, case_check_stale, case_checker_types, case_checker_load_stops, case_checker_call_stops,
-         case_read_after_lstat, case_failed_write, case_notes_names, case_refusals)
+         case_checker_error_text, case_checker_problem_type, case_read_after_lstat, case_failed_write,
+         case_notes_names, case_refusals)
 
 COMPARISON = '            if current != text.encode("utf-8"):\n'
 STALE_REFUSAL = '                raise Refused("CHANGELOG.md is not the text generated from release-notes/;"\n'
@@ -782,6 +858,16 @@ FORMAT_CHECK = "            problem = checker.format_problem(name, version, data
 CALLABLE_CHECK = '            or not callable(getattr(module, "format_problem", None)):\n'
 LOAD_CATCH = "    except BaseException as error:  # fail closed: a checker that cannot run refuses every note\n"
 CALL_CATCH = "        except BaseException as error:  # fail closed: a checker that cannot check a note refuses it\n"
+LOAD_REASON = '        raise Refused(f"could not load {name}: {error_text(error)}") from None\n'
+CALL_REASON = ('            raise Refused(f"tools/release-notes-text.py could not check {name}: {error_text(error)}")'
+               " from None\n")
+TEXT_CATCH = ("    try:\n        text = str(error)\n"
+              "    except BaseException:  # fail closed: an error whose text cannot be had is named by its type\n"
+              "        return kind\n")
+TEXT_CHECK = '    return f"{kind}: {text}" if type(text) is str else kind\n'
+TYPE_NAME = '    return str.__str__(vars(type)["__name__"].__get__(type(value)))\n'
+PROBLEM_CHECK = ("            if type(problem) is not str:"
+                 "  # fail closed: the reason is printed, so only a plain string is one\n")
 PRIVATE_CHECK = "        private = PRIVATE_REFERENCE.search(line)\n"
 # The 4 alternatives of PRIVATE_REFERENCE, 1 per form of the refused set, as the checker spells them.
 CAPITALS = '    rf"{START}(?:TOD[O]|DON[E])"\n'
@@ -841,6 +927,22 @@ CONTROLS = (
      CALL_CATCH.replace("BaseException", "Exception"), case_checker_call_stops),
     ("the catch of a format_problem that raises", TOOL.name, CALL_CATCH,
      CALL_CATCH.replace("BaseException", "SystemExit"), case_checker_call_stops),
+    ("the helper in the reason of a checker that does not load", TOOL.name, LOAD_REASON,
+     LOAD_REASON.replace("{error_text(error)}", "{type(error).__name__}: {error}"), case_checker_error_text),
+    ("the helper in the reason of a format_problem that raises", TOOL.name, CALL_REASON,
+     CALL_REASON.replace("{error_text(error)}", "{type(error).__name__}: {error}"), case_checker_error_text),
+    ("the catch around the text of a caught error", TOOL.name, TEXT_CATCH, "    text = str(error)\n",
+     case_checker_error_text),
+    ("the plain string check on the text of a caught error", TOOL.name, TEXT_CHECK,
+     '    return f"{kind}: {text}"\n', case_checker_error_text),
+    ("the type name of a caught error as type itself holds it", TOOL.name, TYPE_NAME,
+     "    return type(value).__name__\n", case_checker_error_text),
+    ("the type name of a returned problem as type itself holds it", TOOL.name, TYPE_NAME,
+     "    return type(value).__name__\n", case_checker_problem_type),
+    ("the refusal of a returned problem that is no plain string", TOOL.name, PROBLEM_CHECK,
+     "            if False:\n", case_checker_problem_type),
+    ("the refusal of a returned problem of a subclass of str", TOOL.name, PROBLEM_CHECK,
+     "            if not isinstance(problem, str):\n", case_checker_problem_type),
     ("the mode 0644 of the written file", TOOL.name, "            os.fchmod(handle.fileno(), 0o644)\n", "",
      case_write_then_check),
     ("the no-follow flag of the open", TOOL.name, ' | getattr(os, "O_NOFOLLOW", 0))\n', ")\n",
@@ -919,6 +1021,26 @@ CONTROLS = (
      case_rule_passes),
 )
 
+LIST_REFUSAL = '        raise Refused(f"could not list release-notes: {error.strerror or error}") from None\n'
+OPEN_REFUSAL = '        raise Refused(f"could not open {name}: {error.strerror or error}") from None\n'
+# The controls of the 2 refusals that case_refusals reaches only where the process can be denied a
+# read, in the shape of CONTROLS. main() runs them only there.
+DENIAL_CONTROLS = (
+    ("the refusal of a release-notes that cannot be listed", TOOL.name, LIST_REFUSAL, "        entries = []\n",
+     case_refusals),
+    ("the refusal of a CHANGELOG.md that cannot be opened", TOOL.name, OPEN_REFUSAL,
+     '        if name != "CHANGELOG.md":\n    ' + OPEN_REFUSAL + '        return b""\n', case_refusals),
+)
+
+
+def denied_reads() -> bool:
+    """Whether this process can be denied a read: a user such as root reads a file of mode 0."""
+    with tempfile.TemporaryDirectory() as name:
+        probe = Path(name) / "probe"
+        probe.write_bytes(b"")
+        probe.chmod(0)
+        return not os.access(probe, os.R_OK)
+
 
 def repository() -> list:
     failures = []
@@ -967,7 +1089,8 @@ def main() -> int:
         with tempfile.TemporaryDirectory() as name:
             failures += case(texts, Path(name))
     controls = 0
-    for what, file, old, new, case in CONTROLS:
+    denied = denied_reads()
+    for what, file, old, new, case in CONTROLS + (DENIAL_CONTROLS if denied else ()):
         controls += 1
         text = texts[file].decode("utf-8")
         if text.count(old) != 1:
@@ -985,6 +1108,9 @@ def main() -> int:
         return 1
     print(f"OK: {cases} cases and {controls} negative controls of tools/build-changelog.py and the private"
           " reference rule of tools/release-notes-text.py")
+    if not denied:
+        print(f"NOT RUN: the refusals of a denied read and their {len(DENIAL_CONTROLS)} negative controls, since"
+              " this process reads a file of mode 0")
     return 0
 
 

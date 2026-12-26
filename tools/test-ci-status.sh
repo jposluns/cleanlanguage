@@ -2049,11 +2049,12 @@ $(runs "$PM_PAGE2_NEAR")" "" "" 2
 # under the exact slug, and the reading is green (exit 0). 1 followed by
 # 4300 zeros, the smallest positive integer of 4301 digits, fails the parse of
 # the whole response, which the gate reports as an unparseable check-runs
-# payload (exit 3). The needle holds the exception type and the start of
-# its message, as CPython 3.14.4 words it: the conversion limit raises
-# ValueError itself, while a JSON syntax error raises the subclass
-# JSONDecodeError and would be printed under that name, and a ValueError
-# raised for another cause, such as a duplicate key, has other words. A gate
+# payload (exit 3). The needle holds the gate's own words and the exception
+# type, not the message, whose words are those of the Python that runs the
+# gate: the conversion limit raises ValueError itself, while a JSON syntax
+# error raises the subclass JSONDecodeError and would be printed under that
+# name. The 1 ValueError that the gate raises itself names a duplicate JSON
+# key, and the case requires those words to be absent. A gate
 # that lifted the limit would read the second id green; one that lowered
 # it, or put a smaller bound of its own on the id, would not read the first
 # green. The case names give the digit counts, not the ids.
@@ -2063,9 +2064,10 @@ limit_over="1${limit_zeros}"
 CASE_ABSENT="not registered" \
   run_case "app matrix: exact slug with the largest id of 4300 digits on the mid required run -> green" \
   "$(app_matrix_runs "$(app_part '"github-actions"' "$limit_under")" mid)" "" "" 0
-run_err_case "app matrix: exact slug with the smallest positive id of 4301 digits on the mid required run -> unreadable" \
+CASE_ABSENT="duplicate JSON key" \
+  run_err_case "app matrix: exact slug with the smallest positive id of 4301 digits on the mid required run -> unreadable" \
   "$(app_matrix_runs "$(app_part '"github-actions"' "$limit_over")" mid)" 3 \
-  "$read_failed: unparseable check-runs payload: ValueError('Exceeds the limit (4300 digits) for integer string conversion"
+  "$read_failed: unparseable check-runs payload: ValueError("
 # Every required check missing: the message names all 5, in their declared order,
 # then the commit read, and nothing else, so a sixth required name (such as
 # Cloudflare Pages) after Draft guard fails the case.

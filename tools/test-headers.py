@@ -942,14 +942,18 @@ class PairedOwnedRulesTest(unittest.TestCase):
                                      f"/downloads/{PLUGIN}.sha256 rule.")
 
     def test_the_instructions_files_are_not_claimed(self):
-        # cleanlanguage-instructions.md is 1 of the 4 exact names that OWNED_PATTERN excludes, and the version
-        # anchor of SKILL_ZIP does not match it, so hosting it demands no owned rule and its rule in GOOD_LINES is
-        # not an owned pattern.
-        self.host("cleanlanguage-instructions.md")
-        code, text = self.run_gate(GOOD_LINES)
-        self.assertEqual(code, 0, text)
-        self.assertIsNone(gate.OWNED_PATTERN.fullmatch("/downloads/cleanlanguage-instructions.md"))
-        self.assertIsNone(gate.SKILL_ZIP.fullmatch("cleanlanguage-instructions.md"))
+        # cleanlanguage-instructions.md and its 3 size-labelled renderings are the 4 exact names that OWNED_PATTERN
+        # excludes, and the version anchor of SKILL_ZIP matches none of them. The case hosts them 1 after another,
+        # until all 4 are hosted: each time the gate demands no owned rule, and the rule of the first name in
+        # GOOD_LINES is not an owned pattern.
+        for name in ("cleanlanguage-instructions.md", "cleanlanguage-instructions-8k.md",
+                     "cleanlanguage-instructions-11k.md", "cleanlanguage-instructions-29k.md"):
+            with self.subTest(name):
+                self.host(name)
+                code, text = self.run_gate(GOOD_LINES)
+                self.assertEqual(code, 0, text)
+                self.assertIsNone(gate.OWNED_PATTERN.fullmatch(f"/downloads/{name}"))
+                self.assertIsNone(gate.SKILL_ZIP.fullmatch(name))
 
 
 class PairLatchTest(unittest.TestCase):
