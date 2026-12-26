@@ -60,8 +60,8 @@ made through make_node. Where the OS refuses to make that kind of node, with
 EPERM, EACCES, EOPNOTSUPP or ENOSYS from the call that makes it, the smoke
 case or subtest skips with a message that names the kind of node, its path
 and the error; the seam still tests the gate's refusal of that kind. Any
-other error from that call, such as a path that already exists, or a socket
-path longer than a socket address holds, is raised, so the case errors.
+other error from that call, such as a path that already exists, is raised,
+so the case errors.
 test_make_node_skips_only_on_refusal tests this policy. It names the 4
 refusal errors itself, not through REFUSAL_ERRNOS, and requires a skip on
 each of them, for a test node at cleanlanguage/node and for a FIFO at
@@ -510,8 +510,8 @@ class AgentPluginManifestTest(unittest.TestCase):
         case cannot set up the state it tests, so it skips with a message
         that names ``kind``, ``path`` relative to the fixture root and the
         error.
-        Any other error, such as a path that already exists or a socket path
-        longer than a socket address holds, is raised, so the case errors."""
+        Any other error, such as a path that already exists, is raised, so the
+        case errors."""
         try:
             create(*args)
         except OSError as error:
