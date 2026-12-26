@@ -1,4 +1,4 @@
-Refuse a wrongly typed site.json in the release link writer (#389)
+Refuse a wrong page list in the release link writer (#389)
 
 tools/set-release-links.py reads the pages member of
 site-src/site.json, each entry and its path before it calls the
@@ -10,10 +10,10 @@ refuses each with exit 2 in the writer's own words, an entry by its
 position counted from 1, and no file is written.
 
 tools/test-release-links.py holds that with 2 new cases in
-WriterGuardTest. The first has 23 inputs with a wrong type; each must
-exit 2 with the exact message and leave every file as it was, with
---check and without. The second has 2 inputs that page_names() passes
-on and the generator refuses: a second empty path and no id.
+WriterGuardTest. The first has 23 inputs; each must exit 2 with the
+exact message and leave every file as it was, with --check and without.
+The second has 2 inputs that page_names() passes on and the generator
+refuses: a second empty path and no id.
 
 tools/test-no-private-references.py joins 2 adjacent lines after it
 drops 1 run of a comment marker from the start of the second. LEAD took
@@ -25,11 +25,12 @@ so a bar after that bracket split the pattern there; it now skips the
 caret first. The checker's pattern holds no such class, so its 4 forms
 are split as before. 2 new cases hold the 2 repairs.
 
-tools/test-build-site.py gains cases for rules that build() already
-has. A nav_hidden on the home page, and on a page taken out of nav
-with the member kept, must be refused with exit 3. The refusal of a
-nav_hidden on a page outside the bar must leave the output folder
-empty. In the unhosted copy, the 3 download redirects that the case
+tools/test-build-site.py gains cases, all but the last for rules that
+build() already has. A nav_hidden on the home page, and on a page taken
+out of nav with the member kept, must be refused with exit 3. The
+refusal of a nav_hidden on a page outside the bar must leave the output
+folder empty. The last starts no generator: in the unhosted copy as
+unhost() of the suite leaves it, the 3 download redirects that the case
 reads must go to the GitHub zip of site-src/release.json or to its
 .sha256, and no line of site/_redirects or site/_headers may name a
 hosted zip, sidecar or SHA256SUMS. The docstring of

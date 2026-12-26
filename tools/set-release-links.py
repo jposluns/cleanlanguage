@@ -1097,8 +1097,8 @@ def output_name(page: dict) -> str:
 def page_names(config: object) -> list[tuple[object, str, bool]]:
     """The id, the output file (output_name) and whether it is noindex, of each page entry of config, the parsed
     site-src/site.json, in their order. A file that is not an object, a pages member that is absent or not a list,
-    an entry that is not an object and a path that is absent or not a string are each refused with a ValueError,
-    which names an entry by its position counted from 1, in the words of page_entry_problems() of
+    an entry that is not an object and a path that is absent or not a string are each refused with a ValueError;
+    the last 2 refusals name the entry by its position counted from 1, in the words of page_entry_problems() of
     tools/build-site.py: site_pages() reads these members before it calls build(), so without this a path that is
     not a string would end the writer with a traceback. site_pages() reports the ValueError (exit 2). The id is
     passed on as found, None when it is absent, and an empty path as the home page's: build() refuses an entry with
