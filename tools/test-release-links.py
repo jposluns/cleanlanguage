@@ -30,7 +30,9 @@ different hosted zip, a ``--plugin-checksum`` beside the zero placeholder and
 a malformed SHA256SUMS, and any plugin zip other than the one the run leaves
 hosted, and removes an unversioned plugin rule and
 ``static_files`` entry, its owned-path patterns held to the names that
-tools/check-headers.py owns (OwnedPathPatternTest). They run
+tools/check-headers.py owns (OwnedPathPatternTest). They pin the hosted
+states of the flat zip through check 9 and check 7 of tools/check-headers.py,
+each case with a planted ``FIRST_FLAT_VERSION`` (HostedFlatStatesTest). They run
 offline with the standard library: the fixtures patch each module's file paths,
 and the writer tests run it on a copy of the generator's inputs under $TMPDIR.
 """
@@ -53,6 +55,7 @@ import sys
 import tempfile
 import unittest
 import unittest.mock
+import zipfile
 from pathlib import Path
 
 MODULE_PATH = Path(__file__).resolve().parent / "check-release-links.py"
@@ -4061,7 +4064,7 @@ class HostedPairTest(unittest.TestCase):
         self.host_pair("1.0.13")
         self.write(gate.SITE_ROOT / "_headers", "".join(f"/downloads/{name}\n  X-Robots-Tag: noindex\n\n"
                                                         for version in ("1.0.13", "1.0.14")
-                                                        for name in gate.pair_file_names(version)))
+                                                        for name in gate.hosted_names(version)[:4]))
 
     def test_the_headers_names_of_each_validated_pair_are_exempt_from_check_6(self):
         # site/_headers names the skill zip of the kept pair of 1.0.13 while SKILL.md says 1.0.14: check 9 validated
@@ -4091,6 +4094,389 @@ class HostedPairTest(unittest.TestCase):
         self.host_pair("1.0.13")
         self.pair_redirects("1.0.14", extra="/old /downloads/cleanlanguage-1.0.13.zip 302\n")
         self.assert_fails("site/_redirects names the file cleanlanguage-1.0.13.zip, but SKILL.md says 1.0.14")
+
+
+class HostedFlatStatesTest(unittest.TestCase):
+    """Check 9 and check 7 on the hosted states of the flat zip, each case with FIRST_FLAT_VERSION planted in both
+    gates (plant), so it holds whatever value the tools carry. On the fixture of ReleaseSourceTest (SKILL.md
+    1.0.14), with the planted value moved around that version (TIMES): 1.0.15, so 1.0.14 is the version before it;
+    1.0.14 itself; and 1.0.13, so 1.0.14 is the version after it and 1.0.13 is kept. Hosted as due (host_as_due)
+    means the 4 files of the pair for a version below the planted value, and 6 from it: those 4, the flat zip and
+    its .zip.sha256 sidecar."""
+
+    NAMES = ReleaseSourceTest.NAMES
+    setUp = ReleaseSourceTest.setUp
+    tearDown = ReleaseSourceTest.tearDown
+    write = staticmethod(ReleaseSourceTest.write)
+    run_gate = ReleaseSourceTest.run_gate
+    downloads = HostedPluginTest.downloads
+    pre_tag = HostedPluginTest.pre_tag
+    add_latest = HostedPluginTest.add_latest
+    tree_file = HostedPluginTest.tree_file
+    host_pair = HostedPairTest.host_pair
+    set_current = HostedPairTest.set_current
+    pair_redirects = HostedPairTest.pair_redirects
+    publish = HostedPairTest.publish
+
+    TIMES = (("before", "1.0.15"), ("on", "1.0.14"), ("after", "1.0.13"))
+    FLAT = "cleanlanguage-flat-1.0.14.zip"
+    # The cell in which check 9 and check 7 both pass: (exit status of check 9, a line of its output, exit status
+    # of check 7, a line of its output).
+    PASS = (0, "", 0, "")
+    # The skill zip that a case plants for a version in place of the fixture bytes (zips), and the text that a case
+    # adds to site/_headers (write_headers).
+    archives: dict[str, bytes] = {}
+    extra = ""
+
+    def zips(self, version: str) -> tuple[bytes, bytes]:
+        """The fixture zips of version, as HostedPairTest.zips gives them, with the skill zip that a case planted
+        in archives in place of the fixture bytes."""
+        skill, plugin = HostedPairTest.zips(version)
+        return self.archives.get(version, skill), plugin
+
+    def plant(self, value: str) -> None:
+        """Plant value as FIRST_FLAT_VERSION in check 9 and in check 7, the 2 programs that these cases run."""
+        for module in (gate, headers_gate):
+            self.addCleanup(setattr, module, "FIRST_FLAT_VERSION", module.FIRST_FLAT_VERSION)
+            module.FIRST_FLAT_VERSION = value
+
+    def host_flat(self, version: str, data: bytes | None = None) -> None:
+        """Host the flat zip of version, with data as its bytes when given, and its sidecar, which gives the zip's
+        digest."""
+        name = f"cleanlanguage-flat-{version}.zip"
+        data = f"flat {version}\n".encode("ascii") if data is None else data
+        (self.downloads() / name).write_bytes(data)
+        self.write(self.downloads() / f"{name}.sha256", f"{hashlib.sha256(data).hexdigest()}  {name}\n")
+
+    def host_as_due(self, *versions: str) -> None:
+        """Host each version as due: its pair and, when the version is not below the planted value, its flat zip
+        and sidecar. With the empty string planted no flat zip is hosted."""
+        latch = gate.FIRST_FLAT_VERSION
+        for version in versions:
+            self.host_pair(version)
+            if latch and [int(part) for part in version.split(".")] >= [int(part) for part in latch.split(".")]:
+                self.host_flat(version)
+
+    def remove(self, *names: str) -> None:
+        """Remove each of names from site/downloads, when it is there."""
+        for name in names:
+            (self.downloads() / name).unlink(missing_ok=True)
+
+    def base(self, *kept: str) -> None:
+        """The published paired state of 1.0.14 with 1.0.13 and each version of kept beside it, each hosted as due."""
+        self.publish("1.0.14")
+        self.host_as_due("1.0.14", "1.0.13", *kept)
+        self.set_current("1.0.14")
+        self.pair_redirects("1.0.14")
+
+    def window(self) -> None:
+        """The paired pre-tag window of 1.0.14: 1.0.13 hosted as due and current, with /download/checksum on the
+        hosted sidecar of its skill zip."""
+        self.pre_tag()
+        self.host_as_due("1.0.13")
+        self.set_current("1.0.13")
+        self.pair_redirects("1.0.13", checksum=HostedPairTest.SIDECAR)
+
+    @staticmethod
+    def rule(name: str) -> str:
+        """The site/_headers rule of the hosted file name, in the shape that check 7 holds it to (owned_rule)."""
+        return f"\n/downloads/{name}\n" + "".join(f"  {header}: {value}\n"
+                                                  for _, header, value in headers_gate.owned_rule(name))
+
+    def write_headers(self) -> None:
+        """Write site/_headers: the /* rule with the decided values of check 7, the rule of SHA256SUMS and of each
+        cleanlanguage zip and .zip.sha256 sidecar that site/downloads holds, and the text of extra."""
+        text = "/*\n" + "".join(f"  {header}: {value}\n" for header, value in headers_gate.DECIDED.items())
+        for entry in sorted(self.downloads().iterdir()):
+            if HOSTED_ENTRY.fullmatch(entry.name):
+                text += self.rule(entry.name)
+        self.write(gate.SITE_ROOT / "_headers", text + self.extra)
+
+    def run_headers(self) -> tuple[int, str]:
+        """Run check 7 (tools/check-headers.py) on site/_headers and site/downloads of the fixture, returning its
+        exit code and its output."""
+        saved = headers_gate.HEADERS
+        headers_gate.HEADERS = gate.SITE_ROOT / "_headers"
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                try:
+                    code = headers_gate.main()
+                except SystemExit as stop:
+                    code = stop.code
+        finally:
+            headers_gate.HEADERS = saved
+        return code, out.getvalue()
+
+    def name_on_page(self, version: str) -> None:
+        """Add a link that names the flat zip of version to the install page."""
+        name = f"cleanlanguage-flat-{version}.zip"
+        self.write(gate.INSTALL_PAGE, gate.INSTALL_PAGE.read_text(encoding="utf-8")
+                   + f'<a href="/downloads/{name}">{name}</a>')
+
+    def test_each_state_at_each_time(self):
+        # Each hosted state of the flat zip is built at each of the 3 times (TIMES), 1 subtest per cell, and run
+        # through check 9 and check 7. A row is the state, whether the 2 gates together pass it at each time ("p")
+        # or 1 or both fail it ("f"), what builds it, and its 3 cells: PASS, or the exit status of check 9 with a
+        # line of its output and the exit status of check 7 with a line of its output. A state that only 1 of the 2
+        # gates reads, such as a digest, a count of versions or a line of site/_redirects, fails in that gate alone.
+        flat, side = self.FLAT, self.FLAT + ".sha256"
+        kept_flat, kept_side = "cleanlanguage-flat-1.0.13.zip", "cleanlanguage-flat-1.0.13.zip.sha256"
+        digest = hashlib.sha256(b"flat 1.0.14\n").hexdigest()
+
+        def below(name, version, latch):
+            line = (f"site/downloads/{name} is hosted, but version {version} is below {latch}, the first version "
+                    "hosted with a flat zip; remove the file")
+            return 1, line, 1, line + "."
+
+        def alone(name, version):
+            line = (f"site/downloads/{name} is hosted, but no zip or .zip.sha256 sidecar of the pair of version "
+                    f"{version} is; host that pair or remove the file")
+            return 1, line, 1, line + "."
+
+        def stray(name):
+            line = (f"site/downloads/{name} is hosted, but it is not SHA256SUMS, a hosted instructions file or a "
+                    "version-named zip or .zip.sha256 sidecar of a hosted family")
+            return ((1, line, 1, line + "."),) * 3
+
+        def lacks(version, latch, *missing):
+            names = ", ".join(f"site/downloads/{name}" for name in missing)
+            whole = (f"from version {latch} a hosted version is a complete pair with its flat zip, the 3 zips and "
+                     "the 3 .zip.sha256 sidecars")
+            return (1, f"the hosted pair of version {version} is incomplete: {names} missing; {whole}",
+                    1, f"site/downloads/cleanlanguage-{version}.zip is hosted without {names}; {whole}.")
+
+        def check_9_alone(line):
+            return 1, line, 0, ""
+
+        def published(*steps, kept=()):
+            def build():
+                self.base(*kept)
+                for step in steps:
+                    step()
+            return build
+
+        def windowed(*steps):
+            def build():
+                self.window()
+                for step in steps:
+                    step()
+            return build
+
+        def sidecar(text):
+            return published(lambda: self.host_flat("1.0.14"), lambda: self.write(self.downloads() / side, text))
+
+        def link():
+            self.remove(flat)
+            (self.downloads() / flat).symlink_to(self.tree_file())
+
+        def folder():
+            self.remove(flat)
+            (self.downloads() / flat).mkdir()
+
+        def third_line():
+            sums = self.downloads() / "SHA256SUMS"
+            self.write(sums, sums.read_text(encoding="utf-8") + f"{digest}  {flat}\n")
+
+        def header_rule():
+            self.extra = self.rule("cleanlanguage-flat-1.0.16.zip")
+
+        def archive(entries):
+            data = io.BytesIO()
+            with zipfile.ZipFile(data, "w") as held:
+                for name, content in entries.items():
+                    held.writestr(name, content)
+            return data.getvalue()
+
+        def other_entries():
+            # The skill zip and the flat zip are real archives whose entries differ; the flat sidecar gives the
+            # flat zip's digest. Neither gate opens an archive.
+            self.archives = {"1.0.14": archive({"cleanlanguage/SKILL.md": b"skill\n"})}
+            self.base()
+            self.host_flat("1.0.14", archive({"SKILL.md": b"other\n"}))
+
+        wrong_sidecar = check_9_alone(f"site/downloads/{side} does not name site/downloads/{flat} with its digest "
+                                      f"{digest}; each hosted .zip.sha256 sidecar is exactly '<digest>  <zip name>' "
+                                      "with 1 LF")
+        not_regular = f"site/downloads/{flat} is not a regular file"
+        linked = (3, f"site/downloads/{flat} is a symbolic link; no entry under site/ may be one", 3, not_regular)
+        current_below = below(flat, "1.0.14", "1.0.15")
+        rows = (
+            ("every hosted version as due", "ppp", published(), (self.PASS,) * 3),
+            ("the current version has 4 files", "pff", published(lambda: self.remove(flat, side)),
+             (self.PASS, lacks("1.0.14", "1.0.14", flat, side), lacks("1.0.14", "1.0.13", flat, side))),
+            ("the current version has 6 files", "fpp", published(lambda: self.host_flat("1.0.14")),
+             (current_below, self.PASS, self.PASS)),
+            ("the current version has the flat zip and no flat sidecar", "fff",
+             published(lambda: self.host_flat("1.0.14"), lambda: self.remove(side)),
+             (current_below, lacks("1.0.14", "1.0.14", side), lacks("1.0.14", "1.0.13", side))),
+            ("the current version has the flat sidecar and no flat zip", "fff",
+             published(lambda: self.host_flat("1.0.14"), lambda: self.remove(flat)),
+             (below(side, "1.0.14", "1.0.15"), lacks("1.0.14", "1.0.14", flat), lacks("1.0.14", "1.0.13", flat))),
+            ("the flat sidecar gives another digest", "fff", sidecar(f"{OTHER}  {flat}\n"),
+             (current_below, wrong_sidecar, wrong_sidecar)),
+            ("the flat sidecar ends CR LF", "fff", sidecar(f"{digest}  {flat}\r\n"),
+             (current_below, wrong_sidecar, wrong_sidecar)),
+            ("the flat sidecar lacks its LF", "fff", sidecar(f"{digest}  {flat}"),
+             (current_below, wrong_sidecar, wrong_sidecar)),
+            ("the flat sidecar names another file", "fff", sidecar(f"{digest}  cleanlanguage-1.0.14.zip\n"),
+             (current_below, wrong_sidecar, wrong_sidecar)),
+            ("the previous version has 6 files", "ffp", published(lambda: self.host_flat("1.0.13")),
+             (below(kept_flat, "1.0.13", "1.0.15"), below(kept_flat, "1.0.13", "1.0.14"), self.PASS)),
+            ("the previous version has 4 files", "ppf", published(lambda: self.remove(kept_flat, kept_side)),
+             (self.PASS, self.PASS, lacks("1.0.13", "1.0.13", kept_flat, kept_side))),
+            ("a kept version below the planted value has 6 files", "fff",
+             published(lambda: self.host_flat("1.0.12"), kept=("1.0.12",)),
+             tuple(below("cleanlanguage-flat-1.0.12.zip", "1.0.12", latch) for _, latch in self.TIMES)),
+            ("the flat zip and sidecar of a version with no pair", "fff", published(lambda: self.host_flat("1.0.16")),
+             (alone("cleanlanguage-flat-1.0.16.zip", "1.0.16"),) * 3),
+            ("5 versions, each as due", "ppp", published(kept=("1.0.10", "1.0.11", "1.0.12")), (self.PASS,) * 3),
+            ("6 versions, each as due", "fff", published(kept=("1.0.9", "1.0.10", "1.0.11", "1.0.12")),
+             (check_9_alone("6 version pairs are hosted, but at most 5 may be; the oldest pair's files must be "
+                            "removed"),) * 3),
+            ("the name cleanlanguage-1.0.14-flat.zip", "fff",
+             published(lambda: (self.downloads() / "cleanlanguage-1.0.14-flat.zip").write_bytes(b"flat\n")),
+             stray("cleanlanguage-1.0.14-flat.zip")),
+            ("the name cleanlanguage-flat.zip", "fff",
+             published(lambda: (self.downloads() / "cleanlanguage-flat.zip").write_bytes(b"flat\n")),
+             stray("cleanlanguage-flat.zip")),
+            ("the name cleanlanguage-flat-latest.zip", "fff",
+             published(lambda: (self.downloads() / "cleanlanguage-flat-latest.zip").write_bytes(b"flat\n")),
+             stray("cleanlanguage-flat-latest.zip")),
+            ("a flat name whose version has a leading zero", "fff",
+             published(lambda: (self.downloads() / "cleanlanguage-flat-1.0.014.zip").write_bytes(b"flat\n")),
+             stray("cleanlanguage-flat-1.0.014.zip")),
+            ("the flat zip is a symbolic link", "fff", published(lambda: self.host_flat("1.0.14"), link),
+             (linked,) * 3),
+            ("the flat zip is a folder", "fff", published(lambda: self.host_flat("1.0.14"), folder),
+             ((1, current_below[1], 3, not_regular), (3, not_regular, 3, not_regular),
+              (3, not_regular, 3, not_regular))),
+            ("SHA256SUMS has a 3rd line for the flat zip", "fff", published(third_line),
+             (check_9_alone("site/downloads/SHA256SUMS is not 2 lines in sha256sum form, '<sha256>  "
+                            "cleanlanguage-<version>.zip' and then '<sha256>  cleanlanguage-plugin-<version>.zip'"),)
+             * 3),
+            ("6 files of a version above the current one", "fff",
+             published(lambda: self.host_pair("1.0.15"), lambda: self.host_flat("1.0.15")),
+             (check_9_alone("site/downloads hosts the pair of version 1.0.15, but site/downloads/SHA256SUMS names "
+                            "1.0.14; no hosted version may be above the current one"),) * 3),
+            ("the pre-tag window, hosted side as due", "ppp", windowed(), (self.PASS,) * 3),
+            ("the pre-tag window with the flat files of the SKILL.md version", "fff",
+             windowed(lambda: self.host_flat("1.0.14")),
+             (current_below, alone(flat, "1.0.14"), alone(flat, "1.0.14"))),
+            ("site/_headers has a rule for a flat name that is not hosted", "fff", published(header_rule),
+             ((0, "", 1, "site/_headers has a /downloads/cleanlanguage-flat-1.0.16.zip rule, but no such file is "
+                         "hosted under site/downloads/."),) * 3),
+            ("site/_redirects names a flat path", "fff",
+             published(lambda: self.pair_redirects("1.0.14", extra=f"/flat /downloads/{flat} 302\n")),
+             (check_9_alone(f"site/_redirects holds the skill-side line '/flat /downloads/{flat} 302', but the "
+                            "hosted pair is version 1.0.14"),) * 3),
+            ("a page names the flat zip of the current version", "fpp",
+             published(lambda: self.name_on_page("1.0.14")),
+             (check_9_alone(f"site/install/index.html names the file {flat}, but the first version hosted with a "
+                            "flat zip is 1.0.15; the page must not name it"), self.PASS, self.PASS)),
+            ("6 files, the flat zip an archive whose entries differ from the skill zip", "fpp", other_entries,
+             (current_below, self.PASS, self.PASS)),
+        )
+        self.assertEqual(len({state for state, _, _, _ in rows}), len(rows))
+        for state, verdicts, build, cells in rows:
+            self.assertEqual((len(verdicts), len(cells)), (3, 3), state)
+            for (time, latch), verdict, cell in zip(self.TIMES, verdicts, cells):
+                with self.subTest(state=state, time=time):
+                    self.assertEqual(cell == self.PASS, verdict == "p")
+                    self.tearDown()
+                    self.setUp()
+                    self.plant(latch)
+                    self.archives, self.extra = {}, ""
+                    build()
+                    self.write_headers()
+                    for run, wanted, line in ((self.run_gate, cell[0], cell[1]), (self.run_headers, cell[2], cell[3])):
+                        code, output = run()
+                        self.assertEqual(code, wanted, output)
+                        if line:
+                            self.assertIn(line + "\n", output)
+
+    def test_a_flat_name_on_a_page_fails_below_the_latch(self):
+        # Check 9 reads the flat zip's name on a page only while the planted value reads as a version. Below that
+        # value the name fails. From it, the page may name the flat zip of the SKILL.md version only, and only
+        # while check 9 validated that version whole: the name of another hosted version fails, and so does the
+        # name of the SKILL.md version while its flat sidecar is not hosted or, in the pre-tag window, while the
+        # hosted version is the one before it. With the empty string planted the name passes, as it did before
+        # check 9 read it. Each failing run names the page in exactly 1 line.
+        side = self.FLAT + ".sha256"
+        named = "  - site/install/index.html names the file cleanlanguage-flat-"
+        unhosted = ("1.0.14.zip, but check 9 did not find version 1.0.14 hosted whole under site/downloads, the 3 "
+                    "zips and the 3 .zip.sha256 sidecars; host them, or the page must not name it")
+
+        def without_sidecar():
+            self.base()
+            self.remove(side)
+
+        for label, latch, build, whole, version, reason in (
+            ("below the planted value", "1.0.15", self.base, True, "1.0.14",
+             "1.0.14.zip, but the first version hosted with a flat zip is 1.0.15; the page must not name it"),
+            ("at the planted value, hosted whole", "1.0.14", self.base, True, "1.0.14", None),
+            ("above the planted value, hosted whole", "1.0.13", self.base, True, "1.0.14", None),
+            ("the name of another hosted version", "1.0.13", self.base, True, "1.0.13",
+             "1.0.13.zip, but SKILL.md says 1.0.14"),
+            ("without its flat sidecar", "1.0.14", without_sidecar, False, "1.0.14", unhosted),
+            ("in the pre-tag window", "1.0.14", self.window, True, "1.0.14", unhosted),
+            ("the empty string planted", "", self.base, True, "1.0.14", None),
+        ):
+            with self.subTest(label):
+                self.tearDown()
+                self.setUp()
+                self.plant(latch)
+                build()
+                code, output = self.run_gate()
+                self.assertEqual(code, 0 if whole else 1, output)
+                self.assertNotIn(named, output)
+                self.name_on_page(version)
+                code, output = self.run_gate()
+                self.assertEqual(code, 0 if whole and reason is None else 1, output)
+                self.assertEqual([line for line in output.split("\n") if line.startswith(named)],
+                                 [] if reason is None else [named + reason])
+
+    def test_a_due_version_outside_the_paired_layout_fails(self):
+        # The plugin-only layout of 1.0.14, which passes check 9 and, with its 2 rules, check 7 while 1.0.14 is
+        # below the planted value or the empty string is planted: from the planted value the lone plugin zip fails
+        # in both, and check 7 names the 5 other names of its version. Then no SHA256SUMS at all, with the 6 names
+        # of 1.0.14 hosted: with 1.0.14 planted check 9 names each of the 6 as hosted while SHA256SUMS is absent,
+        # and with 1.0.15 planted it names the 2 flat names as below that value instead.
+        HostedPluginTest.host(self, "1.0.14", SUM)
+        self.write_headers()
+        others = ("cleanlanguage-1.0.14.zip", "cleanlanguage-1.0.14.zip.sha256", self.FLAT, self.FLAT + ".sha256",
+                  "cleanlanguage-plugin-1.0.14.zip.sha256")
+        for latch, wanted in (("", 0), ("1.0.15", 0), ("1.0.14", 1), ("1.0.13", 1)):
+            with self.subTest(latch=latch):
+                self.plant(latch)
+                whole = (f"from version {latch} a hosted version is a complete pair with its flat zip, the 3 zips "
+                         "and the 3 .zip.sha256 sidecars")
+                for run, line in ((self.run_gate, "  - site/downloads hosts the plugin zip of version 1.0.14 with "
+                                                  "no skill zip and no plugin sidecar (the plugin-only layout); "
+                                                  f"{whole}\n"),
+                                  (self.run_headers, "  - site/downloads/cleanlanguage-plugin-1.0.14.zip is hosted "
+                                                     "without " + ", ".join(f"site/downloads/{name}"
+                                                                            for name in others) + f"; {whole}.\n")):
+                    code, output = run()
+                    self.assertEqual(code, wanted, output)
+                    self.assertEqual(line in output, bool(wanted), output)
+        self.tearDown()
+        self.setUp()
+        self.plant("1.0.14")
+        self.host_as_due("1.0.14")
+        absent = ("  - site/downloads/{} is hosted, but site/downloads/SHA256SUMS, the record of the hosted zips, is "
+                  "absent\n")
+        code, output = self.run_gate()
+        self.assertEqual(code, 1, output)
+        for name in (*others, "cleanlanguage-plugin-1.0.14.zip"):
+            self.assertIn(absent.format(name), output)
+        self.plant("1.0.15")
+        code, output = self.run_gate()
+        self.assertEqual(code, 1, output)
+        for name in (self.FLAT, self.FLAT + ".sha256"):
+            self.assertNotIn(absent.format(name), output)
+            self.assertIn(f"  - site/downloads/{name} is hosted, but version 1.0.14 is below 1.0.15, the first "
+                          "version hosted with a flat zip; remove the file\n", output)
 
 
 class LatchTest(unittest.TestCase):

@@ -225,7 +225,23 @@ What it verifies
    a version whose component has more digits than ``int()`` reads is never
    below the SKILL.md version (version_key). The ``static_files`` entries of
    the hosted files are held to the files by ``tools/build-site.py --check``,
-   and their ``site/_headers`` rules by ``tools/check-headers.py``.
+   and their ``site/_headers`` rules by ``tools/check-headers.py``. For a
+   version that is due (flat_due), ``hosted_names`` adds
+   ``cleanlanguage-flat-<v>.zip`` and its ``.zip.sha256`` sidecar to the 4
+   names of the pair: in the paired layout such a version is incomplete
+   without either, the flat sidecar is held to the flat zip's digest as the
+   2 other sidecars are held to theirs, ``SHA256SUMS`` stays 2 lines, and in
+   the plugin-only layout the lone plugin zip of such a version fails. A
+   hosted flat name counts as a name of its version only at such a version
+   and while 1 or more of the 4 names of its pair are hosted (flat_hosted);
+   every other hosted flat name is a stray: while ``FIRST_FLAT_VERSION``
+   reads as a version, its line says that no file of its pair is hosted or
+   that its version is below ``FIRST_FLAT_VERSION``; otherwise it is the
+   line of any other stray. While ``FIRST_FLAT_VERSION`` reads as a version,
+   an HTML page may write ``cleanlanguage-flat-<version>.zip`` only for the
+   SKILL.md version, and only while that version is due and check 9
+   validated it whole (flat_name_problems); otherwise that name on a page
+   is not judged.
 10. The sentence on what the plugin install command installs names that
    version, in ``INSTALL.md`` and on the built install page
    (plugin_sentence_problems). Each of the 2 files carries the sentence
@@ -295,7 +311,8 @@ Exit codes:
      SKILL.md is missing or not a bare X.Y.Z version, ``release.json`` is not
      a JSON object, ``site/downloads`` is there but is not a folder or cannot
      be listed, ``site/downloads/SHA256SUMS``, the plugin zip it names, a
-     hosted zip or ``.zip.sha256`` sidecar of either family that check 9
+     hosted zip or ``.zip.sha256`` sidecar of either family, or the flat zip
+     or its sidecar of a version that is due, that check 9
      hashes or reads, or an entry at a real hosted instructions file name
      is there but is not a regular file, no release-asset URL was found
      under ``site/``, or
@@ -330,6 +347,9 @@ RELEASE_URL = re.compile(
 )
 ZIP_NAME = re.compile(r"cleanlanguage-(?P<version>[0-9][0-9.]*)\.zip")
 PLUGIN_ZIP_NAME = re.compile(r"cleanlanguage-plugin-(?P<version>[0-9][0-9.]*)\.zip")
+# The flat zip's name as a page writes it, with the version in any form, as PLUGIN_ZIP_NAME reads the plugin zip's;
+# flat_name_problems judges each one found on an HTML page.
+FLAT_ZIP_NAME = re.compile(r"cleanlanguage-flat-(?P<version>[0-9][0-9.]*)\.zip")
 # The GitHub plugin zip (and its .sha256) and SHA256SUMS links, which the install page carries: RELEASE_URL never
 # matches them, so they are checked on their own. SHA256SUMS names no version, so its tag is held to the release.
 PLUGIN_RELEASE_URL = re.compile(
@@ -664,6 +684,9 @@ def main() -> int:
     # and so does every finding of both files while the current pair is not validated.
     hosted_named: list[tuple[Path, str, str]] = []
     exemptable = {REDIRECTS, SITE_ROOT / "_headers"}
+    # The flat zip's name on each HTML page, kept apart with the page and the version each names: check 9 judges
+    # them below, after it read the hosted side (flat_name_problems).
+    flat_named: list[tuple[str, str]] = []
 
     for path in sorted(site_paths):
         if path.suffix not in {".html", ""} or path.name.startswith("."):
@@ -728,6 +751,8 @@ def main() -> int:
             if name.group("version") != expected:
                 problems.append(f"{relative} names the file cleanlanguage-plugin-{name.group('version')}.zip, "
                                 f"but SKILL.md says {expected}")
+        for name in FLAT_ZIP_NAME.finditer(text) if path.suffix == ".html" else ():
+            flat_named.append((relative, name.group("version")))
 
     if not found:
         die(f"no release-asset URLs found under {SITE_ROOT.relative_to(REPO_ROOT)}")
@@ -789,6 +814,7 @@ def main() -> int:
         problems += sums_names
     problems += [message for path, version, message in hosted_named
                  if version not in (exempt_redirects if path == REDIRECTS else exempt_headers)]
+    problems += flat_name_problems(flat_named, expected, exempt_headers)
     # The exemption holds only in the paired pre-tag window with the current pair validated whole: window is False
     # once release.json holds a published checksum, and exempt_redirects is empty unless check 9 validated the
     # current pair of the paired layout, so the published state demands the URL again.
@@ -989,6 +1015,10 @@ def check_hosted(expected: str, redirects: str, placeholder: bool) -> tuple[list
     unhosted layout
     fails unless the SKILL.md version is below FIRST_PAIRED_VERSION (below_first_paired), and the plugin-only layout
     fails unless the hosted version is below it and the SKILL.md version is not above it (above_first_paired).
+    For a version that is due (flat_due) the names of a hosted version are the 6 of hosted_names: in the paired
+    layout it is incomplete without its flat zip or that zip's .zip.sha256 sidecar, which gives the flat zip's
+    digest as the 2 other sidecars give theirs, and in the plugin-only layout its lone plugin zip fails. A hosted
+    flat name is taken as a name of its version only when flat_hosted accepts it; every other one is a stray.
     Returns the problems found; whether the
     pre-tag window holds exactly (release.json holds the zero placeholder, SHA256SUMS is 2 well-formed lines naming 1
     version, and that version is below the SKILL.md version), which exempts SHA256SUMS from check 6; the hosted
@@ -1009,9 +1039,22 @@ def check_hosted(expected: str, redirects: str, placeholder: bool) -> tuple[list
     # stray whose name starts with cleanlanguage-plugin is in plugins too: the rules of the plugin-only and the
     # paired layout below pass over it, so each names it in this 1 line.
     strays = stray_entries(downloads)
+    # stray_entries lists every flat name; each one that flat_hosted accepts is no stray and joins its version
+    # below. Any other flat name stays a stray: while FIRST_FLAT_VERSION reads as a version its line says why,
+    # otherwise it is the line of any other stray.
+    flats = [name for name in strays if flat_hosted(name, plugins + skills)]
+    strays = [name for name in strays if name not in flats]
     for name in strays:
-        problems.append(f"site/downloads/{name} is hosted, but it is not SHA256SUMS, a hosted instructions file or "
-                        f"a version-named zip or .zip.sha256 sidecar of a hosted family")
+        found = FLAT_SIDE.fullmatch(name)
+        if found is not None and flat_due(found.group(1)):
+            problems.append(f"site/downloads/{name} is hosted, but no zip or .zip.sha256 sidecar of the pair of "
+                            f"version {found.group(1)} is; host that pair or remove the file")
+        elif found is not None and version_key(FIRST_FLAT_VERSION) is not None:
+            problems.append(f"site/downloads/{name} is hosted, but version {found.group(1)} is below "
+                            f"{FIRST_FLAT_VERSION}, the first version hosted with a flat zip; remove the file")
+        else:
+            problems.append(f"site/downloads/{name} is hosted, but it is not SHA256SUMS, a hosted instructions file or "
+                            f"a version-named zip or .zip.sha256 sidecar of a hosted family")
     # Every state: Cloudflare Pages serves the first matching rule, so a repeated source, whatever it is, shadows or
     # is shadowed, and an unchecked 2nd rule for any source, /download/checksum included, could point a reader
     # elsewhere.
@@ -1025,7 +1068,7 @@ def check_hosted(expected: str, redirects: str, placeholder: bool) -> tuple[list
     except FileNotFoundError:
         # The unhosted state: nothing is hosted, so no part of either hosted family may be present, and from
         # FIRST_PAIRED_VERSION the absence itself fails, in the pre-tag window as in the published state.
-        for name in plugins + skills:
+        for name in plugins + skills + flats:
             problems.append(f"site/downloads/{name} is hosted, but site/downloads/SHA256SUMS, the record of the "
                             "hosted zips, is absent")
         for line in plugin_lines:
@@ -1108,6 +1151,13 @@ def check_hosted(expected: str, redirects: str, placeholder: bool) -> tuple[list
             problems.append(f"site/downloads hosts only the plugin zip of version {hosted} (the plugin-only layout), "
                             f"but SKILL.md says {expected}; above version {FIRST_PAIRED_VERSION} the site hosts a "
                             f"release pair in every state, so no pre-pair layout may be kept")
+        # A version that is due (flat_due) is hosted with the 6 names of hosted_names, so its lone plugin zip
+        # fails here too, as pair_problems of tools/check-headers.py fails it.
+        if flat_due(hosted):
+            problems.append(f"site/downloads hosts the plugin zip of version {hosted} with no skill zip and no "
+                            f"plugin sidecar (the plugin-only layout); from version {FIRST_FLAT_VERSION} a hosted "
+                            f"version is a complete pair with its flat zip, the 3 zips and the 3 .zip.sha256 "
+                            f"sidecars")
         if zip_name not in plugins:
             problems.append(f"site/downloads/{zip_name}, the plugin zip that site/downloads/SHA256SUMS names, is not "
                             "hosted")
@@ -1125,11 +1175,12 @@ def check_hosted(expected: str, redirects: str, placeholder: bool) -> tuple[list
         problems += short_path_problems(redirects, expected, paired=False)
         return problems, window, set(), set()
     # The paired layout: every entry of either family groups into complete pairs. An entry of plugins that is no
-    # version-named zip or .zip.sha256 sidecar is a stray, which the stray rule above names.
+    # version-named zip or .zip.sha256 sidecar is a stray, which the stray rule above names. Each name of flats
+    # joins the group of its version, which holds 1 or more of the pair names (flat_hosted).
     groups: dict[str, set[str]] = {}
     exempt: set[str] = set()
-    for name in plugins + skills:
-        entry = PLUGIN_SIDE.fullmatch(name) or SKILL_SIDE.fullmatch(name)
+    for name in plugins + skills + flats:
+        entry = PLUGIN_SIDE.fullmatch(name) or SKILL_SIDE.fullmatch(name) or FLAT_SIDE.fullmatch(name)
         if entry is not None:
             groups.setdefault(entry.group(1), set()).add(name)
     if hosted not in groups:
@@ -1139,11 +1190,16 @@ def check_hosted(expected: str, redirects: str, placeholder: bool) -> tuple[list
                         f"oldest pair's files must be removed")
     for version, names in sorted(groups.items()):
         ok = True
-        missing = sorted(set(pair_file_names(version)) - names)
+        # The names due are hosted_names(version): the 4 of the pair, and 6 for a version that is due (flat_due).
+        missing = sorted(set(hosted_names(version)) - names)
         if missing:
+            whole = "a hosted version is a complete pair, both zips and both .zip.sha256 sidecars"
+            if flat_due(version):
+                whole = (f"from version {FIRST_FLAT_VERSION} a hosted version is a complete pair with its flat zip, "
+                         f"the 3 zips and the 3 .zip.sha256 sidecars")
             problems.append(f"the hosted pair of version {version} is incomplete: site/downloads/"
                             + ", site/downloads/".join(missing)
-                            + " missing; a hosted version is a complete pair, both zips and both .zip.sha256 sidecars")
+                            + f" missing; {whole}")
             ok = False
         # The comparison runs for the current version too, so a version version_key cannot read fails closed even
         # when it equals the one SHA256SUMS names.
@@ -1151,8 +1207,10 @@ def check_hosted(expected: str, redirects: str, placeholder: bool) -> tuple[list
             problems.append(f"site/downloads hosts the pair of version {version}, but site/downloads/SHA256SUMS "
                             f"names {hosted}; no hosted version may be above the current one")
             ok = False
-        for pair_zip, recorded in ((f"cleanlanguage-{version}.zip", skill_sum),
-                                   (f"cleanlanguage-plugin-{version}.zip", plugin_sum)):
+        # Each zip of hosted_names(version), which gives every zip before its sidecar: the skill zip and the plugin
+        # zip, whose digests SHA256SUMS records for the current version, and for a version that is due the flat
+        # zip, which SHA256SUMS never names, so only its sidecar holds its digest.
+        for pair_zip, recorded in zip(hosted_names(version)[::2], (skill_sum, plugin_sum, None)):
             if pair_zip not in names:
                 continue
             digest = hashed_entry(downloads, pair_zip)
@@ -1170,7 +1228,7 @@ def check_hosted(expected: str, redirects: str, placeholder: bool) -> tuple[list
                                     f"digest {digest}; each hosted .zip.sha256 sidecar is exactly "
                                     f"'<digest>  <zip name>' with 1 LF")
                     ok = False
-            if version == hosted and digest != recorded:
+            if version == hosted and recorded is not None and digest != recorded:
                 problems.append(f"site/downloads/{pair_zip} hashes to {digest}, but site/downloads/SHA256SUMS gives "
                                 f"{recorded}")
                 ok = False
@@ -1222,10 +1280,36 @@ def short_path_problems(redirects: str, expected: str, paired: bool) -> list[str
     return problems
 
 
-def pair_file_names(version: str) -> list[str]:
-    """The 4 file names of the hosted pair of version: both zips and both .zip.sha256 sidecars."""
-    return [f"cleanlanguage-{version}.zip", f"cleanlanguage-{version}.zip.sha256",
-            f"cleanlanguage-plugin-{version}.zip", f"cleanlanguage-plugin-{version}.zip.sha256"]
+def flat_hosted(name: str, pair: list[str]) -> bool:
+    """Check 9: whether name is the flat zip or its .zip.sha256 sidecar (FLAT_SIDE) of a version that is due
+    (flat_due) and pair, the hosted names of the 2 families, holds 1 or more of the 4 pair names of that version
+    (the first 4 of hosted_names), as flat_owned of tools/check-headers.py reads the same names."""
+    found = FLAT_SIDE.fullmatch(name)
+    return (found is not None and flat_due(found.group(1))
+            and not set(pair).isdisjoint(hosted_names(found.group(1))[:4]))
+
+
+def flat_name_problems(named: list[tuple[str, str]], expected: str, validated: set[str]) -> list[str]:
+    """Check 9, the flat zip's name on a page, judged only while FIRST_FLAT_VERSION reads as a version
+    (version_key): named is (page, version) of each cleanlanguage-flat-<version>.zip that an HTML page writes
+    (FLAT_ZIP_NAME). Each one is a problem unless its version is expected, the SKILL.md version, that version is
+    due (flat_due) and it is in validated, the hosted versions that check_hosted validated whole while it validated
+    the current one, which for a version that is due takes its flat zip and sidecar."""
+    problems: list[str] = []
+    if version_key(FIRST_FLAT_VERSION) is None:
+        return problems
+    for relative, version in named:
+        name = f"cleanlanguage-flat-{version}.zip"
+        if version != expected:
+            problems.append(f"{relative} names the file {name}, but SKILL.md says {expected}")
+        elif not flat_due(expected):
+            problems.append(f"{relative} names the file {name}, but the first version hosted with a flat zip is "
+                            f"{FIRST_FLAT_VERSION}; the page must not name it")
+        elif expected not in validated:
+            problems.append(f"{relative} names the file {name}, but check 9 did not find version {expected} hosted "
+                            f"whole under site/downloads, the 3 zips and the 3 .zip.sha256 sidecars; host them, or "
+                            f"the page must not name it")
+    return problems
 
 
 def hashed_entry(downloads: Path, name: str) -> str:
@@ -1303,7 +1387,9 @@ def stray_entries(downloads: Path) -> list[str]:
     version-named zip or .zip.sha256 sidecar of either hosted family (PLUGIN_SIDE, SKILL_SIDE) and is not a real
     hosted instructions file name (INSTRUCTIONS): a near-miss name, such as cleanlanguage.zip,
     cleanlanguage-skill-latest.zip, cleanlanguage-plugin-latest.zip, cleanlanguage-1.0.zip,
-    cleanlanguage-instructions.zip or a .bak copy, whatever its type, so check 9 names it in every state. An
+    cleanlanguage-instructions.zip or a .bak copy, whatever its type, so check 9 names it in every state. A flat
+    name (FLAT_SIDE) is listed too: check_hosted takes from the list each one that flat_hosted accepts and names
+    every other one. An
     entry at a real instructions file name that is not a regular file is refused (exit 3), since the spared name must
     answer for a real static file; the site walk refuses a symbolic link there first. Empty while site/downloads is
     absent; a site/downloads that is not a folder, or a listing that fails, is refused (exit 3), as plugin_entries
