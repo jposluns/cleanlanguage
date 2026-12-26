@@ -5244,14 +5244,17 @@ class SharedTextTest(unittest.TestCase):
             self.assertTrue(writer.below_first_paired(version), version)
 
     def test_the_first_flat_version_is_1_pinned_value_in_every_carrier(self):
-        # The flat latch: the 4 tools assign FIRST_FLAT_VERSION and tools/release-dry-run.sh mirrors it in its 1
-        # first_flat_version line. The value is pinned here, the empty string, so a copy cannot drift and a later
-        # change to it is a deliberate test change; whatever value is pinned, it is empty or X.Y.Z in canonical
-        # form. The writer gives its own value to the check 7 module it runs, shown with a planted value.
+        # The flat latch: the 4 tools assign FIRST_FLAT_VERSION, and tools/release-dry-run.sh and
+        # tools/release-package.sh each mirror it in their 1 first_flat_version line, 6 carriers. The value is pinned
+        # here, the empty string, so a copy cannot drift and a later change to it is a deliberate test change;
+        # whatever value is pinned, it is empty or X.Y.Z in canonical form. The writer gives its own value to the
+        # check 7 module it runs, shown with a planted value.
         values = {relative: assignment_text(relative, "FIRST_FLAT_VERSION") for relative in LATCH_TOOLS}
-        script = (Path(__file__).resolve().parent / "release-dry-run.sh").read_text(encoding="utf-8")
-        mirrored = re.findall(r"^first_flat_version=(.*)\n", script, re.M)
-        self.assertEqual(mirrored, [f'"{values["tools/set-release-links.py"]}"'])
+        for name in ("release-dry-run.sh", "release-package.sh"):
+            with self.subTest(name):
+                script = (Path(__file__).resolve().parent / name).read_text(encoding="utf-8")
+                mirrored = re.findall(r"^first_flat_version=(.*)\n", script, re.M)
+                self.assertEqual(mirrored, [f'"{values["tools/set-release-links.py"]}"'])
         self.assertEqual(set(values.values()), {""}, values)
         for relative, value in values.items():
             self.assertTrue(value == "" or writer.version_key(value) is not None, (relative, value))
@@ -5326,6 +5329,18 @@ class SharedTextTest(unittest.TestCase):
                     compared = [writer.flat_due(version) for version in too_long]
                 self.assertEqual(done.stdout, expected + "1\n" * len(too_long), done.stderr)
                 self.assertEqual(compared, [writer.version_key(latch) is not None] * len(too_long))
+
+    def test_the_packager_flat_helper_is_the_text_of_the_dry_run(self):
+        # tools/release-package.sh holds flat_due, and comparable_version, which it calls, each once and each with
+        # the text that tools/release-dry-run.sh holds once, so the case above, which runs the text of the dry run,
+        # holds for the packager too.
+        tools = Path(__file__).resolve().parent
+        for name in ("comparable_version", "flat_due"):
+            with self.subTest(name):
+                texts = [re.findall(rf"^{name}\(\) \{{\n.*?^\}}\n", (tools / script).read_text(encoding="utf-8"),
+                                    re.M | re.S) for script in ("release-dry-run.sh", "release-package.sh")]
+                self.assertEqual([len(found) for found in texts], [1, 1])
+                self.assertEqual(texts[0], texts[1])
 
     def test_an_armed_latch_is_reached_or_next(self):
         # The value each tool carries is the empty string, a version not above the SKILL.md version, or the next

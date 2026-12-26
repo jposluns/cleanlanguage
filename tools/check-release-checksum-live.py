@@ -513,8 +513,8 @@ FIRST_PLUGIN_RELEASE = "1.0.17"
 FIRST_PAIRED_VERSION = "1.0.19"
 # The first version for which flat_due is true; while it is the empty string, flat_due is false for every version.
 # tools/set-release-links.py, tools/check-release-links.py, tools/check-headers.py and
-# tools/check-release-checksum-live.py carry this constant with the same value, and tools/release-dry-run.sh mirrors
-# it as first_flat_version; tools/test-release-links.py holds the 5 equal and pins the value.
+# tools/check-release-checksum-live.py carry this constant with the same value, and tools/release-dry-run.sh and
+# tools/release-package.sh mirror it as first_flat_version; tools/test-release-links.py holds the 6 equal and pins it.
 FIRST_FLAT_VERSION = ""
 # The 2 names that hosted_names adds for a version that is due: cleanlanguage-flat-<v>.zip and its .zip.sha256
 # sidecar, version-anchored with canonical components (no leading zero), so no 2 spellings name 1 version.

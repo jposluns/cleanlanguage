@@ -75,21 +75,32 @@
 #      order. Verifies the plugin zip's entry list against the git tree, its
 #      structure, and every entry's bytes against its git blob, then that
 #      each skill zip entry equals its plugin zip entry byte for byte.
-#   8. Moves the 3 verified zips into dist/, then their .sha256 files, then
-#      SHA256SUMS. Steps 5 to 7 run in 1 work folder that the build makes in
-#      dist/ with mktemp (dist/.release-package.XXXXXX, mode 0700), so no
-#      unverified output ever sits under an output name in dist/.
+#   8. When flat_due reads the version as due, zips the files of
+#      src/cleanlanguage/ with the same recipe, run in that folder, as
+#      cleanlanguage-flat-<version>.zip, the flat zip, whose files stand at
+#      its top level, and writes its .sha256. Requires its entry list to
+#      equal the skill zip's with the cleanlanguage/ folder taken off each
+#      name, no entry under a cleanlanguage/ folder, and each entry to equal
+#      its skill zip entry byte for byte. SHA256SUMS does not name the flat
+#      zip.
+#   9. Moves the 3 verified zips into dist/, then the flat zip when step 8
+#      built it, then their .sha256 files, then SHA256SUMS. Steps 5 to 8 run
+#      in 1 work folder that the build makes in dist/ with mktemp
+#      (dist/.release-package.XXXXXX, mode 0700), so no unverified output
+#      ever sits under an output name in dist/.
 #
 # It writes dist/cleanlanguage.zip, dist/cleanlanguage-<version>.zip,
 # dist/cleanlanguage-plugin-<version>.zip, a .sha256 beside each, and
-# dist/SHA256SUMS, only after every check passes. It writes no unversioned
-# plugin zip.
+# dist/SHA256SUMS, 7 outputs, and when flat_due reads the version as due
+# also dist/cleanlanguage-flat-<version>.zip and its .sha256, 9 outputs,
+# only after every check passes. It writes no unversioned plugin zip.
 #
 # What it removes. Recursively, it removes only its own work folder, by the
 # path that mktemp gave in this run; it never removes recursively a folder
 # that it did not make in this run. Non-recursively, it removes each regular
-# file in dist/ named cleanlanguage.zip, cleanlanguage-X.Y.Z.zip or
-# cleanlanguage-plugin-X.Y.Z.zip (X, Y and Z each 1 or more ASCII digits),
+# file in dist/ named cleanlanguage.zip, cleanlanguage-X.Y.Z.zip,
+# cleanlanguage-plugin-X.Y.Z.zip or cleanlanguage-flat-X.Y.Z.zip (X, Y and Z
+# each 1 or more ASCII digits),
 # the .sha256 of any of them, or SHA256SUMS, before every
 # check but the refusal of a linked or non-folder dist, and again on a
 # failed exit, so that a refused build leaves no zip and no .sha256 that a
@@ -103,7 +114,8 @@
 # What it refuses, each with exit 1 and a message: a dist that is a
 # symbolic link or that exists and is not a folder, before it removes
 # anything; a removal at the start that fails; an object other than a
-# regular file at 1 of the 7 names it writes, once it knows the version
+# regular file at 1 of the 7 names it writes or of the 2 flat names of the
+# version, whether or not the version is due, once it knows the version
 # and before it makes dist/ or its work folder; and a dist that is a
 # symbolic link after it makes dist/. It moves each output from its work
 # folder to the folder that holds the work folder, so the outputs land
@@ -232,6 +244,46 @@ fail() {
   exit 1
 }
 
+# The first version for which flat_due succeeds; mirrors FIRST_FLAT_VERSION
+# of tools/set-release-links.py and the 3 gates, as first_flat_version of
+# tools/release-dry-run.sh does (tools/test-release-links.py pins their
+# value). While it is empty, flat_due fails for every version, and no build
+# writes a flat zip.
+first_flat_version=""
+# comparable_version and flat_due are the text of the functions of those
+# names in tools/release-dry-run.sh; tools/test-release-links.py holds the 2
+# texts of each equal. comparable_version VERSION: succeed only when VERSION
+# is X.Y.Z with canonical components (no leading zero), each of at most 18
+# digits, and then leave the 3 components in BASH_REMATCH[1] to
+# BASH_REMATCH[3].
+comparable_version() {
+  local i
+  [[ "$1" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || return 1
+  for i in 1 2 3; do
+    [ "${#BASH_REMATCH[i]}" -le 18 ] || return 1
+  done
+  return 0
+}
+# flat_due VERSION: succeed only when VERSION and first_flat_version are each
+# X.Y.Z with canonical components and VERSION is not below
+# first_flat_version.
+flat_due() {
+  local candidate found i
+  comparable_version "$1" || return 1
+  candidate=("${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}")
+  comparable_version "${first_flat_version}" || return 1
+  found=("${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}")
+  for i in 0 1 2; do
+    if [ "${candidate[i]}" -gt "${found[i]}" ]; then
+      return 0
+    fi
+    if [ "${candidate[i]}" -lt "${found[i]}" ]; then
+      return 1
+    fi
+  done
+  return 0
+}
+
 # A dist that is a symbolic link would send every removal and every output to
 # wherever it points, which may lie outside this checkout, and a dist that is
 # a file cannot hold the outputs, so both are refused before anything is
@@ -246,8 +298,9 @@ fi
 # folder, no symbolic link and no entry of any other name, so a folder with
 # a work-folder name that an earlier build left stays. An output name is
 # cleanlanguage.zip, cleanlanguage-X.Y.Z.zip, cleanlanguage-plugin-X.Y.Z.zip,
-# the .sha256 of any of them, or SHA256SUMS, where X, Y and Z are 1 or more
-# ASCII digits; an unversioned cleanlanguage-plugin.zip is not an output
+# cleanlanguage-flat-X.Y.Z.zip, the .sha256 of any of them, or SHA256SUMS,
+# where X, Y and Z are 1 or more ASCII digits; an unversioned
+# cleanlanguage-plugin.zip or cleanlanguage-flat.zip is not an output
 # name, since no build writes one. The name test lists each digit, not
 # a range such as [0-9]: a range in a bash =~ test follows the locale, and
 # under LC_ALL=en_US.UTF-8 it also takes digits outside ASCII, such as an
@@ -258,7 +311,7 @@ fi
 # failed or cd cannot enter dist/. With no dist/ folder there is nothing to
 # remove.
 remove_outputs() {
-  local output_name='^(cleanlanguage(-[0123456789]+\.[0123456789]+\.[0123456789]+)?\.zip(\.sha256)?|cleanlanguage-plugin-[0123456789]+\.[0123456789]+\.[0123456789]+\.zip(\.sha256)?|SHA256SUMS)$'
+  local output_name='^(cleanlanguage(-[0123456789]+\.[0123456789]+\.[0123456789]+)?\.zip(\.sha256)?|cleanlanguage-(plugin|flat)-[0123456789]+\.[0123456789]+\.[0123456789]+\.zip(\.sha256)?|SHA256SUMS)$'
   { [ -d dist ] && [ ! -L dist ]; } || return 0
   (
     cd -P -- ./dist || exit 1
@@ -380,13 +433,15 @@ fi
 # has removed every regular file at an output name, or the build has exited,
 # so an object still at an output name is one that the packager does not
 # write: a symbolic link (followed or not), folder, FIFO or other special
-# file at 1 of the 7 names this build writes is refused here, before the
-# build makes dist/ or its work folder or writes anything to dist/, and is
-# left as it is.
+# file at 1 of the 7 names this build writes, or at 1 of the 2 flat names of
+# the version, which it writes only when the version is due, is refused
+# here, before the build makes dist/ or its work folder or writes anything
+# to dist/, and is left as it is.
 for path in dist/cleanlanguage.zip "dist/cleanlanguage-${version}.zip" \
-  "dist/cleanlanguage-plugin-${version}.zip" \
+  "dist/cleanlanguage-plugin-${version}.zip" "dist/cleanlanguage-flat-${version}.zip" \
   dist/cleanlanguage.zip.sha256 "dist/cleanlanguage-${version}.zip.sha256" \
-  "dist/cleanlanguage-plugin-${version}.zip.sha256" dist/SHA256SUMS; do
+  "dist/cleanlanguage-plugin-${version}.zip.sha256" "dist/cleanlanguage-flat-${version}.zip.sha256" \
+  dist/SHA256SUMS; do
   if [ -L "${path}" ] || { [ -e "${path}" ] && [ ! -f "${path}" ]; }; then
     fail "${path} exists and is not a regular file that the packager wrote; move it out of dist/ and build again"
   fi
@@ -913,22 +968,72 @@ done <<EOF_CROSS_ENTRIES
 ${actual}
 EOF_CROSS_ENTRIES
 
-# Every check passed. Move the 3 zips into dist/, then their .sha256 files,
+# The flat zip, only when the version is due: the files of src/cleanlanguage/
+# zipped by the same recipe, run in that folder, which src/ above has already
+# stamped and moded, so no entry name carries the cleanlanguage/ folder and
+# the same commit gives the same bytes, given the same zip binary. Its
+# .sha256 is written in the form of the skill zip's; SHA256SUMS, written
+# above, does not name it. moves_zips and moves_sums take its 2 names for
+# the moves below.
+moves_zips=(cleanlanguage.zip "cleanlanguage-${version}.zip" "cleanlanguage-plugin-${version}.zip")
+moves_sums=(cleanlanguage.zip.sha256 "cleanlanguage-${version}.zip.sha256" \
+  "cleanlanguage-plugin-${version}.zip.sha256")
+if flat_due "${version}"; then
+  flat_zip="${work}/cleanlanguage-flat-${version}.zip"
+  (
+    cd -- "${work}/src/cleanlanguage"
+    find . -type f -printf '%P\n' | LC_ALL=C sort \
+      | env -u ZIP -u ZIPOPT TZ=UTC zip -q -X -D -@ "${flat_zip}"
+  )
+  (
+    cd -- "${work}"
+    sha256sum "cleanlanguage-flat-${version}.zip" > "cleanlanguage-flat-${version}.zip.sha256"
+  )
+  # The flat zip's entry list must equal the skill zip's with the
+  # cleanlanguage/ folder taken off each name.
+  flat_expected="$(sed 's#^cleanlanguage/##' <<< "${actual}" | LC_ALL=C sort)"
+  flat_actual="$(unzip -Z1 "${flat_zip}" | grep -v '/$' | LC_ALL=C sort)"
+  if [ "${flat_expected}" != "${flat_actual}" ]; then
+    echo "release-package: the flat archive entry list does not match the skill zip:" >&2
+    diff <(printf '%s\n' "${flat_expected}") <(printf '%s\n' "${flat_actual}") >&2 || true
+    exit 1
+  fi
+  # Lock in the flat layout against a coordinated revert of the zip and the
+  # expected list, the inverse of the wrapped-layout check of the skill zip.
+  if grep -q '^cleanlanguage/' <<< "${flat_actual}"; then
+    fail "no flat zip entry may sit under a cleanlanguage/ folder"
+  fi
+  # Every flat zip entry must equal, byte for byte, the skill zip entry of
+  # its name under cleanlanguage/, so the 2 archives cannot ship different
+  # files.
+  while IFS= read -r entry; do
+    [ -n "${entry}" ] || continue
+    if ! cmp -s <(unzip -p "${flat_zip}" "${entry}") <(unzip -p "${work}/cleanlanguage.zip" "cleanlanguage/${entry}"); then
+      echo "release-package: ${entry} in the flat zip differs from cleanlanguage/${entry} in the skill zip" >&2
+      exit 1
+    fi
+  done <<EOF_FLAT_ENTRIES
+${flat_actual}
+EOF_FLAT_ENTRIES
+  moves_zips+=("cleanlanguage-flat-${version}.zip")
+  moves_sums+=("cleanlanguage-flat-${version}.zip.sha256")
+fi
+
+# Every check passed. Move the 3 zips into dist/, then the flat zip when it
+# was built, then their .sha256 files,
 # then SHA256SUMS, so a .sha256 that a build moved into dist/ has its zip
 # beside it and SHA256SUMS has both versioned zips and their .sha256 files
 # beside it, unless a removal, at the start of a later build or in an exit
 # trap, removed that zip and then failed to remove the .sha256, or a signal
 # that runs no trap (SIGKILL, or signal 32 or 33) ended a later build during
-# its first removal. Each of the 7 moves is a rename from the work folder to
+# its first removal. Each of the 7 moves, or 9 with the flat zip, is a
+# rename from the work folder to
 # the folder that holds it, named as .. of the work folder,
 # so the outputs land beside the work folder of this run; if that folder is
 # no longer at the path that mktemp gave, the move fails. -T makes mv treat
 # the target as a name, never as a folder to move into, so a folder put at
 # an output name after the refusal above makes the move fail.
-for name in cleanlanguage.zip "cleanlanguage-${version}.zip" \
-  "cleanlanguage-plugin-${version}.zip" \
-  cleanlanguage.zip.sha256 "cleanlanguage-${version}.zip.sha256" \
-  "cleanlanguage-plugin-${version}.zip.sha256" SHA256SUMS; do
+for name in "${moves_zips[@]}" "${moves_sums[@]}" SHA256SUMS; do
   mv -fT -- "${work}/${name}" "${work}/../${name}"
 done
 
