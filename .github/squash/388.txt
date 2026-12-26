@@ -5,14 +5,16 @@ The page sources under site-src/pages/ and the titles, descriptions
 and logo alt text of site-src/site.json now carry that form in
 headings, prose, link texts, prompts and labels, and the pages under
 site/ are rebuilt from them. INSTALL.md and site/README.md carry it
-too, and so does README.md outside its licence section.
+too, and so does README.md outside its licence section. No check
+holds the name in those 3 files.
 
 The page at /use/ has the main heading Use CleanLanguage under the
 label Use. Its earlier heading, The same facts, in fewer words, is
 the lead line under it. The block that ends /install/ has no label
-Next, and its link reads Next: Use CleanLanguage. The main heading
-and the title of /install/ already read Install CleanLanguage and
-are unchanged. No page date changes.
+Next, and its link reads Next: Use CleanLanguage. Without the label
+the block departs from section 7.15 of .baseline/SPECIFICATION.md.
+The main heading and the title of /install/ already read Install
+CleanLanguage and are unchanged. No page date changes.
 
 tools/test-build-site.py holds the new alt text of the logo, the
 digests of the verify page in its 2 states and of the licence page,
@@ -50,8 +52,7 @@ fixture paragraph.
 
 The group does not see the 2 words in other letter case, a name that
 a script or a style sheet puts together, or the 2 words with anything
-else between them: other text, or a comment or an attribute value
-with a < or a > in it. It does not see an element around or before a
+else between them. It does not see an element around or before a
 piece, or in the page rail, that hides it, or a text added beside a
 piece that none of these counts reads, such as a second label.
 

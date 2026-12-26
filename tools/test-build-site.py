@@ -2734,7 +2734,7 @@ BUILT_NEXT = INSTALL_NEXT.removesuffix("</div></div>\n")
 BUILT_USE_LABEL = '<p class="lbl first">Use</p>'
 BUILT_USE_LEAD = USE_LEAD.removeprefix("\n")
 # (name, built page, text in the built page, text in its place, the start of the problem it must give): each is put
-# into the build of the committed sources, which no build writes so.
+# into the build of the committed sources.
 BUILT_FAULTS = (
     ("a built page that names the project in 2 words", "about/index.html", ABOUT_H1,
      "<h1>About Clean&nbsp;Language</h1>", "the built page about/index.html names"),
@@ -2791,7 +2791,6 @@ BUILT_FAULTS = (
     ("a label after a div in the closing block of /install/", "install/index.html", BUILT_NEXT,
      BUILT_NEXT.replace("<p>", "<div></div><p>").replace("</a>", '</a><p class="lbl">Next</p>'),
      "install/index.html holds the closing block 0 times"),
-    # The check before this one passed this page; an exact block refuses it.
     ("a div before the link in the closing block of /install/", "install/index.html", BUILT_NEXT,
      BUILT_NEXT.replace("<p>", "<div></div><p>"), "install/index.html holds the closing block 0 times"),
     ("a second closing link before the right one on /install/, its class without quotes", "install/index.html",
@@ -2826,8 +2825,7 @@ def earlier_name(text: str) -> int:
     hyphen). The pattern reads only what stands between the letters of the 2 words, wherever they stand in that
     text, so in an attribute, a comment and a script too; white space is what \\s matches, which holds the no-break
     space. Not seen: the 2 words in other letter case; a name that a script or a style sheet puts together; and the
-    2 words with anything between them but white space and tags (NAME_MARKUP): other text, or a comment with a < or
-    a > in it or a tag with one in an attribute value, neither of which is 1 such tag."""
+    2 words with anything between them in that text but white space and tags (NAME_MARKUP)."""
     return len(NAME_APART.findall("".join(character for character in html.unescape(text)
                                           if unicodedata.category(character) != "Cf")))
 

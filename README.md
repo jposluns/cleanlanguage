@@ -32,7 +32,7 @@ It removes common AI-writing patterns such as robotic tone, filler, contrast fra
 
 CleanLanguage uses 1 canonical skill definition for Claude, ChatGPT, Gemini, Copilot, and other compatible AI systems. The core skill lives in [`cleanlanguage/`](cleanlanguage/).
 
-- **Claude:** download the packaged Skill, upload it through Claude's Skills interface, and enable it.
+- **Claude:** download the packaged Skill, upload it through Claude's Skills interface, and turn it on if there is a switch.
 - **ChatGPT:** create or upload a Skill using the CleanLanguage instructions.
 - **Gemini:** upload the Skill, create a Gem on an account without a Skills page, or install the Agent Skill through Gemini CLI.
 - **Copilot Studio:** create an agent and upload the full skill zip (recommended). **Microsoft 365 Copilot agent:** create the agent, paste the 8k instructions, and add the full standard as reference.
