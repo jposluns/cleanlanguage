@@ -1094,6 +1094,31 @@ def output_name(page: dict) -> str:
     return page["path"] if page["path"].endswith(".html") else page["path"] + "index.html"
 
 
+def page_names(config: object) -> list[tuple[object, str, bool]]:
+    """The id, the output file (output_name) and whether it is noindex, of each page entry of config, the parsed
+    site-src/site.json, in their order. A file that is not an object, a pages member that is absent or not a list,
+    an entry that is not an object and a path that is absent or not a string are each refused with a ValueError,
+    which names an entry by its position counted from 1, in the words of page_entry_problems() of
+    tools/build-site.py: site_pages() reads these members before it calls build(), so without this a path that is
+    not a string would end the writer with a traceback. site_pages() reports the ValueError (exit 2). The id is
+    passed on as found, None when it is absent, and an empty path as the home page's: build() refuses an entry with
+    no id that is a nonempty string, and 2 entries with 1 path, before site_pages() uses a name."""
+    if not isinstance(config, dict):
+        raise ValueError("it is not a JSON object")
+    pages = config.get("pages")
+    if not isinstance(pages, list):
+        raise ValueError("it has no pages member that is a list")
+    names = []
+    for number, page in enumerate(pages, start=1):
+        if not isinstance(page, dict):
+            raise ValueError(f"pages: the entry at position {number} is not an object")
+        if not isinstance(page.get("path"), str):
+            raise ValueError(f"pages: the entry at position {number} has no path that is a string (found "
+                             f"{page.get('path')!r})")
+        names.append((page.get("id"), output_name(page), bool(page.get("noindex"))))
+    return names
+
+
 def unique_members(pairs: list[tuple[str, object]]) -> dict:
     """The object that site-src/site.json writes as pairs, refusing a member name written twice in it, as
     unique_members() of tools/build-site.py does for the file it reads itself: json.loads() keeps the last of 2
@@ -1123,8 +1148,7 @@ def site_pages(release: dict, date: str, hosted: str | None = None,
         die("site-src/site.json could not be read: it does not exist")
     try:
         original = data.decode("utf-8")
-        pages = json.loads(original, object_pairs_hook=unique_members)["pages"]
-        names = [(page["id"], output_name(page), bool(page.get("noindex"))) for page in pages]
+        names = page_names(json.loads(original, object_pairs_hook=unique_members))
     except (OSError, UnicodeError, ValueError, KeyError, TypeError) as error:
         die(f"site-src/site.json could not be read: {error}")
     planned: dict[Path, str | bytes] = {}

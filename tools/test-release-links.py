@@ -5926,6 +5926,92 @@ class WriterGuardTest(unittest.TestCase):
             ("a second id in a page entry", alter('{"id": "install",', '{"id": "copy", "id": "install",', "id")),
         ])
 
+    def demo_position(self) -> int:
+        """The position, counted from 1, of the entry with the id demo in the page list of the copy's site.json."""
+        config = json.loads((self.root / "site-src/site.json").read_text(encoding="utf-8"))
+        return 1 + [page["id"] for page in config["pages"]].index("demo")
+
+    def test_a_site_json_with_a_wrong_type_where_the_writer_reads_it_is_refused(self):
+        # The writer reads the pages member, each entry and its path itself (page_names), before it calls the
+        # generator, to name the output file of each page. Without page_names a path that is not a string ends the
+        # run with a traceback and exit 1, and each other row is refused in other words, which name no entry: those
+        # of the interpreter's TypeError or KeyError, or, for pages that is an empty object, the generator's. Each
+        # is refused in the writer's own words, an entry by its position, counted from 1.
+        def whole(text):
+            def prepare() -> str:
+                (self.root / "site-src/site.json").write_text(text, encoding="utf-8")
+                return "site-src/site.json could not be read: it is not a JSON object"
+            return prepare
+
+        def pages(new):
+            def prepare() -> str:
+                self.replace_once("site-src/site.json", '"pages": [', new)
+                return "site-src/site.json could not be read: it has no pages member that is a list"
+            return prepare
+
+        def entry(value):
+            def prepare() -> str:
+                self.replace_once("site-src/site.json", '"pages": [\n', f'"pages": [\n    {value},\n')
+                return "site-src/site.json could not be read: pages: the entry at position 1 is not an object"
+            return prepare
+
+        def path(old, new, found):
+            def prepare() -> str:
+                number = self.demo_position()
+                self.replace_once("site-src/site.json", '{"id": "demo", ' + old, '{"id": "demo", ' + new)
+                return (f"site-src/site.json could not be read: pages: the entry at position {number} has no path "
+                        f"that is a string (found {found})")
+            return prepare
+
+        self.assert_refused_unchanged([
+            ("a file that is a list", whole("[]\n")),
+            ("a file that is a number", whole("7\n")),
+            ("a file that is null", whole("null\n")),
+            ("a file that is a text", whole('"site"\n')),
+            # The page list is kept under another name, so the file stays valid JSON.
+            ("no pages member", pages('"unused": [')),
+            ("pages that is a number", pages('"pages": 7, "unused": [')),
+            ("pages that is null", pages('"pages": null, "unused": [')),
+            ("pages that is true", pages('"pages": true, "unused": [')),
+            ("pages that is a text", pages('"pages": "demo", "unused": [')),
+            ("pages that is an object", pages('"pages": {"demo": {"id": "demo", "path": "use/"}}, "unused": [')),
+            ("pages that is an empty object", pages('"pages": {}, "unused": [')),
+            ("a page entry that is a text", entry('"demo"')),
+            ("a page entry that is a number", entry("7")),
+            ("a page entry that is null", entry("null")),
+            ("a page entry that is a list", entry('["demo"]')),
+            ("a page entry that is true", entry("true")),
+            ("a path that is a number", path('"path": "use/"', '"path": 7', "7")),
+            ("a path that is null", path('"path": "use/"', '"path": null', "None")),
+            ("a path that is a list", path('"path": "use/"', '"path": ["use/"]', "['use/']")),
+            ("a path that is an object", path('"path": "use/"', '"path": {"folder": "use/"}', "{'folder': 'use/'}")),
+            ("a path that is true", path('"path": "use/"', '"path": true', "True")),
+            ("a path that is 1.5", path('"path": "use/"', '"path": 1.5', "1.5")),
+            ("no path member", path('"path": "use/", ', "", "None")),
+        ])
+
+    def test_a_page_entry_that_the_writer_reads_and_the_generator_refuses_is_refused(self):
+        # What page_names passes on, the generator refuses before the writer uses a name: an empty path is a path
+        # to the writer, the home page's, so a second one is the generator's to refuse, and so is an entry with no
+        # id, whose id the writer passes on as absent. Each refusal names the entry by its position. Without
+        # page_names the first row is refused in the same words and the second in those of the interpreter's
+        # KeyError.
+        def alter(old, new, words):
+            def prepare() -> str:
+                number = self.demo_position()
+                self.replace_once("site-src/site.json", old, new)
+                return ("the site pages could not be regenerated: site-src/site.json pages: "
+                        + words.format(number=number))
+            return prepare
+
+        self.assert_refused_unchanged([
+            ("a second empty path", alter('{"id": "demo", "path": "use/"', '{"id": "demo", "path": ""',
+                                          "the entries at positions 1 and {number} have the same path, ''; the build "
+                                          "would keep 1 and drop the other unseen")),
+            ("no id member", alter('{"id": "demo", "path": "use/"', '{"path": "use/"',
+                                   "the entry at position {number} has no id that is a nonempty string (found None)")),
+        ])
+
 
 if __name__ == "__main__":
     unittest.main()

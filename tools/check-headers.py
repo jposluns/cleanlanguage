@@ -113,11 +113,13 @@ What it verifies
    only, passes, and ``SHA256SUMS`` is hosted exactly while any family name
    is. ``hosted_files`` lists every name ``OWNED_PATTERN`` covers,
    ``SHA256SUMS`` and every other name that starts with ``cleanlanguage``
-   and is not a real hosted instructions file name (INSTRUCTIONS), the same
-   names ``family_entries`` and ``stray_entries`` of
-   ``tools/set-release-links.py`` and check 9 of
-   ``tools/check-release-links.py`` list, so a hosted name of neither
-   family, such as ``cleanlanguage.zip``, ``cleanlanguage-skill-latest.zip``
+   and is not a real hosted instructions file name (INSTRUCTIONS).
+   ``family_entries`` and ``stray_entries`` of
+   ``tools/set-release-links.py`` and ``plugin_entries``, ``skill_entries``
+   and ``stray_entries`` of check 9 of ``tools/check-release-links.py`` list
+   each of those names but ``SHA256SUMS``, whatever the type of its entry,
+   so a hosted name of neither family, such as
+   ``cleanlanguage.zip``, ``cleanlanguage-skill-latest.zip``
    or ``cleanlanguage-plugin-latest.zip``, is a stray and fails
    (stray_problems), as the writer and check 9 refuse it. Residual: check 7
    holds only the owned rules, so a
@@ -446,10 +448,12 @@ def robots_rule(entries: list[tuple[int, str, str, str, str | None]]) -> list[st
 def hosted_files() -> set[str]:
     """Check 7: the names under site/downloads/ that check 7 answers for, SHA256SUMS and every name that starts with
     cleanlanguage and is not a real hosted instructions file name (INSTRUCTIONS), the set OWNED_PATTERN covers;
-    family_entries and stray_entries of tools/set-release-links.py and check 9 of tools/check-release-links.py list
-    the same names, so the 3 gates agree on every stray cleanlanguage* entry. A site/downloads that is not a folder
-    (a symbolic link included), a folder that cannot be listed, or such a name, a real hosted instructions file name
-    included, held by an entry that is not a regular file, fails closed (exit 3)."""
+    family_entries and stray_entries of tools/set-release-links.py and plugin_entries, skill_entries and
+    stray_entries of check 9 of tools/check-release-links.py list each of those names but SHA256SUMS, whatever the
+    type of its entry, so the 3 gates agree on every stray cleanlanguage* entry. A site/downloads that is not a folder
+    (a symbolic link included), a folder that cannot be listed, or an entry named SHA256SUMS or with a name that
+    starts with cleanlanguage, a real hosted instructions file name included, that is not a regular file, fails
+    closed (exit 3)."""
     downloads = HEADERS.parent / "downloads"
     # os.lstat first, so a site/downloads that is a symbolic link, or any other entry that is not a folder, is refused
     # (exit 3), never listed through the link.

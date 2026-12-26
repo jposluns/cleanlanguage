@@ -3387,7 +3387,8 @@ def build(
         if page_id not in pages_by_id:
             raise Unreadable(f"site-src/site.json nav names unknown page {page_id!r}")
     # mast() writes a nav_hidden member only in the bar link of its page, so on a page that nav does not name the
-    # member would have no effect.
+    # member would have no effect. A nav_label on such a page has no effect either and is not refused: the committed
+    # site-src/site.json gives every entry one.
     for number, page in enumerate(pages, start=1):
         if "nav_hidden" in page and page["id"] not in config.get("nav", []):
             raise Unreadable(f"site-src/site.json pages: the entry at position {number} has a nav_hidden on a page "
