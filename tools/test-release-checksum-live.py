@@ -453,6 +453,9 @@ class ConditionalPassTest(unittest.TestCase):
         # value the tools carry; the latch cases re-patch it onto the fixture versions (mock.patch.object).
         self.addCleanup(setattr, gate, "FIRST_PAIRED_VERSION", gate.FIRST_PAIRED_VERSION)
         gate.FIRST_PAIRED_VERSION = "9999.0.0"
+        # The flat latch is pinned to the empty string, whatever value the tools carry.
+        self.addCleanup(setattr, gate, "FIRST_FLAT_VERSION", gate.FIRST_FLAT_VERSION)
+        gate.FIRST_FLAT_VERSION = ""
         gate.release_status = unexpected_call
         gate.tag_status = unexpected_call
         gate.gh = unexpected_call
@@ -6325,7 +6328,8 @@ class WholePageTest(unittest.TestCase):
     well-formed manifest that the zip hashes to; these tests do not run it."""
 
     NAMES = ("REPO_ROOT", "VERIFY_PAGE", "SKILL", "REDIRECTS", "DOWNLOADS", "GENERATOR", "release_status",
-             "tag_status", "gh", "release_published_at", "release_immutable", "FIRST_PAIRED_VERSION")
+             "tag_status", "gh", "release_published_at", "release_immutable", "FIRST_PAIRED_VERSION",
+             "FIRST_FLAT_VERSION")
     SUM = "0123456789abcdef" * 4
     OTHER = "fedcba9876543210" * 4
 
@@ -6362,6 +6366,8 @@ class WholePageTest(unittest.TestCase):
         # These cases model the pre-pair unhosted window whatever value the tools carry, as ConditionalPassTest
         # does; the latch itself is held by the latch cases.
         gate.FIRST_PAIRED_VERSION = "9999.0.0"
+        # The flat latch is pinned to the empty string, whatever value the tools carry.
+        gate.FIRST_FLAT_VERSION = ""
         out = io.StringIO()
         try:
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):

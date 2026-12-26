@@ -1249,11 +1249,15 @@ class WriterTest(unittest.TestCase):
         # writer also covers that embedded copy.
         self._latched = (writer.FIRST_PAIRED_VERSION, gate.FIRST_PAIRED_VERSION, headers_gate.FIRST_PAIRED_VERSION)
         writer.FIRST_PAIRED_VERSION = gate.FIRST_PAIRED_VERSION = headers_gate.FIRST_PAIRED_VERSION = "9999.0.0"
+        # The flat latch is pinned to the empty string in the same 3 modules, whatever value the tools carry.
+        self._flat_latched = (writer.FIRST_FLAT_VERSION, gate.FIRST_FLAT_VERSION, headers_gate.FIRST_FLAT_VERSION)
+        writer.FIRST_FLAT_VERSION = gate.FIRST_FLAT_VERSION = headers_gate.FIRST_FLAT_VERSION = ""
         self.root = root
 
     def tearDown(self):
         writer.REPO_ROOT, writer.SITE = self._saved
         writer.FIRST_PAIRED_VERSION, gate.FIRST_PAIRED_VERSION, headers_gate.FIRST_PAIRED_VERSION = self._latched
+        writer.FIRST_FLAT_VERSION, gate.FIRST_FLAT_VERSION, headers_gate.FIRST_FLAT_VERSION = self._flat_latched
         self._tmp.cleanup()
 
     def plan(self) -> dict:
@@ -3050,12 +3054,16 @@ class WholePageTest(unittest.TestCase):
         # would trip the pair latch of check 9; the fixture pins the latch out of reach, as WriterTest does.
         self._latched = gate.FIRST_PAIRED_VERSION
         gate.FIRST_PAIRED_VERSION = "9999.0.0"
+        # The flat latch is pinned to the empty string, whatever value the tools carry.
+        self._flat_latched = gate.FIRST_FLAT_VERSION
+        gate.FIRST_FLAT_VERSION = ""
         generator_spec = importlib.util.spec_from_file_location("build_site_for_whole_page", gate.GENERATOR)
         self.generator = importlib.util.module_from_spec(generator_spec)
         generator_spec.loader.exec_module(self.generator)
 
     def tearDown(self):
         gate.FIRST_PAIRED_VERSION = self._latched
+        gate.FIRST_FLAT_VERSION = self._flat_latched
         self._tmp.cleanup()
 
     def gate_run(self) -> tuple[int, str]:
@@ -5234,6 +5242,115 @@ class SharedTextTest(unittest.TestCase):
                                               for version in versions) + "1 0\n" * len(too_long), done.stderr)
         for version in too_long:
             self.assertTrue(writer.below_first_paired(version), version)
+
+    def test_the_first_flat_version_is_1_pinned_value_in_every_carrier(self):
+        # The flat latch: the 4 tools assign FIRST_FLAT_VERSION and tools/release-dry-run.sh mirrors it in its 1
+        # first_flat_version line. The value is pinned here, the empty string, so a copy cannot drift and a later
+        # change to it is a deliberate test change; whatever value is pinned, it is empty or X.Y.Z in canonical
+        # form. The writer gives its own value to the check 7 module it runs, shown with a planted value.
+        values = {relative: assignment_text(relative, "FIRST_FLAT_VERSION") for relative in LATCH_TOOLS}
+        script = (Path(__file__).resolve().parent / "release-dry-run.sh").read_text(encoding="utf-8")
+        mirrored = re.findall(r"^first_flat_version=(.*)\n", script, re.M)
+        self.assertEqual(mirrored, [f'"{values["tools/set-release-links.py"]}"'])
+        self.assertEqual(set(values.values()), {""}, values)
+        for relative, value in values.items():
+            self.assertTrue(value == "" or writer.version_key(value) is not None, (relative, value))
+        check_7 = unittest.mock.Mock()
+        check_7.parse.return_value = check_7.hosted_files.return_value = check_7.check.return_value = []
+        with unittest.mock.patch.object(writer, "load_header_check", lambda: check_7), \
+                unittest.mock.patch.object(writer, "FIRST_FLAT_VERSION", "1.0.20"):
+            writer.header_check_problems("", False)
+        self.assertEqual(check_7.FIRST_FLAT_VERSION, "1.0.20")
+
+    def test_the_flat_due_helper_is_1_text(self):
+        # flat_due, hosted_names, which calls it, and the FLAT_SIDE pattern are each 1 text in the 4 tools. The
+        # latch is planted in the writer, so the case holds whatever value the tools carry. With the empty string,
+        # or with a value that version_key cannot read, no version is due and hosted_names gives the 4 pair names.
+        # With 1.0.20, a version is due exactly when version_key reads it and it is not below 1.0.20; hosted_names
+        # then gives 6 names, the 4 pair names and the 2 that FLAT_SIDE reads, each with that version.
+        for name in ("flat_due", "hosted_names"):
+            texts = {relative: function_text(relative, name) for relative in LATCH_TOOLS}
+            self.assertEqual(len(set(texts.values())), 1, texts)
+        texts = {relative: assignment_pattern(relative, "FLAT_SIDE") for relative in LATCH_TOOLS}
+        self.assertEqual(len(set(texts.values())), 1, texts)
+        versions = ("1.0.19", "1.0.20", "1.0.21", "1.1.0", "2.0.0", "0.9.99", "1.0", "1.0.020", "01.0.20", "")
+        for latch in ("", "1.0.020", "1.0"):
+            with unittest.mock.patch.object(writer, "FIRST_FLAT_VERSION", latch):
+                for version in versions:
+                    with self.subTest(latch=latch, version=version):
+                        self.assertFalse(writer.flat_due(version))
+                        self.assertEqual(writer.hosted_names(version), writer.pair_names(version))
+        with unittest.mock.patch.object(writer, "FIRST_FLAT_VERSION", "1.0.20"):
+            for version in versions:
+                due = version in ("1.0.20", "1.0.21", "1.1.0", "2.0.0")
+                with self.subTest(latch="1.0.20", version=version):
+                    self.assertEqual(writer.flat_due(version), due)
+                    names = writer.hosted_names(version)
+                    self.assertEqual(names[:4], writer.pair_names(version))
+                    self.assertEqual(names[4:], [f"cleanlanguage-flat-{version}.zip",
+                                                 f"cleanlanguage-flat-{version}.zip.sha256"] if due else [])
+                    self.assertEqual([found.group(1) for found in map(writer.FLAT_SIDE.fullmatch, names) if found],
+                                     [version] * len(names[4:]))
+        # Canonical components only, and no other place for the word flat or for the version.
+        for name, read in (("cleanlanguage-flat-1.0.20.zip", True), ("cleanlanguage-flat-1.0.20.zip.sha256", True),
+                           ("cleanlanguage-flat-1.0.020.zip", False), ("cleanlanguage-flat-01.0.20.zip", False),
+                           ("cleanlanguage-flat-1.0.zip", False), ("cleanlanguage-flat-1.0.20.zip.sha256.bak", False),
+                           ("cleanlanguage-1.0.20-flat.zip", False), ("cleanlanguage-flat.zip", False),
+                           ("cleanlanguage-flat-latest.zip", False), ("cleanlanguage-1.0.20.zip", False),
+                           ("cleanlanguage-plugin-1.0.20.zip", False)):
+            with self.subTest(name):
+                self.assertEqual(bool(writer.FLAT_SIDE.fullmatch(name)), read)
+                self.assertEqual(bool(gate.FLAT_SIDE.fullmatch(name)), read)
+                self.assertEqual(bool(headers_gate.FLAT_SIDE.fullmatch(name)), read)
+
+    def test_the_dry_run_flat_helper_reads_a_version_as_the_writer_does(self):
+        # Behaviour: the bash flat_due of tools/release-dry-run.sh, taken from the script with comparable_version,
+        # which it calls, and run in 1 bash process after a planted first_flat_version line, succeeds for exactly
+        # the versions for which flat_due of the writer returns True with the same value planted, so the case holds
+        # whatever value the tools carry. A version with a number of 19 digits is the exception: the writer
+        # compares it, and the bash helper reads it as not due.
+        script = (Path(__file__).resolve().parent / "release-dry-run.sh").read_text(encoding="utf-8")
+        parts = "".join(re.search(rf"^{name}\(\) \{{\n.*?^\}}\n", script, re.M | re.S).group(0)
+                        for name in ("comparable_version", "flat_due"))
+        versions = ("1.0.19", "1.0.20", "1.0.21", "0.9.99", "1.1.0", "2.0.0", "0.0.0", "1.0", "1.0.020", "01.0.20",
+                    "1.0.20.0", "1.0.x", "", "999999999999999999.0.0")
+        too_long = ("1000000000000000000.0.0", "1.1000000000000000000.0")
+        probe = "".join(f"flat_due '{version}'; printf '%s\\n' \"$?\"\n" for version in versions + too_long)
+        for latch in ("", "1.0.20", "0.0.0", "1.0.020", "1.0"):
+            with self.subTest(latch=latch):
+                done = subprocess.run(["bash", "-c", f'first_flat_version="{latch}"\n' + parts + probe],
+                                      capture_output=True, text=True)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                with unittest.mock.patch.object(writer, "FIRST_FLAT_VERSION", latch):
+                    expected = "".join(f"{int(not writer.flat_due(version))}\n" for version in versions)
+                    compared = [writer.flat_due(version) for version in too_long]
+                self.assertEqual(done.stdout, expected + "1\n" * len(too_long), done.stderr)
+                self.assertEqual(compared, [writer.version_key(latch) is not None] * len(too_long))
+
+    def test_an_armed_latch_is_reached_or_next(self):
+        # The value each tool carries is the empty string, a version not above the SKILL.md version, or the next
+        # patch version after it. The rule is tried on planted values first, so the case does not hold only because
+        # the value is empty.
+        skill = Path(__file__).resolve().parent.parent / "cleanlanguage/skills/cleanlanguage/SKILL.md"
+        text = skill.read_text(encoding="utf-8")
+        current = gate.SKILL_VERSION.match(gate.VERSION_LINE.search(text).group(0)).group(1)
+        self.assertIsNotNone(writer.version_key(current), current)
+        major, minor, patch = writer.version_key(current)
+
+        def reached_or_next(value: str) -> bool:
+            key = writer.version_key(value)
+            return value == "" or (key is not None and (key <= (major, minor, patch)
+                                                        or key == (major, minor, patch + 1)))
+
+        for value, allowed in (("", True), ("0.0.0", True), (current, True), (f"{major}.{minor}.{patch + 1}", True),
+                               (f"{major}.{minor}.{patch + 2}", False), (f"{major}.{minor + 1}.0", False),
+                               (f"{major + 1}.0.0", False), ("1.0", False),
+                               (f"{major}.{minor}.0{patch + 1}", False)):
+            with self.subTest(value):
+                self.assertEqual(reached_or_next(value), allowed)
+        for relative in LATCH_TOOLS:
+            with self.subTest(relative):
+                self.assertTrue(reached_or_next(assignment_text(relative, "FIRST_FLAT_VERSION")))
 
 
 class PreTagBoundTest(unittest.TestCase):

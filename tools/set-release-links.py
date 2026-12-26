@@ -248,6 +248,17 @@ MAX_HOSTED_VERSIONS = 5
 # tools/check-release-checksum-live.py carry this constant with the same value; tools/test-release-links.py holds
 # the 4 equal and pins the value.
 FIRST_PAIRED_VERSION = "1.0.19"
+# The first version for which flat_due is true; while it is the empty string, flat_due is false for every version.
+# tools/set-release-links.py, tools/check-release-links.py, tools/check-headers.py and
+# tools/check-release-checksum-live.py carry this constant with the same value, and tools/release-dry-run.sh mirrors
+# it as first_flat_version; tools/test-release-links.py holds the 5 equal and pins the value.
+FIRST_FLAT_VERSION = ""
+# The 2 names that hosted_names adds for a version that is due: cleanlanguage-flat-<v>.zip and its .zip.sha256
+# sidecar, version-anchored with canonical components (no leading zero), so no 2 spellings name 1 version.
+# tools/set-release-links.py, tools/check-release-links.py, tools/check-headers.py and
+# tools/check-release-checksum-live.py carry this pattern with the same text; tools/test-release-links.py holds the
+# 4 equal.
+FLAT_SIDE = re.compile(r"cleanlanguage-flat-((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))\.zip(\.sha256)?")
 # The Cache-Control values of the site/_headers rules the writer owns (owned_header_rules): a year and immutable for
 # each version-named zip and .zip.sha256 sidecar, whose bytes never change, and 5 minutes for SHA256SUMS, which each
 # release rewrites.
@@ -338,6 +349,29 @@ def above_first_paired(version: str) -> bool:
     the 3 equal."""
     key, first = version_key(version), version_key(FIRST_PAIRED_VERSION)
     return key is None or first is None or key > first
+
+
+def flat_due(version: str) -> bool:
+    """Whether version and FIRST_FLAT_VERSION are each a comparable X.Y.Z (version_key) and version is not below
+    FIRST_FLAT_VERSION. A version that version_key cannot read is never due, and while FIRST_FLAT_VERSION is the
+    empty string no version is. tools/set-release-links.py, tools/check-release-links.py, tools/check-headers.py
+    and tools/check-release-checksum-live.py carry this function with the same text; tools/test-release-links.py
+    holds the 4 equal."""
+    key, first = version_key(version), version_key(FIRST_FLAT_VERSION)
+    return key is not None and first is not None and key >= first
+
+
+def hosted_names(version: str) -> list[str]:
+    """The file names of version under site/downloads: the 4 of its pair, both zips and both .zip.sha256 sidecars,
+    and after them, when flat_due(version), cleanlanguage-flat-<version>.zip and its .zip.sha256 sidecar, 6 names.
+    tools/set-release-links.py, tools/check-release-links.py, tools/check-headers.py and
+    tools/check-release-checksum-live.py carry this function with the same text; tools/test-release-links.py holds
+    the 4 equal."""
+    names = [f"cleanlanguage-{version}.zip", f"cleanlanguage-{version}.zip.sha256",
+             f"cleanlanguage-plugin-{version}.zip", f"cleanlanguage-plugin-{version}.zip.sha256"]
+    if flat_due(version):
+        names += [f"cleanlanguage-flat-{version}.zip", f"cleanlanguage-flat-{version}.zip.sha256"]
+    return names
 
 
 def flip_steps() -> str:
@@ -899,6 +933,8 @@ def header_check_problems(text: str, writes_sums: bool, written: set[str] | None
     module.HEADERS = SITE / "_headers"
     # check 7's pair latch reads the writer's value, so the writer under test and the gate read 1 value.
     module.FIRST_PAIRED_VERSION = FIRST_PAIRED_VERSION
+    # check 7 is given the writer's FIRST_FLAT_VERSION in the same way.
+    module.FIRST_FLAT_VERSION = FIRST_FLAT_VERSION
     stderr = io.StringIO()
     try:
         with contextlib.redirect_stderr(stderr):

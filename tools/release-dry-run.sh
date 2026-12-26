@@ -869,6 +869,28 @@ above_first_paired() {
   done
   return 1
 }
+# The first version for which flat_due succeeds; mirrors FIRST_FLAT_VERSION of tools/set-release-links.py and the 3
+# gates (tools/test-release-links.py pins their value). While it is empty, flat_due fails for every version.
+first_flat_version=""
+# flat_due VERSION: succeed only when VERSION and first_flat_version are each X.Y.Z with canonical components (no
+# leading zero) and VERSION is not below first_flat_version, as flat_due of the 4 Python tools reads it; a version
+# with a component longer than 18 digits, which those tools compare, is never due here.
+flat_due() {
+  local candidate found i
+  comparable_version "$1" || return 1
+  candidate=("${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}")
+  comparable_version "${first_flat_version}" || return 1
+  found=("${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}")
+  for i in 0 1 2; do
+    if [ "${candidate[i]}" -gt "${found[i]}" ]; then
+      return 0
+    fi
+    if [ "${candidate[i]}" -lt "${found[i]}" ]; then
+      return 1
+    fi
+  done
+  return 0
+}
 paired=no
 for previous in "${family_files[@]}"; do
   case "${previous##*/}" in
