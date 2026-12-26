@@ -20,20 +20,19 @@ which the new name moves, and a case group, check_project_name. The
 group reads the sources and the built pages as text, not as a tree
 of elements.
 
-It fails where a text holds the name in 2 words. It reads so each
-.html file under site-src/ and each built page: once whole, so that
-an attribute, a comment and a script count, and once with a space
-for each br start tag and with every other tag taken away. A > in a
-quoted attribute value does not end a tag. It looks for tags up to
-the last > of the text only, and 1 case holds the reading of a page
-that ends in a cut tag to 60 seconds. It reads each .json file
-under site-src/ by its parsed strings, the commentary of /examples/
-among them. In each reading it resolves character references, takes
-format characters such as the zero-width space and the soft hyphen
-away, and folds white space. Any other file under site-src/ fails
-unless the test names it with a reason. The group leaves out the 4
-built pages whose content the generator makes from the skill's
-files: /examples/, /channels/, /checklist/ and /for-ai/.
+It fails where a text holds the name in 2 words: the letters of
+Clean, then white space or tags, then the letters of Language, so the
+1-word name with a tag between its 2 parts fails too. A tag is a <,
+any characters but < and >, and a >, and tags may also stand between
+2 letters of a word. It reads so each .html file under site-src/ and
+each built page, whole, so that an attribute, a comment and a script
+count, and each .json file under site-src/ by its parsed strings, the
+commentary of /examples/ among them. Before that it resolves character
+references and takes format characters such as the zero-width space
+and the soft hyphen away. Any other file under site-src/ fails unless
+the test names it with a reason. The group leaves out the 4 built
+pages whose content the generator makes from the skill's files:
+/examples/, /channels/, /checklist/ and /for-ai/.
 
 It holds the texts above and the title of /use/ as exact pieces of
 the built pages /use/ and /install/, each found once: on /use/ the
@@ -50,11 +49,11 @@ word start. tools/test-install-page.py writes the new name in 1
 fixture paragraph.
 
 The group does not see the 2 words in other letter case, a name that
-a script or a style sheet puts together, or the 2 words with a br end
-tag, the content of an element that is not shown or a comment that
-holds a > between them. It does not see an element around or before
-a piece, or in the page rail, that hides it, or a text added beside
-a piece that none of these counts reads, such as a second label.
+a script or a style sheet puts together, or the 2 words with anything
+else between them: other text, or a comment or an attribute value
+with a < or a > in it. It does not see an element around or before a
+piece, or in the page rail, that hides it, or a text added beside a
+piece that none of these counts reads, such as a second label.
 
 The 2-word form, Clean Language, stays in 3 groups of files.
 
