@@ -191,8 +191,8 @@ LICENCE_TEXTS = {
 }
 # Seconds the gate may take to refuse a FIFO copy.
 FIFO_TIMEOUT = 10
-# Where this is a folder, as on Linux, FD_FOLDER/N/name is the file name in
-# the folder that the descriptor N has open.
+# On Linux, where /proc/self/fd is a folder, /proc/self/fd/N/name is the file
+# name in the folder that the descriptor N of the process has open.
 FD_FOLDER = "/proc/self/fd"
 # The errors with which the OS refuses to make a kind of node: the run lacks
 # the privilege (EPERM, EACCES), or the file system or the kernel does not
@@ -260,9 +260,10 @@ def bind_socket(path: Path) -> None:
     refuses ``path`` as longer than a socket address holds, with an OSError
     that has no errno, and FD_FOLDER is a folder, the bind names the file
     through a descriptor of its folder, as FD_FOLDER/N/ and the last part
-    of ``path``, which still has to fit in a socket address. Any other
-    error of the first bind is raised, and so is that one where FD_FOLDER
-    is not a folder."""
+    of ``path``. That whole address still has to fit in a socket address,
+    so a last part that fits alone can still fail. Any other error of the
+    first bind is raised, and so is that one where FD_FOLDER is not a
+    folder."""
     with socket.socket(socket.AF_UNIX) as listener:
         try:
             listener.bind(str(path))
@@ -542,19 +543,30 @@ class AgentPluginManifestTest(unittest.TestCase):
                     code = stop.code
         return code, err.getvalue()
 
-    def bind_through_stand_ins(self, path: Path, fd_folder: str, error):
+    def bind_through_stand_ins(self, path: Path, fd_folder: str, *errors):
         """Call bind_socket(path) with FD_FOLDER set to ``fd_folder`` and
         with stand-ins for socket.socket and os.open in place. The first
-        stand-in makes no socket: its bind records its address and, when it
-        is the first bind and ``error`` is not None, raises ``error``. The
-        second calls the real os.open and records its path and the
-        descriptor that it returns. Return the addresses, those records and
-        the OSError that bind_socket raised, or None. Where the platform
-        lacks os.O_PATH, it is 0 during the call."""
+        stand-in makes no socket: each bind records its address and raises
+        the next of ``errors`` when there is one left and it is not None.
+        The second calls the real os.open and records its path, the
+        descriptor that it returns, whether os.fstat finds that descriptor
+        open at the second bind (None when there is no second bind) and
+        whether it finds it open after the call, in which case it is closed
+        here. Return the addresses, those records and the OSError that
+        bind_socket raised, or None. Where the platform lacks os.O_PATH, it
+        is 0 during the call."""
         global FD_FOLDER
         addresses: list[str] = []
-        opened: list[tuple[str, int]] = []
+        opened: list[list] = []
+        pending = list(errors)
         real_open = os.open
+
+        def is_open(descriptor):
+            try:
+                os.fstat(descriptor)
+            except OSError:
+                return False
+            return True
 
         class Listener:
             def __init__(self, *args):
@@ -568,12 +580,16 @@ class AgentPluginManifestTest(unittest.TestCase):
 
             def bind(self, address):
                 addresses.append(address)
-                if error is not None and len(addresses) == 1:
+                if len(addresses) == 2:
+                    for record in opened:
+                        record[2] = is_open(record[1])
+                error = pending.pop(0) if pending else None
+                if error is not None:
                     raise error
 
         def record_open(target, *args, **kwargs):
             descriptor = real_open(target, *args, **kwargs)
-            opened.append((os.fspath(target), descriptor))
+            opened.append([os.fspath(target), descriptor, None, None])
             return descriptor
 
         saved = FD_FOLDER, socket.socket, os.open
@@ -590,6 +606,10 @@ class AgentPluginManifestTest(unittest.TestCase):
             FD_FOLDER, socket.socket, os.open = saved
             if lacks_o_path:
                 del os.O_PATH
+            for record in opened:
+                record[3] = is_open(record[1])
+                if record[3]:
+                    os.close(record[1])
         return addresses, opened, raised
 
     def test_valid_passes(self):
@@ -958,22 +978,33 @@ class AgentPluginManifestTest(unittest.TestCase):
 
     def test_bind_socket_order(self):
         # No socket is made: bind_through_stand_ins records each address
-        # that bind gets and each os.open. FD_FOLDER is the fixture root,
-        # or a path in it that names nothing.
+        # that bind gets and each os.open, with whether its descriptor is
+        # open at the second bind and after the call. FD_FOLDER is the
+        # fixture root, or a path in it that names a regular file or
+        # nothing; where the first bind goes well, the folder of the socket
+        # does not exist.
+        # A wrong FD_FOLDER constant or a changed working directory passes.
         path = gate.REPO_ROOT / "cleanlanguage" / "socket"
         root = str(gate.REPO_ROOT)
         no_errno = OSError("AF_UNIX path too long")
-        refused = OSError(errno.EPERM, os.strerror(errno.EPERM), str(path))
+        eperm, eacces = (OSError(number, os.strerror(number), str(path)) for number in (errno.EPERM, errno.EACCES))
         with self.subTest("the first bind goes well"):
-            self.assertEqual(self.bind_through_stand_ins(path, root, None), ([str(path)], [], None))
-        with self.subTest("the first bind raises an OSError with no errno"):
-            addresses, opened, raised = self.bind_through_stand_ins(path, root, no_errno)
-            self.assertIsNone(raised)
-            self.assertEqual([target for target, _ in opened], [str(path.parent)])
-            self.assertEqual(addresses, [str(path), f"{root}/{opened[0][1]}/socket"])
+            absent = gate.REPO_ROOT / "absent" / "socket"
+            self.assertEqual(self.bind_through_stand_ins(absent, root, None), ([str(absent)], [], None))
+        for label, second in (
+            ("the first bind raises an OSError with no errno", None),
+            ("the second bind raises one too", OSError("AF_UNIX path too long")),
+        ):
+            with self.subTest(label):
+                addresses, opened, raised = self.bind_through_stand_ins(path, root, no_errno, second)
+                self.assertIs(raised, second)
+                self.assertEqual([[target, *state] for target, _, *state in opened], [[str(path.parent), True, False]])
+                self.assertEqual(addresses, [str(path), f"{root}/{opened[0][1]}/socket"])
         for label, fd_folder, error in (
             ("FD_FOLDER names no folder", f"{root}/absent", no_errno),
-            ("the first bind raises EPERM", root, refused),
+            ("FD_FOLDER names a regular file", f"{root}/LICENSE", no_errno),
+            ("the first bind raises EPERM", root, eperm),
+            ("the first bind raises EACCES", root, eacces),
         ):
             with self.subTest(label):
                 addresses, opened, raised = self.bind_through_stand_ins(path, fd_folder, error)
