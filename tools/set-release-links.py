@@ -41,7 +41,9 @@ What it updates
   latest line, ``/downloads/cleanlanguage-plugin-latest.zip`` sent with 302
   to ``/downloads/cleanlanguage-plugin-<v>.zip``, and, in the paired
   layout, the skill latest line and ``/claude/download`` and ``/download``
-  pointing at the hosted skill zip), the hosted names in ``static_files``
+  pointing at the hosted skill zip, and, with the zero placeholder too,
+  ``/download/checksum`` pointing at the ``.zip.sha256`` sidecar of that
+  zip), the hosted names in ``static_files``
   of ``site-src/site.json`` (every file of every hosted pair and
   ``downloads/SHA256SUMS``; in the plugin-only layout kept from before
   pairs were hosted, the plugin zip and ``downloads/SHA256SUMS``), the
@@ -84,11 +86,13 @@ What it updates
   while ``site/downloads`` holds an entry check 9 fails: a name that starts
   with ``cleanlanguage`` and is neither a hosted instructions file nor a
   version-named zip or ``.zip.sha256`` sidecar of either family
-  (stray_entries), any family entry while ``SHA256SUMS`` is absent, a
-  plugin entry other than the zip of the version the run leaves hosted
-  while the layout is not paired, and, in the paired layout, any entry that
-  validate_pairs refuses. The message names each entry and says to remove
-  it in the same pull request. With the zero placeholder (the pre-tag
+  (stray_entries, and family_entries for such a name that starts with
+  ``cleanlanguage-plugin``), any family entry while ``SHA256SUMS`` is
+  absent, a plugin entry other than the zip of the version the run leaves
+  hosted while the layout is not paired, and, in the paired layout, any
+  entry that validate_pairs refuses. A refusal by
+  refuse_other_plugin_entries names each entry and says to remove it in the
+  same pull request. With the zero placeholder (the pre-tag
   window) and no ``--plugin-checksum``, a committed ``SHA256SUMS`` that names
   ``--version`` or a later version is refused (exit 2) before any write, in
   ``--check`` mode as in a write: check 9 and the live gate hold the hosted
@@ -108,6 +112,9 @@ Usage
 
     tools/set-release-links.py --version 1.0.12 --checksum <sha256> --date 2026-09-01
 
+``--version`` is refused (exit 2) before any write, in ``--check`` mode as in
+a write, unless it is X.Y.Z in canonical form (version_key), so ``1.0.019``
+is refused.
 ``--tag`` defaults to ``v<version>``. ``--check`` reports what would change and
 exits non-zero if anything would, without writing. ``--checksum`` is the zero
 placeholder until the release is published, and the published checksum after
@@ -346,21 +353,24 @@ def flip_steps() -> str:
             "and the 4 files of the oldest pair removed when more than 5 pairs would stay, in 1 pass")
 
 
-def redirects_body(zip_url: str, sum_url: str, hosted: str | None = None, paired: bool = False) -> str:
+def redirects_body(zip_url: str, sum_url: str, hosted: str | None = None, paired: bool = False,
+                   window: bool = False) -> str:
     """The text of site/_redirects; with hosted, a plugin version, it also holds the plugin latest line for it. With
     paired (the complete pair of hosted is hosted), /claude/download and /download point at the hosted skill zip
     instead of the GitHub asset, the skill latest line sits beside the plugin latest line, and /download/checksum
-    stays on the GitHub .sha256."""
+    stays on the GitHub .sha256, except with window too (the pre-tag window, a run that writes the zero
+    placeholder), where it points at the hosted .zip.sha256 sidecar of that skill zip."""
     dropped = "".join(f"/assets/baseline/logos/{name} /assets/baseline/logos/{target} 301\n"
                       for name, target in DROPPED_LOGOS.items())
     plugin = f"{PLUGIN_LATEST} /downloads/cleanlanguage-plugin-{hosted}.zip 302\n" if hosted is not None else ""
     download = f"/downloads/cleanlanguage-{hosted}.zip" if paired else zip_url
+    checksum = f"/downloads/cleanlanguage-{hosted}.zip.sha256" if paired and window else sum_url
     skill = f"{SKILL_LATEST} /downloads/cleanlanguage-{hosted}.zip 302\n" if paired else ""
     plugin = skill + plugin
     return (
         f"/claude/download {download} 302\n"
         f"/download {download} 302\n"
-        f"/download/checksum {sum_url} 302\n"
+        f"/download/checksum {checksum} 302\n"
         f"/downloads/cleanlanguage-instructions.txt /downloads/cleanlanguage-instructions-11k.md 301\n"
         f"/downloads/clean-language-instructions.txt /downloads/cleanlanguage-instructions-11k.md 301\n"
         f"/downloads/cleanlanguage-short.md /downloads/cleanlanguage-instructions-11k.md 301\n"
@@ -584,7 +594,9 @@ def validate_pairs(current: str, entries: list[str], flip: bool,
     may be absent); the current pair is hosted; at most MAX_HOSTED_VERSIONS versions, every one comparable
     (version_key) and none above current; each kept sidecar is exactly '<digest>  <zip name>' with 1 LF, the digest
     its zip hashes to; and, when skill_sum and plugin_sum (the committed SHA256SUMS lines a keeping run leaves) are
-    given, the current zips hash to them. The writer refuses and names what to remove; it deletes nothing."""
+    given, the current zips hash to them. The writer refuses and deletes nothing; its message names what to remove
+    for an entry that is no pair file, an incomplete pair, a pair above current and a pair over the cap, and for
+    no other refusal."""
     groups: dict[str, set[str]] = {}
     others: list[str] = []
     for name in entries:
@@ -668,7 +680,8 @@ def family_entries() -> list[str]:
 
 def stray_entries() -> list[str]:
     """The names, sorted, of every entry of site/downloads whose name starts with cleanlanguage but is in neither
-    hosted zip family and is not a real hosted instructions file name (INSTRUCTIONS): a near-miss name, such as
+    hosted zip family as family_entries lists them (every name that starts with cleanlanguage-plugin, and each name
+    SKILL_SIDE fullmatches) and is not a real hosted instructions file name (INSTRUCTIONS): a near-miss name, such as
     cleanlanguage.zip, cleanlanguage-skill-latest.zip, cleanlanguage-1.0.zip, cleanlanguage-instructions.zip or a
     .bak copy, which no family pattern reads, so without this listing nothing would refuse it. An entry at a real
     instructions file name that is not a regular file is refused (exit 2), since the spared name must answer for a
@@ -964,9 +977,10 @@ def rewrite(version: str, tag: str, checksum: str, date: str,
                 f"SHA256SUMS names this release")
         # The pre-tag window: while release.json holds the zero placeholder, the hosted plugin side is the previous
         # release's, so check 9 and the live gate hold the hosted version below the SKILL.md version (this run's
-        # version). A committed SHA256SUMS that names this version or a later one is refused. A --version that is not
-        # X.Y.Z is not compared here; a committed version that version_key cannot read (a component longer than int()
-        # reads) cannot be shown below it, so it is refused.
+        # version). A committed SHA256SUMS that names this version or a later one is refused. main refuses a
+        # --version that version_key cannot read, so only a direct call brings one here, where it is not compared; a
+        # committed version that version_key cannot read (a component longer than int() reads) cannot be shown below
+        # it, so it is refused.
         if (sums is not None and checksum == PLACEHOLDER and version_key(version) is not None
                 and (version_key(committed) is None or version_key(committed) >= version_key(version))):
             die(f"site/downloads/SHA256SUMS names the plugin zip of version {sums.group(4)}, but this run writes the "
@@ -1003,7 +1017,8 @@ def rewrite(version: str, tag: str, checksum: str, date: str,
                         f"would fail; restore the previously hosted files, or pass {flip_steps()}")
                 check_kept_plugin(committed, sums.group(3))
     planned: dict[Path, str | bytes] = {SITE / "_redirects": redirects_body(zip_url, sum_url, hosted,
-                                                                            versions is not None)}
+                                                                            versions is not None,
+                                                                            checksum == PLACEHOLDER)}
     release = {"version": version, "tag": tag, "checksum": checksum}
     planned[REPO_ROOT / "site-src" / "release.json"] = json.dumps(release, indent=2) + "\n"
     planned[REPO_ROOT / "INSTALL.md"] = install_doc(version)
@@ -1171,6 +1186,11 @@ def main() -> int:
     # --version and --date are checked with re.fullmatch, since a $ anchor admits a final LF.
     if not re.fullmatch(r"[0-9][0-9.]*", args.version):
         die(f"{args.version!r} is not a version number")
+    # A --version that version_key cannot read is refused before rewrite reads or plans anything: the bound of the
+    # pre-tag window compares it with the hosted version, and SHA256SUMS and the hosted names spell a version in
+    # canonical form only.
+    if version_key(args.version) is None:
+        die(f"{args.version!r} is not X.Y.Z in canonical form: 3 numbers that int() reads, none with a leading zero")
     checksum = valid_checksum(args.checksum, "")
     plugin_checksum = None
     if args.plugin_checksum is not None:

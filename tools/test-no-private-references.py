@@ -49,7 +49,8 @@ that the test cannot read, a listing with no entry that the test reads, a checke
 load or holds no PRIVATE_REFERENCE pattern, and a blob that cannot be read are each a failure.
 The cases below plant each form in a temporary repository and check the report, the exemptions,
 an untracked file, an edit that is not staged, a form split across a line break, a form in a
-path name, an unresolved merge and a git that cannot be started; the forms that the cases need
+path name, an unresolved merge, a submodule entry, a blob that a replace ref points at another
+blob and a git that cannot be started; the forms that the cases need
 are stored with a mask character that is removed at run time, so this file holds no form.
 
 The residual: a form outside the refused set passes, as the docstring of
@@ -547,6 +548,28 @@ class Cases(unittest.TestCase):
         self.assertEqual(read, 3)
         self.assertEqual(failures, ["notes.md (stage 3):1: holds form 3 of the refused set of"
                                     f" tools/release-notes-text.py, {REFERENCE}"])
+
+    def test_a_submodule_entry_is_not_read_and_its_path_name_is(self):
+        # A submodule entry has the mode 160000 and names a commit, which this repository does not
+        # hold, so a scan that asked git cat-file for it would get no blob. The scan must leave both
+        # objects unread and still read both path names, 1 of which holds a form.
+        self.put("read.txt", "Plain text.\n")
+        rel = unmask("i_tem-0")
+        for path in ("module", rel):
+            git(self.root, "update-index", "--add", "--cacheinfo", f"160000,{'1' * 40},{path}")
+        failures, read, _ = self.scan()
+        named = "path sha256 " + sha256_prefix(rel.encode("ascii"))
+        self.assertEqual((failures, read), ([f"{named}: the path name holds form 4 of the refused set of"
+                                             f" tools/release-notes-text.py, {REFERENCE}"], 1))
+
+    def test_a_blob_that_a_replace_ref_points_elsewhere_is_read_as_the_index_names_it(self):
+        # A replace ref makes git answer for 1 object with another. The index names a blob that
+        # holds a form, and a replace ref points it at a plain blob: the scan must still report
+        # the form, since it reads with replace objects off.
+        self.put("notes.md", unmask(MASKED_FORMS[0]))
+        git(self.root, "replace", self.blob(unmask(MASKED_FORMS[0])), self.blob("Plain text.\n"))
+        self.assertEqual(self.scan()[0], ["notes.md:1: holds form 1 of the refused set of"
+                                          f" tools/release-notes-text.py, {REFERENCE}"])
 
     def test_an_empty_index_and_a_git_that_cannot_start_fail_closed(self):
         self.assertEqual(self.scan()[0], ["git ls-files listed no file"])

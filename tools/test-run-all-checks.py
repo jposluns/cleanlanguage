@@ -29,6 +29,13 @@ it; a reading case requires that. A command line that is neither such a run text
 an exception fails, so does a command line that repeats, and so does an entry of EXCEPTIONS that
 names no step of a selected workflow.
 
+Header. Each entry of EXCEPTIONS holds the words with which the header of the script names its
+step, the comment lines after the script's first line and before its first line that is no
+comment. 4 header cases require that header, with every run of white space made 1 space, to hold
+the words of every entry, and that header without each of the 3 distinct words in turn to fail,
+naming them. So a step added to EXCEPTIONS fails until the header names it in the words that the
+entry gives; the cases read those words alone, not the rest of the header.
+
 Install step. The exception for the install step of plugin-validate.yml is keyed on its whole run
 text, INSTALL_RUN, so a step that differs from it in any way fails as a run text that the script
 does not run. INSTALL_GUARDS writes out each check of that step a second time, as a label and its
@@ -155,10 +162,10 @@ makes the script exit 1, naming that command with exit 127, while every other co
 once; with the script's standard output on /dev/full the script exits 1, naming the failed write;
 with that output a pipe that this test closes after reading exactly the line of the first replay
 banner, and one it closes after exactly the last, while the matched command's padded output
-overfills any pipe buffer, so the close always lands before the script can pass the matched banner
-and every write after that banner fails, the script exits 1, naming the failed write, with every
-command run exactly once; the padded replay's cat fails there too, and exactly 1 write of the
-runner's own output fails, after which the run stops at once; a stub that stops its own process
+overfills any pipe buffer, so the close always lands before the script can pass the matched
+banner, the script exits 1, naming the failed write, with every command run exactly once; the
+padded replay's cat fails on the closed pipe, and exactly 1 write of the runner's own output
+fails, after which the run stops at once; a stub that stops its own process
 group makes the script exit 1, naming a wait -n that reaped no started job, while every command
 runs exactly once and cleanup still reaps the stopped group and removes the work folder; a stub
 that leaves a read-only folder holding a file in its private TMPDIR still ends in exit 0, since the
@@ -183,9 +190,22 @@ a $0 that starts with a dash still resolves the repository root, through dirname
 so every command runs exactly once and the script exits 0; a copy of the script in which 1 run
 line is replaced by a direct append to the declared array exits 1 with no command run, naming
 the run-line count mismatch, a case that fails without the script's count of its own run lines;
-RUN_ALL_CHECKS_JOBS set to 0, to empty, to 65 or to abc makes the script exit 1 with no command run;
+RUN_ALL_CHECKS_JOBS set to 0, to empty, to 65 or to abc makes the script exit 1 with no command run,
+naming the refused job count; 9 copies of the script, each with 1 edit that trips 1 guard, exit 1
+with no command run, naming that guard: a run line with no command, with an empty argument and
+with an argument holding white space, a start-order entry that no run line declares, that 2 run
+lines declare and that is named twice, python3 failing on the default job count and printing 9
+for it, both with RUN_ALL_CHECKS_JOBS unset, and the bash floor raised to 99, a case that holds
+the message and the exit of the floor and not its comparison with 5.1, since BASH_VERSINFO
+cannot be set;
 with RUN_ALL_CHECKS_JOBS unset, the default job count runs every command exactly once and the script
-exits 0. A case whose script does not exit within a wait's time bound has the process group the
+exits 0. No case trips these guards of the script: the bash floor on a bash older than 5.1, a
+failed read of the script's own file for the count of run lines, a failed dirname, cd or pwd on
+the way to the repository root, a work folder or a private TMPDIR that cannot be made, a fork
+that starts no new background job, a wait -n that reaps a pid the script did not start, a
+receipt write that fails inside a job, and, in plugin_manifests, a plugin-validate.yml that pins
+no CLAUDE_CODE_VERSION, a claude --version that fails and a staging folder that cannot be made.
+A case whose script does not exit within a wait's time bound has the process group the
 script leads killed and the timeout named as that case's failure, with the bash version the script
 ran under and the process state of the hung script, its State line of /proc/<pid>/status and its
 wchan, each read before that kill, in the failure text, so a blocked child in that
@@ -294,7 +314,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "tools" / "run_all_checks.sh"
 # The sha256 of the committed bytes of SCRIPT; a reviewer records a new digest only after reading
 # the change to SCRIPT.
-SCRIPT_SHA256 = "e58e7b3a8fad131a836922c4a429d2ab42655268f35bf4485612099d99016f38"
+SCRIPT_SHA256 = "62f7e47835e0bc1ebc0d2c722243f91a0b01140a14107818032516048a9bdaaf"
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 PIN_WORKFLOW = WORKFLOWS / "plugin-validate.yml"
 STAGED_RUN = "\n".join((
@@ -536,24 +556,30 @@ def install_variants() -> tuple:
     return tuple((label, "\n".join(run)) for label, run in variants)
 
 
-# (workflow, run text): the command line of the script that stands in for that step, and why.
+# The words with which the header of the script names the steps of the Plugin manifests job.
+MANIFESTS_WORDS = "the 5 run texts of the Plugin manifests job"
+# (workflow, run text): the command line of the script that stands in for that step, why, and the
+# words with which the header of the script names the step, which header_failures requires of it.
 EXCEPTIONS = {
     ("plugin-validate.yml", INSTALL_RUN):
         ("plugin_manifests", "the script installs nothing and runs no install.cjs; it checks the pinned "
          "version instead, the shape check of tools/test-ci-status.sh reads the 3 pins, and "
-         "install_cases reads the checks of this step"),
+         "install_cases reads the checks of this step", MANIFESTS_WORDS),
     ("plugin-validate.yml", "claude --version"):
-        ("plugin_manifests", "the script reads claude --version and compares it with the pin"),
+        ("plugin_manifests", "the script reads claude --version and compares it with the pin", MANIFESTS_WORDS),
     ("plugin-validate.yml", STAGED_RUN):
-        ('claude plugin validate "${staged}/skills" --strict', "the script stages the skill the same way"),
+        ('claude plugin validate "${staged}/skills" --strict', "the script stages the skill the same way",
+         MANIFESTS_WORDS),
     ("pr-text.yml", 'python3 -I tools/check-pr-text.py --event "$GITHUB_EVENT_PATH"'):
         ("python3 -I tools/test-check-pr-text.py",
-         "the suite runs the gate's --event mode on payload fixtures, not on the pull request's own payload"),
+         "the suite runs the gate's --event mode on payload fixtures, not on the pull request's own payload",
+         "the event step of pr-text.yml"),
     ("workflow-isolation.yml", "bash --version"):
         ("python3 -I tools/test-run-all-checks.py",
          "the step only prints the runner's bash version, as evidence for a run in which the step after "
          "it times out; it checks nothing, and this test reports the same version in a timed-out "
-         "behaviour case's failure text"),
+         "behaviour case's failure text",
+         "The bash --version step of workflow-isolation.yml"),
 }
 RUN_LINE = re.compile(r"run (.+)")
 CLAUDE_LINE = re.compile(r"  (claude .+) \|\| status=1")
@@ -911,6 +937,38 @@ def coverage(failures: list) -> tuple:
             failures.append(f"the command line {line!r} of tools/run_all_checks.sh is no run text of a "
                             "selected workflow")
     return count, len(steps), lines
+
+
+def header_text(text: str) -> str:
+    """The header of the script text: its comment lines after the first line and before the first
+    line that is no comment, each without its number sign, with every run of white space made 1
+    space, so words that the header wraps over 2 lines are found."""
+    header = []
+    for line in text.split("\n")[1:]:
+        if not line.startswith("#"):
+            break
+        header.append(line[1:])
+    return " ".join(" ".join(header).split())
+
+
+def header_failures(header: str) -> list:
+    """A failure for each entry of EXCEPTIONS whose header words header does not hold."""
+    return [f"the header of tools/run_all_checks.sh lacks the words {words!r}, with which it names the "
+            f"exception for {key[0]} {key[1][:40]!r}"
+            for key, (_, _, words) in EXCEPTIONS.items() if words not in header]
+
+
+def header_cases(failures: list) -> int:
+    """The header cases. The header of the committed script must hold the header words of every
+    entry of EXCEPTIONS, and that header without each of those words in turn must fail, naming the
+    words; the count of cases."""
+    header = header_text(SCRIPT.read_bytes().decode("utf-8"))
+    failures += header_failures(header)
+    each = sorted({words for _, _, words in EXCEPTIONS.values()})
+    for words in each:
+        if not any(repr(words) in failure for failure in header_failures(header.replace(words, ""))):
+            failures.append(f"header, without the words {words!r}: header_failures does not name them")
+    return 1 + len(each)
 
 
 def install_problems(run: str) -> list:
@@ -1428,7 +1486,7 @@ def run_case(lines: list, pinned: tuple, failures: list, codes: str = "", versio
     full_stdout, the script's standard output is /dev/full, so its every write to it fails. With
     close_stdout_after, the script's standard output is a pipe that this test stops reading, and
     closes, as soon as the read line is exactly that text, with SIGPIPE ignored at the script's
-    start, so bash cannot trap PIPE and every write of the script's own output after the matched
+    start, so bash cannot trap PIPE and a write to that pipe after the matched
     line fails with an error instead of a signal; the caller pads the matched command's stub, so
     the script is still blocked on that command's captured output when the close lands, never past
     it, and the race on the pipe buffer is gone; what was read stands in for the captured output.
@@ -1883,8 +1941,8 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
 
     # The close lands after the test reads exactly the matched banner line, and the matched
     # command's stub is padded, so the script is still blocked writing that command's captured
-    # output when its standard output closes: every write after the matched banner fails,
-    # whatever the pipe buffer held, with no timing left in the case.
+    # output when its standard output closes: that write fails, and so does the runner's next
+    # write to it, whatever the pipe buffer held, with no timing left in the case.
     for label, target in (("a write failing after the first replay banner", declared[0]),
                           ("a write failing after the last replay banner", declared[-1])):
         cases += 1
@@ -2248,6 +2306,47 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
         if code != 1 or log:
             failures.append(f"{label}: the script exits {code} with the calls {calls(log)!r}, "
                             "not 1 with no command run")
+        # Without the job-count guard a count of 0, of empty or of abc still ends in exit 1 with no
+        # command run, through the pool, so the guard's own words are required too.
+        if "not an integer from 1 to 64" not in output:
+            failures.append(f"{label}: the output does not name the refused job count\n{output[-2000:]}")
+
+    # Guards that end the run before any command starts, each as a label, the job count, the edit
+    # of the script copy that trips the guard, and the words with which the script must name it:
+    # the 3 refusals of the function run, on 1 run line; the 3 refusals of the start-order check,
+    # on the first serial_class entry or on its run line; the 2 checks of the default job count,
+    # with RUN_ALL_CHECKS_JOBS unset and the text that python3 runs replaced; and the bash floor.
+    # BASH_VERSINFO cannot be set, so the floor case raises the floor in the script copy to 99
+    # and holds only the message and the exit of that guard, not its comparison with 5.1.
+    line = unique_py[7]
+    entry = serial[0] if serial else ""
+    count = "print(min(os.cpu_count() or 1, 8))"
+    for label, value, edit, words in (
+            ("a run line with no command", 4, (f"run {line}\n", "run\n"), "a run line declares no command"),
+            ("a run line with an empty argument", 4, (f"run {line}\n", f"run {line} ''\n"),
+             "a run line holds an empty argument"),
+            ("a run line with an argument holding white space", 4, (f"run {line}\n", f"run {line} 'a b'\n"),
+             "the run argument a b holds white space"),
+            ("a start-order entry that no run line declares", 4, (f'  "{entry}"\n', f'  "{entry} --absent"\n'),
+             f"the start order names {entry} --absent, which no run line declares"),
+            ("a start-order entry that 2 run lines declare", 4, (f"run {entry}\n", f"run {entry}\nrun {entry}\n"),
+             f"the start order names {entry}, which more than 1 run line declares"),
+            ("a start-order entry named twice", 4, (f'  "{entry}"\n', f'  "{entry}"\n  "{entry}"\n'),
+             f"the start order names {entry} twice"),
+            ("python3 failing on the default job count", None, (count, "raise SystemExit(1)"),
+             "python3 reported no processor count for the default job count"),
+            ("python3 printing 9 as the default job count", None, (count, "print(9)"),
+             "python3 printed 9, not a default job count from 1 to 8"),
+            ("the bash floor raised to 99", 4,
+             ('[ "${BASH_VERSINFO[0]:-0}" -lt 5 ]', '[ "${BASH_VERSINFO[0]:-0}" -lt 99 ]'),
+             "bash 5.1 or later is required")):
+        cases += 1
+        code, log, output = run_case(lines, pinned, failures, jobs=value, script_sub=edit)
+        if code != 1 or log:
+            failures.append(f"{label}: the script exits {code} with the calls {calls(log)!r}, "
+                            "not 1 with no command run")
+        if words not in output:
+            failures.append(f"{label}: the output does not hold {words!r}\n{output[-2000:]}")
 
     cases += 1
     code, log, output = run_case(lines, pinned, failures, jobs=None)
@@ -2952,6 +3051,7 @@ def main() -> int:
         if digest != SCRIPT_SHA256:
             failures.append(f"tools/run_all_checks.sh has sha256 {digest}, not the reviewed {SCRIPT_SHA256}")
         waits = cleanup_wait_cases(failures)
+        headers = header_cases(failures)
         reads = reading(failures)
         installs = install_cases(failures)
         count, steps, lines = coverage(failures)
@@ -2967,7 +3067,7 @@ def main() -> int:
         return 1
     print(f"OK: {count} workflows, {steps} run steps, {len(lines)} command lines in tools/run_all_checks.sh, "
           f"{cases} behaviour cases, {reads} reading cases, {installs} install step cases, "
-          f"{evidence} hung evidence cases, {waits} cleanup wait cases")
+          f"{evidence} hung evidence cases, {waits} cleanup wait cases, {headers} header cases")
     return 0
 
 

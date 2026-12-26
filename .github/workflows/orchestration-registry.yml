@@ -81,10 +81,11 @@ name: Orchestration registry
 # digest of the path name.
 #
 # A further step (tools/test-no-private-references.py) reads the stored blob of each tracked
-# entry, as the index names it and git cat-file gives it, never the working copy, and fails on
-# each line that holds a form of the refused set that PRIVATE_REFERENCE of
-# tools/release-notes-text.py reads, a reference to the private records of the work, and on each
-# such form split across a line break. It names the path, the line and the number of the form,
+# entry, as the index names it and git cat-file gives it, never the working copy, and the name of
+# each tracked path, and fails on each line and each path name that holds a form of the refused
+# set that PRIVATE_REFERENCE of tools/release-notes-text.py reads, a reference to the private
+# records of the work, and on each such form split across a line break. It names the path, the
+# number of the form and, for a form in a blob, the line,
 # never the text it matched, and a path whose name holds a form is named only by a digest of the
 # path name. Its own exemption list names each exempt file, 1 exact path that holds a form
 # today, and its reason; it reads the stored blob of each exempt file only to fail on an
@@ -133,7 +134,7 @@ jobs:
         shell: bash
         run: python3 -I tools/test-no-worker-identifiers.py
 
-      - name: Check every tracked file for a reference to the private records of the work
+      - name: Check every tracked file and the name of every tracked path for a reference to the private records of the work
         shell: bash
         run: python3 -I tools/test-no-private-references.py
 

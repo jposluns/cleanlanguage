@@ -2026,7 +2026,9 @@ done
 # The matrix reads one page; these 2 cases put its Plugin manifests run on
 # page 2 of 2. The whole paginated response is parsed, so the page changes no
 # verdict: the exact slug counts there (green) and a near slug does not
-# (pending, and the check is named).
+# (pending, and the check is named). A gate that read page 1 alone would name
+# the check as not registered too, so the near-slug case also requires the
+# report line of the page 2 run on standard output.
 PM_PAGE2='{"status":"completed","conclusion":"success","name":"Plugin manifests","app":{"slug":"github-actions","id":15368}}'
 PM_PAGE2_NEAR='{"status":"completed","conclusion":"success","name":"Plugin manifests","app":{"slug":"GitHub-Actions","id":15368}}'
 CASE_ABSENT="not registered" \
@@ -2034,6 +2036,7 @@ CASE_ABSENT="not registered" \
   "$(runs "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF")
 $(runs "$PM_PAGE2")" "" "" 0
 CASE_NEEDLE="required check(s) Plugin manifests not registered" \
+  CASE_OUT="$(printf '  %-28s %s' "Plugin manifests" success)" \
   run_case "app matrix: near slug [GitHub-Actions] with the id [15368] on page 2 of 2 -> not green" \
   "$(runs "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF")
 $(runs "$PM_PAGE2_NEAR")" "" "" 2
@@ -2046,9 +2049,12 @@ $(runs "$PM_PAGE2_NEAR")" "" "" 2
 # under the exact slug, and the reading is green (exit 0). 1 followed by
 # 4300 zeros, the smallest positive integer of 4301 digits, fails the parse of
 # the whole response, which the gate reports as an unparseable check-runs
-# payload (exit 3). The needle ends at the exception type: the conversion
-# limit raises ValueError itself, while a JSON syntax error raises the
-# subclass JSONDecodeError and would be printed under that name. A gate
+# payload (exit 3). The needle holds the gate's own words and the exception
+# type, not the message, whose words are those of the Python that runs the
+# gate: the conversion limit raises ValueError itself, while a JSON syntax
+# error raises the subclass JSONDecodeError and would be printed under that
+# name. The 1 ValueError that the gate raises itself names a duplicate JSON
+# key, and the case requires those words to be absent. A gate
 # that lifted the limit would read the second id green; one that lowered
 # it, or put a smaller bound of its own on the id, would not read the first
 # green. The case names give the digit counts, not the ids.
@@ -2058,7 +2064,8 @@ limit_over="1${limit_zeros}"
 CASE_ABSENT="not registered" \
   run_case "app matrix: exact slug with the largest id of 4300 digits on the mid required run -> green" \
   "$(app_matrix_runs "$(app_part '"github-actions"' "$limit_under")" mid)" "" "" 0
-run_err_case "app matrix: exact slug with the smallest positive id of 4301 digits on the mid required run -> unreadable" \
+CASE_ABSENT="duplicate JSON key" \
+  run_err_case "app matrix: exact slug with the smallest positive id of 4301 digits on the mid required run -> unreadable" \
   "$(app_matrix_runs "$(app_part '"github-actions"' "$limit_over")" mid)" 3 \
   "$read_failed: unparseable check-runs payload: ValueError("
 # Every required check missing: the message names all 5, in their declared order,
@@ -3679,13 +3686,15 @@ run_shape_problems_case "a job that the gate does not declare is declared" " dec
 # PIN_VERSION, PIN_WRAPPER and PIN_PLATFORM: the 3 env lines in the accepted
 # forms. Each integrity is a well-formed stand-in of 86 base64 characters and ==,
 # not a registry value. PIN_LAST_B ends its base64 text in B, which no 64-byte
-# digest gives. PM_SHAPE: SD_SHAPE with the job Plugin manifests, the only job
+# digest gives. PIN_TAIL is PIN_WRAPPER with more text after its value, inside
+# the quotes. PM_SHAPE: SD_SHAPE with the job Plugin manifests, the only job
 # whose top-level env may hold the 2 integrity keys, and whose env, if present,
 # must hold all 3 keys.
 PIN_VERSION='  CLAUDE_CODE_VERSION: "2.1.310"'
 PIN_WRAPPER='  CLAUDE_CODE_INTEGRITY: "sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="'
 PIN_PLATFORM='  CLAUDE_CODE_LINUX_X64_INTEGRITY: "sha512-QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ=="'
 PIN_LAST_B='  CLAUDE_CODE_LINUX_X64_INTEGRITY: "sha512-QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQB=="'
+PIN_TAIL="${PIN_WRAPPER%\"} and more\""
 PM_SHAPE="${SD_SHAPE//Skill discovery/Plugin manifests}"
 run_shape_problems_case "an env that pins the version and both tarball integrities has no shape problem" "" \
   "Plugin manifests" "${PM_SHAPE/jobs:/env:
@@ -3730,6 +3739,12 @@ run_shape_problems_case "a sha512 integrity whose base64 text no 64-byte digest 
 $PIN_VERSION
 $PIN_WRAPPER
 $PIN_LAST_B
+jobs:}"
+run_shape_problems_case "a right wrapper integrity followed by more text is env-value-CLAUDE_CODE_INTEGRITY" \
+  " env-value-CLAUDE_CODE_INTEGRITY" "Plugin manifests" "${PM_SHAPE/jobs:/env:
+$PIN_VERSION
+$PIN_TAIL
+$PIN_PLATFORM
 jobs:}"
 run_shape_problems_case "a fourth env key beside the 3 pins is still env-key" \
   " env-key-BASH_ENV" "Plugin manifests" "${PM_SHAPE/jobs:/env:

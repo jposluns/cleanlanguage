@@ -2014,7 +2014,8 @@ class NulOperand(unittest.TestCase):
         # 2 such files, a valid registry and a broken one, are written into 1 folder before
         # either path is judged, and validate() must give each path the verdict of its own
         # content: OK with exit 0, and not valid JSON with exit 1. The case is skipped, with a
-        # message, when writing either file raises OSError.
+        # message, when writing the first file raises OSError; an OSError on the second, after
+        # the first was written, is raised and fails the case.
         gate = _load_gate_module()
         with tempfile.TemporaryDirectory() as d:
             written = []
@@ -2026,6 +2027,8 @@ class NulOperand(unittest.TestCase):
                     with open(raw, "w", encoding="utf-8") as handle:
                         handle.write(content)
                 except OSError as exc:
+                    if written:
+                        raise
                     self.skipTest("writing a file whose name holds the byte 0xff raised OSError: "
                                   "{}".format(exc))
                 path = os.fsdecode(raw)
@@ -2042,6 +2045,19 @@ class NulOperand(unittest.TestCase):
                             code = exc.code if exc.code is not None else 0
                     self.assertEqual(code, verdict, out.getvalue() + err.getvalue())
                     self.assertIn(needle, out.getvalue() + err.getvalue())
+
+    def test_empty_path_refused_cleanly_by_validate(self):
+        # os.lstat raises FileNotFoundError on an empty path, which validate() read as an absent
+        # optional registry, exit 0. main() refuses an empty operand first, so the route is
+        # in-process only: validate("") must exit 1 with its own wording and nothing on stdout.
+        gate = _load_gate_module()
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            with self.assertRaises(SystemExit) as caught:
+                gate.validate("")
+        self.assertEqual(caught.exception.code, 1, out.getvalue() + err.getvalue())
+        self.assertIn("check-orchestration-registry: FAIL: registry path '' is empty", err.getvalue())
+        self.assertEqual(out.getvalue(), "")
 
 
 class PlainStrOnly(unittest.TestCase):
@@ -2184,6 +2200,45 @@ class PlainStrOnly(unittest.TestCase):
             self.assertEqual((code, err), (0, ""), out + err)
             self.assertIn("check-orchestration-registry: OK ({}: ".format(good), out)
             self.assertEqual(seen, ["os.lstat", "os.open"])
+
+    def test_argv_that_is_no_list_or_tuple_refused_by_its_type(self):
+        # main() slices its argv into operands. None, a generator, and a dict cannot be sliced
+        # that way, and each ended main() in a traceback. Each must be refused by its type: exit
+        # 1, the name of the type, and nothing on stdout. A tuple that holds the path of a valid
+        # registry must pass as a list does.
+        gate = _load_gate_module()
+        with tempfile.TemporaryDirectory() as d:
+            good = str(_write(d, {"version": 1}))
+            for argv, name in ((None, "'NoneType'"), ((part for part in ("gate", good)), "'generator'"),
+                               ({0: "gate", 1: good}, "'dict'")):
+                with self.subTest(type=name):
+                    out, err = io.StringIO(), io.StringIO()
+                    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                        with self.assertRaises(SystemExit) as caught:
+                            gate.main(argv)
+                    self.assertEqual(caught.exception.code, 1, out.getvalue() + err.getvalue())
+                    self.assertIn("check-orchestration-registry: FAIL: argv is an object of the type "
+                                  "named {}, not a list or a tuple".format(name), err.getvalue())
+                    self.assertEqual(out.getvalue(), "")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                gate.main(("gate", good))
+            self.assertIn("check-orchestration-registry: OK ({}: ".format(good), out.getvalue())
+
+    def test_type_name_outside_ascii_reaches_a_stream_of_ascii(self):
+        # A class can be named with a printable letter outside ASCII, which repr() leaves as it
+        # is, so the refusal by type raised UnicodeEncodeError on a stream that writes ASCII alone
+        # and fails on any other character. The refusal must reach such a stream: exit 1, and the
+        # name of the type with that letter escaped.
+        gate = _load_gate_module()
+        raw = io.BytesIO()
+        stream = io.TextIOWrapper(raw, encoding="ascii", errors="strict")
+        with contextlib.redirect_stderr(stream):
+            with self.assertRaises(SystemExit) as caught:
+                gate.validate(type("Caf\u00e9", (), {})())
+            stream.flush()
+        self.assertEqual(caught.exception.code, 1)
+        self.assertIn(b"the type named 'Caf\\xe9', not a plain str", raw.getvalue())
 
 
 class ControlCharacterMessages(unittest.TestCase):

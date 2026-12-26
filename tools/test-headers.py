@@ -898,8 +898,8 @@ def sidecar_rule_lines(name):
 
 class PairedOwnedRulesTest(unittest.TestCase):
     """Check 7, the paired layout: the hosted skill zip and each .zip.sha256 sidecar demand their exact owned rules,
-    a rule for an unhosted name of either shape fails, and the cleanlanguage-instructions*.md static files are never
-    claimed as owned names (the patterns are version-anchored)."""
+    a rule for an unhosted name of either shape fails, and the 4 hosted cleanlanguage-instructions static files are
+    never claimed as owned names (OWNED_PATTERN excludes those 4 exact names, and SKILL_ZIP is version-anchored)."""
 
     setUp = HeadersGateTest.setUp
     tearDown = HeadersGateTest.tearDown
@@ -942,13 +942,18 @@ class PairedOwnedRulesTest(unittest.TestCase):
                                      f"/downloads/{PLUGIN}.sha256 rule.")
 
     def test_the_instructions_files_are_not_claimed(self):
-        # The version anchor: cleanlanguage-instructions*.md is a static file, never an owned name, so hosting it
-        # demands no owned rule and its rule in GOOD_LINES is not an owned pattern.
-        self.host("cleanlanguage-instructions.md")
-        code, text = self.run_gate(GOOD_LINES)
-        self.assertEqual(code, 0, text)
-        self.assertIsNone(gate.OWNED_PATTERN.fullmatch("/downloads/cleanlanguage-instructions.md"))
-        self.assertIsNone(gate.SKILL_ZIP.fullmatch("cleanlanguage-instructions.md"))
+        # cleanlanguage-instructions.md and its 3 size-labelled renderings are the 4 exact names that OWNED_PATTERN
+        # excludes, and the version anchor of SKILL_ZIP matches none of them. The case hosts them 1 after another,
+        # until all 4 are hosted: each time the gate demands no owned rule, and the rule of the first name in
+        # GOOD_LINES is not an owned pattern.
+        for name in ("cleanlanguage-instructions.md", "cleanlanguage-instructions-8k.md",
+                     "cleanlanguage-instructions-11k.md", "cleanlanguage-instructions-29k.md"):
+            with self.subTest(name):
+                self.host(name)
+                code, text = self.run_gate(GOOD_LINES)
+                self.assertEqual(code, 0, text)
+                self.assertIsNone(gate.OWNED_PATTERN.fullmatch(f"/downloads/{name}"))
+                self.assertIsNone(gate.SKILL_ZIP.fullmatch(name))
 
 
 class PairLatchTest(unittest.TestCase):
@@ -958,8 +963,7 @@ class PairLatchTest(unittest.TestCase):
     any hosted skill-family file or sidecar, anywhere in the layout, makes the layout paired (as is_paired of
     tools/set-release-links.py and check 9 read it) and so makes every hosted version's whole pair due, and only
     1 lone plugin zip kept from before pairs were hosted, below the latch and with no pair member of any version
-    beside it, passes, as the committed 1.0.18 state must until its next flip; SHA256SUMS is hosted exactly while
-    any family name is. The rules of a near-miss owned name,
+    beside it, passes; SHA256SUMS is hosted exactly while any family name is. The rules of a near-miss owned name,
     a near-miss instructions name included, are refused while no such file is hosted (the broadened OWNED_PATTERN),
     and an entry at a real instructions file name that is not a regular file exits 3."""
 
@@ -988,7 +992,7 @@ class PairLatchTest(unittest.TestCase):
         code, text = self.run_gate(lines)
         self.assertEqual(code, 0, text)
 
-    def test_the_committed_plugin_only_version_below_the_latch_passes(self):
+    def test_a_lone_plugin_zip_below_the_latch_passes(self):
         name = "cleanlanguage-plugin-1.0.18.zip"
         self.host(name, "SHA256SUMS")
         code, text = self.run_gate(GOOD_LINES + zip_rule_lines(name) + SUMS_LINES)
@@ -1110,9 +1114,9 @@ class StrayNameTest(unittest.TestCase):
     KEPT = "cleanlanguage-plugin-1.0.18.zip"
 
     def test_a_hosted_stray_name_fails(self):
-        # Each stray hosted beside the committed plugin-only layout: the 2 latest names, which would shadow the 302
-        # redirect rules when served as static files, a leading-zero alias of either family, a near-miss
-        # instructions name, a .bak copy and the bare cleanlanguage.zip.
+        # Each stray hosted beside a plugin-only layout, 1 lone plugin zip and SHA256SUMS: the 2 latest names, which
+        # would shadow the 302 redirect rules when served as static files, a leading-zero alias of either family, a
+        # near-miss instructions name, a .bak copy and the bare cleanlanguage.zip.
         for name in ("cleanlanguage-plugin-latest.zip", "cleanlanguage-skill-latest.zip", "cleanlanguage.zip",
                      "cleanlanguage-plugin-01.0.19.zip", "cleanlanguage-01.0.19.zip",
                      "cleanlanguage-instructions-99k.md", "cleanlanguage-plugin-1.0.18.zip.bak"):

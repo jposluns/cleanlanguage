@@ -339,10 +339,10 @@ def _type_name(value):
     # name is read with the descriptor of `type`, which gives the name the interpreter holds for
     # the class: `type(value).__name__` would give what a metaclass chooses to answer instead. A
     # class can be given any name, an instance of a str subclass included, so the name is taken as
-    # a plain str of its own characters and printed as its repr, which escapes every character
-    # that is unsafe to print.
+    # a plain str of its own characters and printed with ascii(), which escapes every character
+    # that is unsafe to print and every character outside ASCII, so a stream of ASCII takes it.
     name = type.__dict__["__name__"].__get__(type(value))
-    return repr(name if type(name) is str else str.__str__(name))
+    return ascii(name if type(name) is str else str.__str__(name))
 
 
 def _display(path):
@@ -510,6 +510,12 @@ def validate(path, absent_refusal=None):
               "registry path from a plain str only, and refuses any other object by its type, "
               "before any look at a file and without asking the object for its "
               "text".format(_type_name(path)))
+    # An empty path names no file: os.lstat raises FileNotFoundError on it, which the handler
+    # below would read as an absent optional registry, exit 0. main() refuses an empty operand
+    # before it calls validate(), so only an in-process validate() call can carry one this far.
+    if not path:
+        _fail("registry path {!r} is empty; an empty path cannot name a registry, so it is "
+              "refused rather than read as the path of an absent optional registry".format(path))
     # `absent_refusal`, when given, is the refusal text an operand-shape rule in main() prepared
     # for the case that `path` does not exist: main() does not lstat the operand itself, so the
     # lstat below is the ONE presence decision (no shape rule has an lstat of its own that could
@@ -1180,7 +1186,7 @@ def main(argv):
     # Six further operand shapes that no caller deliberately names as a registry are refused the
     # same way, each one otherwise the same silent-disable route (the gate prints "no <operand>
     # (optional); nothing to validate." and exits 0 while the committed registry goes unvalidated),
-    # except the NUL shape, for which validate() has a refusal of its own wording (see its bullet):
+    # except the empty and the NUL shape, each of which validate() refuses too, in its own wording:
     #   - an empty operand, which cannot name a file (the kernel rejects an empty path with ENOENT)
     #     and is usually the residue of an unset or empty shell variable, as in `... "$REG"`;
     #   - an operand containing a NUL character, which no filesystem path can contain: os.lstat
@@ -1191,8 +1197,8 @@ def main(argv):
     #     the minus sign U+2212): the copy-paste-mangled spelling of an ASCII option, which the
     #     startswith("-") rule above cannot see;
     #   - a RELATIVE operand naming a path that does not exist from the current directory. The
-    #     in-tree callers (.github/workflows/orchestration-registry.yml:181 and
-    #     tools/run_all_checks.sh:369) pass the relative ".aiqt/orchestration.json" from the
+    #     in-tree callers (.github/workflows/orchestration-registry.yml:182 and
+    #     tools/run_all_checks.sh:373) pass the relative ".aiqt/orchestration.json" from the
     #     repository root, where the committed registry exists, so a missing relative operand means
     #     the gate was started from the wrong directory, never a deliberately named absent registry;
     #   - an ABSOLUTE operand that ends with "/", "/.", or "/.." and names no existing path: that
@@ -1214,6 +1220,12 @@ def main(argv):
     # A plain ABSOLUTE operand naming a nonexistent path still passes as absent, as does the
     # absolute DEFAULT_REGISTRY: absence keeps the suite inert by design, and an absolute spelling
     # does not depend on where the caller sits.
+    # argv is a list or a tuple of command-line arguments, as sys.argv is. Another object, None,
+    # a generator, or a dict for example, cannot be sliced into operands below, so it is refused
+    # first, by its type; an in-process call alone can hand one over.
+    if not isinstance(argv, (list, tuple)):
+        _fail("argv is an object of the type named {}, not a list or a tuple of command-line "
+              "arguments".format(_type_name(argv)))
     # The operands are taken out of argv once, into a plain list, so the rules, the refusal text,
     # and validate() all use the same values.
     operands = list(argv[1:])

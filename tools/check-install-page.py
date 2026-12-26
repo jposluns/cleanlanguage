@@ -7,7 +7,8 @@ is not in this repository). Its parts stand in this order, each under an
 ``h2`` with its id (``SECTION_IDS``): the downloads with their checksum
 values and the one check procedure first, under the downloads heading (the
 ``get`` id), the procedure's commands in 1 closed ``details``, the check
-fold, directly after the check label; then the plugin (the ``plugin`` id);
+fold, directly after the element with the ``check`` id; then the plugin
+(the ``plugin`` id);
 then the chat assistants (the ``chat`` id): the general steps, 1 step list
 that serves every route, with the link to the test, then a "Pick your AI"
 row of in-page buttons that leads into each AI family's setup route, its
@@ -265,11 +266,12 @@ What it verifies
    string; that link is not hidden, has visible
    text and stands directly in a ``p`` with the class ``file`` that sits
    in a download, and each download is the nearest download around
-   exactly 1 of those 4 links. The check label has the same parent as the
+   exactly 1 of those 4 links. The element with the ``check`` id has the
+   same parent as the
    last download and comes after it, with no element of that parent
    between them (``download_problems``). The element directly after the
-   check label,
-   among the elements of the label's parent, is the check fold: 1
+   element with the ``check`` id,
+   among the elements of its parent, is the check fold: 1
    ``details`` without ``open``, not hidden, with a ``summary`` directly in
    it that is not hidden and has visible text. Each of the 3 check commands
    (a ``pre`` with an id of ``CHECK_COMMANDS``, exactly once each on the
@@ -795,7 +797,8 @@ What it verifies
    it open, so an end tag can be stray for a browser and not here; this gate
    does not look for such an end tag. ``tools/build-site.py --main-guard``
    refuses every page under ``site/`` on which the vendored HTML5 parser
-   reports a parse error.
+   reports a parse error; that parser ends no ``p`` at a ``dialog`` or a
+   ``search`` start tag, 2 tags that ``PAGE_TAGS`` does not hold.
 9. On the page, every ``meta``, ``link`` and ``base`` element, at any
    depth, shown or hidden, and every ``meta``, ``link`` and ``base`` start tag
    that a text match finds, a tag in a comment included, is 1 that the
@@ -1137,7 +1140,7 @@ Exit codes:
      the committed file of a Markdown download under site/downloads/ could not be read (markdown_checksums), or a
      folder under site/ could not be listed (occupied): each of the 2 is reported as a problem, failing closed
   3  site/install/index.html, site/_headers, site/_redirects or site-src/release.json is missing or could not be
-     read, site-src/release.json is not the exact record release_record() reads,
+     read, site-src/release.json is not in the form that release_record() holds,
      the baseline pin is malformed, a gate it reuses is missing or cannot be loaded, or the
      Python version is 3.9 or later and either not 3.14 or not one that tools/check-inline-code.py supports, or the
      number of h1 elements that parse() reads in a fragment of READING_PROBES differs from the number that Python 3.14.4
@@ -1162,11 +1165,11 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 PAGE = REPO_ROOT / "site" / "install" / "index.html"
 HEADERS = REPO_ROOT / "site" / "_headers"
 REDIRECTS = REPO_ROOT / "site" / "_redirects"
-# Check 8: the release record that tools/build-site.py builds the page from; release_record() reads and holds it
-# to its exact shape. sum_block_problems() holds the skill download to it, and download_problems() the zip name of
-# each check command. Residual, stated here where the guard is defined: no check reads the page's other text or
-# links for a checksum or a version, so a checksum-shaped value or another version in plain prose passes this gate
-# (the module docstring, check 8).
+# Check 8: the release record that tools/build-site.py builds the page from; release_record() reads it and holds
+# the form of its version, tag and checksum. sum_block_problems() holds the skill download to it, and
+# download_problems() the zip name of each check command. Residual, stated here where the guard is defined: no
+# check reads the page's other text or links for a checksum or a version, so a checksum-shaped value or another
+# version in plain prose passes this gate (the module docstring, check 8).
 RELEASE = REPO_ROOT / "site-src" / "release.json"
 WHERE = "site/install/index.html"
 
@@ -1246,7 +1249,8 @@ MOVED_IDS = {
     "spelling": "/use/#spelling", "test": "/use/#test",
 }
 # Check 1 (download_problems): the ids of the check procedure's 3 commands, 1 per system, each of which stands
-# directly in the check fold, the 1 closed details that directly follows the check label, and nowhere else. The
+# directly in the check fold, the 1 closed details that directly follows the element with the "check" id, and
+# nowhere else. The
 # commands are no checked elements of check 8: the class, attribute and tag pins do not read them or the fold.
 CHECK_COMMANDS = ("check-win", "check-mac", "check-linux")
 # Check 4 (section_problems): the id of each h2 of the page, in the order of the page: the downloads with the check,
@@ -1254,7 +1258,8 @@ CHECK_COMMANDS = ("check-win", "check-mac", "check-linux")
 # sections. The page holds these 5 h2 elements and no other.
 SECTION_IDS = ("get", "plugin", "chat", "other-ways", "moved")
 # Check 3: the ids that the id loop of check_install_page() requires outside every element of INERT_ELEMENTS, beside
-# the family ids and MOVED_IDS: the "Pick your AI" label, the "technical" fold, the check label and the 5 h2 elements.
+# the family ids and MOVED_IDS: the "Pick your AI" label, the "technical" fold, the element with the "check" id and
+# the 5 h2 elements.
 TEMPLATE_IDS = ["pick", "technical", "check", *SECTION_IDS]
 RETIRED_ATTRS = ("data-picker", "data-family-link", "data-family-section", "data-picker-reset", "data-picker-status")
 ALLOWED_SCRIPTS = ("copy.js", "search.js", "rail.js")
@@ -1854,6 +1859,11 @@ class PageParser(HTMLParser):
             for record in (open_h1, open_a, *(frame["element"] for frame in self.stack)):
                 if record is not None:
                     record["chars"] += " "
+        # A br whose only hiding is 1 closed details reads as a space in the folded text too, so a check command
+        # whose zip name a br splits does not name the zip (download_problems).
+        elif tag == "br" and not veiled and sum(frame["closed"] for frame in self.stack) == 1:
+            for frame in self.stack:
+                frame["element"]["folded"] += " "
         steps = None
         if tag == "ol" and "steps" in classes:
             steps = {"hidden": hiding, "text": False, "order": self.order}
@@ -2909,10 +2919,12 @@ def section_problems(where: str, parser: PageParser) -> list[str]:
     element with the "technical" id, the fold of the other ways, is a details and comes after the heading with the
     "other-ways" id and before the heading with the "moved" id. The other rules place what each part holds by these
     headings:
-    download_problems() the downloads, the check label and the check fold before the plugin heading,
-    route_checked() the general steps, the link to the test, the "Pick your AI" row and the 5 route sections
-    between the chat-assistant heading (the h2 with the "chat" id) and the heading of the other ways, and
-    moved_id_problems() the moved ids after the heading of the moved sections. It reads no words of a heading."""
+    download_problems() the downloads, the element with the "check" id and the check fold before the plugin heading,
+    route_checked() the general steps and the link to the test between the chat-assistant heading (the h2 with
+    the "chat" id) and the "Pick your AI" label, and each route heading before the heading of the other ways,
+    check_install_page() each family link of the "Pick your AI" row after the "chat" id and before the first
+    route heading, row_problems() that row directly after its label, and moved_id_problems() the moved ids
+    after the heading of the moved sections. It reads no words of a heading."""
     problems: list[str] = []
     headings = [element for element in parser.elements if element["tag"] == "h2"]
     found = [element["id"] for element in headings]
@@ -2959,8 +2971,9 @@ def download_problems(where: str, parser: PageParser) -> list[str]:
     outside every element of INERT_ELEMENTS (the 1 link whose href has the form of the skill zip's, SKILL_ZIP, and,
     for each string of MARKDOWN_DOWNLOADS, the 1 link whose href is exactly that string), each read as shown with
     visible text and sitting in a p with the class "file" in a
-    download; each download (div.download) holds exactly 1 of the 4 offered links, so 2 of them crowded into 1
-    download fail, and so does a download that offers no file, an empty div.download included; each Markdown
+    download; each download (div.download) is the nearest download (enclosing_download) around exactly 1 of the 4
+    offered links, so 2 of them crowded into 1
+    download fail, and so does a download that is the nearest around none, an empty div.download included; each Markdown
     download holds exactly 1 checksum, a code with the class "sum", read as shown with visible text, whose text is
     exactly the SHA-256 of that download's committed file under site/ (markdown_checksums), the value
     tools/build-site.py writes there, with no other character, white space included, so a forged or mistyped
@@ -2983,7 +2996,7 @@ def download_problems(where: str, parser: PageParser) -> list[str]:
     details, which a reader sees once the fold is opened, so a command that is empty or that another hider hides
     fails, and names cleanlanguage-<version>.zip for the version that site-src/release.json records
     (release_record) in that text, so the one check procedure checks the offered download. The check is optional,
-    so the page folds its procedure; the label that names it stays outside any fold. It does not read the
+    so the page folds its procedure; the element with the "check" id stays outside any fold. It does not read the
     procedure's prose, the labels between the commands, or the rest of the commands' wording, which
     tools/build-site.py --check ties to site-src/pages;
     check 6 of tools/check-release-links.py holds every bare zip name on a page to the release, and no scan here
@@ -3027,7 +3040,7 @@ def download_problems(where: str, parser: PageParser) -> list[str]:
                 or (later is not None and element["order"] > later):
             problems.append(f"{where}: a download (div.download) does not stand directly in div.doc, after the "
                             'downloads heading (the h2 with the "get" id) and before the next h2; the '
-                            "downloads come first under that heading, as the template orders the page.")
+                            "downloads stand under that heading, as the template orders the page.")
     children: dict = {}
     for element in parser.elements:
         children.setdefault(element["parent"], []).append(element)
@@ -3091,7 +3104,10 @@ def download_problems(where: str, parser: PageParser) -> list[str]:
     for element in downloads:
         if element["order"] not in claimed:
             problems.append(f"{where}: a download (div.download) is the nearest download around none of the links "
-                            "that this gate accepts as the 1 offer of a file; each download offers exactly "
+                            "that this gate accepts as the 1 offer of a file: the 1 link outside every element of "
+                            "INERT_ELEMENTS whose href has the form of the skill zip's (SKILL_ZIP), or is exactly a "
+                            'string of MARKDOWN_DOWNLOADS, where it stands directly in a p with the class "file" in '
+                            "a download; an empty download fails too; each download offers exactly "
                             "1 file (template line 171).")
     check = next((element for element in parser.elements if element["id"] == "check"), None)
     if check is None:
@@ -3110,7 +3126,7 @@ def download_problems(where: str, parser: PageParser) -> list[str]:
             problems.append(f'{where}: the check procedure\'s label (the element with the "check" id) does not come '
                             "directly after the last download among the elements of that download's parent; the one "
                             "check procedure sits directly under the download lines (template line 171).")
-    # The check fold: the element directly after the check label among the elements of the label's parent, a
+    # The check fold: the element directly after the element with the "check" id among the elements of its parent, a
     # details without open that does not read as hidden. With no such element no command is in its place, failing
     # closed.
     check_fold = None
@@ -3124,9 +3140,9 @@ def download_problems(where: str, parser: PageParser) -> list[str]:
                         "without open, a closed details, that does not read as hidden in the static markup; the "
                         "commands of the one check procedure sit in that fold, directly under its label.")
     elif not any(child["tag"] == "summary" and child["text"] for child in children.get(check_fold["order"], [])):
-        problems.append(f"{where}: the check fold (the details directly after the check procedure's label) holds no "
-                        "summary, directly in it, with text that reads as visible; a reader opens the fold by its "
-                        "summary.")
+        problems.append(f"{where}: the check fold (the details directly after the check procedure's label, the "
+                        'element with the "check" id) holds no summary, directly in it, with text that reads as '
+                        "visible; a reader opens the fold by its summary.")
     for cid in CHECK_COMMANDS:
         commands = [element for element in parser.elements if element["tag"] == "pre" and element["id"] == cid]
         if len(commands) != 1:
@@ -3137,8 +3153,8 @@ def download_problems(where: str, parser: PageParser) -> list[str]:
         command = commands[0]
         if check_fold is None or command["parent"] != check_fold["order"]:
             problems.append(f"{where}: the check procedure's {cid} command does not stand directly in the check "
-                            "fold, the 1 closed details that directly follows the check procedure's label; the 3 "
-                            "commands stand in that fold and nowhere else.")
+                            "fold, the 1 closed details that directly follows the check procedure's label (the "
+                            'element with the "check" id); the 3 commands stand in that fold and nowhere else.')
         elif not has_visible_text(command["folded"]):
             problems.append(f"{where}: the check procedure's {cid} command has no text that a reader sees once the "
                             "check fold is opened: it is empty, or it reads as hidden in the static markup by more "
@@ -3154,7 +3170,7 @@ def download_problems(where: str, parser: PageParser) -> list[str]:
 @functools.cache
 def release_record() -> tuple[str, str]:
     """Check 8: the version and checksum of site-src/release.json, the record tools/build-site.py builds the page
-    from, held to its exact shape (exit 3 otherwise): a JSON object whose version is RELEASE_VERSION, whose tag is v
+    from, held to this form (exit 3 otherwise): a JSON object whose version is RELEASE_VERSION, whose tag is v
     then that version, and whose checksum is 64 lower-case hex digits, either the all-zero placeholder or a value
     that is not near it (NEAR_PLACEHOLDER_ZEROS), as load_release() of tools/build-site.py holds the record it
     reads. A member name written twice in 1 object of the file is refused as not valid JSON (exit 3), as
