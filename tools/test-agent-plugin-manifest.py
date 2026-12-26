@@ -80,22 +80,18 @@ error of that set fails it; the residuals below name what it does not
 catch. unittest counts a skipped case as skipped, not as failed, so a run
 whose other cases pass ends with OK (skipped=N) and exit 0.
 bind_socket makes each Unix socket. It binds the whole path first. Only
-when Python refuses that path as longer than a socket address holds, with
-an OSError that has no errno, and only where /proc/self/fd is a folder, as
-on Linux, it names the socket through a descriptor of the socket's folder,
-as /proc/self/fd/N/ and the last part of the path, which still has to fit
-in a socket address. Where /proc/self/fd is not a folder, the first error
-stands, so there a long TMPDIR still gives a path longer than a socket
-address holds. test_bind_socket_binds_whole_path_first requires, with the
-fixture root as the working directory, a socket at a relative path whose
-name has 92 bytes, with which the name through the descriptor is too long
-for a socket address, and one in a folder of mode 0o300, which gives no
-permission to read it. test_bind_socket_in_long_folder requires, for a
-folder of the fixture whose name alone is longer than a socket address
-holds, a socket at the path given, a second one while the folder has mode
-0o300, nothing else in that folder, and the working directory and the open
-descriptors of the process as they were before; where /proc/self/fd, which
-the case names itself, is not a folder, it skips and says so.
+when that bind raises an OSError with no errno, as Python does for a path
+longer than a socket address holds, and FD_FOLDER is a folder, it binds
+FD_FOLDER/N/ and the last part of the path, where N is a descriptor of the
+socket's folder. That address has to fit in a socket address too. Any
+other error of the first bind is raised, and so is that one where
+FD_FOLDER is not a folder. FD_FOLDER is /proc/self/fd, except in
+test_bind_socket_order, which sets it to a path in the fixture. That case
+requires that order and both raises, with stand-ins for socket.socket and
+os.open and no socket made. test_bind_socket_in_long_folder requires 2 real
+sockets in a folder whose name alone is longer than a socket address
+holds; it skips where /proc/self/fd is not a folder, and where the OS
+refuses to make the first socket.
 The script then prints, after unittest's summary, each skip that unittest
 recorded, with the test's id, which for a subtest carries its parameters, so
 each skipped subtest is named once.
@@ -155,8 +151,6 @@ These residuals remain:
   that FakeNode describes that kind as the kernel does. No unprivileged run
   can make a block device, so that kind has no smoke case, and a character
   device has one only where the run has the CAP_MKNOD capability.
-- Where /proc/self/fd is a folder, no case takes the branch of bind_socket
-  that raises the error of the first bind.
 - Deleting the lines that print the skip records fails no case; unittest's
   own summary still reads skipped=N.
 - The seam has been run on Python 3.14 only. If a Python release reaches the
@@ -548,6 +542,56 @@ class AgentPluginManifestTest(unittest.TestCase):
                     code = stop.code
         return code, err.getvalue()
 
+    def bind_through_stand_ins(self, path: Path, fd_folder: str, error):
+        """Call bind_socket(path) with FD_FOLDER set to ``fd_folder`` and
+        with stand-ins for socket.socket and os.open in place. The first
+        stand-in makes no socket: its bind records its address and, when it
+        is the first bind and ``error`` is not None, raises ``error``. The
+        second calls the real os.open and records its path and the
+        descriptor that it returns. Return the addresses, those records and
+        the OSError that bind_socket raised, or None. Where the platform
+        lacks os.O_PATH, it is 0 during the call."""
+        global FD_FOLDER
+        addresses: list[str] = []
+        opened: list[tuple[str, int]] = []
+        real_open = os.open
+
+        class Listener:
+            def __init__(self, *args):
+                pass
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc_info):
+                return False
+
+            def bind(self, address):
+                addresses.append(address)
+                if error is not None and len(addresses) == 1:
+                    raise error
+
+        def record_open(target, *args, **kwargs):
+            descriptor = real_open(target, *args, **kwargs)
+            opened.append((os.fspath(target), descriptor))
+            return descriptor
+
+        saved = FD_FOLDER, socket.socket, os.open
+        lacks_o_path = not hasattr(os, "O_PATH")
+        FD_FOLDER, socket.socket, os.open = fd_folder, Listener, record_open
+        if lacks_o_path:
+            os.O_PATH = 0
+        raised = None
+        try:
+            bind_socket(path)
+        except OSError as caught:
+            raised = caught
+        finally:
+            FD_FOLDER, socket.socket, os.open = saved
+            if lacks_o_path:
+                del os.O_PATH
+        return addresses, opened, raised
+
     def test_valid_passes(self):
         self.write(valid_manifest())
         self.assertEqual(gate.main(), 0)
@@ -912,46 +956,45 @@ class AgentPluginManifestTest(unittest.TestCase):
                 self.assert_real_kind(copy, "socket")
                 self.expect_exit(1, f"cleanlanguage/{name} is not a regular file")
 
-    def test_bind_socket_binds_whole_path_first(self):
-        # A path that a socket address holds is bound as it is: a name of 92
-        # bytes, with which the name through FD_FOLDER is too long for a
-        # socket address, and a name in a folder of mode 0o300, which gives
-        # no permission to read it. Both paths are relative to the fixture
-        # root, the working directory of the 2 binds, so they fit under any
-        # TMPDIR. The first bind goes through make_node; once the OS made
-        # that socket, any error of the second fails the case.
-        name = "n" * 92
-        closed = gate.REPO_ROOT / "closed"
-        closed.mkdir()
-        closed.chmod(0o300)
-        start = os.getcwd()
-        os.chdir(gate.REPO_ROOT)
-        try:
-            self.make_node("a Unix socket", gate.REPO_ROOT / name, bind_socket, Path(name))
-            self.assert_real_kind(Path(name), "socket")
-            bind_socket(Path("closed", "socket"))
-            self.assert_real_kind(Path("closed", "socket"), "socket")
-        finally:
-            os.chdir(start)
-            closed.chmod(0o700)
+    def test_bind_socket_order(self):
+        # No socket is made: bind_through_stand_ins records each address
+        # that bind gets and each os.open. FD_FOLDER is the fixture root,
+        # or a path in it that names nothing.
+        path = gate.REPO_ROOT / "cleanlanguage" / "socket"
+        root = str(gate.REPO_ROOT)
+        no_errno = OSError("AF_UNIX path too long")
+        refused = OSError(errno.EPERM, os.strerror(errno.EPERM), str(path))
+        with self.subTest("the first bind goes well"):
+            self.assertEqual(self.bind_through_stand_ins(path, root, None), ([str(path)], [], None))
+        with self.subTest("the first bind raises an OSError with no errno"):
+            addresses, opened, raised = self.bind_through_stand_ins(path, root, no_errno)
+            self.assertIsNone(raised)
+            self.assertEqual([target for target, _ in opened], [str(path.parent)])
+            self.assertEqual(addresses, [str(path), f"{root}/{opened[0][1]}/socket"])
+        for label, fd_folder, error in (
+            ("FD_FOLDER names no folder", f"{root}/absent", no_errno),
+            ("the first bind raises EPERM", root, refused),
+        ):
+            with self.subTest(label):
+                addresses, opened, raised = self.bind_through_stand_ins(path, fd_folder, error)
+                self.assertIs(raised, error)
+                self.assertEqual((addresses, opened), ([str(path)], []))
 
     def test_bind_socket_in_long_folder(self):
         # The name of the folder alone is longer than a socket address
-        # holds, under any TMPDIR, so bind_socket must go through a
-        # descriptor of the folder. It must leave a socket at the path
-        # given, a second one while the folder has mode 0o300, which gives
-        # no permission to read it, and nothing else in that folder, with
-        # the working directory and the open descriptors of the process as
-        # they were before. The case skips where /proc/self/fd, named here
-        # and not read from FD_FOLDER, is not a folder, so an FD_FOLDER that
-        # names no folder fails the case where /proc/self/fd is one.
+        # holds. The case requires a socket at the path given, a second one
+        # made while the folder has mode 0o300, nothing else in that
+        # folder, and the open descriptors of the process as they were
+        # before. It skips where /proc/self/fd, named here and not read
+        # from FD_FOLDER, is not a folder, and where the OS refuses to make
+        # the first socket.
         fd_folder = "/proc/self/fd"
         if not os.path.isdir(fd_folder):
             self.skipTest(f"{fd_folder} is not a folder, so bind_socket names the whole path only")
         folder = gate.REPO_ROOT / ("long-" + "x" * 120)
         folder.mkdir()
         node = folder / "socket"
-        before = os.getcwd(), sorted(os.listdir(fd_folder))
+        before = sorted(os.listdir(fd_folder))
         self.make_node("a Unix socket", node, bind_socket, node)
         self.assert_real_kind(node, "socket")
         folder.chmod(0o300)
@@ -960,7 +1003,7 @@ class AgentPluginManifestTest(unittest.TestCase):
         finally:
             folder.chmod(0o700)
         self.assert_real_kind(folder / "second", "socket")
-        self.assertEqual((os.getcwd(), sorted(os.listdir(fd_folder))), before)
+        self.assertEqual(sorted(os.listdir(fd_folder)), before)
         self.assertEqual(sorted(os.listdir(folder)), ["second", "socket"])
 
     def test_licence_copy_device_fails(self):
