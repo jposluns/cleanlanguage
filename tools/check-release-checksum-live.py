@@ -2264,7 +2264,7 @@ def check_site_checksum(load_code: int = 0) -> int:
     # A failure here hides neither report above, nor they it.
     plugin_code = plugin_side_code(version, redirects, pending=pending is not None, released=True,
                                    skill_digest=claimed)
-    # The GitHub plugin zip the install page links to, from FIRST_PLUGIN_RELEASE on, is downloaded and held to its
+    # The GitHub plugin zip the verify page links to, from FIRST_PLUGIN_RELEASE on, is downloaded and held to its
     # published .sha256 and to the published SHA256SUMS in every hosting state, with the skill line of that
     # SHA256SUMS held to claimed, so a missing or wrong GitHub zip, plugin .sha256 or skill line cannot pass.
     github_code = github_plugin_zip_code(tag, version, skill_digest=claimed)

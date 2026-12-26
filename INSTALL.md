@@ -1,6 +1,6 @@
 # Install CleanLanguage
 
-These instructions cover ChatGPT, Claude, Gemini, Copilot, and other AI systems. The install page of the site, [cleanlanguage.ai/install](https://cleanlanguage.ai/install/), holds the plugin lines for Claude Code, the skill download, a table of what each assistant uses with a link to its help page, a block that keeps CleanLanguage on, the instruction files, and the hash check of the download.
+These instructions cover ChatGPT, Claude, Gemini, Copilot, and other AI systems. The install page of the site, [cleanlanguage.ai/install](https://cleanlanguage.ai/install/), holds the plugin lines for Claude Code, the skill download, a table of what each assistant uses with a link to its help page, 2 blocks that keep CleanLanguage on, the instruction files, and the hash check of the download.
 
 Upgrading from a version before 1.0.11? The skill's internal name changed from `clean-language` to `cleanlanguage`, so uploading the new file adds a second skill beside the old one. Remove the old skill, the one whose internal name is `clean-language`, first, then install the new file.
 
@@ -106,9 +106,9 @@ Follow these writing rules for this conversation.
 
 ## Gemini
 
-Not tried yet. The steps follow Google's help pages as read on 24 December 2026.
+Not tried yet. The steps follow Google's help pages.
 
-On a computer, open gemini.google.com, then click **Customize**, then **Skills**, then **Create**, then **Upload**. Choose [the skill you downloaded](https://github.com/jposluns/cleanlanguage/releases/latest/download/cleanlanguage.zip) and click **Create** at the top; Google is still changing this page, so see [Google's help on skills in Gemini](https://support.google.com/gemini/answer/17094296). No Skills page, or the upload is refused? Click **Settings** at the bottom, then **Gems**, then **New Gem**, paste the text of the [instructions file](https://cleanlanguage.ai/downloads/cleanlanguage-instructions.md) into the **Instructions** box, and click **Save**.
+On a computer, open gemini.google.com, then click **Customize**, then **Skills**, then **Create**, then **Create manually**, and paste the text of the [instructions file](https://cleanlanguage.ai/downloads/cleanlanguage-instructions.md) into the new skill; Google is still changing this page, so see [Google's help on skills in Gemini](https://support.google.com/gemini/answer/17094296).
 
 ## Copilot
 

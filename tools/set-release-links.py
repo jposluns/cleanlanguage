@@ -27,10 +27,10 @@ What it updates
   byte of the file. An ``INSTALL.md`` that is missing or does not carry the
   sentence exactly once is refused (exit 2) before any write.
 * The generated pages under ``site/``, regenerated in-process by
-  ``tools/build-site.py`` with those values: the download blocks of the install
-  and verify pages, their version labels, the displayed checksum and the
-  version named beside it, the file names in the hash commands, the install
-  page's example file name, and any other page that shows a release value.
+  ``tools/build-site.py`` with those values: the download block of the verify
+  page, its version label, the displayed checksum and the version named
+  beside it, the download links of the install page, the file names in the
+  hash commands, and any other page that shows a release value.
 * ``site-src/site.json``: the ``modified`` date of every indexable page whose
   output this run changes, set to ``--date``, so the regenerated page carries
   that ``article:modified_time`` and JSON-LD ``dateModified`` and the

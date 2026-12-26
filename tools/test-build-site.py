@@ -4467,13 +4467,13 @@ PIN_DATE = "2000-01-02"
 COMMITTED_PREVIEW = json.loads((REPO_ROOT / "site-src/site.json").read_text(encoding="utf-8")).get("preview") is True
 VERIFY_PAGE_PINS = {
     False: {
-        "placeholder": "91f760edc8b3bcfb43722ddd283620234c592e44d4ab1273a1b2ed02bde9a29c",
-        "published": "9fe346a7981570123a7bc493f21613822ed42f880fab9fc12fde62771db0aa1d",
+        "placeholder": "97bb5dfe5a8b881812b39093bb527ffcc5619e97ea46ebf259e5ef82e6dce47b",
+        "published": "a8131968c72e3ed9db555b365de0a57f1554c5191c5980e0e036d9917b95a4d2",
     },
     True: {"placeholder": None, "published": None},
 }
 VERIFY_PAGE_PIN = VERIFY_PAGE_PINS[COMMITTED_PREVIEW]
-SITE_CSS_PIN = "6cdb0694f55a498a2303a834a72fbaddcb53f59eb456efe611333077e3b260b3"
+SITE_CSS_PIN = "e7b7b45a6350205cbd1dbe3d2f2b87d69d8c50a97b51013a150844d1ad8c39df"
 PIN_PROCEDURE = ("if the change is intended, follow the update procedure at VERIFY_PAGE_PIN in tools/test-build-site.py: "
                  "read the rendering, confirm that no part of the page is hidden or contradicted, set the digest in "
                  "the same commit and name the update in the pull request description")
@@ -4756,7 +4756,7 @@ LICENCE_CALLOUT = (
 # states the licence and follows the fleet model (heading, callout, the licence section, the Parts section and the
 # closing line, with no summary of what the licence permits), replace the digest in the same commit as the change,
 # and name the update in the pull request description.
-LICENCE_PAGE_SHA256S = {False: "f7d2a3c6385a4670ae8b4ac673305a21c95b7e4f01d9e4e9e7712e2a0983c468", True: None}
+LICENCE_PAGE_SHA256S = {False: "96c55e51a35e7fb59e2095fd4ac61ecc27ea589a8418097bf51283b806002c77", True: None}
 LICENCE_PAGE_SHA256 = LICENCE_PAGE_SHA256S[COMMITTED_PREVIEW]
 LICENCE_ABSENT = ("CC" "0", "public " "domain", "The shared site template files", "What you may do")
 LICENCE_BUILD = "the build of the copied generator"

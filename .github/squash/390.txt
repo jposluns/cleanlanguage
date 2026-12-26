@@ -8,7 +8,10 @@ assistants and 15 under Development tools, where each row names what
 it uses, the plugin, the skill or an instruction file, and links a
 help page; 2 blocks of text to copy that keep CleanLanguage on, for a
 chat assistant and for a code project; and 2 closed folds, the 3
-instruction files and the hash check of the download.
+instruction files and the hash check of the download. The paragraph
+on the instruction files says where to paste the file in Gemini, in
+Microsoft 365 Copilot and in Perplexity, and the rows Microsoft 365
+Copilot and Perplexity link the help pages on agents and on Projects.
 
 It no longer holds the 4 general steps, the section of steps for each
 assistant with its verified line, the callout or the fold for a whole
@@ -25,31 +28,40 @@ and #gemini on the rows of those assistants, #copilot on the row
 Microsoft 365 Copilot, #pick around the table, #other-ways and
 #technical on the group Development tools and its heading, #other-ai
 on the list of instruction files. #get is the download button, #plugin
-the Plugin box, #chat the heading Chat assistants. #check-mac,
-#check-linux and #plugin-install are gone, and so are the 6 ids that
-the outline records as retired, #moved, #test, #specimen, #how-to-use,
-#spelling and #assurance. The 5 old paths under /install/ still
-answer with a 301 to /install/.
+the Plugin box, #chat the heading Chat assistants. The outline records
+10 ids as retired, and none of them stands on the page: #check-mac,
+#check-linux, #plugin-install, #published-checksum, #moved, #test,
+#specimen, #how-to-use, #spelling and #assurance. The 5 old paths
+under /install/ still answer with a 301 to /install/.
 
 Each of the 14 built pages loads a 4th stylesheet, the site's own
 /assets/site.css, with the styles of the install page. The home page
 card, a sentence of /use/, sections 3 and 4 of the disclosure page,
 INSTALL.md and site/README.md follow the new page, and the 4 badges
-of README.md lead to /install/#chat. Only /install/ gets a new date.
+of README.md lead to /install/#chat. INSTALL.md and README.md send a
+Gemini user to a new skill, not to a Gem, and /use/ no longer names a
+Gem. Only /install/ gets a new date.
 
 tools/build-site.py writes the hash fold and the size on the button:
 zip, N KB while the release record holds a published checksum and the
 zip under site/downloads/ has it as its SHA-256, else zip alone. It
 admits 3 more attributes, 7 more class names and a 2nd form of the
 copy button, after a code in a pre. It no longer writes 3 sentences
-on download checksums or counts h3 sections: the page has none.
+on download checksums, sets the 3 tokens for the checksums of the
+instruction files or counts h3 sections: the page has none.
 
 tools/check-install-page.py holds div.doc line by line against a new
 file, tools/install-page-outline.txt, in each state of the release
-record, and names the first line that differs. 9 rules hold whatever
+record, and names the first line that differs. 10 rules hold whatever
 the outline says: the zip and download links, the kind of each row,
 the plugin lines, the copy buttons, the 2 blocks, the sizes, the hash
-fold, the folds and the ids. It asks for 4 stylesheet links and holds
+fold, the folds, the ids and what a reader must see. By the 10th, the
+h1, the element around the table, the download button, each summary,
+each pre with a Copy button and each element that a Copy button names
+read as shown and hold text with no zero-width or bidi character, a
+pre shows the text that its button copies, the download button leads
+to the skill zip of the release, and 1 fold links the 3 instruction
+files. It asks for 4 stylesheet links and holds
 each ?v= token under /assets/baseline/ to the pinned version. It no
 longer holds the family links, the route headings, the step list, the
 download blocks, the parent link or the class, attribute and tag
@@ -57,7 +69,7 @@ pins: the page has none of those elements, and the outline holds the
 classes and attributes of div.doc.
 
 tools/test-install-page.py holds the outline compare, the form of the
-outline file, the 9 rules, also where the outline follows an edit of
+outline file, the 10 rules, also where the outline follows an edit of
 the page, and what stands around div.doc. It fails unless the outline
 is byte for byte what its --print-outline prints. Its rule pin,
 tools/install-page-rules.txt, reads 4 stylesheets and the classes of
@@ -74,7 +86,11 @@ tools/check-release-links.py holds the plugin zip link, the
 SHA256SUMS link and the plugin sentence on the verify page, where it
 held them on the install page, which fails if it has the sentence.
 
-tools/set-release-links.py: 1 comment names the verify page.
+tools/set-release-links.py: 1 comment names the verify page, and the
+docstring lists what the 2 pages show of a release.
+
+tools/check-release-checksum-live.py: 1 comment names the verify
+page as the page that links the plugin zip.
 
 tools/test-release-links.py moves its cases with those 2 rules and
 adds 2, on the install page with the links or with the sentence.

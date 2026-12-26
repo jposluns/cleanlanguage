@@ -8,7 +8,7 @@ generates it on the shared template (baseline) from
 record's checksum is the all-zero placeholder, and the published state, while
 it is any other. The gate holds the page in 3 layers: what stands around its
 content (checks 1, 2, 5, 6, 8 and 9); the content itself, ``div.doc``, line by
-line against the outline, ``tools/install-page-outline.txt`` (check 4); and 9
+line against the outline, ``tools/install-page-outline.txt`` (check 4); and 10
 rules of what that content means, which hold whatever the outline says (checks
 3 and 4). It also holds ``site/_headers`` and ``site/_redirects`` (check 7)
 and refuses a server entry point (check 10). The 5 old
@@ -81,7 +81,7 @@ What it verifies
    ``--print-outline`` prints from a build in each state. ``load_outline``
    exits 3 on an outline that is not in its form.
 
-   9 rules hold whatever the outline says, so an edit that changes the page
+   10 rules hold whatever the outline says, so an edit that changes the page
    and the outline together still fails them. Each reads the whole page,
    and a row is a ``tr`` that holds exactly 3 ``td`` elements directly and
    no other element (``page_rows``), named by the text directly in its
@@ -150,6 +150,27 @@ What it verifies
       other element or text of it; and no ``details`` or ``summary`` carries
       an id.
    i. ``id_problems``: check 3.
+   j. ``shown_problems``: each ``h1``, the element directly around each
+      ``table``, each ``a`` with the id ``get`` and each ``summary`` reads
+      as shown and holds visible text (``seen_text``); so do each ``pre``
+      that holds a ``button`` with ``data-copy`` and each element with the
+      id that such a button names, for which text whose only hiding is 1
+      closed ``details`` counts too, since a reader sees it once that fold
+      is opened. An element reads as hidden by ``hidden``, ``inert``,
+      ``popover`` or ``aria-hidden="true"``, a class of ``HIDING_CLASSES``,
+      a tag of ``HIDING_ELEMENTS`` or a ``dialog`` without ``open``, on it
+      or on an element around it (``is_hiding_element``), and by a
+      ``details`` without ``open`` around it, outside the first ``summary``
+      directly in that ``details``. The text that a reader sees of each
+      holds no character of ``UNSEEN`` but the no-break space, so no
+      zero-width space and no bidi formatting character. The text that a
+      reader sees of such a ``pre`` is the text that its button would copy
+      from it (``copied_text``), so a word hidden in it fails. Each ``a``
+      with the id ``get`` has exactly the address of the skill zip of the
+      version of ``site-src/release.json``. And 1 ``details`` holds a link
+      to each of the 3 instruction files, ``/downloads/`` and the name of
+      ``FULL_FILE`` or of a file of ``SIZE_LIMITS``, each with text that a
+      reader sees, once that fold is opened included.
 
    Rules f and g hold other things in each release state.
    ``tools/test-install-page.py`` runs the cases of each state in that
@@ -673,10 +694,12 @@ but those that checks 1, 6 and 9 name, so the address of a link in
 ``tools/build-site.py --check`` refuses such a change made in the built page,
 which then differs from a fresh build; this gate does not read what the
 builder writes there. Inside ``div.doc`` an edit that changes the page and the
-outline together passes the comparison of check 4, and then only the 9 rules
+outline together passes the comparison of check 4, and then only the 10 rules
 hold, each only what it states; such an edit shows in the diff of the outline,
-which rests on review. Rule d restates what ``copy.js`` copies and does not
-read that script. Rule f holds the hosted skill zip to the record's checksum
+which rests on review. Rules d and j restate what ``copy.js`` copies and do not
+read that script. Rule j reads as hidden only what it names, from the static
+markup: a class outside ``HIDING_CLASSES`` passes it, whatever a stylesheet
+rule does with that class. Rule f holds the hosted skill zip to the record's checksum
 in the published state only, and reads of the other files under
 ``site/downloads/`` only their sizes. An end tag closes
 here the open element it names and every element opened inside it, and check 8
@@ -765,8 +788,8 @@ an element open.
 
 Exit codes:
   0  every check above passes
-  1  the opening, the 1 h1, the outline, 1 of the 9 rules of check 4 (a link, a row, a plugin line, a Copy button, a
-     block, a size, the hash of the download, a fold or an id), a retired attribute, inline code, asset token,
+  1  the opening, the 1 h1, the outline, 1 of the 10 rules of check 4 (a link, a row, a plugin line, a Copy button, a
+     block, a size, the hash of the download, a fold, an id or a part that a reader must see), a retired attribute, inline code, asset token,
      stylesheet, load path, pinned load, page attribute pin, page tag pin, html or body attribute,
      doctype, end tag order, stray </p>, header, redirect, meta, link or base discipline, or server entry point regressed; or
      a file under site/downloads/ whose size the page states is missing, is not a regular file or could not be read
@@ -929,15 +952,13 @@ ASCII_WHITESPACE = re.compile(r"[ \t\n\f\r]+")
 # or byte order mark (U+FEFF), the no-break
 # space (U+00A0), the word joiner (U+2060), the soft hyphen (U+00AD), and the bidi formatting characters: the marks
 # (U+200E, U+200F and U+061C), the embeddings, overrides and their pop (U+202A to U+202E), and the isolates and
-# their pop (U+2066 to U+2069). has_visible_text also drops U+0000, which a browser may ignore in body text. A route
-# heading (an h3 with a family's id), the hero's h1 and a family link may hold none of the bidi formatting characters
-# (BIDI_CONTROLS) in their visible text: name_text deletes
-# them, and they can show the letters of the name in another order (<h3 id="chatgpt">Chat&#x202E;GPT&#x202C;</h3> may
-# show ChatTPG).
+# their pop (U+2066 to U+2069). has_visible_text also drops U+0000, which a browser may ignore in body text. The
+# bidi formatting characters (BIDI_CONTROLS) can show the letters around them in another order
+# (<h1>Chat&#x202E;GPT&#x202C;</h1> may show ChatTPG).
 BIDI_CONTROLS = "\u200e\u200f\u061c\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
 ZERO_WIDTH = "\u200b\u200c\u200d\ufeff\u00a0\u2060\u00ad" + BIDI_CONTROLS
-# Characters that may show nothing, which has_visible_text also reads as invisible, and name_text keeps, so a heading of
-# Chat, U+034F and GPT names no family: the Default_Ignorable_Code_Point set of DerivedCoreProperties.txt in the
+# Characters that may show nothing, which has_visible_text also reads as invisible:
+# the Default_Ignorable_Code_Point set of DerivedCoreProperties.txt in the
 # Unicode Character Database, version 16.0.0 (unicodedata.unidata_version on Python 3.14), other than the characters of
 # ZERO_WIDTH, and 2 characters that are not in that set (its file lists 4174 code points, neither among them) but may
 # show nothing: the Braille pattern blank (U+2800) and the Khitan small script filler (U+16FE4). Its 13 kinds: the
@@ -955,6 +976,7 @@ INVISIBLE = "".join(chr(code) for first, last in (
     (0xE0000, 0xE0FFF),
 ) for code in range(first, last + 1) if chr(code) not in ZERO_WIDTH)
 # The characters has_visible_text deletes before it looks for a visible one, as a table for str.translate.
+# shown_problems() refuses each of them but the no-break space, which shows as a space, in the text that it reads.
 UNSEEN = dict.fromkeys(map(ord, ZERO_WIDTH + INVISIBLE + "\0"))
 # What stands around the content of /install/, as tools/build-site.py builds it (check 1): the body's first
 # elements, each a tag and a class it carries (None: any), then the 1 element that the main holds and the 1 element
@@ -1086,7 +1108,7 @@ def inert_elements() -> tuple[str, ...]:
 # and skip, to which baseline.css gives an offset (".skip { position: absolute; left: 1rem; top: -4rem; ... }") that
 # may put it off-screen until it has focus, depending on its containing block. Classes that the rules of baseline.css
 # give display: none, or clip: rect(0 0 0 0) with width: 1px and height: 1px, only as a descendant (.figure .stack,
-# .figure .wide, .family .cards .cname, .family .sig .pre and .post) are not listed; the docstring names them.
+# .figure .wide, .family .cards .cname, .family .sig .pre and .post) are not listed.
 HIDING_CLASSES = ("vh", "visually-hidden", "only-dark", "skip")
 # The HTML standard's rendering rules may hide these with no stylesheet: display: none on datalist, rp, script and
 # title, and on noscript when scripting is on. The parser here reads each as an element that can hold the checked
@@ -1097,7 +1119,7 @@ HIDING_CLASSES = ("vh", "visually-hidden", "only-dark", "skip")
 # HTML standard's rendering rules may hide, the void elements cannot hold that markup, as the parser never holds 1
 # open; the parser holds head open as it holds any element that is not void, and check 1 refuses an element in
 # html > head outside HEAD_TAGS (outside_problems); check 5
-# refuses style, template, noembed and noframes (the docstring names them); a popover attribute, a dialog without open
+# refuses style, template, noembed and noframes; a popover attribute, a dialog without open
 # and a details without open are tested in is_hiding_element and PageParser.
 HIDING_ELEMENTS = (
     "datalist", "noscript", "rp", "script", "title", "audio", "canvas", "meter", "object", "progress", "select", "video"
@@ -1257,23 +1279,16 @@ class PageParser(HTMLParser):
         # decide only which ids and links count, never which h1 elements count, so main() gives each probe of
         # READING_PROBES the empty tuple, and no probe reads a file.
         self.inert_tags = inert_tags
-        # The offset of the start of each line of the text, which parse() records before it feeds the text, so that
-        # each element records the offset of its start tag ("at"); fed another way, every element records -1.
-        self.line_starts: list[int] = []
         self.stack: list[dict] = []
         self.order = 0
         self.id_counts: Counter = Counter()
-        self.id_first: dict[str, int] = {}
-        # The ids on an element outside every element of INERT_ELEMENTS. Such an element can still be hidden by
-        # the rules of check 1, so a browser need not render it; check 3 does not ask that it is visible.
+        # The ids on an element outside every element of INERT_ELEMENTS. Such an element can still read as hidden,
+        # so a browser need not render it; check 3 does not ask that it is visible.
         self.id_live: set[str] = set()
         self.retired: list[str] = []
         self.anchors: list[dict] = []
         self.hrefs: list[str] = []
         self.h1: list[dict] = []
-        # Each ol.steps, with "hidden" as the hiding rules of check 1 read it, a closed details included: the
-        # committed page folds no step list, so check 4 refuses each that reads as hidden.
-        self.steps: list[dict] = []
         # Each element, in the order of self.order, with the order of the element the parser holds open around it,
         # for the pin of what stands around /install/'s content (check 1).
         self.elements: list[dict] = []
@@ -1282,8 +1297,6 @@ class PageParser(HTMLParser):
         # order of the page, with the number of elements that the parser holds open around it (outline_lines).
         self.nodes: list[tuple[int, dict | str]] = []
         self.page_hidden = False
-        # Whether any html or body start tag carries dir: a browser may add it to the page's own element (reorderers).
-        self.page_dir = False
         # The html and body start tags read so far, and each but the first of each that carries an attribute, which
         # a browser may add to the page's own element, an ancestor of every checked element (check 8).
         self.page_tags: Counter = Counter()
@@ -1318,21 +1331,19 @@ class PageParser(HTMLParser):
                     frame["opened"] = False
         hiding = is_hiding_element(tag, attrs) or any(frame["hiding"] for frame in self.stack)
         # Hiding without the closed-details rule: an element whose only hiding is closed details sits in a fold, and
-        # handle_data() keeps the text that exactly 1 closed details hides apart ("folded"), which only the rule
-        # for the check commands of check 1 reads (download_problems).
+        # handle_data() keeps the text that exactly 1 closed details hides apart ("folded"), which only
+        # shown_problems() reads (rule j of check 4).
         veiled = is_hiding_element(tag, attrs) or any(frame["veiled"] for frame in self.stack)
         # A browser may add the attributes of a later html or body start tag to the page's own html or body element,
         # so a hiding one can hide the whole page, the markup before it included. A browser that honours a frameset
         # start tag may drop the whole body, so a frameset start tag anywhere hides the whole page here too.
         if (tag in ("html", "body") and is_hiding_element(tag, attrs)) or tag == "frameset":
             self.page_hidden = True
-        if tag in ("html", "body") and "dir" in attrs:
-            self.page_dir = True
         if tag in ("html", "body"):
             self.page_tags[tag] += 1
             if self.page_tags[tag] > 1 and attrs:
                 self.later_attrs.append(f"<{tag} {' '.join(attrs)}>")
-        # The gate reads a details without open as hiding all its content but its first summary child (check 1).
+        # The gate reads a details without open as hiding all its content but its first summary child.
         if parent and parent["closed"]:
             if tag == "summary" and not parent["summary"]:
                 parent["summary"] = True
@@ -1345,7 +1356,6 @@ class PageParser(HTMLParser):
                     for frame in self.stack)
         if "id" in attrs:
             self.id_counts[attrs["id"]] += 1
-            self.id_first.setdefault(attrs["id"], self.order)
             if not inert:
                 self.id_live.add(attrs["id"])
         for name in RETIRED_ATTRS:
@@ -1358,76 +1368,31 @@ class PageParser(HTMLParser):
                 frame["a"] = None
             if not inert:
                 self.hrefs.append(attrs.get("href", ""))
-            anchor = {
-                "id": attrs.get("id"),
-                "href": attrs.get("href", ""),
-                "classes": classes,
-                "current": "aria-current" in attrs,
-                "hidden": hiding,
-                "order": self.order,
-                "parent": (parent["tag"], parent["order"]) if parent else None,
-                "text": False,
-                "chars": "",
-                "bidi": False,
-                "inert": inert,
-            }
+            anchor = {"id": attrs.get("id"), "href": attrs.get("href", ""), "hidden": hiding, "order": self.order,
+                      "text": False, "chars": ""}
             self.anchors.append(anchor)
-        # "dir" records a bdo element or a dir attribute on the element itself, shown or hidden, "attrs" the names
-        # of its attributes (check 8), "values" its attributes with their values (check 9), "written" each attribute
-        # as the start tag writes it, in its order, None for 1 without a value (outline_lines), "at" the offset of
-        # its start tag in the text that parse() fed, and "folded" the text in it whose only hiding is 1 closed
-        # details, which a reader sees once that fold is opened.
-        line, column = self.getpos()
-        at = self.line_starts[line - 1] + column if line - 1 < len(self.line_starts) else -1
+        # "attrs" records the names of the element's attributes (check 8), "values" its attributes with their
+        # values (check 9), "written" each attribute as the start tag writes it, in its order, None for 1 without a
+        # value (outline_lines), "hidden" whether the element reads as hidden, by a closed details too, "text"
+        # whether it holds visible text that no element hides, "chars" its text that no element hides, and "folded"
+        # the text in it whose only hiding is 1 closed details, which a reader sees once that fold is opened
+        # (shown_problems).
         self.elements.append(
             {"tag": tag, "classes": classes, "id": attrs.get("id"), "hidden": hiding, "order": self.order,
-             "parent": parent["order"] if parent else None, "text": False, "chars": "", "bidi": False,
-             "dir": tag == "bdo" or "dir" in attrs, "attrs": tuple(attrs), "values": attrs, "at": at, "folded": "",
+             "parent": parent["order"] if parent else None, "text": False, "chars": "",
+             "attrs": tuple(attrs), "values": attrs, "folded": "",
              "written": tuple((k.lower(), v) for k, v in attrs_list)}
         )
         self.nodes.append((len(self.stack), self.elements[-1]))
         heading = None
         if tag == "h1":
-            heading = {"hidden": hiding, "text": False, "chars": "", "order": self.order, "bidi": False}
+            heading = {"hidden": hiding, "text": False, "chars": ""}
             self.h1.append(heading)
-        # A bdo element or a dir attribute that no element hides can show the letters of the element that carries
-        # it, or holds it, in another order (<bdo dir="rtl">GPT</bdo> may show TPG), so the open h1, the innermost open
-        # link, the element itself and each element the parser holds open around it record it.
-        if (tag == "bdo" or "dir" in attrs) and not hiding:
-            open_h1 = heading or next((frame["h1"] for frame in reversed(self.stack) if frame["h1"] is not None), None)
-            open_a = anchor or next((frame["a"] for frame in reversed(self.stack) if frame["a"] is not None), None)
-            for record in (open_h1, open_a, self.elements[-1], *(frame["element"] for frame in self.stack)):
-                if record is not None:
-                    record["bidi"] = True
-        # The gate reads a br that no element hides as a line break, so it reads as a space between the words around
-        # it in every element whose text a check compares or searches: the h1, the innermost open link and each open
-        # element, the same records that handle_data() gives text to, so a route heading or a family link split by a
-        # br is compared with that space.
-        if tag == "br" and not hiding:
-            open_h1 = next((frame["h1"] for frame in reversed(self.stack) if frame["h1"] is not None), None)
-            open_a = next((frame["a"] for frame in reversed(self.stack) if frame["a"] is not None), None)
-            for record in (open_h1, open_a, *(frame["element"] for frame in self.stack)):
-                if record is not None:
-                    record["chars"] += " "
-        # A br whose only hiding is 1 closed details reads as a space in the folded text too, so a check command
-        # whose zip name a br splits does not name the zip (download_problems).
-        elif tag == "br" and not veiled and sum(frame["closed"] for frame in self.stack) == 1:
-            for frame in self.stack:
-                frame["element"]["folded"] += " "
-        steps = None
-        if tag == "ol" and "steps" in classes:
-            steps = {"hidden": hiding, "text": False, "order": self.order}
-            self.steps.append(steps)
-        # An li counts as a step of the step list that is its nearest open list, and an li of any other list counts
-        # for none. Text counts for every open step (handle_data), so text in a list inside a step counts for it.
-        item = None
-        if tag == "li":
-            item = next((frame["steps"] for frame in reversed(self.stack) if frame["tag"] in ("ol", "ul")), None)
         if tag not in VOID:
             closed = tag == "details" and "open" not in attrs
             self.stack.append(
                 {"tag": tag, "hiding": hiding, "veiled": veiled, "order": self.order, "closed": closed,
-                 "summary": False, "h1": heading, "a": anchor, "steps": steps, "li": item,
+                 "summary": False, "h1": heading, "a": anchor,
                  "element": self.elements[-1],
                  "opened": tag not in TABLE_PARTS or (parent is not None and parent["opened"]
                                                       and parent["tag"] in TABLE_PARTS[tag])}
@@ -1444,7 +1409,7 @@ class PageParser(HTMLParser):
             self.stack.pop()
 
     def handle_endtag(self, tag: str) -> None:
-        # A browser may read </br> as <br>, so the gate reads it as a br, which in the h1 reads as a space too.
+        # A browser may read </br> as <br>, so the gate reads it as a br.
         if tag == "br":
             self.handle_starttag("br", [])
             return
@@ -1471,15 +1436,12 @@ class PageParser(HTMLParser):
                 self.stray.append(self.getpos()[0])
 
     def handle_data(self, data: str) -> None:
-        # Text counts for the h1, the innermost open link and every open step (so a step whose text is in a nested step
-        # list has text too) only when no element around it hides it: a hiding element (by itself or an ancestor) or
-        # a details without open, whose text outside its first summary the gate reads as hidden, so text in a fold
-        # counts for no step. The h1 also keeps
-        # that text, to be searched for its family's name, and the innermost open link and every open element keep
-        # it, to be searched for a bidi control.
+        # Text counts for the h1, the innermost open link and every open element only when no element around it
+        # hides it: a hiding element (by itself or an ancestor) or a details without open, whose text outside its
+        # first summary the gate reads as hidden. Each of them keeps that text ("chars"), which shown_problems()
+        # reads.
         heading = next((frame["h1"] for frame in reversed(self.stack) if frame["h1"] is not None), None)
         anchor = next((frame["a"] for frame in reversed(self.stack) if frame["a"] is not None), None)
-        items = [frame["li"] for frame in self.stack if frame["li"] is not None]
         hidden = bool(self.stack) and (self.stack[-1]["hiding"] or self.stack[-1]["closed"])
         if not hidden:
             for record in (heading, anchor, *(frame["element"] for frame in self.stack)):
@@ -1493,16 +1455,16 @@ class PageParser(HTMLParser):
         if data.strip(" \t\n\f\r"):
             self.texts.append((self.stack[-1]["order"] if self.stack else None, self.order))
         if not hidden and has_visible_text(data):
-            for record in (heading, anchor, *items, *(frame["element"] for frame in self.stack)):
+            for record in (heading, anchor, *(frame["element"] for frame in self.stack)):
                 if record is not None:
                     record["text"] = True
         elif hidden and not self.stack[-1]["veiled"] and sum(frame["closed"] for frame in self.stack) == 1:
             # Text whose only hiding is 1 closed details sits in an openable fold: every open element keeps it apart
-            # ("folded"), for the check commands of check 1, which stand in the check fold (download_problems). Text
+            # ("folded"), for shown_problems(). Text
             # in a closed details inside another is not kept: outside the first summary of the inner details it stays
             # hidden when the outer one is opened. A reader then sees the text of that first summary, and the gate
-            # does not keep it either, so a check command whose only text stands there fails, failing closed. Kept
-            # text counts as visible text for nothing, a step included.
+            # does not keep it either, failing closed. Kept
+            # text counts as visible text ("text") for nothing.
             for frame in self.stack:
                 frame["element"]["folded"] += data
 
@@ -1576,13 +1538,10 @@ class LoadScan(HTMLParser):
 
 def parse(text: str, inert_tags: tuple[str, ...] | None = None) -> PageParser:
     parser = PageParser(inert_tags)
-    parser.line_starts = [0] + [match.end() for match in re.finditer("\n", text)]
     parser.feed(text)
     parser.close()
     if parser.page_hidden:
         for record in parser.anchors + parser.h1 + parser.elements:
-            record["hidden"] = True
-        for record in parser.steps:
             record["hidden"] = True
     return parser
 
@@ -2613,12 +2572,79 @@ def id_problems(where: str, parser: PageParser) -> list[str]:
     return problems
 
 
+def seen_text(record: dict, folded: bool = False) -> str:
+    """The text of a record of the parser, of an h1, a link or an element, that a reader sees, and "" where it
+    shows none: its text that no element hides ("chars"), where the record does not read as hidden and holds
+    visible text ("text"); or, with folded, for an element that reads as hidden, its text whose only hiding is 1
+    closed details ("folded"), which a reader sees once that fold is opened, where has_visible_text() reads that
+    text as visible."""
+    if not record["hidden"]:
+        return record["chars"] if record["text"] else ""
+    return record["folded"] if folded and has_visible_text(record["folded"]) else ""
+
+
+def shown_problems(where: str, parser: PageParser) -> list[str]:
+    """The parts of the page that a reader must see, as the parser reads the static markup. Each of these that
+    shows no text (seen_text), or whose text holds a character of UNSEEN other than the no-break space: an h1, the
+    element directly around a table, an a with the id get and a summary, each read with no closed details around
+    it; and a pre that holds a button with data-copy and an element with the id that such a button names, each
+    read with the text whose only hiding is 1 closed details, which a reader sees once that fold is opened. Each
+    such pre whose text, read so, with the characters of JS_SPACE taken from both ends, is not the text that its
+    button would copy from it (copied_text), as where the pre holds a hidden word. Each a with the id get whose
+    address is not exactly that of the skill zip of the release record (release_addresses). And the page, where no
+    details holds, for each of the 3 instruction files (FULL_FILE and SIZE_LIMITS), an a whose address is
+    "/downloads/" and its name and whose text a reader sees, once that fold is opened included."""
+    version = release_record()[0]
+    zip_url = release_addresses()[1]
+    by_order = {element["order"]: element for element in parser.elements}
+    problems: list[str] = []
+    parts = [("the h1", seen_text(heading)) for heading in parser.h1]
+    parts += [("the element around a table", seen_text(by_order[element["parent"]]))
+              for element in parser.elements if element["tag"] == "table" and element["parent"] is not None]
+    for anchor in parser.anchors:
+        if anchor["id"] == "get":
+            parts.append(("the download button, a#get,", seen_text(anchor)))
+            if anchor["href"] != zip_url:
+                problems.append(f"{where}: the download button, a#get, leads to {anchor['href']}, not to the skill "
+                                f"zip of release v{version} (site-src/release.json).")
+    parts += [("a summary", seen_text(element)) for element in parser.elements if element["tag"] == "summary"]
+    for button in parser.elements:
+        if button["tag"] != "button" or "data-copy" not in button["values"]:
+            continue
+        name = button["values"]["data-copy"]
+        block = by_order.get(button["parent"])
+        while block is not None and block["tag"] != "pre":
+            block = by_order.get(block["parent"])
+        if block is not None:
+            shown, copied = seen_text(block, True), copied_text(parser, block)
+            parts.append((f"the pre that holds the Copy button for {name}", shown))
+            if shown and shown.strip(JS_SPACE) != copied:
+                problems.append(f"{where}: the pre that holds the Copy button for {name} shows other text than the "
+                                "button would copy from it; the pre may hold no hidden text beside its button.")
+        parts += [(f"the element with the id {name}, which a Copy button names,", seen_text(element, True))
+                  for element in parser.elements if element["id"] == name and element is not block]
+    for what, text in parts:
+        if not text:
+            problems.append(f"{where}: {what} reads as hidden or holds no text that reads as visible.")
+        problems += [f"{where}: {what} holds the character U+{ord(char):04X}, which may show nothing or show the "
+                     "letters around it in another order." for char in dict.fromkeys(text)
+                     if ord(char) in UNSEEN and char != "\u00a0"]
+    files = [f"/downloads/{name}" for name in (FULL_FILE, *(name for name, _ in SIZE_LIMITS))]
+    offered = [{node["values"].get("href") for _, node in held_nodes(parser, details)
+                if isinstance(node, dict) and node["tag"] == "a" and seen_text(node, True)}
+               for details in parser.elements if details["tag"] == "details"]
+    if not any(all(name in links for name in files) for links in offered):
+        problems.append(f"{where}: no details holds a link to each of the {len(files)} instruction files "
+                        f"({', '.join(files)}), each with text that a reader sees once that fold is opened.")
+    return problems
+
+
 def check_install_page(text: str) -> list[str]:
     """Checks 1 to 6 and 8 on /install/: the checks that hold on the page as a whole (common_checks), the 1 h1,
     what stands around the page's content (opening_problems, outside_problems), the content itself, line by line
-    (outline_problems), and the 9 rules of what that content means, which hold whatever the outline says
+    (outline_problems), and the 10 rules of what that content means, which hold whatever the outline says
     (link_problems, row_kind_problems, plugin_line_problems, copy_problems, block_problems, size_problems,
-    hash_fold_problems, fold_problems, id_problems)."""
+    hash_fold_problems, fold_problems, id_problems, shown_problems)."""
     parser = parse(text)
     where = WHERE
     problems = common_checks(where, text, parser)
@@ -2630,7 +2656,7 @@ def check_install_page(text: str) -> list[str]:
     problems += plugin_line_problems(where, parser) + copy_problems(where, parser)
     problems += block_problems(where, parser) + size_problems(where, parser)
     problems += hash_fold_problems(where, parser) + fold_problems(where, parser)
-    return problems + id_problems(where, parser)
+    return problems + id_problems(where, parser) + shown_problems(where, parser)
 
 
 def decoded_segment(segment: str) -> str | None:

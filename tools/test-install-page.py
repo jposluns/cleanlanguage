@@ -14,7 +14,7 @@ Pipfile or Gemfile. The copy holds the 4 stylesheets, the outline, the
 release record, the full instruction file, the 2 shorter ones and, where the
 committed tree holds it, the skill zip of the record's version too. A case
 named with "the outline following" changes the page and the outline together,
-so that the comparison with the outline passes and 1 of the gate's 9 rules of
+so that the comparison with the outline passes and 1 of the gate's 10 rules of
 what the content means refuses the edit. Its
 site/_redirects and site/_headers, and the whole site/ that some cases copy,
 are put into the unhosted state (no hosted zip but that skill zip, whose size
@@ -602,7 +602,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "3a1f6dac40070dd91bca4ae5365c928811d5f26b1b561394b6f34bbc921a8462"
+GATE_SHA256 = "6657f2c743329c2d714656d2bcd818423e4cc06e8c84a01bc5d10ab64c35718c"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -721,7 +721,7 @@ OUTLINED = "of tools/install-page-outline.txt expects"
 AROUND = "what stands around the page's content is not"
 ANCESTORS = "the elements around div.doc are"
 BODY_TEXT = "text other than whitespace sits directly in the body, main or div.wrap"
-# The gate's words for each of its 9 rules of what the content means, which hold whatever the outline says: a zip
+# The gate's words for each of its 10 rules of what the content means, which hold whatever the outline says: a zip
 # link that is not the skill zip of the release record, and a link under /downloads/ to no regular file or linked
 # more than once (its link_problems()); a row whose link does not go where its words say, the rows that offer the
 # instruction file and a further zip under site/downloads/ (its row_kind_problems()); a plugin
@@ -729,8 +729,10 @@ BODY_TEXT = "text other than whitespace sits directly in the body, main or div.w
 # block_problems()); the size on the button, the hosted zip that gives it, the size or limit beside a link to an
 # instruction file, a file over its limit and a file that gives no size (its size_problems()); a hash command, a
 # .sha256 link in the placeholder state or to another file, and a checksum value or the class sum (its
-# hash_fold_problems()); the folds and an id on 1 (its fold_problems()); and a kept id that is missing, a retired
-# id, an in-page link to no id and the place of the copilot id (its id_problems()).
+# hash_fold_problems()); the folds and an id on 1 (its fold_problems()); a kept id that is missing, a retired
+# id, an in-page link to no id and the place of the copilot id (its id_problems()); and a part that shows no text,
+# a character that may show nothing or reorder letters, a pre that shows other text than its button copies, the
+# address of the download button and the fold of the 3 instruction files (its shown_problems()).
 OTHER_ZIP = "not the skill zip of release v"
 NO_FILE = "names no regular file under site/"
 LINKED_TWICE = "2 times, not once."
@@ -761,6 +763,16 @@ KEPT = "keeps it for existing links (kept-ids)"
 RETIRED = "the retired id test is back"
 NO_ID = " names no id."
 COPILOT = "copilot is not on the row of Microsoft 365 Copilot"
+NOT_SEEN = " reads as hidden or holds no text that reads as visible."
+UNSEEN_CHAR = ", which may show nothing or show the letters around it in another order."
+COPY_SHOWN = " shows other text than the button would copy from it; the pre may hold no hidden text beside its button."
+GET_BUTTON = "the download button, a#get,"
+GET_ADDRESS = ", not to the skill zip of release v"
+COPY_BLOCK = "the pre that holds the Copy button for "
+COPY_NAMED = ", which a Copy button names,"
+NO_FILES = "no details holds a link to each of the 3 instruction files"
+# The gate's words for inline code, which end each problem that tools/check-inline-code.py gives it (check 5).
+INLINE_CODE = "the site's own pages must not use inline code (template specification, section 5)"
 # The gate's words for a page that does not hold exactly 4 stylesheet links.
 SHEET_COUNT = "stylesheet links, not 4"
 # The words of the gate's docstring for the residual of each of RESIDUALS, a link outside div.doc with another address.
@@ -1316,7 +1328,7 @@ def unfold_first(root: Path) -> None:
 # A version that neither the committed page nor its record names, and a stand-in for a published checksum.
 SUM_VERSION = "1.0.99"
 SUM_CHECKSUM = "0123456789abcdef" * 4
-# The address of the skill zip of that version, and texts of the committed page that the cases of the 9 rules of
+# The address of the skill zip of that version, and texts of the committed page that the cases of the 10 rules of
 # what the content means change: the 2 plugin lines, the end of line 3 of the chat block, a rule that both blocks
 # hold, and the sentence that ends line 3 of the code block.
 OTHER_URL = ZIP_URL.replace(SITE_VERSION, SUM_VERSION)
@@ -1470,10 +1482,12 @@ CASES = [
     ("the committed tree", None, (0, PASS_MESSAGE)),
     # The outline compare: the gate names the first place at which the content of div.doc differs from the node lines
     # of tools/install-page-outline.txt for the state of the release record, and nothing after it. Each of these
-    # cases states its whole set of problems, so the outline compare alone refuses the edit.
+    # cases states its whole set of problems, so the outline compare alone refuses the edit, or, where the case
+    # names a 2nd problem, the outline compare and 1 rule of what the content means.
     ("the class vh added to div.tablewrap",
         edit(PAGE, '<div id="pick" class="tablewrap">', '<div id="pick" class="tablewrap vh">'),
-        (1, ('expects 1 div id="pick" class="tablewrap"; the page gives 1 div id="pick" class="tablewrap vh".',))),
+        (1, ('expects 1 div id="pick" class="tablewrap"; the page gives 1 div id="pick" class="tablewrap vh".',
+             "the element around a table" + NOT_SEEN))),
     ("a paragraph added after the h1", edit(PAGE, HERO, HERO + "\n<p>Note.</p>"),
         (1, ('expects 1 div class="rail"; the page gives 1 p.',))),
     ("a line removed from the outline only", edit(OUTLINE, "\n. 1 h1\n", "\n"),
@@ -1483,7 +1497,8 @@ CASES = [
     ("a paragraph added at the end of div.doc", edit(PAGE, DOC_END, "<p>Note.</p>" + DOC_END),
         (1, ("expects no node after its line",))),
     ("a zero-width space in the h1", edit(PAGE, HERO, "<h1>Install\u200b CleanLanguage</h1>"),
-        (1, ('expects 2 "Install CleanLanguage"; the page gives 2 "Install\\u200b CleanLanguage".',))),
+        (1, ('expects 2 "Install CleanLanguage"; the page gives 2 "Install\\u200b CleanLanguage".',
+             "the h1 holds the character U+200B" + UNSEEN_CHAR))),
     ("a word changed in a rule of the chat block", edit(PAGE, "- Never invent a fact", "- Never invent a claim"),
         (1, (OUTLINED, BLOCK_LINE.format(6)))),
     ("a line feed added in the chat block", edit(PAGE, "- Never invent a fact", "\n- Never invent a fact"),
@@ -1491,9 +1506,9 @@ CASES = [
     ("open on the first fold", edit(PAGE, "<details><summary>", "<details open><summary>"),
         (1, ("expects 1 details; the page gives 1 details open.",
              "a details carries the attribute 'open', " + NONE_GIVEN, FOLDS))),
-    # 4 edits that no rule but the outline compare refuses: the 2 plugin lines and a heading, each moved whole into
-    # the first fold, which is closed; the summary of the hash fold emptied; and the table without the rows of its
-    # development tools.
+    # 3 edits that no rule but the outline compare refuses: the 2 plugin lines and a heading, each moved whole into
+    # the first fold, which is closed, and the table without the rows of its development tools; and the summary of
+    # the hash fold emptied, which the gate's shown_problems() refuses too.
     ("the 2 plugin lines moved into the first fold",
         both(edit(PAGE, PLUGIN_BOXES, ""), edit(PAGE, FOLD_PARAGRAPH, PLUGIN_BOXES + FOLD_PARAGRAPH)),
         (1, ('expects 3 pre class="oneline"; the page gives 2 li id="skill".',))),
@@ -1502,7 +1517,8 @@ CASES = [
         (1, ('expects 1 h2 id="where"; the page gives 1 div id="pick" class="tablewrap".',))),
     ("the summary of the hash fold emptied",
         edit(PAGE, "<summary>If you want to validate the hash of your download</summary>", "<summary></summary>"),
-        (1, ('expects 3 "If you want to validate the hash of your download"; the page gives 2 p',))),
+        (1, ('expects 3 "If you want to validate the hash of your download"; the page gives 2 p',
+             "a summary" + NOT_SEEN))),
     ("the rows of the development tools removed",
         lambda root: edit(PAGE, span_of(root, PAGE, "<tr><td>Claude Code</td>", "</tr>\n</tbody>\n</table>"),
                           "</tbody>\n</table>")(root),
@@ -1525,10 +1541,12 @@ CASES = [
              'class="btn inline" href="' + ZIP_URL.replace(SITE_VERSION, SUM_VERSION) + '"'),
         (1, ('expects 3 a id="get" class="btn inline" href="{zip_url}" target="_blank" rel="noopener noreferrer"; '
              'the page gives 3 a id="get" class="btn inline" href="' + ZIP_URL.replace(SITE_VERSION, SUM_VERSION) + '"',
-             "the link outside the rows names " + ZIP_URL.replace(SITE_VERSION, SUM_VERSION) + ", " + OTHER_ZIP))),
+             "the link outside the rows names " + ZIP_URL.replace(SITE_VERSION, SUM_VERSION) + ", " + OTHER_ZIP,
+             GET_BUTTON + " leads to " + ZIP_URL.replace(SITE_VERSION, SUM_VERSION) + GET_ADDRESS))),
     ("the download button with the words {zip_url} as its address",
         edit(PAGE, f'class="btn inline" href="{ZIP_URL}"', 'class="btn inline" href="{zip_url}"'),
-        (1, ('the page gives 3 a id="get" class="btn inline" href="{{zip_url}}"',))),
+        (1, ('the page gives 3 a id="get" class="btn inline" href="{{zip_url}}"',
+             GET_BUTTON + " leads to {zip_url}" + GET_ADDRESS))),
     ("the download button stating another size", edit(PAGE, "Download the skill (", "Download the skill (about "),
         (1, ('expects 4 "Download the skill ({size.zip})"; the page gives 4 "Download the skill (about ',
              BUTTON_SIZE + "Download the skill (about "))),
@@ -1566,7 +1584,7 @@ CASES = [
         (3, "as ids with 1 space between them")),
     ("the outline with a flat-zip record that names no zip", edit(OUTLINE, "! flat-zip none\n", "! flat-zip a file\n"),
         (3, 'does not give its record "flat-zip" as "none" or as the name of 1 zip file')),
-    # The 9 rules of what the content means. In each case that says "the outline following", the outline of the
+    # The 10 rules of what the content means. In each case that says "the outline following", the outline of the
     # copy is changed with the page, so the outline compare passes and the case states the whole set of problems
     # that its rule gives; without that rule the gate would pass the copy.
     # link_problems(): a zip link names the skill zip of the release record, and a link under /downloads/ names a
@@ -1587,7 +1605,7 @@ CASES = [
                '. 4 a href="/downloads/cleanlanguage-instructions-11k.md"',
                '. 4 a href="/downloads/cleanlanguage-instructions.md"'),
         (1, ("the page links /downloads/cleanlanguage-instructions.md " + LINKED_TWICE,
-             FILE_SIZE + "cleanlanguage-instructions.md says (at most 11,000 characters), not ("))),
+             FILE_SIZE + "cleanlanguage-instructions.md says (at most 11,000 characters), not (", NO_FILES))),
     # 2 edits that no other rule refuses: a 2nd link to a hosted file, with the size that the page states for it,
     # and a link to a file that site/downloads/ does not hold.
     ("a 2nd link to the full instruction file, with its size, at the end of the content, the outline following",
@@ -1646,7 +1664,8 @@ CASES = [
         (1, ("code#plugin-add" + PLUGIN_LINE,))),
     ("the first plugin line emptied, the outline following",
         follow(PLUGIN_ADD + "</code>", "</code>", f'. 5 "{PLUGIN_ADD}"\n', ""),
-        (1, ("code#plugin-add" + PLUGIN_LINE, "the Copy button for plugin-add would copy '', not '', " + COPY_TEXT))),
+        (1, ("code#plugin-add" + PLUGIN_LINE, "the Copy button for plugin-add would copy '', not '', " + COPY_TEXT,
+             COPY_BLOCK + "plugin-add" + NOT_SEEN, "the element with the id plugin-add" + COPY_NAMED + NOT_SEEN))),
     ("the first plugin line removed with its box, the outline following",
         follow(PLUGIN_BOX, "", PLUGIN_BOX_LINES, ""), (1, ("code#plugin-add" + PLUGIN_LINE,))),
     # copy_problems(): each Copy button names an id of its own, on 1 element, and would copy the text of the pre
@@ -1658,6 +1677,13 @@ CASES = [
     ("a Copy button naming an id that no element carries, the outline following",
         follow('data-copy="say-code"', 'data-copy="say-gone"', 'data-copy="say-code"', 'data-copy="say-gone"'),
         (1, ("the Copy button for say-gone " + COPY_NO_ID,))),
+    # An id counts for a Copy button only outside every element of INERT_ELEMENTS: here 1 element carries
+    # plugin-add, in a noscript.
+    ("the first plugin line in a noscript",
+        edit(PAGE, f'<code id="plugin-add">{PLUGIN_ADD}</code>',
+             f'<noscript><code id="plugin-add">{PLUGIN_ADD}</code></noscript>'),
+        (1, ("the page holds a noscript, " + PAGE_TAG, OUTLINED, "the Copy button for plugin-add " + COPY_NO_ID,
+             COPY_BLOCK + "plugin-add" + NOT_SEEN, "the element with the id plugin-add" + COPY_NAMED + NOT_SEEN))),
     ("a Copy button after its pre, the outline following",
         both(change_line('data-copy="say-code"', lambda line: re.sub(r"(<button .*</button>)</pre>", r"</pre>\1", line)),
              edit(OUTLINE, '. 4 button class="copy" type="button" data-copy="say-code"',
@@ -1776,6 +1802,10 @@ CASES = [
     ("the retired id test on the lead paragraph, the outline following",
         follow(LEAD, '<p class="meta" id="test">', '. 1 p class="meta"\n', '. 1 p class="meta" id="test"\n'),
         (1, (RETIRED,))),
+    *[(f"the retired id {gid} on the lead paragraph, the outline following",
+       follow(LEAD, f'<p class="meta" id="{gid}">', '. 1 p class="meta"\n', f'. 1 p class="meta" id="{gid}"\n'),
+       (1, (f"the retired id {gid} is back",)))
+      for gid in ("check-linux", "check-mac", "plugin-install", "published-checksum")],
     ("the copilot id moved to the row of Microsoft Copilot Studio, the outline following",
         both(follow('<tr id="copilot">', "<tr>", '. 4 tr id="copilot"\n', ". 4 tr\n"),
              follow("<tr><td>Microsoft Copilot Studio</td>", '<tr id="copilot"><td>Microsoft Copilot Studio</td>',
@@ -1785,10 +1815,64 @@ CASES = [
         both(edit(PAGE, DOC_END, '<p><a href="#instruction-files">x</a></p>' + DOC_END),
              append(OUTLINE, '. 1 p\n. 2 a href="#instruction-files"\n. 3 "x"\n')),
         (1, ("the link #instruction-files" + NO_ID,))),
+    # shown_problems(): the h1, the element around the table, the download button and each summary read as shown
+    # and hold visible text, and so do each pre with a Copy button and the element that the button names, in a
+    # closed fold too; none of those texts holds a character that may show nothing or reorder letters; such a pre
+    # shows the text that its button copies; the download button leads to the skill zip of the release record;
+    # and 1 fold holds a link to each of the 3 instruction files.
+    ("the class vh on the download button, the outline following",
+        follow('<a id="get" class="btn inline"', '<a id="get" class="btn inline vh"',
+               '. 3 a id="get" class="btn inline"', '. 3 a id="get" class="btn inline vh"'),
+        (1, (GET_BUTTON + NOT_SEEN,))),
+    ("the class vh on div.tablewrap, the outline following",
+        follow('<div id="pick" class="tablewrap">', '<div id="pick" class="tablewrap vh">',
+               '. 1 div id="pick" class="tablewrap"\n', '. 1 div id="pick" class="tablewrap vh"\n'),
+        (1, ("the element around a table" + NOT_SEEN,))),
+    ("the summary of the hash fold emptied, the outline following",
+        follow("<summary>If you want to validate the hash of your download</summary>", "<summary></summary>",
+               '. 3 "If you want to validate the hash of your download"\n', ""),
+        (1, ("a summary" + NOT_SEEN,))),
+    *[(f"an h1 that holds only {name}, the outline following",
+       follow(HERO, f"<h1>{char}</h1>", '. 2 "Install CleanLanguage"', f'. 2 "\\u{ord(char):04x}"'),
+       (1, ("the h1" + NOT_SEEN,)))
+      for name, char in (("a zero-width space", "\u200b"), ("a right-to-left override", "\u202e"))],
+    ("a zero-width space in the h1, the outline following",
+        follow(HERO, "<h1>Install\u200b CleanLanguage</h1>",
+               '. 2 "Install CleanLanguage"', '. 2 "Install\\u200b CleanLanguage"'),
+        (1, ("the h1 holds the character U+200B" + UNSEEN_CHAR,))),
+    ("the first plugin line in a span with the class vh, the outline following",
+        follow(f'<code id="plugin-add">{PLUGIN_ADD}</code>', f'<span class="vh"><code id="plugin-add">{PLUGIN_ADD}</code></span>',
+               f'. 4 code id="plugin-add"\n. 5 "{PLUGIN_ADD}"', f'. 4 span class="vh"\n. 5 code id="plugin-add"\n. 6 "{PLUGIN_ADD}"'),
+        (1, (COPY_BLOCK + "plugin-add" + NOT_SEEN, "the element with the id plugin-add" + COPY_NAMED + NOT_SEEN))),
+    ("2 words of the chat block in a span with the class vh, the outline following",
+        follow('your instructions">## CleanLanguage: the', 'your instructions">## <span class="vh">CleanLanguage: </span>the',
+               '. 5 "## CleanLanguage: the standard for all writing"',
+               '. 5 "## "\n. 5 span class="vh"\n. 6 "CleanLanguage: "\n. 5 "the standard for all writing"'),
+        (1, (COPY_BLOCK + "say-chat" + COPY_SHOWN,))),
+    # A pre in a closed fold: the text that a reader sees once the fold is opened is the text that its button copies.
+    *([("the -c of the shasum command in a span with the class vh, the outline following",
+        follow("</button>shasum -a 256 -c ", '</button>shasum -a 256 <span class="vh">-c</span> ',
+               'p 3 "shasum -a 256 -c {zip_name}.sha256"',
+               'p 3 "shasum -a 256 "\np 3 span class="vh"\np 4 "-c"\np 3 " {zip_name}.sha256"'),
+        (1, (COPY_BLOCK + "check" + COPY_SHOWN,)))] if PUBLISHED else []),
+    ("the download button leading to another site, the outline following",
+        follow(f'class="btn inline" href="{ZIP_URL}"', 'class="btn inline" href="https://example.org/"',
+               '. 3 a id="get" class="btn inline" href="{zip_url}"', '. 3 a id="get" class="btn inline" href="https://example.org/"'),
+        (1, (GET_BUTTON + " leads to https://example.org/" + GET_ADDRESS,))),
+    ("the first fold without its 3 links, the outline following",
+        both(*(follow(f'<a href="/downloads/cleanlanguage-instructions{size}.md">{words}</a> (', f"{words} (",
+                      f'. 4 a href="/downloads/cleanlanguage-instructions{size}.md"\n. 5 "{words}"\n. 4 " (',
+                      f'. 4 "{words} (')
+               for size, words in (("", "Full"), ("-11k", "11k"), ("-8k", "8k")))),
+        (1, (NO_FILES,))),
+    ("the list of the 3 instruction files with the class vh, the outline following",
+        follow('<ul id="other-ai">', '<ul id="other-ai" class="vh">', '. 2 ul id="other-ai"\n', '. 2 ul id="other-ai" class="vh"\n'),
+        (1, (NO_FILES,))),
     # What stands around div.doc: the main holds div.wrap alone and that holds div.doc alone, each element around
     # div.doc carries exactly its attributes and values, and no text sits directly in the body, main or div.wrap.
+    # The class vh on div.wrap hides all that it holds, so shown_problems() names each part that it reads too.
     ("div.wrap with a further class", edit(PAGE, '<div class="wrap"><div class="doc">',
-        '<div class="wrap vh"><div class="doc">'), (1, (ANCESTORS,))),
+        '<div class="wrap vh"><div class="doc">'), (1, (ANCESTORS, NOT_SEEN, NO_FILES))),
     ("the html element with a further class", edit(PAGE, HTML, HTML.replace("site-cleanlanguage", "site-cleanlanguage fresh")),
         (1, (ANCESTORS,))),
     ("a paragraph after div.doc in div.wrap", edit(PAGE, DOC_END, DOC_END.replace("</div></div>", "</div><p>Note.</p></div>")),
@@ -2563,6 +2647,11 @@ CASES = [
     ("the switch's moon svg with a larger width",
         edit(PAGE, '<svg class="moon" viewBox="0 0 24 24" width="24"', '<svg class="moon" viewBox="0 0 24 24" width="3000"'),
         (1, SWITCH)),
+    # Check 5 by a problem that only tools/check-inline-code.py gives: a javascript: URL in a link of the table.
+    ("a javascript: URL as the address of the link of the row Claude Code",
+        edit(PAGE, '<a href="#plugin">Plugin</a>', '<a href="javascript:void(0)">Plugin</a>'),
+        (1, ("a javascript: URL in the href attribute of <a>; " + INLINE_CODE, OUTLINED,
+             "the row Claude Code offers Plugin" + ROW_LINK + "javascript:void(0)"))),
     ("a meta refresh in the head of the install page", edit(PAGE, "</head>", REFRESH + "\n</head>"), (1, HEAD_PINNED)),
     ("a meta refresh in a noscript", edit(PAGE, "</head>", "<noscript>" + REFRESH + "</noscript>\n</head>"),
         (1, HEAD_PINNED)),

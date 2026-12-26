@@ -3264,8 +3264,8 @@ def file_kb(root: Path, name: str) -> str:
 
 
 def file_sha256(root: Path, name: str) -> str:
-    """The SHA-256 checksum of a download as saved, in lower-case hexadecimal: the value the install page
-    shows under the download's link, so a reader can check the file (site template 1.2, install page rules)."""
+    """The SHA-256 checksum of a download as saved, in lower-case hexadecimal: the value that zip_size() compares
+    with the checksum of the release record."""
     path = root / DOWNLOADS / name
     require_input_folders(root, DOWNLOADS / name)
     try:
@@ -3390,9 +3390,6 @@ def build(
         "size.full": file_kb(root, "cleanlanguage-instructions.md"),
         "size.11k": file_kb(root, "cleanlanguage-instructions-11k.md"),
         "size.8k": file_kb(root, "cleanlanguage-instructions-8k.md"),
-        "sum.full": file_sha256(root, "cleanlanguage-instructions.md"),
-        "sum.11k": file_sha256(root, "cleanlanguage-instructions-11k.md"),
-        "sum.8k": file_sha256(root, "cleanlanguage-instructions-8k.md"),
         "chars.full": file_chars(root, "cleanlanguage-instructions.md"),
         "count.examples": str(example_count),
         "count.channels": str(len(channel_sections)),

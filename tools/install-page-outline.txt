@@ -1,6 +1,6 @@
 ! form 1
 ! kept-ids chatgpt claude copilot gemini other-ai other-ways pick technical
-! retired-ids assurance how-to-use moved specimen spelling test
+! retired-ids assurance check-linux check-mac how-to-use moved plugin-install published-checksum specimen spelling test
 ! flat-zip none
 . 0 div class="doc"
 . 1 h1
@@ -113,7 +113,7 @@
 . 6 a href="#instruction-file"
 . 7 "Instruction file"
 . 5 td
-. 6 a href="https://support.microsoft.com/en-us/microsoft-365-copilot/create-edit-skills-copilot" target="_blank" rel="noopener noreferrer"
+. 6 a href="https://learn.microsoft.com/en-us/microsoft-365/copilot/extensibility/agent-builder-build-agents" target="_blank" rel="noopener noreferrer"
 . 7 "Microsoft 365 Copilot help"
 . 7 span class="vh"
 . 8 " (opens in a new tab)"
@@ -124,7 +124,7 @@
 . 6 a href="#instruction-file"
 . 7 "Instruction file"
 . 5 td
-. 6 a href="https://www.perplexity.ai/help-center/en/articles/13914413-how-to-use-computer-skills" target="_blank" rel="noopener noreferrer"
+. 6 a href="https://www.perplexity.ai/help-center/en/articles/10352961-what-are-projects" target="_blank" rel="noopener noreferrer"
 . 7 "Perplexity help"
 . 7 span class="vh"
 . 8 " (opens in a new tab)"
@@ -404,7 +404,7 @@
 . 2 summary
 . 3 "If your assistant doesn\u2019t accept skills and needs an instruction file"
 . 2 p id="instruction-file"
-. 3 "Use the instruction file. Use it too on a phone, or when your network blocks the download from GitHub. Open it, copy the text, and paste it into your assistant\u2019s standing instructions. Take the largest one that fits."
+. 3 "Use the instruction file. Use it too on a phone, or when your network blocks the download from GitHub. In Gemini, paste it into a new skill (choose Create manually); in Microsoft 365 Copilot, into an agent; in Perplexity, into a Project. Open it, copy the text, and paste it into your assistant\u2019s standing instructions. Take the largest one that fits."
 . 2 ul id="other-ai"
 . 3 li
 . 4 a href="/downloads/cleanlanguage-instructions.md"
