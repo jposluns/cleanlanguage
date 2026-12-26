@@ -1269,10 +1269,11 @@ def wait_until_ready(ready: Path, seconds: float = 30) -> int:
 
 @unittest.skipUnless(Path("/proc/self/stat").exists(), "needs /proc to tell whether a process is running")
 class BoundedLaunchTest(unittest.TestCase):
-    """9 cases each pin 1 path of ``run_bounded``. The other 2 run
+    """9 cases each pin 1 path of ``run_bounded``. The other 3 run
     nothing and pin, from the syntax tree of this file, that no call of
-    ``run_bounded`` outside this class passes a timeout and that no launch
-    outside ``run_bounded`` runs anything but git, unzip or locale. Every
+    ``run_bounded`` outside this class passes a timeout, that no launch
+    outside ``run_bounded`` runs anything but git, unzip or locale, and that
+    every git commit is given ``gc.auto=0``. Every
     background process that a stand-in starts lives until it is killed, so
     no case races the lifetime of a process against a clock; the clocks left
     (the readiness wait, the wait for a killed process to end, and the
@@ -1422,6 +1423,34 @@ class BoundedLaunchTest(unittest.TestCase):
                 program = listed.elts[0] if listed is not None and listed.elts else None
                 self.assertIsInstance(program, ast.Constant)
                 self.assertIn(program.value, ("git", "unzip", "locale"))
+
+    def test_every_git_commit_is_given_gc_auto_0(self):
+        # The comment at the fixture commit says what gc.auto=0 is for, so
+        # every literal list of this file that starts with git and holds
+        # the word commit must hold -c and then gc.auto=0 before that word.
+        # A word of the list that is no constant keeps its place, as None,
+        # so the 2 words must stand side by side: the sample list, with a
+        # name between them, does not hold them so.
+        # Residual: a commit whose arguments are not such a list is not
+        # seen, and the case does not run git, so it does not show what git
+        # does with the setting.
+        def commits_of(source: str) -> list:
+            commits = []
+            for node in ast.walk(ast.parse(source)):
+                if isinstance(node, ast.List):
+                    words = [item.value if isinstance(item, ast.Constant) else None for item in node.elts]
+                    if words[:1] == ["git"] and "commit" in words:
+                        commits.append((node.lineno, words[:words.index("commit")]))
+            return commits
+
+        commits = commits_of(Path(__file__).resolve().read_text(encoding="utf-8"))
+        self.assertTrue(commits, "no git commit was found")
+        for line, before in commits:
+            with self.subTest(line=line):
+                self.assertIn(("-c", "gc.auto=0"), list(zip(before, before[1:])))
+        sample = commits_of('["git", "-c", name, "gc.auto=0", "commit", "-q", "-m", "A commit"]')
+        self.assertEqual(sample, [(1, ["git", "-c", None, "gc.auto=0"])])
+        self.assertNotIn(("-c", "gc.auto=0"), list(zip(sample[0][1], sample[0][1][1:])))
 
     def test_a_background_process_is_killed_after_a_build(self):
         marker = self.marker()

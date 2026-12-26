@@ -115,15 +115,19 @@ def make_root(scratch: Path) -> Path:
     return root
 
 
-def unhosted_redirect_lines(lines: list[str]) -> list[str]:
+def unhosted_redirect_lines(lines: list[str], release_zip: str | None = None) -> list[str]:
     """The lines of site/_redirects in the unhosted state, derived from ``lines``, the committed file's: no line
     naming cleanlanguage-plugin or the skill latest zip, and /claude/download and /download sent to the GitHub asset
     that the /download/checksum line names without its .sha256, as redirects_body() of tools/set-release-links.py
-    writes them while nothing is hosted. On lines already in the unhosted state this changes nothing.
+    writes them while nothing is hosted. While the /download/checksum line names a hosted sidecar (the paired
+    pre-tag window), the 2 are sent to ``release_zip`` (release_zip_url) and that line to its .sha256. On lines
+    already in the unhosted state this changes nothing.
     tools/test-install-page.py, tools/test-release-links.py and tools/test-release-checksum-live.py carry the same
     helper for their fixtures."""
     checksum = next((line.split(" ") for line in lines if line.startswith("/download/checksum ")), [])
     zip_url = checksum[1][:-len(".sha256")] if len(checksum) == 3 and checksum[1].endswith(".zip.sha256") else None
+    if zip_url is not None and zip_url.startswith("/downloads/"):
+        zip_url = release_zip
     kept = []
     for line in lines:
         if "cleanlanguage-plugin" in line or "cleanlanguage-skill-latest" in line:
@@ -132,8 +136,22 @@ def unhosted_redirect_lines(lines: list[str]) -> list[str]:
         if zip_url is not None and len(fields) == 3 and fields[0] in ("/claude/download", "/download") \
                 and fields[1].startswith("/downloads/"):
             line = " ".join((fields[0], zip_url, fields[2]))
+        elif zip_url is not None and len(fields) == 3 and fields[0] == "/download/checksum" \
+                and fields[1].startswith("/downloads/"):
+            line = " ".join((fields[0], zip_url + ".sha256", fields[2]))
         kept.append(line)
     return kept
+
+
+def release_zip_url(root: Path) -> str | None:
+    """The GitHub zip of the release that site-src/release.json under ``root`` names, as rewrite() of
+    tools/set-release-links.py forms it, or None while that file is absent."""
+    path = root / "site-src/release.json"
+    if not path.exists():
+        return None
+    release = json.loads(path.read_bytes().decode("utf-8"))
+    return (f"https://github.com/jposluns/cleanlanguage/releases/download/{release['tag']}"
+            f"/cleanlanguage-{release['version']}.zip")
 
 
 def unhost(root: Path) -> None:
@@ -153,7 +171,7 @@ def unhost(root: Path) -> None:
                     entry.unlink()
     redirects = root / "site/_redirects"
     lines = redirects.read_bytes().decode("utf-8").split("\n")
-    redirects.write_bytes("\n".join(unhosted_redirect_lines(lines)).encode("utf-8"))
+    redirects.write_bytes("\n".join(unhosted_redirect_lines(lines, release_zip_url(root))).encode("utf-8"))
     headers = root / "site/_headers"
     text = headers.read_bytes().decode("utf-8")
     if text.endswith("\n"):
@@ -962,7 +980,7 @@ REFUSALS = [
         root, "cleanlanguage/skills/cleanlanguage/references/qa-checklist.md", "## Tone\n\n", "## Tone\n\nA paragraph.\n\n")),
     ("a list rail with fewer than 2 sections", lambda root: edit(
         root, "site-src/site.json", '"source": "404.html", ', '"source": "404.html", "rail": "list", ')),
-    ("a route section linking an anchor /use/ lacks", lambda root: edit(
+    ("the general part linking an anchor /use/ lacks", lambda root: edit(
         root, "site-src/pages/install.html", 'href="{{base}}use/#test"', 'href="{{base}}use/#gemini-test"')),
 ]
 
@@ -3060,16 +3078,21 @@ PATH_FORM_WORDS = ("has a path that is neither empty, nor 1 segment of lower-cas
 REFUSED_PATH_FORMS = ("guide", "hidden/index.html", "%2e%2e/x/", "extra?q=1/", "my page/", "Use/", "404.html/",
                       "a/b-2/")
 # The words of the refusal of a nav_hidden member that gives a bar link no hidden text (nav_hidden_problem), before
-# the value it found: a value that is not a string, and a string with no character other than white space.
+# the value it found: a value that is not a string, a string with no character other than white space, and a string
+# that starts or ends with white space. NAV_HIDDEN_UNLINKED_WORDS are those of build()'s refusal of the member on a
+# page that nav does not name.
 NAV_HIDDEN_TYPE_WORDS = "has a nav_hidden that is not a string"
 NAV_HIDDEN_BLANK_WORDS = "has a nav_hidden that holds no character other than white space"
+NAV_HIDDEN_EDGE_WORDS = "has a nav_hidden that starts or ends with white space"
+NAV_HIDDEN_UNLINKED_WORDS = "has a nav_hidden on a page that nav does not name"
 # The words of the refusal of a path in the folder of the pinned baseline files (baseline_path_problem).
 BASELINE_PATH_WORDS = ("has a path that is assets/baseline/ or lies below it, the folder of the pinned baseline "
                        "files, where no page is built")
 # Each input that the generator refuses before it renders a page, as (name, change to the copy, arguments, exit,
 # words of its refusal): the page list of site-src/site.json (page_entry_problems, with the form of each path and
 # source by path_form_problem, the form of a page path by page_path_problem, the folder of the pinned baseline
-# files by baseline_path_problem and a nav_hidden member by nav_hidden_problem), a member name written twice in a
+# files by baseline_path_problem and a nav_hidden member by nav_hidden_problem), a nav_hidden member on a page that
+# nav does not name (build), a member name written twice in a
 # JSON input (unique_members), a character of the
 # set of unseen_character() in site-src/site.json or site-src/examples-commentary.json, and a --date that
 # names no day. Each case changes 1 thing in a copy that builds unchanged (check_input_refusals builds it first) and
@@ -3186,6 +3209,19 @@ INPUT_REFUSALS = (
     # The member is read on every entry that has it, also on a page that the bar does not link.
     ("a nav_hidden that is true on a page outside the bar", lambda root: set_page(root, "verify", nav_hidden=True),
         ("--check",), 3, f"{NAV_HIDDEN_TYPE_WORDS} (found True)"),
+    # White space round the text. Without the rule each of the 3 builds, with that white space in the span, and
+    # --check exits 1.
+    ("a nav_hidden that starts with a space", lambda root: set_page(root, "demo", nav_hidden=" CleanLanguage"),
+        ("--check",), 3, f"{NAV_HIDDEN_EDGE_WORDS} (found ' CleanLanguage')"),
+    ("a nav_hidden that ends with a space", lambda root: set_page(root, "demo", nav_hidden="CleanLanguage "),
+        ("--check",), 3, f"{NAV_HIDDEN_EDGE_WORDS} (found 'CleanLanguage ')"),
+    ("a nav_hidden that ends with a no-break space",
+        lambda root: set_page(root, "demo", nav_hidden="CleanLanguage\u00a0"),
+        ("--check",), 3, f"{NAV_HIDDEN_EDGE_WORDS} (found 'CleanLanguage\\xa0')"),
+    # A member that nav_hidden_problem passes, on a page that nav does not name. Without the rule the copy builds
+    # as the unchanged copy does, and --check exits 1.
+    ("a nav_hidden on a page outside the bar", lambda root: set_page(root, "verify", nav_hidden="CleanLanguage"),
+        ("--check",), 3, f"{NAV_HIDDEN_UNLINKED_WORDS} (found 'CleanLanguage' on 'verify')"),
     # site-src/examples-commentary.json is scanned as site-src/site.json is.
     ("a zero width space in the commentary of an example", set_commentary("The reassurance\u200b goes."),
         ("--check",), 3, "site-src/examples-commentary.json holds the character U+200B (general category Cf)"),

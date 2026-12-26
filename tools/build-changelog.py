@@ -29,8 +29,18 @@ an empty line. The file ends with 1 line feed.
 
 The tool fails closed. It refuses, naming the reason:
 
-1. a release notes checker that cannot be read or loaded, or whose VERSION is
-   not a compiled pattern or whose format_problem is not callable;
+1. a release notes checker that cannot be read or loaded, whose VERSION is
+   not a compiled pattern or whose format_problem is not callable, that
+   raises an exception, SystemExit and KeyboardInterrupt included, while it
+   loads or while its format_problem checks a notes file, or whose
+   format_problem returns a problem that is no plain string. The reason
+   names the type of that exception or problem, and holds the text of the
+   exception only when str() gives it as a plain string. These refusals
+   are for a checker that breaks by mistake: the checker is trusted code
+   of this repository and runs inside this process, so a checker written
+   to mislead the tool is not guarded against. A mistake of the checker
+   that this entry does not name, such as a VERSION that is a pattern of
+   bytes, has no refusal of its own;
 2. a release-notes folder that is missing, is not a folder, is a symbolic link
    or cannot be listed;
 3. an entry of that folder that is a symbolic link, is not a regular file, is
@@ -67,9 +77,9 @@ gathers it into CHANGELOG.md.
 
 Usage: build-changelog.py [--check]. Without an option it writes CHANGELOG.md.
 With --check it writes nothing, whatever the result, and exits 1 when
-CHANGELOG.md is not the generated text. Exit 0 on success, 1 with the reason
-on standard error, and 2 on a usage error. tools/test-build-changelog.py tests
-it.
+CHANGELOG.md is not the generated text. Exit 0 on success, 1 on a refusal,
+with its reason on standard error, and 2 on a usage error.
+tools/test-build-changelog.py tests it.
 """
 
 from __future__ import annotations
@@ -116,6 +126,22 @@ class Refused(Exception):
     """A reason the release notes or CHANGELOG.md cannot be accepted."""
 
 
+def type_name(value: object) -> str:
+    """The name of the type of value, a plain string, read as type itself holds it."""
+    return str.__str__(vars(type)["__name__"].__get__(type(value)))
+
+
+def error_text(error: BaseException) -> str:
+    """The type name of a caught error and, after a colon, its text. When str() of the error raises
+    or gives no plain string, the type name alone."""
+    kind = type_name(error)
+    try:
+        text = str(error)
+    except BaseException:  # fail closed: an error whose text cannot be had is named by its type
+        return kind
+    return f"{kind}: {text}" if type(text) is str else kind
+
+
 def load_checker():
     """The release notes checker, loaded from its file without changing sys.path."""
     name = "tools/release-notes-text.py"
@@ -126,8 +152,8 @@ def load_checker():
     module = importlib.util.module_from_spec(spec)
     try:
         exec(compile(data, str(CHECKER), "exec"), module.__dict__)
-    except Exception as error:  # fail closed: a checker that cannot run refuses every note
-        raise Refused(f"could not load {name}: {type(error).__name__}: {error}") from None
+    except BaseException as error:  # fail closed: a checker that cannot run refuses every note
+        raise Refused(f"could not load {name}: {error_text(error)}") from None
     if not isinstance(getattr(module, "VERSION", None), re.Pattern) \
             or not callable(getattr(module, "format_problem", None)):
         raise Refused(f"{name} holds no VERSION pattern or format_problem function")
@@ -182,8 +208,14 @@ def releases(checker) -> list[tuple[tuple[int, ...], str, list[str]]]:
             raise Refused(f"{name!r} is not named <version>.md, so it names no version")
         version = entry[:-len(".md")]
         data = read_regular(NOTES / entry, name)
-        problem = checker.format_problem(name, version, data)
+        try:
+            problem = checker.format_problem(name, version, data)
+        except BaseException as error:  # fail closed: a checker that cannot check a note refuses it
+            raise Refused(f"tools/release-notes-text.py could not check {name}: {error_text(error)}") from None
         if problem is not None:
+            if type(problem) is not str:  # fail closed: the reason is printed, so only a plain string is one
+                raise Refused(f"tools/release-notes-text.py returned no plain string as the problem of {name}: "
+                              f"{type_name(problem)}")
             raise Refused(problem)
         numbers = tuple(int(part) for part in version.split("."))
         if numbers in found:
@@ -240,12 +272,13 @@ def write(text: str) -> None:
 
 
 def main(argv: list[str]) -> int:
-    if argv[1:] not in ([], ["--check"]):
+    options = argv[1:]  # read once, before the checker loads: a checker can change sys.argv in place
+    if options not in ([], ["--check"]):
         print(f"usage: {PROG} [--check]", file=sys.stderr)
         return 2
     try:
         text = render(load_checker())
-        if argv[1:] == ["--check"]:
+        if options == ["--check"]:
             current = read_regular(CHANGELOG, "CHANGELOG.md")
             if current != text.encode("utf-8"):
                 raise Refused("CHANGELOG.md is not the text generated from release-notes/;"

@@ -63,7 +63,7 @@ each change in the table of fleet standard 18; this file restates none of it.
   converged round and the head SHA, written by hand.
 - A failed leg, of any family, is a leg that FAILED LEG in `.claude/commands/flow.md` defines
   as failed; that definition is the same for every family (a decision of Maintainer Prime),
-  and it states the project's cost-cap rule once, there. Its quote and
+  and FAILED LEG states the project's cost-cap rule. Its quote and
   leg-failure conditions bind review legs only, not seed or drafter output, whose cited
   evidence is checked at source (coordinator rulings under Maintainer Prime's delegation,
   2026-11-15). This project also records each failed leg and waits between attempts.
