@@ -1,4 +1,4 @@
-Bind the test socket without regard to the path length (#391)
+Bind the test socket at a path too long for a socket address (#391)
 
 tools/test-agent-plugin-manifest.py bound the Unix socket of
 test_licence_copy_socket_fails by its whole path. Linux holds at most
@@ -6,20 +6,29 @@ test_licence_copy_socket_fails by its whole path. Linux holds at most
 path both subtests ended with the error "AF_UNIX path too long" and
 the suite with exit 1, with nothing wrong in the tree.
 
-Where /proc/self/fd is a folder, as on Linux, bind_socket now names
-the socket through a descriptor of the socket's folder, so the length
-of the path plays no part. The socket lies at the same path as before,
-and the working directory of the process does not change. Elsewhere,
-as on macOS, bind_socket names the whole path as before, so a long
-TMPDIR still ends there with that error.
+bind_socket binds the whole path first, as before. Only when Python
+refuses that path as too long for a socket address, and only where
+/proc/self/fd is a folder, as on Linux, it now names the socket
+through a descriptor of the socket's folder, as /proc/self/fd/N/ and
+the last part of the path, which still has to fit in a socket address.
+The socket lies at the same path as before, and the working directory
+of the process does not change. Where /proc/self/fd is not a folder,
+the first error stands, so a long TMPDIR still ends there with that
+error.
 
 A new case, test_bind_socket_in_long_folder, binds a socket in a
 folder of the fixture whose name alone is longer than a socket address
-holds, and requires a socket at that path and nothing else in the
-folder. Where /proc/self/fd is not a folder, it skips and says so.
-Where it is one, no case takes the branch of bind_socket that names
-the whole path, and the module docstring lists that among its
-residuals.
+holds, and a second one while the folder has mode 0300. It requires
+the 2 sockets and nothing else in the folder, and the working
+directory and the open descriptors of the process as they were before.
+Where /proc/self/fd, which the case names itself, is not a folder, it
+skips and says so. A second new case,
+test_bind_socket_binds_whole_path_first, requires a socket at a
+relative path whose name has 92 bytes, with which the name through the
+descriptor is too long, and one in a folder of mode 0300. Where
+/proc/self/fd is a folder, no case takes the branch of bind_socket
+that raises the error of the first bind, and the module docstring
+lists that among its residuals.
 
 The module docstring no longer names a long TMPDIR as a cause of that
 error on every host, and says where it still is one.

@@ -79,14 +79,23 @@ OSError, whose message is "embedded null character in path". A skip on any
 error of that set fails it; the residuals below name what it does not
 catch. unittest counts a skipped case as skipped, not as failed, so a run
 whose other cases pass ends with OK (skipped=N) and exit 0.
-bind_socket makes each Unix socket. Where /proc/self/fd is a folder, as on
-Linux, it names the socket through a descriptor of the socket's folder, so
-the length of the path plays no part. Elsewhere, as on macOS, it names the
-whole path, so there a long TMPDIR still gives a path longer than a socket
-address holds. test_bind_socket_in_long_folder requires, for a folder of
-the fixture whose name alone is longer than a socket address holds, a
-socket at the path given and nothing else in that folder; where
-/proc/self/fd is not a folder, it skips and says so.
+bind_socket makes each Unix socket. It binds the whole path first. Only
+when Python refuses that path as longer than a socket address holds, with
+an OSError that has no errno, and only where /proc/self/fd is a folder, as
+on Linux, it names the socket through a descriptor of the socket's folder,
+as /proc/self/fd/N/ and the last part of the path, which still has to fit
+in a socket address. Where /proc/self/fd is not a folder, the first error
+stands, so there a long TMPDIR still gives a path longer than a socket
+address holds. test_bind_socket_binds_whole_path_first requires, with the
+fixture root as the working directory, a socket at a relative path whose
+name has 92 bytes, with which the name through the descriptor is too long
+for a socket address, and one in a folder of mode 0o300, which gives no
+permission to read it. test_bind_socket_in_long_folder requires, for a
+folder of the fixture whose name alone is longer than a socket address
+holds, a socket at the path given, a second one while the folder has mode
+0o300, nothing else in that folder, and the working directory and the open
+descriptors of the process as they were before; where /proc/self/fd, which
+the case names itself, is not a folder, it skips and says so.
 The script then prints, after unittest's summary, each skip that unittest
 recorded, with the test's id, which for a subtest carries its parameters, so
 each skipped subtest is named once.
@@ -147,7 +156,7 @@ These residuals remain:
   can make a block device, so that kind has no smoke case, and a character
   device has one only where the run has the CAP_MKNOD capability.
 - Where /proc/self/fd is a folder, no case takes the branch of bind_socket
-  that names the whole path.
+  that raises the error of the first bind.
 - Deleting the lines that print the skip records fails no case; unittest's
   own summary still reads skipped=N.
 - The seam has been run on Python 3.14 only. If a Python release reaches the
@@ -189,7 +198,7 @@ LICENCE_TEXTS = {
 # Seconds the gate may take to refuse a FIFO copy.
 FIFO_TIMEOUT = 10
 # Where this is a folder, as on Linux, FD_FOLDER/N/name is the file name in
-# the folder that the descriptor N has open. macOS has no such folder.
+# the folder that the descriptor N has open.
 FD_FOLDER = "/proc/self/fd"
 # The errors with which the OS refuses to make a kind of node: the run lacks
 # the privilege (EPERM, EACCES), or the file system or the kernel does not
@@ -253,15 +262,21 @@ def single_edits(data: bytes, every_kind_at=None):
 
 def bind_socket(path: Path) -> None:
     """Bind a Unix socket at ``path`` and close it, which leaves the socket
-    file in place. Where FD_FOLDER is a folder, the bind names the file
-    through a descriptor of its folder, so the length of ``path`` plays no
-    part. Elsewhere the bind names ``path`` itself, and a path longer than a
-    socket address holds is an error."""
+    file in place. The bind names ``path`` itself first. Only when Python
+    refuses ``path`` as longer than a socket address holds, with an OSError
+    that has no errno, and FD_FOLDER is a folder, the bind names the file
+    through a descriptor of its folder, as FD_FOLDER/N/ and the last part
+    of ``path``, which still has to fit in a socket address. Any other
+    error of the first bind is raised, and so is that one where FD_FOLDER
+    is not a folder."""
     with socket.socket(socket.AF_UNIX) as listener:
-        if not os.path.isdir(FD_FOLDER):
+        try:
             listener.bind(str(path))
             return
-        folder = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+        except OSError as error:
+            if error.errno is not None or not os.path.isdir(FD_FOLDER):
+                raise
+        folder = os.open(path.parent, os.O_PATH | os.O_DIRECTORY)
         try:
             listener.bind(f"{FD_FOLDER}/{folder}/{path.name}")
         finally:
@@ -897,20 +912,56 @@ class AgentPluginManifestTest(unittest.TestCase):
                 self.assert_real_kind(copy, "socket")
                 self.expect_exit(1, f"cleanlanguage/{name} is not a regular file")
 
+    def test_bind_socket_binds_whole_path_first(self):
+        # A path that a socket address holds is bound as it is: a name of 92
+        # bytes, with which the name through FD_FOLDER is too long for a
+        # socket address, and a name in a folder of mode 0o300, which gives
+        # no permission to read it. Both paths are relative to the fixture
+        # root, the working directory of the 2 binds, so they fit under any
+        # TMPDIR. The first bind goes through make_node; once the OS made
+        # that socket, any error of the second fails the case.
+        name = "n" * 92
+        closed = gate.REPO_ROOT / "closed"
+        closed.mkdir()
+        closed.chmod(0o300)
+        start = os.getcwd()
+        os.chdir(gate.REPO_ROOT)
+        try:
+            self.make_node("a Unix socket", gate.REPO_ROOT / name, bind_socket, Path(name))
+            self.assert_real_kind(Path(name), "socket")
+            bind_socket(Path("closed", "socket"))
+            self.assert_real_kind(Path("closed", "socket"), "socket")
+        finally:
+            os.chdir(start)
+            closed.chmod(0o700)
+
     def test_bind_socket_in_long_folder(self):
         # The name of the folder alone is longer than a socket address
-        # holds, under any TMPDIR. bind_socket must leave a socket at the
-        # path given and nothing else in that folder. Where FD_FOLDER is not
-        # a folder, bind_socket names the whole path, which cannot work
-        # here, so the case skips, naming that.
-        if not os.path.isdir(FD_FOLDER):
-            self.skipTest(f"{FD_FOLDER} is not a folder, so bind_socket names the whole path")
+        # holds, under any TMPDIR, so bind_socket must go through a
+        # descriptor of the folder. It must leave a socket at the path
+        # given, a second one while the folder has mode 0o300, which gives
+        # no permission to read it, and nothing else in that folder, with
+        # the working directory and the open descriptors of the process as
+        # they were before. The case skips where /proc/self/fd, named here
+        # and not read from FD_FOLDER, is not a folder, so an FD_FOLDER that
+        # names no folder fails the case where /proc/self/fd is one.
+        fd_folder = "/proc/self/fd"
+        if not os.path.isdir(fd_folder):
+            self.skipTest(f"{fd_folder} is not a folder, so bind_socket names the whole path only")
         folder = gate.REPO_ROOT / ("long-" + "x" * 120)
         folder.mkdir()
         node = folder / "socket"
+        before = os.getcwd(), sorted(os.listdir(fd_folder))
         self.make_node("a Unix socket", node, bind_socket, node)
         self.assert_real_kind(node, "socket")
-        self.assertEqual(os.listdir(folder), ["socket"])
+        folder.chmod(0o300)
+        try:
+            bind_socket(folder / "second")
+        finally:
+            folder.chmod(0o700)
+        self.assert_real_kind(folder / "second", "socket")
+        self.assertEqual((os.getcwd(), sorted(os.listdir(fd_folder))), before)
+        self.assertEqual(sorted(os.listdir(folder)), ["second", "socket"])
 
     def test_licence_copy_device_fails(self):
         # A character device with the numbers of /dev/null reads as empty
