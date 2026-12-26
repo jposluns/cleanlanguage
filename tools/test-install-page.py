@@ -11,8 +11,11 @@ adds a file that Cloudflare Pages may run or read: package.json,
 functions/_middleware.js, site/_worker.js, site/_worker.js/index.js,
 wrangler.json, wrangler.jsonc, wrangler.toml, runtime.txt, requirements.txt,
 Pipfile or Gemfile. The copy holds the 4 stylesheets, the outline, the
-release record, the full instruction file and, where the committed tree holds
-it, the skill zip of the record's version too. Its
+release record, the full instruction file, the 2 shorter ones and, where the
+committed tree holds it, the skill zip of the record's version too. A case
+named with "the outline following" changes the page and the outline together,
+so that the comparison with the outline passes and 1 of the gate's 9 rules of
+what the content means refuses the edit. Its
 site/_redirects and site/_headers, and the whole site/ that some cases copy,
 are put into the unhosted state (no hosted zip but that skill zip, whose size
 the page states, no .zip.sha256 sidecar, no
@@ -599,7 +602,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "46ed569ceb403075b692c4162dc5e90f6fc8dca9d72bd09696c9d5c29bb1d62f"
+GATE_SHA256 = "9506b9bf8ed0f05dd909bdae3e084d4e0276b46a6a1febd48b3f326fa8ba4184"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -663,13 +666,17 @@ RELEASE_JSON = "site-src/release.json"
 # committed tree holds only while it hosts the release.
 SITE_VERSION = json.loads((REPO_ROOT / RELEASE_JSON).read_bytes().decode("utf-8"))["version"]
 HOSTED_ZIP = f"site/downloads/cleanlanguage-{SITE_VERSION}.zip"
+# The 11k and the 8k instruction file.
+MD_FILES = ("site/downloads/cleanlanguage-instructions-11k.md", "site/downloads/cleanlanguage-instructions-8k.md")
 FILES = [PAGE, HEADERS, REDIRECTS, RELEASE_JSON, OUTLINE, "tools/check-headers.py",
          "tools/check-inline-code.py", "tools/check-baseline-pin.py", ".baseline/pin.toml",
          "site/assets/baseline/fonts.css", "site/assets/baseline/palettes.css", "site/assets/baseline/baseline.css",
          "site/assets/site.css",
          # The full instruction file, whose size the page states, and the hosted skill zip, where the committed tree
-         # holds it, whose size the page states too: the gate's outline_values() reads both.
-         "site/downloads/cleanlanguage-instructions.md",
+         # holds it, whose size the page states too: the gate's outline_values() reads both. The 11k and the 8k
+         # instruction file, which the page links and whose limits it states: the gate's link_problems() and
+         # size_problems() read the 3 files, and size_problems() the zip.
+         "site/downloads/cleanlanguage-instructions.md", MD_FILES[0], MD_FILES[1],
          *(name for name in (HOSTED_ZIP,) if (REPO_ROOT / name).is_file())]
 # The meta and link elements, by the gate's head_key(), whose attribute here the gate's HEAD_PIN leaves free (None):
 # the page's own text, address and dates, which the gate treats as metadata only and which change with each page and
@@ -714,6 +721,51 @@ OUTLINED = "of tools/install-page-outline.txt expects"
 AROUND = "what stands around the page's content is not"
 ANCESTORS = "the elements around div.doc are"
 BODY_TEXT = "text other than whitespace sits directly in the body, main or div.wrap"
+# The gate's words for each of its 9 rules of what the content means, which hold whatever the outline says: a zip
+# link that is not the skill zip of the release record, and a link under /downloads/ to no regular file or linked
+# more than once (its link_problems()); a row whose link does not go where its words say, the rows that offer the
+# instruction file, the line on them and a further zip under site/downloads/ (its row_kind_problems()); a plugin
+# line and the order of the 2 (its plugin_line_problems()); a Copy button (its copy_problems()); the 2 blocks (its
+# block_problems()); the size on the button, the hosted zip that gives it, the size or limit beside a link to an
+# instruction file, a file over its limit and a file that gives no size (its size_problems()); a hash command, a
+# .sha256 link in the placeholder state or to another file, and a checksum value or the class sum (its
+# hash_fold_problems()); the folds and an id on 1 (its fold_problems()); and a kept id that is missing, a retired
+# id, an in-page link to no id and the place of the copilot id (its id_problems()).
+OTHER_ZIP = "not the skill zip of release v"
+NO_FILE = "names no regular file under site/"
+LINKED_TWICE = "2 times, not once."
+ROW_LINK = ", but its link goes to "
+ROW_WORDS = "(ROW_KINDS)"
+FILE_ROWS = "the rows that offer the instruction file are"
+FILE_LINE = "times as the shown text of a p, not once"
+FURTHER_ZIP = "it may hold no zip but the skill and plugin zips"
+PLUGIN_LINE = " is not exactly `/plugin "
+PLUGIN_ORDER = "code#plugin-add and code#plugin-get do not stand in that order"
+COPY_TEXT = "the text of the pre that holds it"
+COPY_TWICE = "each must name an id of its own"
+COPY_NO_ID = "names no id that exactly 1 element carries"
+BLOCK_SIZE = "say-chat holds 1,501 characters, more than 1,500."
+BLOCK_LINE = "say-code differs from say-chat on line {}; only line 3 may differ"
+BUTTON_SIZE = "the button says "
+NO_BUTTON = "a elements with the id get, not 1, the download button"
+HOSTED = "the hosted zip of release"
+FILE_SIZE = "the line of the link /downloads/"
+OVER_LIMIT = " characters, more than "
+NO_SIZE = "; the page states its size."
+HASH_COMMAND = "pre#{} is not `"
+SUM_LINK = "the page links a .sha256 file"
+OTHER_SUM = "not the checksum file of the skill zip of release v"
+SUM_SHOWN = "the page shows a 64 digit value or the class sum"
+FOLDS = "it must hold 2, each closed, with its summary first"
+FOLD_ID = "no details or summary may carry an id"
+KEPT = "keeps it for existing links (kept-ids)"
+RETIRED = "the retired id test is back"
+NO_ID = " names no id."
+COPILOT = "copilot is not on the row of Microsoft 365 Copilot"
+# The gate's words for a page that does not hold exactly 4 stylesheet links.
+SHEET_COUNT = "stylesheet links, not 4"
+# The words of the gate's docstring for the residual of each of RESIDUALS, a link outside div.doc with another address.
+OUTSIDE_LINK = "the address of a link in ``header.mast`` or in the footer may change and the gate still passes"
 # Anchors of the committed page: the start tag of its lead paragraph and of the h2 with the "where" id, the end of
 # div.doc and div.wrap with the end tag of main, and the address of the skill zip of the committed release record.
 LEAD = '<p class="meta">'
@@ -1265,6 +1317,16 @@ def unfold_first(root: Path) -> None:
 # A version that neither the committed page nor its record names, and a stand-in for a published checksum.
 SUM_VERSION = "1.0.99"
 SUM_CHECKSUM = "0123456789abcdef" * 4
+# The address of the skill zip of that version, and texts of the committed page that the cases of the 9 rules of
+# what the content means change: the line on the rows that offer the instruction file, the 2 plugin lines, the end
+# of line 3 of the chat block, a rule that both blocks hold, and the sentence that ends line 3 of the code block.
+OTHER_URL = ZIP_URL.replace(SITE_VERSION, SUM_VERSION)
+ROWS_LINE = "For now, Gemini, Microsoft 365 Copilot, and Perplexity use the instruction file."
+PLUGIN_ADD = "/plugin marketplace add jposluns/plugins"
+PLUGIN_GET = "/plugin install cleanlanguage@jposluns"
+CHAT_LINE_END = "skill where it is installed."
+QUOTED_RULE = "- Quoted text keeps its own dashes and spelling."
+PLUGIN_SENTENCE = "Use the CleanLanguage plugin if it is installed; otherwise use the CleanLanguage skill."
 
 
 # The release record of a case, written over site-src/release.json in the copy, in the shape
@@ -1288,6 +1350,8 @@ def strip_install_redirects(root: Path) -> None:
 # The start tags of the links to the 11k and the 8k instruction file, and 2 elements, 1 in the other, in which a
 # case puts the line that holds those links.
 MD_11K = '<a href="/downloads/cleanlanguage-instructions-11k.md">'
+# The size of the full instruction file as the page states it, in brackets.
+FULL_KB = f"({round((REPO_ROOT / 'site/downloads/cleanlanguage-instructions.md').stat().st_size / 1000)} KB)"
 MD_8K = '<a href="/downloads/cleanlanguage-instructions-8k.md">'
 BOX = ('<div class="figure"><div class="stack wide">', "</div></div>")
 
@@ -1307,6 +1371,82 @@ def change_line(marker: str, change):
     return apply
 
 
+def follow(old: str, new: str, line: str, written: str):
+    """Change old to new on the page and line to written in the outline, so that the outline holds the page as the
+    case leaves it, and only a rule of what the content means can refuse the edit."""
+    return both(edit(PAGE, old, new), edit(OUTLINE, line, written))
+
+
+def exchange(relative: str, first: str, second: str):
+    """Write second in place of every first of a file of the copy, and first in place of every second."""
+    def apply(root: Path) -> None:
+        path = root / relative
+        text = path.read_text(encoding="utf-8")
+        if first not in text or second not in text:
+            raise AssertionError(f"{first!r} or {second!r} is not in {relative}")
+        path.write_text(text.replace(first, "\0").replace(second, first).replace("\0", second), encoding="utf-8")
+    return apply
+
+
+def edit_last(relative: str, old: str, new: str):
+    """Change the last old of a file of the copy to new."""
+    def apply(root: Path) -> None:
+        path = root / relative
+        before, found, after = path.read_text(encoding="utf-8").rpartition(old)
+        if not found:
+            raise AssertionError(f"{old!r} is not in {relative}")
+        path.write_text(before + new + after, encoding="utf-8")
+    return apply
+
+
+def pad(relative: str, characters: int):
+    """Add the letter x to the end of a file of the copy until it holds that many characters, read as UTF-8."""
+    def apply(root: Path) -> None:
+        path = root / relative
+        text = path.read_bytes().decode("utf-8")
+        if len(text) >= characters:
+            raise AssertionError(f"{relative} holds {len(text)} characters already")
+        path.write_bytes((text + "x" * (characters - len(text))).encode("utf-8"))
+    return apply
+
+
+def folder_at(relative: str):
+    """Put an empty folder in place of a file of the copy."""
+    def apply(root: Path) -> None:
+        (root / relative).unlink()
+        (root / relative).mkdir()
+    return apply
+
+
+def one_state_outline(root: Path) -> None:
+    """Write the outline of the copy for the committed page alone: each node line of the release state that the
+    committed record names is kept for both states, and each node line of the other state alone is left out. So
+    the outline holds the committed page in either state of the copy's record, wherever no line holds a token whose
+    value differs between the 2."""
+    keep, drop = ("p ", "z ") if PUBLISHED else ("z ", "p ")
+    lines = (root / OUTLINE).read_text(encoding="ascii").splitlines(keepends=True)
+    (root / OUTLINE).write_text("".join(". " + line[2:] if line.startswith(keep) else line
+                                        for line in lines if not line.startswith(drop)), encoding="ascii")
+
+
+# The words on the download button: what the committed page gives after "Download the skill ", as a pattern, and
+# what a case writes there with another size.
+BUTTON_WORDS = re.compile(r"(?<=Download the skill )\([^()<]*\)")
+OTHER_SIZE = "(zip, 999 KB)"
+
+
+def button_words(words: str, line: str):
+    """Write words after "Download the skill " on the button of the page, and line as the text line of the button
+    in the outline."""
+    def apply(root: Path) -> None:
+        text = (root / PAGE).read_text(encoding="utf-8")
+        if len(BUTTON_WORDS.findall(text)) != 1:
+            raise AssertionError(f"{PAGE} does not hold the words of the download button once")
+        (root / PAGE).write_text(BUTTON_WORDS.sub(words, text), encoding="utf-8")
+        edit(OUTLINE, '"Download the skill ({size.zip})"', line)(root)
+    return apply
+
+
 class Whole(str):
     """Words that a case gives as a whole message of the gate, not as a part of its output (holds_words()): with the
     code 0 all that the gate writes but its last line feed, and with any other code 1 whole problem, the line that
@@ -1314,8 +1454,8 @@ class Whole(str):
 
 
 # All that the gate writes when it passes, but its last line feed.
-PASS_MESSAGE = Whole("Every check of this gate passes.\nThis gate does not scan the page's other text and links for "
-                     "forged checksums, sentence copies, zip names, versions or download offers.")
+PASS_MESSAGE = Whole("Every check of this gate passes.\nThis gate does not hold the address of a link in the header or "
+                     "the footer; tools/build-site.py --check compares the built page with a fresh build.")
 CASES = [
     ("the committed tree", None, (0, PASS_MESSAGE)),
     # The outline compare: the gate names the first place at which the content of div.doc differs from the node lines
@@ -1335,15 +1475,19 @@ CASES = [
     ("a zero-width space in the h1", edit(PAGE, HERO, "<h1>Install\u200b CleanLanguage</h1>"),
         (1, ('expects 2 "Install CleanLanguage"; the page gives 2 "Install\\u200b CleanLanguage".',))),
     ("a word changed in a rule of the chat block", edit(PAGE, "- Never invent a fact", "- Never invent a claim"),
-        (1, (OUTLINED,))),
+        (1, (OUTLINED, BLOCK_LINE.format(6)))),
     ("a line feed added in the chat block", edit(PAGE, "- Never invent a fact", "\n- Never invent a fact"),
-        (1, ('the page gives 5 "".',))),
+        (1, ('the page gives 5 "".', BLOCK_LINE.format(6)))),
     ("open on the first fold", edit(PAGE, "<details><summary>", "<details open><summary>"),
         (1, ("expects 1 details; the page gives 1 details open.",
-             "a details carries the attribute 'open', " + NONE_GIVEN))),
-    *[(f"the page without the {gid} id", edit(PAGE, f' id="{gid}"', ""), (1, (OUTLINED,)))
-      for gid in ("chatgpt", "claude", "copilot", "gemini", "other-ai", "other-ways", "pick", "technical", "plugin",
-                  "get", "chat", "instruction-file")],
+             "a details carries the attribute 'open', " + NONE_GIVEN, FOLDS))),
+    # The 8 ids that the outline records as kept, each of which the gate's id_problems() names too, and 4 more ids:
+    # 2 that in-page links name, the id of the download button, and 1 that no rule but the outline holds.
+    *[(f"the page without the {gid} id", edit(PAGE, f' id="{gid}"', ""), (1, (OUTLINED, *words)))
+      for gid, words in (("chatgpt", (KEPT,)), ("claude", (KEPT,)), ("copilot", (KEPT, COPILOT)), ("gemini", (KEPT,)),
+                         ("other-ai", (KEPT,)), ("other-ways", (KEPT,)), ("pick", (KEPT,)), ("technical", (KEPT,)),
+                         ("plugin", ("the link #plugin" + NO_ID,)), ("get", (NO_BUTTON,)), ("chat", ()),
+                         ("instruction-file", ("the link #instruction-file" + NO_ID,)))],
     # The outline holds what a reader sees, not the bytes of the markup: a character reference for the same letter
     # and an HTML comment give the same lines, so each passes.
     ("a character reference for a letter of the h1", edit(PAGE, HERO, HERO.replace("Install", "Inst&#97;ll")), 0),
@@ -1354,19 +1498,28 @@ CASES = [
         edit(PAGE, f'class="btn inline" href="{ZIP_URL}"',
              'class="btn inline" href="' + ZIP_URL.replace(SITE_VERSION, SUM_VERSION) + '"'),
         (1, ('expects 3 a id="get" class="btn inline" href="{zip_url}" target="_blank" rel="noopener noreferrer"; '
-             'the page gives 3 a id="get" class="btn inline" href="' + ZIP_URL.replace(SITE_VERSION, SUM_VERSION) + '"',))),
+             'the page gives 3 a id="get" class="btn inline" href="' + ZIP_URL.replace(SITE_VERSION, SUM_VERSION) + '"',
+             "the link outside the rows names " + ZIP_URL.replace(SITE_VERSION, SUM_VERSION) + ", " + OTHER_ZIP))),
     ("the download button with the words {zip_url} as its address",
         edit(PAGE, f'class="btn inline" href="{ZIP_URL}"', 'class="btn inline" href="{zip_url}"'),
         (1, ('the page gives 3 a id="get" class="btn inline" href="{{zip_url}}"',))),
     ("the download button stating another size", edit(PAGE, "Download the skill (", "Download the skill (about "),
-        (1, ('expects 4 "Download the skill ({size.zip})"; the page gives 4 "Download the skill (about ',))),
+        (1, ('expects 4 "Download the skill ({size.zip})"; the page gives 4 "Download the skill (about ',
+             BUTTON_SIZE + "Download the skill (about "))),
     ("the full instruction file with 1000 more bytes",
-        append("site/downloads/cleanlanguage-instructions.md", "x" * 1000), (1, ('expects 4 " ({size.full})"',))),
+        append("site/downloads/cleanlanguage-instructions.md", "x" * 1000),
+        (1, ('expects 4 " ({size.full})"', FILE_SIZE + "cleanlanguage-instructions.md says "))),
+    # The record set to the other state with no new build: the outline refuses the page, and so do the rules that
+    # hold in 1 state only. With the placeholder, the button may state no size and the page may link no .sha256
+    # file; with a published checksum, the hosted zip must have it and the page must hold both hash commands.
     ("the release record in the other state, the page as built",
-        set_release(SITE_VERSION, "0" * 64 if PUBLISHED else SUM_CHECKSUM), (1, (OUTLINED,))),
+        set_release(SITE_VERSION, "0" * 64 if PUBLISHED else SUM_CHECKSUM),
+        (1, (OUTLINED, BUTTON_SIZE, SUM_LINK) if PUBLISHED
+            else (OUTLINED, HOSTED, HASH_COMMAND.format("check"), HASH_COMMAND.format("check-win")))),
     *([("the hosted zip with 1 more byte, the page as built",
         lambda root: (root / HOSTED_ZIP).write_bytes((root / HOSTED_ZIP).read_bytes() + b"x"),
-        (1, ('expects 4 "Download the skill ({size.zip})"; the page gives 4 "Download the skill (zip, ',)))]
+        (1, ('expects 4 "Download the skill ({size.zip})"; the page gives 4 "Download the skill (zip, ',
+             HOSTED + f" {SITE_VERSION}, {HOSTED_ZIP}, does not have the checksum")))]
       if HOSTED_ZIP in FILES and PUBLISHED else []),
     # The outline itself: the gate exits 3 where the file is missing or is not in its form.
     ("the outline missing", remove(OUTLINE), (3, "tools/install-page-outline.txt does not exist")),
@@ -1381,10 +1534,238 @@ CASES = [
         lambda root: (root / OUTLINE).write_text("".join((root / OUTLINE).read_text(encoding="ascii")
                                                          .splitlines(keepends=True)[:4]), encoding="ascii"),
         (3, "holds no node line")),
+    ("the outline with an id both kept and retired", edit(OUTLINE, "! retired-ids ", "! retired-ids claude "),
+        (3, "names an id twice in them")),
+    ("the outline with 2 spaces between 2 kept ids", edit(OUTLINE, "! kept-ids chatgpt ", "! kept-ids chatgpt  "),
+        (3, "as ids with 1 space between them")),
+    ("the outline with a flat-zip record that names no zip", edit(OUTLINE, "! flat-zip none\n", "! flat-zip a file\n"),
+        (3, 'does not give its record "flat-zip" as "none" or as the name of 1 zip file')),
+    # The 9 rules of what the content means. In each case that says "the outline following", the outline of the
+    # copy is changed with the page, so the outline compare passes and the case states the whole set of problems
+    # that its rule gives; without that rule the gate would pass the copy.
+    # link_problems(): a zip link names the skill zip of the release record, and a link under /downloads/ names a
+    # regular file, once.
+    ("a row's zip link set to the zip of another version, the outline following",
+        follow(f'<td>Claude</td><td><a href="{ZIP_URL}"', f'<td>Claude</td><td><a href="{OTHER_URL}"',
+               '. 6 a href="{zip_url}"', f'. 6 a href="{OTHER_URL}"'),
+        (1, (f"the link of the row Claude names {OTHER_URL}, " + OTHER_ZIP,))),
+    ("the 8k instruction file removed", remove(MD_FILES[1]),
+        (1, ("the link /downloads/cleanlanguage-instructions-8k.md " + NO_FILE,
+             MD_FILES[1] + " could not be read: " ))),
+    ("a link to the 11k file in place of the 8k instruction file",
+        both(remove(MD_FILES[1]), link(MD_FILES[1], "cleanlanguage-instructions-11k.md")),
+        (1, ("the link /downloads/cleanlanguage-instructions-8k.md " + NO_FILE,
+             MD_FILES[1] + " is not a regular file" + NO_SIZE))),
+    ("the link to the 11k file naming the full instruction file, the outline following",
+        follow(MD_11K, '<a href="/downloads/cleanlanguage-instructions.md">',
+               '. 4 a href="/downloads/cleanlanguage-instructions-11k.md"',
+               '. 4 a href="/downloads/cleanlanguage-instructions.md"'),
+        (1, ("the page links /downloads/cleanlanguage-instructions.md " + LINKED_TWICE,
+             FILE_SIZE + "cleanlanguage-instructions.md says (at most 11,000 characters), not ("))),
+    # 2 edits that no other rule refuses: a 2nd link to a hosted file, with the size that the page states for it,
+    # and a link to a file that site/downloads/ does not hold.
+    ("a 2nd link to the full instruction file, with its size, at the end of the content, the outline following",
+        both(edit(PAGE, DOC_END, f'<p><a href="/downloads/cleanlanguage-instructions.md">x</a> {FULL_KB}</p>' + DOC_END),
+             append(OUTLINE, '. 1 p\n. 2 a href="/downloads/cleanlanguage-instructions.md"\n. 3 "x"\n'
+                             '. 2 " ({size.full})"\n')),
+        (1, ("the page links /downloads/cleanlanguage-instructions.md " + LINKED_TWICE,))),
+    ("a link to a file that site/downloads/ does not hold, at the end of the content, the outline following",
+        both(edit(PAGE, DOC_END, '<p><a href="/downloads/qz.md">x</a></p>' + DOC_END),
+             append(OUTLINE, '. 1 p\n. 2 a href="/downloads/qz.md"\n. 3 "x"\n')),
+        (1, ("the link /downloads/qz.md " + NO_FILE,))),
+    # row_kind_problems(): the link of a row goes where its words say; while the outline records no flat zip, the
+    # 3 rows of the line offer the instruction file, the line stands, and site/downloads/ holds no zip but the
+    # skill and plugin zips. With a flat zip recorded, that zip may stand there and the line may go.
+    ("Gemini's link set to the skill zip, the outline following",
+        follow('<td>Gemini</td><td><a href="#instruction-file">', f'<td>Gemini</td><td><a href="{ZIP_URL}">',
+               '. 6 a href="#instruction-file"', '. 6 a href="{zip_url}"'),
+        (1, ("the row Gemini offers Instruction file" + ROW_LINK + ZIP_URL,))),
+    ("Perplexity offering the skill zip, in words and address, the outline following",
+        follow('<td>Perplexity</td><td><a href="#instruction-file">Instruction file</a>',
+               f'<td>Perplexity</td><td><a href="{ZIP_URL}">Skill zip</a>',
+               '. 6 "Perplexity"\n. 5 td\n. 6 a href="#instruction-file"\n. 7 "Instruction file"',
+               '. 6 "Perplexity"\n. 5 td\n. 6 a href="{zip_url}"\n. 7 "Skill zip"'),
+        (1, (FILE_ROWS + " Gemini, Microsoft 365 Copilot, not Gemini, Microsoft 365 Copilot, Perplexity",))),
+    ("a row whose link has other words, the outline following",
+        follow('<td>Claude Code</td><td><a href="#plugin">Plugin</a>', '<td>Claude Code</td><td><a href="#plugin">Add-on</a>',
+               '. 7 "Plugin"', '. 7 "Add-on"'),
+        (1, ("the row Claude Code offers Add-on, which is none of Skill zip, Skill, Instruction file, Plugin "
+             + ROW_WORDS,))),
+    ("a row with no link in its second cell, the outline following",
+        follow('<td>Perplexity</td><td><a href="#instruction-file">Instruction file</a>',
+               "<td>Perplexity</td><td>Instruction file",
+               '. 6 "Perplexity"\n. 5 td\n. 6 a href="#instruction-file"\n. 7 "Instruction file"',
+               '. 6 "Perplexity"\n. 5 td\n. 6 "Instruction file"'),
+        (1, ("the row Perplexity holds 0 links in its second cell, not 1.", FILE_ROWS))),
+    ("the line on the rows that offer the instruction file removed, the outline following",
+        follow(f"<p>{ROWS_LINE}</p>\n", "", f'. 1 p\n. 2 "{ROWS_LINE}"\n', ""),
+        (1, (f"the page holds the line {ROWS_LINE!r} 0 " + FILE_LINE,))),
+    ("a flat zip under site/downloads", create("site/downloads/cleanlanguage-flat.zip", "x"),
+        (1, ("site/downloads holds cleanlanguage-flat.zip; " + FURTHER_ZIP,))),
+    ("a flat zip under site/downloads that the outline records",
+        both(create("site/downloads/cleanlanguage-flat.zip", "x"),
+             edit(OUTLINE, "! flat-zip none\n", "! flat-zip cleanlanguage-flat.zip\n")), 0),
+    ("another zip under site/downloads beside a flat zip that the outline records",
+        both(create("site/downloads/cleanlanguage-other.zip", "x"),
+             edit(OUTLINE, "! flat-zip none\n", "! flat-zip cleanlanguage-flat.zip\n")),
+        (1, ("site/downloads holds cleanlanguage-other.zip; " + FURTHER_ZIP,))),
+    ("the line on the rows removed while the outline records a flat zip, the outline following",
+        both(follow(f"<p>{ROWS_LINE}</p>\n", "", f'. 1 p\n. 2 "{ROWS_LINE}"\n', ""),
+             edit(OUTLINE, "! flat-zip none\n", "! flat-zip cleanlanguage-flat.zip\n")), 0),
+    ("site/downloads removed", lambda root: shutil.rmtree(root / "site/downloads"),
+        (1, "site/downloads could not be listed, so the zips that it holds cannot be read")),
+    # plugin_line_problems(): each of the 2 plugin lines is exactly its text, and they stand in their order.
+    ("the texts of the 2 plugin lines exchanged, the outline following",
+        both(exchange(PAGE, PLUGIN_ADD, PLUGIN_GET), exchange(OUTLINE, PLUGIN_ADD, PLUGIN_GET)),
+        (1, ("code#plugin-add" + PLUGIN_LINE, "code#plugin-get" + PLUGIN_LINE))),
+    ("the ids of the 2 plugin lines exchanged, the outline following",
+        both(exchange(PAGE, "plugin-add", "plugin-get"), exchange(OUTLINE, "plugin-add", "plugin-get")),
+        (1, ("code#plugin-add" + PLUGIN_LINE, "code#plugin-get" + PLUGIN_LINE, PLUGIN_ORDER))),
+    ("a word added to the first plugin line, the outline following",
+        follow(PLUGIN_ADD + "</code>", PLUGIN_ADD + " now</code>", f'"{PLUGIN_ADD}"', f'"{PLUGIN_ADD} now"'),
+        (1, ("code#plugin-add" + PLUGIN_LINE,))),
+    # copy_problems(): each Copy button names an id of its own, on 1 element, and would copy the text of the pre
+    # that holds it.
+    ("the 2nd Copy button naming plugin-add, the outline following",
+        follow('data-copy="plugin-get"', 'data-copy="plugin-add"', 'data-copy="plugin-get"', 'data-copy="plugin-add"'),
+        (1, ("2 Copy buttons name the id plugin-add; " + COPY_TWICE,
+             f"the Copy button for plugin-add would copy {PLUGIN_ADD!r}, not {PLUGIN_GET!r}, " + COPY_TEXT))),
+    ("a Copy button naming an id that no element carries, the outline following",
+        follow('data-copy="say-code"', 'data-copy="say-gone"', 'data-copy="say-code"', 'data-copy="say-gone"'),
+        (1, ("the Copy button for say-gone " + COPY_NO_ID,))),
+    ("a Copy button after its pre, the outline following",
+        both(change_line('data-copy="say-code"', lambda line: re.sub(r"(<button .*</button>)</pre>", r"</pre>\1", line)),
+             edit(OUTLINE, '. 4 button class="copy" type="button" data-copy="say-code"',
+                  '. 3 button class="copy" type="button" data-copy="say-code"'),
+             edit(OUTLINE, 'AGENTS.md" hidden\n. 5 "Copy"', 'AGENTS.md" hidden\n. 4 "Copy"')),
+        (1, ("the Copy button for say-code stands in no pre.",))),
+    # block_problems(): the chat block holds 1,500 characters at most, and the code block differs from it only on
+    # line 3, which ends with the plugin sentence.
+    ("the chat block at 1,500 characters, the outline following",
+        follow(CHAT_LINE_END, CHAT_LINE_END + "xx", CHAT_LINE_END, CHAT_LINE_END + "xx"), 0),
+    ("the chat block at 1,501 characters, the outline following",
+        follow(CHAT_LINE_END, CHAT_LINE_END + "xxx", CHAT_LINE_END, CHAT_LINE_END + "xxx"), (1, (BLOCK_SIZE,))),
+    ("a rule deleted from the code block only, the outline following",
+        both(edit_last(PAGE, QUOTED_RULE + "\n", ""), edit_last(OUTLINE, f'. 5 "{QUOTED_RULE}"\n', "")),
+        (1, (BLOCK_LINE.format(12),))),
+    ("line 3 of the code block without the plugin sentence, the outline following",
+        follow(PLUGIN_SENTENCE, "Use the CleanLanguage skill.", PLUGIN_SENTENCE, "Use the CleanLanguage skill."),
+        (1, (BLOCK_LINE.format(3),))),
+    ("the code block without its id, the outline following",
+        follow('<code id="say-code" ', "<code ", '. 4 code id="say-code" ', ". 4 code "),
+        (1, ("the page holds 0 elements with the id say-code, not 1.", "the Copy button for say-code " + COPY_NO_ID))),
+    # size_problems(): the button states the size of the hosted zip of a published release and no size with the
+    # placeholder; each instruction file keeps to the limit that the page states beside its link, and the full
+    # file has the size stated there. A file that gives no size fails.
+    ("the button stating another size, the outline following",
+        button_words(OTHER_SIZE, f'"Download the skill {OTHER_SIZE}"'), (1, (BUTTON_SIZE + "Download the skill " + OTHER_SIZE,))),
+    ("the 8k instruction file at 8,000 characters", pad(MD_FILES[1], 8000), 0),
+    ("the 8k instruction file at 8,001 characters", pad(MD_FILES[1], 8001),
+        (1, (MD_FILES[1] + " holds 8,001" + OVER_LIMIT + "8,000.",))),
+    ("the 11k instruction file at 11,001 characters", pad(MD_FILES[0], 11001),
+        (1, (MD_FILES[0] + " holds 11,001" + OVER_LIMIT + "11,000.",))),
+    ("the 8k instruction file that is not UTF-8", lambda root: (root / MD_FILES[1]).write_bytes(b"\xff"),
+        (1, (MD_FILES[1] + " could not be read as UTF-8: ",))),
+    ("a folder in place of the 11k instruction file", folder_at(MD_FILES[0]),
+        (1, ("the link /downloads/cleanlanguage-instructions-11k.md " + NO_FILE,
+             MD_FILES[0] + " is not a regular file" + NO_SIZE))),
+    ("the full instruction file removed", remove("site/downloads/cleanlanguage-instructions.md"),
+        (1, (OUTLINED, "the link /downloads/cleanlanguage-instructions.md " + NO_FILE,
+             "site/downloads/cleanlanguage-instructions.md could not be read: "))),
+    ("the limit beside the link to the 8k file stating 9,000 characters, the outline following",
+        follow("(at most 8,000 characters)", "(at most 9,000 characters)",
+               '" (at most 8,000 characters)"', '" (at most 9,000 characters)"'),
+        (1, (FILE_SIZE + "cleanlanguage-instructions-8k.md says (at most 9,000 characters), not (at most 8,000 "
+             "characters).",))),
+    # The hosted zip is read only while the record holds a published checksum: there the gate fails closed on a
+    # zip that is missing or is no regular file, and with the placeholder it passes without the zip.
+    *([("the hosted zip removed", remove(HOSTED_ZIP),
+        (1, (OUTLINED, HOSTED + f" {SITE_VERSION}, {HOSTED_ZIP}, could not be read: "))),
+       ("a folder in place of the hosted zip", folder_at(HOSTED_ZIP),
+        (1, (OUTLINED, HOSTED + f" {SITE_VERSION}, {HOSTED_ZIP}, is not a regular file; "))),
+       # The page as the builder writes it where the zip gives no size: the outline passes, and the rule alone refuses.
+       ("the hosted zip removed, the button stating no size",
+        both(remove(HOSTED_ZIP), button_words("(zip)", '"Download the skill ({size.zip})"')),
+        (1, (HOSTED + f" {SITE_VERSION}, {HOSTED_ZIP}, could not be read: ",)))]
+      if HOSTED_ZIP in FILES and PUBLISHED else []),
+    *([("the hosted zip removed, the record holding the placeholder", remove(HOSTED_ZIP), 0)]
+      if HOSTED_ZIP in FILES and not PUBLISHED else []),
+    # hash_fold_problems(): with a published checksum the 2 hash commands name the zip of the record and the
+    # checksum link is that zip's; with the placeholder the page links no .sha256 file; in either state the page
+    # shows no checksum value and no element with the class sum. The cases of each state run in that state, and
+    # the case of the record set to the other state runs in both.
+    *([("the Windows hash command naming the zip of another version, the outline following",
+        follow(f"Get-FileHash cleanlanguage-{SITE_VERSION}.zip", f"Get-FileHash cleanlanguage-{SUM_VERSION}.zip",
+               '"Get-FileHash {zip_name} -Algorithm SHA256"', f'"Get-FileHash cleanlanguage-{SUM_VERSION}.zip -Algorithm SHA256"'),
+        (1, (HASH_COMMAND.format("check-win") + f"Get-FileHash cleanlanguage-{SITE_VERSION}.zip -Algorithm SHA256`.",))),
+       ("the shasum command without -c, the outline following",
+        follow("shasum -a 256 -c cleanlanguage", "shasum -a 256 cleanlanguage",
+               '"shasum -a 256 -c {zip_name}.sha256"', '"shasum -a 256 {zip_name}.sha256"'),
+        (1, (HASH_COMMAND.format("check") + f"shasum -a 256 -c cleanlanguage-{SITE_VERSION}.zip.sha256`.",))),
+       ("the link to the checksum file of another version, the outline following",
+        follow(f'<a href="{ZIP_URL}.sha256"', f'<a href="{OTHER_URL}.sha256"',
+               'a href="{sum_url}"', f'a href="{OTHER_URL}.sha256"'),
+        (1, (f"the page links {OTHER_URL}.sha256, " + OTHER_SUM,))),
+       ("the record set to the placeholder, the page and the outline keeping the published fold",
+        both(set_release(SITE_VERSION, "0" * 64), one_state_outline,
+             button_words("(zip)", '"Download the skill ({size.zip})"')),
+        (1, (SUM_LINK + f" ({ZIP_URL}.sha256) while site-src/release.json holds the placeholder.",)))]
+      if PUBLISHED else
+      [("a link to a checksum file in the placeholder paragraph, the outline following",
+        follow('<p id="check">The checksum file', f'<p id="check"><a href="{ZIP_URL}.sha256">The</a> checksum file',
+               'z 3 "The checksum file', 'z 3 a href="{sum_url}"\nz 4 "The"\nz 3 " checksum file'),
+        (1, (SUM_LINK + f" ({ZIP_URL}.sha256) while site-src/release.json holds the placeholder.",))),
+       ("the record set to a published checksum, the page and the outline keeping the placeholder fold",
+        both(set_release(SITE_VERSION, SUM_CHECKSUM), one_state_outline),
+        (1, (HOSTED, HASH_COMMAND.format("check"), HASH_COMMAND.format("check-win"))))]),
+    ("a paragraph with the class sum at the end of the content, the outline following",
+        both(edit(PAGE, DOC_END, '<p class="sum">x</p>' + DOC_END), append(OUTLINE, '. 1 p class="sum"\n. 2 "x"\n')),
+        (1, (SUM_SHOWN,))),
+    ("a 64 digit value at the end of the content, the outline following",
+        both(edit(PAGE, DOC_END, f"<p>{SUM_CHECKSUM}</p>" + DOC_END), append(OUTLINE, f'. 1 p\n. 2 "{SUM_CHECKSUM}"\n')),
+        (1, (SUM_SHOWN,))),
+    # fold_problems(): the page holds 2 folds, each closed, with its summary first, and no fold or summary carries
+    # an id. The page attribute pin refuses open and an id on a details too, whatever the outline says.
+    ("open on the first fold, the outline following",
+        follow("<details><summary>", "<details open><summary>", ". 1 details\n", ". 1 details open\n"),
+        (1, ("a details carries the attribute 'open', " + NONE_GIVEN, FOLDS))),
+    ("the instruction-file id moved to its details, the outline following",
+        both(follow("<details><summary>", '<details id="instruction-file"><summary>',
+                    ". 1 details\n", '. 1 details id="instruction-file"\n'),
+             follow('<p id="instruction-file">', "<p>", '. 2 p id="instruction-file"\n', ". 2 p\n")),
+        (1, ("a details carries the attribute 'id', " + NONE_GIVEN,
+             "a details carries the id instruction-file; " + FOLD_ID))),
+    ("a 3rd fold at the end of the content, the outline following",
+        both(edit(PAGE, DOC_END, "<details><summary>More</summary><p>x</p></details>" + DOC_END),
+             append(OUTLINE, '. 1 details\n. 2 summary\n. 3 "More"\n. 2 p\n. 3 "x"\n')),
+        (1, ("the page holds 3 details, 3 of them closed with 1 summary, first in it; " + FOLDS,))),
+    ("a paragraph before the summary of the first fold, the outline following",
+        follow("<details><summary>", "<details><p>Note.</p><summary>",
+               ". 1 details\n", '. 1 details\n. 2 p\n. 3 "Note."\n'),
+        (1, ("the page holds 2 details, 1 of them closed with 1 summary, first in it; " + FOLDS,))),
+    # id_problems(): each id that the outline records as kept stands, none that it records as retired is back,
+    # each in-page link names an id, and the copilot id is on the row of Microsoft 365 Copilot.
+    ("the claude id removed, the outline following",
+        follow('<tr id="claude">', "<tr>", '. 4 tr id="claude"\n', ". 4 tr\n"),
+        (1, ("the id claude is missing; tools/install-page-outline.txt " + KEPT,))),
+    ("the retired id test on the lead paragraph, the outline following",
+        follow(LEAD, '<p class="meta" id="test">', '. 1 p class="meta"\n', '. 1 p class="meta" id="test"\n'),
+        (1, (RETIRED,))),
+    ("the copilot id moved to the row of Microsoft Copilot Studio, the outline following",
+        both(follow('<tr id="copilot">', "<tr>", '. 4 tr id="copilot"\n', ". 4 tr\n"),
+             follow("<tr><td>Microsoft Copilot Studio</td>", '<tr id="copilot"><td>Microsoft Copilot Studio</td>',
+                    '. 4 tr\n. 5 td\n. 6 "Microsoft Copilot Studio"', '. 4 tr id="copilot"\n. 5 td\n. 6 "Microsoft Copilot Studio"')),
+        (1, (COPILOT,))),
+    ("an in-page link to an id that no element carries, the outline following",
+        follow('use the <a href="#instruction-file">', 'use the <a href="#instruction-files">',
+               '. 4 a href="#instruction-file"', '. 4 a href="#instruction-files"'),
+        (1, ("the link #instruction-files" + NO_ID,))),
     # What stands around div.doc: the main holds div.wrap alone and that holds div.doc alone, each element around
     # div.doc carries exactly its attributes and values, and no text sits directly in the body, main or div.wrap.
+    # The class vh on div.wrap hides the content, so the line on the rows that offer the instruction file is not
+    # shown, and the gate's row_kind_problems() names that too.
     ("div.wrap with a further class", edit(PAGE, '<div class="wrap"><div class="doc">',
-        '<div class="wrap vh"><div class="doc">'), (1, (ANCESTORS,))),
+        '<div class="wrap vh"><div class="doc">'), (1, (ANCESTORS, FILE_LINE))),
     ("the html element with a further class", edit(PAGE, HTML, HTML.replace("site-cleanlanguage", "site-cleanlanguage fresh")),
         (1, (ANCESTORS,))),
     ("a paragraph after div.doc in div.wrap", edit(PAGE, DOC_END, DOC_END.replace("</div></div>", "</div><p>Note.</p></div>")),
@@ -1731,14 +2112,16 @@ CASES = [
     ("rail.js with another attribute", edit(PAGE, "</head>",
         f'<script src="/assets/baseline/rail.js?v={BASELINE}" type="module" defer></script>\n</head>'), 1),
     # The rule pin reads only the 3 baseline stylesheets and site.css, so no other loads, and site.css only with a
-    # content token of 12 hex digits; the page must link site.css in that form. The gate does not count the links, so
-    # a 2nd link to site.css with another such token passes.
+    # content token of 12 hex digits; the page must link site.css in that form. The gate counts the stylesheet links
+    # of the page, so a 2nd link to site.css with another such token fails.
     ("site.css without its content token", edit(PAGE, "</head>", '<link rel="stylesheet" href="/assets/site.css?w=1">\n</head>'),
         (1, OTHER_SHEET)),
     ("site.css with a token of 11 hex digits", edit(PAGE, "</head>", '<link rel="stylesheet" href="/assets/site.css?v=0123456789a">\n</head>'),
         (1, OTHER_SHEET)),
     ("a 2nd link to site.css, with another token of 12 hex digits",
-        edit(PAGE, "</head>", '<link rel="stylesheet" href="/assets/site.css?v=0123456789ab">\n</head>'), 0),
+        edit(PAGE, "</head>", '<link rel="stylesheet" href="/assets/site.css?v=0123456789ab">\n</head>'),
+        (1, (SHEET_COUNT,))),
+    ("a 2nd link to fonts.css, as the first is written", edit(PAGE, FONTS, FONTS + "\n" + FONTS), (1, (SHEET_COUNT,))),
     ("the page without its link to site.css", edit(PAGE, SITE_LINK, ""), (1, "no stylesheet link is written as")),
     ("the link to site.css only inside a comment", edit(PAGE, SITE_LINK, "<!--" + SITE_LINK + "-->"),
         (1, "no stylesheet link is written as")),
@@ -2179,6 +2562,7 @@ CASES = [
         lambda root: edit(PAGE, span_of(root, PAGE, MODIFIED, '">'), MODIFIED + '2000-01-01">')(root)), 0),
     # The shape rules of release_record(): each malformed site-src/release.json stops the gate with exit 3 before
     # any result line.
+    ("site-src/release.json missing", remove(RELEASE_JSON), (3, "site-src/release.json does not exist")),
     ("site-src/release.json that is not UTF-8",
         lambda root: (root / RELEASE_JSON).write_bytes(b"\xff"), (3, "site-src/release.json could not be read")),
     ("site-src/release.json that is not valid JSON", write(RELEASE_JSON, "{"),
@@ -2278,7 +2662,12 @@ CASES = [
 ]
 # Faults the gate passes, and the words of the gate's docstring that name each (compared with runs of whitespace
 # read as 1 space).
-RESIDUALS = []
+RESIDUALS = [
+    ("the brand link of the header with another address",
+        edit(PAGE, '<a class="brand" href="/"', '<a class="brand" href="/use/"'), OUTSIDE_LINK),
+    ("a link of the footer with another address",
+        edit(PAGE, 'href="https://aiqt.ai/"', 'href="https://example.org/"'), OUTSIDE_LINK),
+]
 # Faults to a copy of STYLESHEETS and PIN_FILE for stylesheet_problems(), the comparison of the committed stylesheets
 # with RULE_PIN, and the words that its problems must hold, each in 1 of them; none for none. Each rule is named as
 # that comparison names it: a pinned rule by its file name and preludes, a rule the pin does not hold by its text.
