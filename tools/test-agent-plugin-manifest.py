@@ -73,7 +73,7 @@ each error of a fixed set: for each other errno that the errno module names
 on the running platform (ENOSPC, EINVAL and EROFS among them) and for the
 number 1 above the highest that the module names, an OSError with that
 errno, a message and a path; 1 OSError with no errno, whose message is
-"AF_UNIX path too long", which is what Python raises for a socket path
+"AF_UNIX path too long", which is what Python raises for an address
 longer than a socket address holds; and 1 ValueError, which is not an
 OSError, whose message is "embedded null character in path". A skip on any
 error of that set fails it; the residuals below name what it does not
@@ -86,12 +86,14 @@ FD_FOLDER/N/ and the last part of the path, where N is a descriptor of the
 socket's folder. That address has to fit in a socket address too. Any
 other error of the first bind is raised, and so is that one where
 FD_FOLDER is not a folder. FD_FOLDER is /proc/self/fd, except in
-test_bind_socket_order, which sets it to a path in the fixture. That case
-requires that order and both raises, with stand-ins for socket.socket and
-os.open and no socket made. test_bind_socket_in_long_folder requires 2 real
-sockets in a folder whose name alone is longer than a socket address
-holds; it skips where /proc/self/fd is not a folder, and where the OS
-refuses to make the first socket.
+test_bind_socket_order, which sets it to the fixture root or to a path in
+it. That case requires that order and both raises, with stand-ins for
+socket.socket and os.open and no socket made.
+test_bind_socket_in_long_folder requires 2 real sockets in a folder whose
+name alone is longer than a socket address holds; it skips where
+/proc/self/fd is not a folder, where os has no O_PATH, and where the OS
+refuses to make the first socket. test_long_folder_case_skips_without_o_path
+takes os.O_PATH away and requires that the case skips.
 The script then prints, after unittest's summary, each skip that unittest
 recorded, with the test's id, which for a subtest carries its parameters, so
 each skipped subtest is named once.
@@ -263,7 +265,8 @@ def bind_socket(path: Path) -> None:
     of ``path``. That whole address still has to fit in a socket address,
     so a last part that fits alone can still fail. Any other error of the
     first bind is raised, and so is that one where FD_FOLDER is not a
-    folder."""
+    folder. An error of the os.open of the folder is raised in place of
+    that one."""
     with socket.socket(socket.AF_UNIX) as listener:
         try:
             listener.bind(str(path))
@@ -853,8 +856,8 @@ class AgentPluginManifestTest(unittest.TestCase):
         # tries no other error for a raise: an OSError with a message and a
         # path for each other errno that the errno module names and for the
         # number 1 above the highest it names, 1 OSError with no errno whose
-        # message is "AF_UNIX path too long" (as Python raises for a socket
-        # path longer than a socket address holds) and 1 ValueError, which
+        # message is "AF_UNIX path too long" (as Python raises for an
+        # address longer than a socket address holds) and 1 ValueError, which
         # is not an OSError, whose message is "embedded null character in
         # path". A skip counts as a pass in unittest, so a skip on any of
         # them is caught here and fails the subtest; a skip only on an error
@@ -1017,11 +1020,13 @@ class AgentPluginManifestTest(unittest.TestCase):
         # made while the folder has mode 0o300, nothing else in that
         # folder, and the open descriptors of the process as they were
         # before. It skips where /proc/self/fd, named here and not read
-        # from FD_FOLDER, is not a folder, and where the OS refuses to make
-        # the first socket.
+        # from FD_FOLDER, is not a folder, where os has no O_PATH, and
+        # where the OS refuses to make the first socket.
         fd_folder = "/proc/self/fd"
         if not os.path.isdir(fd_folder):
             self.skipTest(f"{fd_folder} is not a folder, so bind_socket names the whole path only")
+        if not hasattr(os, "O_PATH"):
+            self.skipTest("os has no O_PATH, with which bind_socket opens the folder of the socket")
         folder = gate.REPO_ROOT / ("long-" + "x" * 120)
         folder.mkdir()
         node = folder / "socket"
@@ -1036,6 +1041,22 @@ class AgentPluginManifestTest(unittest.TestCase):
         self.assert_real_kind(folder / "second", "socket")
         self.assertEqual(sorted(os.listdir(fd_folder)), before)
         self.assertEqual(sorted(os.listdir(folder)), ["second", "socket"])
+
+    def test_long_folder_case_skips_without_o_path(self):
+        # With os.O_PATH taken away for the call, the case above must skip:
+        # an AttributeError from bind_socket fails this case. Where
+        # /proc/self/fd is not a folder, the case above skips for that
+        # reason first.
+        present = hasattr(os, "O_PATH")
+        if present:
+            flag = os.O_PATH
+            del os.O_PATH
+        try:
+            with self.assertRaises(unittest.SkipTest):
+                self.test_bind_socket_in_long_folder()
+        finally:
+            if present:
+                os.O_PATH = flag
 
     def test_licence_copy_device_fails(self):
         # A character device with the numbers of /dev/null reads as empty

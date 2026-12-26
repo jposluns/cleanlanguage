@@ -35,7 +35,7 @@ CleanLanguage uses 1 canonical skill definition for Claude, ChatGPT, Gemini, Cop
 - **Claude:** download the packaged Skill, upload it through Claude's Skills interface, and turn it on if there is a switch.
 - **ChatGPT:** create or upload a Skill using the CleanLanguage instructions.
 - **Gemini:** create a skill manually and paste the portable instructions into it, or install the Agent Skill through Gemini CLI.
-- **Copilot Studio:** create an agent and upload the full skill zip (recommended). **Microsoft 365 Copilot agent:** create the agent, paste the 8k instructions, and add the full standard as reference.
+- **Copilot Studio:** create an agent and upload the full skill zip (recommended). **Microsoft 365 Copilot agent:** create the agent, paste `cleanlanguage-instructions-8k.md` as the instructions, and add the full standard as reference.
 - **Other AI systems:** use the portable instructions as custom instructions, project knowledge, or a system prompt.
 
 See [INSTALL.md](INSTALL.md) for complete setup instructions.
