@@ -13,12 +13,22 @@ a first-column line that is not a URL pattern, such as a header written without
 its indent; a header name that is not an HTTP token; a header line after a
 blank line inside a rule, which a blank line ends; invalid UTF-8; and an
 unreadable file. HeadersGateTest also runs the gate on the repository's own
-``site/_headers`` (test_repository_headers_pass). OwnedRulesTest
-pins check 7 in both directions, each owned rule required while its file is
-hosted under ``site/downloads/`` and refused while it is not, and the state
-with nothing hosted; StrayNameTest pins its listing of every other hosted
-cleanlanguage name, refused as the writer and check 9 refuse it. The tests
-run offline with the standard library.
+``site/_headers`` (test_repository_headers_pass). DraftRuleTest pins checks 5
+and 6: the exact ``/draft/*`` rule passes and a changed one fails, and a rule
+that detaches ``X-Robots-Tag``, or sets it where the draft is served, fails.
+OwnedRulesTest pins check 7 in both directions, each owned rule required
+while its file is hosted under ``site/downloads/`` and refused while it is
+not, and the state with nothing hosted; PairedOwnedRulesTest pins the rules
+of the hosted skill zip and its ``.zip.sha256`` sidecar in the same 2
+directions, that a hosted plugin sidecar demands its rule and that the 4
+hosted instructions files demand none; PairLatchTest pins the pair latch: a
+hosted zip or sidecar at or above ``FIRST_PAIRED_VERSION``, or in a layout
+that hosts any skill-family file or sidecar, fails without the 3 other files
+of its pair, 1 lone plugin zip below that version passes and 2 fail, and
+``SHA256SUMS`` is hosted exactly while a zip or a sidecar is; StrayNameTest
+pins its listing of every other hosted cleanlanguage name, refused as the
+writer and check 9 refuse it. The tests run offline with the standard
+library.
 """
 
 from __future__ import annotations
@@ -1055,14 +1065,16 @@ class PairLatchTest(unittest.TestCase):
                          ".zip.sha256 sidecars.")
 
     def test_a_hosted_family_without_sha256sums_fails(self):
-        # SHA256SUMS is the record of the hosted zips: a hosted family name without it fails, below the latch as
-        # at it.
-        for name in ("cleanlanguage-plugin-1.0.18.zip", self.LATCHED):
+        # SHA256SUMS is the record of the hosted zips: a hosted family name without it fails, a plugin zip below the
+        # latch as at it, a skill zip and the sidecar of either family.
+        for name in ("cleanlanguage-plugin-1.0.18.zip", self.LATCHED, "cleanlanguage-1.0.19.zip",
+                     "cleanlanguage-1.0.19.zip.sha256", f"{self.LATCHED}.sha256"):
             with self.subTest(name=name):
                 self.tearDown()
                 self.setUp()
                 self.host(name)
-                self.expect_fail(GOOD_LINES + zip_rule_lines(name),
+                rule = sidecar_rule_lines(name) if name.endswith(".sha256") else zip_rule_lines(name)
+                self.expect_fail(GOOD_LINES + rule,
                                  f"site/downloads/{name} is hosted, but site/downloads/SHA256SUMS, the record of "
                                  "the hosted zips, is absent.")
 
@@ -1098,11 +1110,11 @@ class PairLatchTest(unittest.TestCase):
 
 
 class StrayNameTest(unittest.TestCase):
-    """Check 7 lists every site/downloads name OWNED_PATTERN covers, the same names the writer (family_entries and
-    stray_entries of tools/set-release-links.py) and check 9 of tools/check-release-links.py list: a hosted
-    cleanlanguage name of neither family fails (exit 1), with its owned-pattern rule as without one and never as a
-    rule for a file that is not hosted, and an entry at any listed name that is not a regular file exits 3, so a
-    stray never passes this gate alone."""
+    """Check 7 lists every site/downloads name OWNED_PATTERN covers; the writer (family_entries and stray_entries of
+    tools/set-release-links.py) and check 9 of tools/check-release-links.py list each of those names but SHA256SUMS,
+    whatever the type of its entry: a hosted cleanlanguage name of neither family fails (exit 1), with its
+    owned-pattern rule as without one and never as a rule for a file that is not hosted, and an entry at any listed
+    name that is not a regular file exits 3, so a stray never passes this gate alone."""
 
     setUp = HeadersGateTest.setUp
     tearDown = HeadersGateTest.tearDown

@@ -1,0 +1,25 @@
+Bind the test socket at a path too long for a socket address (#391)
+
+tools/test-agent-plugin-manifest.py bound the Unix socket of
+test_licence_copy_socket_fails by its whole path. Python raises the
+error "AF_UNIX path too long" for a path longer than a socket address
+holds, as under a TMPDIR with a long path, and make_node raises that
+error, so the case then errored and the suite ended with exit 1.
+
+bind_socket binds the whole path first, as before. Only when that bind
+raises an OSError with no errno, as Python does for such a path, and
+FD_FOLDER is a folder, it now binds FD_FOLDER/N/ and the last part of
+the path, where N is a descriptor of the socket's folder. FD_FOLDER is
+/proc/self/fd. That address has to fit in a socket address too. Any
+other error of the first bind is raised, and so is that one where
+FD_FOLDER is not a folder.
+
+A new case, test_bind_socket_order, sets FD_FOLDER to a path in the
+fixture and requires that order and both raises, with stand-ins for
+socket.socket and os.open and no socket made. A second new case,
+test_bind_socket_in_long_folder, requires 2 real sockets in a folder
+whose name alone is longer than a socket address holds, the second
+made while the folder has mode 0300, and the open descriptors of the
+process as they were before. It skips where /proc/self/fd is not a
+folder, and where the OS refuses the first socket with EPERM, EACCES,
+EOPNOTSUPP or ENOSYS.
