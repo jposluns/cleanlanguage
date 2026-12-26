@@ -39,9 +39,8 @@ The tool fails closed. It refuses, naming the reason:
    are for a checker that breaks by mistake: the checker is trusted code
    of this repository and runs inside this process, so a checker written
    to mislead the tool is not guarded against. A mistake of the checker
-   that shows outside the load and the call of format_problem, such as a
-   VERSION that is a pattern of bytes, ends the run with a traceback and
-   exit 1, with no reason named;
+   that this entry does not name, such as a VERSION that is a pattern of
+   bytes, has no refusal of its own;
 2. a release-notes folder that is missing, is not a folder, is a symbolic link
    or cannot be listed;
 3. an entry of that folder that is a symbolic link, is not a regular file, is
@@ -78,9 +77,9 @@ gathers it into CHANGELOG.md.
 
 Usage: build-changelog.py [--check]. Without an option it writes CHANGELOG.md.
 With --check it writes nothing, whatever the result, and exits 1 when
-CHANGELOG.md is not the generated text. Exit 0 on success, 1 with the reason
-on standard error, and 2 on a usage error. tools/test-build-changelog.py tests
-it.
+CHANGELOG.md is not the generated text. Exit 0 on success, 1 on a refusal,
+with its reason on standard error, and 2 on a usage error.
+tools/test-build-changelog.py tests it.
 """
 
 from __future__ import annotations

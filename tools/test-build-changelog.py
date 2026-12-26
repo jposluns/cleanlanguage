@@ -10,25 +10,14 @@ the first; and that neither the header nor the committed CHANGELOG.md holds a
 private reference, as the PRIVATE_REFERENCE pattern of
 tools/release-notes-text.py reads it.
 
-Besides the repository case, 3 cases load the text of
-tools/release-notes-text.py, the checker that holds the release notes format
-and its private reference rule, in this process. 2 of them call its
-format_problem on each bullet line below, as a 1-line notes file of version
-1.0.11: every line of PRIVATE_LINES must be refused with a reason that quotes
-the text the case names, and every line of PLAIN must pass. The third, the
-case of a note that breaks the format, calls it for the reason that the tool
-must then give. 4 more cases load the tool in this process: 2 load its text
-and call its read_regular or its write with a stand-in for the os module,
-and 2, the case of the 3 fixture notes and the case of the hard link, load
-its file through header(), for the header of the text that they expect. 1
-case calls report, the function of this file that prints the result of the
-suite. Every case but the repository case, the 2 that call format_problem on
-each bullet line, the 2 with the stand-in and the 1 that calls report copies
-the tool and the checker into a temporary tree, writes the notes and
-CHANGELOG.md that the case sets, runs the tool, or for 1 case the checker,
-there with python3 -I as a separate process, and compares its exit status,
-its standard error and, where the case says so, the bytes of CHANGELOG.md
-or of the whole tree with what the case expects. The cases:
+The cases that the list below places in this process load the text of the
+tool or of tools/release-notes-text.py, the checker that holds the release
+notes format and its private reference rule, there, or call report, the
+function of this file that prints the result of the suite. Each other case
+but the repository case copies the tool and the checker into a temporary
+tree, writes the notes and CHANGELOG.md that the case sets, and runs the
+tool, or for 1 case the checker, there with python3 -I as a separate
+process. The cases:
 
 - the generated text of 3 fixture notes is exactly the expected bytes: the
   versions ordered by their numbers, so 1.0.10 comes before 1.0.9, the empty
@@ -149,9 +138,8 @@ private reference check, which the case of a private reference through the
 tool and the case of the checker run on its own must each catch. The other
 controls of the checker change PRIVATE_REFERENCE, and the case of the rule
 in this process must then fail: the refusing case for a control that
-narrows the rule, the passing case for one that widens it. Every
-alternative of the pattern has a control that removes it, by putting a
-pattern that matches nothing in its place: each of the 4 forms, todo and
+narrows the rule, the passing case for one that widens it. Every alternative
+of the pattern has a control that removes it: each of the 4 forms, todo and
 done inside the first form, and row, item, entry, entries and decision
 inside the fourth. Further controls narrow a part of a form: the plural of
 todo, row, item and decision; the any-case flag of the second and the
@@ -167,7 +155,8 @@ named <version>.md, where the version is 2 or more numbers joined by dots:
 any other entry is a failure that names it, and the remaining checks still
 run.
 
-Exit 0 when every case passes; 1 otherwise, naming each failing case.
+Exit 0 when no case and no negative control fails; 1 otherwise, naming each
+failure.
 """
 
 from __future__ import annotations
@@ -1037,7 +1026,7 @@ CONTROLS = (
      case_private),
     ("the private reference check of the checker, run as the publish step runs it", CHECKER.name,
      PRIVATE_CHECK, "        private = None\n", case_publish_check),
-    # Each alternative of PRIVATE_REFERENCE removed: a pattern that matches nothing takes its place.
+    # Each alternative of PRIVATE_REFERENCE removed.
     ("form 1, todo or done in capitals", CHECKER.name, CAPITALS, '    rf"(?!)"\n', case_rule_refuses),
     ("form 2, todo and a number", CHECKER.name, LIST_NUMBER, '    rf"|(?!)"\n', case_rule_refuses),
     ("form 3, a decision id", CHECKER.name, DECISION_ID, '    rf"|(?!)"\n', case_rule_refuses),

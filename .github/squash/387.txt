@@ -97,7 +97,7 @@ to the plugin family, and is not cleanlanguage-plugin-, digits and
 dots that start with a digit, and .zip or .zip.sha256: the globs of
 the script do not take a name such as cleanlanguage-plugin-v1.0.18.zip.
 When SKILL.md at HEAD names a version that is not in that form, a lone
-plugin zip below 1.0.19 stops the run with a message that says so.
+plugin zip below 1.0.19 stops the run.
 
 The comments on below_first_paired and above_first_paired say that the
 Python tools compare a number of more than 18 digits, where the script
@@ -321,8 +321,7 @@ root, runs neither the refusals of a denied read nor the 2 controls of
 those last 2, and the suite says so in the last line that it prints,
 on a passing and on a failing run; 1 case holds those lines. The
 reader of the notes names of the repository case refuses 2.md, as the
-tool does. The docstring counts 3 cases that load the checker in the
-process of the test besides the repository case.
+tool does.
 
 tools/test-skill-version-consumers.py: 1 case reads the syntax tree of
 the file and requires every literal git commit list to hold -c
