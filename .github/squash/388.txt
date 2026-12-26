@@ -24,7 +24,9 @@ It fails where a text holds the name in 2 words. It reads so each
 .html file under site-src/ and each built page: once whole, so that
 an attribute, a comment and a script count, and once with a space
 for each br start tag and with every other tag taken away. A > in a
-quoted attribute value does not end a tag. It reads each .json file
+quoted attribute value does not end a tag. It looks for tags up to
+the last > of the text only, and 1 case holds the reading of a page
+that ends in a cut tag to 60 seconds. It reads each .json file
 under site-src/ by its parsed strings, the commentary of /examples/
 among them. In each reading it resolves character references, takes
 format characters such as the zero-width space and the soft hyphen
@@ -33,9 +35,10 @@ unless the test names it with a reason. The group leaves out the 4
 built pages whose content the generator makes from the skill's
 files: /examples/, /channels/, /checklist/ and /for-ai/.
 
-It holds the texts above as exact pieces of the built pages /use/
-and /install/, each found once: on /use/ the label, the h1 and the
-lead line, with the page rail on 1 line between them, and on
+It holds the texts above and the title of /use/ as exact pieces of
+the built pages /use/ and /install/, each found once: on /use/ the
+title and, as 1 piece, the label, the h1 and the lead line with the
+page rail on 1 line between the h1 and the lead line, and on
 /install/ the title, the label with the h1, and the closing block up
 to the end of its line. Of the rail it holds the start tag, nav with
 the class rail and the aria-label On this page, at the start of the

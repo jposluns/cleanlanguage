@@ -2625,11 +2625,12 @@ def check_nav_hidden(failures: list[str]) -> int:
 
 # The project's name on the pages, by the owner's ruling: 1 word, CleanLanguage. NAME_TWO_WORDS is the earlier form.
 # The texts the ruling fixes, each as the generator writes it into the built page, line ends included: on /use/ the
-# label with the h1 (USE_HEAD) and the earlier h1's sentence as the lead line (USE_LEAD), with the generator's page
-# rail on 1 line between them (USE_RAIL: its start tag and its end tag); on /install/ the title (INSTALL_TITLE), the
-# label with the h1 (INSTALL_HEAD) and the closing block with its link to /use/, up to the end of its line
-# (INSTALL_NEXT).
+# title (USE_TITLE), the label with the h1 (USE_HEAD) and the earlier h1's sentence as the lead line (USE_LEAD), with
+# the generator's page rail on 1 line between the h1 and the lead line (USE_RAIL: its start tag and its end tag); on
+# /install/ the title (INSTALL_TITLE), the label with the h1 (INSTALL_HEAD) and the closing block with its link to
+# /use/, up to the end of its line (INSTALL_NEXT).
 NAME_TWO_WORDS = "Clean Language"
+USE_TITLE = "<title>Use CleanLanguage | CleanLanguage.ai</title>"
 USE_HEAD = '<p class="lbl first">Use</p>\n<h1>Use CleanLanguage</h1>\n'
 USE_RAIL = ('<nav class="rail" aria-label="On this page">', "</nav>")
 USE_LEAD = '\n<p class="lead">The same facts, in fewer words.</p>'
@@ -2638,9 +2639,10 @@ INSTALL_HEAD = '<p class="lbl first">Install</p>\n<h1>Install CleanLanguage</h1>
 INSTALL_NEXT = ('<div class="next"><p>Try the standard on your own writing.</p><a class="start" href="/use/">Next: Use '
                 'CleanLanguage <span class="arrow" aria-hidden="true">&rarr;</span></a></div></div></div>\n')
 # (built page, name, pattern): project_name_problems() finds each pattern exactly once in its page. Each is 1 exact
-# text, but that of /use/, which holds any text without a line end between the 2 tags of USE_RAIL: the rail starts
-# its line with its start tag and ends it with its end tag.
+# text, but that of /use/ with the h1, which holds any text without a line end between the 2 tags of USE_RAIL: the
+# rail starts its line with its start tag and ends it with its end tag.
 NAME_PIECES = (
+    ("use/index.html", "the title", re.escape(USE_TITLE)),
     ("use/index.html", "the label, the h1, 1 line and the lead line",
      re.escape(USE_HEAD + USE_RAIL[0]) + "[^\n]*" + re.escape(USE_RAIL[1] + USE_LEAD)),
     ("install/index.html", "the title", re.escape(INSTALL_TITLE)),
@@ -2765,6 +2767,8 @@ BUILT_FAULTS = (
      "use/index.html holds 2 title start tags"),
     ("no title on /use/", "use/index.html", "<title>Use CleanLanguage | CleanLanguage.ai</title>\n", "",
      "use/index.html holds 0 title start tags"),
+    ("an empty title on /use/", "use/index.html", USE_TITLE, "<title></title>",
+     "use/index.html holds the title 0 times"),
     ("the h1 of /install/ without the name", "install/index.html", "<h1>Install CleanLanguage</h1>",
      "<h1>Install</h1>", "install/index.html holds the label and the h1 0 times"),
     ("another label before the h1 of /install/", "install/index.html", '<p class="lbl first">Install</p>',
@@ -2799,9 +2803,28 @@ BUILT_FAULTS = (
      INSTALL_NEXT.removesuffix("\n") + '<p class="lbl">Next</p>\n',
      "install/index.html holds the closing block 0 times"),
 )
+# (name, built page, text at which the page is cut, text that ends it, the start of the problem it must give): the
+# page ends in a cut tag, a < and 10 attributes with quoted values and no > after them, and before it the 2 words
+# stand with a tag between them, which only reading (b) of earlier_name() counts. NAME_CHILD is the program that
+# check_project_name() runs for this page as a process of its own, which is ended after NAME_BOUND seconds: it loads
+# the test file that its first argument names, which does not run main(), and prints as JSON what
+# project_name_problems() gives for the root and the build that its other 2 arguments name.
+CUT_PAGE = ("a built page that ends in a cut tag", "about/index.html", ABOUT_H1,
+            "<h1>About Clean <span>Language</span></h1><a" + "".join(f' b{number} = "p = q = r"' for number in range(10)),
+            "the built page about/index.html names")
+NAME_CHILD = ("import importlib.util, json, sys\nfrom pathlib import Path\n"
+              "spec = importlib.util.spec_from_file_location('test_build_site', sys.argv[1])\n"
+              "module = importlib.util.module_from_spec(spec)\nspec.loader.exec_module(module)\n"
+              "print(json.dumps(module.project_name_problems(Path(sys.argv[2]), Path(sys.argv[3]))))\n")
+NAME_BOUND = 60
 # A tag as earlier_name() reads it: a < and all up to the next >. A > does not end the tag where it stands in a
 # quoted value, 1 that follows an = with white space between them or none. The group holds the letters, digits and
-# underscores directly after the <: br, in any letter case, in a br start tag.
+# underscores directly after the <: br, in any letter case, in a br start tag. A quote that does not close before the
+# last > of the text opens no value: it is a character like any other, and the next > ends the tag. earlier_name()
+# searches the text up to its last > only. There each < has a > after it and each value closes before that >, so
+# the first way in which the pattern reads a tag ends at a >, and it takes no choice back. After a < with no > after
+# it the pattern would try each way to read each = in turn, and check_project_name() holds the reading of such a
+# page (CUT_PAGE) to NAME_BOUND seconds.
 NAME_TAG = re.compile(r"""<(\w*)(?:[^>=]|=\s*(?:"[^"]*"|'[^']*')?)*>""")
 # A class attribute as class_count() reads it: the word class in any letter case, an = with white space around it
 # or none, and the value up to its closing quote or, where it starts with no quote, up to white space or a >.
@@ -2816,8 +2839,10 @@ def earlier_name(text: str) -> int:
     which holds the zero-width characters and the soft hyphen), then each run of white space folded to 1 space
     (white space as str.split() reads it, which holds the no-break space). Not seen: the 2 words in other letter
     case; put together by a script or a style sheet; or with a br end tag, the content of an element that is not
-    shown or a comment that holds a > between them."""
-    shown = NAME_TAG.sub(lambda tag: " " if tag.group(1).lower() == "br" else "", text)
+    shown or a comment that holds a > between them. Reading (b) looks for tags in the text up to its last > only,
+    in 1 pass: the text after that > holds no tag and stays as it is."""
+    end = text.rfind(">") + 1
+    shown = NAME_TAG.sub(lambda tag: " " if tag.group(1).lower() == "br" else "", text[:end]) + text[end:]
     return max(" ".join("".join(character for character in html.unescape(reading)
                                 if unicodedata.category(character) != "Cf").split()).count(NAME_TWO_WORDS)
                for reading in (text, shown))
@@ -2892,8 +2917,9 @@ def check_project_name(failures: list[str]) -> int:
     """A build of the fixture root gives project_name_problems() no problem; with each fault of NAME_FAULTS in the
     copy, the build still exits 0 and project_name_problems() gives a problem that starts as that fault says, or
     none where it says None; and with each fault of BUILT_FAULTS in the build of the committed sources, it gives
-    such a problem. It reads the built markup and the sources, not a browser. It counts as 1 case for the committed
-    sources and 1 for each fault."""
+    such a problem. With the page of CUT_PAGE cut in that build, NAME_CHILD, run as a process of its own, gives such
+    a problem within NAME_BOUND seconds, at which the process is ended. It reads the built markup and the sources,
+    not a browser. It counts as 1 case for the committed sources, 1 for each fault and 1 for the cut page."""
     for name, relative, old, new, start in (("the committed sources", None, "", "", None),) + NAME_FAULTS:
         with tempfile.TemporaryDirectory() as scratch:
             root = make_root(Path(scratch))
@@ -2919,7 +2945,23 @@ def check_project_name(failures: list[str]) -> int:
                 (out / page).write_bytes(committed)
                 if not any(problem.startswith(start) for problem in problems):
                     failures.append(f"project name, {name}: no problem that starts with {start!r} ({problems})")
-    return 1 + len(NAME_FAULTS) + len(BUILT_FAULTS)
+            if relative is None:
+                name, page, old, new, start = CUT_PAGE
+                text = (out / page).read_text(encoding="utf-8")
+                (out / page).write_text(text[:text.index(old)] + new, encoding="utf-8")
+                try:
+                    result = subprocess.run([sys.executable, "-I", "-c", NAME_CHILD, __file__, str(root), str(out)],
+                                            capture_output=True, text=True, timeout=NAME_BOUND)
+                except subprocess.TimeoutExpired:
+                    failures.append(f"project name, {name}: no answer within {NAME_BOUND} seconds")
+                    continue
+                if result.returncode != 0:
+                    failures.append(f"project name, {name}: the process gave exit {result.returncode} "
+                                    f"({result.stderr.strip()[-200:]})")
+                elif not any(problem.startswith(start) for problem in json.loads(result.stdout)):
+                    failures.append(f"project name, {name}: no problem that starts with {start!r} "
+                                    f"({result.stdout.strip()})")
+    return 2 + len(NAME_FAULTS) + len(BUILT_FAULTS)
 
 
 def check_generator_about(failures: list[str]) -> int:
