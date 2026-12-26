@@ -22,27 +22,36 @@ of elements.
 
 It fails where a text holds the name in 2 words. It reads so each
 .html file under site-src/ and each built page: once whole, so that
-an attribute, a comment and a script count, once without its tags
-and once with a space for each tag. It reads each .json file under
-site-src/ by its parsed strings, the commentary of /examples/ among
-them. In each reading it resolves character references, takes format
-characters such as the zero-width space and the soft hyphen away,
-and folds white space. Any other file under site-src/ fails unless
-the test names it with a reason. The group leaves out the 4 built
-pages whose content the generator makes from the skill's files:
-/examples/, /channels/, /checklist/ and /for-ai/.
+an attribute, a comment and a script count, and once with a space
+for each br start tag and with every other tag taken away. A > in a
+quoted attribute value does not end a tag. It reads each .json file
+under site-src/ by its parsed strings, the commentary of /examples/
+among them. In each reading it resolves character references, takes
+format characters such as the zero-width space and the soft hyphen
+away, and folds white space. Any other file under site-src/ fails
+unless the test names it with a reason. The group leaves out the 4
+built pages whose content the generator makes from the skill's
+files: /examples/, /channels/, /checklist/ and /for-ai/.
 
 It holds the texts above as exact pieces of the built pages /use/
 and /install/, each found once: on /use/ the label, the h1 and the
-lead line, with the 1 line that the generator writes between them,
-and on /install/ the title, the label with the h1, and the closing
-block up to the end of its line. Each of the 2 pages holds no
-comment and, letter case ignored, 1 h1 start tag and 1 title start
-tag. /use/ holds 1 class attribute with the word lead, and /install/
-1 with the word next and 1 with the word start. The group does not
-see a name that a script or a style sheet puts together, or an
-element around a piece that hides it. tools/test-install-page.py
-writes the new name in 1 fixture paragraph.
+lead line, with the page rail on 1 line between them, and on
+/install/ the title, the label with the h1, and the closing block up
+to the end of its line. Of the rail it holds the start tag, nav with
+the class rail and the aria-label On this page, at the start of the
+line and the end tag at its end; the content between them is free.
+Each of the 2 pages holds no comment and, letter case ignored, 1 h1
+start tag and 1 title start tag. /use/ holds 1 class attribute with
+the word lead, and /install/ 1 with the word next and 1 with the
+word start. tools/test-install-page.py writes the new name in 1
+fixture paragraph.
+
+The group does not see the 2 words in other letter case, a name that
+a script or a style sheet puts together, or the 2 words with a br end
+tag, the content of an element that is not shown or a comment that
+holds a > between them. It does not see an element around or before
+a piece, or in the page rail, that hides it, or a text added beside
+a piece that none of these counts reads, such as a second label.
 
 The 2-word form, Clean Language, stays in 3 groups of files.
 
@@ -68,4 +77,5 @@ and of 5 tests, 3 earlier landing texts and the 2 logo files under
 site/assets/. The 5 tools count tools/check-agent-plugin-manifest.py
 and leave out the changelog builder, tools/build-portable-text.py and
 tools/check-portable-text-sync.sh. tools/test-build-site.py holds the
-2-word form as the one that it refuses.
+2-word form as the one that it refuses, and this landing text holds
+it where it names it.
