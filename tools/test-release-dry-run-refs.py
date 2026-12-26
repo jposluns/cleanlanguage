@@ -395,9 +395,9 @@ number has 19 digits, and the second puts the 4 files of a pair of version 0.00.
 fixture's lone plugin zip. Each of these 2 runs must fail with exit 1, without the success message,
 with exactly the script's message that a file is hosted under a version that is not X.Y.Z in
 canonical form as its last line, which names the plugin zip in the first run and the skill zip in the
-second. The third commit adds cleanlanguage-plugin-v0.8.0.zip, whose name holds no digit after the
-prefix, and that run must fail in the same way, with exactly the script's message that the file is
-hosted under a name that starts with cleanlanguage-plugin and is not that of a plugin zip of a
+second. The third commit adds cleanlanguage-plugin-v0.8.0.zip, whose name holds no digit directly
+after the prefix, and that run must fail in the same way, with exactly the script's message that the
+file is hosted under a name that starts with cleanlanguage-plugin and is not that of a plugin zip of a
 version or of its sidecar. The fourth commit sets the Version line of SKILL.md to 1.00.0 and keeps
 the fixture's lone plugin zip of version 0.9.0, and that run must fail in the same way, with exactly
 the script's message that the version at HEAD is not in that form and cannot be compared with
@@ -2765,7 +2765,7 @@ class FailClosedCases(unittest.TestCase):
                  f"release-dry-run: {long_zip} is hosted under the version {long_version}, {form}, {stops}"),
                 ("a leading zero", pair, [lone], "1.0.0",
                  f"release-dry-run: {pair[0]} is hosted under the version 0.00.1, {form}, {stops}"),
-                ("no digit after the prefix", [lettered], [], "1.0.0",
+                ("no digit directly after the prefix", [lettered], [], "1.0.0",
                  f"release-dry-run: {lettered} is hosted under a name that starts with cleanlanguage-plugin and is "
                  "not cleanlanguage-plugin-X.Y.Z.zip or cleanlanguage-plugin-X.Y.Z.zip.sha256, so the dry run stops "
                  "instead of keeping or evicting a file by that name"),

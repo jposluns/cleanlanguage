@@ -3953,9 +3953,12 @@ class HostedPairTest(unittest.TestCase):
                           "no skill zip is hosted")
 
     def test_no_checksum_line_is_demanded_beside_a_malformed_sums_under_the_placeholder(self):
-        # The tree of the paired pre-tag window passes. With its SHA256SUMS cut to the first line, the version that
-        # the file names cannot be read, so check 9 names the file and demands no /download/checksum line: the line
-        # to the published .sha256 of the release due is the line that the window refuses once the file is whole.
+        """The tree of the paired pre-tag window passes. With its SHA256SUMS cut to the first line, check 9 takes no
+        version from the file, so it names the file and demands no /download/checksum line: the line
+        to the published .sha256 of the release due is the line that the window refuses once the file is whole.
+        Checks 5 and 6 still report there, on purpose, since an unvalidated pair exempts nothing: check 5 that
+        site/_redirects holds no release-asset URL, and check 6 the name of the hosted skill zip in SHA256SUMS and
+        in site/_redirects. The case holds those 3 lines beside the line of check 9, 4 problems in all."""
         self.pre_tag()
         self.host_pair("1.0.13")
         self.set_current("1.0.13")
@@ -3965,7 +3968,15 @@ class HostedPairTest(unittest.TestCase):
         sums = self.downloads() / "SHA256SUMS"
         self.write(sums, sums.read_text(encoding="utf-8").split("\n")[0] + "\n")
         self.assert_fails("site/downloads/SHA256SUMS is not 2 lines in sha256sum form")
-        self.assertNotIn("/download/checksum", self.run_gate()[1])
+        output = self.run_gate()[1]
+        self.assertNotIn("/download/checksum", output)
+        self.assertEqual([line for line in output.split("\n") if line.startswith("  - ")],
+                         ["  - site/_redirects contains no release-asset URL",
+                          "  - site/downloads/SHA256SUMS is not 2 lines in sha256sum form, '<sha256>  "
+                          "cleanlanguage-<version>.zip' and then '<sha256>  cleanlanguage-plugin-<version>.zip'",
+                          "  - site/downloads/SHA256SUMS names the file cleanlanguage-1.0.13.zip, but SKILL.md says "
+                          "1.0.14",
+                          "  - site/_redirects names the file cleanlanguage-1.0.13.zip, but SKILL.md says 1.0.14"])
 
     def test_the_paired_published_state_passes_with_a_kept_older_pair(self):
         self.publish("1.0.14")
@@ -4215,8 +4226,9 @@ class StrayEntryTest(unittest.TestCase):
     (short_path_problems), and a hosted leading-zero version alias, whose spelling the canonical version components
     refuse; an entry at a real instructions file name that is not a regular file exits 3. A name that starts with
     cleanlanguage-plugin and is no version-named zip or sidecar is such a stray, and beside a SHA256SUMS that is not
-    2 well-formed lines the strays and the short paths are still judged, but for /download/checksum in the paired
-    layout under the zero placeholder (HostedPairTest). On the fixture of ReleaseSourceTest."""
+    2 well-formed lines the strays are still judged, and each short path whose rule does not need the version that
+    the file names. HostedPairTest holds the state in which /download/checksum is not judged. On the fixture of
+    ReleaseSourceTest."""
 
     NAMES = ReleaseSourceTest.NAMES
     setUp = ReleaseSourceTest.setUp
