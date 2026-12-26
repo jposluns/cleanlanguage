@@ -44,9 +44,12 @@ Gem. Only /install/ gets a new date.
 
 tools/build-site.py writes the hash fold and the size on the button:
 zip, N KB while the release record holds a published checksum and the
-zip under site/downloads/ has it as its SHA-256, else zip alone. It
-admits 3 more attributes, 7 more class names and a 2nd form of the
-copy button, after a code in a pre. It no longer writes 3 sentences
+zip under site/downloads/ has it as its SHA-256; zip alone while the
+checksum is the placeholder, nothing has the zip's name there or the
+file has another SHA-256. With a published checksum, a folder or a
+link of that name stops the build with exit 3. It admits 3 more
+attributes, 7 more class names and a 2nd form of the copy button,
+after a code in a pre. It no longer writes 3 sentences
 on download checksums, sets the 3 tokens for the checksums of the
 instruction files or counts h3 sections: the page has none.
 
@@ -89,11 +92,13 @@ held them on the install page, which fails if it has the sentence.
 tools/set-release-links.py: 1 comment names the verify page, and the
 docstring lists what the 2 pages show of a release.
 
-tools/check-release-checksum-live.py: 1 comment names the verify
-page as the page that links the plugin zip.
+tools/check-release-checksum-live.py: 2 comments and 1 docstring name
+the verify page as the page that links the plugin zip, and so does 1
+comment of tools/test-release-checksum-live.py.
 
 tools/test-release-links.py moves its cases with those 2 rules and
-adds 2, on the install page with the links or with the sentence.
+adds 2, on the install page with the links or with the sentence. 2 of
+its comments no longer name parts that the install page lost.
 
 tools/release-dry-run.sh asserts on the install page the start of the
 button text and the shasum command, not the version label and the

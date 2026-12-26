@@ -2141,7 +2141,9 @@ def outline_values() -> list[tuple[str, str]]:
     each formed from the version of site-src/release.json as release_tokens() of tools/build-site.py forms it; then
     the 2 sizes, each replaced only with the brackets round it: ({size.zip}), which is "zip, N KB" for the zip of
     that name under site/downloads/ while the record holds a published checksum and that file is a regular file
-    whose SHA-256 is that checksum, and "zip" otherwise, as zip_size() of tools/build-site.py gives it; and
+    whose SHA-256 is that checksum, and "zip" otherwise (with a published checksum, where the entry of that name is
+    not a regular file, a symbolic link included, zip_size() of tools/build-site.py gives no text and raises
+    Unreadable); and
     ({size.full}), "N KB" for site/downloads/cleanlanguage-instructions.md. N is the size of the file in bytes,
     divided by 1000 and rounded as round() rounds it. A size whose file cannot be read is left out, so the page's
     line that states it differs from the outline's."""

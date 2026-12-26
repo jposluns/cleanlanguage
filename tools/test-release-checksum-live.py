@@ -5376,7 +5376,7 @@ class ConditionalPassTest(unittest.TestCase):
         self.assertEqual(code, 3, (out, err))
         self.assertIn("check-release-checksum-live: site/verify is a symbolic link, not a folder\n", err)
 
-    # --- The GitHub plugin zip the install page links to ---------------------
+    # --- The GitHub plugin zip the verify page links to ----------------------
 
     def github_zip_case(self, assets):
         """The published state of release CURRENT, unhosted, with CURRENT taken as the first plugin release, the

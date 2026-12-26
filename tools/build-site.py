@@ -503,9 +503,10 @@ comes before its ``span.t``. After the class pins,
   and whose content is only the text ``Copy``, as the committed sources
   write it, or, in the second form that the install page uses
   (``copy_beside_code()``), on a ``button.copy`` with ``hidden`` that holds
-  only the text ``Copy``, last in a ``pre.oneline`` or ``pre.asktext`` whose
-  only other child is a ``code`` with the ``id`` that is the button's value
-  and that holds no text of its own; ``site-src/assets/site.css`` sets the
+  only the text ``Copy``, last in a ``pre.oneline`` or ``pre.asktext`` that
+  holds no text of its own other than whitespace and whose only other child
+  is a ``code`` with the ``id`` that is the button's value;
+  ``site-src/assets/site.css`` sets the
   button back to ``position: static`` there, so a browser shows it in source
   order (``COPY_BUTTON_PIN``): ``copy.js`` selects every
   ``button[data-copy]``, shows it and, on a copy, replaces its content with
@@ -2932,7 +2933,8 @@ def placement_pin(shape: PageScan, where: str, logo_alt: str | None) -> None:
     it) that holds text other than whitespace directly, or children outside its slots, in their order, each filled
     at most once; with a data-copy attribute other than on a button.copy whose value is its parent's id and whose
     content is only the text Copy (COPY_BUTTON_PIN); or with an img in a div.hero-art whose alt text is not logo_alt.
-    Each refusal names where the start tag starts."""
+    On a button that copy_beside_code() reads as the second form of the copy button, neither the class name copy nor
+    the data-copy attribute is refused. Each refusal names where the start tag starts."""
     for index, (tag, classes, attrs, at, parent, after) in enumerate(shape.elements):
         above = shape.elements[parent] if parent is not None else None
         beside = copy_beside_code(shape, index)
@@ -3285,7 +3287,9 @@ def zip_size(root: Path, release: dict) -> str:
     """What the install page's download button says of the skill zip (size.zip): "zip, N KB", with N KB as file_kb()
     gives it for the zip of the release hosted under site/downloads/, when release.json holds a published checksum
     and that file has it as its SHA-256; otherwise "zip" alone, with no size: while the checksum is the zero
-    placeholder, while no file has the zip's name there, and while the file there has another SHA-256."""
+    placeholder, while nothing has the zip's name there, and while the file there has another SHA-256. With a
+    published checksum, an entry of that name that is not a regular file, such as a folder or a symbolic link, raises
+    Unreadable (exit 3), as file_sha256() reads it."""
     name = release["release.zip_name"]
     if release["release.checksum"] == PLACEHOLDER_CHECKSUM:
         return "zip"

@@ -490,7 +490,7 @@ INSTRUCTIONS = re.compile(r"cleanlanguage-instructions(?:-(?:8|11|29)k)?\.md")
 HOSTED_SKILL_LINE = re.compile(r"/downloads/(?:SHA256SUMS[^ \n]*|cleanlanguage(?!-plugin)"
                                r"(?!-instructions(?:-(?:8|11|29)k)?\.md(?=$| ))"
                                r"(?!(?:-instructions\.txt|-short\.md|(?:-(?:8|11|29)k)?\.md)(?=$| ))[^ \n]*)")
-# The first release that publishes the plugin zip and SHA256SUMS on GitHub. From this version on, the install page
+# The first release that publishes the plugin zip and SHA256SUMS on GitHub. From this version on, the verify page
 # links to the plugin zip of the release it names, and the published state downloads that zip and checks it against
 # the published SHA256SUMS (github_plugin_zip_code).
 FIRST_PLUGIN_RELEASE = "1.0.17"
@@ -1447,7 +1447,7 @@ def published_plugin_assets(tag: str, version: str) -> tuple[str, bytes]:
 
 
 def github_plugin_zip_code(tag: str, version: str, skill_digest: str | None = None) -> int:
-    """Download the GitHub plugin zip ``cleanlanguage-plugin-<version>.zip`` of release ``tag``, the file the install
+    """Download the GitHub plugin zip ``cleanlanguage-plugin-<version>.zip`` of release ``tag``, the file the verify
     page links to, with its published ``.sha256`` and the published ``SHA256SUMS``, and check that the zip hashes to
     the digest of that ``.sha256`` and to the plugin line of that ``SHA256SUMS``, and that the skill line of that
     ``SHA256SUMS`` gives ``skill_digest``, the skill digest the caller has verified, when given. Returns 0 when

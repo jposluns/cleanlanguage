@@ -1052,8 +1052,8 @@ class VersionParseTest(unittest.TestCase):
 
     def test_stale_bare_file_name_fails(self):
         # A version-named file name written out bare, outside any URL, must
-        # name the current version. This is the install page's example
-        # download name, which once kept the old version after a release.
+        # name the current version. An earlier install page had such a name
+        # as an example, which once kept the old version after a release.
         self._write_consistent_site(
             f'<a href="{self._valid_url("1.0.14")}">dl</a>\n'
             "<p>for example <code>cleanlanguage-1.0.13.zip</code></p>\n"
@@ -1112,7 +1112,7 @@ class VersionParseTest(unittest.TestCase):
                 self.assertIn(expected, out)
 
     def test_stale_bare_plugin_zip_name_fails(self):
-        # The plugin zip's name written out bare, as in the install page's hash commands, is held to the release as
+        # The plugin zip's name written out bare, here in a hash command, is held to the release as
         # the skill zip's is; a name inside a plugin zip link is judged as a link, not again as a bare name.
         base = "https://github.com/jposluns/cleanlanguage/releases/download/"
 
