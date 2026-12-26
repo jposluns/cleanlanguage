@@ -314,14 +314,14 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "tools" / "run_all_checks.sh"
 # The sha256 of the committed bytes of SCRIPT; a reviewer records a new digest only after reading
 # the change to SCRIPT.
-SCRIPT_SHA256 = "62f7e47835e0bc1ebc0d2c722243f91a0b01140a14107818032516048a9bdaaf"
+SCRIPT_SHA256 = "af74e9b6005751ed1038733444c1b522305f68326d06b12039061a21f7ffe0bb"
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 PIN_WORKFLOW = WORKFLOWS / "plugin-validate.yml"
 STAGED_RUN = "\n".join((
     "set -euo pipefail",
     'staged="$(mktemp -d)"',
     'mkdir -p "${staged}/skills"',
-    'cp -r cleanlanguage/skills/cleanlanguage "${staged}/skills/cleanlanguage"',
+    'cp -r cleanlanguage/skills/. "${staged}/skills/"',
     'claude plugin validate "${staged}/skills" --strict',
 ))
 # The install step of plugin-validate.yml, which the exception below is keyed on: it installs the
@@ -568,7 +568,7 @@ EXCEPTIONS = {
     ("plugin-validate.yml", "claude --version"):
         ("plugin_manifests", "the script reads claude --version and compares it with the pin", MANIFESTS_WORDS),
     ("plugin-validate.yml", STAGED_RUN):
-        ('claude plugin validate "${staged}/skills" --strict', "the script stages the skill the same way",
+        ('claude plugin validate "${staged}/skills" --strict', "the script stages every skill the same way",
          MANIFESTS_WORDS),
     ("pr-text.yml", 'python3 -I tools/check-pr-text.py --event "$GITHUB_EVENT_PATH"'):
         ("python3 -I tools/test-check-pr-text.py",
