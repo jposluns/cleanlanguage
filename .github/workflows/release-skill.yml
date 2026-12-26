@@ -386,6 +386,49 @@ jobs:
               release_date_tool_failed "${prc}" "probing it"
             fi
           fi
+          # Whether this release has a flat zip is read from dist/ alone, as
+          # the package step left it: at its start the packager removes each
+          # regular file in dist/ named cleanlanguage-flat-X.Y.Z.zip or as
+          # the .sha256 of one, and it moves cleanlanguage-flat-<version>.zip
+          # and its .sha256 there only when its flat_due reads the version
+          # as due. The release has the 2 flat assets when dist/ holds both
+          # names as regular files, and none when it holds neither name. Any
+          # other state is refused here, before this step reads or changes a
+          # tag or a release. The 3 lists below are empty for a release with
+          # no flat zip, so each list of assets further down is then its 7
+          # names. A flat file of another version in dist/ is in no list.
+          flat_zip="cleanlanguage-flat-${VERSION}.zip"
+          flat_assets=()
+          flat_uploads=()
+          flat_patterns=()
+          if [ -f "dist/${flat_zip}" ] && [ ! -L "dist/${flat_zip}" ] \
+            && [ -f "dist/${flat_zip}.sha256" ] && [ ! -L "dist/${flat_zip}.sha256" ]; then
+            flat_assets=("${flat_zip}" "${flat_zip}.sha256")
+            flat_uploads=("dist/${flat_zip}" "dist/${flat_zip}.sha256")
+            flat_patterns=(--pattern "${flat_zip}" --pattern "${flat_zip}.sha256")
+          elif [ -e "dist/${flat_zip}" ] || [ -L "dist/${flat_zip}" ] \
+            || [ -e "dist/${flat_zip}.sha256" ] || [ -L "dist/${flat_zip}.sha256" ]; then
+            echo "dist/ holds ${flat_zip} or ${flat_zip}.sha256, but not both as regular files; the packager writes both or neither." >&2
+            echo "Refusing to go on with ${RELEASE_TAG}: this step has read or changed no tag and no release." >&2
+            exit 1
+          fi
+          # The first name in the asset list $1 that starts cleanlanguage-flat-
+          # and is not 1 of flat_assets, or nothing: a flat asset on the
+          # release that dist/ does not hold.
+          stray_flat_asset() { # asset-list
+            local name known
+            while IFS= read -r name; do
+              [[ "${name}" == cleanlanguage-flat-* ]] || continue
+              for known in "${flat_assets[@]}"; do
+                if [ "${name}" = "${known}" ]; then
+                  continue 2
+                fi
+              done
+              printf '%s\n' "${name}"
+              return 0
+            done <<< "$1"
+            return 0
+          }
           # The commit we built and will publish. Normalize GITHUB_SHA to a
           # commit id: a pushed annotated tag can set GITHUB_SHA to the tag
           # object rather than the commit, and every tag comparison below then
@@ -464,7 +507,7 @@ jobs:
               # grep -q exits on its first match, so a here-string (not a printf
               # pipe) avoids a SIGPIPE that set -o pipefail would turn into a
               # present asset reported as missing on a long asset list.
-              for asset in cleanlanguage.zip cleanlanguage.zip.sha256 "cleanlanguage-${VERSION}.zip" "cleanlanguage-${VERSION}.zip.sha256" "cleanlanguage-plugin-${VERSION}.zip" "cleanlanguage-plugin-${VERSION}.zip.sha256" SHA256SUMS; do
+              for asset in cleanlanguage.zip cleanlanguage.zip.sha256 "cleanlanguage-${VERSION}.zip" "cleanlanguage-${VERSION}.zip.sha256" "cleanlanguage-plugin-${VERSION}.zip" "cleanlanguage-plugin-${VERSION}.zip.sha256" "${flat_assets[@]}" SHA256SUMS; do
                 grep -qxF -- "${asset}" <<< "${published_assets}" || {
                   echo "Published release ${RELEASE_TAG} is missing the asset ${asset}." >&2
                   echo "This workflow never changes a published release, so it cannot be completed in place; cut a corrective new version." >&2
@@ -472,6 +515,13 @@ jobs:
                   exit 1
                 }
               done
+              stray="$(stray_flat_asset "${published_assets}")"
+              if [ -n "${stray}" ]; then
+                echo "Published release ${RELEASE_TAG} carries the asset ${stray}, which is not a flat file that dist/ holds for version ${VERSION}." >&2
+                echo "This workflow never changes a published release, so it cannot be corrected in place; cut a corrective new version." >&2
+                echo "${SUPERSEDED_RELEASE_ADVICE}" >&2
+                exit 1
+              fi
               verify_dir="$(mktemp -d)"
               trap 'rm -rf "${verify_dir}"' EXIT
               gh release download "${RELEASE_TAG}" --dir "${verify_dir}" --clobber \
@@ -481,6 +531,7 @@ jobs:
                 --pattern "cleanlanguage-${VERSION}.zip.sha256" \
                 --pattern "cleanlanguage-plugin-${VERSION}.zip" \
                 --pattern "cleanlanguage-plugin-${VERSION}.zip.sha256" \
+                "${flat_patterns[@]}" \
                 --pattern "SHA256SUMS"
               verify_published_asset() {
                 zip="$1"; manifest="$2"
@@ -513,6 +564,13 @@ jobs:
                 || { echo "The published release ${RELEASE_TAG} fails verification against its own published checksums. This workflow never republishes a published release; cut a corrective new version." >&2; echo "${SUPERSEDED_RELEASE_ADVICE}" >&2; exit 1; }
               verify_published_asset "cleanlanguage-plugin-${VERSION}.zip" "cleanlanguage-plugin-${VERSION}.zip.sha256" \
                 || { echo "The published release ${RELEASE_TAG} fails verification against its own published checksums. This workflow never republishes a published release; cut a corrective new version." >&2; echo "${SUPERSEDED_RELEASE_ADVICE}" >&2; exit 1; }
+              # The flat zip, when the release has one, is held to its own
+              # published manifest in the same way. SHA256SUMS does not name
+              # it.
+              if [ "${#flat_assets[@]}" -ne 0 ]; then
+                verify_published_asset "${flat_assets[0]}" "${flat_assets[1]}" \
+                  || { echo "The published release ${RELEASE_TAG} fails verification against its own published checksums. This workflow never republishes a published release; cut a corrective new version." >&2; echo "${SUPERSEDED_RELEASE_ADVICE}" >&2; exit 1; }
+              fi
               # SHA256SUMS must be exactly the 2 versioned manifests joined in
               # LC_ALL=C name order (the skill zip's sorts first), each line
               # byte-equal to its manifest; the manifests are bound to the
@@ -646,6 +704,7 @@ jobs:
             "dist/cleanlanguage-${VERSION}.zip.sha256" \
             "dist/cleanlanguage-plugin-${VERSION}.zip" \
             "dist/cleanlanguage-plugin-${VERSION}.zip.sha256" \
+            "${flat_uploads[@]}" \
             dist/SHA256SUMS \
             --title "Clean Language ${RELEASE_TAG}" \
             --notes-file "release-notes/${VERSION}.md"
@@ -655,8 +714,18 @@ jobs:
           # in dist/ it was uploaded from, so the staged digests bind every
           # published asset. A missing or altered upload refuses the run
           # before it can end green; the release is already public then, and
-          # the remedy is a corrective new version.
+          # the remedy is a corrective new version. A listed asset that
+          # stray_flat_asset names refuses the run in the same way. The count
+          # in the line printed after the loop is the number of assets the
+          # loop compared.
           published_assets="$(gh release view "${RELEASE_TAG}" --json assets --jq '.assets[].name')"
+          stray="$(stray_flat_asset "${published_assets}")"
+          if [ -n "${stray}" ]; then
+            echo "::error::Release ${RELEASE_TAG} is published, but it carries the asset ${stray}, which is not a flat file that dist/ holds for version ${VERSION}." >&2
+            echo "This workflow never changes a published release, so it cannot be corrected in place; cut a corrective new version." >&2
+            echo "${SUPERSEDED_RELEASE_ADVICE}" >&2
+            exit 1
+          fi
           first_dir="$(mktemp -d)"
           trap 'rm -rf "${first_dir}"' EXIT
           gh release download "${RELEASE_TAG}" --dir "${first_dir}" --clobber \
@@ -666,8 +735,10 @@ jobs:
             --pattern "cleanlanguage-${VERSION}.zip.sha256" \
             --pattern "cleanlanguage-plugin-${VERSION}.zip" \
             --pattern "cleanlanguage-plugin-${VERSION}.zip.sha256" \
+            "${flat_patterns[@]}" \
             --pattern "SHA256SUMS"
-          for asset in cleanlanguage.zip cleanlanguage.zip.sha256 "cleanlanguage-${VERSION}.zip" "cleanlanguage-${VERSION}.zip.sha256" "cleanlanguage-plugin-${VERSION}.zip" "cleanlanguage-plugin-${VERSION}.zip.sha256" SHA256SUMS; do
+          compared=0
+          for asset in cleanlanguage.zip cleanlanguage.zip.sha256 "cleanlanguage-${VERSION}.zip" "cleanlanguage-${VERSION}.zip.sha256" "cleanlanguage-plugin-${VERSION}.zip" "cleanlanguage-plugin-${VERSION}.zip.sha256" "${flat_assets[@]}" SHA256SUMS; do
             if ! grep -qxF -- "${asset}" <<< "${published_assets}" \
               || [ -L "${first_dir}/${asset}" ] || [ ! -f "${first_dir}/${asset}" ] \
               || [ -L "dist/${asset}" ] || [ ! -f "dist/${asset}" ] \
@@ -677,6 +748,7 @@ jobs:
               echo "${SUPERSEDED_RELEASE_ADVICE}" >&2
               exit 1
             fi
+            compared=$((compared + 1))
           done
           # The stable zip is an alias of the version-named zip, so the 2
           # published zips must be byte-equal, as the re-run also requires.
@@ -686,7 +758,7 @@ jobs:
             exit 1
           }
           rm -rf "${first_dir}"; trap - EXIT
-          echo "First-publication asset readback: the 7 published assets of ${RELEASE_TAG} are byte-equal to the staged dist/ files."
+          echo "First-publication asset readback: the ${compared} published assets of ${RELEASE_TAG} are byte-equal to the staged dist/ files."
           # The first-publication readback, dated or not.
           confirm_published_release "First-publication readback"
 
