@@ -123,9 +123,12 @@ traceback. A returned problem that is no plain string is refused by
 the name of its type, where the tool printed it and an object whose
 __str__ exits with status 0 ended the run with exit 0. type_name()
 reads the name as type holds it, not as an attribute that a metaclass
-can replace. A checker that ends the process with os._exit is not
-caught, nor is code of the checker that runs outside those 2 places,
-such as a module __getattr__ that exits when the tool reads VERSION.
+can replace. main() reads its option once, before it loads the
+checker, so a checker that changes sys.argv in place while it loads
+does not turn a --check over a stale CHANGELOG.md into a write. These
+refusals are for a checker that breaks by mistake: the checker is
+trusted code of this repository and runs in the process of the tool,
+so a checker written to mislead the tool is not guarded against.
 
 Site generator and install page gate
 
@@ -308,13 +311,17 @@ Other tests
 
 tools/test-build-changelog.py: cases hold a checker that exits or
 raises while it loads and inside format_problem, an error and a
-returned problem whose __str__ or type name exits with status 0, mode
+returned problem whose __str__ or type name exits with status 0, a
+returned problem of a type whose __name__ was set to a str of a
+subclass whose __str__ does, a checker that changes sys.argv in place
+while it loads and is run with --check over a stale file, mode
 0644 of the written file, the no-follow open, the type check after the
 open, the removal of the temporary file after a failed write, a notes
 folder that cannot be listed and a CHANGELOG.md that cannot be read,
 with negative controls. A user who reads a file of mode 0, such as
 root, runs neither the refusals of a denied read nor the 2 controls of
-those last 2, and the suite says so in a line after its last line. The
+those last 2, and the suite says so in the last line that it prints,
+on a passing and on a failing run; 1 case holds those lines. The
 reader of the notes names of the repository case refuses 2.md, as the
 tool does. The docstring counts 3 cases that load the checker in the
 process of the test besides the repository case.

@@ -35,10 +35,10 @@ The tool fails closed. It refuses, naming the reason:
    loads or while its format_problem checks a notes file, or whose
    format_problem returns a problem that is no plain string. The reason
    names the type of that exception or problem, and holds the text of the
-   exception only when str() gives it as a plain string. Only those 2
-   places are caught: a checker that ends the process with os._exit, or
-   whose code runs elsewhere, such as a module __getattr__ that exits when
-   the tool reads VERSION, is not;
+   exception only when str() gives it as a plain string. These refusals
+   are for a checker that breaks by mistake: the checker is trusted code
+   of this repository and runs inside this process, so a checker written
+   to mislead the tool is not guarded against;
 2. a release-notes folder that is missing, is not a folder, is a symbolic link
    or cannot be listed;
 3. an entry of that folder that is a symbolic link, is not a regular file, is
@@ -270,12 +270,13 @@ def write(text: str) -> None:
 
 
 def main(argv: list[str]) -> int:
-    if argv[1:] not in ([], ["--check"]):
+    options = argv[1:]  # read once, before the checker loads: a checker can change sys.argv in place
+    if options not in ([], ["--check"]):
         print(f"usage: {PROG} [--check]", file=sys.stderr)
         return 2
     try:
         text = render(load_checker())
-        if argv[1:] == ["--check"]:
+        if options == ["--check"]:
             current = read_regular(CHANGELOG, "CHANGELOG.md")
             if current != text.encode("utf-8"):
                 raise Refused("CHANGELOG.md is not the text generated from release-notes/;"
