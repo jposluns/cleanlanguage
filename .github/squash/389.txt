@@ -1,0 +1,57 @@
+Refuse a wrong page list in the release link writer (#389)
+
+tools/set-release-links.py reads the pages member of
+site-src/site.json, each entry and its path before it calls the
+generator. A path that was no string, such as a number or null, ended
+the writer in a traceback. A file that is no object, a pages member
+that is absent or no list, an entry that is no object and an absent
+path were refused in words that name no entry. The new page_names()
+refuses each with exit 2 in the writer's own words, an entry by its
+position counted from 1, and no file is written.
+
+tools/test-release-links.py holds that with 2 new cases in
+WriterGuardTest. The first has 23 inputs; each must exit 2 with the
+exact message and leave every file as it was, with --check and without.
+The second has 2 inputs that page_names() passes on and the generator
+refuses: a second empty path and no id.
+
+tools/test-no-private-references.py joins 2 adjacent lines after it
+drops 1 run of a comment marker from the start of the second. LEAD took
+exactly 2 hyphens as that marker, so a decision id whose first line
+ends with its hyphen was not read when the second line starts with 3 or
+more hyphens. LEAD now drops the whole run. alternatives() closed a
+character class at a closing bracket that directly follows the caret,
+so a bar after that bracket split the pattern there; it now skips the
+caret first. The checker's pattern holds no such class, so its 4 forms
+are split as before. 2 new cases hold the 2 repairs.
+
+tools/test-build-site.py gains cases, all but the last for rules that
+build() already has. A nav_hidden on the home page, and on a page taken
+out of nav with the member kept, must be refused with exit 3. The
+refusal of a nav_hidden on a page outside the bar must leave the output
+folder empty. The last starts no generator: in the unhosted copy as
+unhost() of the suite leaves it, the 3 download redirects that the case
+reads must go to the GitHub zip of site-src/release.json or to its
+.sha256, and no line of site/_redirects or site/_headers may name a
+hosted zip, sidecar or SHA256SUMS. The docstring of
+disclosure_d4_section() now names a section label where it named an
+entry label.
+
+tools/build-site.py changes in 1 comment only: the comment beside the
+rule on nav_hidden now also speaks of nav_label. No code line changes.
+
+site/README.md could be read as saying that the writer removes the
+files of an incomplete hosted pair and of the oldest pair. The writer
+holds no call that removes a file. The text now gives both removals to
+the post-release pull request and says that the writer removes none.
+
+tools/check-headers.py said in 2 docstrings that the writer and check 9
+of tools/check-release-links.py list the same names as hosted_files().
+They list each of those names but SHA256SUMS, and whatever the type of
+its entry, while hosted_files() refuses an entry that is no regular
+file. The docstrings now say so.
+
+tools/test-headers.py changes in 2 docstrings only. The module
+docstring now also names DraftRuleTest, PairedOwnedRulesTest and
+PairLatchTest, and the docstring of StrayNameTest follows the
+correction in tools/check-headers.py. The suite holds 103 cases.

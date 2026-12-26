@@ -3222,6 +3222,13 @@ INPUT_REFUSALS = (
     # as the unchanged copy does, and --check exits 1.
     ("a nav_hidden on a page outside the bar", lambda root: set_page(root, "verify", nav_hidden="CleanLanguage"),
         ("--check",), 3, f"{NAV_HIDDEN_UNLINKED_WORDS} (found 'CleanLanguage' on 'verify')"),
+    # The same on the home page, which the brand link names and no bar link does, and on a page taken out of nav
+    # with its member kept. Without the rule both build, the second with 1 bar link fewer, and --check exits 1.
+    ("a nav_hidden on the home page", lambda root: set_page(root, "home", nav_hidden="CleanLanguage"),
+        ("--check",), 3, f"{NAV_HIDDEN_UNLINKED_WORDS} (found 'CleanLanguage' on 'home')"),
+    ("a nav_hidden on a page taken out of nav",
+        lambda root: set_config(root, nav=["about", "install", "standard", "instructions"]),
+        ("--check",), 3, f"{NAV_HIDDEN_UNLINKED_WORDS} (found 'CleanLanguage' on 'demo')"),
     # site-src/examples-commentary.json is scanned as site-src/site.json is.
     ("a zero width space in the commentary of an example", set_commentary("The reassurance\u200b goes."),
         ("--check",), 3, "site-src/examples-commentary.json holds the character U+200B (general category Cf)"),
@@ -3412,6 +3419,9 @@ REFUSED_BEFORE_WRITE = (
      f"{PATH_FORM_WORDS} (found 'guide')"),
     ("a path that is the folder of the pinned baseline files", add_page(id="copy", path="assets/baseline/"),
      f"{BASELINE_PATH_WORDS} (found 'assets/baseline/')"),
+    # build() refuses this list itself, after page_entry_problems() has passed it and before it renders a page.
+    ("a nav_hidden on a page outside the bar", lambda root: set_page(root, "verify", nav_hidden="CleanLanguage"),
+     f"{NAV_HIDDEN_UNLINKED_WORDS} (found 'CleanLanguage' on 'verify')"),
 )
 
 
@@ -3419,7 +3429,7 @@ def check_refusal_before_write(failures: list[str]) -> int:
     """A refused page list leaves the output folder with nothing written: with each change of REFUSED_BEFORE_WRITE
     made to a copy, the generator, given --out, exits 3 with the words of the refusal, and the folder that --out
     names is absent or holds no entry. The unchanged copy, built the same way, writes at least 1 file there. So the
-    case fails when the generator writes an output file before it refuses 1 of these 2 lists."""
+    case fails when the generator writes an output file before it refuses 1 of these 3 lists."""
     with tempfile.TemporaryDirectory() as scratch:
         out = Path(scratch) / "out"
         result = run(make_root(Path(scratch)), "--out", str(out))
@@ -4180,7 +4190,7 @@ def disclosure_d4_section(text: str) -> str | None:
     """Section 4's own text in the source of a Disclosure page, or None if the page has no h2 element whose id attribute
     is d-4. The section starts at the first such heading, whatever its other attributes, their order or their quoting,
     and ends at whichever comes first: the next h2 element, the next element whose class attribute lists lbl as a class
-    name (such as an entry or block label; class_names() splits the attribute on ASCII whitespace only), or the end of
+    name (such as a section or block label; class_names() splits the attribute on ASCII whitespace only), or the end of
     the page. It is the page source between those points, so an h3 heading inside Section 4 does not end it, and an HTML
     comment or an attribute value inside it counts as Section 4's text. It finds tags and comments as Python's
     HTMLParser tokenizes the page, and reads a tag's attributes as HTMLParser gives them, each name in lower case and
@@ -4944,8 +4954,28 @@ def check_hosted_static_missing(failures: list[str]) -> int:
     """In the unhosted state, which the case builds in its copy (unhost), with no site/downloads/SHA256SUMS hosted, a
     static_files entry for the plugin zip of the
     release, or for SHA256SUMS, added alone fails --check (exit 1) with the message for a listed file that is
-    missing."""
+    missing. 1 more case reads the copy as unhost() leaves it: site/_redirects sends /claude/download and /download
+    to the GitHub zip of site-src/release.json (release_zip_url) and /download/checksum to its .sha256, no line of
+    site/_redirects names a zip, a .zip.sha256 sidecar or SHA256SUMS under /downloads/, and no line of site/_headers
+    is the URL pattern of one."""
     ran = 0
+    with tempfile.TemporaryDirectory() as scratch:
+        root = make_root(Path(scratch))
+        unhost(root)
+        ran += 1
+        zip_url = release_zip_url(root)
+        redirects = (root / "site/_redirects").read_bytes().decode("utf-8").split("\n")
+        targets = {fields[0]: fields[1] for fields in (line.split(" ") for line in redirects) if len(fields) == 3}
+        found = [targets.get(source) for source in ("/claude/download", "/download", "/download/checksum")]
+        if found != [zip_url, zip_url, f"{zip_url}.sha256"]:
+            failures.append(f"unhosted copy: site/_redirects sends /claude/download, /download and /download/checksum "
+                            f"to {found}, expected {zip_url}, 2 times, and then its .sha256")
+        hosted = re.compile(r"/downloads/(cleanlanguage-[^/\s]*\.zip(\.sha256)?|SHA256SUMS)")
+        headers = (root / "site/_headers").read_bytes().decode("utf-8").split("\n")
+        named = ([line for line in redirects if hosted.search(line)]
+                 + [line for line in headers if hosted.fullmatch(line)])
+        if named:
+            failures.append(f"unhosted copy: site/_redirects or site/_headers still names a hosted file: {named}")
     version = json.loads((REPO_ROOT / "site-src/release.json").read_text(encoding="utf-8"))["version"]
     for entry in (f"downloads/cleanlanguage-plugin-{version}.zip", "downloads/SHA256SUMS"):
         with tempfile.TemporaryDirectory() as scratch:

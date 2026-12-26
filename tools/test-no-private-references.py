@@ -172,7 +172,7 @@ EXEMPT = {
 REFERENCE = "a reference to the private records of the work"
 # The start of a line after a line break that the joined read drops: spaces and tabs, and 1 run of
 # a comment marker with the spaces and tabs after it.
-LEAD = re.compile(r"[ \t]*(?:(?:#+|//+|\*+|>+|;+|--)[ \t]*)?")
+LEAD = re.compile(r"[ \t]*(?:(?:#+|//+|\*+|>+|;+|--+)[ \t]*)?")
 
 
 def load_pattern(checker=CHECKER):
@@ -200,6 +200,8 @@ def alternatives(source):
             in_class = char != "]"
         elif char == "[":
             in_class = True
+            if source[index + 1:index + 2] == "^":
+                index += 1
             if source[index + 1:index + 2] == "]":
                 index += 1
         elif char == "(":
@@ -429,6 +431,9 @@ class Cases(unittest.TestCase):
     def test_the_checker_pattern_has_4_forms(self):
         self.assertEqual(len(self.forms), 4)
 
+    def test_a_bar_after_the_closing_bracket_that_follows_the_caret_of_a_class_does_not_split(self):
+        self.assertEqual(alternatives(r"a[^]|]b|c"), [r"a[^]|]b", "c"])
+
     def test_each_form_is_named_by_path_line_and_number_and_its_text_is_not_shown(self):
         for number, masked in enumerate(MASKED_FORMS, start=1):
             with self.subTest(form=number):
@@ -470,6 +475,13 @@ class Cases(unittest.TestCase):
                 self.assertTrue(failures[0].startswith("notes.md:2-3: holds form "), failures)
                 self.assertIn(" across a line break ", failures[0])
                 self.assertNotIn(unmask("i_tem"), failures[0])
+
+    def test_a_decision_id_split_before_a_run_of_3_or_more_hyphens_is_read(self):
+        for second in ("--- 0 today.", "-----0 today."):
+            with self.subTest(second=second):
+                self.put("notes.md", "First line.\n" + unmask("Follows D_-") + "\n" + second + "\n")
+                self.assertEqual(self.scan()[0], ["notes.md:2-3: holds form 3 across a line break of the refused"
+                                                  f" set of tools/release-notes-text.py, {REFERENCE}"])
 
     def test_a_form_inside_1_line_is_named_once(self):
         self.put("notes.md", unmask("Fixed i_tem 0\n") + "1 more line.\n")
