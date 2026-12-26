@@ -2624,43 +2624,60 @@ def check_nav_hidden(failures: list[str]) -> int:
 
 
 # The project's name on the pages, by the owner's ruling: 1 word, CleanLanguage. NAME_TWO_WORDS is the earlier form.
-# The texts the ruling fixes: on /use/ the label (USE_LABEL) before the h1 (USE_H1) and the earlier h1's sentence as
-# the lead line after it (USE_LEAD), and on /install/ the h1 (INSTALL_H1), the title (INSTALL_TITLE) and the closing
-# link (INSTALL_START, with the attributes START_LINK and the arrow in a span with the attributes START_ARROW).
+# The texts the ruling fixes, each as the generator writes it into the built page, line ends included: on /use/ the
+# label with the h1 (USE_HEAD) and the earlier h1's sentence as the lead line (USE_LEAD), with 1 line of the
+# generator's between them; on /install/ the title (INSTALL_TITLE), the label with the h1 (INSTALL_HEAD) and the
+# closing block with its link to /use/, up to the end of its line (INSTALL_NEXT).
 NAME_TWO_WORDS = "Clean Language"
-USE_LABEL = "Use"
-USE_H1 = "Use CleanLanguage"
-USE_LEAD = "The same facts, in fewer words."
-INSTALL_H1 = "Install CleanLanguage"
-INSTALL_TITLE = "Install CleanLanguage | CleanLanguage.ai"
-INSTALL_START = "Next: Use CleanLanguage \u2192"
-START_LINK = {"class": "start", "href": "/use/"}
-START_ARROW = {"class": "arrow", "aria-hidden": "true"}
+USE_HEAD = '<p class="lbl first">Use</p>\n<h1>Use CleanLanguage</h1>\n'
+USE_LEAD = '\n<p class="lead">The same facts, in fewer words.</p>'
+INSTALL_TITLE = "<title>Install CleanLanguage | CleanLanguage.ai</title>"
+INSTALL_HEAD = '<p class="lbl first">Install</p>\n<h1>Install CleanLanguage</h1>'
+INSTALL_NEXT = ('<div class="next"><p>Try the standard on your own writing.</p><a class="start" href="/use/">Next: Use '
+                'CleanLanguage <span class="arrow" aria-hidden="true">&rarr;</span></a></div></div></div>\n')
+# (built page, name, pattern): project_name_problems() finds each pattern exactly once in its page. Each is 1 exact
+# text, but that of /use/, which holds any 1 line between USE_HEAD and USE_LEAD.
+NAME_PIECES = (
+    ("use/index.html", "the label, the h1, 1 line and the lead line",
+     re.escape(USE_HEAD) + "[^\n]*" + re.escape(USE_LEAD)),
+    ("install/index.html", "the title", re.escape(INSTALL_TITLE)),
+    ("install/index.html", "the label and the h1", re.escape(INSTALL_HEAD)),
+    ("install/index.html", "the closing block", re.escape(INSTALL_NEXT)),
+)
+# (built page, word): the page holds exactly 1 class attribute with that word, as class_count() counts them.
+NAME_CLASSES = (("use/index.html", "lead"), ("install/index.html", "next"), ("install/index.html", "start"))
+# The files under site-src that project_name_problems() does not read for the name, each with the reason. It reads
+# every .html file there as markup and every .json file there by its parsed strings.
+NAME_UNREAD = {
+    "site-src/site-template.sha256": "check_template_digest() holds it to the 1 line TEMPLATE_DIGEST_LINE",
+}
 # The built pages that project_name_problems() does not read for the name, each with the reason: the generator makes
 # its content from 1 of the skill's own files, which this test does not hold to the 1-word form.
 NAME_SKILL_PAGES = {
-    "examples/index.html": "its pairs are those of the skill's references/examples.md",
+    "examples/index.html": "its pairs are those of the skill's references/examples.md; its commentary is read in "
+                           "site-src/examples-commentary.json",
     "channels/index.html": "its lists are those of the skill's references/context-modes.md",
     "checklist/index.html": "its checklist is the skill's references/qa-checklist.md",
     "for-ai/index.html": "its Instructions block is site/downloads/cleanlanguage-instructions.md, exactly",
 }
 ABOUT_H1 = "<h1>About CleanLanguage</h1>"
+ABOUT_UP = '<a href="{{base}}">Home</a>'
 # (name, source, text in the committed source, text in its place, the start of the problem it must give): each puts
-# 1 of those texts back to its earlier form in a copy, or the 2 words there with other white space or a tag between
-# them, and the copy then builds.
+# 1 of those texts back to its earlier form in a copy, or the 2 words into a source in another place or form, and
+# the copy then builds. A fault with None as the text in the committed source writes its source as a new file.
 NAME_FAULTS = (
     ("the earlier h1 of /use/", PAGE, "<h1>Use CleanLanguage</h1>", "<h1>The same facts, in fewer words</h1>",
-     "use/index.html does not carry the h1"),
+     "use/index.html holds the label, the h1, 1 line and the lead line 0 times"),
     ("no lead line on /use/", PAGE, '<p class="lead">The same facts, in fewer words.</p>\n', "",
-     "use/index.html does not carry the lead line"),
+     "use/index.html holds the label, the h1, 1 line and the lead line 0 times"),
     ("another label before the h1 of /use/", PAGE, '<p class="lbl first">Use</p>', '<p class="lbl first">Demo</p>',
-     "use/index.html does not carry the label"),
+     "use/index.html holds the label, the h1, 1 line and the lead line 0 times"),
     ("the closing link of /install/ without Next", "site-src/pages/install.html", ">Next: Use CleanLanguage <",
-     ">Use CleanLanguage <", "install/index.html does not carry the closing link"),
+     ">Use CleanLanguage <", "install/index.html holds the closing block 0 times"),
     ("a label in the closing block of /install/", "site-src/pages/install.html", '<div class="next"><p>',
-     '<div class="next"><p class="lbl">Next</p><p>', "install/index.html carries a label"),
+     '<div class="next"><p class="lbl">Next</p><p>', "install/index.html holds the closing block 0 times"),
     ("the title of /install/ in 2 words", "site-src/site.json", '"title": "Install CleanLanguage"',
-     '"title": "Install Clean Language"', "install/index.html does not carry the title"),
+     '"title": "Install Clean Language"', "install/index.html holds the title 0 times"),
     ("a page source that names the project in 2 words", "site-src/pages/about.html", ABOUT_H1,
      "<h1>About Clean Language</h1>", "site-src/pages/about.html names"),
     ("a page source with a line end between the 2 words", "site-src/pages/about.html", ABOUT_H1,
@@ -2677,85 +2694,105 @@ NAME_FAULTS = (
      "<h1>About Clean&ensp;Language</h1>", "site-src/pages/about.html names"),
     ("a page source with a tag between the 2 words", "site-src/pages/about.html", ABOUT_H1,
      "<h1>About Clean <span>Language</span></h1>", "site-src/pages/about.html names"),
+    ("a page source with a tag inside the first word", "site-src/pages/about.html", ABOUT_H1,
+     "<h1>About Cle<span>an</span> Language</h1>", "site-src/pages/about.html names"),
+    ("a page source with a zero-width space after the first word", "site-src/pages/about.html", ABOUT_H1,
+     "<h1>About Clean\u200b Language</h1>", "site-src/pages/about.html names"),
+    ("a page source with the 2 words in an alt text", "site-src/pages/about.html", ABOUT_H1,
+     ABOUT_H1 + '<img src="{{base}}assets/baseline/logos/cleanlanguage.svg" alt="Clean Language">',
+     "site-src/pages/about.html names"),
+    ("a page source with the 2 words in the aria-label of a link", "site-src/pages/about.html", ABOUT_UP,
+     ABOUT_UP.replace(">", ' aria-label="Clean Language">', 1), "site-src/pages/about.html names"),
+    ("a page source with the 2 words in a comment", "site-src/pages/about.html", ABOUT_H1,
+     ABOUT_H1 + "<!-- Clean Language -->", "site-src/pages/about.html names"),
     ("a string of site.json with a no-break space between the 2 words", "site-src/site.json",
      '"description": "CleanLanguage is published', '"description": "Clean\\u00a0Language is published',
      "site-src/site.json names"),
+    ("the commentary of /examples/ with the 2 words", "site-src/examples-commentary.json", '"Either fact can lead,',
+     '"In Clean Language either fact can lead,', "site-src/examples-commentary.json names"),
+    ("a new file under site-src that nothing reads", "site-src/pages/note.txt", None, "Clean Language\n",
+     "site-src/pages/note.txt is not read"),
 )
-BUILT_NEXT = ('<div class="next"><p>Try the standard on your own writing.</p><a class="start" href="/use/">Next: Use '
-              'CleanLanguage <span class="arrow" aria-hidden="true">&rarr;</span></a></div>')
-# (name, built page, text in the built page, text in its place, the start of the problem it must give, or None where
-# it must give no problem): each is put into the build of the committed sources, which no build writes so.
+BUILT_NEXT = INSTALL_NEXT.removesuffix("</div></div>\n")
+BUILT_USE_LABEL = '<p class="lbl first">Use</p>'
+BUILT_USE_LEAD = USE_LEAD.removeprefix("\n")
+# (name, built page, text in the built page, text in its place, the start of the problem it must give): each is put
+# into the build of the committed sources, which no build writes so.
 BUILT_FAULTS = (
     ("a built page that names the project in 2 words", "about/index.html", ABOUT_H1,
      "<h1>About Clean&nbsp;Language</h1>", "the built page about/index.html names"),
+    # The generator refuses a br and a title attribute in a page source, so these 2 stand in a built page only.
+    ("a built page with a br between the 2 words", "about/index.html", ABOUT_H1, "<h1>About Clean<br>Language</h1>",
+     "the built page about/index.html names"),
+    ("a built page with the 2 words in a link title", "about/index.html", '<a href="/">Home</a>',
+     '<a href="/" title="Clean Language">Home</a>', "the built page about/index.html names"),
     ("the h1 of /use/ in a comment", "use/index.html", "<h1>Use CleanLanguage</h1>",
-     "<!-- <h1>Use CleanLanguage</h1> -->", "use/index.html does not carry the h1"),
+     "<!-- <h1>Use CleanLanguage</h1> -->", "use/index.html holds the label, the h1, 1 line and the lead line 0 times"),
     ("a second h1 of /use/ in upper case", "use/index.html", "<h1>Use CleanLanguage</h1>",
-     "<h1>Use CleanLanguage</h1><H1>Use it</H1>", "use/index.html does not carry the h1"),
-    ("the lead line of /use/ in a comment", "use/index.html", '<p class="lead">The same facts, in fewer words.</p>',
-     '<!-- <p class="lead">The same facts, in fewer words.</p> -->', "use/index.html does not carry the lead line"),
+     "<h1>Use CleanLanguage</h1><H1>Use it</H1>", "use/index.html holds 2 h1 start tags"),
+    ("the lead line of /use/ in a comment", "use/index.html", BUILT_USE_LEAD, f"<!-- {BUILT_USE_LEAD} -->",
+     "use/index.html holds the label, the h1, 1 line and the lead line 0 times"),
+    ("a second lead line on /use/", "use/index.html", BUILT_USE_LEAD,
+     BUILT_USE_LEAD + '\n<p class="lead">In fewer words.</p>',
+     "use/index.html holds 2 class attributes with the word lead"),
+    ("a comment on /use/ that starts before the label and does not end", "use/index.html", BUILT_USE_LABEL,
+     "<!-- " + BUILT_USE_LABEL, "use/index.html holds a comment"),
+    ("a <? on /use/ before the label", "use/index.html", BUILT_USE_LABEL, "<?note " + BUILT_USE_LABEL,
+     "use/index.html holds a comment"),
+    ("a second title on /use/", "use/index.html", "<title>", "<title>Use it</title><title>",
+     "use/index.html holds 2 title start tags"),
     ("the h1 of /install/ without the name", "install/index.html", "<h1>Install CleanLanguage</h1>",
-     "<h1>Install</h1>", "install/index.html does not carry the h1"),
-    ("the title of /install/ in a comment", "install/index.html",
-     "<title>Install CleanLanguage | CleanLanguage.ai</title>",
-     "<!-- <title>Install CleanLanguage | CleanLanguage.ai</title> --><title>Install</title>",
-     "install/index.html does not carry the title"),
+     "<h1>Install</h1>", "install/index.html holds the label and the h1 0 times"),
+    ("a second h1 on /install/", "install/index.html", "<h1>Install CleanLanguage</h1>",
+     "<h1>Install CleanLanguage</h1><h1>Install it</h1>", "install/index.html holds 2 h1 start tags"),
+    ("a comment on /install/", "install/index.html", "<h1>Install CleanLanguage</h1>",
+     "<h1>Install CleanLanguage</h1><!-- Install it -->", "install/index.html holds a comment"),
+    ("the title of /install/ in a comment", "install/index.html", INSTALL_TITLE,
+     f"<!-- {INSTALL_TITLE} --><title>Install</title>", "install/index.html holds 2 title start tags"),
     ("a label with its class in single quotes in the closing block of /install/", "install/index.html",
-     '<div class="next"><p>', "<div class=\"next\"><p class='lbl'>Next</p><p>", "install/index.html carries a label"),
+     '<div class="next"><p>', "<div class=\"next\"><p class='lbl'>Next</p><p>",
+     "install/index.html holds the closing block 0 times"),
     ("a label after a div in the closing block of /install/", "install/index.html", BUILT_NEXT,
      BUILT_NEXT.replace("<p>", "<div></div><p>").replace("</a>", '</a><p class="lbl">Next</p>'),
-     "install/index.html carries a label"),
+     "install/index.html holds the closing block 0 times"),
+    # The check before this one passed this page; an exact block refuses it.
     ("a div before the link in the closing block of /install/", "install/index.html", BUILT_NEXT,
-     BUILT_NEXT.replace("<p>", "<div></div><p>"), None),
+     BUILT_NEXT.replace("<p>", "<div></div><p>"), "install/index.html holds the closing block 0 times"),
+    ("a second closing link before the right one on /install/", "install/index.html", BUILT_NEXT,
+     '<a class="start" href="/use/">Next: Use it</a>' + BUILT_NEXT,
+     "install/index.html holds 2 class attributes with the word start"),
+    ("a second closing block before the right one on /install/, its class in capitals and single quotes and with a "
+     "character reference", "install/index.html", BUILT_NEXT, "<div CLASS='end NE&#88;T'></div>" + BUILT_NEXT,
+     "install/index.html holds 2 class attributes with the word next"),
+    ("the closing block of /install/ twice", "install/index.html", INSTALL_NEXT, INSTALL_NEXT + INSTALL_NEXT,
+     "install/index.html holds the closing block 2 times"),
 )
+# A tag as earlier_name() takes it away: a < and all up to the next >.
+NAME_TAG = re.compile(r"<[^>]*>")
+# A class attribute as class_count() reads it: the word class in any letter case, an = with white space around it
+# or none, and the value up to its closing quote or, where it starts with no quote, up to white space or a >.
+CLASS_VALUE = re.compile(r"""class\s*=\s*("[^"]*"|'[^']*'|[^\s>]*)""", re.IGNORECASE)
 
 
-class Shown(HTMLParser):
-    """The elements of a page in the order of their start tags, each as [name, attributes, the indexes of its open
-    elements, its text], and the page's text: the text outside script and style elements, with character references
-    resolved, tags taken away and a space in place of a br. Names come in lower case and a comment holds no element
-    and no text, as HTMLParser reads them; an element takes the first of 2 attributes with the same name, and its
-    text is all the text up to its end tag. Not seen: an end tag that HTML5 implies (a p stays open up to its end
-    tag or that of an element around it), that a browser ends an element at a trailing slash only in svg (here the
-    slash ends it anywhere), the text of an attribute, and what a stylesheet hides or adds."""
-
-    def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
-        self.elements: list[list] = []
-        self.open: list[int] = []
-        self.text: list[str] = []
-
-    def handle_starttag(self, tag: str, attrs) -> None:
-        self.elements.append([tag, {name: value or "" for name, value in reversed(attrs)}, list(self.open), ""])
-        if tag == "br":
-            self.handle_data(" ")
-        if tag not in VOID:
-            self.open.append(len(self.elements) - 1)
-
-    def handle_endtag(self, tag: str) -> None:
-        for place in range(len(self.open) - 1, -1, -1):
-            if self.elements[self.open[place]][0] == tag:
-                del self.open[place:]
-                break
-
-    def handle_data(self, data: str) -> None:
-        if not any(self.elements[index][0] in ("script", "style") for index in self.open):
-            self.text.append(data)
-        for index in self.open:
-            self.elements[index][3] += data
+def earlier_name(text: str) -> int:
+    """How often ``text`` holds NAME_TWO_WORDS in the reading of 3 that holds it most often: the whole text, so that
+    an attribute, a comment and a script count; the text without its tags (NAME_TAG); and the text with a space in
+    place of each tag. Each reading has its character references resolved (html.unescape), then its format
+    characters taken away (Unicode category Cf, which holds the zero-width characters and the soft hyphen), then
+    each run of white space folded to 1 space (white space as str.split() reads it, which holds the no-break
+    space). Not seen: the 2 words in other letter case, with anything else between them (a tag whose attribute
+    holds a > leaves the rest of that tag there), or put together by a script or a style sheet."""
+    return max(" ".join("".join(character for character in html.unescape(reading)
+                                if unicodedata.category(character) != "Cf").split()).count(NAME_TWO_WORDS)
+               for reading in (text, NAME_TAG.sub("", text), NAME_TAG.sub(" ", text)))
 
 
-def shown(markup: str) -> Shown:
-    parsed = Shown()
-    parsed.feed(markup)
-    parsed.close()
-    return parsed
-
-
-def two_words(markup: str) -> int:
-    """How often the text of ``markup``, as Shown reads it and with each run of white space folded to 1 space (white
-    space as str.split() reads it, which holds the no-break space), holds NAME_TWO_WORDS."""
-    return " ".join("".join(shown(markup).text).split()).count(NAME_TWO_WORDS)
+def class_count(page: str, word: str) -> int:
+    """How many class attributes of ``page``, as CLASS_VALUE finds them anywhere in its text, hold ``word``: the
+    value has its character references resolved and is split at its quotes and at white space as str.split() reads
+    it, letter case ignored. Not seen: a class that a script sets."""
+    return sum(word in html.unescape(value).replace('"', " ").replace("'", " ").lower().split()
+               for value in CLASS_VALUE.findall(page))
 
 
 def json_strings(value) -> list[str]:
@@ -2768,84 +2805,63 @@ def json_strings(value) -> list[str]:
 
 
 def project_name_problems(root: Path, out: Path) -> list[str]:
-    """What keeps the sources under ``root`` and the build of them in ``out`` from the texts above: a page source of
-    site-src/pages, a string of site-src/site.json or a built page not in NAME_SKILL_PAGES whose text holds
-    NAME_TWO_WORDS, as two_words() counts it; a /use/ page without exactly 1 h1, whose text is USE_H1, without a
-    p.lbl.first with the text USE_LABEL as the element before that h1, or without exactly 1 p.lead, with the text
-    USE_LEAD, between that h1 and the first h2 after it; an /install/ page whose first title does not hold
-    INSTALL_TITLE or that holds it in 2 titles, without exactly 1 h1, whose text is INSTALL_H1, or without exactly
-    1 div.next that holds the page's only a with the attributes START_LINK, whose text is INSTALL_START and whose
-    only element is a span with the attributes START_ARROW and the arrow as its text; and an element with a class
-    name that starts with lbl in a div.next of /install/. The h1, the label, the lead line, the title, that div.next
-    and the link carry no other attribute; the h1, the label, the lead line and the link hold no element other than
-    that span; and each text is compared as Shown gives it, white space and all."""
+    """What keeps the sources under ``root`` and the build of them in ``out`` from the texts above. It reads text,
+    not a tree of elements. A file under site-src that holds NAME_TWO_WORDS, as earlier_name() counts it: a .html
+    file in its text, a .json file in the sum over its parsed strings; any other file there is a problem unless
+    NAME_UNREAD names it. A built .html page not in NAME_SKILL_PAGES that holds NAME_TWO_WORDS. A pattern of
+    NAME_PIECES that its page does not hold exactly once. For /use/ and /install/ each: a <! after the doctype that
+    starts the page, or a <?, either of which starts a comment; and, letter case ignored, a count of <h1 or of
+    <title other than 1. A word of NAME_CLASSES that class_count() does not find exactly once in its page. Not
+    seen: 2 words in the 4 pages of NAME_SKILL_PAGES, what earlier_name() and class_count() do not see, and what
+    a browser makes of the markup around a piece, such as an element before it that hides it."""
     problems = []
-    for source in sorted((root / "site-src/pages").glob("*.html")):
-        count = two_words(source.read_text(encoding="utf-8"))
+    for source in sorted(path for path in (root / "site-src").rglob("*") if path.is_file()):
+        relative = source.relative_to(root).as_posix()
+        if source.suffix == ".html":
+            count = earlier_name(source.read_text(encoding="utf-8"))
+        elif source.suffix == ".json":
+            count = sum(earlier_name(text) for text in json_strings(json.loads(source.read_text(encoding="utf-8"))))
+        else:
+            count = 0
+            if relative not in NAME_UNREAD:
+                problems.append(f"{relative} is not read for the name, and NAME_UNREAD gives no reason")
         if count:
-            problems.append(f"{source.relative_to(root).as_posix()} names the project in 2 words {count} times")
-    count = sum(two_words(text)
-                for text in json_strings(json.loads((root / "site-src/site.json").read_text(encoding="utf-8"))))
-    if count:
-        problems.append(f"site-src/site.json names the project in 2 words {count} times")
+            problems.append(f"{relative} names the project in 2 words {count} times")
     for page in sorted(path.relative_to(out).as_posix() for path in out.rglob("*.html")):
-        count = 0 if page in NAME_SKILL_PAGES else two_words((out / page).read_text(encoding="utf-8"))
+        count = 0 if page in NAME_SKILL_PAGES else earlier_name((out / page).read_text(encoding="utf-8"))
         if count:
             problems.append(f"the built page {page} names the project in 2 words {count} times")
-
-    def inside(elements: list[list], index: int) -> list[list]:
-        return [element for element in elements if index in element[2]]
-
-    def only(elements: list[list], name: str, attributes: dict, text: str) -> list[int]:
-        return [index for index, element in enumerate(elements)
-                if element[0] == name and element[1] == attributes and element[3] == text]
-
-    use = shown((out / "use/index.html").read_text(encoding="utf-8")).elements
-    heads = [index for index, element in enumerate(use) if element[0] == "h1"]
-    head = heads[0] if heads else -1
-    if len(heads) != 1 or only(use, "h1", {}, USE_H1) != heads or inside(use, head):
-        problems.append(f"use/index.html does not carry the h1 {USE_H1!r} as its only h1")
-    if head < 1 or head - 1 not in only(use, "p", {"class": "lbl first"}, USE_LABEL) or head - 1 in use[head][2]:
-        problems.append(f"use/index.html does not carry the label {USE_LABEL!r} in the element before its h1")
-    leads = [index for index, element in enumerate(use)
-             if element[0] == "p" and "lead" in class_names(element[1].get("class", ""))]
-    end = next((index for index, element in enumerate(use) if element[0] == "h2" and index > head), -1)
-    if (len(leads) != 1 or only(use, "p", {"class": "lead"}, USE_LEAD) != leads or inside(use, leads[0])
-            or not -1 < head < leads[0] < end):
-        problems.append(f"use/index.html does not carry the lead line {USE_LEAD!r} once, between its h1 and its "
-                        "first h2")
-    install = shown((out / "install/index.html").read_text(encoding="utf-8")).elements
-    titles = [index for index, element in enumerate(install) if element[0] == "title"]
-    if only(install, "title", {}, INSTALL_TITLE) != titles[:1] or not titles:
-        problems.append(f"install/index.html does not carry the title {INSTALL_TITLE!r}")
-    heads = [index for index, element in enumerate(install) if element[0] == "h1"]
-    if len(heads) != 1 or only(install, "h1", {}, INSTALL_H1) != heads or inside(install, heads[0]):
-        problems.append(f"install/index.html does not carry the h1 {INSTALL_H1!r} as its only h1")
-    blocks = [index for index, element in enumerate(install)
-              if element[0] == "div" and "next" in class_names(element[1].get("class", ""))]
-    links = only(install, "a", START_LINK, INSTALL_START)
-    if (len(blocks) != 1 or install[blocks[0]][1] != {"class": "next"} or len(links) != 1
-            or blocks[0] not in install[links[0]][2]
-            or [[element[0], element[1], element[3]] for element in inside(install, links[0])]
-            != [["span", START_ARROW, INSTALL_START[-1]]]):
-        problems.append(f"install/index.html does not carry the closing link {INSTALL_START!r} once, in its 1 "
-                        "div.next")
-    if any(name.startswith("lbl") for block in blocks for element in inside(install, block)
-           for name in class_names(element[1].get("class", ""))):
-        problems.append("install/index.html carries a label in its div.next")
+    pages = {page: (out / page).read_text(encoding="utf-8") for page in ("use/index.html", "install/index.html")}
+    for page, name, pattern in NAME_PIECES:
+        count = len(re.findall(pattern, pages[page]))
+        if count != 1:
+            problems.append(f"{page} holds {name} {count} times, not once, as the generator writes it")
+    for page, text in pages.items():
+        if "<!" in text.removeprefix("<!doctype html>") or "<?" in text:
+            problems.append(f"{page} holds a comment")
+        for tag in ("h1", "title"):
+            count = text.lower().count("<" + tag)
+            if count != 1:
+                problems.append(f"{page} holds {count} {tag} start tags, not 1")
+    for page, word in NAME_CLASSES:
+        count = class_count(pages[page], word)
+        if count != 1:
+            problems.append(f"{page} holds {count} class attributes with the word {word}, not 1")
     return problems
 
 
 def check_project_name(failures: list[str]) -> int:
     """A build of the fixture root gives project_name_problems() no problem; with each fault of NAME_FAULTS in the
     copy, the build still exits 0 and project_name_problems() gives a problem that starts as that fault says; and
-    with each fault of BUILT_FAULTS in the build of the committed sources, it gives such a problem, or none where
-    the fault says so. It reads the built markup and the sources, not a browser. It counts as 1 case for the
-    committed sources and 1 for each fault."""
+    with each fault of BUILT_FAULTS in the build of the committed sources, it gives such a problem. It reads the
+    built markup and the sources, not a browser. It counts as 1 case for the committed sources and 1 for each
+    fault."""
     for name, relative, old, new, start in (("the committed sources", None, "", "", None),) + NAME_FAULTS:
         with tempfile.TemporaryDirectory() as scratch:
             root = make_root(Path(scratch))
-            if relative is not None:
+            if relative is not None and old is None:
+                (root / relative).write_text(new, encoding="utf-8")
+            elif relative is not None:
                 edit(root, relative, old, new)
             out = Path(scratch) / "out"
             result = run(root, "--out", str(out))
@@ -2863,9 +2879,7 @@ def check_project_name(failures: list[str]) -> int:
                 edit(out, page, old, new)
                 problems = project_name_problems(root, out)
                 (out / page).write_bytes(committed)
-                if start is None and problems:
-                    failures.append(f"project name, {name}: {'; '.join(problems)}")
-                if start is not None and not any(problem.startswith(start) for problem in problems):
+                if not any(problem.startswith(start) for problem in problems):
                     failures.append(f"project name, {name}: no problem that starts with {start!r} ({problems})")
     return 1 + len(NAME_FAULTS) + len(BUILT_FAULTS)
 

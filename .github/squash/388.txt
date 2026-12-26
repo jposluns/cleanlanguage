@@ -17,13 +17,31 @@ are unchanged. No page date changes.
 tools/test-build-site.py holds the new alt text of the logo, the
 digests of the verify page in its 2 states and of the licence page,
 which the new name moves, and a case group, check_project_name. The
-group holds the texts above in the built pages /use/ and /install/.
-It also reads the text of each page source, of each string of
-site-src/site.json and of each built page, with character references
-resolved, tags taken away and white space folded, and fails where it
-holds the name in 2 words. It leaves out the 4 built pages whose
-content the generator makes from the skill's files: /examples/,
-/channels/, /checklist/ and /for-ai/. tools/test-install-page.py
+group reads the sources and the built pages as text, not as a tree
+of elements.
+
+It fails where a text holds the name in 2 words. It reads so each
+.html file under site-src/ and each built page: once whole, so that
+an attribute, a comment and a script count, once without its tags
+and once with a space for each tag. It reads each .json file under
+site-src/ by its parsed strings, the commentary of /examples/ among
+them. In each reading it resolves character references, takes format
+characters such as the zero-width space and the soft hyphen away,
+and folds white space. Any other file under site-src/ fails unless
+the test names it with a reason. The group leaves out the 4 built
+pages whose content the generator makes from the skill's files:
+/examples/, /channels/, /checklist/ and /for-ai/.
+
+It holds the texts above as exact pieces of the built pages /use/
+and /install/, each found once: on /use/ the label, the h1 and the
+lead line, with the 1 line that the generator writes between them,
+and on /install/ the title, the label with the h1, and the closing
+block up to the end of its line. Each of the 2 pages holds no
+comment and, letter case ignored, 1 h1 start tag and 1 title start
+tag. /use/ holds 1 class attribute with the word lead, and /install/
+1 with the word next and 1 with the word start. The group does not
+see a name that a script or a style sheet puts together, or an
+element around a piece that hides it. tools/test-install-page.py
 writes the new name in 1 fixture paragraph.
 
 The 2-word form, Clean Language, stays in 3 groups of files.
@@ -36,15 +54,18 @@ configuration, the title of the icon and NOTICE.md.
 Other files copy or repeat those. tools/build-portable-text.py writes
 the full and the 29k instructions files under site/downloads/ from
 the skill, and the page /for-ai/ shows the full file. The 8k and 11k
-files there are written by hand, and tools/check-portable-text-sync.sh
-holds the first line of all 4 files to 1 text in 2 words. NOTICE.md
-is held equal to cleanlanguage/NOTICE.md by
-tools/check-agent-plugin-manifest.py, and 2 lines of the licence
-section of README.md repeat it.
+files there are written by hand. tools/build-portable-text.py holds
+the opening line of the 2 files that it writes, in 2 words, and
+tools/check-portable-text-sync.sh holds the first line of all 4
+files to the same text. NOTICE.md is held equal to
+cleanlanguage/NOTICE.md by tools/check-agent-plugin-manifest.py, and
+2 lines of the licence section of README.md repeat it.
 
 This change does not touch the rest: the rules in CLAUDE.md and under
 .claude/rules/, the 2 baseline documents, the marketplace file, the
 release workflow, the changelog and its builder, the texts of 5 tools
 and of 5 tests, 3 earlier landing texts and the 2 logo files under
-site/assets/. tools/test-build-site.py holds the 2-word form as the
-one that it refuses.
+site/assets/. The 5 tools count tools/check-agent-plugin-manifest.py
+and leave out the changelog builder, tools/build-portable-text.py and
+tools/check-portable-text-sync.sh. tools/test-build-site.py holds the
+2-word form as the one that it refuses.
