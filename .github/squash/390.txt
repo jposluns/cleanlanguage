@@ -1,0 +1,90 @@
+Rebuild the install page as 2 choices and a table of assistants (#390)
+
+The page at /install/ now holds, under its h1 Install CleanLanguage:
+2 boxes, Plugin with the 2 lines for Claude Code, each with its own
+Copy button, and Skill with 1 button, Download the skill (zip, 62 KB),
+to the release zip on GitHub; a table of 22 rows, 7 under Chat
+assistants and 15 under Development tools, where each row names what
+it uses, the plugin, the skill or an instruction file, and links a
+help page; 2 blocks of text to copy that keep CleanLanguage on, for a
+chat assistant and for a code project; and 2 closed folds, the 3
+instruction files and the hash check of the download.
+
+It no longer holds the 4 general steps, the section of steps for each
+assistant with its verified line, the callout or the fold for a whole
+organization: the steps are on the help pages that the table links.
+It shows no checksum. That of the skill zip stays on /verify/, the
+hash fold links the checksum file of the release, and no page shows
+that of an instruction file. The sentence on what the plugin install
+command installs and the links to the plugin zip and to SHA256SUMS
+move to a new section, /verify/#plugin. The parent link, the label
+above the h1, the list of moved sections and the Next block are gone.
+
+Old addresses. The outline records 8 ids as kept: #claude, #chatgpt
+and #gemini on the rows of those assistants, #copilot on the row
+Microsoft 365 Copilot, #pick around the table, #other-ways and
+#technical on the group Development tools and its heading, #other-ai
+on the list of instruction files. #get is the download button, #plugin
+the Plugin box, #chat the heading Chat assistants. #check-mac,
+#check-linux and #plugin-install are gone, and so are the 6 ids that
+the outline records as retired, #moved, #test, #specimen, #how-to-use,
+#spelling and #assurance. The 5 old paths under /install/ still
+answer with a 301 to /install/.
+
+Each of the 14 built pages loads a 4th stylesheet, the site's own
+/assets/site.css, with the styles of the install page. The home page
+card, a sentence of /use/, sections 3 and 4 of the disclosure page,
+INSTALL.md and site/README.md follow the new page, and the 4 badges
+of README.md lead to /install/#chat. Only /install/ gets a new date.
+
+tools/build-site.py writes the hash fold and the size on the button:
+zip, N KB while the release record holds a published checksum and the
+zip under site/downloads/ has it as its SHA-256, else zip alone. It
+admits 3 more attributes, 7 more class names and a 2nd form of the
+copy button, after a code in a pre. It no longer writes 3 sentences
+on download checksums or counts h3 sections: the page has none.
+
+tools/check-install-page.py holds div.doc line by line against a new
+file, tools/install-page-outline.txt, in each state of the release
+record, and names the first line that differs. 9 rules hold whatever
+the outline says: the zip and download links, the kind of each row,
+the plugin lines, the copy buttons, the 2 blocks, the sizes, the hash
+fold, the folds and the ids. It asks for 4 stylesheet links and holds
+each ?v= token under /assets/baseline/ to the pinned version. It no
+longer holds the family links, the route headings, the step list, the
+download blocks, the parent link or the class, attribute and tag
+pins: the page has none of those elements, and the outline holds the
+classes and attributes of div.doc.
+
+tools/test-install-page.py holds the outline compare, the form of the
+outline file, the 9 rules, also where the outline follows an edit of
+the page, and what stands around div.doc. It fails unless the outline
+is byte for byte what its --print-outline prints. Its rule pin,
+tools/install-page-rules.txt, reads 4 stylesheets and the classes of
+the whole page and of the outline, where it read the gate's class
+pin. The cases of the checks that the gate lost are gone.
+
+tools/test-build-site.py holds the table of 22 rows, no h3, the 8
+kept ids, the hash fold in each release state, the button text, the
+digest of site.css and new digests of the verify and licence pages.
+It no longer holds the h3 ids, the count of assistants or the closing
+block of /install/, which the pages lost.
+
+tools/check-release-links.py holds the plugin zip link, the
+SHA256SUMS link and the plugin sentence on the verify page, where it
+held them on the install page, which fails if it has the sentence.
+
+tools/set-release-links.py: 1 comment names the verify page.
+
+tools/test-release-links.py moves its cases with those 2 rules and
+adds 2, on the install page with the links or with the sentence.
+
+tools/release-dry-run.sh asserts on the install page the start of the
+button text and the shasum command, not the version label and the
+zip name of the link text, which the page lost.
+
+tools/test-release-dry-run-refs.py holds the same 2 searches.
+
+.github/workflows/install-page.yml also runs on a change to the
+outline, to tools/build-site.py and to what that tool reads, because
+the test builds the page for the outline.
