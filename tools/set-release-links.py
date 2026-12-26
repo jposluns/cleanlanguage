@@ -202,7 +202,7 @@ PLACEHOLDER = "0" * 64
 NEAR_PLACEHOLDER_ZEROS = 56
 # The sentence of INSTALL.md on what the plugin install command installs, with the release number as its 1 group,
 # which install_doc sets to --version and check 10 of tools/check-release-links.py holds to the SKILL.md version, in
-# INSTALL.md and on the built install page; the comment at this pattern in that gate says what the rule does not
+# INSTALL.md and on the built verify page; the comment at this pattern in that gate says what the rule does not
 # see. tools/set-release-links.py and tools/check-release-links.py carry this pattern with the same text;
 # tools/test-release-links.py holds the 2 equal.
 PLUGIN_SENTENCE = re.compile(r"The install command installs the plugin from the exact commit of release (\S+) that "

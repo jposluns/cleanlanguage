@@ -947,7 +947,7 @@ REFUSALS = [
     ("an in-page link whose only target is inside noscript",
         inject('<noscript><p id="inert-target">x</p></noscript><p><a href="#inert-target">x</a></p>')),
     ("a link to an anchor the target page has only inside noscript", lambda root: (
-        edit(root, "site-src/pages/install.html", 'id="get">', 'id="get"><noscript><span id="inert-anchor"></span></noscript>'),
+        edit(root, "site-src/pages/install.html", 'id="where">', 'id="where"><noscript><span id="inert-anchor"></span></noscript>'),
         inject('<p><a href="{{base}}install/#inert-anchor">x</a></p>')(root),
     )),
     ("an allowlisted root link to a missing file", lambda root: (
@@ -980,8 +980,9 @@ REFUSALS = [
         root, "cleanlanguage/skills/cleanlanguage/references/qa-checklist.md", "## Tone\n\n", "## Tone\n\nA paragraph.\n\n")),
     ("a list rail with fewer than 2 sections", lambda root: edit(
         root, "site-src/site.json", '"source": "404.html", ', '"source": "404.html", "rail": "list", ')),
-    ("the general part linking an anchor /use/ lacks", lambda root: edit(
-        root, "site-src/pages/install.html", 'href="{{base}}use/#test"', 'href="{{base}}use/#gemini-test"')),
+    ("the install page linking an anchor /use/ lacks", lambda root: edit(
+        root, "site-src/pages/install.html", "one file to add.</p>",
+        'one file to add. <a href="{{base}}use/#gemini-test">x</a></p>')),
 ]
 
 
@@ -2645,17 +2646,17 @@ def check_nav_hidden(failures: list[str]) -> int:
 # The texts the ruling fixes, each as the generator writes it into the built page, line ends included: on /use/ the
 # title (USE_TITLE), the label with the h1 (USE_HEAD) and the earlier h1's sentence as the lead line (USE_LEAD), with
 # the generator's page rail on 1 line between the h1 and the lead line (USE_RAIL: its start tag and its end tag); on
-# /install/ the title (INSTALL_TITLE), the label with the h1 (INSTALL_HEAD) and the closing block with its link to
-# /use/, up to the end of its line (INSTALL_NEXT).
+# /install/ the title (INSTALL_TITLE), the start of the content with the h1 (INSTALL_HEAD), which holds no label, and
+# the end of the content from the end tag of its last fold to the end tag of main (INSTALL_END), which holds no
+# closing block (div.next) and no link to /use/.
 NAME_TWO_WORDS = "Clean Language"
 USE_TITLE = "<title>Use CleanLanguage | CleanLanguage.ai</title>"
 USE_HEAD = '<p class="lbl first">Use</p>\n<h1>Use CleanLanguage</h1>\n'
 USE_RAIL = ('<nav class="rail" aria-label="On this page">', "</nav>")
 USE_LEAD = '\n<p class="lead">The same facts, in fewer words.</p>'
 INSTALL_TITLE = "<title>Install CleanLanguage | CleanLanguage.ai</title>"
-INSTALL_HEAD = '<p class="lbl first">Install</p>\n<h1>Install CleanLanguage</h1>'
-INSTALL_NEXT = ('<div class="next"><p>Try the standard on your own writing.</p><a class="start" href="/use/">Next: Use '
-                'CleanLanguage <span class="arrow" aria-hidden="true">&rarr;</span></a></div></div></div>\n')
+INSTALL_HEAD = '<div class="wrap"><div class="doc"><h1>Install CleanLanguage</h1>\n'
+INSTALL_END = "</details>\n</div></div>\n</main>\n"
 # (built page, name, pattern): project_name_problems() finds each pattern exactly once in its page. Each is 1 exact
 # text, but that of /use/ with the h1, which holds any text without a line end between the 2 tags of USE_RAIL: the
 # rail starts its line with its start tag and ends it with its end tag.
@@ -2664,14 +2665,16 @@ NAME_PIECES = (
     ("use/index.html", "the label, the h1, 1 line and the lead line",
      re.escape(USE_HEAD + USE_RAIL[0]) + "[^\n]*" + re.escape(USE_RAIL[1] + USE_LEAD)),
     ("install/index.html", "the title", re.escape(INSTALL_TITLE)),
-    ("install/index.html", "the label and the h1", re.escape(INSTALL_HEAD)),
-    ("install/index.html", "the closing block", re.escape(INSTALL_NEXT)),
+    ("install/index.html", "the start of the content with the h1", re.escape(INSTALL_HEAD)),
+    ("install/index.html", "the end of the content", re.escape(INSTALL_END)),
 )
-# (built page, word): the page holds exactly 1 class attribute with that word, as class_count() counts them.
-NAME_CLASSES = (("use/index.html", "lead"), ("install/index.html", "next"), ("install/index.html", "start"))
+# (built page, word, count): the page holds exactly that many class attributes with that word, as class_count()
+# counts them: 1 lead line on /use/, and on /install/ no closing block (next) and no closing link (start).
+NAME_CLASSES = (("use/index.html", "lead", 1), ("install/index.html", "next", 0), ("install/index.html", "start", 0))
 # The files under site-src that project_name_problems() does not read for the name, each with the reason. It reads
 # every .html file there as markup and every .json file there by its parsed strings.
 NAME_UNREAD = {
+    "site-src/assets/site.css": "site_css_problems() holds it to the sha256 SITE_CSS_PIN",
     "site-src/site-template.sha256": "check_template_digest() holds it to the 1 line TEMPLATE_DIGEST_LINE",
 }
 # The built pages that project_name_problems() does not read for the name, each with the reason: the generator makes
@@ -2685,6 +2688,9 @@ NAME_SKILL_PAGES = {
 }
 ABOUT_H1 = "<h1>About CleanLanguage</h1>"
 ABOUT_UP = '<a href="{{base}}">Home</a>'
+# The closing block of the earlier install page, as a page source writes it, which the page no longer holds.
+SOURCE_NEXT = ('<div class="next"><p>Try the standard on your own writing.</p><a class="start" href="{{base}}use/">Next: '
+               'Use CleanLanguage <span class="arrow" aria-hidden="true">&rarr;</span></a></div>\n')
 # (name, source, text in the committed source, text in its place, the start of the problem it must give, or None
 # where it must give no problem): each puts 1 of those texts back to its earlier form in a copy, or the 2 words into
 # a source in another place or form, and the copy then builds. A fault with None as the text in the committed source
@@ -2696,10 +2702,12 @@ NAME_FAULTS = (
      "use/index.html holds the label, the h1, 1 line and the lead line 0 times"),
     ("another label before the h1 of /use/", PAGE, '<p class="lbl first">Use</p>', '<p class="lbl first">Demo</p>',
      "use/index.html holds the label, the h1, 1 line and the lead line 0 times"),
-    ("the closing link of /install/ without Next", "site-src/pages/install.html", ">Next: Use CleanLanguage <",
-     ">Use CleanLanguage <", "install/index.html holds the closing block 0 times"),
-    ("a label in the closing block of /install/", "site-src/pages/install.html", '<div class="next"><p>',
-     '<div class="next"><p class="lbl">Next</p><p>', "install/index.html holds the closing block 0 times"),
+    ("the closing block of the earlier page, with its link, at the end of /install/", "site-src/pages/install.html",
+     "</details>\n</div>\n", "</details>\n" + SOURCE_NEXT + "</div>\n",
+     "install/index.html holds 1 class attributes with the word next"),
+    ("a label before the h1 of /install/", "site-src/pages/install.html", '<div class="doc"><h1>',
+     '<div class="doc"><p class="lbl first">Install</p>\n<h1>',
+     "install/index.html holds the start of the content with the h1 0 times"),
     ("the title of /install/ in 2 words", "site-src/site.json", '"title": "Install CleanLanguage"',
      '"title": "Install Clean Language"', "install/index.html holds the title 0 times"),
     ("a page source that names the project in 2 words", "site-src/pages/about.html", ABOUT_H1,
@@ -2748,11 +2756,12 @@ NAME_FAULTS = (
     ("a new file under site-src that nothing reads", "site-src/pages/note.txt", None, "Clean Language\n",
      "site-src/pages/note.txt is not read"),
 )
-BUILT_NEXT = INSTALL_NEXT.removesuffix("</div></div>\n")
+BUILT_FOLD_END = INSTALL_END.removesuffix("\n</div></div>\n</main>\n")
+BUILT_INSTALL_LEAD = '<p class="meta">'
 BUILT_USE_LABEL = '<p class="lbl first">Use</p>'
 BUILT_USE_LEAD = USE_LEAD.removeprefix("\n")
-# (name, built page, text in the built page, text in its place, the start of the problem it must give): each is put
-# into the build of the committed sources.
+# (name, built page, text in the built page, text in its place, the start of the problem it must give, or None where
+# it must give no problem): each is put into the build of the committed sources.
 BUILT_FAULTS = (
     ("a built page that names the project in 2 words", "about/index.html", ABOUT_H1,
      "<h1>About Clean&nbsp;Language</h1>", "the built page about/index.html names"),
@@ -2794,37 +2803,39 @@ BUILT_FAULTS = (
     ("an empty title on /use/", "use/index.html", USE_TITLE, "<title></title>",
      "use/index.html holds the title 0 times"),
     ("the h1 of /install/ without the name", "install/index.html", "<h1>Install CleanLanguage</h1>",
-     "<h1>Install</h1>", "install/index.html holds the label and the h1 0 times"),
-    ("another label before the h1 of /install/", "install/index.html", '<p class="lbl first">Install</p>',
-     '<p class="lbl first">Set up</p>', "install/index.html holds the label and the h1 0 times"),
+     "<h1>Install</h1>", "install/index.html holds the start of the content with the h1 0 times"),
+    ("a label before the h1 of /install/", "install/index.html", "<h1>Install CleanLanguage</h1>",
+     '<p class="lbl first">Set up</p>\n<h1>Install CleanLanguage</h1>',
+     "install/index.html holds the start of the content with the h1 0 times"),
     ("a second h1 on /install/", "install/index.html", "<h1>Install CleanLanguage</h1>",
      "<h1>Install CleanLanguage</h1><h1>Install it</h1>", "install/index.html holds 2 h1 start tags"),
     ("a comment on /install/", "install/index.html", "<h1>Install CleanLanguage</h1>",
      "<h1>Install CleanLanguage</h1><!-- Install it -->", "install/index.html holds a comment"),
     ("the title of /install/ in a comment", "install/index.html", INSTALL_TITLE,
      f"<!-- {INSTALL_TITLE} --><title>Install</title>", "install/index.html holds 2 title start tags"),
-    ("a label with its class in single quotes in the closing block of /install/", "install/index.html",
-     '<div class="next"><p>', "<div class=\"next\"><p class='lbl'>Next</p><p>",
-     "install/index.html holds the closing block 0 times"),
-    ("a label after a div in the closing block of /install/", "install/index.html", BUILT_NEXT,
-     BUILT_NEXT.replace("<p>", "<div></div><p>").replace("</a>", '</a><p class="lbl">Next</p>'),
-     "install/index.html holds the closing block 0 times"),
-    ("a div before the link in the closing block of /install/", "install/index.html", BUILT_NEXT,
-     BUILT_NEXT.replace("<p>", "<div></div><p>"), "install/index.html holds the closing block 0 times"),
-    ("a second closing link before the right one on /install/, its class without quotes", "install/index.html",
-     BUILT_NEXT, '<a class=start href="/use/">Next: Use it</a>' + BUILT_NEXT,
-     "install/index.html holds 2 class attributes with the word start"),
-    ("a second closing block before the right one on /install/, its class in capitals and single quotes, with a "
-     "space on each side of the = and with a character reference", "install/index.html", BUILT_NEXT,
-     "<div CLASS = 'end NE&#88;T'></div>" + BUILT_NEXT,
-     "install/index.html holds 2 class attributes with the word next"),
-    ("the closing block of /install/ with a longer class word", "install/index.html", '<div class="next">',
-     '<div class="nextstep">', "install/index.html holds 0 class attributes with the word next"),
-    ("the closing block of /install/ twice", "install/index.html", INSTALL_NEXT, INSTALL_NEXT + INSTALL_NEXT,
-     "install/index.html holds the closing block 2 times"),
-    ("a label after the closing block of /install/, on its line", "install/index.html", INSTALL_NEXT,
-     INSTALL_NEXT.removesuffix("\n") + '<p class="lbl">Next</p>\n',
-     "install/index.html holds the closing block 0 times"),
+    ("a label with its class in single quotes after the last fold of /install/", "install/index.html", INSTALL_END,
+     INSTALL_END.replace(BUILT_FOLD_END, BUILT_FOLD_END + "<p class='lbl'>Next</p>"),
+     "install/index.html holds the end of the content 0 times"),
+    ("a div and a label after the last fold of /install/", "install/index.html", INSTALL_END,
+     INSTALL_END.replace(BUILT_FOLD_END, BUILT_FOLD_END + '<div></div><p class="lbl">Next</p>'),
+     "install/index.html holds the end of the content 0 times"),
+    ("a div after the last fold of /install/", "install/index.html", INSTALL_END,
+     INSTALL_END.replace(BUILT_FOLD_END, BUILT_FOLD_END + "<div></div>"),
+     "install/index.html holds the end of the content 0 times"),
+    ("a closing link on /install/, its class without quotes", "install/index.html", BUILT_INSTALL_LEAD,
+     '<a class=start href="/use/">Next: Use it</a>' + BUILT_INSTALL_LEAD,
+     "install/index.html holds 1 class attributes with the word start"),
+    ("a closing block on /install/, its class in capitals and single quotes, with a space on each side of the = and "
+     "with a character reference", "install/index.html", BUILT_INSTALL_LEAD,
+     "<div CLASS = 'end NE&#88;T'></div>" + BUILT_INSTALL_LEAD,
+     "install/index.html holds 1 class attributes with the word next"),
+    ("a div on /install/ with a longer class word", "install/index.html", BUILT_INSTALL_LEAD,
+     '<div class="nextstep"></div>' + BUILT_INSTALL_LEAD, None),
+    ("the end of the content of /install/ twice", "install/index.html", INSTALL_END, INSTALL_END + INSTALL_END,
+     "install/index.html holds the end of the content 2 times"),
+    ("a label after the content of /install/, on the line of its end tags", "install/index.html", INSTALL_END,
+     INSTALL_END.replace("</div></div>", '</div></div><p class="lbl">Next</p>'),
+     "install/index.html holds the end of the content 0 times"),
 )
 # The 2 words of NAME_TWO_WORDS as earlier_name() finds them: the letters of the first word, then 1 or more of white
 # space (\s) or a tag, then the letters of the second word, in that letter case. A tag (NAME_MARKUP) is a <, then any
@@ -2872,10 +2883,10 @@ def project_name_problems(root: Path, out: Path) -> list[str]:
     NAME_UNREAD names it. A built .html page not in NAME_SKILL_PAGES that holds NAME_TWO_WORDS. A pattern of
     NAME_PIECES that its page does not hold exactly once. For /use/ and /install/ each: a <! after the doctype that
     starts the page, or a <?, either of which starts a comment; and, letter case ignored, a count of <h1 or of
-    <title other than 1. A word of NAME_CLASSES that class_count() does not find exactly once in its page. Not
-    seen: 2 words in the 4 pages of NAME_SKILL_PAGES, what earlier_name() and class_count() do not see, an element
-    around or before a piece, or in the page rail, that hides it, and a text added beside a piece that none of
-    these counts reads, such as a second label."""
+    <title other than 1. A word of NAME_CLASSES that class_count() does not find in its page as often as its entry
+    says. Not seen: 2 words in the 4 pages of NAME_SKILL_PAGES, what earlier_name() and class_count() do not see, an
+    element around or before a piece, or in the page rail, that hides it, and a text added beside a piece that none
+    of these counts reads, such as a second label."""
     problems = []
     for source in sorted(path for path in (root / "site-src").rglob("*") if path.is_file()):
         relative = source.relative_to(root).as_posix()
@@ -2905,11 +2916,11 @@ def project_name_problems(root: Path, out: Path) -> list[str]:
             count = text.lower().count("<" + tag)
             if count != 1:
                 problems.append(f"{page} holds {count} {tag} start tags, not 1")
-    for page, word in NAME_CLASSES:
+    for page, word, wanted in NAME_CLASSES:
         count = class_count(pages[page], word)
-        if count != 1:
-            problems.append(f"{page} holds {count} class attributes with the word {word}, not 1, as class_count() "
-                            "finds them in its text")
+        if count != wanted:
+            problems.append(f"{page} holds {count} class attributes with the word {word}, not {wanted}, as "
+                            "class_count() finds them in its text")
     return problems
 
 
@@ -2917,8 +2928,8 @@ def check_project_name(failures: list[str]) -> int:
     """A build of the fixture root gives project_name_problems() no problem; with each fault of NAME_FAULTS in the
     copy, the build still exits 0 and project_name_problems() gives a problem that starts as that fault says, or
     none where it says None; and with each fault of BUILT_FAULTS in the build of the committed sources, it gives
-    such a problem. It reads the built markup and the sources, not a browser. It counts as 1 case for the committed
-    sources and 1 for each fault."""
+    such a problem, or none where the fault says None. It reads the built markup and the sources, not a browser. It
+    counts as 1 case for the committed sources and 1 for each fault."""
     for name, relative, old, new, start in (("the committed sources", None, "", "", None),) + NAME_FAULTS:
         with tempfile.TemporaryDirectory() as scratch:
             root = make_root(Path(scratch))
@@ -2942,7 +2953,9 @@ def check_project_name(failures: list[str]) -> int:
                 edit(out, page, old, new)
                 problems = project_name_problems(root, out)
                 (out / page).write_bytes(committed)
-                if not any(problem.startswith(start) for problem in problems):
+                if start is None and problems:
+                    failures.append(f"project name, {name}: {'; '.join(problems)}")
+                if start is not None and not any(problem.startswith(start) for problem in problems):
                     failures.append(f"project name, {name}: no problem that starts with {start!r} ({problems})")
     return 1 + len(NAME_FAULTS) + len(BUILT_FAULTS)
 
@@ -3698,56 +3711,79 @@ def check_clean_build(failures: list[str]) -> int:
     return 1
 
 
-# The 5 assistant route ids on the folded install page, in their order: an h3 with an id is an assistant setup
-# section, the form the generator counts for {{count.families}}.
-ROUTE_IDS = ("claude", "chatgpt", "gemini", "copilot", "other-ai")
+# The rows of the install page's table of assistants (table.where), by tbody: 7 chat assistants and 15 development
+# tools, 22 in all, each a tr of 3 td cells. INSTALL_IDS gives the 8 ids of the earlier install page that this page
+# keeps, each with the markup that carries it here.
+INSTALL_ROWS = [7, 15]
+INSTALL_IDS = {
+    "pick": '<div id="pick" class="tablewrap"><table class="where">',
+    "claude": '<tr id="claude"><td>Claude</td>',
+    "chatgpt": '<tr id="chatgpt"><td>ChatGPT<span',
+    "gemini": '<tr id="gemini"><td>Gemini</td>',
+    "copilot": '<tr id="copilot"><td>Microsoft 365 Copilot<span',
+    "other-ways": '<tbody id="other-ways">\n<tr><th id="technical" ',
+    "technical": '<th id="technical" colspan="3" scope="rowgroup">Development tools</th>',
+    "other-ai": '<ul id="other-ai"><li><a href="/downloads/cleanlanguage-instructions.md">Full</a>',
+}
+
+
+def install_route_problems(text: str) -> list[str]:
+    """What keeps the built install page ``text`` from its table of assistants and its kept ids: not exactly 1
+    table.where whose tbody elements hold INSTALL_ROWS rows that start with a td, with 3 td cells for each row; an
+    h3; an id of INSTALL_IDS that the page does not carry exactly once, in the markup given for it. It reads the
+    built markup as text, not as a browser does."""
+    problems = []
+    tables = re.findall(r'<table class="where">(.*?)</table>', text, re.S)
+    table = "".join(tables)
+    rows = [len(re.findall(r"<tr[^>]*><td>", body)) for body in re.findall(r"<tbody[^>]*>(.*?)</tbody>", table, re.S)]
+    if len(tables) != 1 or rows != INSTALL_ROWS or table.count("<td>") != 3 * sum(INSTALL_ROWS):
+        problems.append(f"install/index.html holds {len(tables)} table.where with the rows {rows} and "
+                        f"{table.count('<td>')} td cells, expected 1 with the rows {INSTALL_ROWS} and "
+                        f"{3 * sum(INSTALL_ROWS)} td cells")
+    if "<h3" in text:
+        problems.append("install/index.html holds an h3")
+    for name, markup in INSTALL_IDS.items():
+        if text.count(f'id="{name}"') != 1 or text.count(markup) != 1:
+            problems.append(f"install/index.html does not carry the id {name} exactly once, in {markup!r}")
+    return problems
 
 
 def check_install_routes(failures: list[str]) -> int:
-    """The folded install page builds with its 5 assistant route sections, each an h3 with its id, and with exactly 1
-    link to /use/#test in its general part, from the chat-assistant heading (the h2 with the chat id) to the "Pick
-    your AI" label (the element with the pick id), since the general steps and their link serve all 5 routes, as
-    check 4 of tools/check-install-page.py holds them, and the home page counts them (5 assistants); a copy whose
-    install.html holds no h3 with an id is refused with the generator's count refusal; and assistant_sections reads
-    the source with html.parser, as tools/check-install-page.py reads the built page, so an h3 inside an HTML
-    comment, an h3 without an id, and an "id=" inside an attribute value count for no section."""
-    with tempfile.TemporaryDirectory() as scratch:
-        root = make_root(Path(scratch))
-        out = Path(scratch) / "out"
-        result = run(root, "--out", str(out))
-        if result.returncode != 0:
-            failures.append(f"install routes: exit {result.returncode}: {result.stderr.strip()}")
-            return 1
-        text = (out / "install" / "index.html").read_text(encoding="utf-8")
-        headings = re.findall(r'<h3 id="([^"]*)">', text)
-        if headings != list(ROUTE_IDS):
-            failures.append(f"install routes: install/index.html holds the h3 ids {headings}, expected {list(ROUTE_IDS)}")
-        general = text.split('<h2 id="chat">', 1)[-1].split('id="pick"', 1)
-        if text.count('<h2 id="chat">') != 1 or len(general) != 2 or general[0].count('href="/use/#test"') != 1:
-            failures.append("install routes: the general part of install/index.html, from the chat-assistant heading "
-                            'to the "Pick your AI" label, does not hold exactly 1 /use/#test link')
-        home = (out / "index.html").read_text(encoding="utf-8")
-        if '<span class="n">5 assistants</span>' not in home:
-            failures.append("install routes: the home page does not count 5 assistants")
-    with tempfile.TemporaryDirectory() as scratch:
-        root = make_root(Path(scratch))
-        for route in ROUTE_IDS:
-            edit(root, "site-src/pages/install.html", f'<h3 id="{route}">', "<h3>")
-        result = run(root, "--out", str(Path(scratch) / "out"))
-        if result.returncode != 1 or "holds no assistant setup section (an h3 with an id)" not in result.stderr:
-            failures.append(f"install routes: no h3 with an id gave exit {result.returncode}, expected 1 with the "
-                            f"count refusal: {result.stderr.strip()[:200]}")
-    # The count reads the source with html.parser, agreeing with the h3 elements tools/check-install-page.py reads
-    # on the built page: an h3 inside an HTML comment, which the source grammar also refuses, and an h3 without an
-    # id, and an "id=" inside an attribute value, count for no assistant setup section; a raw text match over the
-    # source would count the first and the last.
-    generator = load_module(GENERATOR)
-    counted = generator.assistant_sections(
-        '<!-- <h3 id="spare"> --><h3 id="claude">Claude</h3><h3>Notes</h3><h3 title="id=x">Spare</h3>')
-    if counted != 1:
-        failures.append(f"install routes: assistant_sections reads {counted} assistant setup sections, not 1, in a "
-                        "fragment whose only h3 with an id sits outside every comment")
-    return 3
+    """The install page builds with its table of assistants, 22 rows of 3 cells in 2 groups (INSTALL_ROWS), with no
+    h3 and with each of the 8 kept ids at its place (INSTALL_IDS), as install_route_problems() reads the built page;
+    and that reader gives a problem for a copy with a row more, for a copy with an h3 and for a copy whose copilot
+    id sits on the row of Microsoft Copilot Studio. It counts as 1 case for the committed sources and 1 for each of
+    the 3 copies."""
+    # (name, the edits of site-src/pages/install.html, a word of the problem it must give)
+    faults = (
+        ("a copy with a row more", (("<tr><td>Manus</td>", "<tr><td>Spare</td><td>x</td><td>y</td></tr>\n<tr><td>Manus</td>"),),
+         "rows"),
+        ("a copy with an h3", (("<h2>Skill</h2>", "<h3>Skill</h3>"),), "h3"),
+        ("a copy whose copilot id sits on the row of Microsoft Copilot Studio", (
+            ('<tr id="copilot">', "<tr>"),
+            ("<tr><td>Microsoft Copilot Studio</td>", '<tr id="copilot"><td>Microsoft Copilot Studio</td>')), "copilot"),
+    )
+    for name, edits, word in (("the committed sources", (), None),) + faults:
+        with tempfile.TemporaryDirectory() as scratch:
+            root = make_root(Path(scratch))
+            try:
+                for old, new in edits:
+                    edit(root, "site-src/pages/install.html", old, new)
+            except AssertionError as error:
+                # The source no longer holds what the copy changes, so the copy cannot be made: a failure, not a crash.
+                failures.append(f"install routes, {name} cannot be made in the sources: {error}")
+                continue
+            out = Path(scratch) / "out"
+            result = run(root, "--out", str(out))
+            if result.returncode != 0:
+                failures.append(f"install routes, {name}: exit {result.returncode}: {result.stderr.strip()[:200]}")
+                continue
+            problems = install_route_problems((out / "install" / "index.html").read_text(encoding="utf-8"))
+            if word is None and problems:
+                failures.append(f"install routes, {name}: {'; '.join(problems)}")
+            if word is not None and not any(word in problem for problem in problems):
+                failures.append(f"install routes, {name}: no problem that holds {word!r} ({problems})")
+    return 1 + len(faults)
 
 
 class EntryTiles(HTMLParser):
@@ -4001,48 +4037,71 @@ def check_footer(failures: list[str]) -> int:
     return 1
 
 
-# The install page's 3 sentences on the checksums of its downloads, as the generator's install_tokens() writes them
-# for version 9.8.7 in each state of release.json, each with the markup that the page source puts round its token:
-# the lead of the downloads, the comparison sentence that opens the check procedure, and the comparison step after
-# the commands. In the placeholder state the skill download shows no checksum, so each sentence names the
-# instructions files, and the second says of the skill what the note of the download says.
-INSTALL_SENTENCES = {
+# The install page's 2 parts that follow the state of release.json, as the generator writes them for version 9.8.7:
+# what the fold on the hash of the download holds between its summary (INSTALL_FOLD_START) and its end tag, whole
+# (hash_fold()), and the words of the download button (INSTALL_BUTTON with the text of zip_size()). In the published
+# state the fold links the checksum file and holds the 2 commands, each with its Copy button; in the placeholder
+# state it is 1 paragraph with no link, command or button.
+INSTALL_FOLD_START = "<details><summary>If you want to validate the hash of your download</summary>\n"
+INSTALL_BUTTON = 'rel="noopener noreferrer">Download the skill ({})<span class="vh"> (opens in a new tab)</span></a></li>'
+INSTALL_FOLD = {
     "published": (
-        "get both. Each download shows its SHA-256 checksum under its link, and the check procedure follows the "
-        "downloads.</p>",
-        "untrusted network. Calculate the checksum of the file you downloaded and compare it with the value shown "
-        "under its download link above. First open a terminal",
-        "<p>Compare the value your computer prints with the checksum shown under the file you downloaded. Letter "
-        "case does not matter",
+        '<p>Save the checksum file <a href="https://github.com/jposluns/cleanlanguage/releases/download/v9.8.7/'
+        'cleanlanguage-9.8.7.zip.sha256" target="_blank" rel="noopener noreferrer"><code>cleanlanguage-9.8.7.zip.sha256'
+        '</code><span class="vh"> (opens in a new tab)</span></a> beside the zip. In that folder, on macOS or Linux, '
+        "run:</p>\n"
+        '<pre id="check" class="hascopy"><button class="copy" type="button" data-copy="check" aria-label="Copy the '
+        'command for macOS and Linux" hidden>Copy</button>shasum -a 256 -c cleanlanguage-9.8.7.zip.sha256</pre>\n'
+        "<p><strong>OK</strong> after the file name: the download is good.</p>\n"
+        "<p>On Windows, in PowerShell, run:</p>\n"
+        '<pre id="check-win" class="hascopy"><button class="copy" type="button" data-copy="check-win" aria-label="Copy '
+        'the command for Windows" hidden>Copy</button>Get-FileHash cleanlanguage-9.8.7.zip -Algorithm SHA256</pre>\n'
+        "<p>Open the checksum file in Notepad. Compare the hash that PowerShell prints with the one in the file; "
+        "letter case does not matter. <strong>The same</strong>: the download is good.</p>\n"
+        "<p><strong>FAILED</strong>, a different hash, or an error: do not use the file. Delete the zip and the "
+        "checksum file, download both again, and repeat the check. If it fails again, "
+        '<a href="https://posluns.ca/security/" target="_blank" rel="noopener noreferrer">report it<span class="vh"> '
+        "(opens in a new tab)</span></a>.</p>"
     ),
     "placeholder": (
-        "get both. Each instructions file shows its SHA-256 checksum under its link, and the check procedure follows "
-        "the downloads.</p>",
-        "untrusted network. Calculate the checksum of the file you downloaded. For an instructions file, compare it "
-        "with the value shown under its download link above. The checksum for version 9.8.7 of the skill appears "
-        "under its link after that version is published, once a separate site update adds it; compare the checksum "
-        "of your file with it then. First open a terminal",
-        "<p>For an instructions file, compare the value your computer prints with the checksum shown under the file "
-        "you downloaded. Letter case does not matter",
+        '<p id="check">The checksum file for version 9.8.7 appears here after that version is published, once a '
+        "separate site update adds it.</p>"
     ),
 }
-# Words that the install page holds in 1 state alone, so a page that carries a sentence of the other state beside
-# its own fails: the published state's claim for every download, and the placeholder state's words for the skill.
+# Words that the install page holds in 1 state alone, so a page that carries a part of the other state's fold beside
+# its own fails: the published state's checksum file, commands and Copy buttons, and the placeholder state's note.
 INSTALL_STATE_WORDS = {
-    "published": ("Each download shows", "downloaded and compare it with the value shown", "<p>Compare the value"),
-    "placeholder": ("Each instructions file shows", "For an instructions file", "appears under its link after"),
+    "published": (".sha256", "shasum", "Get-FileHash", 'data-copy="check', 'id="check-win"', "Notepad", "FAILED"),
+    "placeholder": ("appears here after",),
 }
+# The stand-in zip that a case hosts under the release's name in its copy: 12,345 bytes, which file_kb() gives as 12 KB.
+STAND_IN_ZIP = b"z" * 12345
+
+
+def install_fold(text: str) -> str | None:
+    """What the built install page ``text`` holds between INSTALL_FOLD_START and the next </details>, or None unless
+    the page holds INSTALL_FOLD_START exactly once."""
+    if text.count(INSTALL_FOLD_START) != 1:
+        return None
+    return text.split(INSTALL_FOLD_START, 1)[1].split("</details>", 1)[0]
 
 
 def check_release_flip(failures: list[str]) -> int:
     """Every version string on the install and verify pages follows release.json (the known version-text issue), and
-    the install page holds its 3 checksum sentences in the published state (INSTALL_SENTENCES)."""
+    in the published state the install page's hash fold is INSTALL_FOLD["published"], whole, with no word of the
+    placeholder state on the page. The copy hosts STAND_IN_ZIP under the release's name and its release.json holds
+    that file's SHA-256, so the download button says "zip, 12 KB"; with a hosted zip of another size in its place,
+    which no longer has that SHA-256, and with no hosted zip, the button says "zip" alone. It counts as 1 case for
+    the first build and 1 for each of the 2 others."""
     with tempfile.TemporaryDirectory() as scratch:
         root = make_root(Path(scratch))
         skill = root / "cleanlanguage/skills/cleanlanguage/SKILL.md"
         text = skill.read_text(encoding="utf-8")
         skill.write_text(re.sub(r"^Version: [0-9.]+", "Version: 9.8.7", text, count=1, flags=re.M), encoding="utf-8")
-        set_release(root, version="9.8.7", tag="v9.8.7", checksum="a" * 64)
+        hosted = root / "site/downloads/cleanlanguage-9.8.7.zip"
+        hosted.write_bytes(STAND_IN_ZIP)
+        checksum = hashlib.sha256(STAND_IN_ZIP).hexdigest()
+        set_release(root, version="9.8.7", tag="v9.8.7", checksum=checksum)
         out = Path(scratch) / "out"
         result = run(root, "--out", str(out))
         if result.returncode != 0:
@@ -4055,35 +4114,50 @@ def check_release_flip(failures: list[str]) -> int:
             if names != {"9.8.7"}:
                 failures.append(f"release flip: {page} names versions {sorted(names)}, expected only 9.8.7")
         verify = (out / "verify/index.html").read_text(encoding="utf-8")
-        for needed in ("published checksum for version 9.8.7 is", 'id="published-checksum">' + "a" * 64, "releases/download/v9.8.7/cleanlanguage-9.8.7.zip.sha256",
+        for needed in ("published checksum for version 9.8.7 is", 'id="published-checksum">' + checksum, "releases/download/v9.8.7/cleanlanguage-9.8.7.zip.sha256",
                        "Get-FileHash cleanlanguage-9.8.7.zip", "shasum -a 256 cleanlanguage-9.8.7.zip", "sha256sum cleanlanguage-9.8.7.zip"):
             if needed not in verify:
                 failures.append(f"release flip: verify page lacks {needed!r}")
-        install = (out / "install/index.html").read_text(encoding="utf-8")
-        for needed in ("zip, version 9.8.7", "Download the skill (cleanlanguage-9.8.7.zip)"):
-            if needed not in install:
-                failures.append(f"release flip: install page lacks {needed!r}")
         if "appears here after" in verify:
             failures.append("release flip: the verify page with a published checksum says it is not yet published")
-        # The 3 sentences of install_tokens() in the published state, each whole in its paragraph, and none of the
-        # words of the placeholder state.
-        for needed in INSTALL_SENTENCES["published"]:
-            if needed not in install:
-                failures.append(f"release flip: install page lacks {needed!r}")
+        # The fold of hash_fold() in the published state, whole, and none of the words of the placeholder state.
+        install = (out / "install/index.html").read_text(encoding="utf-8")
+        if install_fold(install) != INSTALL_FOLD["published"]:
+            failures.append(f"release flip: the hash fold of the install page holds {install_fold(install)!r}, "
+                            f"expected {INSTALL_FOLD['published']!r}")
         for gone in INSTALL_STATE_WORDS["placeholder"]:
             if gone in install:
                 failures.append(f"release flip: the install page with a published checksum still carries {gone!r}")
-    return 1
+        # The button of zip_size(): the size of the hosted zip only while that file has the checksum of release.json.
+        sizes = (("the hosted zip with the checksum of release.json", lambda: None, "zip, 12 KB"),
+                 ("a hosted zip of another size", lambda: hosted.write_bytes(STAND_IN_ZIP + b"z" * 1000), "zip"),
+                 ("no hosted zip", hosted.unlink, "zip"))
+        for number, (name, change, words) in enumerate(sizes):
+            change()
+            if number:
+                out = Path(scratch) / f"out-{number}"
+                result = run(root, "--out", str(out))
+                if result.returncode != 0:
+                    failures.append(f"release flip, {name}: exit {result.returncode}: {result.stderr.strip()}")
+                    continue
+                install = (out / "install/index.html").read_text(encoding="utf-8")
+            if install.count(INSTALL_BUTTON.format(words)) != 1 or install.count("Download the skill (") != 1:
+                failures.append(f"release flip, {name}: the install page does not carry the download button "
+                                f"{INSTALL_BUTTON.format(words)!r} as its only one")
+    return len(sizes)
 
 
 def check_release_placeholder(failures: list[str]) -> int:
     """While release.json holds the zero placeholder, the verify page calls no value the published checksum, and the
-    install page claims a shown checksum for the instructions files alone (INSTALL_SENTENCES)."""
+    install page's hash fold is INSTALL_FOLD["placeholder"], whole: the page carries no href that ends in .sha256,
+    no checksum and no word of the published state's fold, and its download button says "zip" alone although the
+    copy hosts STAND_IN_ZIP under the release's name."""
     with tempfile.TemporaryDirectory() as scratch:
         root = make_root(Path(scratch))
         skill = root / "cleanlanguage/skills/cleanlanguage/SKILL.md"
         text = skill.read_text(encoding="utf-8")
         skill.write_text(re.sub(r"^Version: [0-9.]+", "Version: 9.8.7", text, count=1, flags=re.M), encoding="utf-8")
+        (root / "site/downloads/cleanlanguage-9.8.7.zip").write_bytes(STAND_IN_ZIP)
         set_release(root, version="9.8.7", tag="v9.8.7", checksum="0" * 64)
         out = Path(scratch) / "out"
         result = run(root, "--out", str(out))
@@ -4100,19 +4174,23 @@ def check_release_placeholder(failures: list[str]) -> int:
                      "do not install the file"):
             if gone.lower() in verify.lower():
                 failures.append(f"release placeholder: verify page still carries {gone!r}")
-        # The install page: its skill download shows the note and no checksum, so the 3 sentences of
-        # install_tokens() claim a shown checksum for the instructions files alone, and the page holds no sentence
-        # of the published state, which says that each download shows one.
+        # The install page: its hash fold is the 1 paragraph of hash_fold() in the placeholder state, so the page
+        # links no checksum file and holds no command or Copy button of the published state, and it shows no checksum.
         install = (out / "install/index.html").read_text(encoding="utf-8")
-        if 'id="published-checksum"' in install or install.count('<code class="sum">') != 3:
-            failures.append("release placeholder: the install page does not show exactly the 3 checksums of the "
-                            "instructions files and no published checksum of the skill")
-        for needed in INSTALL_SENTENCES["placeholder"]:
-            if needed not in install:
-                failures.append(f"release placeholder: install page lacks {needed!r}")
+        if install_fold(install) != INSTALL_FOLD["placeholder"]:
+            failures.append(f"release placeholder: the hash fold of the install page holds {install_fold(install)!r}, "
+                            f"expected {INSTALL_FOLD['placeholder']!r}")
+        links = re.findall(r'href="[^"]*\.sha256"', install)
+        if links:
+            failures.append(f"release placeholder: the install page links a checksum file that is not published: {links}")
+        if 'id="published-checksum"' in install or 'class="sum"' in install or re.search(r"[0-9a-f]{64}", install):
+            failures.append("release placeholder: the install page shows a checksum")
         for gone in INSTALL_STATE_WORDS["published"]:
             if gone in install:
                 failures.append(f"release placeholder: install page still carries {gone!r}")
+        if install.count(INSTALL_BUTTON.format("zip")) != 1 or install.count("Download the skill (") != 1:
+            failures.append("release placeholder: the install page does not carry the download button "
+                            f"{INSTALL_BUTTON.format('zip')!r} as its only one")
     return 1
 
 
@@ -4389,13 +4467,13 @@ PIN_DATE = "2000-01-02"
 COMMITTED_PREVIEW = json.loads((REPO_ROOT / "site-src/site.json").read_text(encoding="utf-8")).get("preview") is True
 VERIFY_PAGE_PINS = {
     False: {
-        "placeholder": "cbb106c76f9d5a669373d50b073ed1935e75b76eb56c785481fc5fb84feb86ef",
-        "published": "ba7aa00363acc42a1033c287829e87416b36dff8b69f00dcd1c27a6a9ad2021a",
+        "placeholder": "91f760edc8b3bcfb43722ddd283620234c592e44d4ab1273a1b2ed02bde9a29c",
+        "published": "9fe346a7981570123a7bc493f21613822ed42f880fab9fc12fde62771db0aa1d",
     },
     True: {"placeholder": None, "published": None},
 }
 VERIFY_PAGE_PIN = VERIFY_PAGE_PINS[COMMITTED_PREVIEW]
-SITE_CSS_PIN = None
+SITE_CSS_PIN = "6cdb0694f55a498a2303a834a72fbaddcb53f59eb456efe611333077e3b260b3"
 PIN_PROCEDURE = ("if the change is intended, follow the update procedure at VERIFY_PAGE_PIN in tools/test-build-site.py: "
                  "read the rendering, confirm that no part of the page is hidden or contradicted, set the digest in "
                  "the same commit and name the update in the pull request description")
@@ -4678,7 +4756,7 @@ LICENCE_CALLOUT = (
 # states the licence and follows the fleet model (heading, callout, the licence section, the Parts section and the
 # closing line, with no summary of what the licence permits), replace the digest in the same commit as the change,
 # and name the update in the pull request description.
-LICENCE_PAGE_SHA256S = {False: "a16fec34341f9330225680d7cae71b9d5e56bf6287316800806a87fc9522d76b", True: None}
+LICENCE_PAGE_SHA256S = {False: "f7d2a3c6385a4670ae8b4ac673305a21c95b7e4f01d9e4e9e7712e2a0983c468", True: None}
 LICENCE_PAGE_SHA256 = LICENCE_PAGE_SHA256S[COMMITTED_PREVIEW]
 LICENCE_ABSENT = ("CC" "0", "public " "domain", "The shared site template files", "What you may do")
 LICENCE_BUILD = "the build of the copied generator"

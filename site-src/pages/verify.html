@@ -20,4 +20,9 @@
 <pre id="v-mac" class="hascopy"><button class="copy" type="button" data-copy="v-mac" hidden>Copy</button>shasum -a 256 {{release.zip_name}}</pre>
 <p class="lbl blk">Linux</p>
 <pre id="v-linux" class="hascopy"><button class="copy" type="button" data-copy="v-linux" hidden>Copy</button>sha256sum {{release.zip_name}}</pre>
-{{release.sum_compare}}<div class="next"><p class="lbl">Next</p><a class="start" href="{{base}}install/">Continue installing <span class="arrow" aria-hidden="true">&rarr;</span></a></div></div>
+{{release.sum_compare}}<p class="lbl sec">Plugin</p>
+<h2 id="plugin">The plugin</h2>
+<p>For Claude Code, the <a href="{{base}}install/#plugin">install page</a> gives the 2 lines that install the plugin.</p>
+<p>The install command installs the plugin from the exact commit of release {{release.version}} that the shared marketplace names, so the installed copy matches that release.</p>
+<p>The release also has the plugin as a zip to read and keep, <a href="{{release.plugin_zip_url}}" target="_blank" rel="noopener noreferrer">{{release.plugin_zip_name}}<span class="vh"> (opens in a new tab)</span></a>, with its checksum in the list <a href="{{release.sums_url}}" target="_blank" rel="noopener noreferrer">SHA256SUMS<span class="vh"> (opens in a new tab)</span></a>.</p>
+<div class="next"><p class="lbl">Next</p><a class="start" href="{{base}}install/">Continue installing <span class="arrow" aria-hidden="true">&rarr;</span></a></div></div>
