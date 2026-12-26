@@ -33,10 +33,11 @@ refusal of a nav_hidden on a page outside the bar must leave the output
 folder absent or empty. The last starts no generator: in the unhosted
 copy as unhost() of the suite leaves it, the 3 download redirects that
 the case reads must go to the GitHub zip of site-src/release.json or to
-its .sha256, no line of site/_redirects may name a
-cleanlanguage- zip, its sidecar or SHA256SUMS under /downloads/, and no line of site/_headers may be the URL pattern of
-one. The docstring of disclosure_d4_section() now names a section label
-where it named an entry label.
+its .sha256, no line of site/_redirects may name a cleanlanguage- zip,
+its sidecar or SHA256SUMS under /downloads/, and no line of
+site/_headers may be the URL pattern of one. The docstring of
+disclosure_d4_section() now names a section label where it named an
+entry label.
 
 tools/build-site.py changes in 1 comment only: the comment beside the
 rule on nav_hidden now also speaks of nav_label. No code line changes.
