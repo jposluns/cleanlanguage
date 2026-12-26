@@ -241,7 +241,9 @@ What it verifies
    an HTML page may write ``cleanlanguage-flat-<version>.zip`` only for the
    SKILL.md version, and only while that version is due and check 9
    validated it whole (flat_name_problems); otherwise that name on a page
-   is not judged.
+   is not judged. In every state, a line of ``site/_redirects`` that holds
+   that name, with any version, in a ``/downloads/`` path or in a GitHub
+   release address, is a failure that names the line.
 10. The sentence on what the plugin install command installs names that
    version, in ``INSTALL.md`` and on the built install page
    (plugin_sentence_problems). Each of the 2 files carries the sentence
@@ -351,7 +353,8 @@ RELEASE_URL = re.compile(
 ZIP_NAME = re.compile(r"cleanlanguage-(?P<version>[0-9][0-9.]*)\.zip")
 PLUGIN_ZIP_NAME = re.compile(r"cleanlanguage-plugin-(?P<version>[0-9][0-9.]*)\.zip")
 # The flat zip's name as a page writes it, with the version in any form, as PLUGIN_ZIP_NAME reads the plugin zip's;
-# flat_name_problems judges each one found on an HTML page.
+# flat_name_problems judges each one found on an HTML page, and check_hosted refuses each line of site/_redirects
+# that holds one.
 FLAT_ZIP_NAME = re.compile(r"cleanlanguage-flat-(?P<version>[0-9][0-9.]*)\.zip")
 # The GitHub plugin zip (and its .sha256) and SHA256SUMS links, which the install page carries: RELEASE_URL never
 # matches them, so they are checked on their own. SHA256SUMS names no version, so its tag is held to the release.
@@ -410,10 +413,12 @@ MAX_HOSTED_VERSIONS = 5
 # tools/check-release-checksum-live.py carry this constant with the same value; tools/test-release-links.py holds
 # the 4 equal and pins the value.
 FIRST_PAIRED_VERSION = "1.0.19"
-# The first version for which flat_due is true; while it is the empty string, flat_due is false for every version.
+# The first version for which flat_due is true; while it is the empty string or any other value that version_key
+# cannot read, such as 1.1, flat_due is false for every version.
 # tools/set-release-links.py, tools/check-release-links.py, tools/check-headers.py and
 # tools/check-release-checksum-live.py carry this constant with the same value, and tools/release-dry-run.sh and
-# tools/release-package.sh mirror it as first_flat_version; tools/test-release-links.py holds the 6 equal and pins it.
+# tools/release-package.sh mirror it as first_flat_version; tools/test-release-links.py holds the 6 equal, pins the
+# value and holds it empty or X.Y.Z, each part with no leading zero and of at most 18 digits.
 FIRST_FLAT_VERSION = ""
 # The 2 names that hosted_names adds for a version that is due: cleanlanguage-flat-<v>.zip and its .zip.sha256
 # sidecar, version-anchored with canonical components (no leading zero), so no 2 spellings name 1 version.
@@ -1018,7 +1023,8 @@ def check_hosted(expected: str, redirects: str, placeholder: bool) -> tuple[list
     line, exactly the 3 skill-side lines: /claude/download and /download to the current hosted skill zip and the
     skill latest line; /download/checksum stays on the GitHub .sha256, except in the pre-tag window, where it is
     the 4th skill-side line, to the hosted .zip.sha256 sidecar of that zip). In every state a stray
-    cleanlanguage-named entry (stray_entries) and any repeated redirect source are failures, and so, in every state
+    cleanlanguage-named entry (stray_entries), any repeated redirect source and any line of site/_redirects that
+    names a flat zip (FLAT_ZIP_NAME) are failures, and so, in every state
     but the paired pre-tag window, is a missing, repeated or redirected shareable short path
     (short_path_problems; beside a SHA256SUMS that is not 2 well-formed lines it is not called in the paired layout
     while release.json holds the zero placeholder), and in every state, pre-tag window and published alike, the
@@ -1073,6 +1079,13 @@ def check_hosted(expected: str, redirects: str, placeholder: bool) -> tuple[list
     for source in sorted({source for source in sources if sources.count(source) > 1}):
         problems.append(f"site/_redirects holds {sources.count(source)} rules whose source is {source}; Cloudflare "
                         f"Pages serves the first matching rule, so 1 of them shadows the other; it must hold 1")
+    # Every state: no line of site/_redirects names a flat zip (FLAT_ZIP_NAME), whatever its version: in a
+    # /downloads/ path, which makes the line a skill-side line too, or in a GitHub release address, which
+    # HOSTED_SKILL_LINE never matches.
+    for line in redirects.split("\n"):
+        if FLAT_ZIP_NAME.search(line):
+            problems.append(f"site/_redirects holds the line {line!r}, which names a flat zip; no line of "
+                            f"site/_redirects may name one")
     try:
         info = os.lstat(sums_path)
     except FileNotFoundError:
@@ -1197,7 +1210,7 @@ def check_hosted(expected: str, redirects: str, placeholder: bool) -> tuple[list
         problems.append(f"site/downloads/SHA256SUMS names version {hosted}, but no file of its pair is hosted")
     if len(groups) > MAX_HOSTED_VERSIONS:
         problems.append(f"{len(groups)} version pairs are hosted, but at most {MAX_HOSTED_VERSIONS} may be; the "
-                        f"oldest pair's files must be removed")
+                        f"oldest version's files must be removed")
     for version, names in sorted(groups.items()):
         ok = True
         # The names due are hosted_names(version): the 4 of the pair, and 6 for a version that is due (flat_due).

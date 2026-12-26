@@ -4363,7 +4363,7 @@ class HostedFlatStatesTest(unittest.TestCase):
              (alone("cleanlanguage-flat-1.0.16.zip", "1.0.16"),) * 3),
             ("5 versions, each as due", "ppp", published(kept=("1.0.10", "1.0.11", "1.0.12")), (self.PASS,) * 3),
             ("6 versions, each as due", "fff", published(kept=("1.0.9", "1.0.10", "1.0.11", "1.0.12")),
-             (check_9_alone("6 version pairs are hosted, but at most 5 may be; the oldest pair's files must be "
+             (check_9_alone("6 version pairs are hosted, but at most 5 may be; the oldest version's files must be "
                             "removed"),) * 3),
             ("the name cleanlanguage-1.0.14-flat.zip", "fff",
              published(lambda: (self.downloads() / "cleanlanguage-1.0.14-flat.zip").write_bytes(b"flat\n")),
@@ -4466,6 +4466,43 @@ class HostedFlatStatesTest(unittest.TestCase):
                 self.assertEqual(code, 0 if whole and reason is None else 1, output)
                 self.assertEqual([line for line in output.split("\n") if line.startswith(named)],
                                  [] if reason is None else [named + reason])
+
+    def test_a_line_of_the_redirects_file_that_names_a_flat_zip_fails(self):
+        # Check 9 refuses each line of site/_redirects that names a flat zip, whatever value is planted and whatever
+        # version the line names: the SKILL.md version while it is due and hosted whole, the kept version before
+        # it, and the SKILL.md version while it is not due, below the planted value and with the empty string
+        # planted. The name is read in a /downloads/ path, as a target and as a source, and in a GitHub release
+        # address, of the zip and of its .sha256, which HOSTED_SKILL_LINE never matches. Each state passes without
+        # the line and reports it in exactly 1 line of this rule with it: the published paired state, the paired
+        # pre-tag window and, with the empty string planted, the unhosted state of the fixture.
+        release = "https://github.com/jposluns/cleanlanguage/releases/download/v{v}/cleanlanguage-flat-{v}.zip"
+        refused = ("  - site/_redirects holds the line {!r}, which names a flat zip; no line of site/_redirects may "
+                   "name one")
+        for label, latch, build, version in (
+            ("a due version", "1.0.13", self.base, "1.0.14"),
+            ("an old version", "1.0.13", self.base, "1.0.13"),
+            ("a version that is not due", "1.0.15", self.base, "1.0.14"),
+            ("the empty string planted", "", self.base, "1.0.14"),
+            ("the pre-tag window", "1.0.13", self.window, "1.0.13"),
+            ("the unhosted state", "", lambda: None, "1.0.14"),
+        ):
+            for line in (f"/flat /downloads/cleanlanguage-flat-{version}.zip 302",
+                         f"/downloads/cleanlanguage-flat-{version}.zip /install/ 302",
+                         f"/flat {release.format(v=version)} 302",
+                         f"/flat {release.format(v=version)}.sha256 302"):
+                with self.subTest(label, line=line):
+                    self.tearDown()
+                    self.setUp()
+                    self.plant(latch)
+                    build()
+                    code, output = self.run_gate()
+                    self.assertEqual(code, 0, output)
+                    self.assertNotIn("names a flat zip", output)
+                    self.write(gate.REDIRECTS, gate.REDIRECTS.read_text(encoding="utf-8") + line + "\n")
+                    code, output = self.run_gate()
+                    self.assertEqual(code, 1, output)
+                    self.assertEqual([found for found in output.split("\n") if "names a flat zip" in found],
+                                     [refused.format(line)])
 
     def test_a_due_version_outside_the_paired_layout_fails(self):
         # The plugin-only layout of 1.0.14, which passes check 9 and, with its 2 rules, check 7 while 1.0.14 is
@@ -5679,8 +5716,11 @@ class SharedTextTest(unittest.TestCase):
         # The flat latch: the 4 tools assign FIRST_FLAT_VERSION, and tools/release-dry-run.sh and
         # tools/release-package.sh each mirror it in their 1 first_flat_version line, 6 carriers. The value is pinned
         # here, the empty string, so a copy cannot drift and a later change to it is a deliberate test change;
-        # whatever value is pinned, it is empty or X.Y.Z in canonical form. The writer gives its own value to the
-        # check 7 module it runs, shown with a planted value.
+        # whatever value is pinned, it is empty or X.Y.Z in canonical form, each part with no leading zero and of at
+        # most 18 digits (empty_or_canonical). The rule is tried on planted values first: it allows the empty string
+        # and exactly the other planted values that comparable_version of tools/release-dry-run.sh reads, so not
+        # 1.1 and not a part of 19 digits, which version_key reads. The writer gives its own value to the check 7
+        # module it runs, shown with a planted value.
         values = {relative: assignment_text(relative, "FIRST_FLAT_VERSION") for relative in LATCH_TOOLS}
         for name in ("release-dry-run.sh", "release-package.sh"):
             with self.subTest(name):
@@ -5688,8 +5728,25 @@ class SharedTextTest(unittest.TestCase):
                 mirrored = re.findall(r"^first_flat_version=(.*)\n", script, re.M)
                 self.assertEqual(mirrored, [f'"{values["tools/set-release-links.py"]}"'])
         self.assertEqual(set(values.values()), {""}, values)
+
+        def empty_or_canonical(value: str) -> bool:
+            return re.fullmatch(r"|(?:0|[1-9][0-9]{0,17})(?:\.(?:0|[1-9][0-9]{0,17})){2}", value) is not None
+
+        planted = (("", True), ("0.0.0", True), ("1.0.20", True), ("999999999999999999.0.0", True), ("1.1", False),
+                   ("1", False), ("1.0.20.0", False), ("1.0.020", False), ("01.0.20", False), ("1.0.x", False),
+                   ("v1.0.20", False), ("1000000000000000000.0.0", False), ("1.0.1000000000000000000", False))
+        script = (Path(__file__).resolve().parent / "release-dry-run.sh").read_text(encoding="utf-8")
+        reader = re.search(r"^comparable_version\(\) \{\n.*?^\}\n", script, re.M | re.S).group(0)
+        probe = "".join(f"comparable_version '{value}'; printf '%s\\n' \"$?\"\n" for value, _ in planted)
+        done = subprocess.run(["bash", "-c", reader + probe], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stdout, "".join(f"{int(not allowed or value == '')}\n" for value, allowed in planted),
+                         done.stderr)
+        for value, allowed in planted:
+            with self.subTest(value):
+                self.assertEqual(empty_or_canonical(value), allowed)
         for relative, value in values.items():
-            self.assertTrue(value == "" or writer.version_key(value) is not None, (relative, value))
+            self.assertTrue(empty_or_canonical(value), (relative, value))
         check_7 = unittest.mock.Mock()
         check_7.parse.return_value = check_7.hosted_files.return_value = check_7.check.return_value = []
         with unittest.mock.patch.object(writer, "load_header_check", lambda: check_7), \

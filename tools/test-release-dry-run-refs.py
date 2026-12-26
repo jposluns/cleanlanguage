@@ -1184,7 +1184,8 @@ elif NAME == "release-package":
     version, released = field(text, "Version:"), field(text, "Released:")
     dist = Path("dist")
     # The 7 outputs of the real packager: the 2 skill zips, the version-named plugin zip, a .sha256
-    # beside each, and SHA256SUMS, the 2 version-named .sha256 files joined in LC_ALL=C name order. For a
+    # beside each, and SHA256SUMS, the .sha256 files of the version-named skill zip and of the plugin zip
+    # joined in LC_ALL=C name order. For a
     # version that is due it writes the flat zip and its .sha256 too, 9 outputs, and for any other version
     # it leaves neither of those 2 in dist/.
     skill = (f"cleanlanguage-{version}.zip", "cleanlanguage.zip")

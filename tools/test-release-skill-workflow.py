@@ -825,7 +825,8 @@ ASSETS = ["cleanlanguage.zip", "cleanlanguage.zip.sha256",
 # "corrupt" names zips whose published bytes no longer match their manifest,
 # and "differ" names zips published with other bytes and a manifest that
 # matches them, so the 2 zips differ while each manifest stays valid.
-# SHA256SUMS is the 2 versioned manifests joined, the skill zip's first;
+# SHA256SUMS is the manifests of the version-named skill zip and of the
+# plugin zip joined, the skill zip's first;
 # the state file "sums" set to "swapped" publishes them in the other order,
 # and set to "stable" publishes the stable zip's manifest in place of the
 # skill zip's versioned one.
@@ -2618,7 +2619,8 @@ class ImmutableReleaseTest(WorkflowStepTest):
 
     def test_canonical_manifests_and_sums_are_accepted(self):
         # The bytes sha256sum writes: each manifest 1 line ended by LF, and
-        # SHA256SUMS the 2 versioned manifests joined.
+        # SHA256SUMS the manifests of the version-named skill zip and of the
+        # plugin zip joined.
         self.published()
         code, out, err = self.run_step(PUBLISH)
         self.assertEqual(code, 0, err)
@@ -2628,8 +2630,9 @@ class ImmutableReleaseTest(WorkflowStepTest):
 
     def test_manifests_not_in_sha256sum_bytes_are_refused(self):
         # mapfile accepts a last line with no LF, so a manifest is held to the
-        # exact bytes sha256sum writes; SHA256SUMS, compared with the 2
-        # versioned manifests joined, is then 2 LF-ended lines.
+        # exact bytes sha256sum writes; SHA256SUMS, compared with the
+        # manifests of the version-named skill zip and of the plugin zip
+        # joined, is then 2 LF-ended lines.
         skill, plugin = "cleanlanguage-1.0.15.zip", "cleanlanguage-plugin-1.0.15.zip"
         no_lf = "Manifest {}.sha256 does not end with the 1 LF sha256sum writes."
         cases = (

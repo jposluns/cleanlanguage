@@ -505,8 +505,9 @@ the builds that a case runs in a 2nd clone of its own:
     cleanlanguage/ as its file entries, both manifests, the nested
     SKILL.md and the short skill among them, each holding the bytes of its
     git blob; its
-    .sha256 in sha256sum form; SHA256SUMS equal to the 2 versioned .sha256
-    files joined in LC_ALL=C name order; and each skill zip entry equal to
+    .sha256 in sha256sum form; SHA256SUMS equal to the .sha256 files of the
+    version-named skill zip and of the plugin zip
+    joined in LC_ALL=C name order; and each skill zip entry equal to
     its plugin zip entry.
 29. 2 good builds of 1 commit give the same plugin zip digest.
 30. After a good build, a build whose git attributes file (through
@@ -1685,8 +1686,8 @@ class DistTests(unittest.TestCase):
         entries are exactly the git tree under cleanlanguage/, both manifests,
         the short skill and the skills/cleanlanguage/ nesting included, each
         with the bytes of its git blob; its .sha256 in sha256sum form;
-        SHA256SUMS equal to the
-        2 versioned .sha256 files joined in LC_ALL=C name order; and each
+        SHA256SUMS equal to the .sha256 files of the version-named skill zip
+        and of the plugin zip joined in LC_ALL=C name order; and each
         skill zip entry equal to its plugin zip entry."""
         self.good_build()
         plugin = self.dist / self.plugin_name
@@ -2092,11 +2093,13 @@ class DistTests(unittest.TestCase):
             with self.subTest(label):
                 self.assert_refusal_after_revert("sums-grammar-clone", ((joined, joined + change),),
                                                  "release-package: SHA256SUMS must be exactly 2 LF-ended lines in "
-                                                 "sha256sum form naming the 2 versioned zips")
+                                                 "sha256sum form naming the version-named skill zip and the "
+                                                 "plugin zip")
 
     def test_sums_malformed_digest_refusal(self):
-        """A SHA256SUMS of 2 otherwise canonical LF-ended lines naming the 2
-        versioned zips, whose 1st digest has a character that is not
+        """A SHA256SUMS of 2 otherwise canonical LF-ended lines naming the
+        version-named skill zip and the plugin zip, whose 1st digest has a
+        character that is not
         lower-case hexadecimal in its 1st place, is refused by the digest
         grammar of the SHA256SUMS check and leaves no output in dist/."""
         joined = '  done <<< "${sums_order}" > SHA256SUMS\n'
@@ -2105,7 +2108,8 @@ class DistTests(unittest.TestCase):
             with self.subTest(label):
                 self.assert_refusal_after_revert("sums-digest-clone", ((joined, joined + change),),
                                                  "release-package: SHA256SUMS must be exactly 2 LF-ended lines in "
-                                                 "sha256sum form naming the 2 versioned zips")
+                                                 "sha256sum form naming the version-named skill zip and the "
+                                                 "plugin zip")
 
     PLUGIN_BLOB_CMP = 'cmp -s <(unzip -p "${plugin_zip}" "${entry}") <(git cat-file blob "HEAD:${entry}")'
 

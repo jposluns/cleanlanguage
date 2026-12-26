@@ -81,7 +81,8 @@
 #      the plugin zip holds exactly what git records under cleanlanguage/,
 #      both manifests, the skills/cleanlanguage/ nesting and, when HEAD
 #      holds it, the short skill included. Writes
-#      SHA256SUMS, the 2 versioned .sha256 files joined in LC_ALL=C name
+#      SHA256SUMS, the .sha256 files of the version-named skill zip and of
+#      the plugin zip joined in LC_ALL=C name
 #      order. Verifies the plugin zip's entry list against the git tree, its
 #      structure (1 top-level folder, both manifests, the nested SKILL.md
 #      and, when the Claude Code manifest declares it, the short skill), and
@@ -979,7 +980,8 @@ git archive --format=tar HEAD cleanlanguage | tar -xf - -C "${work}/plugin"
   cd -- "${work}"
   sha256sum "cleanlanguage-plugin-${version}.zip" > "cleanlanguage-plugin-${version}.zip.sha256"
 )
-# SHA256SUMS is the 2 versioned .sha256 files joined in LC_ALL=C name order,
+# SHA256SUMS is the .sha256 files of the version-named skill zip and of the
+# plugin zip joined in LC_ALL=C name order,
 # so it cannot disagree with the per-asset manifests: 1 hashing of each zip.
 # It lists versioned names only, never the stable cleanlanguage.zip.
 sums_order="$(printf '%s\n' "cleanlanguage-${version}.zip.sha256" \
@@ -992,7 +994,8 @@ sums_order="$(printf '%s\n' "cleanlanguage-${version}.zip.sha256" \
 )
 # Hold SHA256SUMS to the grammar every reader of the published file takes:
 # exactly 2 lines, each ending with LF, in sha256sum form (64 lower-case hex
-# digits, 2 spaces, a name), naming the 2 versioned zips in LC_ALL=C name
+# digits, 2 spaces, a name), naming the version-named skill zip and the
+# plugin zip in LC_ALL=C name
 # order. grep -c counts a last line with no LF, so the final byte is read
 # apart; a CR stays in the name sed reads and so fails the comparison. A
 # command substitution drops NUL bytes, so a file holding any NUL byte is
@@ -1004,7 +1007,7 @@ if ! LC_ALL=C tr -d '\000' < "${work}/SHA256SUMS" | cmp -s - "${work}/SHA256SUMS
   || [ "$(LC_ALL=C grep -c '' "${work}/SHA256SUMS")" != "2" ] \
   || [ -n "$(tail -c 1 -- "${work}/SHA256SUMS")" ] \
   || [ "${sums_named}" != "${sums_names}" ]; then
-  fail "SHA256SUMS must be exactly 2 LF-ended lines in sha256sum form naming the 2 versioned zips"
+  fail "SHA256SUMS must be exactly 2 LF-ended lines in sha256sum form naming the version-named skill zip and the plugin zip"
 fi
 
 # The plugin zip's entry list must equal the git tree under cleanlanguage/
@@ -1119,7 +1122,8 @@ fi
 # Every check passed. Move the 3 zips into dist/, then the flat zip when it
 # was built, then their .sha256 files,
 # then SHA256SUMS, so a .sha256 that a build moved into dist/ has its zip
-# beside it and SHA256SUMS has both versioned zips and their .sha256 files
+# beside it and SHA256SUMS has the version-named skill zip, the plugin zip
+# and their .sha256 files
 # beside it, unless a removal, at the start of a later build or in an exit
 # trap, removed that zip and then failed to remove the .sha256, or a signal
 # that runs no trap (SIGKILL, or signal 32 or 33) ended a later build during

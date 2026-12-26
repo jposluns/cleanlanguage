@@ -260,10 +260,12 @@ INSTRUCTIONS = re.compile(r"cleanlanguage-instructions(?:-(?:8|11|29)k)?\.md")
 # tools/check-release-checksum-live.py carry this constant with the same value; tools/test-release-links.py holds
 # the 4 equal and pins the value.
 FIRST_PAIRED_VERSION = "1.0.19"
-# The first version for which flat_due is true; while it is the empty string, flat_due is false for every version.
+# The first version for which flat_due is true; while it is the empty string or any other value that version_key
+# cannot read, such as 1.1, flat_due is false for every version.
 # tools/set-release-links.py, tools/check-release-links.py, tools/check-headers.py and
 # tools/check-release-checksum-live.py carry this constant with the same value, and tools/release-dry-run.sh and
-# tools/release-package.sh mirror it as first_flat_version; tools/test-release-links.py holds the 6 equal and pins it.
+# tools/release-package.sh mirror it as first_flat_version; tools/test-release-links.py holds the 6 equal, pins the
+# value and holds it empty or X.Y.Z, each part with no leading zero and of at most 18 digits.
 FIRST_FLAT_VERSION = ""
 # The 2 names that hosted_names adds for a version that is due: cleanlanguage-flat-<v>.zip and its .zip.sha256
 # sidecar, version-anchored with canonical components (no leading zero), so no 2 spellings name 1 version.
