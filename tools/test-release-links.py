@@ -5931,12 +5931,13 @@ class WriterGuardTest(unittest.TestCase):
         config = json.loads((self.root / "site-src/site.json").read_text(encoding="utf-8"))
         return 1 + [page["id"] for page in config["pages"]].index("demo")
 
-    def test_a_site_json_with_a_wrong_type_where_the_writer_reads_it_is_refused(self):
+    def test_a_site_json_that_page_names_refuses_is_refused(self):
         # The writer reads the pages member, each entry and its path itself (page_names), before it calls the
         # generator, to name the output file of each page. Without page_names a path that is not a string ends the
         # run with a traceback and exit 1, and each other row is refused in other words, which name no entry: those
         # of the interpreter's TypeError or KeyError, or, for pages that is an empty object, the generator's. Each
-        # is refused in the writer's own words, an entry by its position, counted from 1.
+        # is refused in the writer's own words; only the refusals of an entry and of a path name the entry, by its
+        # position counted from 1.
         def whole(text):
             def prepare() -> str:
                 (self.root / "site-src/site.json").write_text(text, encoding="utf-8")
