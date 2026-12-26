@@ -2,8 +2,8 @@ Refuse a page path that is no string in the link writer (#389)
 
 tools/set-release-links.py reads the pages member of
 site-src/site.json, each entry and its path before it calls the
-generator. A path that was no string, such as a number or null, ended
-the writer in a traceback. A file that is no object, a pages member
+generator. A path that was no string, such as a number or null, could
+end the writer in a traceback. A file that is no object, a pages member
 that is absent or no list, an entry that is no object and an absent
 path were refused in words that name no entry. The new page_names()
 refuses each with exit 2 in the writer's own words, and no file is
@@ -33,8 +33,8 @@ refusal of a nav_hidden on a page outside the bar must leave the output
 folder absent or empty. The last starts no generator: in the unhosted
 copy as unhost() of the suite leaves it, the 3 download redirects that
 the case reads must go to the GitHub zip of site-src/release.json or to
-its .sha256, no line of site/_redirects may name a hosted zip, sidecar
-or SHA256SUMS, and no line of site/_headers may be the URL pattern of
+its .sha256, no line of site/_redirects may name a
+cleanlanguage- zip, its sidecar or SHA256SUMS under /downloads/, and no line of site/_headers may be the URL pattern of
 one. The docstring of disclosure_d4_section() now names a section label
 where it named an entry label.
 
