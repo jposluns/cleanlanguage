@@ -2609,8 +2609,8 @@ class ImmutableReleaseTest(WorkflowStepTest):
                 code, out, err = self.run_step(PUBLISH)
                 self.assertEqual(code, 1, err)
                 self.assertNotIn("does not match its published checksum", err)
-                self.assertIn("The published SHA256SUMS of v1.0.15 is not exactly the 2 versioned published checksums.",
-                              err)
+                self.assertIn("The published SHA256SUMS of v1.0.15 is not exactly the published checksums of the "
+                              "version-named skill zip and the plugin zip.", err)
                 self.assertIn("cut a corrective new version", err)
                 self.assert_superseded_advice(err)
                 self.assertNotIn("kept its assets", out)
@@ -2637,7 +2637,8 @@ class ImmutableReleaseTest(WorkflowStepTest):
             ("plugin-nolf", no_lf.format(plugin)),
             ("both-nolf", no_lf.format(skill)),
             ("crlf", f"Manifest {skill}.sha256 is not exactly '<digest>  {skill}'."),
-            ("third", "The published SHA256SUMS of v1.0.15 is not exactly the 2 versioned published checksums."),
+            ("third", "The published SHA256SUMS of v1.0.15 is not exactly the published checksums of the "
+                      "version-named skill zip and the plugin zip."),
         )
         for shape, message in cases:
             with self.subTest(shape):

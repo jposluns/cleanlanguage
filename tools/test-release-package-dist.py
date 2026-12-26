@@ -8,9 +8,17 @@ dist/cleanlanguage-plugin-<version>.zip, a .sha256 beside each, and
 dist/SHA256SUMS, the 7 outputs; when flat_due of the packager reads the
 version as due against its first_flat_version, it also writes
 dist/cleanlanguage-flat-<version>.zip and its .sha256, the 2 flat names,
-which makes 9 outputs. Cases 47 to 53 each plant a first_flat_version in
-the packager of a clone of their own; every other case builds with the
-value that the checkout's packager carries, and expects the 7 outputs. A build that is refused at a check, or ended at
+which makes 9 outputs. Cases 47 to 53, 55 and 56 each plant a
+first_flat_version in the packager of a clone of their own; every other
+case builds with the value that the checkout's packager carries. The test
+reads that value from the text of the packager and decides by flat_due of
+this file, not by the packager's, whether the version at HEAD is due. When
+it is, such a case expects the 9 outputs where its text below names the 7,
+the flat zip among the zips of cases 4 and 5, 9 moves in case 5 and 9
+staged files in case 21, a 3rd zip call in case 22, which writes the flat
+zip and runs in src/cleanlanguage/ of the work folder, and a 5th
+comparison in case 31, of each flat zip entry with its skill zip entry. A
+build that is refused at a check, or ended at
 any point from its first removal on by a signal of TRAPPED_SIGNALS, each
 signal whose default action ends a process and that bash can trap, must
 leave none of the outputs in dist/ (no zip, no .sha256 and no
@@ -48,8 +56,8 @@ never in the first, after git add in cases 32 to 34 and with git commit -a
 in cases 41 and 43 to 45 (cases 33 and 34 also rewrite the packager copied
 into that 2nd clone), and cases 35 to 40, case 46, the 4 cases of the
 plugin entry-list, top-level folder and required-entry refusals and of the
-SHA256SUMS grammar refusal, and cases 47 to 53, each of which rewrites the
-packager copied into a 2nd clone of its own and commits nothing;
+SHA256SUMS grammar refusal, and cases 47 to 53, 55 and 56, each of which
+rewrites the packager copied into a 2nd clone of its own and commits nothing;
 it sets core.attributesFile for 1 build of case 30 and core.autocrlf for 3
 builds, 1 in each of cases 3, 16 and 18, through the GIT_CONFIG_COUNT,
 GIT_CONFIG_KEY_0 and GIT_CONFIG_VALUE_0 variables of each such build's
@@ -591,8 +599,8 @@ the builds that a case runs in a 2nd clone of its own:
     those of the skill zip with cleanlanguage/ taken off each name, each
     with the bytes of its skill zip entry, read with zipfile; and its
     .sha256 is in sha256sum form. A stand-in mv records 9 moves into
-    dist/, each `mv -fT -- <work>/<name> <work>/../<name>`: the 4 zips,
-    then the 4 .sha256 files, then SHA256SUMS.
+    dist/, each `mv -fT -- <work>/<name> <work>/../<name>`: the 3 zips,
+    then the flat zip, then the 4 .sha256 files, then SHA256SUMS.
 49. In a 2nd clone whose first_flat_version is the next patch version
     after the version at HEAD, a good build writes the 7 outputs and
     neither flat name.
@@ -617,6 +625,15 @@ the builds that a case runs in a 2nd clone of its own:
     version at HEAD, and a FIFO at its .sha256 name, are each refused as
     the objects of case 9 are, in a build with no arguments and with the
     value of first_flat_version that the checkout's packager carries.
+55. In a 2nd clone whose first_flat_version is the version at HEAD, a good
+    build with TZ=ZZZ-9 in its environment, 9 hours ahead of UTC, writes a
+    flat zip that zipfile reads so: its entries stand in LC_ALL=C name
+    order, none is a folder, and each carries the time of the commit at
+    HEAD in UTC, at the even second at or after it, the mode of a regular
+    file with the rights 0644, and no extra field.
+56. In a 2nd clone whose first_flat_version is below the version at HEAD,
+    the patch version before it or, when its patch part is 0, 0.0.0, a
+    good build writes the 9 outputs.
 
 Each case starts with no dist/ in the clone.
 
@@ -979,6 +996,17 @@ def git(*args: str) -> bytes:
 
 def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def flat_due(version: str, latch: str) -> bool:
+    """Whether version is due at latch, read by the test and not by the
+    packager: each is X.Y.Z, each part without a leading zero and of at
+    most 18 digits, and version is not below latch. At an empty latch no
+    version is due."""
+    read = [re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", text) for text in (version, latch)]
+    if not all(read) or any(len(part) > 18 for found in read for part in found.groups()):
+        return False
+    return [int(part) for part in read[0].groups()] >= [int(part) for part in read[1].groups()]
 
 
 def reference_packager(text: bytes) -> bytes:
@@ -1370,10 +1398,21 @@ class DistTests(unittest.TestCase):
         skill = git("-C", str(cls.clone), "show", "HEAD:cleanlanguage/skills/cleanlanguage/SKILL.md")
         cls.version = next(line.split(":", 1)[1].strip() for line in skill.decode("utf-8").splitlines()
                            if line.startswith("Version:"))
-        cls.names = sorted(["cleanlanguage-%s.zip" % cls.version, "cleanlanguage-%s.zip.sha256" % cls.version,
+        cls.seven = sorted(["cleanlanguage-%s.zip" % cls.version, "cleanlanguage-%s.zip.sha256" % cls.version,
                             "cleanlanguage.zip", "cleanlanguage.zip.sha256",
                             "cleanlanguage-plugin-%s.zip" % cls.version,
                             "cleanlanguage-plugin-%s.zip.sha256" % cls.version, "SHA256SUMS"])
+        # names, the outputs of a good build with the checkout's packager:
+        # the 7, and the 2 flat names when flat_due of this file reads the
+        # version at HEAD as due at the first_flat_version that the 1 such
+        # line of that packager assigns.
+        latches = re.findall(r'^first_flat_version="(.*)"$',
+                             (REPO / "tools" / "release-package.sh").read_text(encoding="utf-8"), re.M)
+        if len(latches) != 1:
+            raise AssertionError("the packager holds %d first_flat_version lines, not 1" % len(latches))
+        cls.due = flat_due(cls.version, latches[0])
+        cls.names = sorted(cls.seven + (["cleanlanguage-flat-%s.zip" % cls.version,
+                                         "cleanlanguage-flat-%s.zip.sha256" % cls.version] if cls.due else []))
         cls.plugin_name = "cleanlanguage-plugin-%s.zip" % cls.version
         cls.tree_files = git("-C", str(cls.clone), "ls-tree", "-r", "--name-only", "HEAD", "--",
                              "cleanlanguage").decode("utf-8").splitlines()
@@ -1394,7 +1433,9 @@ class DistTests(unittest.TestCase):
         # against its git blob; 1 call, by the SHA256SUMS grammar check, of
         # SHA256SUMS less its NUL bytes on standard input against SHA256SUMS;
         # 1 call per plugin zip entry against its git blob; and 1 call per
-        # skill zip entry against its plugin zip entry. A comparison added to
+        # skill zip entry against its plugin zip entry; and, when the
+        # version is due (due), 1 call per flat zip entry against its skill
+        # zip entry. A comparison added to
         # the packager or dropped from it changes this list in the same
         # change. cmp_count, the sum, is the number of the last call, after
         # which the stand-in cmp of cases 20 and 21 acts.
@@ -1404,6 +1445,10 @@ class DistTests(unittest.TestCase):
             ("plugin zip entry against its git blob", len(cls.tree_files), "2 pipes", "plugin blobs"),
             ("skill zip entry against its plugin zip entry", cls.entry_count, "2 pipes", "cross"),
         )
+        if cls.due:
+            cls.cmp_comparisons += (
+                ("flat zip entry against its skill zip entry", cls.entry_count, "2 pipes", "flat"),
+            )
         cls.cmp_count = sum(count for _, count, _, _ in cls.cmp_comparisons)
         reference.unlink()
         shutil.rmtree(cls.dist)
@@ -1719,7 +1764,9 @@ class DistTests(unittest.TestCase):
         comparison that is missing, extra or moved fails the case, and so
         does a cross-archive comparison whose plugin operand is read from the
         skill zip (the same bytes, from the wrong archive), and a swap of the
-        skill zip's blob comparison and the cross-archive comparison."""
+        skill zip's blob comparison and the cross-archive comparison. When
+        the version is due, a 5th comparison follows: a flat zip entry and
+        the skill zip entry of its name under cleanlanguage/."""
         real = self.real("cmp")
         bin_dir = Path(self.tmp.name) / "record-cmp-operands"
         bin_dir.mkdir(exist_ok=True)
@@ -1781,6 +1828,12 @@ class DistTests(unittest.TestCase):
                 "cross": [(skill_zip, digest(skill.read(entry)), plugin_zip,
                            digest(plugin.read(self.plugin_entry(entry)))) for entry in skill_entries],
             }
+            if self.due:
+                flat_zip = self.flat_names()[0]
+                with zipfile.ZipFile(self.dist / flat_zip) as flat:
+                    flat_entries = sorted((n for n in flat.namelist() if not n.endswith("/")), key=os.fsencode)
+                    operands["flat"] = [(flat_zip, digest(flat.read(entry)), skill_zip,
+                                         digest(skill.read("cleanlanguage/" + entry))) for entry in flat_entries]
         calls = []
         for source_one, one, source_two, two, *args in self.records(log):
             pair = (source_one, one, source_two, two)
@@ -2249,7 +2302,7 @@ class DistTests(unittest.TestCase):
         clone = self.flat_clone("flat-unarmed-clone", "")
         code, stderr = self.flat_build(clone)
         self.assertEqual(code, 0, stderr)
-        self.assertEqual(outputs(clone / "dist"), self.names)
+        self.assertEqual(outputs(clone / "dist"), self.seven)
         for name in self.flat_names():
             self.assertFalse(os.path.lexists(clone / "dist" / name), "an unarmed build wrote %s" % name)
 
@@ -2262,14 +2315,14 @@ class DistTests(unittest.TestCase):
         the skill zip with cleanlanguage/ taken off each name, each with the
         bytes of its skill zip entry, and its .sha256 is in sha256sum form.
         A stand-in mv records the 9 moves into dist/, each
-        `mv -fT -- <work>/<name> <work>/../<name>`: the 4 zips, then the 4
-        .sha256 files, then SHA256SUMS."""
+        `mv -fT -- <work>/<name> <work>/../<name>`: the 3 zips, then the
+        flat zip, then the 4 .sha256 files, then SHA256SUMS."""
         clone = self.flat_clone("flat-armed-clone", "")
         dist = clone / "dist"
         code, stderr = self.flat_build(clone)
         self.assertEqual(code, 0, stderr)
-        self.assertEqual(outputs(dist), self.names)
-        unarmed = {name: (dist / name).read_bytes() for name in self.names}
+        self.assertEqual(outputs(dist), self.seven)
+        unarmed = {name: (dist / name).read_bytes() for name in self.seven}
         self.plant_latch(clone, self.version)
         bin_dir = self.bin_dir("flat-record-mv")
         log = bin_dir / "calls.log"
@@ -2278,8 +2331,8 @@ class DistTests(unittest.TestCase):
         code, stderr = self.flat_build(clone, path_prefix=str(bin_dir))
         self.assertEqual(code, 0, stderr)
         flat, flat_sum = self.flat_names()
-        self.assertEqual(outputs(dist), sorted(self.names + [flat, flat_sum]))
-        for name in self.names:
+        self.assertEqual(outputs(dist), sorted(self.seven + [flat, flat_sum]))
+        for name in self.seven:
             self.assertEqual((dist / name).read_bytes(), unarmed[name],
                              "the armed build changed %s" % name)
         self.assertEqual((dist / "SHA256SUMS").read_bytes().count(b"\n"), 2)
@@ -2305,10 +2358,11 @@ class DistTests(unittest.TestCase):
             self.assertEqual(args[:2] + args[3:], ["-fT", "--", folder + "/../" + name],
                              "a move into dist/ was %r" % args)
         moved = [os.path.basename(args[2]) for args in moves]
-        zips = sorted(n for n in self.names + [flat] if n.endswith(".zip"))
-        self.assertEqual(len(zips), 4)
-        self.assertEqual((sorted(moved[:4]), sorted(moved[4:8]), moved[8:]),
-                         (zips, [n + ".sha256" for n in zips], ["SHA256SUMS"]), "the moves were %r" % moved)
+        zips = sorted(n for n in self.seven if n.endswith(".zip"))
+        self.assertEqual(len(zips), 3)
+        self.assertEqual((sorted(moved[:3]), moved[3:4], sorted(moved[4:8]), moved[8:]),
+                         (zips, [flat], sorted(n + ".sha256" for n in zips + [flat]), ["SHA256SUMS"]),
+                         "the moves were %r" % moved)
 
     def test_a_version_below_the_latch_builds_no_flat_zip(self):
         """In a 2nd clone whose first_flat_version is the next patch version
@@ -2318,7 +2372,7 @@ class DistTests(unittest.TestCase):
         clone = self.flat_clone("flat-below-clone", "%s.%s.%d" % (major, minor, int(patch) + 1))
         code, stderr = self.flat_build(clone)
         self.assertEqual(code, 0, stderr)
-        self.assertEqual(outputs(clone / "dist"), self.names)
+        self.assertEqual(outputs(clone / "dist"), self.seven)
         for name in self.flat_names():
             self.assertFalse(os.path.lexists(clone / "dist" / name), "a build below the latch wrote %s" % name)
 
@@ -2333,7 +2387,7 @@ class DistTests(unittest.TestCase):
         stale = self.flat_names()
         for version in STALE_VERSIONS:
             stale += ["cleanlanguage-flat-%s.zip" % version, "cleanlanguage-flat-%s.zip.sha256" % version]
-        for args, expected, left in (((), 0, self.names), (("--bogus",), 1, [])):
+        for args, expected, left in (((), 0, self.seven), (("--bogus",), 1, [])):
             with self.subTest(args=args):
                 dist.mkdir(exist_ok=True)
                 for name in stale:
@@ -2355,7 +2409,7 @@ class DistTests(unittest.TestCase):
         flat = self.flat_names()[0]
         code, stderr = self.flat_build(clone)
         self.assertEqual(code, 0, stderr)
-        self.assertEqual(outputs(dist), sorted(self.names + self.flat_names()))
+        self.assertEqual(outputs(dist), sorted(self.seven + self.flat_names()))
         bin_dir = self.bin_dir("flat-unzip")
         real = sh_word(self.real("unzip"))
         self.write_script(bin_dir / "unzip",
@@ -2404,9 +2458,46 @@ class DistTests(unittest.TestCase):
         for umask, extra in (("", None), ("077", {"ZIPOPT": "-0", "ZIP": "-1"})):
             code, stderr = self.flat_build(clone, umask=umask, extra=extra)
             self.assertEqual(code, 0, stderr)
-            self.assertEqual(outputs(clone / "dist"), sorted(self.names + self.flat_names()))
+            self.assertEqual(outputs(clone / "dist"), sorted(self.seven + self.flat_names()))
             digests.append(sha256(clone / "dist" / self.flat_names()[0]))
         self.assertEqual(digests[0], digests[1], "2 builds of 1 commit gave different flat zips")
+
+    def test_the_flat_zip_keeps_its_recipe(self):
+        """In a 2nd clone whose first_flat_version is the version at HEAD, a
+        good build with TZ=ZZZ-9 in its environment, a zone 9 hours ahead
+        of UTC, writes a flat zip that zipfile reads so: its entries stand
+        in LC_ALL=C name order and none is a folder, and each carries the
+        time of the commit at HEAD in UTC, at the even second at or after
+        it, the mode of a regular file with the rights 0644, and no extra
+        field."""
+        clone = self.flat_clone("flat-recipe-clone", self.version)
+        code, stderr = self.flat_build(clone, extra={"TZ": "ZZZ-9"})
+        self.assertEqual(code, 0, stderr)
+        epoch = int(git("-C", str(clone), "show", "-s", "--format=%ct", "HEAD"))
+        stamp = time.gmtime(epoch + epoch % 2)[:6]
+        with zipfile.ZipFile(clone / "dist" / self.flat_names()[0]) as archive:
+            entries = archive.infolist()
+        names = [entry.filename for entry in entries]
+        self.assertIn("SKILL.md", names)
+        self.assertEqual(names, sorted(names, key=os.fsencode), "the flat zip entries are not in LC_ALL=C name order")
+        for entry in entries:
+            with self.subTest(entry.filename):
+                self.assertFalse(entry.is_dir(), "the flat zip holds the folder entry %s" % entry.filename)
+                self.assertEqual(entry.date_time, stamp)
+                self.assertEqual(entry.external_attr >> 16, stat.S_IFREG | 0o644)
+                self.assertEqual(entry.extra, b"")
+
+    def test_a_version_above_the_latch_builds_9_outputs(self):
+        """In a 2nd clone whose first_flat_version is below the version at
+        HEAD, the patch version before it or, when its patch part is 0,
+        0.0.0, a good build writes the 9 outputs."""
+        major, minor, patch = self.version.split(".")
+        latch = "%s.%s.%d" % (major, minor, int(patch) - 1) if int(patch) else "0.0.0"
+        self.assertNotEqual(latch, self.version, "no version is below %s" % self.version)
+        clone = self.flat_clone("flat-above-clone", latch)
+        code, stderr = self.flat_build(clone)
+        self.assertEqual(code, 0, stderr)
+        self.assertEqual(outputs(clone / "dist"), sorted(self.seven + self.flat_names()))
 
     def test_refused_tag_leaves_nothing(self):
         self.assert_refused_leaves_nothing("--tag", "v0.0.0", reason="does not match the tag (v0.0.0)")
@@ -2424,7 +2515,7 @@ class DistTests(unittest.TestCase):
     def refusing_mv(self, folder: str, code: int) -> str:
         """Write a stand-in mv that refuses any move of a .sha256 file with
         exit code, and runs the real mv for every other, so the build fails
-        after it has moved the 3 zips into dist/. Return its folder."""
+        after it has moved its zips into dist/. Return its folder."""
         bin_dir = self.bin_dir(folder)
         self.write_script(bin_dir / "mv",
                           "for a in \"$@\"; do\n"
@@ -2466,17 +2557,18 @@ class DistTests(unittest.TestCase):
         self.assert_plants_kept()
 
     def test_moves_staged_zips_before_checksums(self):
-        """A stand-in mv records each move into dist/: each of the 7 is
+        """A stand-in mv records each move into dist/, 1 for each name of
+        names, 7 or 9: each is
         `mv -fT -- <work>/<name> <work>/../<name>`, where <work> is a folder
-        of dist/ with a work-folder name, the 3 zips are in dist/ before any
-        .sha256 is moved there, and SHA256SUMS is moved last, when the other
-        6 outputs are in dist/."""
+        of dist/ with a work-folder name, the zips of names are in dist/
+        before any .sha256 is moved there, and SHA256SUMS is moved last,
+        when the other outputs are in dist/."""
         bin_dir, log = self.stand_in("mv")
         self.good_build(path_prefix=bin_dir)
         dist = os.path.realpath(self.dist)
         moves = [(present, args) for present, _, args in self.calls(log)
                  if args and OUTPUT_NAME.fullmatch(os.path.basename(args[-1]))]
-        self.assertEqual(len(moves), 7, "the moves into dist/ were %r" % moves)
+        self.assertEqual(len(moves), len(self.names), "the moves into dist/ were %r" % moves)
         self.assertEqual(os.path.basename(moves[-1][1][-1]), "SHA256SUMS",
                          "SHA256SUMS was not the last move into dist/: %r" % moves)
         self.assertEqual(sorted(moves[-1][0]), sorted(n for n in self.names if n != "SHA256SUMS"),
@@ -2493,7 +2585,7 @@ class DistTests(unittest.TestCase):
             self.assertEqual(target, folder + "/../" + name, "a move into dist/ was %r" % args)
             if name.endswith(".sha256"):
                 self.assertTrue(all(z in present for z in self.names if z.endswith(".zip")),
-                                "a .sha256 was moved into dist/ before the 3 zips were there: %r" % moves)
+                                "a .sha256 was moved into dist/ before the zips were there: %r" % moves)
         self.assertEqual(sorted(os.path.basename(args[-1]) for _, args in moves), self.names)
 
     def test_no_output_in_dist_during_checks(self):
@@ -2509,15 +2601,19 @@ class DistTests(unittest.TestCase):
         calls: the first writes cleanlanguage.zip in a folder of dist/ with a
         work-folder name and runs in src/ of that folder, so every entry
         carries the 1 top-level cleanlanguage/ folder; the second writes cleanlanguage-plugin-<version>.zip in the same folder
-        and runs in plugin/ of it, the 2nd git archive extraction. A build
+        and runs in plugin/ of it, the 2nd git archive extraction. When the
+        version is due, it records a 3rd call, which writes the flat zip in
+        the same folder and runs in src/cleanlanguage/ of it. A build
         that runs zip in another folder fails this case after 1 build."""
         bin_dir, log = self.stand_in("zip")
         code, stderr = self.build(path_prefix=bin_dir)
         calls = self.calls(log)
-        self.assertEqual(len(calls), 2, "the build called zip %d times: %r" % (len(calls), calls))
+        expected = [("cleanlanguage.zip", ("src",)), (self.plugin_name, ("plugin",))]
+        if self.due:
+            expected.append((self.flat_names()[0], ("src", "cleanlanguage")))
+        self.assertEqual(len(calls), len(expected), "the build called zip %d times: %r" % (len(calls), calls))
         folders = []
-        for (_, cwd, args), (expected_name, layout) in zip(
-                calls, (("cleanlanguage.zip", ("src",)), (self.plugin_name, ("plugin",)))):
+        for (_, cwd, args), (expected_name, layout) in zip(calls, expected):
             folder, name = os.path.split(args[-1])
             folders.append(folder)
             self.assertEqual(name, expected_name, "zip wrote %r" % args[-1])
@@ -2527,7 +2623,7 @@ class DistTests(unittest.TestCase):
                              "the work folder of zip is not in dist/: %r" % args[-1])
             self.assertEqual(cwd, os.path.realpath(os.path.join(folder, *layout)),
                              "zip ran in %s, not in %s/ of its work folder" % (cwd, "/".join(layout)))
-        self.assertEqual(folders[0], folders[1], "the 2 zip calls wrote into different work folders")
+        self.assertEqual(len(set(folders)), 1, "the zip calls wrote into different work folders")
         self.assertEqual(code, 0, stderr)
         self.assertEqual(outputs(self.dist), self.names)
 
@@ -3234,8 +3330,8 @@ class DistTests(unittest.TestCase):
         """A stand-in cmp, after its last call, moves the work folder into a
         folder outside the clone. The first move fails, since its source is
         no longer at the path that mktemp gave; the moved folder holds src/,
-        plugin/ and the 7 staged files, and dist/ holds no output and no work
-        folder."""
+        plugin/ and the staged files of names, 7 or 9, and dist/ holds no
+        output and no work folder."""
         bin_dir, log = self.trap_stand_ins()
         outside = self.outside("moved-work-parent")
         self.last_cmp(Path(bin_dir), "%s \"$(cat %s)\" %s || exit 1\n"
@@ -5184,7 +5280,7 @@ class TraceReaderTests(unittest.TestCase):
     # module level with the name of each def and each assignment to 1 name
     # in its body, in the order of the source; module_shape_problems gives a
     # problem for each other.
-    MODULE_DEFS = ("git", "sha256", "reference_packager", "edits", "near_misses", "outputs", "snapshot",
+    MODULE_DEFS = ("git", "sha256", "flat_due", "reference_packager", "edits", "near_misses", "outputs", "snapshot",
                    "default_signals", "signal_label", "trapped_without", "end_group", "sh_word", "lstat_tree",
                    "trace_bytes", "trace_string", "trace_folder", "trace_arguments", "trace_unread", "trace_call",
                    "trace_records", "traced_path", "traced_removals")
@@ -5215,6 +5311,7 @@ class TraceReaderTests(unittest.TestCase):
                       "test_a_version_below_the_latch_builds_no_flat_zip", "test_a_stale_flat_output_is_removed",
                       "test_a_flat_entry_that_differs_is_refused", "FLAT_RECIPE", "FLAT_EXPECTED",
                       "test_a_flat_zip_that_keeps_the_folder_is_refused", "test_the_flat_zip_is_reproducible",
+                      "test_the_flat_zip_keeps_its_recipe", "test_a_version_above_the_latch_builds_9_outputs",
                       "test_refused_tag_leaves_nothing",
                       "test_refused_release_date_leaves_nothing", "test_refused_unknown_argument_leaves_nothing",
                       "test_autocrlf_build_leaves_nothing", "refusing_mv", "test_failed_move_leaves_nothing",

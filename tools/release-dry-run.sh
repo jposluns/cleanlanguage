@@ -876,8 +876,8 @@ fi
 # keeps each complete pair that fits under the cap of 5 hosted version pairs
 # counted with this release's, and takes out, in the same pull request as it
 # commits the new pair, the lone plugin zips of the pre-pair layout, below
-# FIRST_PAIRED_VERSION and only while the version at HEAD is not above it, and the 4
-# files of each oldest pair above that cap, as the writer's pair refusals
+# FIRST_PAIRED_VERSION and only while the version at HEAD is not above it, and the
+# files of each oldest pair above that cap, 4 or 6, as the writer's pair refusals
 # demand, so the dry run evicts the same files here, as git rm would, before
 # it copies in the new pair. Once any skill-family file or .zip.sha256 sidecar
 # is hosted (the paired layout), an incomplete pair is damage, never a

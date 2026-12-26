@@ -224,9 +224,11 @@ class ReleaseSourceTest(unittest.TestCase):
                                   "placeholder; until release v1.0.14 is published, run tools/set-release-links.py "
                                   "with the zero placeholder, and once it is published, with the published release "
                                   "checksum (--checksum) and --plugin-checksum, with the published skill and plugin "
-                                  "zips of the release committed under site/downloads/, and --flat-checksum with the "
-                                  "published flat zip committed beside them only for a version that the writer hosts "
-                                  "with a flat zip, every file of an incomplete "
+                                  "zips of the release committed under site/downloads/, and --flat-checksum (the "
+                                  "SHA-256 of the published flat zip) "
+                                  "with that zip committed beside them only for a version that is not below "
+                                  "FIRST_FLAT_VERSION of tools/set-release-links.py, for none while that is empty, "
+                                  "every file of an incomplete "
                                   "hosted pair removed, and every file of the oldest version removed when more than 5 "
                                   "versions would stay, in 1 pass\n",
                                   output)
@@ -1431,9 +1433,11 @@ class WriterTest(unittest.TestCase):
                               f"{checksum.count('0')} of its 64 digits 0, such as a mistyped placeholder; pass the "
                               "zero placeholder until the release is published, and after that, the published release "
                               "checksum (--checksum) and --plugin-checksum, with the published skill and plugin zips "
-                              "of the release committed under site/downloads/, and --flat-checksum with the published "
-                              "flat zip committed beside them only for a version that the writer hosts with a flat "
-                              "zip, every file of an incomplete hosted "
+                              "of the release committed under site/downloads/, and --flat-checksum (the SHA-256 of "
+                              "the published flat zip) "
+                              "with that zip committed beside them only for a version that is not below "
+                              "FIRST_FLAT_VERSION of tools/set-release-links.py, for none while that is empty, every "
+                              "file of an incomplete hosted "
                               "pair removed, and every file of the oldest version removed when more than 5 versions "
                               "would stay, in 1 pass\n", err)
                 self.assertEqual(release.read_bytes(), before)
@@ -1701,8 +1705,10 @@ class WriterTest(unittest.TestCase):
                 ("missing zip", lambda: None, "a" * 64, plugin,
                  f"{name} does not exist; commit the published plugin zip before passing --plugin-checksum, and pass "
                  "the published release checksum (--checksum) and --plugin-checksum, with the published skill and "
-                 "plugin zips of the release committed under site/downloads/, and --flat-checksum with the published "
-                 "flat zip committed beside them only for a version that the writer hosts with a flat zip, every "
+                 "plugin zips of the release committed under site/downloads/, and --flat-checksum (the SHA-256 of "
+                 "the published flat zip) "
+                 "with that zip committed beside them only for a version that is not below FIRST_FLAT_VERSION of "
+                 "tools/set-release-links.py, for none while that is empty, every "
                  "file of an incomplete hosted "
                  "pair removed, and every file of the oldest version removed when more than 5 versions would stay, "
                  "in 1 pass\n"),
@@ -1713,8 +1719,10 @@ class WriterTest(unittest.TestCase):
                  f"site/downloads/cleanlanguage-{self.next}.zip does not exist; commit the published skill zip "
                  "beside the plugin zip to host the pair, and pass the published release checksum (--checksum) and "
                  "--plugin-checksum, with the published skill and plugin zips of the release committed under "
-                 "site/downloads/, and --flat-checksum with the published flat zip committed beside them only for a "
-                 "version that the writer hosts with a flat zip, every file of an incomplete hosted pair removed, "
+                 "site/downloads/, and --flat-checksum (the SHA-256 of the published flat zip) "
+                 "with that zip committed beside them only for a version that is not below FIRST_FLAT_VERSION of "
+                 "tools/set-release-links.py, for none while that is empty, every file of an incomplete hosted pair "
+                 "removed, "
                  "and every file of the oldest version removed when more than 5 versions would stay, in 1 pass\n"),
                 ("placeholder", lambda: self.host_zip(self.next), ZEROS, plugin,
                  "--plugin-checksum is refused while --checksum is the zero placeholder"),
@@ -1928,8 +1936,9 @@ class WriterTest(unittest.TestCase):
                       f"with the digest {'b' * 64}, but this run publishes version {self.next} with the checksum "
                       f"{'a' * 64}; pass the published release checksum (--checksum) and --plugin-checksum, with the "
                       f"published skill and plugin zips of the release committed under site/downloads/, and "
-                      f"--flat-checksum with the published flat zip committed beside them only for a version that "
-                      f"the writer hosts with a flat zip, every file "
+                      f"--flat-checksum (the SHA-256 of the published flat zip) "
+                      f"with that zip committed beside them only for a version that is not below FIRST_FLAT_VERSION "
+                      f"of tools/set-release-links.py, for none while that is empty, every file "
                       f"of an incomplete hosted pair removed, and every file of the oldest version removed when more "
                       f"than 5 versions would stay, in 1 pass, with the zips of v{self.next} under site/downloads/ as "
                       f"the published ones, so SHA256SUMS names this release\n", err)
@@ -1951,8 +1960,9 @@ class WriterTest(unittest.TestCase):
                          f"with the digest {'b' * 64}, but this run publishes version {self.next} with the checksum "
                          f"{'a' * 64}; pass the published release checksum (--checksum) and --plugin-checksum, with "
                          f"the published skill and plugin zips of the release committed under site/downloads/, and "
-                         f"--flat-checksum with the published flat zip committed beside them only for a version "
-                         f"that the writer hosts with a flat zip, every "
+                         f"--flat-checksum (the SHA-256 of the published flat zip) "
+                         f"with that zip committed beside them only for a version that is not below "
+                         f"FIRST_FLAT_VERSION of tools/set-release-links.py, for none while that is empty, every "
                          f"file of an incomplete hosted pair removed, and every file of the oldest version removed "
                          f"when more than 5 versions would stay, in 1 pass, with the zips of v{self.next} under "
                          f"site/downloads/ as the published ones, so SHA256SUMS names this release\n")
@@ -1973,8 +1983,9 @@ class WriterTest(unittest.TestCase):
                          f"with the digest {'a' * 64}, but this run publishes version {self.next} with the checksum "
                          f"{'a' * 64}; pass the published release checksum (--checksum) and --plugin-checksum, with "
                          f"the published skill and plugin zips of the release committed under site/downloads/, and "
-                         f"--flat-checksum with the published flat zip committed beside them only for a version "
-                         f"that the writer hosts with a flat zip, every "
+                         f"--flat-checksum (the SHA-256 of the published flat zip) "
+                         f"with that zip committed beside them only for a version that is not below "
+                         f"FIRST_FLAT_VERSION of tools/set-release-links.py, for none while that is empty, every "
                          f"file of an incomplete hosted pair removed, and every file of the oldest version removed "
                          f"when more than 5 versions would stay, in 1 pass, with the zips of v{self.next} under "
                          f"site/downloads/ as the published ones, so SHA256SUMS names this release\n")
@@ -2191,8 +2202,10 @@ class WriterTest(unittest.TestCase):
                       f"leaves site/downloads/SHA256SUMS naming cleanlanguage-plugin-{self.current}.zip", err)
         self.assertIn(f", or, once v{self.next} is published, pass the published release checksum (--checksum) and "
                       f"--plugin-checksum, with the published skill and plugin zips of the release committed under "
-                      f"site/downloads/, and --flat-checksum with the published flat zip committed beside them only "
-                      f"for a version that the writer hosts with a flat zip, every file of an incomplete hosted pair "
+                      f"site/downloads/, and --flat-checksum (the SHA-256 of the published flat zip) "
+                      f"with that zip committed beside them only for a version that is not below FIRST_FLAT_VERSION "
+                      f"of tools/set-release-links.py, for none while that is empty, every file of an incomplete "
+                      f"hosted pair "
                       f"removed, and every file of the oldest version removed when more than 5 versions would stay, "
                       f"in 1 pass, with the zips of "
                       f"v{self.next} as the published ones\n", err)
@@ -5221,7 +5234,7 @@ class PairedWriterTest(unittest.TestCase):
         for patch in range(1, 6):
             self.host_pair(f"0.0.{patch}")
         self.assert_refused_unchanged(
-            argv, "6 version pairs are hosted, but at most 5 may be; remove the oldest pair's files, "
+            argv, "6 version pairs are hosted, but at most 5 may be; remove the oldest version's files, "
                   "site/downloads/cleanlanguage-0.0.1.zip, site/downloads/cleanlanguage-0.0.1.zip.sha256, "
                   "site/downloads/cleanlanguage-plugin-0.0.1.zip, "
                   "site/downloads/cleanlanguage-plugin-0.0.1.zip.sha256, in the same pull request\n")
@@ -5373,8 +5386,10 @@ class FlipAdviceTest(unittest.TestCase):
         """flip_steps() takes no argument, so the call with none is its only set of arguments; in each of the 4 tools
         it returns the text written here."""
         pinned = ("the published release checksum (--checksum) and --plugin-checksum, with the published skill and "
-                  "plugin zips of the release committed under site/downloads/, and --flat-checksum with the published "
-                  "flat zip committed beside them only for a version that the writer hosts with a flat zip, every "
+                  "plugin zips of the release committed under site/downloads/, and --flat-checksum (the SHA-256 of "
+                  "the published flat zip) "
+                  "with that zip committed beside them only for a version that is not below FIRST_FLAT_VERSION of "
+                  "tools/set-release-links.py, for none while that is empty, every "
                   "file of an incomplete hosted pair removed, and every file of the oldest version removed when "
                   "more than 5 versions would stay, in 1 pass")
         for relative in FLIP_ADVICE_TOOLS:
@@ -6718,8 +6733,10 @@ class FlatWriterTest(unittest.TestCase):
                     f"{self.next} needs --flat-checksum, the SHA-256 of the published "
                     f"cleanlanguage-flat-{self.next}.zip; pass the published release checksum (--checksum) and "
                     "--plugin-checksum, with the published skill and plugin zips of the release committed under "
-                    "site/downloads/, and --flat-checksum with the published flat zip committed beside them only "
-                    "for a version that the writer hosts with a flat zip, every file of an incomplete hosted pair "
+                    "site/downloads/, and --flat-checksum (the SHA-256 of the published flat zip) "
+                    "with that zip committed beside them only for a version that is not below FIRST_FLAT_VERSION of "
+                    "tools/set-release-links.py, for none while that is empty, every file of an incomplete hosted "
+                    "pair "
                     "removed, and every file of the oldest version removed when more than 5 versions would stay, "
                     "in 1 pass\n")
                 if not committed:
@@ -6781,7 +6798,7 @@ class FlatWriterTest(unittest.TestCase):
                 self.plant(latch)
                 sums = self.flipped()
                 self.host_as_due(*(f"0.0.{patch}" for patch in range(1, 6)))
-                reason = ("6 version pairs are hosted, but at most 5 may be; remove the oldest pair's files, "
+                reason = ("6 version pairs are hosted, but at most 5 may be; remove the oldest version's files, "
                           + ", ".join(f"site/downloads/{name}" for name in oldest[:count])
                           + ", in the same pull request\n")
                 self.assert_refused_unchanged(self.keeping_argv(sums[0]), reason)

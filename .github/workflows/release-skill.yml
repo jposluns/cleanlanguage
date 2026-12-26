@@ -571,13 +571,14 @@ jobs:
                 verify_published_asset "${flat_assets[0]}" "${flat_assets[1]}" \
                   || { echo "The published release ${RELEASE_TAG} fails verification against its own published checksums. This workflow never republishes a published release; cut a corrective new version." >&2; echo "${SUPERSEDED_RELEASE_ADVICE}" >&2; exit 1; }
               fi
-              # SHA256SUMS must be exactly the 2 versioned manifests joined in
+              # SHA256SUMS must be exactly the manifests of the version-named
+              # skill zip and of the plugin zip joined in
               # LC_ALL=C name order (the skill zip's sorts first), each line
               # byte-equal to its manifest; the manifests are bound to the
               # downloaded bytes by verify_published_asset above, so SHA256SUMS
               # is bound to them too.
               cmp -s "${verify_dir}/SHA256SUMS" <(cat "${verify_dir}/cleanlanguage-${VERSION}.zip.sha256" "${verify_dir}/cleanlanguage-plugin-${VERSION}.zip.sha256") \
-                || { echo "The published SHA256SUMS of ${RELEASE_TAG} is not exactly the 2 versioned published checksums. This workflow never republishes a published release; cut a corrective new version." >&2; echo "${SUPERSEDED_RELEASE_ADVICE}" >&2; exit 1; }
+                || { echo "The published SHA256SUMS of ${RELEASE_TAG} is not exactly the published checksums of the version-named skill zip and the plugin zip. This workflow never republishes a published release; cut a corrective new version." >&2; echo "${SUPERSEDED_RELEASE_ADVICE}" >&2; exit 1; }
               cmp -s "${verify_dir}/cleanlanguage.zip" "${verify_dir}/cleanlanguage-${VERSION}.zip" \
                 || { echo "The published stable and version-named zips of ${RELEASE_TAG} differ. This workflow never republishes a published release; cut a corrective new version." >&2; echo "${SUPERSEDED_RELEASE_ADVICE}" >&2; exit 1; }
               rm -rf "${verify_dir}"; trap - EXIT

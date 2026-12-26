@@ -137,9 +137,10 @@ is refused.
 exits non-zero if anything would, without writing. ``--checksum`` is the zero
 placeholder until the release is published, and the published checksum after
 that, with ``--plugin-checksum``, the published skill and plugin zips of the
-release committed under ``site/downloads/``, ``--flat-checksum`` with the
-published flat zip committed beside them only for a version that the writer
-hosts with a flat zip, every file of an incomplete
+release committed under ``site/downloads/``, ``--flat-checksum`` (the SHA-256
+of the published flat zip) with that zip committed beside them only for a
+version that is not below FIRST_FLAT_VERSION of tools/set-release-links.py, for
+none while that is empty, every file of an incomplete
 hosted pair removed, and every file of the oldest version removed when more
 than MAX_HOSTED_VERSIONS versions would stay, in 1 pass (the post-release flip,
 flip_steps); a checksum other than the placeholder with 56 or more of its 64 digits 0,
@@ -397,16 +398,19 @@ def hosted_names(version: str) -> list[str]:
 def flip_steps() -> str:
     """The steps of the post-release flip, which every piece of flip, publish or pin advice names by calling this:
     the published release checksum (--checksum) and --plugin-checksum, with the published skill and plugin zips of
-    the release committed under site/downloads/, and --flat-checksum with the published flat zip committed beside
-    them only for a version that the writer hosts with a flat zip, every file of an incomplete hosted pair removed,
+    the release committed under site/downloads/, and --flat-checksum (the SHA-256 of the published flat zip) with that
+    zip committed beside them only for a version that is not below FIRST_FLAT_VERSION of tools/set-release-links.py,
+    for none while that is empty, every file of an incomplete hosted pair removed,
     and every file of the oldest version removed when more than 5 versions would stay, in 1 pass.
     tools/set-release-links.py,
     tools/check-release-links.py, tools/check-release-checksum-live.py and tools/build-site.py each carry it with
     the same name and output, for the reason the FLIP_ADVICE_TOOLS comment of tools/test-release-links.py gives;
     that file pins its output in each and holds every advice site of the 4 to a call of it."""
     return ("the published release checksum (--checksum) and --plugin-checksum, with the published skill and plugin "
-            "zips of the release committed under site/downloads/, and --flat-checksum with the published flat zip "
-            "committed beside them only for a version that the writer hosts with a flat zip, every file of an "
+            "zips of the release committed under site/downloads/, and --flat-checksum (the SHA-256 of the published "
+            "flat zip) "
+            "with that zip committed beside them only for a version that is not below FIRST_FLAT_VERSION of "
+            "tools/set-release-links.py, for none while that is empty, every file of an "
             "incomplete hosted pair removed, and every file of the oldest version removed when more than 5 versions "
             "would stay, in 1 pass")
 
@@ -733,7 +737,7 @@ def validate_pairs(current: str, entries: list[str], flip: bool,
     if len(groups) > MAX_HOSTED_VERSIONS:
         oldest = min(groups, key=version_key)
         die(f"{len(groups)} version pairs are hosted, but at most {MAX_HOSTED_VERSIONS} may be; remove the oldest "
-            f"pair's files, site/downloads/" + ", site/downloads/".join(hosted_names(oldest))
+            f"version's files, site/downloads/" + ", site/downloads/".join(hosted_names(oldest))
             + ", in the same pull request")
     for version, names in sorted(groups.items()):
         # SHA256SUMS never names the flat zip, so only its sidecar holds the digest of a kept one.

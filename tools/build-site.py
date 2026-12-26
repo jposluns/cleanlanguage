@@ -1315,16 +1315,19 @@ def near_placeholder(checksum: str) -> bool:
 def flip_steps() -> str:
     """The steps of the post-release flip, which every piece of flip, publish or pin advice names by calling this:
     the published release checksum (--checksum) and --plugin-checksum, with the published skill and plugin zips of
-    the release committed under site/downloads/, and --flat-checksum with the published flat zip committed beside
-    them only for a version that the writer hosts with a flat zip, every file of an incomplete hosted pair removed,
+    the release committed under site/downloads/, and --flat-checksum (the SHA-256 of the published flat zip) with that
+    zip committed beside them only for a version that is not below FIRST_FLAT_VERSION of tools/set-release-links.py,
+    for none while that is empty, every file of an incomplete hosted pair removed,
     and every file of the oldest version removed when more than 5 versions would stay, in 1 pass.
     tools/set-release-links.py,
     tools/check-release-links.py, tools/check-release-checksum-live.py and tools/build-site.py each carry it with
     the same name and output, for the reason the FLIP_ADVICE_TOOLS comment of tools/test-release-links.py gives;
     that file pins its output in each and holds every advice site of the 4 to a call of it."""
     return ("the published release checksum (--checksum) and --plugin-checksum, with the published skill and plugin "
-            "zips of the release committed under site/downloads/, and --flat-checksum with the published flat zip "
-            "committed beside them only for a version that the writer hosts with a flat zip, every file of an "
+            "zips of the release committed under site/downloads/, and --flat-checksum (the SHA-256 of the published "
+            "flat zip) "
+            "with that zip committed beside them only for a version that is not below FIRST_FLAT_VERSION of "
+            "tools/set-release-links.py, for none while that is empty, every file of an "
             "incomplete hosted pair removed, and every file of the oldest version removed when more than 5 versions "
             "would stay, in 1 pass")
 
