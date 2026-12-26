@@ -3914,8 +3914,8 @@ class HostedPairTest(unittest.TestCase):
                           "no skill zip is hosted")
 
     def test_no_checksum_line_is_demanded_beside_a_malformed_sums_under_the_placeholder(self):
-        """The tree of the paired pre-tag window passes. With its SHA256SUMS cut to the first line, the version that
-        the file names cannot be read, so check 9 names the file and demands no /download/checksum line: the line
+        """The tree of the paired pre-tag window passes. With its SHA256SUMS cut to the first line, check 9 takes no
+        version from the file, so it names the file and demands no /download/checksum line: the line
         to the published .sha256 of the release due is the line that the window refuses once the file is whole.
         Checks 5 and 6 still report there, on purpose, since an unvalidated pair exempts nothing: check 5 that
         site/_redirects holds no release-asset URL, and check 6 the name of the hosted skill zip in SHA256SUMS and
@@ -4188,7 +4188,8 @@ class StrayEntryTest(unittest.TestCase):
     refuse; an entry at a real instructions file name that is not a regular file exits 3. A name that starts with
     cleanlanguage-plugin and is no version-named zip or sidecar is such a stray, and beside a SHA256SUMS that is not
     2 well-formed lines the strays are still judged, and each short path whose rule does not need the version that
-    the file names (HostedPairTest). On the fixture of ReleaseSourceTest."""
+    the file names. HostedPairTest holds the state in which /download/checksum is not judged. On the fixture of
+    ReleaseSourceTest."""
 
     NAMES = ReleaseSourceTest.NAMES
     setUp = ReleaseSourceTest.setUp
