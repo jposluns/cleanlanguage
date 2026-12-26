@@ -272,9 +272,11 @@ holds the zero placeholder or a checksum close to it (check 7), rerun
 published, and flip the site after that; otherwise flip the
 site with ``tools/set-release-links.py`` using the published release checksum
 (``--checksum``) and ``--plugin-checksum``, with the published skill and
-plugin zips of the release committed under ``site/downloads/``, every file
-of an incomplete hosted pair removed, and the 4 files of the oldest pair
-removed when more than 5 pairs would stay, in 1 pass (flip_steps), then run
+plugin zips of the release committed under ``site/downloads/``, and
+``--flat-checksum`` with the published flat zip committed beside them only
+for a version that the writer hosts with a flat zip, every file
+of an incomplete hosted pair removed, and every file of the oldest version
+removed when more than 5 versions would stay, in 1 pass (flip_steps), then run
 ``tools/build-site.py``.
 The writer refuses a published ``--checksum`` without ``--plugin-checksum``
 when the committed ``SHA256SUMS`` would then fail check 9, refuses any run
@@ -570,14 +572,18 @@ def hosted_names(version: str) -> list[str]:
 def flip_steps() -> str:
     """The steps of the post-release flip, which every piece of flip, publish or pin advice names by calling this:
     the published release checksum (--checksum) and --plugin-checksum, with the published skill and plugin zips of
-    the release committed under site/downloads/, every file of an incomplete hosted pair removed, and the 4 files of
-    the oldest pair removed when more than 5 pairs would stay, in 1 pass. tools/set-release-links.py,
+    the release committed under site/downloads/, and --flat-checksum with the published flat zip committed beside
+    them only for a version that the writer hosts with a flat zip, every file of an incomplete hosted pair removed,
+    and every file of the oldest version removed when more than 5 versions would stay, in 1 pass.
+    tools/set-release-links.py,
     tools/check-release-links.py, tools/check-release-checksum-live.py and tools/build-site.py each carry it with
     the same name and output, for the reason the FLIP_ADVICE_TOOLS comment of tools/test-release-links.py gives;
     that file pins its output in each and holds every advice site of the 4 to a call of it."""
     return ("the published release checksum (--checksum) and --plugin-checksum, with the published skill and plugin "
-            "zips of the release committed under site/downloads/, every file of an incomplete hosted pair removed, "
-            "and the 4 files of the oldest pair removed when more than 5 pairs would stay, in 1 pass")
+            "zips of the release committed under site/downloads/, and --flat-checksum with the published flat zip "
+            "committed beside them only for a version that the writer hosts with a flat zip, every file of an "
+            "incomplete hosted pair removed, and every file of the oldest version removed when more than 5 versions "
+            "would stay, in 1 pass")
 
 
 def require_regular(path: Path) -> None:

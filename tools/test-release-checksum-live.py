@@ -1428,9 +1428,11 @@ class ConditionalPassTest(unittest.TestCase):
                 # the published pair committed and the removals of the pass.
                 self.assertIn(f"once release v{AHEAD} is published, flip the site with tools/set-release-links.py "
                               "using the published release checksum (--checksum) and --plugin-checksum, with the "
-                              "published skill and plugin zips of the release committed under site/downloads/, every "
-                              "file of an incomplete hosted pair removed, and the 4 files of the oldest pair removed "
-                              "when more than 5 pairs would stay, in 1 pass", out)
+                              "published skill and plugin zips of the release committed under site/downloads/, and "
+                              "--flat-checksum with the published flat zip committed beside them only for a version "
+                              "that the writer hosts with a flat zip, every "
+                              "file of an incomplete hosted pair removed, and every file of the oldest version "
+                              "removed when more than 5 versions would stay, in 1 pass", out)
                 self.assertNotIn("Nothing to reconcile", out)
                 if released is None:
                     self.assertIn(f"names {AHEAD}, above the undated baseline {CURRENT}, but has no Released: line", out)
@@ -2819,8 +2821,10 @@ class ConditionalPassTest(unittest.TestCase):
                     "typo or a stale bump; align the verify page with SKILL.md, or publish release "
                     f"v{version} and then flip the site with tools/set-release-links.py using the published release "
                     "checksum (--checksum) and --plugin-checksum, with the published skill and plugin zips of the "
-                    "release committed under site/downloads/, every file of an incomplete hosted pair removed, and "
-                    "the 4 files of the oldest pair removed when more than 5 pairs would stay, in 1 pass.\n"
+                    "release committed under site/downloads/, and --flat-checksum with the published flat zip "
+                    "committed beside them only for a version that the writer hosts with a flat zip, every file of "
+                    "an incomplete hosted pair removed, and "
+                    "every file of the oldest version removed when more than 5 versions would stay, in 1 pass.\n"
                 ), ""))
                 self.assertEqual(probed, [f"v{version}"])
 
@@ -3798,8 +3802,10 @@ class ConditionalPassTest(unittest.TestCase):
                  f"The release v{AHEAD} is published but the site was not flipped to its checksum. Run the "
                  f"orchestrator's post-release site flip, tools/set-release-links.py with the published release "
                  f"checksum (--checksum) and --plugin-checksum, with the published skill and plugin zips of the "
-                 f"release committed under site/downloads/, every file of an incomplete hosted pair removed, and "
-                 f"the 4 files of the oldest pair removed when more than 5 pairs would stay, in 1 pass, where the "
+                 f"release committed under site/downloads/, and --flat-checksum with the published flat zip "
+                 f"committed beside them only for a version that the writer hosts with a flat zip, every file of "
+                 f"an incomplete hosted pair removed, and "
+                 f"every file of the oldest version removed when more than 5 versions would stay, in 1 pass, where the "
                  f"published release checksum is {ZIP_SUM}; see the release runbook.",
              ], [PROBE_FAILED])),
             ("a baseline other than today's: the missing line names it", other_baseline, ZIP_SUM, later, None,
