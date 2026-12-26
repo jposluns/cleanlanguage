@@ -2042,7 +2042,7 @@ CASES = [
     # The gate must say that the h1 is missing: a crash on the missing h1 also exits 1. Exactly 1 h1 is required,
     # so a 2nd h1 fails wherever it sits, shown or hidden.
     ("the install page with no h1 and no label above the pick label", both(edit(PAGE, '<p class="lbl first">Install</p>',
-        "<p>Install</p>"), edit(PAGE, HERO, "<p>Install Clean Language</p>")),
+        "<p>Install</p>"), edit(PAGE, HERO, "<p>Install CleanLanguage</p>")),
         (1, "0 <h1> elements; exactly 1 is required")),
     ("a second h1 below the routes", edit(PAGE, "</main>", "<h1>Again</h1></main>"),
         (1, "2 <h1> elements; exactly 1 is required")),
