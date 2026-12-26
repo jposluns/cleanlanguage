@@ -2839,7 +2839,7 @@ CLASS_VALUE = re.compile(r"""class\s*=\s*("[^"]*"|'[^']*'|[^\s>]*)""", re.IGNORE
 
 def earlier_name(text: str) -> int:
     """How often NAME_APART matches in 1 text: ``text`` with its character references resolved (html.unescape) and
-    then its format characters taken away (Unicode category Cf, which holds the zero-width characters and the soft
+    then its format characters taken away (Unicode category Cf, which holds the zero-width space and the soft
     hyphen). The pattern reads only what stands between the letters of the 2 words, wherever they stand in that
     text, so in an attribute, a comment and a script too; white space is what \\s matches, which holds the no-break
     space. Not seen: the 2 words in other letter case; a name that a script or a style sheet puts together; and the

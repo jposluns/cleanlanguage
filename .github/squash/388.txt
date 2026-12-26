@@ -52,9 +52,10 @@ fixture paragraph.
 
 The group does not see the 2 words in other letter case, a name that
 a script or a style sheet puts together, or the 2 words with anything
-else between them. It does not see an element around or before a
-piece, or in the page rail, that hides it, or a text added beside a
-piece that none of these counts reads, such as a second label.
+left between them but white space and tags. It does not see an element
+around or before a piece, or in the page rail, that hides it, or a text
+added beside a piece that none of these counts reads, such as a second
+label.
 
 The 2-word form, Clean Language, stays in 3 groups of files.
 
