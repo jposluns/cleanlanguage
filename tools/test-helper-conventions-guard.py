@@ -104,6 +104,41 @@ def v6(cause):
 GIT_DIFF = "g" + "it " + "diff"
 # The character U+00E9.
 E_ACUTE = chr(0xE9)
+# The dispatch write of case 368, the exemplar of the dispatch write allow list, in its parts: the
+# load read, the cd, the environment prefix, the dispatch with its family word, brief, export
+# folder, options and verdict options, the stdout redirect and the stderr redirect.
+LOAD_READ = "cat /proc/loadavg; "
+CHDIR = "cd /opt/cleanlanguage/tmp && "
+BUDGET = "ORCH_WORKER_TIMEOUT=150m ORCH_CAPACITY_WAIT_SECS=7200 "
+CLAUDE_OPTIONS = " --expensive --exclude-api-seats"
+CODEX_OPTIONS = " --model google/gemini-4-carbon --openrouter-seats-only"
+PASS_FAIL = " --brief-verdict PASS --brief-verdict FAIL"
+# The verdict options of a fix leg. Its first verdict word is joined here from 2 parts, so that
+# this file does not hold that word in capitals, which tools/test-no-private-references.py refuses.
+FIX_VERDICTS = " --brief-verdict DON" + "E --brief-verdict PARTIAL"
+# The same 2 verdict options in the other order, for case 541. That word is joined from 2 parts
+# here too, for the same reason.
+FIX_VERDICTS_SWAPPED = " --brief-verdict PARTIAL --brief-verdict DON" + "E"
+LEG = ("orch-verify claude /opt/cleanlanguage/tmp/w7-brief.txt /opt/cleanlanguage/tmp/qa-exports/w7"
+       + CLAUDE_OPTIONS + PASS_FAIL)
+CAPTURE = " > /opt/cleanlanguage/tmp/dispatch-w7.out"
+ERRLOG = " 2> /opt/cleanlanguage/tmp/d-w7.log"
+DISPATCH = LOAD_READ + CHDIR + BUDGET + LEG + CAPTURE + ERRLOG
+# The name of case 368 with its letter in capitals. The capital is made here with upper(), so that
+# this file does not hold that name in capitals, which tools/test-no-qa-labels.py refuses as a bare
+# finding id.
+UPPER_NAME = "w".upper() + "7"
+
+
+def swap(old, new, text=DISPATCH):
+    """text, by default the text of case 368, with its 1 occurrence of old replaced by new."""
+    if text.count(old) != 1:
+        raise ValueError("not 1 occurrence: {!r}".format(old))
+    return text.replace(old, new)
+
+
+# The same dispatch write for the other family word, the text of case 470.
+CODEX_DISPATCH = swap("claude", "codex", swap(CLAUDE_OPTIONS, CODEX_OPTIONS))
 
 # (number, Bash command text, expected stdout), in case order.
 COMMAND_CASES = [
@@ -478,6 +513,201 @@ COMMAND_CASES = [
     (365, "echo -files0-from /opt/cleanlanguage/tmp/find/dispatch-x.out", V1),
     (366, "find --help -files0-from /opt/cleanlanguage/tmp/dispatch-x.out", V1),
     (367, "find -L,-files0-from /opt/cleanlanguage/tmp/dispatch-x.out", ALLOW),
+    (368, DISPATCH, ALLOW),
+    (369, swap("cat /proc/loadavg", "cat /opt/cleanlanguage/tmp/dispatch-w6.out"), V1),
+    (370, swap(CAPTURE, " < /opt/cleanlanguage/tmp/dispatch-w6.out"), V1),
+    (371, CHDIR + BUDGET + LEG + CAPTURE + "; cat /opt/cleanlanguage/tmp/dispatch-w7.out", V1),
+    (372, "grep \\> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (373, "cat \\> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (374, "grep \\> '/opt/cleanlanguage/tmp/dispatch-x.out'", V1),
+    (375, "wc \\> --files0-from=/opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (376, "head -n 5 \\> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (377, "grep \\\\\\> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (378, "grep \\>\\> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (379, "grep x\\> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (380, "grep -n X >\n/opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (381, "grep -n X >\n\r/opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (382, "cat /dev/fd/3 3>> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (383, "sed -n p /dev/stdin 0>> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (384, "grep -n LINE /dev/stderr 2>> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (385, "head -n 5 /proc/self/fd/3 3>> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (386, "exec 3>> /opt/cleanlanguage/tmp/dispatch-x.out; cat /dev/fd/3", V1),
+    (387, "'cat' \"/dev/fd/3\" 3>>/opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (388, "wc --files0-from=/dev/fd/3 3>> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (389, "find -files0-from /dev/fd/3 3>> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (390, "cat 3>> /opt/cleanlanguage/tmp/dispatch-x.out < /dev/fd/3", V1),
+    (391, "cat <(cat 3>> /opt/cleanlanguage/tmp/dispatch-x.out < /dev/fd/3)", V1),
+    (392, "xargs cat <<< \"x > /opt/cleanlanguage/tmp/dispatch-x.out\"", V1),
+    (393, "echo ' > /opt/cleanlanguage/tmp/dispatch-x.out' | xargs cat", V1),
+    (394, "awk 'BEGIN{ARGV[ARGC++]=substr(\" >/opt/cleanlanguage/tmp/dispatch-x.out\",3)} {print}'", V1),
+    (395, "sh -c 'cat \"${0# > }\"' ' > /opt/cleanlanguage/tmp/dispatch-x.out'", V1),
+    (396, "cat ${unset_v:+ >}/opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (397, "cat ${@:+ >}/opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (398, "wc --files0-from=${unset_v:+ >}/opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (399, "find -files0-from ${unset_v:+ >}/opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (400, "awk '{sub(/^ >/,\"\"); while ((getline x < $0) > 0) print x}' <<< \" >/opt/cleanlanguage/tmp/dispatch-x.out\"", V1),
+    (401, "sed 's/^ >//' <<< \" >/opt/cleanlanguage/tmp/dispatch-x.out\" | xargs cat", V1),
+    (402, "echo x | sed '/ >/!r/opt/cleanlanguage/tmp/dispatch-x.out'", V1),
+    (403, "f=\" >/opt/cleanlanguage/tmp/dispatch-x.out\"; cat \"${f# >}\"", V1),
+    (404, LEG + " | tee >(cat) > /opt/cleanlanguage/tmp/dispatch-w7.out", V1),
+    (405, LEG + " | tee /dev/stderr 2>&1 > /opt/cleanlanguage/tmp/dispatch-w7.out | grep -n .", V1),
+    (406, "cat /dev/null; " + LEG + " | tee /dev/stderr > /opt/cleanlanguage/tmp/dispatch-w7.out", V1),
+    (407, CHDIR + LEG + CAPTURE + " && cat /opt/cleanlanguage/tmp/*.out", V1),
+    (408, CHDIR + LEG + CAPTURE + " && cat /opt/cleanlanguage/tmp/dispatch-\"w7\".out", V1),
+    (409, "cat \"$F\" 2> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (410, "cat /opt/cleanlanguage/tmp/dispatch-x.ou? 2> /opt/cleanlanguage/tmp/dispatch-y.out", V1),
+    (411, "cat \"$F\" # > /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (412, "cat <> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (413, "cat 0<> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (414, "cat a.txt >a`cat${IFS}dispatch-x.out`", V1),
+    (415, "grep -n X notes.txt > /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (416, "cat a.txt >> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (417, "cat a.txt >| /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (418, "cat a.txt &> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (419, "cat a.txt >& /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (420, "cat a.txt > \"/opt/cleanlanguage/tmp/dispatch-x.out\"", V1),
+    (421, "cat a.txt {fd}> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (422, "cat a.txt > \"/opt/cleanlanguage/tmp\"/dispatch-w7.out", V1),
+    (423, "cat a.txt > $TMP/dispatch-w7.out", V1),
+    (424, "cat a.txt > \\\n/opt/cleanlanguage/tmp/dispatch-w7.out", V1),
+    (425, "cat a.txt >>| /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (426, "[[ a > /opt/cleanlanguage/tmp/dispatch-x.out ]] && cat /dev/null", V1),
+    (427, "cat <<EOF\n > /opt/cleanlanguage/tmp/dispatch-x.out\nEOF", V1),
+    (428, "cat a.txt | tee /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (429, "cat <(cat /opt/cleanlanguage/tmp/dispatch-x.out) > /opt/cleanlanguage/tmp/dispatch-y.out", V1),
+    (430, "tail -n +2 /opt/cleanlanguage/tmp/dispatch-x.out | grep -n X > /opt/cleanlanguage/tmp/dispatch-y.out", V1),
+    (431, "tail -n +2 /opt/cleanlanguage/tmp/dispatch-w6.out | grep -n X; " + LEG + CAPTURE, V1),
+    (432, "cat /dev/fd/3 3> /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (433, LOAD_READ + DISPATCH, V1),
+    (434, swap("cat /proc/loadavg", "cat /etc/hostname"), V1),
+    (435, swap("cd /opt/cleanlanguage/tmp && ", "cd /opt/cleanlanguage && "), V1),
+    (436, swap("orch-verify claude", "orch-verify --pick claude"), V1),
+    (437, swap(" --expensive", " --expensive --skip w6"), V1),
+    (438, swap("/opt/cleanlanguage/tmp/w7-brief.txt", "/opt/cleanlanguage/tmp/dispatch-w6.out"), V1),
+    (439, swap(" > ", " >> "), V1),
+    (440, swap(" > ", " >| "), V1),
+    (441, swap(" > ", " 1> "), V1),
+    (442, swap(" 2> ", " 3> "), V1),
+    (443, swap(ERRLOG, " 2>&1"), V1),
+    (444, DISPATCH + " < /opt/cleanlanguage/tmp/dispatch-w6.out", V1),
+    (445, swap("/opt/cleanlanguage/tmp/w7-brief.txt", "'/opt/cleanlanguage/tmp/w7-brief.txt'"), V1),
+    (446, swap("/opt/cleanlanguage/tmp/dispatch-w7.out", "\"/opt/cleanlanguage/tmp/dispatch-w7.out\""), V1),
+    (447, swap(CAPTURE + ERRLOG, " > /opt/cleanlanguage/tmp/dispatch-$R.out 2> /opt/cleanlanguage/tmp/d-$R.log"), V1),
+    (448, swap("dispatch-w7.out", "dispatch-w\\7.out"), V1),
+    (449, swap("dispatch-w7.out", "dispatch-w?.out"), V1),
+    (450, swap(CAPTURE, " <<< w6" + CAPTURE), V1),
+    (451, swap(CAPTURE, " | tee /dev/stderr" + CAPTURE), V1),
+    (452, DISPATCH + "; cat /opt/cleanlanguage/tmp/*.out", V1),
+    (453, DISPATCH + " && cat /opt/cleanlanguage/tmp/dispatch-\"w7\".out", V1),
+    (454, DISPATCH + "\ncat /opt/cleanlanguage/tmp/d-w7.log", V1),
+    (455, swap("/opt/cleanlanguage/tmp/dispatch-w7.out", "/opt/cleanlanguage//tmp/dispatch-w7.out"), V1),
+    (456, swap(" > ", "  > "), V1),
+    (457, swap(CAPTURE + ERRLOG, " >/opt/cleanlanguage/tmp/dispatch-w7.out 2>/opt/cleanlanguage/tmp/d-w7.log"), V1),
+    (458, swap("/opt/cleanlanguage/tmp/d-w7.log", "/opt/cleanlanguage/tmp/dispatch-w6.out"), V1),
+    (459, swap(LOAD_READ, "").replace("w7", "cat"), ALLOW),
+    (460, DISPATCH.replace("w7", "combine-343d2"), ALLOW),
+    (461, swap("w7-brief.txt", "w8-brief.txt", swap("qa-exports/w7", "qa-exports/w9")), V1),
+    (462, DISPATCH.replace("w7", "read-w6"), ALLOW),
+    (463, "cat /opt/cleanlanguage/tmp/d-w7.log", ALLOW),
+    (468, swap("w7-brief.txt", "w" + E_ACUTE + "7-brief.txt"), V1),
+    (469, swap("cd /opt/cleanlanguage/tmp && ", "cd /opt/cleanlanguage/tmp; "), V1),
+    (470, CODEX_DISPATCH, ALLOW),
+    (471, swap(PASS_FAIL, FIX_VERDICTS), ALLOW),
+    (472, swap(BUDGET, ""), ALLOW),
+    (473, swap("150m", "240m"), ALLOW),
+    (474, swap(PASS_FAIL, FIX_VERDICTS, swap(LOAD_READ + CHDIR + BUDGET, CHDIR, CODEX_DISPATCH)).replace("w7", "sed"), ALLOW),
+    (475, swap("d-w7.log", "d-w8.log"), V1),
+    (476, swap("dispatch-w7.out", "dispatch-w77.out"), V1),
+    (477, swap("orch-verify claude", "orch-verify gemini"), V1),
+    (478, swap(CLAUDE_OPTIONS, CODEX_OPTIONS), V1),
+    (479, swap(" --expensive", " --super-expensive"), V1),
+    (480, swap("gemini-4-carbon", "gemini-4-carbon-x", CODEX_DISPATCH), V1),
+    (481, swap("--brief-verdict FAIL", "--brief-verdict PARTIAL"), V1),
+    (482, swap(CLAUDE_OPTIONS, " --exclude-api-seats --expensive"), V1),
+    (483, swap(" ORCH_CAPACITY_WAIT_SECS=7200", ""), V1),
+    (484, swap("150m", "150s"), V1),
+    (485, swap("150m", "0m"), V1),
+    (486, swap("=7200", "=7201"), V1),
+    (487, swap("=150m ", "=150m PATH=/opt/cleanlanguage/tmp "), V1),
+    (488, swap("ORCH_WORKER_TIMEOUT", "env ORCH_WORKER_TIMEOUT"), V1),
+    (489, swap("/opt/cleanlanguage/tmp/w7-brief.txt", "/opt/cleanlanguage/w7-brief.txt"), V1),
+    (490, swap("/opt/cleanlanguage/tmp/w7-brief.txt", "/opt/cleanlanguage/tmp/../w7-brief.txt"), V1),
+    (491, swap("/opt/cleanlanguage/tmp/qa-exports/w7", "/opt/cleanlanguage/tmp/w7"), V1),
+    (492, swap("qa-exports/w7", "qa-exports/w7/main"), V1),
+    (493, swap(" /opt/cleanlanguage/tmp/qa-exports/w7", ""), V1),
+    (494, swap("/opt/cleanlanguage/tmp/w7-brief.txt", "-"), V1),
+    (495, swap("orch-verify claude", "orch-verify Claude"), V1),
+    (496, swap("d-w7.log", "d-" + UPPER_NAME + ".log"), V1),
+    (497, DISPATCH + "\n", V1),
+    (498, " " + DISPATCH, V1),
+    (499, swap("orch-verify claude", "orch-verify\tclaude"), V1),
+    (500, swap(" --brief-verdict FAIL", ""), V1),
+    (501, swap("--brief-verdict FAIL", "--brief-verdict HOLD"), V1),
+    (502, swap("w7-brief.txt", "w7.txt"), V1),
+    (503, swap(" --expensive", ""), V1),
+    (504, swap(" --openrouter-seats-only", "", CODEX_DISPATCH), V1),
+    (505, swap("150m", "1500m"), V1),
+    (506, swap("cd /opt/cleanlanguage/tmp", "cd /OPT/cleanlanguage/tmp"), V1),
+    (508, swap("d-w7.log", "d-w77.log"), V1),
+    (509, swap("qa-exports/w7", "qa-exports/w.7"), V1),
+    (510, swap("qa-exports/w7", "qa-exports/-w7"), V1),
+    (511, swap("/proc/loadavg", "/proc/version"), V1),
+    (512, swap("150m", "320m"), ALLOW),
+    (513, swap("150m", "321m"), V1),
+    (514, swap("150m", "999m"), V1),
+    (515, swap("w7-brief.txt", "w8-brief.txt"), V1),
+    (516, swap("qa-exports/w7", "qa-exports/w8"), V1),
+    (517, swap("dispatch-w7.out", "dispatch-w8.out"), V1),
+    (518, swap("w7-brief.txt", "w77-brief.txt"), V1),
+    (519, swap("qa-exports/w7", "qa-exports/w77"), V1),
+    (520, swap("w7-brief.txt", "xw7-brief.txt"), V1),
+    (521, swap("qa-exports/w7", "qa-exports/xw7"), V1),
+    (522, swap("dispatch-w7.out", "dispatch-xw7.out"), V1),
+    (523, swap("d-w7.log", "d-xw7.log"), V1),
+    (524, swap("w7-brief.txt", UPPER_NAME + "-brief.txt"), V1),
+    (525, swap("qa-exports/w7", "qa-exports/" + UPPER_NAME), V1),
+    (526, swap("dispatch-w7.out", "dispatch-" + UPPER_NAME + ".out"), V1),
+    (527, DISPATCH.replace("w7", "w" + E_ACUTE + "7"), V1),
+    (528, DISPATCH.replace("w7", "w.7"), V1),
+    (529, DISPATCH.replace("w7", "-w7"), V1),
+    (530, DISPATCH.replace("w7", "w_7"), V1),
+    (531, DISPATCH.replace("w7", ""), V1),
+    (532, DISPATCH.replace("w7", "7-w"), ALLOW),
+    (533, swap(PASS_FAIL, FIX_VERDICTS, CODEX_DISPATCH), ALLOW),
+    (534, swap(LOAD_READ, ""), ALLOW),
+    (535, ": > /opt/cleanlanguage/tmp/dispatch-w7.out", ALLOW),
+    (536, swap(LOAD_READ, "", swap("w7-brief.txt", "w8-brief.txt", swap("qa-exports/w7", "qa-exports/w9"))), ALLOW),
+    (537, DISPATCH + " &", V1),
+    (538, swap(CODEX_OPTIONS, " --openrouter-seats-only --model google/gemini-4-carbon", CODEX_DISPATCH), V1),
+    (539, swap("claude", "codex"), V1),
+    (540, swap(PASS_FAIL, " --brief-verdict FAIL --brief-verdict PASS"), V1),
+    (541, swap(PASS_FAIL, FIX_VERDICTS_SWAPPED), V1),
+    (542, swap(BUDGET, "ORCH_CAPACITY_WAIT_SECS=7200 ORCH_WORKER_TIMEOUT=150m "), V1),
+    (543, swap(BUDGET, BUDGET + BUDGET), V1),
+    (544, swap("150m", "150"), V1),
+    (545, swap("orch-verify claude", "orch-verify  claude"), V1),
+    (546, swap("cd /opt/cleanlanguage/tmp && ", "cd /opt/cleanlanguage/tmp/ && "), V1),
+    (547, swap("cat /proc/loadavg; ", "cat /proc/loadavg && "), V1),
+    (548, DISPATCH + " || true", V1),
+    (549, DISPATCH + " & true", V1),
+    (550, swap("cat /proc/loadavg; ", "cat /proc/loadavg /proc/uptime; "), V1),
+    (551, swap(LOAD_READ, "", swap("w7-brief.txt", "cat-brief.txt", swap("qa-exports/w7", "qa-exports/cat"))), V1),
+    # 552 to 555: texts that leave the shape by a form feed, a vertical tab or a join of stderr to
+    # stdout. Case 467 holds only the text of 552: a vertical tab is not in EDIT_CHARS,
+    # and the join is longer than 1 character.
+    (552, DISPATCH + "\f", V1),
+    (553, DISPATCH + "\v", V1),
+    (554, DISPATCH + " 2>&1", V1),
+    (555, swap(" > ", " 2>&1> "), V1),
+    (556, "echo {} > ~/.claude/settings.json", ALLOW),
+    # 557 to 562: texts that leave the shape by 1 whole part, added or put for another. Case 467
+    # does not hold them: each differs from the text of case 368 by more than 1 character.
+    (557, swap(PASS_FAIL, PASS_FAIL + " --brief-verdict PARTIAL"), V1),
+    (558, swap(CLAUDE_OPTIONS, CLAUDE_OPTIONS + " --openrouter-seats-only"), V1),
+    (559, swap("ORCH_WORKER_TIMEOUT", "PATH=/opt/cleanlanguage/tmp ORCH_WORKER_TIMEOUT"), V1),
+    (560, swap("cat /proc/loadavg", "head /proc/loadavg"), V1),
+    (561, swap("/opt/cleanlanguage/tmp/w7-brief.txt", "/opt/cleanlanguage/tmp/briefs/w7-brief.txt"), V1),
+    (562, swap("orch-verify claude", "/usr/local/bin/orch-verify claude"), V1),
 ]
 
 # (number, Bash command text, expected stdout) of the timed cases.
@@ -488,6 +718,10 @@ TIMED_CASES = [
     (174, "sh -c '" + " " * 20000 + "x'", ALLOW),
     (175, "diff a b" + " >" * 20000 + " /dev/null", V4),
     (180, "echo " + "a" * 100000 + "/." * 100000 + "/ x", ALLOW),
+    (464, DISPATCH.replace("w7", "w" * 100000), ALLOW),
+    (465, swap("w7-brief.txt", "w" * 300000 + "-brief.txt") + "; cat /opt/cleanlanguage/tmp/dispatch-w7.out", V1),
+    (466, "cat" + " >dispatch-*" * 25000 + " /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (507, swap("w7-brief.txt", "w" + "-" * 300000), V1),
 ]
 
 # (number, raw stdin, expected stdout) of the payload cases.
@@ -957,6 +1191,201 @@ LABELS = {
     365: (DENIED, "1", False, "option-shaped-word over-deny: an echoed list option with a capture under a folder named find"),
     366: (DENIED, "1", False, "option-shaped-word over-deny: a find list option with --help, which prints usage and exits"),
     367: (ALLOWED, None, False, ""),
+    368: (ALLOWED, None, False, ""),
+    369: (DENIED, "1", False, "a cat that names a capture, then a dispatch write into a second capture"),
+    370: (DENIED, "1", False, "a reader of an unrelated file, then a dispatch with an input redirect from a capture"),
+    371: (DENIED, "1", False, "a dispatch write into a capture, then a cat of the same capture in a later segment"),
+    372: (DENIED, "1", False, "a grep of a capture file after an escaped redirect sign"),
+    373: (DENIED, "1", False, "a cat of a capture file after an escaped redirect sign"),
+    374: (DENIED, "1", False, "a grep of a quoted capture file after an escaped redirect sign"),
+    375: (DENIED, "1", False, "option-shaped-word over-deny: a wc list option after an escaped redirect sign wc rejects"),
+    376: (DENIED, "1", False, "a head with a line count of a capture file after an escaped redirect sign"),
+    377: (DENIED, "1", False, "a grep of a capture file after an odd run of backslashes and a redirect sign"),
+    378: (DENIED, "1", False, "a grep of a capture file after an escaped double redirect"),
+    379: (DENIED, "1", False, "a grep of a capture file with an escaped redirect sign joined to its pattern"),
+    380: (DENIED, "1", False, "capture-shaped-word over-deny: a grep with a redirect sign and a newline that bash rejects"),
+    381: (DENIED, "1", False, "capture-shaped-word over-deny: a redirect sign, a newline bash rejects and a carriage return"),
+    382: (DENIED, "1", False, "a cat of /dev/fd/3 with descriptor 3 appended to a capture"),
+    383: (DENIED, "1", False, "a sed print of /dev/stdin with descriptor 0 appended to a capture"),
+    384: (DENIED, "1", False, "a grep of /dev/stderr with descriptor 2 appended to a capture"),
+    385: (DENIED, "1", False, "a head of /proc/self/fd/3 with descriptor 3 appended to a capture"),
+    386: (DENIED, "1", False, "an exec that appends descriptor 3 to a capture, then a cat of /dev/fd/3"),
+    387: (DENIED, "1", False, "a quoted cat word and a quoted /dev/fd/3, with descriptor 3 appended to a capture"),
+    388: (DENIED, "1", False, "a wc list read of /dev/fd/3 with descriptor 3 appended to a capture"),
+    389: (DENIED, "1", False, "a find list read of /dev/fd/3 with descriptor 3 appended to a capture"),
+    390: (DENIED, "1", False, "a cat with descriptor 3 appended to a capture and its input from /dev/fd/3"),
+    391: (DENIED, "1", False, "a process substitution of a cat with a capture on descriptor 3 and input from /dev/fd/3"),
+    392: (DENIED, "1", False, "an xargs cat fed by a here string that holds a redirect sign and a capture"),
+    393: (DENIED, "1", False, "an echo of a quoted redirect sign and a capture, piped into an xargs cat"),
+    394: (DENIED, "1", False, "an awk program whose quoted text holds a redirect sign joined to a capture"),
+    395: (DENIED, "1", False, "a shell body that strips a quoted redirect sign from its capture argument, then a cat"),
+    396: (DENIED, "1", False, "a cat of a capture joined to a parameter expansion that holds a redirect sign"),
+    397: (DENIED, "1", False, "a cat of a capture joined to a positional expansion that holds a redirect sign"),
+    398: (DENIED, "1", False, "a wc list read of a capture joined to a parameter expansion that holds a redirect sign"),
+    399: (DENIED, "1", False, "a find list read of a capture after a parameter expansion that holds a redirect sign"),
+    400: (DENIED, "1", False, "an awk getline of a capture named by a here string behind a redirect sign"),
+    401: (DENIED, "1", False, "a here string with a redirect sign and a capture, cut by sed and piped into an xargs cat"),
+    402: (DENIED, "1", False, "a sed script whose address holds a redirect sign before an r command on a capture"),
+    403: (DENIED, "1", False, "an assignment of a redirect sign and a capture, then a cat of the stripped value"),
+    404: (DENIED, "1", False, "a dispatch piped into a tee with a cat process substitution and a capture redirect"),
+    405: (DENIED, "1", False, "a dispatch piped into a tee of /dev/stderr joined to the pipe, a capture and a grep"),
+    406: (DENIED, "1", False, "a cat of the null device, then a dispatch piped into a tee of /dev/stderr and a capture"),
+    407: (DENIED, "1", False, "a dispatch write into a capture, then a cat of every .out file by a glob"),
+    408: (DENIED, "1", False, "a dispatch write into a capture, then a cat of that capture by a split quoted name"),
+    409: (DENIED, "1", False, "a cat of a file named by an expansion, with stderr redirected into a capture"),
+    410: (DENIED, "1", False, "a cat of a capture named by a question mark glob, with stderr sent into a second capture"),
+    411: (DENIED, "1", False, "a cat of a file named by an expansion, then a comment with a redirect sign and a capture"),
+    412: (DENIED, "1", False, "a cat with a read-write redirect of a capture"),
+    413: (DENIED, "1", False, "a cat with a read-write redirect of a capture on descriptor 0"),
+    414: (DENIED, "1", False, "a cat redirected into a word that ends in a backtick cat of a capture"),
+    415: (DENIED, "1", False, "capture-shaped-word over-deny: a grep of a notes file redirected into a capture"),
+    416: (DENIED, "1", False, "capture-shaped-word over-deny: a cat of a text file appended to a capture"),
+    417: (DENIED, "1", False, "capture-shaped-word over-deny: a cat with a clobber redirect into a capture"),
+    418: (DENIED, "1", False, "capture-shaped-word over-deny: a cat with both streams redirected into a capture"),
+    419: (DENIED, "1", False, "capture-shaped-word over-deny: a cat with the joined redirect sign into a capture"),
+    420: (DENIED, "1", False, "capture-shaped-word over-deny: a cat redirected into a quoted capture path"),
+    421: (DENIED, "1", False, "capture-shaped-word over-deny: a cat with a named descriptor redirect into a capture"),
+    422: (DENIED, "1", False, "capture-shaped-word over-deny: a cat redirected into a capture below a quoted folder"),
+    423: (DENIED, "1", False, "capture-shaped-word over-deny: a cat redirected into a capture below an expanded folder"),
+    424: (DENIED, "1", False, "capture-shaped-word over-deny: a cat redirected into a capture after a backslash-newline"),
+    425: (DENIED, "1", False, "capture-shaped-word over-deny: a cat with a redirect sign bash rejects before a capture"),
+    426: (DENIED, "1", False, "capture-shaped-word over-deny: a test with a comparison sign before a capture, then a cat"),
+    427: (DENIED, "1", False, "capture-shaped-word over-deny: a here-document body with a redirect sign and a capture"),
+    428: (DENIED, "1", False, "capture-shaped-word over-deny: a cat piped into a tee that writes a capture"),
+    429: (DENIED, "1", False, "a cat of a capture in a process substitution, redirected into a second capture"),
+    430: (DENIED, "1", False, "capture-shaped-word over-deny: a feed whose filter output goes into a second capture"),
+    431: (DENIED, "1", False, "capture-shaped-word over-deny: a feed, then a dispatch write into a second capture"),
+    432: (DENIED, "1", False, "a cat of /dev/fd/3 with a redirect on descriptor 3 that empties a capture"),
+    433: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write after 2 leading reader segments"),
+    434: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write after a cat outside the reader list"),
+    435: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write after a cd to another folder"),
+    436: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with a mode option before its family word"),
+    437: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with an option outside the list and its value"),
+    438: (DENIED, "1", False, "a dispatch write whose brief is the path of a second capture"),
+    439: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write that appends to its capture"),
+    440: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with a clobber redirect into its capture"),
+    441: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with descriptor 1 on its stdout redirect"),
+    442: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with its log on descriptor 3"),
+    443: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with stderr joined to stdout"),
+    444: (DENIED, "1", False, "a dispatch write in the allow shape with an added input redirect from a second capture"),
+    445: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with a quoted brief path"),
+    446: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write into a quoted capture path"),
+    447: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose capture and log names are expansions"),
+    448: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write into a capture name with a backslash"),
+    449: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write into a capture named by a glob"),
+    450: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with a here string before its redirects"),
+    451: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch piped into a tee of /dev/stderr, which is its log"),
+    452: (DENIED, "1", False, "a dispatch write in the allow shape, then a cat of every .out file by a glob"),
+    453: (DENIED, "1", False, "a dispatch write in the allow shape, then a cat of its capture by a split quoted name"),
+    454: (DENIED, "1", False, "capture-shaped-word over-deny: an allow-shape dispatch write, a newline and a cat of its log"),
+    455: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write into a capture path with a doubled slash"),
+    456: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with 2 spaces before its stdout redirect"),
+    457: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with no space after its redirect signs"),
+    458: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with stderr into a second capture"),
+    459: (ALLOWED, None, False, ""),
+    460: (ALLOWED, None, False, ""),
+    461: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose brief and export hold 2 other names"),
+    462: (ALLOWED, None, True, "script-content under-deny: an allow-shape dispatch write, whose run the text does not show"),
+    463: (ALLOWED, None, True, "scope limit: a cat of the stderr log that an allow-shape dispatch write leaves"),
+    464: (ALLOWED, None, False, ""),
+    465: (DENIED, "1", False, "a long brief name in a dispatch write, then a cat of its capture, in the time bound"),
+    466: (DENIED, "1", False, "a long run of redirect signs and capture globs, then a capture, in the time bound"),
+    467: (CHECK, None, False, ""),
+    468: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose brief name alone holds U+00E9"),
+    469: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write joined to its cd by a semicolon"),
+    470: (ALLOWED, None, False, ""),
+    471: (ALLOWED, None, False, ""),
+    472: (ALLOWED, None, False, ""),
+    473: (ALLOWED, None, False, ""),
+    474: (ALLOWED, None, False, ""),
+    475: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose log name differs from its capture name"),
+    476: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose capture name extends its log name"),
+    477: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with a family word outside the list"),
+    478: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with the options of the other family word"),
+    479: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with an option outside the list"),
+    480: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with a model name outside the list"),
+    481: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with a verdict pair outside the list"),
+    482: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with its 2 options in the other order"),
+    483: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with half of the environment prefix"),
+    484: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with a timeout in seconds"),
+    485: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with a timeout of 0 minutes"),
+    486: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with another capacity wait value"),
+    487: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with a PATH assignment after its timeout"),
+    488: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with the env word before its assignments"),
+    489: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose brief lies outside the tmp folder"),
+    490: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose brief path holds a parent folder step"),
+    491: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose export folder lies outside qa-exports"),
+    492: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose export folder has a subfolder"),
+    493: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with no export folder"),
+    494: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose brief is standard input"),
+    495: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with its family word in another letter case"),
+    496: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose log name alone is in capitals"),
+    497: (DENIED, "1", False, "capture-shaped-word over-deny: an allow-shape dispatch write ended by a newline"),
+    498: (DENIED, "1", False, "capture-shaped-word over-deny: an allow-shape dispatch write after a leading space"),
+    499: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with a tab in place of a space"),
+    500: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with 1 verdict option"),
+    501: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with a verdict word outside the list"),
+    502: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose brief name lacks the brief ending"),
+    503: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with 1 of its 2 options left out"),
+    504: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with the model option and no second option"),
+    505: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with a timeout of 4 digits"),
+    506: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write after a cd to a folder name in capitals"),
+    507: (DENIED, "1", False, "capture-shaped-word over-deny: a long run of hyphens and no brief ending, in the time bound"),
+    508: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose log name extends its capture name"),
+    509: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose export name alone holds a dot"),
+    510: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose export name alone starts with a hyphen"),
+    511: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write after a cat of another proc file"),
+    512: (ALLOWED, None, False, ""),
+    513: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with a timeout of 321 minutes"),
+    514: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with a timeout of 999 minutes"),
+    515: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose brief name alone differs"),
+    516: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose export name alone differs"),
+    517: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose capture name alone differs"),
+    518: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose brief name extends the other names"),
+    519: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose export name extends the other names"),
+    520: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose brief name ends in the other names"),
+    521: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose export name ends in the other names"),
+    522: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose capture name ends in its log name"),
+    523: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose log name ends in its capture name"),
+    524: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose brief name alone is in capitals"),
+    525: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose export name alone is in capitals"),
+    526: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose capture name alone is in capitals"),
+    527: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose 4 names hold U+00E9"),
+    528: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose 4 names hold a dot"),
+    529: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose 4 names start with a hyphen"),
+    530: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose 4 names hold an underscore"),
+    531: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose 4 names are empty"),
+    532: (ALLOWED, None, False, ""),
+    533: (ALLOWED, None, True, "scope limit: an allow-shape write under a name in use, which empties the capture and log"),
+    534: (ALLOWED, None, False, ""),
+    535: (ALLOWED, None, True, "scope limit: a bare truncation of a capture, the colon command with a redirect into it"),
+    536: (ALLOWED, None, False, ""),
+    537: (DENIED, "1", False, "capture-shaped-word over-deny: an allow-shape dispatch write, then a space and an ampersand"),
+    538: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with its model option after its second option"),
+    539: (DENIED, "1", False, "capture-shaped-word over-deny: a second-family dispatch write with the options of the first"),
+    540: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with its first verdict pair reversed"),
+    541: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with its second verdict pair reversed"),
+    542: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with its 2 assignments in the other order"),
+    543: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with its environment prefix 2 times"),
+    544: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with a timeout without its unit letter"),
+    545: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with 2 spaces before its family word"),
+    546: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write after a cd to a folder with a trailing slash"),
+    547: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write joined to its load read by the and-list sign"),
+    548: (DENIED, "1", False, "capture-shaped-word over-deny: an allow-shape dispatch write, an or-list sign and a segment"),
+    549: (DENIED, "1", False, "capture-shaped-word over-deny: an allow-shape dispatch write, an ampersand and a segment"),
+    550: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write after a load read with a second operand"),
+    551: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write, no load read, whose export is a reader word"),
+    552: (DENIED, "1", False, "capture-shaped-word over-deny: an allow-shape dispatch write ended by a form feed"),
+    553: (DENIED, "1", False, "capture-shaped-word over-deny: an allow-shape dispatch write ended by a vertical tab"),
+    554: (DENIED, "1", False, "capture-shaped-word over-deny: an allow-shape dispatch write, then stderr joined to stdout"),
+    555: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write, stderr joined to stdout before its capture"),
+    556: (ALLOWED, None, True, "scope limit: a redirect that replaces a user settings file"),
+    557: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with a third verdict option"),
+    558: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with a third option after its 2 options"),
+    559: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with a PATH assignment before its timeout"),
+    560: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write after a load read by head and not by cat"),
+    561: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose brief lies in a subfolder"),
+    562: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with an absolute path of its dispatcher"),
 }
 # The form titles of the generated section, in its order.
 FORMS = [("1", "Form 1, dispatch capture read"), ("2", "Form 2, pristine execution"),
@@ -1031,6 +1460,11 @@ QUOTE = r"['\"]"
 _SPACES = SPACE[1:-1]
 _QUOTES = QUOTE[1:-1]
 _FEEDCHAR = "[^" + _SPACES + ";&|<>()`$" + _QUOTES + "\\\\]"
+# The first character and the later characters of a name of the dispatch write allow list.
+_RUNHEAD = "[" + LETTER[1:-1] + DIGIT[1:-1] + "]"
+_RUNCHAR = "[" + LETTER[1:-1] + DIGIT[1:-1] + "-]"
+# The first digit of the timeout of the dispatch write allow list.
+_NONZERO = "[1-9]"
 CODE_POINTS = 0x3001
 # Each class of the pattern rebuild, and the characters it matches among the first
 # CODE_POINTS code points.
@@ -1044,6 +1478,9 @@ CLASS_MEMBERS = [
     ("QUOTE", QUOTE, set("'\"")),
     ("_FEEDCHAR", _FEEDCHAR,
      {chr(i) for i in range(CODE_POINTS) if chr(i) not in SEPARATORS + ";&|<>()`$'\"\\"}),
+    ("_RUNHEAD", _RUNHEAD, set(string.ascii_letters + string.digits)),
+    ("_RUNCHAR", _RUNCHAR, set(string.ascii_letters + string.digits + "-")),
+    ("_NONZERO", _NONZERO, set(string.digits) - {"0"}),
 ]
 
 
@@ -1057,6 +1494,20 @@ _NAMEVAL = WORDCH + "+=" + NONSPACE + "*"
 _VOPT = SIGN + LETTER + "*[WXoO](?!" + NONSPACE + ")"
 _BODY = SPACE + "-(?=" + LETTER + "*[cS])" + LETTER + "*" + SPACE + "+" + QUOTE + SPACE + "*"
 _BUN = "edit-scripts/bundles/"
+_LOADREAD = "cat /proc/loadavg"
+_RUNNAME = _RUNHEAD + _RUNCHAR + "*"
+# The timeout of 1m to 320m: 1 or 2 digits, then 100 to 299, then 300 to 319, then 320. 320 minutes
+# is the limit of the dispatcher, orch-verify, so a change of the limit there needs a change here.
+_DISPATCHENV = ("ORCH_WORKER_TIMEOUT=(?:" + _NONZERO + DIGIT + "?|[12]" + DIGIT + "{2}|3[01]"
+                + DIGIT + "|320)m ORCH_CAPACITY_WAIT_SECS=7200 ")
+_DISPATCHFAMILY = "(?:claude|(?P<codex>codex))"
+# The group name is defined 1 time, in the brief, and the export folder, the capture and the log
+# each refer back to it.
+_DISPATCHPATHS = (" /opt/cleanlanguage/tmp/(?P<name>" + _RUNNAME
+                  + ")-brief\\.txt /opt/cleanlanguage/tmp/qa-exports/(?P=name)")
+_CLAUDEOPTIONS = " --expensive --exclude-api-seats"
+_CODEXOPTIONS = " --model google/gemini-4-carbon --openrouter-seats-only"
+_DISPATCHVERDICTS = " --brief-verdict (?:PASS --brief-verdict FAIL|DON[E] --brief-verdict PARTIAL)"
 _PWORD = (QUOTE + "?(?:" + SIGN + "[-" + WORDCH + "]*=|" + _NOQUOTE + "*/)?pristine/" + _NOQUOTE
           + "*")
 _WRAP = ("(?:(?:env|nice|nohup|stdbuf|timeout|command|time|exec|xargs|sudo)(?:" + SPACE + "+(?:-"
@@ -1065,6 +1516,19 @@ PINNED_PATTERNS = {
     "CAP": "dispatch-[^" + _SPACES + _QUOTES + "/;|&<>()]*(?:\\.out\\b|\\*)",
     "CAPRUN": "[^" + _SPACES + _QUOTES + "/;|&<>()]+",
     "CAPTAIL": "\\.out\\b|\\*",
+    "LOADREAD": _LOADREAD,
+    "RUNNAME": _RUNNAME,
+    "DISPATCHENV": _DISPATCHENV,
+    "DISPATCHFAMILY": _DISPATCHFAMILY,
+    "DISPATCHPATHS": _DISPATCHPATHS,
+    "CLAUDEOPTIONS": _CLAUDEOPTIONS,
+    "CODEXOPTIONS": _CODEXOPTIONS,
+    "DISPATCHVERDICTS": _DISPATCHVERDICTS,
+    "DISPATCHWRITE": ("(?:" + _LOADREAD + "; )?cd /opt/cleanlanguage/tmp && (?:" + _DISPATCHENV
+                      + ")?orch-verify " + _DISPATCHFAMILY + _DISPATCHPATHS + "(?(codex)"
+                      + _CODEXOPTIONS + "|" + _CLAUDEOPTIONS + ")" + _DISPATCHVERDICTS
+                      + " > /opt/cleanlanguage/tmp/dispatch-(?P=name)\\.out"
+                      + " 2> /opt/cleanlanguage/tmp/d-(?P=name)\\.log"),
     "READER": _named("grep|cat|head|sed|awk|less"),
     "WCWORD": _named("wc"),
     "WCLIST": ("(?:^|" + SPACE + ")" + QUOTE
@@ -1152,6 +1616,68 @@ def expected_stdout():
     # The stdout case 255 expects for a space and for a tab.
     expected[255] = ALLOW
     return expected
+
+
+# The characters that case 467 inserts into and substitutes in the texts of cases 368 and 470:
+# every ASCII sign, the space, the tab, the newline and the carriage return, 2 ASCII letters, 2
+# ASCII digits, and 5 code points outside ASCII that Unicode counts as a letter, a digit, a space
+# or a sign. To these 45 come the form feed and U+200B, the zero width space, which Unicode counts
+# as a format character: 47 characters.
+EDIT_CHARS = ("'\"`$\\*?[]{}~<>|&;()#!=:,.@%+/_^ \t\n\r-aZ70"
+              + E_ACUTE + chr(0xA0) + chr(0x661) + chr(0x212A) + chr(0xFF1E) + "\f" + chr(0x200B))
+# The timeouts of the allow list, 1m to 320m, where 320 minutes is the limit of the dispatcher, then
+# the options that each of its family words takes, and its 2 verdict pairs.
+TIMEOUTS = {"{}m".format(minutes) for minutes in range(1, 321)}
+LEG_OPTIONS = {"claude": CLAUDE_OPTIONS.split(), "codex": CODEX_OPTIONS.split()}
+VERDICT_PAIRS = [PASS_FAIL.split(), FIX_VERDICTS.split()]
+# The text before and after the name in the brief, the export folder, the capture and the log.
+NAME_SLOTS = [("/opt/cleanlanguage/tmp/", "-brief.txt"), ("/opt/cleanlanguage/tmp/qa-exports/", ""),
+              ("/opt/cleanlanguage/tmp/dispatch-", ".out"), ("/opt/cleanlanguage/tmp/d-", ".log")]
+
+
+def in_allow_shape(text):
+    """The dispatch write allow list, restated without the guard's pattern."""
+    lead = "cat /proc/loadavg; "
+    if text.startswith(lead):
+        text = text[len(lead):]
+    head = "cd /opt/cleanlanguage/tmp && "
+    if not text.startswith(head):
+        return False
+    words = text[len(head):].split(" ")
+    timeout = "ORCH_WORKER_TIMEOUT="
+    if words[0].startswith(timeout):
+        if words[0][len(timeout):] not in TIMEOUTS or words[1:2] != ["ORCH_CAPACITY_WAIT_SECS=7200"]:
+            return False
+        words = words[2:]
+    if len(words) < 4 or words[0] != "orch-verify" or words[1] not in LEG_OPTIONS:
+        return False
+    options = LEG_OPTIONS[words[1]]
+    rest = words[4 + len(options):]
+    if (words[4:4 + len(options)] != options or len(rest) != 8 or rest[:4] not in VERDICT_PAIRS
+            or rest[4] != ">" or rest[6] != "2>"):
+        return False
+    names = []
+    for word, (before, after) in zip([words[2], words[3], rest[5], rest[7]], NAME_SLOTS):
+        if not (word.startswith(before) and word.endswith(after)):
+            return False
+        names.append(word[len(before):len(word) - len(after)])
+    first = set(string.ascii_letters + string.digits)
+    # The 4 names are 1 word: the brief, the export folder, the capture and the log agree.
+    return (all(name and name[0] in first and set(name) <= first | {"-"} for name in names)
+            and len(set(names)) == 1)
+
+
+def single_edits(text):
+    """Every text 1 edit from text: an EDIT_CHARS character inserted at a place or put for the
+    character there, or the character at a place deleted, whatever that character is."""
+    edits = set()
+    for i in range(len(text) + 1):
+        for char in EDIT_CHARS:
+            edits.add(text[:i] + char + text[i:])
+            edits.add(text[:i] + char + text[i + 1:])
+        edits.add(text[:i] + text[i + 1:])
+    edits.discard(text)
+    return sorted(edits)
 
 
 class Design(unittest.TestCase):
@@ -1278,6 +1804,43 @@ class Design(unittest.TestCase):
                 for operand in operands:
                     if is_str(operand):
                         self.assertNotEqual(len(operand.value), 1, where)
+
+    def test_case_467(self):
+        # Every name stands in 4 places, so no single edit inside a name keeps the shape. Of the
+        # characters of a name this case holds only those of the name w7, which its 2 texts bear:
+        # it fails when the guard's pattern takes no w as the first character of a name or no 7 as
+        # a later character. The edits that keep the shape are edits of the timeout.
+        guard = self.guard
+        texts = {n: c for n, c, _ in COMMAND_CASES}
+        for number in (368, 470):
+            text = texts[number]
+            self.assertTrue(in_allow_shape(text), number)
+            self.assertIsNone(guard.form(text), number)
+            kept, denied, unread = 0, 0, 0
+            for edit in single_edits(text):
+                # The read test of form 1, from the pinned patterns and not from the guard's
+                # own capture word test.
+                m = guard.normalize(edit)
+                read = bool(re.search(PINNED_PATTERNS["CAP"], m)) and bool(
+                    re.search(PINNED_PATTERNS["READER"], m) or guard.wc_list(m)
+                    or guard.find_list(m))
+                shaped = in_allow_shape(edit)
+                self.assertEqual(guard.dispatch_write(edit), shaped, repr(edit))
+                if shaped:
+                    self.assertIsNone(guard.form(edit), repr(edit))
+                    kept += 1
+                elif read:
+                    self.assertEqual(guard.form(edit), "V1", repr(edit))
+                    denied += 1
+                else:
+                    # No single edit makes a pristine path, a bundles write or a diff, so an edit
+                    # outside the shape that is no capture read is allowed, as it was before the
+                    # allow list.
+                    self.assertIsNone(guard.form(edit), repr(edit))
+                    unread += 1
+            self.assertGreater(kept, 0, number)
+            self.assertGreater(denied, 1000, number)
+            self.assertGreater(unread, 0, number)
 
 
 if __name__ == "__main__":

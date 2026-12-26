@@ -88,10 +88,10 @@
 # refactor that bypasses the function run is caught. As each job is reaped,
 # the script kills that job's process group, TERM then KILL at once, since
 # the job's own command has already exited and only a stray child remains,
-# and prunes its pid, so a pid is never signalled again after its job was
-# reaped and a background child that a command leaves in the job's process
-# group does not outlive the run (one that starts a session of its own, as a
-# detached daemon does, is out of the script's reach). A wait -n that reaps
+# and prunes its pid, so a background child that a command leaves in the
+# job's process group does not outlive the run (one that starts a session of
+# its own, as a detached daemon does, is out of the script's reach); the
+# residual at the pool names the pid-reuse window that stays. A wait -n that reaps
 # nothing, as when every remaining job is stopped, is a structural failure,
 # not an unbound variable; that treatment of a fully stopped pool is
 # verified on bash 5.3 only, and on bash 5.1 or 5.2, which the floor above

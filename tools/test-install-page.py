@@ -298,7 +298,7 @@ the gate writes a problem must hold 1 of them (run_gate()), which
 problem_set_problems() holds on a stand-in for the gate. A case that gives
 1 string, or a code alone, passes whatever other problems its fault sets
 off. Words that a case gives as a Whole are a whole message of the gate
-(holds_words()): 2 cases each hold 1 whole problem, a line of the output
+(holds_words()): 3 cases each hold 1 whole problem, a line of the output
 after its start, and the case of the committed tree holds the pass message,
 all that the gate writes when it passes; problem_set_problems() holds that
 reading too. 1 case, of LOCKED_CASES, runs the gate through LOCK_PROBE in place
@@ -605,7 +605,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "88dacc526d53f07de87cec41439072139722735220e571b52cf9940cd10f3f9b"
+GATE_SHA256 = "615a9f9fbf5c7663f6533c4e37bc8f5c645943b4dc216b2b208db2e672bd64b9"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -2090,6 +2090,9 @@ CASES = [
     ("a picker reset below the routes", edit(PAGE, "</main>", '<button class="btn" type="button" data-picker-reset hidden>x</button></main>'),
         (1, ("the retired selector attribute appears on <button data-picker-reset>",
              "a button carries the attribute 'data-picker-reset', " + NONE_GIVEN))),
+    ("data-picker-status reintroduced", edit(PAGE, '<p class="lbl first">', '<p data-picker-status class="lbl first">'),
+        (1, ("the retired selector attribute appears on <p data-picker-status>",
+             "a p carries the attribute 'data-picker-status', " + NONE_GIVEN))),
     ("the get id renamed", edit(PAGE, '<h2 id="get">', '<h2 id="cl-get">'),
         (1, 'the id "get" is missing outside every element of INERT_ELEMENTS')),
     ("the pick id removed", edit(PAGE, 'id="pick"', 'id="pick-gone"'),
@@ -2564,12 +2567,15 @@ CASES = [
         (1, "is not the check fold")),
     ("the check fold with a paragraph in place of its summary",
         both(edit(PAGE, FOLD_START, "<details><p>"), edit(PAGE, "</summary>", "</p>")),
-        (1, "the check fold (the details directly after the check procedure's label) holds no summary")),
+        (1, "the check fold (the details directly after the check procedure's label, the element with the \"check\" "
+            "id) holds no summary")),
     ("the check fold with its summary hidden", edit(PAGE, FOLD_START, '<details><summary class="vh">'),
-        (1, "the check fold (the details directly after the check procedure's label) holds no summary")),
+        (1, "the check fold (the details directly after the check procedure's label, the element with the \"check\" "
+            "id) holds no summary")),
     ("the check fold with an empty summary",
         lambda root: edit(PAGE, span_of(root, PAGE, FOLD_START, "</summary>"), FOLD_START + "</summary>")(root),
-        (1, "the check fold (the details directly after the check procedure's label) holds no summary")),
+        (1, "the check fold (the details directly after the check procedure's label, the element with the \"check\" "
+            "id) holds no summary")),
     ("a check command in the check fold with the class vh",
         edit(PAGE, '<pre id="check-mac" class="hascopy">', '<pre id="check-mac" class="hascopy vh">'),
         (1, "the check procedure's check-mac command has no text that a reader sees once the check fold is opened")),
@@ -3541,7 +3547,9 @@ CASES = [
     # label, and directly in div.doc between the fold and the plugin label, after the check label and before the
     # "pick" label, where a command stood on a page with no fold.
     ("a check command moved before the check label", move_line('<pre id="check-win"', '<p class="lbl blk" id="check">'),
-        (1, "the check procedure's check-win command does not stand directly in the check fold")),
+        (1, Whole(f"{PAGE}: the check procedure's check-win command does not stand directly in the check fold, the 1 "
+                  "closed details that directly follows the check procedure's label (the element with the "
+                  '"check" id); the 3 commands stand in that fold and nowhere else.'))),
     ("a check command moved after the Pick your AI label", move_line('<pre id="check-linux"', None),
         (1, "the check procedure's check-linux command does not stand directly in the check fold")),
     ("a check command moved out of the check fold, before the plugin label",

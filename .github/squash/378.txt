@@ -1,0 +1,109 @@
+Allow 1 exact dispatch write in the capture guard (#378)
+
+This change narrows a denial of a guard: commands that the guard denied
+before now pass. No command that passed before is now denied.
+
+.claude/hooks/helper_conventions_guard.py is a hook that judges Bash
+commands by their text. Its form 1 denies a command that names a
+dispatch capture, a file with the captured output of an orch-verify run,
+beside a listed reader word, a wc list read or a find list read. Its 1
+exemption was the feed example, tail -n +2 of a capture piped into a
+filter. So form 1 also denied a command that reads no capture: a
+dispatch that sends its stdout into its own capture, when a read of the
+load average stood in front of it. The same dispatch without that read
+passed, unless its export folder had the name of a listed reader word.
+
+Form 1 now exempts a command whose whole text is a dispatch write of 1
+fixed shape. The parts of the shape, in order:
+
+- optionally, the load read cat /proc/loadavg and a semicolon;
+- cd /opt/cleanlanguage/tmp and the and-list sign;
+- optionally, the 2 assignments ORCH_WORKER_TIMEOUT and
+  ORCH_CAPACITY_WAIT_SECS=7200, both or neither;
+- orch-verify with the family word claude or codex, a brief file and an
+  export folder;
+- the 2 options that belong to the family word, then 1 of 2 pairs of
+  --brief-verdict options;
+- stdout into the capture and stderr into the log of the run.
+
+The timeout is a whole number of minutes, from 1m to 320m, with no
+leading 0. The guard records 320 minutes as the limit of the dispatcher,
+orch-verify; no test of this change runs the dispatcher. The brief, the
+export folder, the capture and the log must hold the same name. A name
+holds ASCII letters, digits and hyphens and does not start with a
+hyphen. The guard compares the text as received and not the normalized
+one. A second space, a quote, another redirect or any further command
+takes the text out of the shape.
+
+What changes in the verdicts:
+
+- In the guard's code, form() gets 1 further condition, and the 9 new
+  constants and the new function dispatch_write() serve only that
+  condition. No other function changes its code; has_cap() changes in
+  its docstring alone.
+- A command of the shape was denied before when it began with the load
+  read, or when its name, which stands in all 4 places, was a listed
+  reader word, such as cat. Both now pass.
+- No command goes from allowed to denied. The new condition can only
+  take a text out of form 1, and no text of the shape matches forms 2
+  to 4.
+- Every other command gets the verdict that it got before. A dispatch
+  write in any other spelling that stands beside a listed reader is
+  still denied. So is a dispatch behind the load read whose brief or
+  export folder holds another name than its capture, or whose timeout
+  is over 320m. Without the load read and without another listed
+  reader, each of these 2 was allowed before and still is.
+- Of the 543 command texts in the 2 tables COMMAND_CASES and
+  TIMED_CASES of the suite, the guard before this change and the guard
+  of this change judge 13 differently: all 13 have the shape, were
+  denied and now pass. The 543 are the rows of these 2 tables alone.
+
+What the exemption leaves open. The guard states 3 residuals, and a
+case labelled KNOWN_RESIDUAL pins each:
+
+- the text does not show what the dispatch run itself reads; the brief
+  that it names decides that (case 462);
+- a repeated dispatch under the same name empties the capture and the
+  log that the earlier one left, and the shell does so before the
+  dispatcher checks anything, so a dispatch that the dispatcher refuses
+  leaves an empty capture (case 533);
+- the stderr log is no capture, so a later command may read it (case
+  463).
+
+The guard did not hold that emptying back before this change either.
+The dispatch without the load read was allowed (case 534), unless its
+name was a listed reader word: cases 459 and 474 were denied and now
+pass. A bare truncation of a capture was allowed and still is (case
+535).
+
+Beside these, the guard states 3 limits: a name has no length limit of
+its own (case 464); orch-verify is a bare word, so the shell decides
+which program runs; and a dispatch under the name of one that still
+runs empties its capture while it is written. Nor does the text show a
+link or the origin of a file: the shell empties the target of a capture
+or log path that is a symbolic link, and a file at the log path that no
+dispatch left, and a brief or an export folder that is a link leads the
+run to what the link names. All of this was possible before this change
+as well, in the dispatch without the load read whose name is no listed
+reader word.
+
+tools/test-helper-conventions-guard.py goes from 367 to 562 cases. No
+earlier case changes: the change removes no line of the suite, and the
+358 earlier rows keep their text and their expected output. Cases 217
+to 220 keep their code and read tables that grew, by 3 character
+classes, 9 patterns and the new generated lines. Of the 195 new cases,
+176 are denied commands, 18 are allowed ones, and 1 compares the guard
+with a second statement of the shape: at each place of 2 texts of the
+shape it inserts 1 of a fixed set of 47 characters, puts 1 of them for
+the character there, and deletes that character, whatever it is. The
+guard before this change denies all 176 and 13 of the 18; it allows
+the other 5. Case 556, 1 of those 5, pins a scope limit that has
+nothing to do with the dispatch write: a redirect that replaces a user
+settings file is allowed.
+
+The lists of cases in the guard and in .aiqt/config.md are generated
+from the labels of the suite, and the paragraphs on the exemption stand
+in both files.
+
+python3 -I tools/test-helper-conventions-guard.py, run on the files of
+this change, exits 0 after 562 tests.

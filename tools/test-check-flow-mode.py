@@ -303,7 +303,8 @@ calls the check's findings with each character of WHITE in place of the first sp
 opening text, and each such row still finds its paragraph unchanged.
 
 The panel cases pin .claude/rules/external/verifier-panel.md, which loads as an instruction file
-and which no check reads. PANEL_PARAGRAPHS names its 5 paragraphs that carry the panel rules, the
+and which the check does not read; the scans of every tracked file read it.
+PANEL_PARAGRAPHS names its 5 paragraphs that carry the panel rules, the
 front matter, the local clause, the critical tier, the panel rules and the flow pointer, each by
 name, opening text and sha256, and the cases read them by the check's own paragraph, sha256 and
 opening text rules, as the check reads the 7 paragraphs of flow.md. The committed file holds each
@@ -553,10 +554,11 @@ FLOOR_REMOVALS = [
          " never graded light.", "")]),
 ]
 
-# .claude/rules/external/verifier-panel.md, which loads as an instruction file and which no check
-# reads. The test pins its paragraphs as the check pins those of flow.md, with the check's own
-# rules: a paragraph is a maximal run of lines that are not blank, it is found by the text that
-# it starts with, and its sha256 is taken with each run of white space collapsed to 1 space.
+# .claude/rules/external/verifier-panel.md, which loads as an instruction file and which the check
+# does not read; the scans of every tracked file read it. The test pins its paragraphs as the
+# check pins those of flow.md, with the check's own rules: a paragraph is a maximal run of lines
+# that are not blank, it is found by the text that it starts with, and its sha256 is taken with
+# each run of white space collapsed to 1 space.
 PANEL = ROOT / ".claude" / "rules" / "external" / "verifier-panel.md"
 PANEL_FILE = "tools/test-check-flow-mode.py"
 # The 5 paragraphs of verifier-panel.md that carry the panel rules, each with the name its report
@@ -571,7 +573,7 @@ PANEL_PARAGRAPHS = [
     ("the critical tier", "A critical change is a change to",
      "f4ee7ada1ff72fa65ec21d2cbf6341713ce2b621bf1f72a67a323e447891b2b0"),
     ("the panel rules", "- The panel is the pair of fleet standard 18,",
-     "ecaa63a4898bb635b18f56a164f093108a3cac1f90163562058d9699b7fcfb0f"),
+     "3eaf91937cbe0331654b6a604c7bc9eeb5a64ed50e71e0fc29853c8e809260c7"),
     ("the flow pointer", "`.claude/commands/flow.md` (FAILED LEG,",
      "d4d0ee851b78e62c64f6383496f7d4ac90b69e70d7baa584b91928fdc569c5c9"),
 ]
@@ -583,7 +585,7 @@ PANEL_PARAGRAPHS = [
 # alone on its line in the form of PANEL_FILE_LINE, so the update that clears its report is the
 # 1-line update that the report gives.
 PANEL_FILE_LINE = "PANEL_FILE_SHA256 = \"{}\""
-PANEL_FILE_SHA256 = "69f4bac52d6e4992712765450578ecfc595683a58ec42786e51c3e2a12a6b35c"
+PANEL_FILE_SHA256 = "135f8cbbd77a28d7b3b227754add51de21844d0336978b641f603a04fed76e81"
 FILE_CHANGED = "the whole file has changed: its sha256 is now "
 
 
@@ -2856,7 +2858,7 @@ class PinnedWords(unittest.TestCase):
         pinned paragraph of both files, 1 word at a time, and each such text fails: with the report
         that the paragraph has changed, or with the paragraph found 0 times when the word is in its
         opening text. For flow.md the failure is the check's own findings; for verifier-panel.md,
-        which no check reads, it is panel_findings, which this test runs."""
+        which the check does not read, it is panel_findings, which this test runs."""
         check = check_module()
         cases = [("flow.md", committed(), check.PARAGRAPHS,
                   lambda text: check.findings(text, "-")),

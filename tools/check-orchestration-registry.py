@@ -1186,7 +1186,7 @@ def main(argv):
     # Six further operand shapes that no caller deliberately names as a registry are refused the
     # same way, each one otherwise the same silent-disable route (the gate prints "no <operand>
     # (optional); nothing to validate." and exits 0 while the committed registry goes unvalidated),
-    # except the NUL shape, for which validate() has a refusal of its own wording (see its bullet):
+    # except the empty and the NUL shape, each of which validate() refuses too, in its own wording:
     #   - an empty operand, which cannot name a file (the kernel rejects an empty path with ENOENT)
     #     and is usually the residue of an unset or empty shell variable, as in `... "$REG"`;
     #   - an operand containing a NUL character, which no filesystem path can contain: os.lstat
