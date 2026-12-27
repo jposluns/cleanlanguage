@@ -117,7 +117,8 @@ What it verifies
       those words give: an address that ends in ``.zip`` (rule a holds which
       zip), ``#instruction-file`` or ``#plugin``. While the outline's record
       ``flat-zip`` is ``none``, the rows that offer the instruction file are
-      exactly those of ``FILE_ROWS``, in that order. In either state of that
+      exactly those of ``FILE_ROWS``, in that order, and each name of
+      ``FILE_ROWS`` stands on exactly 1 row. In either state of that
       record, ``site/downloads/`` holds no zip but a skill zip or a plugin
       zip of a version (``HOSTED_ZIP``) and the zip that the record names; a
       folder that cannot be listed fails. A change that brings a flat zip
@@ -177,7 +178,9 @@ What it verifies
       other is named and fails, in a closed ``details`` too, with the first
       thing by which it differs from the 1 entry of its tag (its
       attributes, the element around it, its text or its place;
-      ``hide_faults``) or as a tag that no entry has. A ``details``
+      ``hide_faults``) or as a tag that no entry has. Its text is all that
+      it holds, texts with no element between them read as 1 text, so a
+      comment in that text changes nothing. A ``details``
       without ``open`` hides what it holds outside its first ``summary``, as
       rule h holds the 2 folds. Each ``h1``, ``table``, ``a`` with the id
       ``get`` and ``summary`` reads as shown and holds text that no element
@@ -594,6 +597,18 @@ What it verifies
    refuses every page under ``site/`` on which the vendored HTML5 parser
    reports a parse error; that parser ends no ``p`` at a ``dialog`` or a
    ``search`` start tag, 2 tags that ``PAGE_TAGS`` does not hold.
+   A table part (``TABLE_PARTS``) whose parent, as the parser holds it, is
+   none that ``TABLE_PARTS`` names for it fails wherever it stands on the
+   page, shown or hidden, 1 problem for each (``table_part_problems``): a
+   browser may drop the start tag of a ``tr``, ``td``, ``th`` or ``tbody``
+   outside a table, where this parser keeps the element, with its id, and
+   reads a ``tr`` that holds 3 ``td`` as a row. Of the other pages on which
+   this parser and a browser can build another tree,
+   ``tools/build-site.py --main-guard``, which ``tools/run_all_checks.sh``
+   runs, refuses each on which the vendored HTML5 parser reports a parse
+   error, and that parser reports none for text directly in a ``table`` or a
+   ``tr``, or for a ``p`` that a ``ul`` start tag ends and no ``</p>``
+   follows.
 9. On the page, every ``meta``, ``link`` and ``base`` element, at any
    depth, shown or hidden, and every ``meta``, ``link`` and ``base`` start tag
    that a text match finds, a tag in a comment included, is 1 that the
@@ -839,7 +854,7 @@ Exit codes:
   1  the opening, the 1 h1, the outline, 1 of the 10 rules of check 4 (a link, a row, a plugin line, a Copy button, a
      block, a size, the hash of the download, a fold, an id or a part that a reader must see), a retired attribute, inline code, asset token,
      stylesheet, load path, pinned load, page attribute pin, page tag pin, html or body attribute,
-     doctype, end tag order, stray </p>, header, redirect, meta, link or base discipline, or server entry point regressed; or
+     doctype, end tag order, stray </p>, parent of a table part, header, redirect, meta, link or base discipline, or server entry point regressed; or
      a file under site/downloads/ whose size the page states is missing, is not a regular file or could not be read
      (size_problems), site/downloads/ could not be listed (row_kind_problems), or a
      folder under site/ could not be listed (occupied): each is reported as a problem, failing closed
@@ -983,7 +998,8 @@ IMPLIED_ENDS = {
 }
 # Check 8: each table part, with the parents in which the parser counts it as opened, where that parent counts as
 # opened too. Anywhere else, in a template too, the part does not count as opened, so IMPLIED_ENDS holds nothing in it
-# and the gate refuses an end tag that closes it with an element left open inside.
+# and the gate refuses an end tag that closes it with an element left open inside. A part whose parent, as the parser
+# holds it, is none of them fails itself (table_part_problems).
 TABLE_PARTS = {
     "caption": ("table",), "tbody": ("table",), "tfoot": ("table",), "thead": ("table",),
     "tr": ("table", "tbody", "tfoot", "thead"), "td": ("tr",), "th": ("tr",),
@@ -1246,7 +1262,7 @@ PAGE_TAGS = (
     "svg", "table", "tbody", "td", "th", "thead", "title", "tr", "ul",
 )
 # Checks 6 and 7: the first path segment of every file the committed page loads (each src, each href of a link other
-# than the canonical link, and each url() of the 3 stylesheets, read from the stylesheet's address). Every src on the
+# than the canonical link, and each url() of the 4 stylesheets, read from the stylesheet's address). Every src on the
 # page must be a path under 1 of them (check 6). No rule of site/_headers may have a pattern that reaches_page reads,
 # failing closed, as able to match a path under 1 of them, and a rule of site/_redirects whose source lies under 1 of
 # them passes only as redirect_problems() states (check 7).
@@ -1624,8 +1640,8 @@ def parse(text: str, inert_tags: tuple[str, ...] | None = None) -> PageParser:
 
 def common_checks(where: str, text: str, parser: PageParser) -> list[str]:
     """Checks 2, 3 (duplicates), 5 and 6, and check 8's refusals of a page without the doctype, of an end tag that
-    closes an element other than the innermost, of a </p> where no p is open and of a later html or body start tag
-    with attributes, which hold on the page."""
+    closes an element other than the innermost, of a </p> where no p is open, of a later html or body start tag
+    with attributes and of a table part in a parent that TABLE_PARTS does not name for it, which hold on the page."""
     problems: list[str] = []
     for carrier in parser.retired:
         problems.append(f"{where}: the retired selector attribute appears on {carrier}; this site no longer uses select.js.")
@@ -1723,7 +1739,8 @@ def common_checks(where: str, text: str, parser: PageParser) -> list[str]:
     for tag in parser.later_attrs:
         problems.append(f"{where}: a later html or body start tag carries attributes ({tag}), which a browser may add "
                         "to the page's own element, around every checked element.")
-    return problems + page_attribute_problems(where, parser) + head_problems(where, text, parser)
+    problems += page_attribute_problems(where, parser) + table_part_problems(where, parser)
+    return problems + head_problems(where, text, parser)
 
 
 @functools.cache
@@ -1793,6 +1810,24 @@ def page_attribute_problems(where: str, parser: PageParser) -> list[str]:
                      "redirect rule but 1 that sends an exact, unoccupied source to a pinned logo with the status "
                      "301."] = None
     return list(problems)
+
+
+def table_part_problems(where: str, parser: PageParser) -> list[str]:
+    """Check 8: each table part (TABLE_PARTS), anywhere on the page, shown or hidden, whose parent, as the parser
+    holds it, is none that TABLE_PARTS names for it, a part outside every element included: 1 problem for each, which
+    names the part by its start tag, and that parent."""
+    by_order = {element["order"]: element for element in parser.elements}
+    problems: list[str] = []
+    for element in parser.elements:
+        around = by_order[element["parent"]]["tag"] if element["parent"] is not None else None
+        if element["tag"] in TABLE_PARTS and around not in TABLE_PARTS[element["tag"]]:
+            written = "".join(f" {name}" if value is None else f" {name}={json.dumps(value)}"
+                              for name, value in element["written"])
+            problems.append(f"{where}: <{element['tag']}{written}> is a table part whose parent, as the parser holds "
+                            f"it, is {'no element' if around is None else f'<{around}>'}, not 1 of "
+                            f"{', '.join(TABLE_PARTS[element['tag']])} (TABLE_PARTS); there a browser may drop that "
+                            "start tag, with its attributes, or build another tree than this gate reads.")
+    return problems
 
 
 def head_key(tag: str, values: dict[str, str]) -> tuple[str, str | None, str | None]:
@@ -2440,12 +2475,14 @@ def row_kind_problems(where: str, parser: PageParser) -> list[str]:
     directly in it (own_text), outside ROW_KINDS; and each whose link does not go to the address that ROW_KINDS
     gives those words: an address that zip_address() reads as a zip, or exactly the in-page address. While the
     record "flat-zip" of the outline is "none": the rows that offer the instruction file are not exactly FILE_ROWS,
-    in that order. In either state of that record: each entry of site/downloads/ whose name ends in ".zip" in any
+    in that order, and each name of FILE_ROWS that names no row or more than 1. In either state of that record: each
+    entry of site/downloads/ whose name ends in ".zip" in any
     letter case and is neither a skill zip nor a plugin zip of a version (HOSTED_ZIP) nor the name that the record
     gives; a folder that cannot be listed fails here. So a change that brings a flat zip writes its name into that
     record, and this function does not then hold what the rows of FILE_ROWS offer."""
     problems: list[str] = []
     offered: list[str] = []
+    named = Counter(name for name, _, _ in page_rows(parser))
     for name, _, links in page_rows(parser):
         if len(links) != 1:
             problems.append(f"{where}: the row {name} holds {len(links)} links in its second cell, not 1.")
@@ -2462,6 +2499,9 @@ def row_kind_problems(where: str, parser: PageParser) -> list[str]:
     if flat == "none" and offered != list(FILE_ROWS):
         problems.append(f"{where}: the rows that offer the instruction file are {', '.join(offered) or 'none'}, "
                         f"not {', '.join(FILE_ROWS)} (FILE_ROWS), while tools/{OUTLINE.name} records no flat zip.")
+    if flat == "none":
+        problems += [f"{where}: {named[name]} rows are named {name}, not 1; each name of FILE_ROWS stands on exactly 1 "
+                     f"row while tools/{OUTLINE.name} records no flat zip." for name in FILE_ROWS if named[name] != 1]
     try:
         names = sorted(entry.name for entry in list_folder(DOWNLOADS))
     except OSError as error:
@@ -2507,7 +2547,7 @@ def copy_problems(where: str, parser: PageParser) -> list[str]:
         targets = [element for element in parser.elements if element["id"] == name]
         if len(targets) != 1 or name not in parser.id_live:
             problems.append(f"{where}: the id {name}, which a Copy button names, stands on {len(targets)} of the page's "
-                            "elements, 1 inside an element of INERT_ELEMENTS counted too; it must stand on exactly "
+                            "elements, each inside an element of INERT_ELEMENTS counted too; it must stand on exactly "
                             "1, and that 1 outside every element of INERT_ELEMENTS.")
             continue
         holder = by_order.get(button["parent"])
@@ -2702,12 +2742,21 @@ def hide_faults(parser: PageParser, element: dict) -> list[str]:
     it differs in nothing. "its tag". "its attributes": they are the entry's, each with the entry's value, any
     value read as None where the entry gives None. "the element around it": the tag of the element directly around
     it, and the value that this element gives the attribute that the entry names (None where the entry names
-    none). "its text": all that it holds is 1 text, the entry's, and nothing else. "its place": where the entry
+    none). "its text": all that it holds is 1 text, the entry's, and nothing else, texts with no element between
+    them read as 1 text, so a comment in that text changes nothing. "its place": where the entry
     asks it, nothing follows it in the element around it. shown_problems() gives it only elements of the div.doc
     that check 1 pins, each of which has an element around it."""
     around = next(holder for holder in parser.elements if holder["order"] == element["parent"])
     held = held_nodes(parser, element)
     last = held_nodes(parser, around)[-len(held) - 1][1] is element
+    # Texts with no element between them read as 1 text, as outline_lines() reads them: a comment between 2 texts
+    # gives the parser 2 texts, and a reader sees 1.
+    joined: list[dict | str] = []
+    for _, node in held:
+        if joined and isinstance(node, str) and isinstance(joined[-1], str):
+            joined[-1] += node
+        else:
+            joined.append(node)
     faults: list[str] = []
     for tag, attributes, (holder, asked, wanted), ends, text in MAY_HIDE:
         if element["tag"] != tag:
@@ -2717,7 +2766,7 @@ def hide_faults(parser: PageParser, element: dict) -> list[str]:
             faults.append("its attributes")
         elif (around["tag"], around["values"].get(asked)) != (holder, wanted):
             faults.append("the element around it")
-        elif [node for _, node in held] != [text]:
+        elif joined != [text]:
             faults.append("its text")
         else:
             faults.append("" if last or not ends else "its place")
@@ -2732,8 +2781,8 @@ def may_hide(parser: PageParser, element: dict) -> bool:
 def shown_problems(where: str, parser: PageParser) -> list[str]:
     """What hides and what must show, as the parser reads the static markup. Each element in the div.doc that
     check 1 pins (pinned_doc), that div included, that is_hiding_element() reads as hiding and that is none of
-    MAY_HIDE (may_hide), named by its start tag and, where exactly 1 entry of MAY_HIDE has its tag, by the first
-    thing by which it differs from that entry (hide_faults), or as a tag that no entry has. Each of these that
+    MAY_HIDE (may_hide), named by its start tag and by the first thing by which it differs from the first entry of
+    MAY_HIDE that has its tag (hide_faults), or as a tag that no entry has. Each of these that
     holds no text but whitespace and characters of
     UNSEEN (seen_text), or whose text holds a character of UNSEEN other than the no-break space: an h1, a table, an
     a with the id get and a summary, each read with no closed details around it; and a pre that holds a button
@@ -2755,8 +2804,8 @@ def shown_problems(where: str, parser: PageParser) -> list[str]:
             written = "".join(f" {name}" if value is None else f" {name}={json.dumps(value)}"
                               for name, value in node["written"])
             faults = [fault for fault in hide_faults(parser, node) if fault != "its tag"]
-            differs = (f" From the {node['tag']} of MAY_HIDE it differs by {faults[0]}." if len(faults) == 1
-                       else "" if faults else f" MAY_HIDE holds no {node['tag']}.")
+            differs = (f" From the {node['tag']} of MAY_HIDE it differs by {faults[0]}." if faults
+                       else f" MAY_HIDE holds no {node['tag']}.")
             problems.append(f"{where}: <{node['tag']}{written}> hides; in div.doc nothing may hide but a closed "
                             "details, as rule h holds it, and the elements of MAY_HIDE, each with exactly its "
                             f"attributes, its place and its text.{differs}")
@@ -2809,7 +2858,10 @@ def doc_view(parser: PageParser) -> PageParser | None:
     check 1 pins (pinned_doc) and what that div holds, each element, text, link and h1 as the record that parser
     gives it, with the ids and the in-page addresses of those elements alone; None where check 1 gives no such
     div. The view holds no body, so pinned_doc() gives None for it, and there fold_problems() and shown_problems()
-    leave what they read of that div to the reading of the whole page."""
+    leave what they read of that div to the reading of the whole page. The h1 records and the id counts of the view
+    change no output today, since each problem that a rule gives from them it gives in the same words on the whole
+    page, and its links change it only where link_problems() or hash_fold_problems() gives a count or a list of the
+    links of the view that differs from that of the whole page, which the 1st run then refuses too."""
     doc = pinned_doc(parser)
     if doc is None:
         return None
@@ -2845,7 +2897,7 @@ def check_install_page(text: str) -> list[str]:
     the whole page, and, where check 1 pins a div.doc, on that div alone (doc_view), so that what a rule asks to
     be on the page stands in that div, and a copy of it in header.mast or after main does not stand in for it.
     A problem of the 2nd run that the page has already is not given again; any other of its problems is given
-    once, after the words DOC_ALONE."""
+    after the words DOC_ALONE, as often as the 2nd run gives it."""
     parser = parse(text)
     where = WHERE
     problems = common_checks(where, text, parser)
@@ -2857,7 +2909,7 @@ def check_install_page(text: str) -> list[str]:
     view = doc_view(parser)
     if view is not None:
         problems += [f"{where}: {DOC_ALONE}{problem[len(where) + 2:]}"
-                     for problem in dict.fromkeys(rule_problems(where, view)) if problem not in problems]
+                     for problem in rule_problems(where, view) if problem not in problems]
     return problems
 
 

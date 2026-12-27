@@ -102,7 +102,15 @@ It no longer holds the family links, the route headings, the step
 list, the download blocks or the parent link, which the page lost,
 or the class pin: the outline holds the classes and attributes of
 div.doc. It keeps its pins of the attributes and of the tags of the
-whole page (PAGE_ATTRIBUTES, PAGE_TAGS).
+whole page (PAGE_ATTRIBUTES, PAGE_TAGS). It refuses a table part, a
+caption, tbody, tfoot, thead, tr, td or th, whose parent is none that
+its list TABLE_PARTS names for it, anywhere on the page: a browser
+may drop the start tag of such a part outside a table, so a kept id
+on an empty tr after the h1 fails, and so do 3 rows in a fold,
+outside every table. By the 2nd rule, while the outline records no
+flat zip, each of the names Gemini, Microsoft 365 Copilot and
+Perplexity stands on exactly 1 row. A comment in the text of an
+element of MAY_HIDE changes nothing.
 
 tools/test-install-page.py holds the outline compare, the form of the
 outline file, the 10 rules, also where the outline follows an edit of
@@ -112,19 +120,25 @@ tools/install-page-rules.txt, reads 4 stylesheets and the classes of
 the whole page and of the outline, where it read the gate's class
 pin. It runs a copy of the gate without each entry of MAY_HIDE, which
 must refuse the page, and holds 1 page for each thing that the gate
-compares with an entry of that list, a page with a 2nd element of the
-class doc, a page with a fold in the header and 5 pages with a part
-that the 10th rule reads in the header: the h1, the table, the
-download button, a pre with a Copy button and a summary. For the 2nd
-run of the rules it holds 18 pages with a part that stands only
-outside div.doc, in the header or after main, the outline following:
-8 that hide a copy of a part there, and 1 for each rule; 2 of the 18
-run only while the release record holds a published checksum. It
-holds 5 edits that the gate passes and that the docstring of the gate
-names: another address on a link of the header or of the footer, each
-Copy button or a help link of the table taken out of div.doc and of
-the outline together, and a control character written as &#x1F;. The
-cases of the checks that the gate lost are gone.
+compares with an entry of that list, 2 pages that differ from an
+entry in 2 things, a page with a comment in the text of an entry,
+which passes, 3 pages with a 2nd element of the class doc, a page
+with a fold in the header and 5 pages with a part that the 10th rule
+reads in the header: the h1, the table, the download button, a pre
+with a Copy button and a summary. For the 2nd run of the rules it
+holds 18 pages with a part that stands only outside div.doc, in the
+header or after main, the outline following: 8 that hide a copy of a
+part there, and 1 for each rule; 2 of the 18 run only while the
+release record holds a published checksum. It holds 2 more pages for
+that run, with a link or an id in a noscript in div.doc. It holds 5
+pages with a table part outside the parents of TABLE_PARTS, a kept id
+on an empty tr, tbody or th after the h1, 3 rows in the first fold
+and a tr after the end tag of html, and 1 page with 2 rows named
+Gemini. It holds 5 edits that the gate passes and that the docstring
+of the gate names: another address on a link of the header or of the
+footer, each Copy button or a help link of the table taken out of
+div.doc and of the outline together, and a control character written
+as &#x1F;. The cases of the checks that the gate lost are gone.
 
 tools/test-build-site.py holds the table of 22 rows, no h3, 8 ids of
 the earlier page, the hash fold in each release state, the button

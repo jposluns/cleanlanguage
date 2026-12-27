@@ -602,7 +602,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "6d203f54351f88e8eb36cd7accbde161daceecce3b40381c2ea58c11a817b4e9"
+GATE_SHA256 = "cd06a8af3f5e3d7ed8e22b6023669ca0b0673864bd6ab81da08e6616e8f1d1e8"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -730,7 +730,8 @@ BODY_TEXT = "text other than whitespace sits directly in the body, main or div.w
 # The gate's words for each of its 10 rules of what the content means, which hold whatever the outline says: a zip
 # link that is not the skill zip of the release record, and a link under /downloads/ to no regular file or linked
 # more than once (its link_problems()); a row whose link does not go where its words say, the rows that offer the
-# instruction file and a further zip under site/downloads/ (its row_kind_problems()); a plugin
+# instruction file, a name of FILE_ROWS that stands on no row or on more than 1, and a further zip under
+# site/downloads/ (its row_kind_problems()); a plugin
 # line and the order of the 2 (its plugin_line_problems()); a Copy button (its copy_problems()); the 2 blocks (its
 # block_problems()); the size on the button, the hosted zip that gives it, the size or limit beside a link to an
 # instruction file, a file over its limit and a file that gives no size (its size_problems()); a hash command, a
@@ -746,13 +747,14 @@ LINKED_TWICE = "2 times, not once."
 ROW_LINK = ", but its link goes to "
 ROW_WORDS = "(ROW_KINDS)"
 FILE_ROWS = "the rows that offer the instruction file are"
+ROW_NAMED = "{} rows are named {}, not 1; each name of FILE_ROWS stands on exactly 1 row"
 FURTHER_ZIP = "it may hold no zip but the skill and plugin zips"
 PLUGIN_LINE = " is not exactly `/plugin "
 PLUGIN_ORDER = "code#plugin-add and code#plugin-get do not stand in that order"
 COPY_TEXT = "the text of the pre that holds it"
 COPY_TWICE = "each must name an id of its own"
-COPY_NO_ID = ("the id {}, which a Copy button names, stands on {} of the page's elements, 1 inside an element of "
-              "INERT_ELEMENTS counted too; it must stand on exactly 1, and that 1 outside every element of "
+COPY_NO_ID = ("the id {}, which a Copy button names, stands on {} of the page's elements, each inside an element "
+              "of INERT_ELEMENTS counted too; it must stand on exactly 1, and that 1 outside every element of "
               "INERT_ELEMENTS.")
 BLOCK_SIZE = "say-chat holds 1,501 characters, more than 1,500."
 BLOCK_LINE = "say-code differs from say-chat on line {}; only line 3 may differ"
@@ -938,6 +940,13 @@ PIN_UNREAD = "check-install-page: tools/check-baseline-pin.py could not read the
 # and a switch that is not exactly the template's.
 OUTSIDE_PIN = "which is not 1 of the files tools/check-baseline-pin.py pins"
 PAGE_TAG = "a tag that the committed page does not use (PAGE_TAGS)"
+# The gate's words for a table part whose parent, as its parser holds it, is none that its TABLE_PARTS names for the
+# part (check 8), after the start tag of the part without its ">": that parent, as <tag> or as "no element", and the
+# parents that TABLE_PARTS names.
+TABLE_PART = "> is a table part whose parent, as the parser holds it, is {}, not 1 of {} (TABLE_PARTS)"
+ROW_PARENTS = "table, tbody, tfoot, thead"
+# The names of the 3 rows that offer the instruction file, the gate's FILE_ROWS, for the rows that a case writes.
+FILE_ROW_NAMES = ("Gemini", "Microsoft 365 Copilot", "Perplexity")
 SWITCH = "the page carries the light and dark switch 0 times"
 MISNESTED = "open inside it; a browser may keep that element open, reopen it or ignore the end tag"
 # The gate's words for a </p> that the parser meets while it holds no p open.
@@ -1702,8 +1711,8 @@ CASES = [
              append(OUTLINE, '. 1 p\n. 2 a href="/downloads/qz.md"\n. 3 "x"\n')),
         (1, ("the link /downloads/qz.md " + NO_FILE,))),
     # row_kind_problems(): the link of a row goes where its words say; while the outline records no flat zip, the
-    # 3 rows of FILE_ROWS offer the instruction file, and site/downloads/ holds no zip but the skill and plugin
-    # zips. With a flat zip recorded, that zip may stand there.
+    # 3 rows of FILE_ROWS offer the instruction file, each name of FILE_ROWS stands on 1 row, and site/downloads/
+    # holds no zip but the skill and plugin zips. With a flat zip recorded, that zip may stand there.
     ("Gemini's link set to the skill zip, the outline following",
         follow('<td>Gemini</td><td><a href="#instruction-file">', f'<td>Gemini</td><td><a href="{ZIP_URL}">',
                '. 6 a href="#instruction-file"', '. 6 a href="{zip_url}"'),
@@ -1715,6 +1724,12 @@ CASES = [
                '. 6 "Perplexity"\n. 5 td\n. 6 a href="{zip_url}"\n. 7 "Skill zip"'),
         (1, (FILE_ROWS + " Gemini, Microsoft 365 Copilot, not Gemini, Microsoft 365 Copilot, Perplexity (FILE_ROWS), "
              "while",))),
+    ("a 2nd row named Gemini, before the first, offering the skill zip, the outline following",
+        follow('<tr id="gemini">', f'<tr><td>Gemini</td><td><a href="{ZIP_URL}">Skill zip</a></td><td></td></tr>\n'
+                                   '<tr id="gemini">', '. 4 tr id="gemini"\n',
+               '. 4 tr\n. 5 td\n. 6 "Gemini"\n. 5 td\n. 6 a href="{zip_url}"\n. 7 "Skill zip"\n. 5 td\n'
+               '. 4 tr id="gemini"\n'),
+        (1, (ROW_NAMED.format(2, "Gemini"),))),
     ("a row whose link has other words, the outline following",
         follow('<td>Claude Code</td><td><a href="#plugin">Plugin</a>', '<td>Claude Code</td><td><a href="#plugin">Add-on</a>',
                '. 7 "Plugin"', '. 7 "Add-on"'),
@@ -2030,6 +2045,27 @@ CASES = [
         follow(HELP_SPAN, 'Claude help<span class="vh"> (opens in a new tab)<span></span></span>', HELP_LINES,
                HELP_LINES + ". 8 span\n"),
         (1, ('<span class="vh"' + HIDES, DIFFERS.format("span", "its text")))),
+    # Texts with no element between them read as 1 text: a comment in the words of the span gives the parser 2 texts
+    # and a reader 1, so that page passes; with an empty span between those 2 texts it fails.
+    ("an HTML comment in the new tab span of a help link",
+        edit(PAGE, HELP_SPAN, 'Claude help<span class="vh"> (opens in a<!-- a note --> new tab)</span>'),
+        (0, PASS_MESSAGE)),
+    ("an empty span between the words of the new tab span of a help link, the outline following",
+        follow(HELP_SPAN, 'Claude help<span class="vh"> (opens in a<span></span> new tab)</span>', HELP_LINES,
+               '. 7 "Claude help"\n. 7 span class="vh"\n. 8 " (opens in a"\n. 8 span\n. 8 " new tab)"\n'),
+        (1, ('<span class="vh"' + HIDES, DIFFERS.format("span", "its text")))),
+    # The gate names the first thing that differs, in the order of its hide_faults(): the attributes before the
+    # element around, on a span that differs in both, and the text before the place, on a span that differs in both.
+    ("the new tab span with a further attribute in a link without target, the outline following",
+        follow('<a href="#plugin">Plugin</a>',
+               '<a href="#plugin">Plugin<span class="vh" aria-hidden="false"> (opens in a new tab)</span></a>',
+               '. 7 "Plugin"\n',
+               '. 7 "Plugin"\n. 7 span class="vh" aria-hidden="false"\n. 8 " (opens in a new tab)"\n'),
+        (1, ('<span class="vh" aria-hidden="false"' + HIDES, DIFFERS.format("span", "its attributes")))),
+    ("the new tab span of a help link with other words, before the words of its link, the outline following",
+        follow(HELP_SPAN, '<span class="vh"> (new tab)</span>Claude help', HELP_LINES,
+               '. 7 span class="vh"\n. 8 " (new tab)"\n. 7 "Claude help"\n'),
+        (1, ('<span class="vh"' + HIDES, DIFFERS.format("span", "its text")))),
     # Rule j reads div.doc itself for hiding: with the class vh on it the gate names that div, and each part that
     # then shows no text.
     ("the class vh on div.doc, the outline following",
@@ -2050,6 +2086,7 @@ CASES = [
         into_mast('<table class="where">', "</table>", '. 2 table class="where"\n', '. 1 h2 id="always"\n',
                   lambda part: part.replace("<td>Manus</td>", '<td><span class="vh">Manus</span>.</td>')),
         (1, ("a table" + PART_OUTSIDE, DOC_ALONE + FILE_ROWS + " none, not ",
+             *(DOC_ALONE + ROW_NAMED.format(0, name) for name in FILE_ROW_NAMES),
              *(DOC_ALONE + f"the id {gid} is missing; tools/install-page-outline.txt " + KEPT
                for gid in ("chat", "chatgpt", "claude", "copilot", "gemini", "other-ways", "technical")),
              DOC_ALONE + COPILOT))),
@@ -2129,7 +2166,7 @@ CASES = [
       for char in "\x0b\x1c\x1d\x1e\x1f\x85"],
     ("a tab, a line feed, a form feed and a carriage return, as the reference &#13;, between the 2 words of the h1",
         edit(PAGE, HERO, "<h1>Install\t\n\f&#13;CleanLanguage</h1>"), (0, PASS_MESSAGE)),
-    # Among the words of the h1, the gate names the character alone.
+    # Between the words of the h1 or inside 1 of them, the gate names the character alone.
     ("a zero-width space in the h1, the outline following",
         follow(HERO, "<h1>Install\u200b CleanLanguage</h1>",
                '. 2 "Install CleanLanguage"', '. 2 "Install\\u200b CleanLanguage"'),
@@ -2199,9 +2236,11 @@ CASES = [
     # The 10 rules run 2 times, on the whole page and on the div.doc that check 1 pins alone (the gate's doc_view()),
     # so what a rule asks to be on the page stands in that div.doc: a copy in header.mast or after main, which the
     # outline does not read, does not stand in for it. A problem that only the 2nd run gives starts with DOC_ALONE.
-    # 8 pages that hide such a copy outside div.doc, each of which the 1st run passes: the 2 plugin lines in
-    # header.mast and after main, the 2 blocks, the 2 hash commands, a row that offers Gemini the instruction file,
-    # the copilot id on a row, the chat id with the where and always ids, for which no rule asks, and the plugin id.
+    # 8 pages that hide such a copy outside div.doc, 6 of which the 1st run passes: the 2 plugin lines in
+    # header.mast and after main, the 2 blocks, the 2 hash commands, the chat id with the where and always ids, for
+    # which no rule asks, and the plugin id. On the other 2, a row that offers Gemini the instruction file and the
+    # copilot id on a row, the 1st run of rule b names a 2nd row of 1 name of FILE_ROWS, and check 8 the tr, which
+    # stands in a span.
     ("the 2 plugin lines, without Copy buttons, in spans with the class vh in header.mast, the outline following",
         both(into_mast('<pre class="oneline"><code id="plugin-get">', "</pre>", GET_BOX_LINES, '. 2 li id="skill"\n',
                        hidden_copy()),
@@ -2236,14 +2275,17 @@ CASES = [
                     '. 6 "Gemini"\n. 5 td\n. 6 a href="{zip_url}"\n. 7 "Skill zip"'),
              edit(PAGE, MAST, MAST + '<span class="vh"><tr><td>Gemini</td><td><a href="#instruction-file">Instruction '
                                      "file</a></td><td></td></tr></span>")),
-        (1, (DOC_ALONE + FILE_ROWS + " Microsoft 365 Copilot, Perplexity, not Gemini, Microsoft 365 Copilot, "
-             "Perplexity (FILE_ROWS), while",))),
+        (1, ("<tr" + TABLE_PART.format("<span>", ROW_PARENTS), ROW_NAMED.format(2, "Gemini"),
+             DOC_ALONE + FILE_ROWS + " Microsoft 365 Copilot, Perplexity, not Gemini, Microsoft 365 Copilot, "
+             "Perplexity (FILE_ROWS), while"))),
     ("the copilot id on a row of Microsoft 365 Copilot in a span with the class vh in header.mast, the outline "
      "following",
         both(follow('<tr id="copilot">', "<tr>", '. 4 tr id="copilot"\n', ". 4 tr\n"),
              edit(PAGE, MAST, MAST + '<span class="vh"><tr id="copilot"><td>Microsoft 365 Copilot</td><td><a '
                                      'href="#plugin">Plugin</a></td><td></td></tr></span>')),
-        (1, (DOC_ALONE + "the id copilot is missing; tools/install-page-outline.txt " + KEPT, DOC_ALONE + COPILOT))),
+        (1, ('<tr id="copilot"' + TABLE_PART.format("<span>", ROW_PARENTS),
+             ROW_NAMED.format(2, "Microsoft 365 Copilot"),
+             DOC_ALONE + "the id copilot is missing; tools/install-page-outline.txt " + KEPT, DOC_ALONE + COPILOT))),
     ("the chat, where and always ids on empty paragraphs with the class vh in header.mast, the outline following",
         both(follow('<th id="chat" colspan="3"', '<th colspan="3"', '. 5 th id="chat" colspan="3"', '. 5 th colspan="3"'),
              follow(WHERE_START, "<h2>", '. 1 h2 id="where"\n', ". 1 h2\n"),
@@ -2259,14 +2301,16 @@ CASES = [
     # adds nothing to it: a zip link of another version in the footer fails by the 1st run, on the whole page. Each
     # other page fails by the 2nd run, and 4 of them by the 1st too: the element that a Copy button names (rule d),
     # the download button (f), a fold (h) and the list of the 3 instruction files (j), each as the 1st run names it.
+    # The page of rule b fails by check 8 too, as a tr that stands in a div.
     ("rule a, a link to the zip of another version in a span with the class vh in the footer",
         edit(PAGE, '<ul class="tail"', f'<span class="vh"><a href="{OTHER_URL}">x</a></span><ul class="tail"'),
         (1, (f"the link outside the rows names {OTHER_URL}, " + OTHER_ZIP,))),
     ("rule b, the row Perplexity in a div with the class vh after main, the outline following",
         into_mast("<tr><td>Perplexity</td>", "</tr>\n", '. 4 tr\n. 5 td\n. 6 "Perplexity"\n',
                   '. 4 tr\n. 5 td\n. 6 "Manus"\n', hidden_copy("div"), MAIN_END),
-        (1, (DOC_ALONE + FILE_ROWS + " Gemini, Microsoft 365 Copilot, not Gemini, Microsoft 365 Copilot, Perplexity "
-             "(FILE_ROWS), while",))),
+        (1, ("<tr" + TABLE_PART.format("<div>", ROW_PARENTS),
+             DOC_ALONE + FILE_ROWS + " Gemini, Microsoft 365 Copilot, not Gemini, Microsoft 365 Copilot, Perplexity "
+             "(FILE_ROWS), while", DOC_ALONE + ROW_NAMED.format(0, "Perplexity")))),
     ("rule c, the first plugin line, without its Copy button, in a span with the class vh in header.mast, the "
      "outline following",
         into_mast('<pre class="oneline"><code id="plugin-add">', "</pre>\n", PLUGIN_BOX_LINES, GET_BOX_LINES,
@@ -2311,6 +2355,25 @@ CASES = [
         into_mast('<ul id="other-ai">', "</ul>", '. 2 ul id="other-ai"\n', ". 1 details\n", hidden_copy("div"),
                   MAIN_END),
         (1, (NO_FILES, DOC_ALONE + "the id other-ai is missing; tools/install-page-outline.txt " + KEPT))),
+    # In the 2nd run too, an id or a link inside an element of INERT_ELEMENTS does not count. A link in a noscript
+    # in div.doc to main-content, an id outside div.doc, gives no problem of a link that names no id. With the second
+    # plugin line in a noscript in its pre and a copy of it first in header.mast, the 1st run counts 2 elements with
+    # its id, and the 2nd run 1, which stands in the noscript.
+    ("a link to main-content in a noscript before the lead paragraph, the outline following",
+        follow(LEAD, '<noscript><a href="#main-content">Top</a></noscript>' + LEAD, '. 1 p class="meta"\n',
+               '. 1 noscript\n. 2 a href="#main-content"\n. 3 "Top"\n. 1 p class="meta"\n'),
+        (1, ("the page holds a noscript, " + PAGE_TAG, "<noscript" + HIDES))),
+    ("the second plugin line in a noscript in its pre and a copy of it first in header.mast, the outline following",
+        both(follow(f'<code id="plugin-get">{PLUGIN_GET}</code>',
+                    f'<noscript><code id="plugin-get">{PLUGIN_GET}</code></noscript>',
+                    f'. 4 code id="plugin-get"\n. 5 "{PLUGIN_GET}"\n',
+                    f'. 4 noscript\n. 5 code id="plugin-get"\n. 6 "{PLUGIN_GET}"\n'),
+             edit(PAGE, MAST, MAST + f'<code id="plugin-get">{PLUGIN_GET}</code>')),
+        (1, ('the id "plugin-get" appears 2 times.', "the page holds a noscript, " + PAGE_TAG,
+             "code#plugin-get" + PLUGIN_LINE, PLUGIN_ORDER, COPY_NO_ID.format("plugin-get", 2), "<noscript" + HIDES,
+             COPY_BLOCK + "plugin-get" + NOT_SEEN, "the element with the id plugin-get" + COPY_NAMED + PART_OUTSIDE,
+             "the element with the id plugin-get" + COPY_NAMED + NOT_SEEN,
+             DOC_ALONE + COPY_NO_ID.format("plugin-get", 1)))),
     # What stands around div.doc: the main holds div.wrap alone and that holds div.doc alone, each element around
     # div.doc carries exactly its attributes and values, and no text sits directly in the body, main or div.wrap.
     # The class vh on div.wrap hides all that it holds, so shown_problems() names each part that it reads too.
@@ -2397,6 +2460,36 @@ CASES = [
     ("the where heading after <span class=\"vh\"><svg/><div/></span>",
         edit(PAGE, WHERE_START, '<span class="vh"><svg/><div/></span>' + WHERE_START),
         (1, "</span> closes <span> with <div> " + MISNESTED)),
+    # A table part whose parent, as the parser holds it, is none that the gate's TABLE_PARTS names for it fails
+    # wherever it stands (check 8): a browser may drop its start tag where html.parser keeps the element. So a kept id
+    # on an empty tr, tbody or th after the h1 does not stand in for the id that the row, the group or the heading
+    # lost, 3 rows in the first fold, outside every table, do not offer the instruction file for the 3 rows of the
+    # table that offer the skill zip, which rule b refuses too, as 2 rows of each name, and an empty tr after the end
+    # tag of html, outside every element, fails too.
+    *[(f"the {gid} id on an empty {tag} after the h1, the outline following",
+       both(follow(f'<{tag} id="{gid}"', f"<{tag}", f'. {depth} {tag} id="{gid}"', f". {depth} {tag}"),
+            follow(HERO, HERO + f'<{tag} id="{gid}"></{tag}>', '. 2 "Install CleanLanguage"\n',
+                   f'. 2 "Install CleanLanguage"\n. 1 {tag} id="{gid}"\n')),
+       (1, (f'<{tag} id="{gid}"' + TABLE_PART.format("<div>", parents),)))
+      for gid, tag, depth, parents in (("claude", "tr", 4, ROW_PARENTS), ("other-ways", "tbody", 3, "table"),
+                                       ("chat", "th", 5, "tr"))],
+    ("Gemini, Microsoft 365 Copilot and Perplexity offering the skill zip in the table, and 3 rows in the first "
+     "fold, outside every table, offering them the instruction file, the outline following",
+        both(edit(PAGE, '<td><a href="#instruction-file">Instruction file</a></td>',
+                  f'<td><a href="{ZIP_URL}">Skill zip</a></td>', True),
+             edit(OUTLINE, '. 6 a href="#instruction-file"\n. 7 "Instruction file"\n',
+                  '. 6 a href="{zip_url}"\n. 7 "Skill zip"\n', True),
+             follow("(at most 8,000 characters)</li></ul>", "(at most 8,000 characters)</li></ul>" + "".join(
+                        f'<tr><td>{name}</td><td><a href="#instruction-file">Instruction file</a></td><td></td></tr>'
+                        for name in FILE_ROW_NAMES),
+                    '. 4 " (at most 8,000 characters)"\n', '. 4 " (at most 8,000 characters)"\n' + "".join(
+                        f'. 2 tr\n. 3 td\n. 4 "{name}"\n. 3 td\n. 4 a href="#instruction-file"\n'
+                        '. 5 "Instruction file"\n. 3 td\n' for name in FILE_ROW_NAMES))),
+        (1, ("<tr" + TABLE_PART.format("<details>", ROW_PARENTS),
+             *(ROW_NAMED.format(2, name) for name in FILE_ROW_NAMES)))),
+    ("an empty tr after the end tag of html", append(PAGE, "<tr></tr>\n"),
+        (1, ("the elements ['tr'] sit outside the head and the body",
+             "<tr" + TABLE_PART.format("no element", ROW_PARENTS)))),
     # A browser may ignore the start tag of a table part outside a table, so it may open each p in the span and ignore
     # </span> with the p open, and the heading after it can sit in the hiding span (TABLE_PARTS).
     ("the where heading after <span class=\"vh\"><td><p>x</td></span>",
