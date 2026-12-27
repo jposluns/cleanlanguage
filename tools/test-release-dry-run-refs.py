@@ -389,7 +389,7 @@ other than the exit cleanup's git worktree remove. A script that does not search
 lines passes the run that names it, which fails this case. No case makes 1 of these 16 searches exit
 with a status above 1.
 
-1 more case, the hosted-version case, runs the dry run 4 times, each in a fixture with 1 more commit
+1 more case, the hosted-version case, runs the dry run 5 times, each in a fixture with 1 more commit
 on main. The first commit adds a lone plugin zip of version 0.0.1000000000000000000, whose third
 number has 19 digits, and the second puts the 4 files of a pair of version 0.00.1 in place of the
 fixture's lone plugin zip. Each of these 2 runs must fail with exit 1, without the success message,
@@ -401,14 +401,17 @@ file is hosted under a name that starts with cleanlanguage-plugin and is not tha
 version or of its sidecar. The fourth commit sets the Version line of SKILL.md to 1.00.0 and keeps
 the fixture's lone plugin zip of version 0.9.0, and that run must fail in the same way, with exactly
 the script's message that the version at HEAD is not in that form and cannot be compared with
-1.0.19. A script that compares the first numbers of a version before it reads the length of the last
+1.0.19. The fifth commit adds a lone plugin zip of version 1.0.20, and that run must fail in the same
+way, with exactly the script's message that from version 1.0.19 a hosted version is a complete pair.
+A script that compares the first numbers of a version before it reads the length of the last
 evicts the zip of the first run and passes, a script that takes the 4 files of the second run as a
 complete pair keeps them and passes, a script that does not read the file of the third run passes,
-and a script that reads the version of the fourth run as above 1.0.19 ends with another message, so
-each fails this case. Each run has a git stand-in first on PATH that copies the site/downloads/ of
-the dry run's worktree when the exit cleanup removes that worktree, and the copy must hold the files
-of the commit, each with its bytes, and no other entry. A script that evicts or adds a hosted file
-before it stops with the same message fails this case.
+and a script that reads the version of the fourth run as above 1.0.19, or that says in the fifth run
+how many zips and sidecars that pair holds, ends with another message, so each fails this case. Each
+run has a git stand-in first on PATH that copies the site/downloads/ of the dry run's worktree
+when the exit cleanup removes that worktree, and the copy must hold the files of the commit, each
+with its bytes, and no other entry. A script that evicts or adds a hosted file before it stops with
+the same message fails this case.
 
 1 more case, the dirname case, runs the dry run with a dirname stand-in, first on PATH, that records
 each of its runs, prints what dirname prints for its arguments, so a cd given that output would
@@ -2896,13 +2899,14 @@ class FailClosedCases(unittest.TestCase):
                 self.assert_ends_at(wrapper, lambda event: event == f"grep -qxF -- {line} site/_redirects")
 
     def test_a_hosted_version_that_cannot_be_compared_fails(self):
-        # The docstring describes this case: what each of the 4 runs commits and the message it must end with.
+        # The docstring describes this case: what each of the 5 runs commits and the message it must end with.
         long_version = "0.0.1" + "0" * 18
         long_zip = f"site/downloads/cleanlanguage-plugin-{long_version}.zip"
         pair = [f"site/downloads/cleanlanguage-{family}0.00.1.zip{end}"
                 for family in ("", "plugin-") for end in ("", ".sha256")]
         lone = "site/downloads/cleanlanguage-plugin-0.9.0.zip"
         lettered = "site/downloads/cleanlanguage-plugin-v0.8.0.zip"
+        later_zip = "site/downloads/cleanlanguage-plugin-1.0.20.zip"
         form = "which is not X.Y.Z in canonical form, each number without a leading zero and of at most 18 digits"
         stops = "so the dry run stops instead of keeping or evicting a file by that version"
         for state, added, removed, version, message in (
@@ -2918,6 +2922,10 @@ class FailClosedCases(unittest.TestCase):
                  "release-dry-run: site/downloads/ hosts the plugin zip of version 0.9.0 without its pair, and "
                  f"SKILL.md at HEAD names version 1.00.0, {form}, so the dry run cannot compare it with 1.0.19 "
                  "and stops instead of evicting this lone zip"),
+                ("a lone plugin zip above 1.0.19", [later_zip], [], "1.0.0",
+                 "release-dry-run: site/downloads/ hosts the plugin zip of version 1.0.20 without its pair; from "
+                 "version 1.0.19 a hosted version is a complete pair, in the pre-tag window as in the published "
+                 "state, so the dry run stops instead of evicting it"),
         ):
             with self.subTest(state=state), tempfile.TemporaryDirectory() as name:
                 fixture = Fixture(Path(name))

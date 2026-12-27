@@ -1292,7 +1292,7 @@ class WriterTest(unittest.TestCase):
         # While a draft is staged, the writer writes what the offline gate's draft advice says: site/_redirects,
         # release.json, INSTALL.md, the modified dates and the hosted static_files entries in site.json, the draft's
         # pages and, on
-        # the hosted zip side, site/_headers, site/downloads/SHA256SUMS and, on a flip, the 2 .zip.sha256 sidecars;
+        # the hosted zip side, site/_headers, site/downloads/SHA256SUMS and, on a flip, the .zip.sha256 sidecars;
         # no live page.
         site_json = self.root / "site-src/site.json"
         text = site_json.read_text(encoding="utf-8")
@@ -3254,8 +3254,8 @@ class WholePageTest(unittest.TestCase):
         staged = ("site-src/site.json names base /draft/, so a draft is staged: tools/build-site.py writes only the "
                   "draft, and tools/set-release-links.py writes site/_redirects, site-src/release.json, INSTALL.md, the "
                   "modified dates and the hosted static_files entries in site-src/site.json, the draft's pages and, on "
-                  "the hosted zip side, site/_headers, site/downloads/SHA256SUMS and, on a flip, the 2 .zip.sha256 "
-                  "sidecars of the release's pair, so neither writes the live verify page, and this gate renders "
+                  "the hosted zip side, site/_headers, site/downloads/SHA256SUMS and, on a flip, the .zip.sha256 "
+                  "sidecars of the release, so neither writes the live verify page, and this gate renders "
                   "that page at base / from the sources, the draft's changes included.")
         remedy = ("Promotion after the owner approves it is the remedy: the pull request of step 5 under \"Staging at "
                   "/draft/ and promotion\" in .baseline/README.md, of which tools/build-site.py --base / --promote is "

@@ -189,8 +189,8 @@ What it verifies
    ``/download/checksum`` line names the sidecar of the version that the
    file names.
    The layout is paired once any skill-family file or plugin sidecar
-   is hosted; then every hosted version is a complete pair (both zips and
-   both ``.zip.sha256`` sidecars), at most MAX_HOSTED_VERSIONS versions,
+   is hosted; then every hosted version holds every name of
+   ``hosted_names``, at most MAX_HOSTED_VERSIONS versions,
    none above the current one, each sidecar exactly
    ``<digest>  <zip name>`` with 1 LF giving its zip's digest, the current
    pair hashing to the SHA256SUMS lines, and ``site/_redirects`` holding,
@@ -297,8 +297,8 @@ While a draft is staged, ``tools/build-site.py`` writes only the draft, and
 ``site-src/release.json``, ``INSTALL.md``, the ``modified`` dates and the hosted
 ``static_files`` entries in ``site-src/site.json``, the draft's pages and,
 on the hosted zip side, ``site/_headers``,
-``site/downloads/SHA256SUMS`` and, on a flip, the 2 ``.zip.sha256``
-sidecars of the release's pair, so neither writes the live verify page. Only when that
+``site/downloads/SHA256SUMS`` and, on a flip, the ``.zip.sha256``
+sidecars of the release, so neither writes the live verify page. Only when that
 page is not the render does the advice then also say so and name promotion
 as the remedy; every other failure gets only the advice above.
 
@@ -1021,7 +1021,7 @@ def plugin_link_counts(text: str, expected: str) -> dict[str, int]:
 def check_hosted(expected: str, redirects: str, placeholder: bool) -> tuple[list[str], bool, set[str], set[str]]:
     """Check 9: the hosted side, recorded by site/downloads/SHA256SUMS, in its unhosted, pre-tag or published state,
     and in its plugin-only or paired layout (the layout is paired once any skill-family file or plugin sidecar is
-    hosted; then every hosted version is a complete pair, both zips and both sidecars, at most MAX_HOSTED_VERSIONS
+    hosted; then every hosted version holds every name of hosted_names, at most MAX_HOSTED_VERSIONS
     versions, none above the current one, each sidecar exactly '<digest>  <zip name>' with 1 LF giving its zip's
     digest, the current pair hashing to the SHA256SUMS lines, and site/_redirects holding, beside the plugin latest
     line, exactly the 3 skill-side lines: /claude/download and /download to the current hosted skill zip and the
@@ -1499,8 +1499,8 @@ def draft_advice(base: str) -> str:
             f"and tools/set-release-links.py writes site/_redirects, site-src/release.json, INSTALL.md, the modified "
             f"dates and the hosted static_files entries in site-src/site.json, the draft's pages and, on the hosted "
             f"zip side, "
-            f"site/_headers, site/downloads/SHA256SUMS and, on a flip, the 2 .zip.sha256 sidecars of the release's "
-            f"pair, so neither writes the live verify page, and this gate "
+            f"site/_headers, site/downloads/SHA256SUMS and, on a flip, the .zip.sha256 sidecars of the release, "
+            f"so neither writes the live verify page, and this gate "
             f"renders that page at base / from the sources, the draft's changes included. Promotion after the owner "
             f"approves "
             f"it is the remedy: the pull request of step 5 under \"Staging at /draft/ and promotion\" in "

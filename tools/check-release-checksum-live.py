@@ -233,8 +233,8 @@ Behaviour:
     that zip's line in ``SHA256SUMS`` when the zip
     is absent), and such a sidecar that is not a regular file, a broken
     symbolic link included, exits 3. From FIRST_PAIRED_VERSION the hosted
-    version must be a complete pair, both zips and both
-    sidecars, so the unhosted layout is refused whenever the page's release
+    version must be a complete pair,
+    so the unhosted layout is refused whenever the page's release
     is at or above it, and the plugin-only layout whenever the hosted
     version is at or above it or the release due (the SKILL.md version in
     the pre-tag state, the page's release otherwise) is above it
@@ -1645,7 +1645,7 @@ def check_plugin_side(version: str, redirects: str, pending: bool, current: str 
     held by check 9 (tools/check-release-links.py), not here; in the unhosted state this gate fails every committed
     cleanlanguage* entry other than the real hosted instructions files (an entry at one of those names that is not a
     regular file exits 3) and any plugin or hosted skill line of site/_redirects. The pair latch: from
-    FIRST_PAIRED_VERSION the hosted version must be a complete pair, both zips and both .zip.sha256 sidecars; the
+    FIRST_PAIRED_VERSION the hosted version must be a complete pair; the
     unhosted
     layout is refused whenever ``version`` is at or above the latch, and the plugin-only layout whenever the hosted
     version is at or above it or the release due (``current``, the SKILL.md version, in the pre-tag state;
@@ -1823,7 +1823,7 @@ def check_plugin_side(version: str, redirects: str, pending: bool, current: str 
                                 f"with its digest {flat_digest}; each hosted .zip.sha256 sidecar is exactly "
                                 f"'<digest>  <zip name>' with 1 LF")
             # The pair latch and pair completeness: from FIRST_PAIRED_VERSION the hosted version must be a complete
-            # pair, both zips and both .zip.sha256 sidecars, in the pre-tag window as in the published state, and in
+            # pair, in the pre-tag window as in the published state, and in
             # every state a hosted pair file of the hosted version pulls in the rest of its pair, so a half-hosted or
             # rolled-back plugin-only layout never passes at or above the latch (the older kept pairs are held whole
             # by check 9, not here); and every release above the latch follows a flip that

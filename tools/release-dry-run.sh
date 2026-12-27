@@ -1010,7 +1010,7 @@ for previous in "${family_files[@]}"; do
   elif [ "${paired}" = yes ]; then
     fail "site/downloads/ hosts an incomplete pair of version ${found_version}; in the paired layout every hosted pair is complete, both zips and both .zip.sha256 sidecars, so the dry run stops instead of evicting it"
   elif ! below_first_paired "${found_version}"; then
-    fail "site/downloads/ hosts the plugin zip of version ${found_version} without its pair; from version ${first_paired_version} a hosted version is a complete pair, both zips and both .zip.sha256 sidecars, in the pre-tag window as in the published state, so the dry run stops instead of evicting it"
+    fail "site/downloads/ hosts the plugin zip of version ${found_version} without its pair; from version ${first_paired_version} a hosted version is a complete pair, in the pre-tag window as in the published state, so the dry run stops instead of evicting it"
   elif ! comparable_version "${version}"; then
     fail "site/downloads/ hosts the plugin zip of version ${found_version} without its pair, and SKILL.md at HEAD names version ${version}, which is not X.Y.Z in canonical form, each number without a leading zero and of at most 18 digits, so the dry run cannot compare it with ${first_paired_version} and stops instead of evicting this lone zip"
   elif above_first_paired "${version}"; then
