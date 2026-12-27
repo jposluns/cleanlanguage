@@ -900,8 +900,8 @@ Exit codes:
      block, a size, the hash of the download, a fold, an id or a part that a reader must see), a retired attribute, inline code, asset token,
      stylesheet, load path, pinned load, page attribute pin, page tag pin, html or body attribute,
      doctype, end tag order, stray </p>, parent of a table part, header, redirect, meta, link or base discipline, or server entry point regressed; or
-     a file under site/downloads/ whose size the page states is missing, is not a regular file or could not be read
-     (size_problems), site/downloads/ could not be listed (row_kind_problems), or a
+     a file under site/downloads/ whose size or limit the page states is missing, is not a regular file or could not be
+     read (size_problems), site/downloads/ could not be listed (row_kind_problems), or a
      folder under site/ could not be listed (occupied): each is reported as a problem, failing closed
   3  site/install/index.html, site/_headers, site/_redirects, site-src/release.json or tools/install-page-outline.txt
      is missing or could not be read, site-src/release.json is not in the form that release_record() holds, the
@@ -1707,8 +1707,7 @@ def common_checks(where: str, text: str, parser: PageParser) -> list[str]:
     # Without the doctype a browser may match class names without regard to case, so .DOC could match div.doc.
     if not text.startswith(DOCTYPE):
         problems.append(f"{where}: the page does not begin with <!doctype html> on its own line, as tools/build-site.py "
-                        "writes it; without it a browser may match class names without regard to case, which the rule "
-                        "pin does not.")
+                        "writes it.")
     for closure in parser.misnested:
         problems.append(f"{where}: {closure}; a browser may keep that element open, reopen it or ignore the end tag, "
                         "so what it hides may not be what this gate reads, and tools/build-site.py refuses it too, "
@@ -2738,7 +2737,7 @@ def size_problems(where: str, parser: PageParser) -> list[str]:
             except UnicodeError as error:
                 data, why = None, f"could not be read as UTF-8: {error}"
         if data is None:
-            problems.append(f"{where}: site/downloads/{name} {why}; the page states its size.")
+            problems.append(f"{where}: site/downloads/{name} {why}; the page states its size or its limit.")
             continue
         if limit is not None and len(text) > limit:
             problems.append(f"{where}: site/downloads/{name} holds {len(text):,} characters, more than {limit:,}.")
@@ -3182,7 +3181,7 @@ def main() -> int:
                 f"{fragment!r}, not {expected} (READING_PROBES)")
     for path in (PAGE, HEADERS, REDIRECTS, RELEASE, OUTLINE):
         if not path.is_file():
-            die(f"{path.relative_to(REPO_ROOT)} is missing or is not a file")
+            die(f"{path.relative_to(REPO_ROOT)} cannot be read as a file")
     try:
         page_text = PAGE.read_text(encoding="utf-8")
         headers = HEADERS.read_text(encoding="utf-8")

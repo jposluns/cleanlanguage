@@ -306,7 +306,7 @@ the gate writes a problem must hold 1 of them (run_gate()), which
 problem_set_problems() holds on a stand-in for the gate. A case that gives
 1 string, or a code alone, passes whatever other problems its fault sets
 off. Words that a case gives as a Whole are a whole message of the gate
-(holds_words()): the case of the committed tree holds the pass message,
+(holds_words()): the case of the copy with no edit holds the pass message,
 all that the gate writes when it passes; problem_set_problems() holds that
 reading too, and the reading of 1 whole problem, a line of the output after
 its start. 1 case, of LOCKED_CASES, runs the gate through LOCK_PROBE in place
@@ -615,7 +615,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "9f73e2d7949a6398809bb4f9bb55f437d2bb840e5595815f1791b15fc9dd0232"
+GATE_SHA256 = "6bfb9168c22862db7ecbd0c8d0f96e84a84b98d907c5103ad030e4405a6a067b"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -781,7 +781,7 @@ NO_BUTTON = "a elements with the id get, not 1, the download button"
 HOSTED = "the hosted zip of release"
 FILE_SIZE = "the line of the link /downloads/"
 OVER_LIMIT = " characters, more than "
-NO_SIZE = "; the page states its size."
+NO_SIZE = "; the page states its size or its limit."
 HASH_COMMAND = "pre#{} does not stand once, or is not `"
 SUM_LINK = "the page links a .sha256 file"
 OTHER_SUM = "not the checksum file of the skill zip of release v"
@@ -1750,7 +1750,7 @@ CASES = [
              HOSTED + f" {SITE_VERSION}, {HOSTED_ZIP}, does not have the checksum")))]
       if HOSTED_ZIP in FILES and PUBLISHED else []),
     # The outline itself: the gate exits 3 where the file is missing or is not in its form.
-    ("the outline missing", remove(OUTLINE), (3, "tools/install-page-outline.txt is missing or is not a file")),
+    ("the outline missing", remove(OUTLINE), (3, "tools/install-page-outline.txt cannot be read as a file")),
     ("the outline without its form record", edit(OUTLINE, "! form 1\n", ""),
         (3, 'line 1 is not the record "! form" with its words')),
     ("the outline of another form", edit(OUTLINE, "! form 1\n", "! form 2\n"), (3, 'the first of them "! form 1"')),
@@ -3028,13 +3028,13 @@ CASES = [
     ("rail.js with another attribute", edit(PAGE, "</head>",
         f'<script src="/assets/baseline/rail.js?v={BASELINE}" type="module" defer></script>\n</head>'), 1),
     # The rule pin reads only the 3 baseline stylesheets and site.css, so no other loads, and site.css only with a
-    # content token of 12 hex digits; the page must link site.css in that form. The gate counts the stylesheet links
-    # of the page, so a 2nd link to site.css with another such token fails.
+    # content token of 12 lower-case hex digits; the page must link site.css in that form. The gate counts the
+    # stylesheet links of the page, so a 2nd link to site.css with another such token fails.
     ("site.css without its content token", edit(PAGE, "</head>", '<link rel="stylesheet" href="/assets/site.css?w=1">\n</head>'),
         (1, OTHER_SHEET)),
     ("site.css with a token of 11 hex digits", edit(PAGE, "</head>", '<link rel="stylesheet" href="/assets/site.css?v=0123456789a">\n</head>'),
         (1, OTHER_SHEET)),
-    ("a 2nd link to site.css, with another token of 12 hex digits",
+    ("a 2nd link to site.css, with another token of 12 lower-case hex digits",
         edit(PAGE, "</head>", '<link rel="stylesheet" href="/assets/site.css?v=0123456789ab">\n</head>'),
         (1, (SHEET_COUNT,))),
     ("a 2nd link to fonts.css, as the first is written", edit(PAGE, FONTS, FONTS + "\n" + FONTS), (1, (SHEET_COUNT,))),
@@ -3493,7 +3493,7 @@ CASES = [
         lambda root: edit(PAGE, span_of(root, PAGE, MODIFIED, '">'), MODIFIED + '2000-01-01">')(root)), 0),
     # The shape rules of release_record(): each malformed site-src/release.json stops the gate with exit 3 before
     # any result line.
-    ("site-src/release.json missing", remove(RELEASE_JSON), (3, "site-src/release.json is missing or is not a file")),
+    ("site-src/release.json missing", remove(RELEASE_JSON), (3, "site-src/release.json cannot be read as a file")),
     ("site-src/release.json that is not UTF-8",
         lambda root: (root / RELEASE_JSON).write_bytes(b"\xff"), (3, "site-src/release.json could not be read")),
     ("site-src/release.json that is not valid JSON", write(RELEASE_JSON, "{"),
@@ -4648,7 +4648,7 @@ FINAL_KINDS = (bool, type(None), re.Pattern)
 
 
 class UnpinnableValue(ValueError):
-    """A value of the gate that pin_value() does not write, since no text that it writes would hold what it reaches."""
+    """A value of the gate that pin_value() does not write."""
 
 
 def plain_data(value) -> bool:
@@ -4698,8 +4698,7 @@ def pin_value(value) -> str:
     if plain_data(value):
         return repr(value)
     raise UnpinnableValue(f"its value, an object of {type(value).__module__}.{type(value).__qualname__}, is not plain "
-                          "data, a pattern, a module, a class or a path, so no text that the pin writes holds what it "
-                          "reaches")
+                          "data, a pattern, a module, a class or a path")
 
 
 def reader_pin_text(statement: ast.stmt, value) -> str:
@@ -4780,8 +4779,8 @@ def reader_pin_problems(source: bytes | None = None) -> list[str]:
                 function = function.__wrapped__
             if not (len(made) == 1 and isinstance(function, types.FunctionType) and function.__code__ is made[0]
                     and function.__globals__ is vars(gate) and function.__closure__ is None):
-                problems.append(f"the loaded gate binds {name} to {value!r}, not to the function that its def at line "
-                                f"{statement.lineno} makes")
+                problems.append(f"the loaded gate binds {name} to {value!r}, which is not, under its wrappers, the "
+                                f"function that its def at line {statement.lineno} makes")
         try:
             text = reader_pin_text(statement, value)
         except UnpinnableValue as error:
@@ -6224,7 +6223,8 @@ def control_problems() -> list[str]:
             ("other globals", lambda function, held: types.FunctionType(
                 function.__code__, dict(held), function.__name__, function.__defaults__))):
         expect(f"reader_pin_problems() with {READER_ROOT} bound to a function with {what}", reader_pin_problems,
-               [(f"the loaded gate binds {READER_ROOT} to ", ", not to the function that its def at line ")],
+               [(f"the loaded gate binds {READER_ROOT} to ",
+                 ", which is not, under its wrappers, the function that its def at line ")],
                load_gate=loading_with(change))
     expect("pin_value_problems() with builders that return their source", pin_value_problems,
            [(f"{label}, {name}() of tools/{GATE.name}, is not in the layout", "")
@@ -7156,7 +7156,8 @@ def each_name_control_problems(names: tuple[str, ...] | None = None) -> list[str
                  "closure", lambda function, space: type("QzFunction", (), {
                      "__code__": function.__code__, "__globals__": space, "__closure__": None})())):
             expect(f"reader_pin_problems() with {name} bound, under its wrappers, to {what}", reader_pin_problems,
-                   [(f"the loaded gate binds {name} to ", f", not to the function that its def at line {line} makes")],
+                   [(f"the loaded gate binds {name} to ",
+                     f", which is not, under its wrappers, the function that its def at line {line} makes")],
                    load_gate=rebinding(name, change, inside=True))
     if names is not None:
         return problems
@@ -7540,7 +7541,7 @@ def version_problems() -> list[str]:
             missing = [version for version in gate.SUPPORTED_PYTHONS if version not in inline.SUPPORTED_PYTHONS]
             if missing:
                 problems.append(f"SUPPORTED_PYTHONS of tools/{GATE.name} lists {missing!r}, which {INLINE_GATE} "
-                                "does not support, so the gate would exit 3 only after it reads the pages.")
+                                "does not support.")
         except (Exception, SystemExit) as error:
             problems.append(f"SUPPORTED_PYTHONS could not be read from {INLINE_GATE}: {error!r}")
     for version in FAKED_VERSIONS:
