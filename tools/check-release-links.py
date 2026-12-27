@@ -53,8 +53,8 @@ What it verifies
    SHA-256 has that many 0 digits with a probability of about 10^-58.
 8. On the install and verify pages, every ``version X.Y.Z`` label names that
    version, and each page names the release at least once, by such a label
-   or by the name of its skill zip; the install page carries such a label
-   only while ``release.json`` holds the zero placeholder. The verify page
+   or by the name of its skill zip.
+   The verify page
    carries exactly 1 GitHub plugin zip link and 1 SHA256SUMS link naming the
    release (plugin_link_counts). The verify page is
    in 1 of 2 states, chosen by ``release.json``, and is checked against what
@@ -999,7 +999,7 @@ def plugin_sentence_problems(expected: str) -> list[str]:
             die(f"{relative} could not be read: {error}")
         found = PLUGIN_SENTENCE.findall(text)
         if len(found) != count:
-            remedy = f"it must carry this sentence once: {wanted}" if count else "the verify page carries the sentence"
+            remedy = f"it must carry this sentence once: {wanted}" if count else "it must carry none"
             problems.append(f"{relative} carries {len(found)} sentences on the release that the plugin install "
                             f"command installs, not {count}; {remedy}")
         for number in found:

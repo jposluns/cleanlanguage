@@ -802,7 +802,7 @@ class PluginSentenceTest(unittest.TestCase):
                 code, output = self.run_gate()
                 self.assertEqual(code, 1, output)
                 self.assertIn("  - site/install/index.html carries 1 sentences on the release that the plugin install "
-                              "command installs, not 0; the verify page carries the sentence\n", output)
+                              "command installs, not 0; it must carry none\n", output)
                 self.assertEqual("  - site/install/index.html says that the plugin install command installs the "
                                  "commit of release 1.0.13, but SKILL.md says 1.0.14\n" in output, number == "1.0.13",
                                  output)
@@ -1097,7 +1097,7 @@ class VersionParseTest(unittest.TestCase):
         self.assertNotIn("names the file", out)
 
     def test_plugin_zip_and_sums_links_are_held_to_the_release(self):
-        # The verify page's GitHub plugin zip and SHA256SUMS links: RELEASE_URL never matches them, so each is
+        # GitHub plugin zip and SHA256SUMS links on site/install.html: RELEASE_URL never matches them, so each is
         # checked on its own; pointed at the current release they pass, and pointed at an older one each fails.
         base = "https://github.com/jposluns/cleanlanguage/releases/download/"
 

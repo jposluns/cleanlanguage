@@ -3757,9 +3757,9 @@ INSTALL_IDS = {
 
 def install_route_problems(text: str) -> list[str]:
     """What keeps the built install page ``text`` from its table of assistants and the ids of INSTALL_IDS: not exactly 1
-    table.where whose tbody elements hold INSTALL_ROWS rows that start with a td, with 3 td cells for each row; an
-    h3; an id of INSTALL_IDS that the page does not carry exactly once, in the markup given for it. It reads the
-    built markup as text, not as a browser does."""
+    table.where whose tbody elements hold INSTALL_ROWS rows that start with a td and which holds 3 td cells for each
+    of those rows in all; an h3; an id of INSTALL_IDS that the page does not carry exactly once, in the markup given
+    for it. It reads the built markup as text, not as a browser does."""
     problems = []
     tables = re.findall(r'<table class="where">(.*?)</table>', text, re.S)
     table = "".join(tables)
@@ -3777,7 +3777,7 @@ def install_route_problems(text: str) -> list[str]:
 
 
 def check_install_routes(failures: list[str]) -> int:
-    """The install page builds with its table of assistants, 22 rows of 3 cells in 2 groups (INSTALL_ROWS), with no
+    """The install page builds with its table of assistants, 22 rows in 2 groups (INSTALL_ROWS), 66 td cells, with no
     h3 and with each of the 8 ids of INSTALL_IDS at its place, as install_route_problems() reads the built page;
     and that reader gives a problem for a copy with a row more, for a copy with an h3 and for a copy whose copilot
     id sits on the row of Microsoft Copilot Studio. It counts as 1 case for the committed sources and 1 for each of

@@ -59,15 +59,15 @@ What it verifies
    "Microsoft 365 Copilot" (``COPILOT_ROW``; ``id_problems``, with a row as
    check 4 reads it); and the id ``instruction-file`` (``FILE_ID``) is on
    the first ``p`` directly in the first ``details`` of the page.
-   ``load_outline`` exits 3 unless the 2 records
-   give ids with 1 space between them and no id twice in the 2. Check 4
+   ``load_outline`` splits each of the 2 records at each space
+   and exits 3 on an empty id or an id twice in the 2. Check 4
    runs this check, as its rule i, a 2nd time on ``div.doc`` alone.
 4. The page's content and what it means. The outline holds what ``div.doc``
    holds (``outline_problems``): ``outline_lines`` writes 1 line for that
    ``div`` and for each element and each text in it, in the order of the
    page, as its depth, the number of elements that the parser holds open
    between it and that ``div``, and the node. An element is its tag and each
-   attribute as its start tag writes it, in that order, with its value; a
+   attribute of its start tag, in that order, with its decoded value; a
    text is written whole, each run of ASCII whitespace outside a ``pre``
    read as 1 space, a text of only ASCII whitespace there giving no line,
    and a text in a ``pre`` giving 1 line for each of its lines. Comments
@@ -157,16 +157,16 @@ What it verifies
       holds at most 1,500 characters (``BLOCK_LIMIT``), and ``say-code``
       differs from it on no line but line 3, which ends with
       ``PLUGIN_SENTENCE``.
-   f. ``size_problems``: the download button, the 1 ``a`` with the id
-      ``get``, says exactly "Download the skill (S)". In the published
+   f. ``size_problems``: the download button, the 1 ``a`` with the id ``get``, says "Download the skill (S)" as
+      ``own_text`` reads the text directly in it, each run of ASCII whitespace as 1 space. In the published
       state S is "zip, N KB" for the skill zip of the record's version under
       ``site/downloads/``, which must be a regular file whose SHA-256 is the
       record's checksum; in the placeholder state S is "zip", and no zip is
       read. Each file of ``SIZE_LIMITS``, read as UTF-8, holds no more
       characters than its limit (11,000 and 8,000), and the element directly
-      around each link to it says exactly "(at most L characters)"; the
+      around each link to it says "(at most L characters)"; the
       element directly around each link to the full instruction file says
-      exactly "(N KB)". N is the size in bytes, divided by 1000 and rounded
+      "(N KB)", each read the same way. N is the size in bytes, divided by 1000 and rounded
       as ``round()`` rounds it. A file that is missing, is not a regular
       file, cannot be read or, for a file of ``SIZE_LIMITS``, is not UTF-8
       fails.
@@ -181,8 +181,8 @@ What it verifies
       holds no run of 64 hexadecimal digits.
    h. ``fold_problems``: the page holds exactly 2 ``details``
       (``FOLD_COUNT``), each in ``div.doc``, without ``open`` and with
-      exactly 1 ``summary`` directly in it, before any other element or text
-      of it; and no ``details`` or ``summary`` carries an id.
+      exactly 1 ``summary`` directly in it, before any other element of it
+      and any text of it but ASCII whitespace; and no ``details`` or ``summary`` carries an id.
    i. ``id_problems``: check 3.
    j. ``shown_problems``: in ``div.doc``, that ``div`` included, no element
       hides (``is_hiding_element``: by ``hidden``, ``inert``, ``popover``
@@ -655,7 +655,7 @@ What it verifies
    unless ``HEAD_PIN`` holds exactly what the committed page carries, with
    exactly the values that its ``FREE_HEAD_VALUES`` leaves free. A correct new
    or changed ``meta`` or ``link`` on the page (a ``theme-color`` meta, say,
-   or another ``og:image``) fails until ``HEAD_PIN`` changes with the page.
+   or an ``og:image`` with another value) fails until ``HEAD_PIN`` changes with the page.
 10. No server entry point that Cloudflare Pages runs, no Wrangler
     configuration file that it reads, and none of the root files named
     below that a Pages build image can read before the build command at the
@@ -1408,7 +1408,7 @@ class PageParser(HTMLParser):
 
     def __init__(self, inert_tags: tuple[str, ...] | None = None) -> None:
         super().__init__()
-        # The tags read as inert, inside whose elements an id or a link does not count: a tuple, which may be empty, or
+        # The tags read as inert: a tuple, which may be empty, or
         # None to have inert_elements() read them from tools/check-inline-code.py, which it does only at a start tag, a
         # self-closing one included, or a </br> end tag that the parser meets while it holds an element open. They
         # decide only which ids and links count, never which h1 elements count, so main() gives each probe of
@@ -1436,7 +1436,7 @@ class PageParser(HTMLParser):
         # a browser may add to the page's own element, an ancestor of every checked element (check 8).
         self.page_tags: Counter = Counter()
         self.later_attrs: list[str] = []
-        # Each end tag that closes an open element other than the innermost, with the elements it would close inside
+        # Each end tag that closes an open element other than the innermost and 1 of the elements it would close inside
         # it, which a browser can keep open, reopen or close differently (check 8), unless IMPLIED_ENDS holds each.
         self.misnested: list[str] = []
         # The line of each </p> that the parser meets while it holds no p open: a browser can make an empty p
@@ -1484,9 +1484,9 @@ class PageParser(HTMLParser):
                 parent["summary"] = True
             else:
                 hiding = True
-        # An id or a link inside an element of INERT_ELEMENTS does not count: a browser with scripting on might not
-        # render that element's content as page elements, or may render it only as fallback, only in its control or
-        # not at all.
+        # An id inside an element of INERT_ELEMENTS counts in id_counts but not in id_live, and a link there is not in
+        # hrefs: a browser with scripting on might not render that element's content as page elements, or may render
+        # it only as fallback, only in its control or not at all.
         inert = any(frame["tag"] in (inert_elements() if self.inert_tags is None else self.inert_tags)
                     for frame in self.stack)
         if "id" in attrs:
@@ -1507,7 +1507,7 @@ class PageParser(HTMLParser):
                       "text": False, "chars": ""}
             self.anchors.append(anchor)
         # "attrs" records the names of the element's attributes (check 8), "values" its attributes with their
-        # values (check 9), "written" each attribute as the start tag writes it, in its order, None for 1 without a
+        # values (check 9), "written" each attribute of the start tag, in its order, None for 1 without a
         # value (outline_lines), "hidden" whether the element reads as hidden, by a closed details too, "text"
         # whether it holds visible text that no element hides, "chars" its text that no element hides, and "folded"
         # the text in it whose only hiding is 1 closed details, which a reader sees once that fold is opened
@@ -2221,8 +2221,8 @@ def release_record() -> tuple[str, str]:
     """The version and checksum of site-src/release.json, the record tools/build-site.py builds the page
     from, held to this form (exit 3 otherwise): a JSON object whose version is RELEASE_VERSION, whose tag is v
     then that version, and whose checksum is 64 lower-case hex digits, either the all-zero placeholder or a value
-    that is not near it (NEAR_PLACEHOLDER_ZEROS), as load_release() of tools/build-site.py holds the record it
-    reads. A member name written twice in 1 object of the file is refused as not valid JSON (exit 3), as
+    that is not near it (NEAR_PLACEHOLDER_ZEROS).
+    A member name written twice in 1 object of the file is refused as not valid JSON (exit 3), as
     unique_members() of tools/build-site.py refuses it: json.loads() alone keeps the last of 2 members with 1 name
     and reports nothing of the first. The record decides which node lines of the outline the page must give
     (release_state) and the release values that those lines name by a token (outline_values)."""
@@ -2260,8 +2260,8 @@ def load_outline() -> tuple[dict[str, str], list[tuple[int, str, str]]]:
     """The outline, tools/install-page-outline.txt, read once for each call and held to this form (exit 3
     otherwise): ASCII, every line ended by a line feed, with no carriage return and no empty line; first the record
     lines, 1 for each name of OUTLINE_RECORDS in that order, each "! " then the name, a space and its words, the
-    words of "form" being OUTLINE_FORM, those of "kept-ids" and of "retired-ids" ids with 1 space between them, no
-    id twice in the 2 records, and those of "flat-zip" either "none" or 1 name that FLAT_ZIP reads; then at least 1
+    words of "form" being OUTLINE_FORM, those of "kept-ids" and of "retired-ids" ids split at each space, none empty,
+    no id twice in the 2 records, and those of "flat-zip" either "none" or 1 name that FLAT_ZIP reads; then at least 1
     node line and nothing else, each as OUTLINE_NODE reads it. It returns the words of each record by its name, and
     each node line as its line number in the file, its state and the rest of the line, the depth and the node.
     outline_problems() compares the node lines with the page, id_problems() reads the records "kept-ids" and
@@ -2324,8 +2324,8 @@ def outline_values() -> list[tuple[str, str]]:
     not a regular file, a symbolic link included, zip_size() of tools/build-site.py gives no text and raises
     Unreadable); and
     ({size.full}), "N KB" for site/downloads/cleanlanguage-instructions.md. N is the size of the file in bytes,
-    divided by 1000 and rounded as round() rounds it. A size whose file cannot be read is left out, so the page's
-    line that states it differs from the outline's."""
+    divided by 1000 and rounded as round() rounds it. The 2nd size is left out where its file cannot be read, so
+    the page's line that states it differs from the outline's."""
     version, checksum = release_record()
     zip_name, zip_url, sum_url = release_addresses()
     values = [(sum_url, "{sum_url}"), (zip_url, "{zip_url}"), (zip_name, "{zip_name}"), (version, "{version}")]
@@ -2351,8 +2351,8 @@ def outline_lines(parser: PageParser) -> list[str]:
     element and each text that the div.doc that check 1 pins holds (pinned_doc), that div included, in the order of
     the page, as its depth, a space and the node; none where the page gives no such div. The depth is the number of
     elements that the parser holds open between the node and that div, which stands at 0. An element is its tag, then
-    each attribute as its start tag writes it, in that order: a space and the name, then, unless it has no value,
-    "=" and the value as a JSON string in ASCII. A text is a JSON string in ASCII, so each character outside ASCII
+    each attribute of its start tag, in that order: a space and the name, then, unless it has no value, "=" and the
+    decoded value as a JSON string in ASCII. A text is a JSON string in ASCII, so each character outside ASCII
     shows as an escape. Texts with no element between them read as 1 text. Outside a pre, a text that is only
     ASCII whitespace gives no line, and each run of ASCII whitespace in any other reads as 1 space; in a pre, a
     text gives 1 line for each of its lines, whitespace and empty lines included. In each value and each text,
@@ -2681,15 +2681,15 @@ def block_problems(where: str, parser: PageParser) -> list[str]:
 
 
 def size_problems(where: str, parser: PageParser) -> list[str]:
-    """The sizes that the page states. The download button, the 1 a with the id get, says exactly "Download the
+    """The sizes that the page states. The download button, the 1 a with the id get, says "Download the
     skill (S)" as the text directly in it (own_text). While site-src/release.json holds a published checksum, S is
     "zip, N KB" for the skill zip of the record's version under site/downloads/, which must be a regular file whose
     SHA-256 is that checksum (download_file); while it holds the placeholder, S is "zip", and no zip is read. For
     each file of SIZE_LIMITS, read as UTF-8, the file holds no more characters than its limit, and the element
-    directly around each link to it says exactly "(at most L characters)", L with a comma between its thousands;
-    the element directly around each link to FULL_FILE says exactly "(N KB)". N is the size of the file in bytes,
-    divided by 1000 and rounded as round() rounds it. A file that is missing, is not a regular file or cannot be
-    read fails here, and so does a file of SIZE_LIMITS that is not UTF-8."""
+    directly around each link to it says "(at most L characters)", L with a comma between its thousands; the
+    element directly around each link to FULL_FILE says "(N KB)", each as own_text reads it. N is the size of the
+    file in bytes, divided by 1000 and rounded as round() rounds it. A file that is missing, is not a regular file or
+    cannot be read fails here, and so does a file of SIZE_LIMITS that is not UTF-8."""
     version, checksum = release_record()
     zip_name = release_addresses()[0]
     by_order = {element["order"]: element for element in parser.elements}

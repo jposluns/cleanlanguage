@@ -167,14 +167,13 @@ tools/test-build-site.py holds the table of 22 rows, no h3, 8 ids of
 the earlier page, the hash fold in each release state, the button
 text, the exit 3 for a folder in place of the zip, the 2nd form of
 the copy button, the digest of site.css and new digests of the verify
-and licence pages. It no longer holds the h3 ids, the count of
-assistants or the closing block of /install/, which the pages lost.
+and licence pages. It no longer holds the h3 ids or the count of
+assistants, which the pages lost, and holds that /install/ has no
+closing block.
 
 tools/check-release-links.py holds the plugin zip link, the
 SHA256SUMS link and the plugin sentence on the verify page, where it
 held them on the install page, which fails if it has the sentence.
-Its docstring says that the install page carries a version label only
-in the placeholder state.
 
 tools/check-inline-code.py: its docstring names 1 install page.
 
@@ -186,8 +185,8 @@ the verify page as the page that links the plugin zip, and so does 1
 comment of tools/test-release-checksum-live.py.
 
 tools/test-release-links.py moves its cases with those 2 rules and
-adds 2, on the install page with the links or with the sentence. 2 of
-its comments no longer name parts that the install page lost.
+adds 2, on the install page with the links or with the sentence.
+Comments of it no longer name parts that the install page lost.
 
 tools/release-dry-run.sh asserts on the install page the start of the
 button text and the shasum command, not the version label and the
