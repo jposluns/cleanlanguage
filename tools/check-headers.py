@@ -130,7 +130,18 @@ What it verifies
    each listed name (``SHA256SUMS`` and every ``cleanlanguage*`` entry, the
    real hosted instructions file names included) with lstat, so such an
    entry that is not a regular file, a broken symbolic link included,
-   exits 3.
+   exits 3. For a version that is due (flat_due), ``hosted_names`` adds
+   ``cleanlanguage-flat-<v>.zip`` and its ``.zip.sha256`` sidecar to the 4
+   names of the pair: a hosted zip or sidecar of either family at such a
+   version fails unless the 5 other names are hosted (pair_problems), a
+   lone plugin zip below ``FIRST_PAIRED_VERSION`` included. Each of the 2
+   flat names owns the rule of a zip or of a sidecar, as above, only at
+   such a version and while 1 or more of the 4 names of its pair are
+   hosted (flat_owned). Every other hosted flat name owns no rule and fails
+   (stray_problems): while ``FIRST_FLAT_VERSION`` reads as a version, the
+   message says that no file of its pair is hosted or that its version is
+   below ``FIRST_FLAT_VERSION``; otherwise it is the message of any other
+   stray.
 
 Header names compare without regard to case, as HTTP defines them. A value
 compares exactly, after the ASCII spaces between the colon and the value are
@@ -249,6 +260,19 @@ INSTRUCTIONS = re.compile(r"cleanlanguage-instructions(?:-(?:8|11|29)k)?\.md")
 # tools/check-release-checksum-live.py carry this constant with the same value; tools/test-release-links.py holds
 # the 4 equal and pins the value.
 FIRST_PAIRED_VERSION = "1.0.19"
+# The first version for which flat_due is true; while it is the empty string or any other value that version_key
+# cannot read, such as 1.1, flat_due is false for every version.
+# tools/set-release-links.py, tools/check-release-links.py, tools/check-headers.py and
+# tools/check-release-checksum-live.py carry this constant with the same value, and tools/release-dry-run.sh and
+# tools/release-package.sh mirror it as first_flat_version; tools/test-release-links.py holds the 6 equal, pins the
+# value and holds it empty or X.Y.Z, each part with no leading zero and of at most 18 digits.
+FIRST_FLAT_VERSION = "1.0.20"
+# The 2 names that hosted_names adds for a version that is due: cleanlanguage-flat-<v>.zip and its .zip.sha256
+# sidecar, version-anchored with canonical components (no leading zero), so no 2 spellings name 1 version.
+# tools/set-release-links.py, tools/check-release-links.py, tools/check-headers.py and
+# tools/check-release-checksum-live.py carry this pattern with the same text; tools/test-release-links.py holds the
+# 4 equal.
+FLAT_SIDE = re.compile(r"cleanlanguage-flat-((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))\.zip(\.sha256)?")
 
 
 def version_key(version: str) -> tuple[int, int, int] | None:
@@ -279,6 +303,29 @@ def below_first_paired(version: str) -> bool:
     tools/test-release-links.py holds the 4 equal."""
     key, first = version_key(version), version_key(FIRST_PAIRED_VERSION)
     return key is not None and first is not None and key < first
+
+
+def flat_due(version: str) -> bool:
+    """Whether version and FIRST_FLAT_VERSION are each a comparable X.Y.Z (version_key) and version is not below
+    FIRST_FLAT_VERSION. A version that version_key cannot read is never due, and while FIRST_FLAT_VERSION is the
+    empty string no version is. tools/set-release-links.py, tools/check-release-links.py, tools/check-headers.py
+    and tools/check-release-checksum-live.py carry this function with the same text; tools/test-release-links.py
+    holds the 4 equal."""
+    key, first = version_key(version), version_key(FIRST_FLAT_VERSION)
+    return key is not None and first is not None and key >= first
+
+
+def hosted_names(version: str) -> list[str]:
+    """The file names of version under site/downloads: the 4 of its pair, both zips and both .zip.sha256 sidecars,
+    and after them, when flat_due(version), cleanlanguage-flat-<version>.zip and its .zip.sha256 sidecar, 6 names.
+    tools/set-release-links.py, tools/check-release-links.py, tools/check-headers.py and
+    tools/check-release-checksum-live.py carry this function with the same text; tools/test-release-links.py holds
+    the 4 equal."""
+    names = [f"cleanlanguage-{version}.zip", f"cleanlanguage-{version}.zip.sha256",
+             f"cleanlanguage-plugin-{version}.zip", f"cleanlanguage-plugin-{version}.zip.sha256"]
+    if flat_due(version):
+        names += [f"cleanlanguage-flat-{version}.zip", f"cleanlanguage-flat-{version}.zip.sha256"]
+    return names
 
 
 def owned_rule(name: str) -> list[tuple[str, str, str]]:
@@ -486,12 +533,21 @@ def hosted_files() -> set[str]:
     return hosted
 
 
+def flat_owned(name: str, hosted: set[str]) -> bool:
+    """Check 7: whether name is the flat zip or its .zip.sha256 sidecar (FLAT_SIDE) of a version that is due
+    (flat_due) and hosted holds 1 or more of the 4 pair names of that version (the first 4 of hosted_names)."""
+    found = FLAT_SIDE.fullmatch(name)
+    return (found is not None and flat_due(found.group(1))
+            and not hosted.isdisjoint(hosted_names(found.group(1))[:4]))
+
+
 def owned_rule_names(hosted: set[str]) -> list[str]:
-    """Check 7: the hosted names whose exact owned rule is due, sorted: SHA256SUMS and each version-named zip and
-    .zip.sha256 sidecar of either hosted family. Every other hosted name is a stray that owns no rule shape; it is
-    refused as a hosted file (stray_problems), not held to a rule."""
+    """Check 7: the hosted names whose exact owned rule is due, sorted: SHA256SUMS, each version-named zip and
+    .zip.sha256 sidecar of either hosted family, and each flat name that flat_owned accepts. Every other hosted name
+    is a stray that owns no rule shape; it is refused as a hosted file (stray_problems), not held to a rule."""
     return sorted(name for name in hosted
-                  if name == "SHA256SUMS" or PLUGIN_ZIP.fullmatch(name) or SKILL_ZIP.fullmatch(name))
+                  if name == "SHA256SUMS" or PLUGIN_ZIP.fullmatch(name) or SKILL_ZIP.fullmatch(name)
+                  or flat_owned(name, hosted))
 
 
 def stray_problems(hosted: set[str]) -> list[str]:
@@ -503,10 +559,23 @@ def stray_problems(hosted: set[str]) -> list[str]:
     passes this gate alone. The writer lists a near-miss name outside the cleanlanguage-plugin prefix with
     stray_entries, which refuse_other_plugin_entries refuses; it lists a cleanlanguage-plugin* near-miss name with
     family_entries instead, and refuses it with validate_pairs on a run that holds the hosted pairs to that function
-    and with refuse_other_plugin_entries on every other run."""
-    return [f"site/downloads/{name} is hosted, but it is not SHA256SUMS, a hosted instructions file or a "
-            "version-named zip or .zip.sha256 sidecar of a hosted family."
-            for name in sorted(hosted - set(owned_rule_names(hosted)))]
+    and with refuse_other_plugin_entries on every other run. A hosted flat name (FLAT_SIDE) is such a stray unless
+    flat_owned accepts it. While FIRST_FLAT_VERSION reads as a version (version_key), its message says that no file
+    of its pair is hosted, when its version is due (flat_due), or that its version is below FIRST_FLAT_VERSION;
+    otherwise it is the message of any other stray."""
+    problems = []
+    for name in sorted(hosted - set(owned_rule_names(hosted))):
+        found = FLAT_SIDE.fullmatch(name)
+        if found is not None and flat_due(found.group(1)):
+            problems.append(f"site/downloads/{name} is hosted, but no zip or .zip.sha256 sidecar of the pair of "
+                            f"version {found.group(1)} is; host that pair or remove the file.")
+        elif found is not None and version_key(FIRST_FLAT_VERSION) is not None:
+            problems.append(f"site/downloads/{name} is hosted, but version {found.group(1)} is below "
+                            f"{FIRST_FLAT_VERSION}, the first version hosted with a flat zip; remove the file.")
+        else:
+            problems.append(f"site/downloads/{name} is hosted, but it is not SHA256SUMS, a hosted instructions file "
+                            "or a version-named zip or .zip.sha256 sidecar of a hosted family.")
+    return problems
 
 
 def owned_rules(entries: list[tuple[int, str, str, str, str | None]], hosted: set[str]) -> list[str]:
@@ -551,7 +620,10 @@ def pair_problems(hosted: set[str]) -> list[str]:
     while any family name is. Check 7 reads no release version and no SHA256SUMS content, so the unhosted layout,
     the hashes, the cap and the not-above-current bound are held by tools/set-release-links.py,
     tools/check-release-links.py and tools/check-release-checksum-live.py; this latch keeps this gate from passing
-    a rolled-back or half-hosted layout on its own."""
+    a rolled-back or half-hosted layout on its own. The names due for a version are hosted_names(version): for a
+    version that is due (flat_due) they are 6, so a hosted family name of such a version fails without the flat zip
+    or without its .zip.sha256 sidecar too, and a lone plugin zip of such a version fails in the layout that is not
+    paired as well."""
     problems = []
     members: dict[str, set[str]] = {}
     for name in hosted:
@@ -576,18 +648,20 @@ def pair_problems(hosted: set[str]) -> list[str]:
         if found is None:
             continue
         version = found.group(1)
-        if below_first_paired(version) and not paired:
+        if below_first_paired(version) and not paired and not flat_due(version):
             continue
-        missing = sorted({f"cleanlanguage-{version}.zip", f"cleanlanguage-{version}.zip.sha256",
-                          f"cleanlanguage-plugin-{version}.zip", f"cleanlanguage-plugin-{version}.zip.sha256"}
-                         - {name} - hosted)
+        missing = sorted(set(hosted_names(version)) - {name} - hosted)
         if missing:
             why = (f"from version {FIRST_PAIRED_VERSION} a hosted version is a complete pair"
                    if not below_first_paired(version) else
                    f"a hosted skill-family file or .zip.sha256 sidecar makes the whole pair of version {version} due")
+            files = "both zips and both .zip.sha256 sidecars"
+            if flat_due(version):
+                why = f"from version {FIRST_FLAT_VERSION} a hosted version is a complete pair with its flat zip"
+                files = "the 3 zips and the 3 .zip.sha256 sidecars"
             problems.append(f"site/downloads/{name} is hosted without site/downloads/"
                             + ", site/downloads/".join(missing)
-                            + f"; {why}, both zips and both .zip.sha256 sidecars.")
+                            + f"; {why}, {files}.")
     return problems
 
 

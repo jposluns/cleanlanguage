@@ -674,6 +674,15 @@ CALL_FORMS = (
                         "--pattern", "cleanlanguage-plugin-<VERSION>.zip",
                         "--pattern", "cleanlanguage-plugin-<VERSION>.zip.sha256", "--pattern", "SHA256SUMS"),
      "read"),
+    ("download-flat", "gh", ("release", "download", "<TAG>", "--dir", "<DIR>", "--clobber",
+                             "--pattern", "cleanlanguage.zip", "--pattern", "cleanlanguage.zip.sha256",
+                             "--pattern", "cleanlanguage-<VERSION>.zip",
+                             "--pattern", "cleanlanguage-<VERSION>.zip.sha256",
+                             "--pattern", "cleanlanguage-plugin-<VERSION>.zip",
+                             "--pattern", "cleanlanguage-plugin-<VERSION>.zip.sha256",
+                             "--pattern", "cleanlanguage-flat-<VERSION>.zip",
+                             "--pattern", "cleanlanguage-flat-<VERSION>.zip.sha256", "--pattern", "SHA256SUMS"),
+     "read"),
     ("tag", "git", ("tag", "<TAG>", "<COMMIT>"), "tag"),
     ("push", "git", ("push", "origin", "refs/tags/<TAG>"), "push"),
     ("tag-force", "git", ("tag", "-f", "<TAG>", "<COMMIT>"), "tag"),
@@ -684,6 +693,13 @@ CALL_FORMS = (
                       "dist/cleanlanguage-plugin-<VERSION>.zip.sha256", "dist/SHA256SUMS",
                       "--title", "Clean Language <TAG>",
                       "--notes-file", "release-notes/<VERSION>.md"), "create"),
+    ("create-flat", "gh", ("release", "create", "<TAG>", "--verify-tag", "dist/cleanlanguage.zip",
+                           "dist/cleanlanguage.zip.sha256", "dist/cleanlanguage-<VERSION>.zip",
+                           "dist/cleanlanguage-<VERSION>.zip.sha256", "dist/cleanlanguage-plugin-<VERSION>.zip",
+                           "dist/cleanlanguage-plugin-<VERSION>.zip.sha256", "dist/cleanlanguage-flat-<VERSION>.zip",
+                           "dist/cleanlanguage-flat-<VERSION>.zip.sha256", "dist/SHA256SUMS",
+                           "--title", "Clean Language <TAG>",
+                           "--notes-file", "release-notes/<VERSION>.md"), "create"),
 )
 # The slots of the templates. No slot pattern matches a text that starts
 # with -, so no slot takes an option. Each character that a pattern names,
@@ -809,7 +825,8 @@ ASSETS = ["cleanlanguage.zip", "cleanlanguage.zip.sha256",
 # "corrupt" names zips whose published bytes no longer match their manifest,
 # and "differ" names zips published with other bytes and a manifest that
 # matches them, so the 2 zips differ while each manifest stays valid.
-# SHA256SUMS is the 2 versioned manifests joined, the skill zip's first;
+# SHA256SUMS is the manifests of the version-named skill zip and of the
+# plugin zip joined, the skill zip's first;
 # the state file "sums" set to "swapped" publishes them in the other order,
 # and set to "stable" publishes the stable zip's manifest in place of the
 # skill zip's versioned one.
@@ -828,25 +845,34 @@ SHAPE = read("shape")
 EXTRA = ["extra-asset-%04d-" % index + "x" * 180 + ".txt" for index in range(int(read("extra", "0")))]
 CORRUPT = read("corrupt").split()
 DIFFER = read("differ").split()
-if ROW == "view":
-    print("\\n".join([asset for asset in ASSETS if asset not in MISSING] + EXTRA))
-    sys.exit(0)
+# The state file "flat" names further assets of the published release. After
+# a create call the release also has each file with a flat zip name that the
+# call uploaded. The release lists each of them after the 7, and a download
+# serves only those its call names as a pattern.
 PUBLISHED = os.path.join(STATE, "published")
-if ROW == "download" and os.path.isdir(PUBLISHED):
+FLAT = read("flat").split()
+if os.path.isdir(PUBLISHED):
+    FLAT += sorted(name for name in os.listdir(PUBLISHED)
+                   if name.startswith("cleanlanguage-flat-") and name not in FLAT)
+if ROW == "view":
+    print("\\n".join([asset for asset in ASSETS + FLAT if asset not in MISSING] + EXTRA))
+    sys.exit(0)
+SERVED = ASSETS + [name for name in FLAT if name in ARGS]
+if ROW in ("download", "download-flat") and os.path.isdir(PUBLISHED):
     # After a create call, the release serves the bytes that call uploaded
     # (kept in the state folder "published"), less the assets "missing"
     # names, with " altered" appended to each asset "corrupt" names.
     target = ARGS[ARGS.index("--dir") + 1]
-    for asset in ASSETS:
+    for asset in SERVED:
         if asset in MISSING or not os.path.isfile(os.path.join(PUBLISHED, asset)):
             continue
         with open(os.path.join(PUBLISHED, asset), "rb") as source, open(os.path.join(target, asset), "wb") as handle:
             handle.write(source.read() + (b" altered" if asset in CORRUPT else b""))
     sys.exit(0)
-if ROW == "download":
+if ROW in ("download", "download-flat"):
     target = ARGS[ARGS.index("--dir") + 1]
     lines = {}
-    for asset in ASSETS:
+    for asset in SERVED:
         if asset == "SHA256SUMS":
             continue
         zip_name = asset[: -len(".sha256")] if asset.endswith(".sha256") else asset
@@ -873,7 +899,7 @@ if ROW == "download":
     with open(os.path.join(target, "SHA256SUMS"), "wb") as handle:
         handle.write(b"".join(sums))
     sys.exit(0)
-if ROW == "create":
+if ROW in ("create", "create-flat"):
     # The release creation is appended to gh_writes, whatever the call log
     # holds, so a no-change assertion can read the fake's own state.
     with open(os.path.join(STATE, "gh_writes"), "a", encoding="utf-8") as writes:
@@ -1050,6 +1076,18 @@ class WorkflowStepTest(unittest.TestCase):
         if not (dist / "SHA256SUMS").exists():
             (dist / "SHA256SUMS").write_bytes(lines[f"cleanlanguage-{version}.zip"]
                                               + lines[f"cleanlanguage-plugin-{version}.zip"])
+
+    def stage_flat(self, version: str) -> list[str]:
+        """Write the flat zip of version and its .sha256 into dist/, as the
+        package step leaves them for a version that is due, and return the 2
+        names."""
+        dist = self.work / "dist"
+        dist.mkdir(exist_ok=True)
+        zip_name = f"cleanlanguage-flat-{version}.zip"
+        data = b"staged zip bytes flat"
+        (dist / zip_name).write_bytes(data)
+        (dist / (zip_name + ".sha256")).write_bytes(f"{hashlib.sha256(data).hexdigest()}  {zip_name}\n".encode("ascii"))
+        return [zip_name, zip_name + ".sha256"]
 
     def notes(self, version: str, text: str | None):
         """Write the release notes file of version, or remove it when text is None."""
@@ -1354,12 +1392,12 @@ def is_tag_operation(call):
 PREDICATE_ROWS = (
     ("is_tag", is_tag, {"tag", "tag-force"}),
     ("is_push", is_push, {"push", "push-force"}),
-    ("is_create", is_create, {"create"}),
+    ("is_create", is_create, {"create", "create-flat"}),
     ("is_lookup", is_lookup, {"lookup"}),
     ("is_field_read published_at", is_field_read("published_at"), {"published_at"}),
     ("is_field_read immutable", is_field_read("immutable"), {"immutable"}),
     ("is_tag_operation", is_tag_operation, {"tag", "tag-force", "push", "push-force"}),
-    ("is_mutation", is_mutation, {"tag", "tag-force", "push", "push-force", "create"}),
+    ("is_mutation", is_mutation, {"tag", "tag-force", "push", "push-force", "create", "create-flat"}),
 )
 # A value for each slot of SLOTS, from which the call of each row is built.
 SLOT_SAMPLES = {"<TAG>": "v1.0.15", "<VERSION>": "1.0.15", "<COMMIT>": COMMIT,
@@ -1564,7 +1602,7 @@ SUPERSEDED_PHRASES = ("latest release", "older release", "to the maintainer")
 # Per step: the remedy lines the note follows (an echo line that names a
 # corrective new version, or the OLDER_TAG_ECHO or TAG_GONE_ECHO line) and
 # the prints of the note. Pinned so the probe cannot pass empty.
-SUPERSEDED_SITES = {DETERMINE: (4, 3), PUBLISH: (13, 12)}
+SUPERSEDED_SITES = {DETERMINE: (4, 3), PUBLISH: (16, 15)}
 # A command name, or a file name, path or archive the advice must not carry.
 ADVICE_NAMES_A_PROCEDURE = re.compile(
     r"\b(gh|git|sha256sum|cmp|unzip|zip|curl)\b|\.(zip|sha256|md|ya?ml)\b|/|--")
@@ -1702,24 +1740,28 @@ class HarnessTest(WorkflowStepTest):
         # The runs below take the paths on which the workflow makes its git
         # and gh calls: the validate step, the determine step on a published
         # release, and the publish step on a first publication by dispatch,
-        # on a forced move of the tag of an unpublished release and on a
-        # re-run. Each run fails if a call it makes is off the table, and the
+        # on a forced move of the tag of an unpublished release, on a
+        # re-run, and on a first publication with the 2 flat files staged in
+        # dist/. Each run fails if a call it makes is off the table, and the
         # rows its calls match, together, are exactly the rows of CALL_FORMS,
         # so a row that no run reaches fails here.
         shutil.copy2(REPO / "tools" / "skill-version.py", self.work / "tools" / "skill-version.py")
         self.set_state(main_skill="Version: 1.0.15  \n")
         runs = (
-            (VALIDATE, {}, "false"),
-            (DETERMINE, {"status": "200"}, "false"),
-            (PUBLISH, {"status": "404", "remote_tag": None}, "false"),
-            (PUBLISH, {"status": "404", "remote_tag": OTHER_COMMIT}, "true"),
-            (PUBLISH, {"status": "200", "remote_tag": COMMIT}, "false"),
+            (VALIDATE, {}, "false", False),
+            (DETERMINE, {"status": "200"}, "false", False),
+            (PUBLISH, {"status": "404", "remote_tag": None}, "false", False),
+            (PUBLISH, {"status": "404", "remote_tag": OTHER_COMMIT}, "true", False),
+            (PUBLISH, {"status": "200", "remote_tag": COMMIT}, "false", False),
+            (PUBLISH, {"status": "404", "remote_tag": None}, "false", True),
         )
         rows = set()
-        for name, state, force in runs:
+        for name, state, force, flat in runs:
             self.reset_calls()
             self.set_state(**state)
             self.inputs["force"] = force
+            if flat:
+                self.stage_flat("1.0.15")
             code, _out, err = self.run_step(name)
             self.assertEqual(code, 0, err)
             rows |= {row_of_call(call) for call in self.calls() if call[0] in TABLE_PROGRAMS}
@@ -2568,8 +2610,8 @@ class ImmutableReleaseTest(WorkflowStepTest):
                 code, out, err = self.run_step(PUBLISH)
                 self.assertEqual(code, 1, err)
                 self.assertNotIn("does not match its published checksum", err)
-                self.assertIn("The published SHA256SUMS of v1.0.15 is not exactly the 2 versioned published checksums.",
-                              err)
+                self.assertIn("The published SHA256SUMS of v1.0.15 is not exactly the published checksums of the "
+                              "version-named skill zip and the plugin zip.", err)
                 self.assertIn("cut a corrective new version", err)
                 self.assert_superseded_advice(err)
                 self.assertNotIn("kept its assets", out)
@@ -2577,7 +2619,8 @@ class ImmutableReleaseTest(WorkflowStepTest):
 
     def test_canonical_manifests_and_sums_are_accepted(self):
         # The bytes sha256sum writes: each manifest 1 line ended by LF, and
-        # SHA256SUMS the 2 versioned manifests joined.
+        # SHA256SUMS the manifests of the version-named skill zip and of the
+        # plugin zip joined.
         self.published()
         code, out, err = self.run_step(PUBLISH)
         self.assertEqual(code, 0, err)
@@ -2587,8 +2630,9 @@ class ImmutableReleaseTest(WorkflowStepTest):
 
     def test_manifests_not_in_sha256sum_bytes_are_refused(self):
         # mapfile accepts a last line with no LF, so a manifest is held to the
-        # exact bytes sha256sum writes; SHA256SUMS, compared with the 2
-        # versioned manifests joined, is then 2 LF-ended lines.
+        # exact bytes sha256sum writes; SHA256SUMS, compared with the
+        # manifests of the version-named skill zip and of the plugin zip
+        # joined, is then 2 LF-ended lines.
         skill, plugin = "cleanlanguage-1.0.15.zip", "cleanlanguage-plugin-1.0.15.zip"
         no_lf = "Manifest {}.sha256 does not end with the 1 LF sha256sum writes."
         cases = (
@@ -2596,7 +2640,8 @@ class ImmutableReleaseTest(WorkflowStepTest):
             ("plugin-nolf", no_lf.format(plugin)),
             ("both-nolf", no_lf.format(skill)),
             ("crlf", f"Manifest {skill}.sha256 is not exactly '<digest>  {skill}'."),
-            ("third", "The published SHA256SUMS of v1.0.15 is not exactly the 2 versioned published checksums."),
+            ("third", "The published SHA256SUMS of v1.0.15 is not exactly the published checksums of the "
+                      "version-named skill zip and the plugin zip."),
         )
         for shape, message in cases:
             with self.subTest(shape):
@@ -2651,12 +2696,14 @@ class ImmutableReleaseTest(WorkflowStepTest):
         # the behavioural pins above fail without the change. The publish
         # step prints the note after, in order from 0: the not-immutable
         # remedy, the day-mismatch remedy, the tag-gone remedy, the older-tag
-        # advice, the missing-asset remedy, the 3 checksum remedies, the
-        # SHA256SUMS remedy, the differing-zips remedy, the first-publication
-        # asset remedy and its differing-zips remedy; site 2 and site 5 are
+        # advice, the missing-asset remedy, the stray flat asset remedy of
+        # the re-run, the 3 checksum remedies, the flat zip checksum remedy,
+        # the SHA256SUMS remedy, the differing-zips remedy, the stray flat
+        # asset remedy of the first publication, the first-publication asset
+        # remedy and its differing-zips remedy; site 2 and site 6 are
         # dropped here.
         script = step_script(PUBLISH)
-        self.assertEqual(script.count(SUPERSEDED_ECHO), 12)
+        self.assertEqual(script.count(SUPERSEDED_ECHO), 15)
         self.published(remote_tag="")
         code, _out, err = self.run_step(PUBLISH, replace_nth(script, SUPERSEDED_ECHO, 2, ":"))
         self.assertEqual(code, 1, err)
@@ -2665,7 +2712,7 @@ class ImmutableReleaseTest(WorkflowStepTest):
         self.reset_calls()
         self.published()
         self.set_state(corrupt="cleanlanguage.zip")
-        code, _out, err = self.run_step(PUBLISH, replace_nth(script, SUPERSEDED_ECHO, 5, ":"))
+        code, _out, err = self.run_step(PUBLISH, replace_nth(script, SUPERSEDED_ECHO, 6, ":"))
         self.assertEqual(code, 1, err)
         self.assertIn("fails verification against its own published checksums", err)
         self.assert_superseded_advice(err, 0)
@@ -2681,7 +2728,7 @@ class ImmutableReleaseTest(WorkflowStepTest):
         # The 2 tag-gone lines print TAG_GONE_ADVICE from
         # the job env, so this count excludes them; the job env values are
         # pinned by test_the_older_tag_advice_and_the_tag_gone_text_each_have_one_source.
-        self.assertEqual(len(remedies), 13, remedies)
+        self.assertEqual(len(remedies), 16, remedies)
         for value in (job_env()["OLDER_TAG_ADVICE"], job_env()["TAG_GONE_ADVICE"],
                       job_env()["SUPERSEDED_RELEASE_ADVICE"]):
             self.assertIn("corrective new version", value)
@@ -2926,7 +2973,7 @@ class ImmutableReleaseTest(WorkflowStepTest):
         files = {"tag": "local_tag", "push": "remote_tag", "create": "gh_writes", "off": "unmodelled"}
         self.assertEqual(sorted(files.values()), sorted(FAKE_WRITE_STATE))
         self.assertEqual(sorted(kind for _name, _program, _args, kind in changes),
-                         ["create", "off", "push", "push", "tag", "tag"])
+                         ["create", "create", "off", "push", "push", "tag", "tag"])
         reason = "the case makes this call on purpose, to show that the fake appends its record"
         for name, program, args, kind in changes:
             record = json.dumps(args if kind == "create" else [program, args]) + "\n"
@@ -3139,7 +3186,7 @@ class ImmutableReleaseTest(WorkflowStepTest):
         self.assertEqual(problems_superseded_advice(WF), [])
         self.assertEqual(job_env()["SUPERSEDED_RELEASE_ADVICE"], SUPERSEDED_RELEASE_ADVICE)
         self.assertEqual(WORKFLOW_TEXT.count(SUPERSEDED_RELEASE_ADVICE), 2)
-        self.assertEqual(WORKFLOW_TEXT.count(SUPERSEDED_ECHO), 15)
+        self.assertEqual(WORKFLOW_TEXT.count(SUPERSEDED_ECHO), 18)
         for name, (_remedies, prints) in SUPERSEDED_SITES.items():
             with self.subTest(name):
                 script = step_script(name)
@@ -3246,6 +3293,264 @@ class ImmutableReleaseTest(WorkflowStepTest):
     def test_every_success_path_reads_back(self):
         # 1 readback per remaining success path, dated or not.
         self.assertEqual(READBACK_CALL.findall(step_script(PUBLISH)), READBACK_LABELS)
+
+
+# The 7 asset names of a release of 1.0.15 with no flat zip, in the order of
+# the create call, and the 2 flat names, which that call puts before
+# SHA256SUMS.
+RELEASE_ASSETS = ["cleanlanguage.zip", "cleanlanguage.zip.sha256", "cleanlanguage-1.0.15.zip",
+                  "cleanlanguage-1.0.15.zip.sha256", "cleanlanguage-plugin-1.0.15.zip",
+                  "cleanlanguage-plugin-1.0.15.zip.sha256", "SHA256SUMS"]
+FLAT_ASSETS = ["cleanlanguage-flat-1.0.15.zip", "cleanlanguage-flat-1.0.15.zip.sha256"]
+# 6 states of the 2 flat names in dist/, none of which is both as regular
+# files or both absent.
+HALF_STAGED = ("the zip alone", "the .sha256 alone", "the zip as a symbolic link", "the .sha256 as a folder",
+               "the .sha256 as a symbolic link", "the zip as a dangling symbolic link alone")
+FLAT_DIST_REFUSAL = ("dist/ holds cleanlanguage-flat-1.0.15.zip or cleanlanguage-flat-1.0.15.zip.sha256, but not"
+                     " both as regular files; the packager writes both or neither.")
+
+
+class FlatZipTest(WorkflowStepTest):
+    """The publish step reads from dist/ alone whether the release has a flat
+    zip. With both flat files of the version staged there, a first
+    publication uploads and reads back 9 assets, and a re-run requires 9 and
+    holds the flat zip to its published .sha256; with neither, each list is
+    the 7 names. Each state of HALF_STAGED is refused before the step calls
+    git or gh. A published asset with a flat zip name that dist/ does not
+    hold for the version fails both readbacks. The fake gh proves the shell
+    logic only."""
+
+    def fresh(self, status="404", remote_tag=""):
+        """Start the next run from a release that no earlier run of the case
+        created, with no flat file in dist/."""
+        self.reset_calls()
+        shutil.rmtree(self.state / "published", ignore_errors=True)
+        self.set_state(status=status, remote_tag=remote_tag, local_tag=None, gh_writes=None, missing=None,
+                       corrupt=None, flat=None, immutable="true")
+        for path in (self.work / "dist").glob("cleanlanguage-flat-*"):
+            if path.is_dir() and not path.is_symlink():
+                path.rmdir()
+            else:
+                path.unlink()
+
+    def half_stage(self, state: str):
+        dist = self.work / "dist"
+        dist.mkdir(exist_ok=True)
+        zip_path, sums_path = (dist / name for name in FLAT_ASSETS)
+        if state == "the zip alone":
+            zip_path.write_bytes(b"staged zip bytes flat")
+        elif state == "the .sha256 alone":
+            sums_path.write_bytes(b"0" * 64 + b"  " + FLAT_ASSETS[0].encode("ascii") + b"\n")
+        elif state == "the zip as a symbolic link":
+            self.stage_flat("1.0.15")
+            zip_path.replace(self.root / "elsewhere.zip")
+            zip_path.symlink_to(self.root / "elsewhere.zip")
+        elif state == "the .sha256 as a folder":
+            self.stage_flat("1.0.15")
+            sums_path.unlink()
+            sums_path.mkdir()
+        elif state == "the .sha256 as a symbolic link":
+            self.stage_flat("1.0.15")
+            sums_path.replace(self.root / "elsewhere.sha256")
+            sums_path.symlink_to(self.root / "elsewhere.sha256")
+        elif state == "the zip as a dangling symbolic link alone":
+            zip_path.symlink_to(self.root / "absent.zip")
+        else:
+            raise AssertionError(state)
+
+    def uploads(self):
+        """The dist/ paths each create call names, in order."""
+        return [[arg for arg in call[1] if arg.startswith("dist/")] for call in self.calls() if is_create(call)]
+
+    def download_rows(self):
+        return [row_of_call(call) for call in self.calls()
+                if call[0] == "gh" and call[1][:2] == ["release", "download"]]
+
+    def assert_nothing_changed(self):
+        calls = self.calls()
+        self.assertFalse([call for call in calls if is_mutation(call)], calls)
+        self.assertEqual(self.fake_write_state(), self.state_before_run, calls)
+
+    def test_first_publication_reads_back_9_assets(self):
+        # The create call uploads the 2 flat files after the plugin pair and
+        # before SHA256SUMS, the download names them, and the readback
+        # counts 9, on each event.
+        for event, remote_tag in (("workflow_dispatch", ""), ("push", COMMIT)):
+            with self.subTest(event):
+                self.runner["GITHUB_EVENT_NAME"] = event
+                self.fresh(remote_tag=remote_tag)
+                self.assertEqual(self.stage_flat("1.0.15"), FLAT_ASSETS)
+                code, out, err = self.run_step(PUBLISH)
+                self.assertEqual(code, 0, err)
+                self.assertEqual(self.uploads(),
+                                 [["dist/" + name for name in RELEASE_ASSETS[:6] + FLAT_ASSETS + RELEASE_ASSETS[6:]]])
+                self.assertEqual([row_of_call(call) for call in self.calls() if is_create(call)], ["create-flat"])
+                self.assertEqual(self.download_rows(), ["download-flat"])
+                self.assertEqual(sorted(os.listdir(self.state / "published")), sorted(RELEASE_ASSETS + FLAT_ASSETS))
+                self.assertIn("First-publication asset readback: the 9 published assets of v1.0.15 are byte-equal"
+                              " to the staged dist/ files.", out)
+                self.assertIn("First-publication readback: release v1.0.15 published_at 2026-11-15T12:00:03Z", out)
+                self.assert_superseded_advice(out + err, 0)
+
+    def test_a_release_with_no_flat_zip_due_keeps_7(self):
+        # With no flat name in dist/, the first publication uploads and
+        # reads back the 7 assets in their order, and a re-run of it
+        # downloads and verifies the 7.
+        self.fresh()
+        code, out, err = self.run_step(PUBLISH)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.uploads(), [["dist/" + name for name in RELEASE_ASSETS]])
+        self.assertEqual([row_of_call(call) for call in self.calls() if is_create(call)], ["create"])
+        self.assertEqual(self.download_rows(), ["download"])
+        self.assertEqual(sorted(os.listdir(self.state / "published")), sorted(RELEASE_ASSETS))
+        self.assertIn("First-publication asset readback: the 7 published assets of v1.0.15 are byte-equal"
+                      " to the staged dist/ files.", out)
+        self.reset_calls()
+        self.set_state(status="200")
+        code, out, err = self.run_step(PUBLISH)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.download_rows(), ["download"])
+        self.assertIn("kept its assets", out)
+        self.assert_nothing_changed()
+
+    def test_a_flat_file_of_another_version_in_dist_is_not_published(self):
+        # The 2 flat files of SECOND_VERSION in dist/ are in no list of a
+        # release of 1.0.15: the 7 assets are uploaded and read back.
+        self.fresh()
+        self.stage_flat(SECOND_VERSION)
+        code, out, err = self.run_step(PUBLISH)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.uploads(), [["dist/" + name for name in RELEASE_ASSETS]])
+        self.assertEqual(self.download_rows(), ["download"])
+        self.assertEqual(sorted(os.listdir(self.state / "published")), sorted(RELEASE_ASSETS))
+        self.assertIn("First-publication asset readback: the 7 published assets of v1.0.15 are byte-equal", out)
+
+    def test_a_flat_file_in_dist_without_its_pair_is_refused_before_any_call(self):
+        # Each state of HALF_STAGED stops the step with no call of git or gh
+        # and no change, whether the release is published or not.
+        for state in HALF_STAGED:
+            for status, remote_tag in (("404", ""), ("200", COMMIT)):
+                with self.subTest(state=state, status=status):
+                    self.fresh(status=status, remote_tag=remote_tag)
+                    self.half_stage(state)
+                    code, out, err = self.run_step(PUBLISH)
+                    self.assertEqual(code, 1, err)
+                    self.assertIn(FLAT_DIST_REFUSAL, err)
+                    self.assertIn("Refusing to go on with v1.0.15: this step has read or changed no tag and no"
+                                  " release.", err)
+                    self.assertEqual([call for call in self.calls() if call[0] in TABLE_PROGRAMS], [])
+                    self.assertEqual(self.fake_write_state(), self.state_before_run)
+                    self.assert_superseded_advice(out + err, 0)
+
+    def test_a_missing_published_flat_asset_is_named(self):
+        # With both flat files in dist/, each of them is required on the
+        # release: by the first-publication asset readback, and by a re-run.
+        for asset in FLAT_ASSETS:
+            with self.subTest(asset=asset, path="first publication"):
+                self.fresh()
+                self.stage_flat("1.0.15")
+                self.set_state(missing=asset)
+                code, out, err = self.run_step(PUBLISH)
+                self.assertEqual(code, 1, err)
+                self.assertIn(f"its asset {asset} does not read back as a regular file byte-equal to the "
+                              f"staged dist/{asset}", err)
+                self.assert_superseded_advice(err)
+                self.assertNotIn("First-publication readback", out)
+            with self.subTest(asset=asset, path="re-run"):
+                self.fresh(status="200", remote_tag=COMMIT)
+                self.stage_flat("1.0.15")
+                self.set_state(flat=" ".join(name for name in FLAT_ASSETS if name != asset))
+                code, out, err = self.run_step(PUBLISH)
+                self.assertEqual(code, 1, err)
+                self.assertIn("is missing the asset " + asset + ".", err)
+                self.assertIn("cannot be completed in place; cut a corrective new version", err)
+                self.assert_superseded_advice(err)
+                self.assertNotIn("kept its assets", out)
+                self.assert_nothing_changed()
+
+    def test_a_stray_published_flat_asset_fails(self):
+        # A published asset with a flat zip name that dist/ does not hold
+        # for the version fails the first-publication asset readback and the
+        # re-run: with no flat file in dist/, and, with both in dist/, a
+        # flat zip of another version.
+        cases = (
+            ("no flat file in dist/, the zip published", False, FLAT_ASSETS[0]),
+            ("no flat file in dist/, the .sha256 published", False, FLAT_ASSETS[1]),
+            ("both in dist/, a flat zip of another version published", True,
+             f"cleanlanguage-flat-{SECOND_VERSION}.zip"),
+        )
+        for label, staged, stray in cases:
+            for status, remote_tag in (("404", ""), ("200", COMMIT)):
+                with self.subTest(label, status=status):
+                    self.fresh(status=status, remote_tag=remote_tag)
+                    self.set_state(flat=" ".join([stray] + (self.stage_flat("1.0.15") if staged else [])))
+                    code, out, err = self.run_step(PUBLISH)
+                    self.assertEqual(code, 1, err)
+                    self.assertIn(f"carries the asset {stray}, which is not a flat file that dist/ holds for"
+                                  " version 1.0.15.", err)
+                    self.assertIn("cannot be corrected in place; cut a corrective new version", err)
+                    self.assert_superseded_advice(err)
+                    self.assertEqual(len(self.uploads()), 1 if status == "404" else 0, self.calls())
+                    self.assertEqual(self.download_rows(), [])
+                    for passed in ("asset readback", "readback: release", "kept its assets"):
+                        self.assertNotIn(passed, out)
+
+    def test_a_rerun_holds_the_flat_zip_to_its_manifest(self):
+        # A re-run with both flat files in dist/ downloads the 2 published
+        # flat assets and holds the zip to its own published .sha256, as it
+        # does the other 3 zips; the published bytes are not those of dist/.
+        self.fresh(status="200", remote_tag=COMMIT)
+        self.set_state(flat=" ".join(self.stage_flat("1.0.15")))
+        code, out, err = self.run_step(PUBLISH)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.download_rows(), ["download-flat"])
+        self.assertIn("kept its assets", out)
+        self.assert_nothing_changed()
+        assert_readback_ran(self, self.calls(), out)
+        self.reset_calls()
+        self.set_state(corrupt=FLAT_ASSETS[0])
+        code, out, err = self.run_step(PUBLISH)
+        self.assertEqual(code, 1, err)
+        self.assertIn("Published " + FLAT_ASSETS[0] + " (", err)
+        self.assertIn("does not match its published checksum", err)
+        self.assertIn("fails verification against its own published checksums", err)
+        self.assert_superseded_advice(err)
+        self.assertNotIn("kept its assets", out)
+        self.assert_nothing_changed()
+
+    def test_a_run_again_after_a_half_finished_publication_changes_nothing(self):
+        # A first publication with both flat files in dist/ ends red, and the
+        # run is started again. When the release lacks the flat .sha256, the
+        # second run names it and creates nothing. When the release has the 9
+        # assets and only the immutable field could not be read, the second
+        # run verifies the 9 and ends green with no change.
+        self.fresh()
+        self.stage_flat("1.0.15")
+        self.set_state(missing=FLAT_ASSETS[1])
+        code, _out, err = self.run_step(PUBLISH)
+        self.assertEqual(code, 1, err)
+        self.assertIn(f"its asset {FLAT_ASSETS[1]} does not read back", err)
+        self.reset_calls()
+        self.set_state(status="200")
+        code, out, err = self.run_step(PUBLISH)
+        self.assertEqual(code, 1, err)
+        self.assertIn("is missing the asset " + FLAT_ASSETS[1] + ".", err)
+        self.assertNotIn("kept its assets", out)
+        self.assert_nothing_changed()
+        self.fresh()
+        self.stage_flat("1.0.15")
+        self.set_state(immutable="FAIL")
+        code, _out, err = self.run_step(PUBLISH)
+        self.assertEqual(code, 1, err)
+        self.assertIn("immutable field could not be read back", err)
+        self.assertEqual(len(self.uploads()), 1, self.calls())
+        self.reset_calls()
+        self.set_state(status="200", immutable="true")
+        code, out, err = self.run_step(PUBLISH)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.download_rows(), ["download-flat"])
+        self.assertIn("kept its assets", out)
+        self.assert_nothing_changed()
 
 
 class ValidateStepTest(WorkflowStepTest):
@@ -4380,8 +4685,8 @@ class MutationTest(unittest.TestCase):
     def test_a_note_dropped_from_one_remedy_is_caught(self):
         # Each print of the note replaced in turn by the no-op :,
         # whole-line sites and inline sites alike.
-        self.assertEqual(WORKFLOW_TEXT.count(SUPERSEDED_ECHO), 15)
-        for k in range(15):
+        self.assertEqual(WORKFLOW_TEXT.count(SUPERSEDED_ECHO), 18)
+        for k in range(18):
             with self.subTest(site=k):
                 wf = Workflow(replace_nth(WORKFLOW_TEXT, SUPERSEDED_ECHO, k, ":"))
                 self.assertNamed(wf, "followed by 0 prints of SUPERSEDED_RELEASE_ADVICE", "not the pinned")
@@ -4413,7 +4718,7 @@ class MutationTest(unittest.TestCase):
         anchor = ("              echo \"::error::Release ${RELEASE_TAG} is published, but its immutable field"
                   " could not be read back.\" >" + chr(38) + "2\n")
         wf = self.mutated(anchor, anchor + "              " + SUPERSEDED_ECHO + "\n")
-        self.assertNamed(wf, "1 times outside a remedy block", "13 times, not the pinned 12")
+        self.assertNamed(wf, "1 times outside a remedy block", "16 times, not the pinned 15")
 
     def test_a_changed_or_dropped_note_declaration_is_caught(self):
         env_line = "      SUPERSEDED_RELEASE_ADVICE: \"" + SUPERSEDED_RELEASE_ADVICE + "\"\n"

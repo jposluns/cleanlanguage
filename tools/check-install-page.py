@@ -133,12 +133,12 @@ What it verifies
       zip), ``#instruction-file`` or ``#plugin``. While the outline's record
       ``flat-zip`` is ``none``, the rows that offer the instruction file are
       exactly those of ``FILE_ROWS``, in that order. In either state of that
-      record, ``site/downloads/`` holds no zip but a skill zip or a plugin
-      zip of a version (``HOSTED_ZIP``) and the zip that the record names; a
-      folder that cannot be listed fails. A change that brings a flat zip
-      writes its name into that record; the rule does not then hold which
-      rows offer the instruction file, and words outside ``ROW_KINDS`` still
-      need a change of that constant.
+      record, ``site/downloads/`` holds no zip but a skill zip, a plugin zip
+      or a flat zip of a version (``HOSTED_ZIP``) and the zip that the record
+      names; a folder that cannot be listed fails. A change that brings a
+      flat zip to the page writes its name into that record; the rule does
+      not then hold which rows offer the instruction file, and words outside
+      ``ROW_KINDS`` still need a change of that constant.
    c. ``plugin_line_problems``: ``code#plugin-add`` and ``code#plugin-get``
       each stand once, in that order, and the text of each is exactly its
       line of ``PLUGIN_LINES``.
@@ -1104,9 +1104,9 @@ OUTLINE_FORM = "1"
 # The words of the "flat-zip" record of the outline: "none", or the name of 1 zip file (load_outline,
 # row_kind_problems).
 FLAT_ZIP = re.compile(r"[A-Za-z0-9._-]+\.zip")
-# The zips that site/downloads/ may hold whatever the outline records: the skill zip and the plugin zip of a version
-# (row_kind_problems).
-HOSTED_ZIP = re.compile(r"cleanlanguage-(?:plugin-)?" + RELEASE_VERSION.pattern + r"\.zip")
+# The zips that site/downloads/ may hold whatever the outline records: the skill zip, the plugin zip and the flat zip
+# of a version (row_kind_problems).
+HOSTED_ZIP = re.compile(r"cleanlanguage-(?:plugin-|flat-)?" + RELEASE_VERSION.pattern + r"\.zip")
 # What a row of the table may offer, as the words of the link in its second cell, each with the address of that
 # link; None stands for an address whose path ends in ".zip", which link_problems() holds to the skill zip of the
 # release record (row_kind_problems).
@@ -2551,9 +2551,10 @@ def row_kind_problems(where: str, parser: PageParser) -> list[str]:
     that ROW_KINDS gives those words: an address that zip_address() reads as a zip, or exactly the in-page address.
     While the record "flat-zip" of the outline is "none": the rows that offer the instruction file not being exactly
     FILE_ROWS, in that order. In either state of that record: each entry of site/downloads/ whose name ends in
-    ".zip" in any letter case and is neither a skill zip nor a plugin zip of a version (HOSTED_ZIP) nor the name
-    that the record gives; a folder that cannot be listed fails here. So a change that brings a flat zip writes its
-    name into that record, and this function does not then hold what the rows of FILE_ROWS offer."""
+    ".zip" in any letter case and is neither a skill zip, a plugin zip or a flat zip of a version (HOSTED_ZIP) nor
+    the name that the record gives; a folder that cannot be listed fails here. So a change that brings a flat zip to
+    the page writes its name into that record, and this function does not then hold what the rows of FILE_ROWS
+    offer."""
     problems: list[str] = []
     offered: list[str] = []
     rows, others = page_rows(parser)
@@ -2594,8 +2595,9 @@ def row_kind_problems(where: str, parser: PageParser) -> list[str]:
                            f"read: {error}"]
     for name in names:
         if name.lower().endswith(".zip") and not HOSTED_ZIP.fullmatch(name) and name != flat:
-            problems.append(f"{where}: site/downloads holds {name}; it may hold no zip but the skill and plugin zips "
-                            f'and the flat zip that tools/{OUTLINE.name} records ("flat-zip": {flat}).')
+            problems.append(f"{where}: site/downloads holds {name}; it may hold no zip but the skill, plugin and "
+                            f"flat zips of a version (HOSTED_ZIP) and the zip that tools/{OUTLINE.name} records "
+                            f'("flat-zip": {flat}).')
     return problems
 
 

@@ -42,7 +42,13 @@ published state fails on a published plugin
 not hash to it, a published SHA256SUMS that differs from the committed one,
 or a skill line of the committed SHA256SUMS that differs from the verified
 skill digest, also when both copies carry it, and a published asset that
-cannot be read or is malformed is a named refusal (exit 2). A carriage
+cannot be read or is malformed is a named refusal (exit 2). For a version
+that is due (flat_due), in the cases that plant FIRST_FLAT_VERSION, the 2
+hosted flat files are due with the pair and the flat sidecar is held to the
+flat zip in the pre-tag and published states, with no gh call; in the
+published state both are held to the published flat .sha256, which is
+requested only there and only for a release that is due, and one that is
+absent, unreadable or malformed is a named refusal (exit 2). A carriage
 return anywhere in site/_redirects stops the gate (exit 3), naming its line.
 The gate runs the extractor as a separate python3 -I child for each
 call, reads only a bounded part of what the child prints, and accepts only 1
@@ -93,6 +99,8 @@ ZIP_SUM = hashlib.sha256(ZIP_BYTES).hexdigest()
 OTHER_SUM = "f" * 64
 PLUGIN_BYTES = b"not a real plugin zip either"
 PLUGIN_SUM = hashlib.sha256(PLUGIN_BYTES).hexdigest()
+FLAT_BYTES = b"not a real flat zip either"
+FLAT_SUM = hashlib.sha256(FLAT_BYTES).hexdigest()
 
 
 def plugin_sums(version: str, skill_sum: str = ZIP_SUM, plugin_sum: str = PLUGIN_SUM) -> bytes:
@@ -106,6 +114,11 @@ def two_version_sums(skill_version: str, plugin_version: str) -> bytes:
     ``plugin_version``."""
     return (f"{ZIP_SUM}  cleanlanguage-{skill_version}.zip\n"
             f"{PLUGIN_SUM}  cleanlanguage-plugin-{plugin_version}.zip\n").encode("ascii")
+
+
+def flat_line(version: str, digest: str = FLAT_SUM) -> bytes:
+    """The .zip.sha256 line of the flat zip of ``version``: ``digest``, 2 spaces, the zip name and 1 LF."""
+    return f"{digest}  cleanlanguage-flat-{version}.zip\n".encode("ascii")
 
 
 def verify_page(version: str, checksum: str) -> str:
@@ -453,6 +466,9 @@ class ConditionalPassTest(unittest.TestCase):
         # value the tools carry; the latch cases re-patch it onto the fixture versions (mock.patch.object).
         self.addCleanup(setattr, gate, "FIRST_PAIRED_VERSION", gate.FIRST_PAIRED_VERSION)
         gate.FIRST_PAIRED_VERSION = "9999.0.0"
+        # The flat latch is pinned to the empty string, whatever value the tools carry.
+        self.addCleanup(setattr, gate, "FIRST_FLAT_VERSION", gate.FIRST_FLAT_VERSION)
+        gate.FIRST_FLAT_VERSION = ""
         gate.release_status = unexpected_call
         gate.tag_status = unexpected_call
         gate.gh = unexpected_call
@@ -530,8 +546,10 @@ class ConditionalPassTest(unittest.TestCase):
         target = Path(args[args.index("--dir") + 1])
         patterns = [args[index + 1] for index, arg in enumerate(args) if arg == "--pattern"]
         self.download_patterns.append(patterns)
-        if any(pattern.startswith("cleanlanguage-plugin") or pattern == "SHA256SUMS" for pattern in patterns):
-            # The plugin side's call (published_plugin_assets): only the assets a test publishes are written.
+        if any(pattern.startswith(("cleanlanguage-plugin", "cleanlanguage-flat")) or pattern == "SHA256SUMS"
+               for pattern in patterns):
+            # The plugin side's calls (published_plugin_assets, published_flat_sidecar): only the assets a test
+            # publishes are written.
             for name, data in self.plugin_assets.items():
                 if name in patterns:
                     (target / name).write_bytes(data)
@@ -1410,9 +1428,12 @@ class ConditionalPassTest(unittest.TestCase):
                 # the published pair committed and the removals of the pass.
                 self.assertIn(f"once release v{AHEAD} is published, flip the site with tools/set-release-links.py "
                               "using the published release checksum (--checksum) and --plugin-checksum, with the "
-                              "published skill and plugin zips of the release committed under site/downloads/, every "
-                              "file of an incomplete hosted pair removed, and the 4 files of the oldest pair removed "
-                              "when more than 5 pairs would stay, in 1 pass", out)
+                              "published skill and plugin zips of the release committed under site/downloads/, and "
+                              "--flat-checksum (the SHA-256 of the published flat zip) "
+                              "with that zip committed beside them only for a version that is not below "
+                              "FIRST_FLAT_VERSION of tools/set-release-links.py, for none while that is empty, every "
+                              "file of an incomplete hosted pair removed, and every file of the oldest version "
+                              "removed when more than 5 versions would stay, in 1 pass", out)
                 self.assertNotIn("Nothing to reconcile", out)
                 if released is None:
                     self.assertIn(f"names {AHEAD}, above the undated baseline {CURRENT}, but has no Released: line", out)
@@ -2801,8 +2822,12 @@ class ConditionalPassTest(unittest.TestCase):
                     "typo or a stale bump; align the verify page with SKILL.md, or publish release "
                     f"v{version} and then flip the site with tools/set-release-links.py using the published release "
                     "checksum (--checksum) and --plugin-checksum, with the published skill and plugin zips of the "
-                    "release committed under site/downloads/, every file of an incomplete hosted pair removed, and "
-                    "the 4 files of the oldest pair removed when more than 5 pairs would stay, in 1 pass.\n"
+                    "release committed under site/downloads/, and --flat-checksum (the SHA-256 of the published flat "
+                    "zip) "
+                    "with that zip committed beside them only for a version that is not below FIRST_FLAT_VERSION of "
+                    "tools/set-release-links.py, for none while that is empty, every file of "
+                    "an incomplete hosted pair removed, and "
+                    "every file of the oldest version removed when more than 5 versions would stay, in 1 pass.\n"
                 ), ""))
                 self.assertEqual(probed, [f"v{version}"])
 
@@ -3780,8 +3805,12 @@ class ConditionalPassTest(unittest.TestCase):
                  f"The release v{AHEAD} is published but the site was not flipped to its checksum. Run the "
                  f"orchestrator's post-release site flip, tools/set-release-links.py with the published release "
                  f"checksum (--checksum) and --plugin-checksum, with the published skill and plugin zips of the "
-                 f"release committed under site/downloads/, every file of an incomplete hosted pair removed, and "
-                 f"the 4 files of the oldest pair removed when more than 5 pairs would stay, in 1 pass, where the "
+                 f"release committed under site/downloads/, and --flat-checksum (the SHA-256 of the published flat "
+                 f"zip) "
+                 f"with that zip committed beside them only for a version that is not below FIRST_FLAT_VERSION of "
+                 f"tools/set-release-links.py, for none while that is empty, every file of "
+                 f"an incomplete hosted pair removed, and "
+                 f"every file of the oldest version removed when more than 5 versions would stay, in 1 pass, where the "
                  f"published release checksum is {ZIP_SUM}; see the release runbook.",
              ], [PROBE_FAILED])),
             ("a baseline other than today's: the missing line names it", other_baseline, ZIP_SUM, later, None,
@@ -5376,6 +5405,344 @@ class ConditionalPassTest(unittest.TestCase):
         self.assertEqual(code, 3, (out, err))
         self.assertIn("check-release-checksum-live: site/verify is a symbolic link, not a folder\n", err)
 
+    # --- The flat side of a version that is due (flat_due) -------------------
+    # Each case plants FIRST_FLAT_VERSION itself (mock.patch.object); setUp pins it to the empty string.
+
+    def host_pair(self, version):
+        """Commit the 4 pair files of ``version`` and SHA256SUMS: the plugin side (host_plugin), the skill zip and
+        the .zip.sha256 sidecar of each of the 2 zips."""
+        self.host_plugin(version)
+        (gate.DOWNLOADS / f"cleanlanguage-{version}.zip").write_bytes(ZIP_BYTES)
+        (gate.DOWNLOADS / f"cleanlanguage-{version}.zip.sha256").write_bytes(
+            f"{ZIP_SUM}  cleanlanguage-{version}.zip\n".encode("ascii"))
+        (gate.DOWNLOADS / f"cleanlanguage-plugin-{version}.zip.sha256").write_bytes(
+            f"{PLUGIN_SUM}  cleanlanguage-plugin-{version}.zip\n".encode("ascii"))
+
+    def host_flat(self, version, zip_bytes=FLAT_BYTES, sidecar=None):
+        """Commit the flat zip of ``version`` (``zip_bytes``) and its .zip.sha256 sidecar (by default the line that
+        gives the digest of ``zip_bytes``)."""
+        name = f"cleanlanguage-flat-{version}.zip"
+        (gate.DOWNLOADS / name).write_bytes(zip_bytes)
+        (gate.DOWNLOADS / f"{name}.sha256").write_bytes(
+            flat_line(version, hashlib.sha256(zip_bytes).hexdigest()) if sidecar is None else sidecar)
+
+    def publish_whole(self, version, flat=None):
+        """Publish the plugin assets of ``version`` (publish_plugin) and its flat .sha256: ``flat``, by default the
+        line that gives FLAT_SUM; False publishes no flat .sha256."""
+        self.publish_plugin(version)
+        if flat is not False:
+            self.plugin_assets[f"cleanlanguage-flat-{version}.zip.sha256"] = flat_line(version) if flat is None else flat
+
+    def flat_calls(self):
+        return [patterns for patterns in self.download_patterns
+                if any(p.startswith("cleanlanguage-flat") for p in patterns)]
+
+    def test_published_state_with_an_equal_flat_sidecar_passes(self):
+        # The release the page names is due: the gate reads the 2 hosted flat files and asks for the published flat
+        # .sha256 in a call of its own, after the plugin side's call, and both hosted files match it.
+        flat = f"cleanlanguage-flat-{CURRENT}.zip"
+        self.published_state_page()
+        self.host_pair(CURRENT)
+        self.host_flat(CURRENT)
+        self.publish_whole(CURRENT)
+        with mock.patch.object(gate, "FIRST_FLAT_VERSION", CURRENT):
+            code, out, err = self.main_reports()
+        self.assertEqual(code, 0, (out, err))
+        self.assertEqual(self.download_patterns,
+                         [[f"cleanlanguage-{CURRENT}.zip", f"cleanlanguage-{CURRENT}.zip.sha256"],
+                          [f"cleanlanguage-plugin-{CURRENT}.zip.sha256", "SHA256SUMS"], [f"{flat}.sha256"]])
+        self.assertIn(f"The hosted site/downloads/{flat} and site/downloads/{flat}.sha256 match the published "
+                      f"{flat}.sha256 of release v{CURRENT}.\n", out)
+
+    def test_published_state_a_hosted_flat_sidecar_that_differs_fails(self):
+        # The hosted flat files are held to the published flat .sha256, not only to each other: a flat zip replaced
+        # together with its sidecar, which gives that zip's digest, fails (exit 1), as does a hosted sidecar that
+        # alone differs and a flat zip replaced beside a sidecar that is the published one.
+        flat = f"cleanlanguage-flat-{CURRENT}.zip"
+        other = hashlib.sha256(b"other flat bytes").hexdigest()
+        differs = (f"  - site/downloads/{flat}.sha256 is not byte-equal to the published {flat}.sha256 of release "
+                   f"v{CURRENT}\n")
+        hashes = f"  - site/downloads/{flat} hashes to {other}, but the published {flat}.sha256 gives {FLAT_SUM}\n"
+        names = (f"  - site/downloads/{flat}.sha256 does not name site/downloads/{flat} with its digest {{}}; each "
+                 f"hosted .zip.sha256 sidecar is exactly '<digest>  <zip name>' with 1 LF\n")
+        for label, zip_bytes, sidecar, report in (
+            ("a flat zip replaced together with its sidecar", b"other flat bytes", None, hashes + differs),
+            ("a sidecar that gives another digest", FLAT_BYTES, flat_line(CURRENT, OTHER_SUM),
+             names.format(FLAT_SUM) + differs),
+            ("a flat zip replaced beside the published sidecar", b"other flat bytes", flat_line(CURRENT),
+             names.format(other) + hashes),
+        ):
+            with self.subTest(label):
+                self.published_state_page()
+                self.download_patterns = []
+                self.host_pair(CURRENT)
+                self.host_flat(CURRENT, zip_bytes=zip_bytes, sidecar=sidecar)
+                self.publish_whole(CURRENT)
+                with mock.patch.object(gate, "FIRST_FLAT_VERSION", CURRENT):
+                    code, out, err = self.main_reports()
+                self.assertEqual(out.split("Hosted plugin inconsistency found:\n", 1)[-1], report, (out, err))
+                self.assertEqual(code, 1, (out, err))
+                self.assertEqual(self.flat_calls(), [[f"{flat}.sha256"]])
+
+    def test_published_state_without_a_published_flat_sidecar_cannot_verify(self):
+        # A published flat .sha256 that is absent, cannot be downloaded or read, is not a regular file or is not
+        # '<digest>  <zip name>' and 1 LF is a named refusal (exit 2), never a pass, with the hosted side whole.
+        flat = f"cleanlanguage-flat-{CURRENT}.zip"
+        name = f"{flat}.sha256"
+        good = flat_line(CURRENT)
+        malformed = f"{self.CV}the published {name} of v{CURRENT} is not '<digest>  {flat}' and 1 LF\n"
+        missing = f"{self.CV}release v{CURRENT} is missing {name}\n"
+
+        def run(assets, wrap=None, flat_sidecar=None):
+            self.published_state_page()
+            self.download_patterns = []
+            self.host_pair(CURRENT)
+            self.host_flat(CURRENT, sidecar=flat_sidecar)
+            self.publish_whole(CURRENT, flat=assets)
+            if wrap is not None:
+                gate.gh = wrap
+            with mock.patch.object(gate, "FIRST_FLAT_VERSION", CURRENT):
+                code, out, err = self.main_reports()
+            self.assertEqual(code, 2, (out, err))
+            self.assertNotIn("match the published cleanlanguage-flat", out)
+            return out, err
+
+        for label, asset, reason in (
+            ("not published", False, missing),
+            ("no final LF", good[:-1], malformed),
+            ("CR LF", good[:-1] + b"\r\n", malformed),
+            ("2 lines", good + good, malformed),
+            ("another name", f"{FLAT_SUM}  cleanlanguage-flat.zip\n".encode("ascii"), malformed),
+            ("the name of the skill zip", f"{FLAT_SUM}  cleanlanguage-{CURRENT}.zip\n".encode("ascii"), malformed),
+            ("an upper-case digest", flat_line(CURRENT, "F" * 64), malformed),
+            ("an empty file", b"", malformed),
+        ):
+            with self.subTest(label):
+                out, err = run(asset)
+                self.assertIn(reason, err)
+                self.assertEqual(self.flat_calls(), [[name]])
+                self.assertNotIn("Hosted plugin inconsistency found", out)
+
+        def after_download(change):
+            def download(*args, check=True):
+                result = self.fake_download(*args, check=check)
+                if name in args:
+                    change(Path(args[args.index("--dir") + 1]) / name)
+                return result
+            return download
+
+        def folder(asset):
+            asset.unlink()
+            asset.mkdir()
+
+        def link(asset):
+            target = asset.with_name("elsewhere")
+            asset.rename(target)
+            asset.symlink_to(target.name)
+
+        for label, change in (("a folder at its name", folder), ("a symbolic link to a well-formed file", link)):
+            with self.subTest(label):
+                out, err = run(None, wrap=after_download(change))
+                self.assertIn(missing, err)
+
+        def failing(*args, check=True):
+            if name in args:
+                raise subprocess.CalledProcessError(1, ["gh", *args], "", "HTTP 404\n")
+            return self.fake_download(*args, check=check)
+
+        with self.subTest("a download that fails"):
+            out, err = run(None, wrap=failing)
+            self.assertIn(f"{self.CV}could not download {name} from v{CURRENT}: HTTP 404\n", err)
+
+        def raising(*args, check=True):
+            if name in args:
+                raise FileNotFoundError(2, "No such file or directory", "gh")
+            return self.fake_download(*args, check=check)
+
+        with self.subTest("a download that raises an operating-system error"):
+            out, err = run(None, wrap=raising)
+            self.assertIn(f"{self.CV}could not download or read the hosted plugin side of v{CURRENT}: "
+                          f"FileNotFoundError", err)
+        if os.geteuid() != 0:
+            with self.subTest("a published flat .sha256 that cannot be read"):
+                out, err = run(None, wrap=after_download(lambda asset: asset.chmod(0)))
+                self.assertIn(f"{self.CV}could not read {name} from v{CURRENT}: PermissionError", err)
+        with self.subTest("a problem found before the stop is reported"):
+            out, err = run(False, flat_sidecar=flat_line(CURRENT, OTHER_SUM))
+            self.assertIn(missing, err)
+            self.assertEqual(out.split("Hosted plugin inconsistency found:\n", 1)[-1],
+                             f"  - site/downloads/{name} does not name site/downloads/{flat} with its digest "
+                             f"{FLAT_SUM}; each hosted .zip.sha256 sidecar is exactly '<digest>  <zip name>' with "
+                             f"1 LF\n")
+
+    def test_below_the_latch_requests_no_flat_asset(self):
+        # The gh log: for a release that is not due the downloads are those of the skill zip and of the plugin side
+        # and no other, with the latch empty, not X.Y.Z or above the release, also when the hosted version, which
+        # the page does not name, is at the latch and hosted whole.
+        pair_calls = [[f"cleanlanguage-{CURRENT}.zip", f"cleanlanguage-{CURRENT}.zip.sha256"],
+                      [f"cleanlanguage-plugin-{CURRENT}.zip.sha256", "SHA256SUMS"]]
+        for label, latch, hosted, expected in (
+            ("the empty latch", "", CURRENT, 0), ("a latch that is not X.Y.Z", "1.0", CURRENT, 0),
+            ("a latch with a leading zero", "1.0.014", CURRENT, 0), ("a latch above the release", AHEAD, CURRENT, 0),
+            ("a latch above the release, at the hosted version", AHEAD, AHEAD, 1),
+        ):
+            with self.subTest(label):
+                self.published_state_page()
+                self.download_patterns = []
+                for stale in gate.DOWNLOADS.glob("cleanlanguage-*") if gate.DOWNLOADS.is_dir() else ():
+                    stale.unlink()
+                self.host_pair(hosted)
+                if hosted != CURRENT:
+                    self.host_flat(hosted)
+                self.publish_whole(CURRENT)
+                with mock.patch.object(gate, "FIRST_FLAT_VERSION", latch):
+                    code, out, err = self.main_reports()
+                self.assertEqual(code, expected, (out, err))
+                self.assertEqual(self.download_patterns, pair_calls)
+                self.assertNotIn("cleanlanguage-flat", out + err)
+
+    def test_published_release_before_the_flip_requests_no_flat_asset(self):
+        # The release the page awaits is published and due, and the page still carries the note: the gate fails as
+        # drift (exit 1), reads the flat files of the hosted version, which is due too, and asks for no flat asset.
+        flat = f"cleanlanguage-flat-{CURRENT}.zip"
+        self.fixtures(AHEAD, OTHER_SUM, AHEAD, "Released: 2026-11-15")
+        gate.VERIFY_PAGE.write_text(PENDING.format(version=AHEAD), encoding="utf-8")
+        self.published("2026-11-15T09:30:00Z")
+        self.host_pair(CURRENT)
+        self.host_flat(CURRENT)
+        with mock.patch.object(gate, "FIRST_FLAT_VERSION", CURRENT):
+            code, out, err = self.main_reports()
+        self.assertEqual(code, 1, (out, err))
+        self.assertIn(f"The release v{AHEAD} is published but the site was not flipped to its checksum.", out)
+        self.assertIn(f"The hosted site/downloads/{flat} hashes to the digest that site/downloads/{flat}.sha256 "
+                      f"gives.\n", out)
+        self.assertEqual(self.download_patterns, [[f"cleanlanguage-{AHEAD}.zip", f"cleanlanguage-{AHEAD}.zip.sha256"]])
+
+    def test_pre_tag_state_reads_the_hosted_flat_zip_with_no_gh_call(self):
+        # The pre-tag window of AHEAD with CURRENT hosted and due: the gate reads the hosted flat zip and holds its
+        # sidecar to it, with no gh call (a call raises here). A flat zip of other bytes fails, so the zip is read.
+        flat = f"cleanlanguage-flat-{CURRENT}.zip"
+        self.pre_tag_window()
+        self.host_pair(CURRENT)
+        self.host_flat(CURRENT)
+        with mock.patch.object(gate, "FIRST_FLAT_VERSION", CURRENT):
+            code, out, err = self.main_reports()
+        self.assertEqual(code, 0, (out, err))
+        self.assertIn(f"The hosted site/downloads/{flat} hashes to the digest that site/downloads/{flat}.sha256 "
+                      f"gives.\nThe hosted site/downloads/cleanlanguage-{CURRENT}.zip and "
+                      f"site/downloads/cleanlanguage-plugin-{CURRENT}.zip hash to their lines in "
+                      f"site/downloads/SHA256SUMS; the hosted side stays at version {CURRENT} until release "
+                      f"v{AHEAD} is published.\nNothing to reconcile.\n", out)
+        (gate.DOWNLOADS / flat).write_bytes(b"other flat bytes")
+        with mock.patch.object(gate, "FIRST_FLAT_VERSION", CURRENT):
+            code, out, err = self.main_reports()
+        self.assertEqual(code, 1, (out, err))
+        self.assertEqual(out.split("Hosted plugin inconsistency found:\n", 1)[-1],
+                         f"  - site/downloads/{flat}.sha256 does not name site/downloads/{flat} with its digest "
+                         f"{hashlib.sha256(b'other flat bytes').hexdigest()}; each hosted .zip.sha256 sidecar is "
+                         f"exactly '<digest>  <zip name>' with 1 LF\n")
+        self.assertNotIn("Nothing to reconcile", out)
+        self.assertEqual(self.download_patterns, [])
+
+    def test_pre_tag_window_of_the_latch_keeps_a_hosted_version_with_no_flat_zip(self):
+        # The latch is AHEAD, the version the window awaits: the hosted version, CURRENT, is not due, so its pair
+        # passes with no flat file, and the unhosted layout passes there too, both with no gh call.
+        for label, host in (("a hosted pair", lambda: self.host_pair(CURRENT)), ("the unhosted layout", None)):
+            with self.subTest(label):
+                self.pre_tag_window()
+                if host is None:
+                    shutil.rmtree(gate.DOWNLOADS)
+                else:
+                    host()
+                with mock.patch.object(gate, "FIRST_FLAT_VERSION", AHEAD):
+                    code, out, err = self.main_reports()
+                self.assertEqual(code, 0, (out, err))
+                self.assertIn("Nothing to reconcile.\n", out)
+                self.assertNotIn("cleanlanguage-flat", out + err)
+                self.assertEqual(self.download_patterns, [])
+
+    def test_a_due_hosted_version_without_a_flat_file_fails(self):
+        # A hosted version that is due is whole only with its flat zip and that zip's sidecar, in the published
+        # state and in the pre-tag window alike; the plugin-only layout of such a version lacks 5 files.
+        flat = f"cleanlanguage-flat-{CURRENT}.zip"
+        pair = [f"cleanlanguage-{CURRENT}.zip", f"cleanlanguage-{CURRENT}.zip.sha256",
+                f"cleanlanguage-plugin-{CURRENT}.zip.sha256"]
+        why = (f"; from version {CURRENT} a hosted version is a complete pair with its flat zip, in the pre-tag "
+               f"window as in the published state: the 3 zips and the 3 .zip.sha256 sidecars\n")
+        for state in ("published", "pre-tag"):
+            for label, gone in (("no flat zip", [flat]), ("no flat sidecar", [f"{flat}.sha256"]),
+                                ("neither flat file", [flat, f"{flat}.sha256"]),
+                                ("the plugin-only layout", pair + [flat, f"{flat}.sha256"])):
+                with self.subTest(label, state=state):
+                    if state == "published":
+                        self.published_state_page()
+                    else:
+                        self.pre_tag_window()
+                    self.host_pair(CURRENT)
+                    self.host_flat(CURRENT)
+                    self.publish_whole(CURRENT)
+                    for name in gone:
+                        (gate.DOWNLOADS / name).unlink()
+                    with mock.patch.object(gate, "FIRST_FLAT_VERSION", CURRENT):
+                        code, out, err = self.main_reports()
+                    self.assertEqual(code, 1, (out, err))
+                    self.assertIn(f"  - site/downloads hosts the plugin zip of version {CURRENT} without "
+                                  + ", ".join(f"site/downloads/{name}" for name in sorted(gone)) + why, out)
+                    self.assertNotIn("Nothing to reconcile", out)
+                    self.assertNotIn("match the published cleanlanguage-flat", out)
+
+    def test_a_hosted_flat_file_that_is_not_a_regular_file_exits_3(self):
+        # Each hosted flat file of a version that is due is read only as a regular file: a symbolic link to a file
+        # of the same bytes, a broken symbolic link and a folder are refused (exit 3), naming the path, in the
+        # published state before any download of a published plugin or flat asset, and in the pre-tag window.
+        flat = f"cleanlanguage-flat-{CURRENT}.zip"
+        for state in ("published", "pre-tag"):
+            for label, name, kind in (("the flat zip a symbolic link to its bytes", flat, "link"),
+                                      ("the flat zip a folder", flat, "folder"),
+                                      ("the flat sidecar a symbolic link to its bytes", f"{flat}.sha256", "link"),
+                                      ("the flat sidecar a broken symbolic link", f"{flat}.sha256", "broken")):
+                with self.subTest(label, state=state):
+                    if state == "published":
+                        self.published_state_page()
+                    else:
+                        self.pre_tag_window()
+                    self.download_patterns = []
+                    self.host_pair(CURRENT)
+                    self.host_flat(CURRENT)
+                    self.publish_whole(CURRENT)
+                    path = gate.DOWNLOADS / name
+                    target = gate.REPO_ROOT / "flat-target"
+                    path.rename(target)
+                    if kind == "folder":
+                        path.mkdir()
+                    else:
+                        path.symlink_to(target if kind == "link" else "missing-target")
+                    try:
+                        with mock.patch.object(gate, "FIRST_FLAT_VERSION", CURRENT):
+                            code, out, err = self.main_reports()
+                    finally:
+                        if kind == "folder":
+                            path.rmdir()
+                        else:
+                            path.unlink()
+                        target.unlink()
+                    self.assertEqual(code, 3, (out, err))
+                    self.assertIn(f"check-release-checksum-live: site/downloads/{name} is not a regular file\n", err)
+                    self.assertEqual(self.plugin_calls() + self.flat_calls(), [])
+
+    def test_published_state_the_unhosted_layout_of_a_due_release_fails(self):
+        # Nothing is hosted and the page names a release that is due as published: its flat zip is not hosted, so
+        # the gate fails (exit 1) below the pair latch too, with no plugin-side and no flat call.
+        self.published_state_page()
+        with mock.patch.object(gate, "FIRST_FLAT_VERSION", CURRENT):
+            code, out, err = self.main_reports()
+        self.assertEqual(code, 1, (out, err))
+        self.assertEqual(self.plugin_calls() + self.flat_calls(), [])
+        self.assertEqual(out.split("Hosted plugin inconsistency found:\n", 1)[-1],
+                         f"  - site/downloads/SHA256SUMS, the record of the hosted zips, is absent, but the verify "
+                         f"page names release v{CURRENT} as published; from version {CURRENT} the site hosts a "
+                         f"published release with its flat zip under site/downloads/\n")
+
     # --- The GitHub plugin zip the verify page links to ----------------------
 
     def github_zip_case(self, assets):
@@ -6325,7 +6692,8 @@ class WholePageTest(unittest.TestCase):
     well-formed manifest that the zip hashes to; these tests do not run it."""
 
     NAMES = ("REPO_ROOT", "VERIFY_PAGE", "SKILL", "REDIRECTS", "DOWNLOADS", "GENERATOR", "release_status",
-             "tag_status", "gh", "release_published_at", "release_immutable", "FIRST_PAIRED_VERSION")
+             "tag_status", "gh", "release_published_at", "release_immutable", "FIRST_PAIRED_VERSION",
+             "FIRST_FLAT_VERSION")
     SUM = "0123456789abcdef" * 4
     OTHER = "fedcba9876543210" * 4
 
@@ -6362,6 +6730,8 @@ class WholePageTest(unittest.TestCase):
         # These cases model the pre-pair unhosted window whatever value the tools carry, as ConditionalPassTest
         # does; the latch itself is held by the latch cases.
         gate.FIRST_PAIRED_VERSION = "9999.0.0"
+        # The flat latch is pinned to the empty string, whatever value the tools carry.
+        gate.FIRST_FLAT_VERSION = ""
         out = io.StringIO()
         try:
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):

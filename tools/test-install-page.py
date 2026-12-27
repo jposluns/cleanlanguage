@@ -603,7 +603,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "ba0593ae63d0e74c9f0a4f312db4a1181db48de52ad08172813b29befd558571"
+GATE_SHA256 = "57791a1b641de3cd1fe1384da01331ab9ff6398210b0c3499b409f3aa3f223a4"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -752,7 +752,7 @@ FILE_ROWS = "the rows that offer the instruction file are"
 TABLE_COUNT = "the page holds {} table elements, not 1; rule b holds the rows of 1 table."
 NO_FORM = "the tr that holds {} directly and says {} has none of the 3 forms of a row (ROW_FORMS): the head row, "
 ROW_ALIKE = "{} rows are named {}; no 2 rows of the table have names that are equal without regard to letter case."
-FURTHER_ZIP = "it may hold no zip but the skill and plugin zips"
+FURTHER_ZIP = "it may hold no zip but the skill, plugin and flat zips of a version (HOSTED_ZIP)"
 PLUGIN_LINE = " is not exactly `/plugin "
 PLUGIN_ORDER = "code#plugin-add and code#plugin-get do not stand in that order"
 COPY_TEXT = "the text of the pre that holds it"
@@ -1759,8 +1759,8 @@ CASES = [
         (1, ("the link /downloads/qz.md " + NO_FILE,))),
     # row_kind_problems(): the link of a row goes where its words say; while the outline records no flat zip, the
     # 3 rows of FILE_ROWS offer the instruction file, no 2 rows have names that are equal without regard to letter
-    # case, and site/downloads/ holds no zip but the skill and plugin zips. With a flat zip recorded, that zip may
-    # stand there.
+    # case, and site/downloads/ holds no zip but the skill, plugin and flat zips of a version. With a flat zip
+    # recorded, that zip may stand there.
     ("Gemini's link set to the skill zip, the outline following",
         follow('<td>Gemini</td><td><a href="#instruction-file">', f'<td>Gemini</td><td><a href="{ZIP_URL}">',
                '. 6 a href="#instruction-file"', '. 6 a href="{zip_url}"'),
@@ -1908,6 +1908,14 @@ CASES = [
         (1, ("the row Perplexity holds 0 links in its second cell, not 1.", FILE_ROWS))),
     ("a flat zip under site/downloads", create("site/downloads/cleanlanguage-flat.zip", "x"),
         (1, ("site/downloads holds cleanlanguage-flat.zip; " + FURTHER_ZIP,))),
+    ("the flat zip of a version under site/downloads, the outline recording none",
+        create("site/downloads/cleanlanguage-flat-1.0.20.zip", "x"), 0),
+    ("a flat zip of a version with 2 parts under site/downloads",
+        create("site/downloads/cleanlanguage-flat-1.0.zip", "x"),
+        (1, ("site/downloads holds cleanlanguage-flat-1.0.zip; " + FURTHER_ZIP,))),
+    ("a flat zip of a version under site/downloads, its name with 2 capitals",
+        create("site/downloads/Cleanlanguage-Flat-1.0.20.zip", "x"),
+        (1, ("site/downloads holds Cleanlanguage-Flat-1.0.20.zip; " + FURTHER_ZIP,))),
     ("a flat zip under site/downloads that the outline records",
         both(create("site/downloads/cleanlanguage-flat.zip", "x"),
              edit(OUTLINE, "! flat-zip none\n", "! flat-zip cleanlanguage-flat.zip\n")), 0),
