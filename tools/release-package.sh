@@ -262,7 +262,7 @@ fail() {
 # tools/release-dry-run.sh does (tools/test-release-links.py pins their
 # value). While it is empty, flat_due fails for every version, and no build
 # writes a flat zip.
-first_flat_version=""
+first_flat_version="1.0.20"
 # comparable_version and flat_due are the text of the functions of those
 # names in tools/release-dry-run.sh; tools/test-release-links.py holds the 2
 # texts of each equal. comparable_version VERSION: succeed only when VERSION

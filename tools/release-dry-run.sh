@@ -767,7 +767,7 @@ comparable_version() {
 }
 # The first version for which flat_due succeeds; mirrors FIRST_FLAT_VERSION of tools/set-release-links.py and the 3
 # gates (tools/test-release-links.py pins their value). While it is empty, flat_due fails for every version.
-first_flat_version=""
+first_flat_version="1.0.20"
 # flat_due VERSION: succeed only when VERSION and first_flat_version are each X.Y.Z with canonical components (no
 # leading zero) and VERSION is not below first_flat_version, as flat_due of the 4 Python tools reads it; a version
 # with a component longer than 18 digits, which those tools compare, is never due here.
@@ -841,10 +841,10 @@ second_plugin_sum="$(cut -d' ' -f1 < "dist/cleanlanguage-plugin-${dry_version}.z
   || fail "the plugin zip build is not reproducible: ${first_plugin_sum} vs ${second_plugin_sum} under a different umask/ZIPOPT"
 # The real checksums of the skill zip and the plugin zip just built, for step
 # 2. They are read here because the refused build in 1b removes the packager's
-# outputs from dist/. For the same reason both version-named zips are copied
+# outputs from dist/. For the same reason the 2 zips of the pair are copied
 # into the worktree's site/downloads/ here, where the post-release pull
-# request commits the published pair, and dist/SHA256SUMS and the 2
-# version-named dist manifests are each held by their sha256 for step 4.
+# request commits the published pair, and dist/SHA256SUMS and the dist
+# manifests of those 2 zips are each held by their sha256 for step 4.
 checksum="$(cut -d' ' -f1 < "dist/cleanlanguage-${dry_version}.zip.sha256")"
 plugin_checksum="$(cut -d' ' -f1 < "dist/cleanlanguage-plugin-${dry_version}.zip.sha256")"
 sums_digest="$(sha256sum < dist/SHA256SUMS)" || fail "could not hash dist/SHA256SUMS"
@@ -854,7 +854,7 @@ plugin_sidecar_digest="$(sha256sum < "dist/cleanlanguage-plugin-${dry_version}.z
   || fail "could not hash dist/cleanlanguage-plugin-${dry_version}.zip.sha256"
 # When the dry-run version is due, the flat zip of the second build is held
 # to that of the first, and its checksum and the sha256 of its dist manifest
-# are read here for the same reason, for the flip and for step 4.
+# are read here for the same reason, for the flip and for step 4; the flat zip is copied with the 2 zips of the pair.
 flat_sidecar_digest=""
 if [ "${flat}" = yes ]; then
   flat_checksum="$(cut -d' ' -f1 < "dist/cleanlanguage-flat-${dry_version}.zip.sha256")"

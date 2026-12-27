@@ -5715,7 +5715,7 @@ class SharedTextTest(unittest.TestCase):
     def test_the_first_flat_version_is_1_pinned_value_in_every_carrier(self):
         # The flat latch: the 4 tools assign FIRST_FLAT_VERSION, and tools/release-dry-run.sh and
         # tools/release-package.sh each mirror it in their 1 first_flat_version line, 6 carriers. The value is pinned
-        # here, the empty string, so a copy cannot drift and a later change to it is a deliberate test change;
+        # here, 1.0.20, so a copy cannot drift and a later change to it is a deliberate test change;
         # whatever value is pinned, it is empty or X.Y.Z in canonical form, each part with no leading zero and of at
         # most 18 digits (empty_or_canonical). The rule is tried on planted values first: it allows the empty string
         # and exactly the other planted values that comparable_version of tools/release-dry-run.sh reads, so not
@@ -5727,7 +5727,7 @@ class SharedTextTest(unittest.TestCase):
                 script = (Path(__file__).resolve().parent / name).read_text(encoding="utf-8")
                 mirrored = re.findall(r"^first_flat_version=(.*)\n", script, re.M)
                 self.assertEqual(mirrored, [f'"{values["tools/set-release-links.py"]}"'])
-        self.assertEqual(set(values.values()), {""}, values)
+        self.assertEqual(set(values.values()), {"1.0.20"}, values)
 
         def empty_or_canonical(value: str) -> bool:
             return re.fullmatch(r"|(?:0|[1-9][0-9]{0,17})(?:\.(?:0|[1-9][0-9]{0,17})){2}", value) is not None
@@ -5853,8 +5853,8 @@ class SharedTextTest(unittest.TestCase):
 
     def test_an_armed_latch_is_reached_or_next(self):
         # The value each tool carries is the empty string, a version not above the SKILL.md version, or the next
-        # patch version after it. The rule is tried on planted values first, so the case does not hold only because
-        # the value is empty.
+        # patch version after it. The rule is tried on planted values first, so the case does not hold only for
+        # the value that the tools carry.
         skill = Path(__file__).resolve().parent.parent / "cleanlanguage/skills/cleanlanguage/SKILL.md"
         text = skill.read_text(encoding="utf-8")
         current = gate.SKILL_VERSION.match(gate.VERSION_LINE.search(text).group(0)).group(1)
