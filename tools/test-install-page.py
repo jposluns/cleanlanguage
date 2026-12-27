@@ -603,7 +603,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "57791a1b641de3cd1fe1384da01331ab9ff6398210b0c3499b409f3aa3f223a4"
+GATE_SHA256 = "2f7c927a1c6f79548c29a166d90be2560c4e3522d84e1d41679a5c582fe75ffe"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -762,7 +762,7 @@ COPY_NO_ID = ("the id {}, which a Copy button names, stands on {} of the page's 
               "INERT_ELEMENTS.")
 BLOCK_SIZE = "say-chat holds 1,501 characters, more than 1,500."
 BLOCK_LINE = "say-code differs from say-chat on line {}; only line 3 may differ"
-BLOCK_SAME = "line 3 of say-code is the same as line 3 of say-chat; it must differ, and end with the plugin sentence"
+BLOCK_SAME = "line 3 of say-code is the same as line 3 of say-chat; it must end with the plugin sentence"
 BUTTON_SIZE = "the button says "
 NO_BUTTON = "a elements with the id get, not 1, the download button"
 HOSTED = "the hosted zip of release"
@@ -1783,7 +1783,7 @@ CASES = [
     # name in a th, in a strong or in a span, with a no-break space or a space after it or in lower case, and as a
     # row of 2 cells, of 4 cells or of 3 th; so do a 2nd row for Microsoft 365 Copilot with 2 spaces together in
     # its name, a 2nd tr in the thead, a 2nd thead, a group row without colspan, a link in a th of the head row or
-    # of a group row, and a name with another element after it than the span with the class sub alone, with a link
+    # of a group row, and a name with another element after it than the span with the class sub alone, with a strong
     # in that span or with text after it.
     *[(f"a 2nd row for Gemini {what}, offering the skill zip, the outline following",
        row_before_gemini(f"<tr>{cells}</tr>", ". 4 tr\n" + lines), (1, (words,)))
@@ -1973,7 +1973,8 @@ CASES = [
         (1, ("the Copy button for say-code stands in no pre.", 'data-copy="say-code" aria-label="Copy the block for '
              'CLAUDE.md or AGENTS.md" hidden' + HIDES))),
     # block_problems(): the chat block holds 1,500 characters at most, and the code block differs from it only on
-    # line 3, which ends with the plugin sentence. A line 3 that is the same in both has a message of its own.
+    # line 3, which ends with the plugin sentence. A line 3 that is the same in both and does not end with that
+    # sentence has a message of its own.
     ("the chat block at 1,500 characters, the outline following",
         follow(CHAT_LINE_END, CHAT_LINE_END + "xx", CHAT_LINE_END, CHAT_LINE_END + "xx"), 0),
     ("the chat block at 1,501 characters, the outline following",

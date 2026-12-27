@@ -776,8 +776,8 @@ the person who reads that diff. In those matters the rules leave this open. No r
 address in ``div.doc`` but those named above and, by rule j, that of the download button, so
 the address of a help link may change with the outline. Rule b holds that the words of a
 row's link and its address agree, and, while the outline records no flat zip, the 3 rows of
-``FILE_ROWS``; which kind any other row offers is left to the outline, so the row Claude Code
-changed from "Plugin" to "Skill", with the address of the skill zip, passes. Rules c and g
+``FILE_ROWS``; which of ``ROW_KINDS`` any other row offers is left to the outline, so the row Claude
+Code changed from "Plugin" to "Skill", with the address of the skill zip, passes. Rules c and g
 hold the 2 plugin lines and, in the published state, the 2 hash commands, and no rule reads a
 command in another element. Rule e holds that the 2 blocks agree but on line 3, and of their
 words only the end of line 3 of ``say-code``; it limits the length of ``say-chat`` alone.
@@ -2672,8 +2672,8 @@ def block_problems(where: str, parser: PageParser) -> list[str]:
     differs = next((number for number in range(1, max(len(first), len(second)) + 1)
                     if number != 3 and first[number - 1:number] != second[number - 1:number]), None)
     if differs is None and second[2:3] == first[2:3] != [] and not second[2].endswith(PLUGIN_SENTENCE):
-        problems.append(f"{where}: line 3 of {BLOCKS[1]} is the same as line 3 of {BLOCKS[0]}; it must differ, and "
-                        f"end with the plugin sentence, {PLUGIN_SENTENCE!r}.")
+        problems.append(f"{where}: line 3 of {BLOCKS[1]} is the same as line 3 of {BLOCKS[0]}; it must end with the "
+                        f"plugin sentence, {PLUGIN_SENTENCE!r}.")
     elif differs is not None or not second[2:3] or not second[2].endswith(PLUGIN_SENTENCE):
         problems.append(f"{where}: {BLOCKS[1]} differs from {BLOCKS[0]} on line {differs or 3}; only line 3 may "
                         f"differ, and it ends with the plugin sentence, {PLUGIN_SENTENCE!r}.")

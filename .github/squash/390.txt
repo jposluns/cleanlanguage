@@ -29,7 +29,9 @@ Microsoft 365 Copilot, #pick around the table, #other-ways and
 #technical on the group Development tools and its heading, #other-ai
 on the list of instruction files, #chat on the heading Chat
 assistants and #instruction-file on the first paragraph of the first
-fold. #get is the download button, #plugin the Plugin box. The outline
+fold. #get is the download button, #plugin the Plugin box. #check, the
+block of the hash command in the published state, stood on the page
+before, and the outline does not record it as kept. The outline
 records 10 ids as retired, and none of them stands on the page:
 #check-mac, #check-linux, #plugin-install, #published-checksum,
 #moved, #test, #specimen, #how-to-use, #spelling and #assurance. The 5
@@ -119,7 +121,9 @@ what the span says is no part of the name. Any other tr fails, with the
 3 forms in short, and so do 2 rows whose names are equal without regard
 to letter case. While the outline records no flat zip, the rows that
 offer the instruction file are exactly Gemini, Microsoft 365 Copilot and
-Perplexity, in that order. A comment in the text of an element of
+Perplexity, in that order. That rule also lists site/downloads/, which
+may hold no zip but the skill, plugin and flat zips of a version and the
+zip that the outline records. A comment in the text of an element of
 MAY_HIDE changes nothing where it holds no tag: the gate matches the
 start tags of meta, link and base in the raw text of the page too.
 
