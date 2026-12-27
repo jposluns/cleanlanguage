@@ -228,7 +228,7 @@ Behaviour:
     names, and, when that version is due (flat_due), its 2 flat files (the
     flat side, below); no file of an older kept pair is read. The committed skill zip of that version, when
     it is hosted, is held to the skill line of the committed ``SHA256SUMS``,
-    each committed ``.zip.sha256`` sidecar of that version's 2 zips is held
+    each committed ``.zip.sha256`` sidecar of its skill zip and its plugin zip is held
     to its zip's digest and name, '<digest>  <zip name>' with 1 LF (to
     that zip's line in ``SHA256SUMS`` when the zip
     is absent), and such a sidecar that is not a regular file, a broken
@@ -317,7 +317,7 @@ Exit codes:
      its skill line and plugin line name different versions, the hosted
      plugin zip it names does not hash to its plugin line, the hosted
      version's skill zip, when hosted, does not hash to its skill line, a
-     hosted ``.zip.sha256`` sidecar of that version's 2 zips
+     hosted ``.zip.sha256`` sidecar of its skill zip and its plugin zip
      does not give its zip's digest and name, or a file of the hosted
      version's pair is missing
      while another of its pair files is hosted, the hosted version is at or
@@ -1650,8 +1650,8 @@ def check_plugin_side(version: str, redirects: str, pending: bool, current: str 
     layout is refused whenever ``version`` is at or above the latch, and the plugin-only layout whenever the hosted
     version is at or above it or the release due (``current``, the SKILL.md version, in the pre-tag state;
     ``version`` otherwise) is above it (above_first_paired), in the pre-tag window as in the published state; in
-    every state a hosted pair file of the hosted version pulls in the rest of its pair, and a hosted sidecar of that
-    version's 2 zips is held to its zip's digest,
+    every state a hosted pair file of the hosted version pulls in the rest of its pair, and a hosted sidecar of its
+    skill zip and its plugin zip is held to its zip's digest,
     or to that zip's line in SHA256SUMS when the zip is absent. The flat side: a hosted version that is due
     (flat_due) is whole only with its 2 flat files, each read as a regular file (exit 3 otherwise), and its flat
     sidecar is held to the digest and name of the flat zip beside it. In the published state, when ``version`` is
@@ -1744,7 +1744,7 @@ def check_plugin_side(version: str, redirects: str, pending: bool, current: str 
             # The hosted skill side of the paired layout, checked locally when its files are committed: the hosted
             # version's skill zip is held to the skill line of SHA256SUMS (in the published state that line is held
             # below to the published skill digest, so the committed zip binds to the published asset), and each
-            # committed .zip.sha256 sidecar of the hosted version's 2 zips is held to its zip's digest and name,
+            # committed .zip.sha256 sidecar of its skill zip and its plugin zip is held to its zip's digest and name,
             # '<digest>  <zip name>' with 1 LF; no zip or sidecar of any other hosted version is read. A sidecar
             # whose zip is absent is held to that zip's line in SHA256SUMS, so a lone sidecar is still read, and such
             # a sidecar that is not a regular file, a broken symbolic link included, exits 3 like every other file

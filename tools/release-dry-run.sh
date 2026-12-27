@@ -884,7 +884,9 @@ fi
 # planned state, so the dry run fails on it instead of evicting it, and a
 # lone plugin zip at or above FIRST_PAIRED_VERSION is a rollback of the
 # hosted skill side, never a pre-pair layout, so the dry run fails on it too
-# instead of evicting it, as it does on a lone plugin zip below that version
+# instead of evicting it (its message names first_flat_version when flat_due
+# reads the version of that zip as due), as it does on a lone plugin zip below
+# FIRST_PAIRED_VERSION
 # while the SKILL.md version at HEAD is above it (above_first_paired), since
 # each release above it follows a flip that hosted the pair before. A regular
 # file of either family whose version is not X.Y.Z in canonical form, each
@@ -1009,6 +1011,8 @@ for previous in "${family_files[@]}"; do
     fail "site/downloads/ hosts an incomplete pair of version ${found_version}; from version ${first_flat_version} every hosted pair is complete with its flat zip, the 3 zips and a .zip.sha256 sidecar beside each, so the dry run stops instead of evicting it"
   elif [ "${paired}" = yes ]; then
     fail "site/downloads/ hosts an incomplete pair of version ${found_version}; in the paired layout every hosted pair is complete, both zips and both .zip.sha256 sidecars, so the dry run stops instead of evicting it"
+  elif ! below_first_paired "${found_version}" && flat_due "${found_version}"; then
+    fail "site/downloads/ hosts the plugin zip of version ${found_version} without its pair; from version ${first_flat_version} a hosted version is a complete pair with its flat zip, in the pre-tag window as in the published state, so the dry run stops instead of evicting it"
   elif ! below_first_paired "${found_version}"; then
     fail "site/downloads/ hosts the plugin zip of version ${found_version} without its pair; from version ${first_paired_version} a hosted version is a complete pair, in the pre-tag window as in the published state, so the dry run stops instead of evicting it"
   elif ! comparable_version "${version}"; then

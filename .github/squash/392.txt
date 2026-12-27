@@ -5,11 +5,13 @@ cleanlanguage-flat-<version>.zip and its .sha256: the files of the
 skill zip at the top level, with no cleanlanguage/ folder, for tools
 that refuse a zip with a folder. The 7 other assets keep their names,
 SHA256SUMS keeps its 2 lines and does not name the flat zip, and a
-version before 1.0.20 gets none. No version is raised: the published
-release stays 1.0.19, and no page of the site names the flat zip yet.
+version before 1.0.20, or not X.Y.Z in canonical form, gets none. No
+version is raised: the published release stays 1.0.19, and no page of
+the site names the flat zip yet.
 
 tools/release-package.sh builds the flat zip and its .sha256, 9
-outputs, for a version that is due: one not below first_flat_version,
+outputs, for a version that is due: X.Y.Z in canonical form, each
+number of at most 18 digits, and not below first_flat_version,
 1.0.20. It refuses a flat zip whose entries are not the skill zip's,
 in name without cleanlanguage/ and in bytes. It removes each regular
 file in dist/ at a flat name of any version, and refuses any other
@@ -77,13 +79,14 @@ likewise: no state but the published one requests a flat asset.
 
 tools/test-release-dry-run-refs.py: 6 cases run the dry run with
 stand-ins and a planted first version and 2 with the real tools on a
-hosted tree; the hosted-version case gains a 5th run.
+hosted tree; the hosted-version case gains a 5th and a 6th run.
 
 tools/test-build-site.py holds the new advice in 1 refusal.
 
-Limits that the tools state: checks 9 and 7 hold a hosted flat zip
-only to its own sidecar; --flat-checksum and the published state of
-the live gate hold it to the release, and in the pre-tag window no
+Limits that the tools state: check 9 holds a hosted flat zip only to
+its own sidecar, and check 7 demands the sidecar and its header rule
+and reads no digest; --flat-checksum and the published state of the
+live gate hold the zip to the release, and in the pre-tag window no
 gate does. No gate opens an archive to compare the flat zip with the
 skill zip. Check 9 does not see a flat name that is not written out,
 such as one with :version. The 2 scripts read a version with a number

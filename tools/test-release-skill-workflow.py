@@ -3302,9 +3302,10 @@ RELEASE_ASSETS = ["cleanlanguage.zip", "cleanlanguage.zip.sha256", "cleanlanguag
                   "cleanlanguage-1.0.15.zip.sha256", "cleanlanguage-plugin-1.0.15.zip",
                   "cleanlanguage-plugin-1.0.15.zip.sha256", "SHA256SUMS"]
 FLAT_ASSETS = ["cleanlanguage-flat-1.0.15.zip", "cleanlanguage-flat-1.0.15.zip.sha256"]
-# 4 states of the 2 flat names in dist/, none of which is both as regular
+# 6 states of the 2 flat names in dist/, none of which is both as regular
 # files or both absent.
-HALF_STAGED = ("the zip alone", "the .sha256 alone", "the zip as a symbolic link", "the .sha256 as a folder")
+HALF_STAGED = ("the zip alone", "the .sha256 alone", "the zip as a symbolic link", "the .sha256 as a folder",
+               "the .sha256 as a symbolic link", "the zip as a dangling symbolic link alone")
 FLAT_DIST_REFUSAL = ("dist/ holds cleanlanguage-flat-1.0.15.zip or cleanlanguage-flat-1.0.15.zip.sha256, but not"
                      " both as regular files; the packager writes both or neither.")
 
@@ -3348,6 +3349,12 @@ class FlatZipTest(WorkflowStepTest):
             self.stage_flat("1.0.15")
             sums_path.unlink()
             sums_path.mkdir()
+        elif state == "the .sha256 as a symbolic link":
+            self.stage_flat("1.0.15")
+            sums_path.replace(self.root / "elsewhere.sha256")
+            sums_path.symlink_to(self.root / "elsewhere.sha256")
+        elif state == "the zip as a dangling symbolic link alone":
+            zip_path.symlink_to(self.root / "absent.zip")
         else:
             raise AssertionError(state)
 

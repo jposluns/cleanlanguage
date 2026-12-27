@@ -110,8 +110,9 @@ What it updates
   ``site/downloads/cleanlanguage-flat-<version>.zip`` must exist and hash
   to that value (check_hosted_flat), and the run writes the flat sidecar
   from it beside the 2 others, while ``SHA256SUMS`` stays 2 lines. Check 9
-  and check 7 hold a hosted flat zip only to its own sidecar, so this
-  option is what holds the committed flat zip to the published digest.
+  holds a hosted flat zip only to its own sidecar, and check 7 demands the
+  sidecar and its header rule and reads no digest, so this option is what
+  holds the committed flat zip to the published digest.
   ``--flat-checksum`` is refused (exit 2) without ``--plugin-checksum`` and
   for a version that is not due. Every other hosted version that is due
   holds its 6 files, the flat sidecar giving the flat zip's digest
@@ -640,8 +641,9 @@ def check_hosted_skill(version: str, checksum: str) -> None:
 def check_hosted_flat(version: str, flat_checksum: str | None) -> None:
     """Refuse unless the flat zip of a run with --plugin-checksum is as due. For a version that is not due
     (flat_due) flat_checksum must be None. For a version that is due it must be given, and
-    site/downloads/cleanlanguage-flat-<version>.zip must be a regular file that hashes to it: check 9 and check 7
-    hold a hosted flat zip only to its own .zip.sha256 sidecar, which this run writes from flat_checksum."""
+    site/downloads/cleanlanguage-flat-<version>.zip must be a regular file that hashes to it: check 9 holds a hosted
+    flat zip only to its own .zip.sha256 sidecar, which this run writes from flat_checksum, and check 7 demands that
+    sidecar and its header rule and reads no digest."""
     name = f"site/downloads/cleanlanguage-flat-{version}.zip"
     if not flat_due(version):
         if flat_checksum is not None:

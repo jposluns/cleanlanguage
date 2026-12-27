@@ -4399,7 +4399,9 @@ class HostedFlatStatesTest(unittest.TestCase):
                          "hosted under site/downloads/."),) * 3),
             ("site/_redirects names a flat path", "fff",
              published(lambda: self.pair_redirects("1.0.14", extra=f"/flat /downloads/{flat} 302\n")),
-             (check_9_alone(f"site/_redirects holds the skill-side line '/flat /downloads/{flat} 302', but the "
+             (check_9_alone(f"site/_redirects holds the line '/flat /downloads/{flat} 302', which names a flat zip; no "
+                            "line of site/_redirects may name one\n"
+                            f"  - site/_redirects holds the skill-side line '/flat /downloads/{flat} 302', but the "
                             "hosted pair is version 1.0.14"),) * 3),
             ("a page names the flat zip of the current version", "fpp",
              published(lambda: self.name_on_page("1.0.14")),
@@ -5722,9 +5724,12 @@ class SharedTextTest(unittest.TestCase):
         # 1.1, which version_key does not read either, and not a part of 19 digits, which version_key does read. The
         # writer gives its own value to the check 7 module it runs, shown with a planted value that differs from the
         # value the writer carries, whatever that is: that value with .0 after it.
-        # When a version is bumped and is not to carry the flat zip after all, the value moves in the 6 carriers, in
-        # the literal pinned here with this comment, and in the sentences of README.md and site/README.md that name
-        # it.
+        # When a version is bumped and is not to carry the flat zip after all, the value moves in the 6 carriers and
+        # in the literal pinned here with this comment. The new value may only be the empty string, a version not
+        # above that of SKILL.md, or its next patch version (test_an_armed_latch_is_reached_or_next). The move
+        # belongs in the bump, before the tag: the packager reads its first_flat_version when it builds the release.
+        # The sentences of README.md and site/README.md that name the value move with it, and with the empty string
+        # they go; no test holds those sentences.
         values = {relative: assignment_text(relative, "FIRST_FLAT_VERSION") for relative in LATCH_TOOLS}
         for name in ("release-dry-run.sh", "release-package.sh"):
             with self.subTest(name):
@@ -6838,8 +6843,9 @@ class FlatWriterTest(unittest.TestCase):
 
     def test_a_flip_with_a_mismatched_flat_zip_is_refused(self):
         # The committed flat zip is held to --flat-checksum: another digest is refused. So is a flat zip swapped
-        # together with its sidecar after the flip, a tree that check 9 and check 7 pass, since both hold the flat
-        # zip only to its own sidecar. A flat zip that is absent or a symbolic link is refused too.
+        # together with its sidecar after the flip, a tree that check 9 and check 7 pass, since check 9 holds the
+        # flat zip only to its own sidecar and check 7 reads no digest. A flat zip that is absent or a symbolic link
+        # is refused too.
         self.plant(self.next)
         skill, plugin = self.commit_pair_zips()
         flat_sum = self.host_flat(self.next, b"flat zip bytes\n", sidecar=False)
