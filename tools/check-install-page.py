@@ -10,7 +10,7 @@ it is any other. The gate holds the page in 3 layers: the whole page, with what 
 its content (checks 1, 2, 5, 6, 8 and 9); the content itself, ``div.doc``, line by line against
 the outline, ``tools/install-page-outline.txt`` (check 4); and 10 rules of what that content
 means, which hold whatever the outline says and read the whole page where they do not say
-otherwise (checks 3 and 4). It also holds ``site/_headers`` and ``site/_redirects`` (check 7)
+otherwise, and then ``div.doc`` alone (checks 3 and 4). It also holds ``site/_headers`` and ``site/_redirects`` (check 7)
 and refuses a server entry point (check 10). The 5 old
 ``site/install/<family>/index.html`` pages are folded into the page, each path
 301-redirecting to ``/install/`` (check 7).
@@ -34,8 +34,9 @@ What it verifies
    class or attribute on 1 of them fails; and no text other than whitespace
    sits directly in that body, ``main`` or ``div.wrap``. Every element
    counts, shown or hidden. The page holds exactly 1 element with the class
-   ``doc``, that ``div.doc``, which the outline and rules h and j read
-   (``pinned_doc``). The page holds exactly 1 ``h1``, as the parser
+   ``doc``, that ``div.doc``, which the outline, rules h and j and the 2nd
+   run of the 10 rules read (``pinned_doc``). The page holds exactly 1
+   ``h1``, as the parser
    reads it. Because a browser can move into the body, above its first
    element, what that pin does not read, the page holds, shown or hidden, no
    element outside every element but ``html``, no element directly in that
@@ -59,7 +60,8 @@ What it verifies
    check 4 reads it); and the id ``instruction-file`` (``FILE_ID``) is on
    the first ``p`` directly in the first ``details`` of the page.
    ``load_outline`` exits 3 unless the 2 records
-   give ids with 1 space between them and no id twice in the 2.
+   give ids with 1 space between them and no id twice in the 2. Check 4
+   runs this check, as its rule i, a 2nd time on ``div.doc`` alone.
 4. The page's content and what it means. The outline holds what ``div.doc``
    holds (``outline_problems``): ``outline_lines`` writes 1 line for that
    ``div`` and for each element and each text in it, in the order of the
@@ -89,7 +91,19 @@ What it verifies
    and the outline together still fails them. Each reads the whole page,
    and a row is a ``tr`` that holds exactly 3 ``td`` elements directly and
    no other element (``page_rows``), named by the text directly in its
-   first cell.
+   first cell. Where check 1 pins that ``div.doc``, the 10 rules then run a
+   2nd time on that ``div`` alone, with what it holds and nothing else of
+   the page (``doc_view``), so what a rule asks to be on the page stands in
+   ``div.doc``: a plugin line, a block, a hash command, a row that offers
+   the instruction file, the row with the id ``copilot``, a kept id or the
+   id that a link of ``div.doc`` names does not count where it stands only
+   in ``header.mast`` or in the body after ``main``, shown or hidden. So a
+   link in ``div.doc`` to an id outside it, such as ``#main-content``,
+   fails. A problem of the 2nd run that the page has already is not given
+   again, and any other starts with the words of ``DOC_ALONE``. In that
+   view check 1 pins nothing, so there rules h and j leave what they read
+   of that ``div.doc`` to the 1st run. Rule a asks for no link to be on the
+   page, so its 2nd run refuses no page that its 1st passes.
 
    a. ``link_problems``: each link whose address, its query and fragment
       set aside, ends in ``.zip`` in any letter case is exactly the address
@@ -160,7 +174,10 @@ What it verifies
       or ``aria-hidden="true"``, a class of ``HIDING_CLASSES``, a tag of
       ``HIDING_ELEMENTS`` or a ``dialog`` without ``open``) but 1 of
       ``MAY_HIDE``, with exactly its attributes, its place and its text; any
-      other is named and fails, in a closed ``details`` too. A ``details``
+      other is named and fails, in a closed ``details`` too, with the first
+      thing by which it differs from the 1 entry of its tag (its
+      attributes, the element around it, its text or its place;
+      ``hide_faults``) or as a tag that no entry has. A ``details``
       without ``open`` hides what it holds outside its first ``summary``, as
       rule h holds the 2 folds. Each ``h1``, ``table``, ``a`` with the id
       ``get`` and ``summary`` reads as shown and holds text that no element
@@ -170,19 +187,31 @@ What it verifies
       for which text whose only hiding is 1 closed ``details`` counts too.
       Where check 1 pins that ``div.doc`` (``pinned_doc``), each of those 6
       kinds of element stands in it, so an ``h1``, a ``table``, the download
-      button, a ``summary`` or such a ``pre`` in ``header.mast`` fails.
-      None of those texts holds a character of ``UNSEEN`` but the no-break
+      button, a ``summary`` or such a ``pre`` in ``header.mast`` fails. The
+      2nd run of the rules does not stand in for that list: no rule asks
+      for an ``h1`` or a ``summary``, so for 1 of them in ``header.mast``
+      that run gives nothing.
+      None of the texts read holds a character of ``UNSEEN`` but the no-break
       space: the rule does not judge where such a character shows, so it
       refuses a zero-width space and a bidi formatting character, and also
       a soft hyphen or a variation selector (U+FE0F) that hides nothing
-      where it stands. Each such button carries ``hidden``. Each ``a`` with
-      the id ``get`` has exactly the address of the skill zip of the
-      version of ``site-src/release.json``. And 1 ``details`` holds a link
+      where it stands. It reads each text as ``html.parser`` gives it, with
+      each character reference replaced by ``html.unescape``, which gives
+      no character for a numeric reference to U+0001 to U+0008, U+000B,
+      U+000E to U+001F or U+007F: such a control character fails as the
+      character itself, and written as ``&#x1F;`` or ``&#1;`` the rule does
+      not see it and the page passes. Each ``button`` with ``data-copy``
+      carries ``hidden``. Each ``a`` with the id ``get`` has exactly the
+      address of the skill zip of the version of
+      ``site-src/release.json``. And 1 ``details`` holds a link
       to each of the 3 instruction files, ``/downloads/`` and the name of
       ``FULL_FILE`` or of a file of ``SIZE_LIMITS``, each with text that is
       more than whitespace and characters of ``UNSEEN``, text whose only
       hiding is 1 closed ``details`` counted; in the text of such a link
-      the rule refuses no character.
+      the rule refuses no character, but where the link stands in 1 of the
+      parts whose text it reads: in the ``summary`` of that ``details`` a
+      zero-width space in such a link fails as a character of the
+      ``summary``.
 
    Rules f and g hold other things in each release state.
    ``tools/test-install-page.py`` runs the cases of each state in that
@@ -708,14 +737,21 @@ a ``?v=`` token of 1 under ``/assets/baseline/`` to the pinned version.
 differs from a fresh build; this gate runs no build. Inside ``div.doc`` an edit that changes
 the page and the outline together passes the comparison of check 4, and then only the 10
 rules and checks 1, 2, 3, 5, 6, 8 and 9 hold, each only what it states; such an edit shows in
-the diff of the outline, which rests on review. Rule d restates what ``copy.js`` copies and
+the diff of the outline, which rests on review. So a part that an edit takes out of
+``div.doc`` and out of the outline together passes where no rule asks for it: each Copy
+button, the help link in the third cell of a row, and the ids ``where`` and ``always``,
+which the outline does not record as kept. Rule j does not see a control character that the
+page writes as a numeric character reference for which ``html.unescape`` gives no character
+(rule j). Rule d restates what ``copy.js`` copies and
 does not read that script. Rule j reads what hides from the static markup alone: a class
 outside ``HIDING_CLASSES`` passes it, whatever a stylesheet rule does with that class. Rule f
 holds the hosted skill zip to the record's checksum in the published state only, and reads
 of the 3 instruction files (``FULL_FILE`` and ``SIZE_LIMITS``) only their sizes, in bytes or,
 read as UTF-8, in characters, and no other file under ``site/downloads/``. An end tag closes
 here the open element it names and every element opened inside it, and check 8
-refuses an end tag that closes an element other than the innermost, so it
+refuses an end tag that closes an element other than the innermost, unless each
+element that it closes inside its own is an ``html``, ``head`` or body or 1
+that ``IMPLIED_ENDS`` lets end there, so it
 refuses these end tags, whose possible browser repairs can hide markup that the
 gate reads as visible: an end tag a browser may ignore because its element is
 not in scope (``</div>`` inside a table cell, which can leave a hiding ``div``
@@ -1056,6 +1092,9 @@ SUM_VALUE = re.compile(r"[0-9A-Fa-f]{64}")
 # line terminators of ECMAScript (copied_text).
 JS_SPACE = ("\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f"
             "\u205f\u3000\ufeff")
+# The words that start a problem that 1 of the 10 rules gives only on its 2nd run, on the div.doc that check 1 pins
+# alone (doc_view, check_install_page).
+DOC_ALONE = "in the div.doc that check 1 pins, read without the rest of the page, "
 
 INLINE_RULE = (
     "the site's own pages must not use inline code (template specification, section 5), and this gate "
@@ -1131,7 +1170,8 @@ def inert_elements() -> tuple[str, ...]:
 # may put it off-screen until it has focus, depending on its containing block. Classes that the rules of baseline.css
 # give display: none, or clip: rect(0 0 0 0) with width: 1px and height: 1px, only as a descendant (.scheme .sun and
 # .scheme .moon, th .grp in a table.matrix with data-one-grp, .figure .stack, .figure .wide, .family .cards .cname,
-# .family .sig .pre and .post, and img.only-light in the dark scheme) are not listed.
+# .family .sig .pre and .post, and img.only-light in the dark scheme) are not listed. Nor is navmenu-panel, which
+# baseline.css gives display: none by itself, in print only ("@media print { .navmenu-panel { display: none; } }").
 HIDING_CLASSES = ("vh", "visually-hidden", "only-dark", "skip")
 # The HTML standard's rendering rules may hide these with no stylesheet: display: none on datalist, rp, script and
 # title, and on noscript when scripting is on. The parser here reads each as an element that can hold the checked
@@ -1412,11 +1452,11 @@ class PageParser(HTMLParser):
         # value (outline_lines), "hidden" whether the element reads as hidden, by a closed details too, "text"
         # whether it holds visible text that no element hides, "chars" its text that no element hides, and "folded"
         # the text in it whose only hiding is 1 closed details, which a reader sees once that fold is opened
-        # (shown_problems).
+        # (shown_problems), and "inert" whether it stands inside an element of INERT_ELEMENTS (doc_view).
         self.elements.append(
             {"tag": tag, "classes": classes, "id": attrs.get("id"), "hidden": hiding, "order": self.order,
              "parent": parent["order"] if parent else None, "text": False, "chars": "",
-             "attrs": tuple(attrs), "values": attrs, "folded": "",
+             "attrs": tuple(attrs), "values": attrs, "folded": "", "inert": inert,
              "written": tuple((k.lower(), v) for k, v in attrs_list)}
         )
         self.nodes.append((len(self.stack), self.elements[-1]))
@@ -2051,8 +2091,8 @@ def opening_path(parser: PageParser) -> list[dict]:
 
 def pinned_doc(parser: PageParser) -> dict | None:
     """The div.doc that check 1 pins, the last element of opening_path(); None where the page gives no such path.
-    outline_lines(), fold_problems() and shown_problems() read this element, and opening_problems() refuses a
-    page on which another element carries the class doc."""
+    outline_lines(), fold_problems(), shown_problems() and doc_view() read this element, and opening_problems()
+    refuses a page on which another element carries the class doc."""
     path = opening_path(parser)
     return path[-1] if path else None
 
@@ -2077,7 +2117,7 @@ def opening_problems(where: str, parser: PageParser) -> list[str]:
     docs = sum("doc" in element["classes"] for element in parser.elements)
     if docs != 1:
         problems.append(f"{where}: {docs} elements of the page carry the class doc; only the div.doc that check 1 "
-                        "pins may carry it, the 1 element that the outline and rules h and j read (pinned_doc).")
+                        "pins may carry it, the 1 element that the outline and the 10 rules read (pinned_doc).")
     around: list[dict] = []
     parent = path[-1]["parent"]
     while parent is not None:
@@ -2657,30 +2697,44 @@ def seen_text(record: dict, folded: bool = False) -> str:
     return record["folded"] if folded else ""
 
 
-def may_hide(parser: PageParser, element: dict) -> bool:
-    """Whether an element is 1 of MAY_HIDE, by 3 comparisons with an entry. Its tag, the tag of the element
-    directly around it, the value that this element gives the attribute that the entry names (None where the
-    entry names none), and all that it holds are the entry's: it holds 1 text, the entry's, and nothing else. Its
-    attributes are the entry's, each with the entry's value, any value read as None where the entry gives None.
-    And, where the entry asks it, nothing follows it in the element around it."""
-    around = next((holder for holder in parser.elements if holder["order"] == element["parent"]), None)
-    if around is None:
-        return False
+def hide_faults(parser: PageParser, element: dict) -> list[str]:
+    """For each entry of MAY_HIDE, the first thing by which an element differs from it, in this order, or "" where
+    it differs in nothing. "its tag". "its attributes": they are the entry's, each with the entry's value, any
+    value read as None where the entry gives None. "the element around it": the tag of the element directly around
+    it, and the value that this element gives the attribute that the entry names (None where the entry names
+    none). "its text": all that it holds is 1 text, the entry's, and nothing else. "its place": where the entry
+    asks it, nothing follows it in the element around it. shown_problems() gives it only elements of the div.doc
+    that check 1 pins, each of which has an element around it."""
+    around = next(holder for holder in parser.elements if holder["order"] == element["parent"])
     held = held_nodes(parser, element)
     last = held_nodes(parser, around)[-len(held) - 1][1] is element
-    return any(
-        (element["tag"], around["tag"], around["values"].get(asked), [node for _, node in held])
-        == (tag, holder, wanted, [text])
-        and {name: None if attributes.get(name, "") is None else value
-             for name, value in element["values"].items()} == attributes
-        and (last or not ends)
-        for tag, attributes, (holder, asked, wanted), ends, text in MAY_HIDE)
+    faults: list[str] = []
+    for tag, attributes, (holder, asked, wanted), ends, text in MAY_HIDE:
+        if element["tag"] != tag:
+            faults.append("its tag")
+        elif {name: None if attributes.get(name, "") is None else value
+              for name, value in element["values"].items()} != attributes:
+            faults.append("its attributes")
+        elif (around["tag"], around["values"].get(asked)) != (holder, wanted):
+            faults.append("the element around it")
+        elif [node for _, node in held] != [text]:
+            faults.append("its text")
+        else:
+            faults.append("" if last or not ends else "its place")
+    return faults
+
+
+def may_hide(parser: PageParser, element: dict) -> bool:
+    """Whether an element is 1 of MAY_HIDE: it differs in nothing from 1 entry (hide_faults)."""
+    return "" in hide_faults(parser, element)
 
 
 def shown_problems(where: str, parser: PageParser) -> list[str]:
     """What hides and what must show, as the parser reads the static markup. Each element in the div.doc that
     check 1 pins (pinned_doc), that div included, that is_hiding_element() reads as hiding and that is none of
-    MAY_HIDE (may_hide), named by its start tag. Each of these that holds no text but whitespace and characters of
+    MAY_HIDE (may_hide), named by its start tag and, where exactly 1 entry of MAY_HIDE has its tag, by the first
+    thing by which it differs from that entry (hide_faults), or as a tag that no entry has. Each of these that
+    holds no text but whitespace and characters of
     UNSEEN (seen_text), or whose text holds a character of UNSEEN other than the no-break space: an h1, a table, an
     a with the id get and a summary, each read with no closed details around it; and a pre that holds a button
     with data-copy and an element with the id that such a button names, each read with the text whose only hiding
@@ -2689,7 +2743,7 @@ def shown_problems(where: str, parser: PageParser) -> list[str]:
     (release_addresses). And the page, where no details holds, for each of the 3 instruction files (FULL_FILE and
     SIZE_LIMITS), an a whose address is "/downloads/" and its name and that holds text that is more than whitespace
     and characters of UNSEEN, text whose only hiding is 1 closed details counted; in the text of such a link no
-    character is refused."""
+    character is refused, but where the link stands in 1 of the parts whose text is read, such as a summary."""
     version = release_record()[0]
     zip_url = release_addresses()[1]
     by_order = {element["order"]: element for element in parser.elements}
@@ -2700,9 +2754,12 @@ def shown_problems(where: str, parser: PageParser) -> list[str]:
         if isinstance(node, dict) and is_hiding_element(node["tag"], node["values"]) and not may_hide(parser, node):
             written = "".join(f" {name}" if value is None else f" {name}={json.dumps(value)}"
                               for name, value in node["written"])
+            faults = [fault for fault in hide_faults(parser, node) if fault != "its tag"]
+            differs = (f" From the {node['tag']} of MAY_HIDE it differs by {faults[0]}." if len(faults) == 1
+                       else "" if faults else f" MAY_HIDE holds no {node['tag']}.")
             problems.append(f"{where}: <{node['tag']}{written}> hides; in div.doc nothing may hide but a closed "
                             "details, as rule h holds it, and the elements of MAY_HIDE, each with exactly its "
-                            "attributes, its place and its text.")
+                            f"attributes, its place and its text.{differs}")
     # Each part whose text the rule reads, with that text and its element: the records of parser.h1 stand in the
     # order of the h1 elements of parser.elements.
     parts = [("the h1", seen_text(heading), element) for heading, element in zip(
@@ -2747,12 +2804,48 @@ def shown_problems(where: str, parser: PageParser) -> list[str]:
     return problems
 
 
+def doc_view(parser: PageParser) -> PageParser | None:
+    """The page as the 10 rules read it a 2nd time (check_install_page): a parser that holds only the div.doc that
+    check 1 pins (pinned_doc) and what that div holds, each element, text, link and h1 as the record that parser
+    gives it, with the ids and the in-page addresses of those elements alone; None where check 1 gives no such
+    div. The view holds no body, so pinned_doc() gives None for it, and there fold_problems() and shown_problems()
+    leave what they read of that div to the reading of the whole page."""
+    doc = pinned_doc(parser)
+    if doc is None:
+        return None
+    view = PageParser()
+    view.nodes = [(depth, node) for depth, node in parser.nodes if node is doc] + held_nodes(parser, doc)
+    view.elements = [node for _, node in view.nodes if isinstance(node, dict)]
+    held = {element["order"] for element in view.elements}
+    view.anchors = [anchor for anchor in parser.anchors if anchor["order"] in held]
+    view.h1 = [heading for heading, element in zip(
+        parser.h1, (element for element in parser.elements if element["tag"] == "h1")) if element["order"] in held]
+    view.id_counts = Counter(element["id"] for element in view.elements if element["id"] is not None)
+    view.id_live = {element["id"] for element in view.elements if element["id"] is not None and not element["inert"]}
+    view.hrefs = [element["values"].get("href", "") for element in view.elements
+                  if element["tag"] == "a" and not element["inert"]]
+    return view
+
+
+def rule_problems(where: str, parser: PageParser) -> list[str]:
+    """The 10 rules of check 4, a to j in that order, on 1 reading of the page: the whole page, or its doc_view()."""
+    problems = link_problems(where, parser) + row_kind_problems(where, parser)
+    problems += plugin_line_problems(where, parser) + copy_problems(where, parser)
+    problems += block_problems(where, parser) + size_problems(where, parser)
+    problems += hash_fold_problems(where, parser) + fold_problems(where, parser)
+    return problems + id_problems(where, parser) + shown_problems(where, parser)
+
+
 def check_install_page(text: str) -> list[str]:
     """Checks 1 to 6 and 8 on /install/: the checks that hold on the page as a whole (common_checks), the 1 h1,
     what stands around the page's content (opening_problems, outside_problems), the content itself, line by line
     (outline_problems), and the 10 rules of what that content means, which hold whatever the outline says
-    (link_problems, row_kind_problems, plugin_line_problems, copy_problems, block_problems, size_problems,
-    hash_fold_problems, fold_problems, id_problems, shown_problems)."""
+    (rule_problems: link_problems, row_kind_problems, plugin_line_problems, copy_problems, block_problems,
+    size_problems, hash_fold_problems, fold_problems, id_problems, shown_problems). The 10 rules run 2 times: on
+    the whole page, and, where check 1 pins a div.doc, on that div alone (doc_view), so that what a rule asks to
+    be on the page stands in that div, and a copy of it in header.mast or after main does not stand in for it.
+    A problem of the 2nd run that the page has already is not given again; any other of its problems is given
+    once, after the words DOC_ALONE."""
     parser = parse(text)
     where = WHERE
     problems = common_checks(where, text, parser)
@@ -2760,11 +2853,12 @@ def check_install_page(text: str) -> list[str]:
         problems.append(f"{where}: {len(parser.h1)} <h1> elements; exactly 1 is required.")
     problems += opening_problems(where, parser) + outside_problems(where, parser)
     problems += outline_problems(where, parser)
-    problems += link_problems(where, parser) + row_kind_problems(where, parser)
-    problems += plugin_line_problems(where, parser) + copy_problems(where, parser)
-    problems += block_problems(where, parser) + size_problems(where, parser)
-    problems += hash_fold_problems(where, parser) + fold_problems(where, parser)
-    return problems + id_problems(where, parser) + shown_problems(where, parser)
+    problems += rule_problems(where, parser)
+    view = doc_view(parser)
+    if view is not None:
+        problems += [f"{where}: {DOC_ALONE}{problem[len(where) + 2:]}"
+                     for problem in dict.fromkeys(rule_problems(where, view)) if problem not in problems]
+    return problems
 
 
 def decoded_segment(segment: str) -> str | None:
@@ -2946,8 +3040,9 @@ def main() -> int:
 
     print(
         "Every check of this gate passes.\n"
-        "This gate does not hold the address of a link in the header or the footer; tools/build-site.py --check "
-        "compares the built page with a fresh build."
+        "Of the address of a link in the header or the footer this gate holds only 1 that ends in .zip or .sha256 "
+        "or starts with /downloads/ or #, a javascript: URL and a ?v= token under /assets/baseline/; "
+        "tools/build-site.py --check compares the built page with a fresh build."
     )
     return 0
 

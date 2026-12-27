@@ -67,7 +67,14 @@ outline, the 8th rule and the 10th read that one. 10 rules hold
 whatever the outline says: the zip and download links, the kind of
 each row, the plugin lines, the copy buttons, the 2 blocks, the sizes,
 the hash fold, the folds, the ids, and what may hide and what must
-show. By the 8th, the page holds 2 folds, each in div.doc, closed and
+show. The 10 rules run 2 times, on the whole page and on that div.doc
+alone, so what a rule asks to be on the page stands in div.doc: a
+plugin line, a block, a hash command, a row that offers the
+instruction file, a kept id or the id that a link in div.doc names
+does not count where it stands only in the header or after main, and
+a link in div.doc to #main-content fails. A problem that only the 2nd
+run gives says that it reads div.doc without the rest of the page.
+By the 8th, the page holds 2 folds, each in div.doc, closed and
 with its summary first. By the 9th, each kept id stands, and
 #instruction-file on the first paragraph of the first fold. By the
 10th, no element in div.doc hides but those of 1 list, MAY_HIDE, each
@@ -75,14 +82,19 @@ with exactly its attributes, its place and its text: the span that
 says that a link opens in a new tab, last in a link with target
 _blank, the caption of the table, and a Copy button with hidden in a
 pre. A closed fold hides its content; every other element that hides
-fails and is named. The h1, the table, the download button, each
-summary, each pre with a Copy button and each element that a Copy
-button names stand in that div.doc, so an h1 in the header fails, and
+fails and is named, with the first thing by which it differs from the
+entry of its tag in that list. The h1, the table, the download
+button, each summary, each pre with a Copy button and each element
+that a Copy button names stand in that div.doc, so an h1 in the
+header fails, and
 hold text that is more than whitespace and the
 characters of 1 list of the gate, UNSEEN, and none of those
 characters but the no-break space: a zero-width or bidi character
-fails, a control character other than TAB, LF, FF and CR fails, and
-so does a soft hyphen or U+FE0F. Each Copy button carries hidden, the
+fails, a control character other than TAB, LF, FF and CR fails where
+the page holds the character itself, and so does a soft hyphen or
+U+FE0F. Written as a numeric reference for which html.unescape gives
+no character, such as &#x1F; or &#1;, a control character passes: the
+gate does not see it. Each Copy button carries hidden, the
 download button leads to the skill zip of the release, and 1 fold
 links the 3 instruction files. It asks for 4 stylesheet links and
 holds each ?v= token under /assets/baseline/ to the pinned version.
@@ -103,8 +115,16 @@ must refuse the page, and holds 1 page for each thing that the gate
 compares with an entry of that list, a page with a 2nd element of the
 class doc, a page with a fold in the header and 5 pages with a part
 that the 10th rule reads in the header: the h1, the table, the
-download button, a pre with a Copy button and a summary. The cases of
-the checks that the gate lost are gone.
+download button, a pre with a Copy button and a summary. For the 2nd
+run of the rules it holds 18 pages with a part that stands only
+outside div.doc, in the header or after main, the outline following:
+8 that hide a copy of a part there, and 1 for each rule; 2 of the 18
+run only while the release record holds a published checksum. It
+holds 5 edits that the gate passes and that the docstring of the gate
+names: another address on a link of the header or of the footer, each
+Copy button or a help link of the table taken out of div.doc and of
+the outline together, and a control character written as &#x1F;. The
+cases of the checks that the gate lost are gone.
 
 tools/test-build-site.py holds the table of 22 rows, no h3, 8 ids of
 the earlier page, the hash fold in each release state, the button
