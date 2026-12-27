@@ -27,8 +27,11 @@ that hosts any skill-family file or sidecar, fails without the 3 other files
 of its pair, 1 lone plugin zip below that version passes and 2 fail, and
 ``SHA256SUMS`` is hosted exactly while a zip or a sidecar is; StrayNameTest
 pins its listing of every other hosted cleanlanguage name, refused as the
-writer and check 9 refuse it. The tests run offline with the standard
-library.
+writer and check 9 refuse it; FlatLatchTest pins the flat latch, each case
+with a planted ``FIRST_FLAT_VERSION``: a hosted flat name below it or with
+no file of its pair fails, a flat name at or above it beside its pair
+demands its rule, and a hosted zip or sidecar at or above it fails without
+the 2 flat names. The tests run offline with the standard library.
 """
 
 from __future__ import annotations
@@ -1167,6 +1170,153 @@ class StrayNameTest(unittest.TestCase):
                 else:
                     (downloads / name).symlink_to(downloads / "missing")
                 self.expect_fail(GOOD_LINES, f"check-headers: site/downloads/{name} is not a regular file", code=3)
+
+
+def pair_names(version):
+    """The 4 hosted names of the pair of ``version``: both zips and both .zip.sha256 sidecars."""
+    return [f"cleanlanguage-{version}.zip", f"cleanlanguage-{version}.zip.sha256",
+            f"cleanlanguage-plugin-{version}.zip", f"cleanlanguage-plugin-{version}.zip.sha256"]
+
+
+def flat_names(version):
+    """The flat zip of ``version`` and its .zip.sha256 sidecar."""
+    return [f"cleanlanguage-flat-{version}.zip", f"cleanlanguage-flat-{version}.zip.sha256"]
+
+
+def hosted_rule_lines(names):
+    """The owned rule of each zip and .zip.sha256 sidecar of ``names``, in that order."""
+    return [line for name in names
+            for line in (sidecar_rule_lines(name) if name.endswith(".sha256") else zip_rule_lines(name))]
+
+
+class FlatLatchTest(unittest.TestCase):
+    """Check 7's flat latch, each case with a planted FIRST_FLAT_VERSION (plant), so it holds whatever value the
+    gate carries: a hosted flat name below the planted version fails, with its rule as without one, and with the
+    empty string planted it fails with the message of any other stray; at or above the planted version the 2 flat
+    names beside their pair demand their rules, a hosted zip or sidecar of either family fails without either flat
+    name, and the 2 flat names with no file of their pair fail."""
+
+    setUp = HeadersGateTest.setUp
+    tearDown = HeadersGateTest.tearDown
+    run_gate = HeadersGateTest.run_gate
+    run_bytes = HeadersGateTest.run_bytes
+    expect_fail = HeadersGateTest.expect_fail
+    host = OwnedRulesTest.host
+
+    def plant(self, value):
+        self.addCleanup(setattr, gate, "FIRST_FLAT_VERSION", gate.FIRST_FLAT_VERSION)
+        gate.FIRST_FLAT_VERSION = value
+
+    def expect_problems(self, lines, problems):
+        """The gate exits 1 and prints exactly these problems, in this order."""
+        code, text = self.run_gate(lines)
+        self.assertEqual(code, 1, text)
+        self.assertEqual(text, "site/_headers problems found:\n" + "".join(f"  - {problem}\n" for problem in problems))
+
+    def test_a_flat_zip_below_the_latch_is_a_stray(self):
+        # The pair of 1.0.19 with its 4 rules passes with 1.0.20 planted and with the empty string planted. Either
+        # flat name of 1.0.19 hosted beside it is then the 1 problem, with its rule as without one, so it is never
+        # held to a rule and its rule is never a rule for a file that is not hosted: with 1.0.20 planted the message
+        # names the planted version, and with the empty string planted it is the message of any other stray.
+        pair = pair_names("1.0.19")
+        for latch, why in (("1.0.20", "version 1.0.19 is below 1.0.20, the first version hosted with a flat zip; "
+                                      "remove the file."),
+                           ("", "it is not SHA256SUMS, a hosted instructions file or a version-named zip or "
+                                ".zip.sha256 sidecar of a hosted family.")):
+            self.plant(latch)
+            for flat in flat_names("1.0.19"):
+                for ruled in (False, True):
+                    with self.subTest(latch=latch, flat=flat, ruled=ruled):
+                        self.tearDown()
+                        self.setUp()
+                        self.host(*pair, "SHA256SUMS")
+                        code, text = self.run_gate(GOOD_LINES + hosted_rule_lines(pair) + SUMS_LINES)
+                        self.assertEqual(code, 0, text)
+                        self.host(flat)
+                        lines = GOOD_LINES + hosted_rule_lines(pair + [flat] * ruled) + SUMS_LINES
+                        self.expect_problems(lines, [f"site/downloads/{flat} is hosted, but {why}"])
+
+    def test_a_due_flat_zip_needs_its_2_rules(self):
+        # With 1.0.20 planted, the 6 hosted names of 1.0.20, and of 1.1.0, pass with their 6 rules. Without the
+        # rule of either flat name the gate names that file and the rule it lacks, and the flat zip under the rule
+        # of a sidecar, or the flat sidecar under the rule of a zip, fails as any owned rule of another shape does.
+        self.plant("1.0.20")
+        for version in ("1.0.20", "1.1.0"):
+            names = pair_names(version) + flat_names(version)
+            with self.subTest(version=version):
+                self.tearDown()
+                self.setUp()
+                self.host(*names, "SHA256SUMS")
+                code, text = self.run_gate(GOOD_LINES + hosted_rule_lines(names) + SUMS_LINES)
+                self.assertEqual(code, 0, text)
+                for flat in names[4:]:
+                    rest = [name for name in names if name != flat]
+                    self.expect_problems(GOOD_LINES + hosted_rule_lines(rest) + SUMS_LINES,
+                                         [f"site/downloads/{flat} is hosted, but site/_headers has no "
+                                          f"/downloads/{flat} rule."])
+                    other = zip_rule_lines(flat) if flat.endswith(".sha256") else sidecar_rule_lines(flat)
+                    self.expect_fail(GOOD_LINES + hosted_rule_lines(rest) + other + SUMS_LINES,
+                                     f"the /downloads/{flat} rule (lines ")
+
+    def test_a_pair_at_the_latch_without_its_flat_zip_fails(self):
+        # With 1.0.20 planted, the pair of 1.0.20 hosted with its rules and without the flat zip, without the flat
+        # sidecar or without both: each of the 4 pair files names what is missing, and nothing else is reported. A
+        # lone plugin zip, which the layout that is not paired keeps below FIRST_PAIRED_VERSION, fails in the same
+        # way once its version is planted, naming the 5 other names, and passes with the next version planted.
+        self.plant("1.0.20")
+        pair, flats = pair_names("1.0.20"), flat_names("1.0.20")
+        for kept in ([], flats[:1], flats[1:]):
+            with self.subTest(kept=kept):
+                self.tearDown()
+                self.setUp()
+                self.host(*pair, *kept, "SHA256SUMS")
+                missing = ", ".join(f"site/downloads/{name}" for name in flats if name not in kept)
+                self.expect_problems(GOOD_LINES + hosted_rule_lines(pair + kept) + SUMS_LINES,
+                                     [f"site/downloads/{name} is hosted without {missing}; from version 1.0.20 a "
+                                      "hosted version is a complete pair with its flat zip, the 3 zips and the 3 "
+                                      ".zip.sha256 sidecars." for name in pair])
+        lone = "cleanlanguage-plugin-1.0.18.zip"
+        others = [name for name in pair_names("1.0.18") + flat_names("1.0.18") if name != lone]
+        self.tearDown()
+        self.setUp()
+        self.host(lone, "SHA256SUMS")
+        self.plant("1.0.19")
+        code, text = self.run_gate(GOOD_LINES + zip_rule_lines(lone) + SUMS_LINES)
+        self.assertEqual(code, 0, text)
+        self.plant("1.0.18")
+        self.expect_problems(GOOD_LINES + zip_rule_lines(lone) + SUMS_LINES,
+                             [f"site/downloads/{lone} is hosted without "
+                              + ", ".join(f"site/downloads/{name}" for name in sorted(others))
+                              + "; from version 1.0.18 a hosted version is a complete pair with its flat zip, the 3 "
+                                "zips and the 3 .zip.sha256 sidecars."])
+
+    def test_a_flat_zip_without_its_pair_fails(self):
+        # With 1.0.20 planted, the 2 flat names of 1.0.20 hosted beside the pair of 1.0.19 and no file of their own
+        # pair: each is named as hosted with no file of its pair, with its rule as without one, and nothing else is
+        # reported. With 1 file of their pair hosted, the skill zip, they own their rules: the gate then asks for
+        # the rule of each and reports the 3 pair files that the skill zip lacks, and neither is a stray.
+        self.plant("1.0.20")
+        kept, flats = pair_names("1.0.19"), flat_names("1.0.20")
+        for ruled in (False, True):
+            with self.subTest(ruled=ruled):
+                self.tearDown()
+                self.setUp()
+                self.host(*kept, *flats, "SHA256SUMS")
+                self.expect_problems(GOOD_LINES + hosted_rule_lines(kept + flats * ruled) + SUMS_LINES,
+                                     [f"site/downloads/{flat} is hosted, but no zip or .zip.sha256 sidecar of the "
+                                      "pair of version 1.0.20 is; host that pair or remove the file."
+                                      for flat in flats])
+        skill = "cleanlanguage-1.0.20.zip"
+        self.tearDown()
+        self.setUp()
+        self.host(*kept, *flats, skill, "SHA256SUMS")
+        self.expect_problems(GOOD_LINES + hosted_rule_lines(kept + [skill]) + SUMS_LINES,
+                             [f"site/downloads/{flat} is hosted, but site/_headers has no /downloads/{flat} rule."
+                              for flat in flats]
+                             + [f"site/downloads/{skill} is hosted without "
+                                + ", ".join(f"site/downloads/{name}" for name in pair_names("1.0.20")[1:])
+                                + "; from version 1.0.20 a hosted version is a complete pair with its flat zip, the "
+                                  "3 zips and the 3 .zip.sha256 sidecars."])
 
 
 if __name__ == "__main__":

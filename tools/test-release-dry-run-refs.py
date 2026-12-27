@@ -389,7 +389,7 @@ other than the exit cleanup's git worktree remove. A script that does not search
 lines passes the run that names it, which fails this case. No case makes 1 of these 16 searches exit
 with a status above 1.
 
-1 more case, the hosted-version case, runs the dry run 4 times, each in a fixture with 1 more commit
+1 more case, the hosted-version case, runs the dry run 6 times, each in a fixture with 1 more commit
 on main. The first commit adds a lone plugin zip of version 0.0.1000000000000000000, whose third
 number has 19 digits, and the second puts the 4 files of a pair of version 0.00.1 in place of the
 fixture's lone plugin zip. Each of these 2 runs must fail with exit 1, without the success message,
@@ -401,14 +401,22 @@ file is hosted under a name that starts with cleanlanguage-plugin and is not tha
 version or of its sidecar. The fourth commit sets the Version line of SKILL.md to 1.00.0 and keeps
 the fixture's lone plugin zip of version 0.9.0, and that run must fail in the same way, with exactly
 the script's message that the version at HEAD is not in that form and cannot be compared with
-1.0.19. A script that compares the first numbers of a version before it reads the length of the last
+1.0.19. The fifth commit adds a lone plugin zip of version 1.0.20, and so does the sixth; the copy of
+the script holds 1.0.21 in its first_flat_version line in the fifth run and 1.0.20 in the sixth, and
+so do the stand-ins in their FIRST_FLAT_VERSION line. Each
+of these 2 runs must fail in the same way: the fifth with exactly the script's message that from
+version 1.0.19 a hosted version is a complete pair, and the sixth with exactly its message that from
+version 1.0.20 a hosted version is a complete pair with its flat zip.
+A script that compares the first numbers of a version before it reads the length of the last
 evicts the zip of the first run and passes, a script that takes the 4 files of the second run as a
 complete pair keeps them and passes, a script that does not read the file of the third run passes,
-and a script that reads the version of the fourth run as above 1.0.19 ends with another message, so
-each fails this case. Each run has a git stand-in first on PATH that copies the site/downloads/ of
-the dry run's worktree when the exit cleanup removes that worktree, and the copy must hold the files
-of the commit, each with its bytes, and no other entry. A script that evicts or adds a hosted file
-before it stops with the same message fails this case.
+and a script that reads the version of the fourth run as above 1.0.19, that says in the fifth run
+how many zips and sidecars that pair holds, or that gives the sixth run the words of the fifth, ends
+with another message, so each fails this case. Each
+run has a git stand-in first on PATH that copies the site/downloads/ of the dry run's worktree
+when the exit cleanup removes that worktree, and the copy must hold the files of the commit, each
+with its bytes, and no other entry. A script that evicts or adds a hosted file before it stops with
+the same message fails this case.
 
 1 more case, the dirname case, runs the dry run with a dirname stand-in, first on PATH, that records
 each of its runs, prints what dirname prints for its arguments, so a cd given that output would
@@ -746,7 +754,8 @@ That call is the first that the exit cleanup makes, and the cleanup runs after t
 step, so the record holds the worktree as the run leaves it, just before the cleanup removes it.
 The hosted success case requires the run to exit 0 with the success message for the next version
 and to make that call once, the entries of site/downloads/ to be those of the hosted tree with the
-4 files of the oldest pair replaced by the 4 files of the dry-run version's pair, so the flip
+files of the oldest pair replaced by the files of the dry-run version's pair, 4 for each, or 6 for one
+that is due at the latch that the hosted tree holds, so the flip
 leaves the paired layout at the cap of 5 hosted versions, each of the 3 copies to name no file of
 the oldest pair, which site/_headers and site-src/site.json of the hosted tree name before the
 run, those 2 copies to name every file of the new pair, the copy of site/_redirects to hold
@@ -768,7 +777,7 @@ holds the zero placeholder and site-src/release.json, the read that the pre-tag 
 makes in its throwaway copy once the writer has run there, first records the folder that it runs in
 and the entries of site/downloads/ there. The run must exit 0 with the success message, the stand-in
 must have made that record once, in a folder named tree, as the throwaway copy is, and those entries
-must be those of the hosted tree: the copy holds the 4 files of the oldest pair, which step 1a
+must be those of the hosted tree: the copy holds the files of the oldest pair, which step 1a
 evicts from the worktree and a version-bump pull request still ships, and no file of the dry-run
 version's pair. A script whose copy lacks an evicted pair fails this case. The hosted copy-failure
 case runs the script once with a cp stand-in, first on PATH, that runs cp for every call other than
@@ -839,10 +848,75 @@ a loop over versions_below(version, older); it builds no tree. A hosted_tree tha
 levels below the release itself fails this case. The hosted-state cases build the hosted tree at
 the version of the checkout and, in the pre-tag window case, at the next one.
 
+6 more cases, the flat cases, run the script with the stand-ins and a planted latch of the flat zip.
+Each plants its own value in the first_flat_version line of the copy of the script, which is then
+the script in every other byte, and in the FIRST_FLAT_VERSION line of the stand-ins, whatever value
+the checkout holds. With a planted value, the packager's stand-in writes the flat zip and its
+.sha256 for a version that is due at it and leaves neither in dist/ for any other version, and the
+writer's stand-in refuses --flat-checksum without --plugin-checksum or for a version that is not
+due, and for a due version needs it, holds the flat zip in site/downloads/ to it and writes the flat
+sidecar. Each run has first on PATH the python3 wrapper of the fail-closed cases, the git wrapper of
+the hosted-version case and the grep stand-in of the hosted copy case, so the case reads the
+arguments of each run of the writer's stand-in, site/downloads/ of the dry run's worktree at the
+exit cleanup and the entries of site/downloads/ in the throwaway copy of step 1d. The unarmed case
+plants the empty string and, in turn, 1.0.2, above the dry-run version: the run must pass, end its
+output with the line that the flat path did not run and then the success message, give no run of
+the writer's stand-in the option, and leave no flat name in the worktree or in the copy. The armed
+case plants 1.0.1, the dry-run version, and, in turn, 1.0.0: the run must pass, end its output with
+the line that the flat path ran, which names the planted value, and then the success message; the
+3 runs of the writer's stand-in must be the one with the zero placeholder, without the option, and
+then the flip and its check, each with --flat-checksum and the digest of the stand-in's flat zip;
+the worktree must hold the 6 files of 1.0.1, the flat zip and its sidecar as the stand-ins write
+them, and a SHA256SUMS of the 2 lines of the skill and plugin zips; and the copy must hold no file
+of 1.0.1. The build case plants 1 value in the script and another in the stand-ins, 4 times: the
+script due and the build without the flat zip, with 1.0.1 and the empty string and with 1.0.0 and
+1.0.2, and the script not due and the build with it, with the empty string and 1.0.1 and with 1.0.2
+and 1.0.1. Each run must fail with exit 1 at the check of the build of step 1, with exactly the
+script's message that the build did not write the flat zip, or wrote it for a version for which
+none is due, as its last line, without either line on the flat path, before any run of the writer's
+stand-in. The fault case runs the script 5 times with a python3 stand-in, first on PATH, in place of
+those 3 wrappers, that runs python3 for every call and, after the run that the case names, makes 1
+fault, once. With 1.0.1 planted, it writes another digest into the flat .sha256 of dist/ after the
+second build, writes a flat zip into dist/ after the refused build, and, after the flip, removes the
+flat zip from site/downloads/ or appends a line to its sidecar there; with the empty string planted,
+it writes a flat zip of 1.0.1 into site/downloads/ after the flip. Each run must fail with exit 1,
+with exactly the script's message for that check as its last line: that the flat zip build is not
+reproducible, that the refused build left the flat zip in place, that the flat zip is not a regular
+file after the flip, that its sidecar is not byte-equal to the dist manifest, or that the flat zip is
+in place after the flip of a version for which none is due. The cap case plants 0.9.5 and commits, in place of the fixture's lone plugin zip, 5
+hosted pairs of 6 files, 0.9.5 to 0.9.9: the run must pass, the worktree must hold the hosted
+entries with the 6 files of 0.9.5 replaced by the 6 of 1.0.1, and SHA256SUMS, and the copy must
+hold the hosted entries, the 6 files of 0.9.5 included. A script that evicts only 4 files of a due
+pair fails this case. The incomplete case commits the same pairs without the flat zip of 0.9.7 and,
+in turn, without the sidecar of that zip: each run must fail with exit 1, with exactly the script's
+message that the pair of 0.9.7 is incomplete without its flat zip as its last line, before any run
+of the writer's stand-in, and leave the hosted files as the commit holds them.
+
+2 more cases, the flat hosted cases, run the script with the real tools, each on a hosted tree of
+its own, built as that of the hosted-state cases with 4 older pairs kept and with the case's value
+planted in the 6 programs of the tree that hold the latch: the writer, check-release-links,
+check-headers, check-release-checksum-live, the script and the packager. hosted_tree follows the
+latch that its tree holds: it deletes each flat zip and flat sidecar under site/downloads/ with the
+files of the 2 zip families, writes a flat zip and its sidecar for each kept pair that is due, and,
+when the release is due, commits the flat zip of the build and gives the writer --flat-checksum.
+Each run has the git wrapper of the hosted-state cases and the grep stand-in of the hosted copy
+case. The first case plants the dry-run version, so the tree hosts 5 pairs of 4 files: the run must
+exit 0 and end its output with the line that the flat path ran and then the success message, the
+entries of site/downloads/ must be those of the tree with the 4 files of the oldest pair replaced
+by the 6 files of the dry-run version, the copies of site/_headers, site/_redirects and
+site-src/site.json must name no file of the oldest pair, the first and the third must name each of
+the 6, and the copy of step 1d must hold the entries of the tree. The second case plants the oldest
+hosted version, so the tree hosts 5 pairs of 6 files: the run must meet the same demands with the 6
+files of the oldest pair replaced, and the copy of step 1d must hold the entries of the tree, the 6
+files of the oldest pair included, and no file of the dry-run version, its flat zip and flat
+sidecar included. A script that leaves the flat zip of the dry-run version in that copy fails this
+case, at the writer's refusal of that zip in the copy. These 2 cases run the real packaging, gates
+and site rewrite, as the hosted-state cases do.
+
 Every git and bash process runs with a fixed environment: HOME and TMPDIR in the temporary folder,
 the global and system git configuration pointed at the null device, the commit identity and the
 hook folder given as GIT_CONFIG_COUNT entries (the environment form of git -c), fixed author and
-committer dates, and DRY_DATE fixed, other than in the hosted-state and source cases, which leave
+committer dates, and DRY_DATE fixed, other than in the hosted-state, source and flat hosted cases, which leave
 the 2 dates to the clock, but for the commit that the same-stamp source case makes, and set DRY_DATE
 to the day of the run; a ref case's run also has REF_CASE_HOOKS, the
 folder of its writes. Every git and bash process that the test starts itself is bounded by a
@@ -994,12 +1068,21 @@ SCRIPT_VALUES = {"dry_tag": "v1.0.1", "dry_version": "1.0.1", "version": "1.0.0"
 STUB = r'''"""A stand-in for a tool of the release path, chosen by its file name."""
 import hashlib
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
 
 NAME = Path(sys.argv[0]).stem
 SKILL = Path("cleanlanguage/skills/cleanlanguage/SKILL.md")
+# The value that a flat case plants here, as it plants the first_flat_version line of the script.
+FIRST_FLAT_VERSION = ""
+
+
+def flat_due(version):
+    form = r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
+    read = [re.fullmatch(form, text) for text in (version, FIRST_FLAT_VERSION)]
+    return all(read) and [int(part) for part in read[0].groups()] >= [int(part) for part in read[1].groups()]
 
 
 def field(text, key):
@@ -1032,6 +1115,18 @@ def pages(found):
     plugin, hosted = found.get("--plugin-checksum"), {}
     latest = ""
     download = url
+    # --flat-checksum, as the real writer takes it: refused without --plugin-checksum and for a version that is not
+    # due, and needed for one that is due, whose committed flat zip is held to it and whose flat sidecar is written.
+    flat = found.get("--flat-checksum")
+    if flat is not None and (plugin is None or not flat_due(version)):
+        sys.exit(f"set-release-links: --flat-checksum is refused for version {version}")
+    if plugin is not None and flat_due(version):
+        flat_name = f"cleanlanguage-flat-{version}.zip"
+        if flat is None:
+            sys.exit(f"set-release-links: version {version} needs --flat-checksum")
+        if hashlib.sha256(Path("site/downloads", flat_name).read_bytes()).hexdigest() != flat:
+            sys.exit(f"set-release-links: site/downloads/{flat_name} does not hash to --flat-checksum")
+        hosted[f"site/downloads/{flat_name}.sha256"] = f"{flat}  {flat_name}\n"
     if plugin is not None:
         name = f"cleanlanguage-plugin-{version}.zip"
         skill_name = f"cleanlanguage-{version}.zip"
@@ -1097,10 +1192,17 @@ elif NAME == "release-package":
     version, released = field(text, "Version:"), field(text, "Released:")
     dist = Path("dist")
     # The 7 outputs of the real packager: the 2 skill zips, the version-named plugin zip, a .sha256
-    # beside each, and SHA256SUMS, the 2 version-named .sha256 files joined in LC_ALL=C name order.
+    # beside each, and SHA256SUMS, the .sha256 files of the version-named skill zip and of the plugin zip
+    # joined in LC_ALL=C name order. For a
+    # version that is due it writes the flat zip and its .sha256 too, 9 outputs, and for any other version
+    # it leaves neither of those 2 in dist/.
     skill = (f"cleanlanguage-{version}.zip", "cleanlanguage.zip")
     plugin = f"cleanlanguage-plugin-{version}.zip"
+    flat = f"cleanlanguage-flat-{version}.zip"
     names = skill + (plugin,)
+    if released != found["--release-date"] or not flat_due(version):
+        for path in (dist / flat, dist / (flat + ".sha256")):
+            path.unlink(missing_ok=True)
     if released != found["--release-date"]:
         for name in names:
             for path in (dist / name, dist / (name + ".sha256")):
@@ -1109,8 +1211,8 @@ elif NAME == "release-package":
         sys.exit(f"release-package: the Released line ({released}) does not match the release date "
                  f"({found['--release-date']})")
     dist.mkdir(exist_ok=True)
-    for name in names:
-        data = f"{'plugin ' if name == plugin else ''}archive of {version}\n".encode("utf-8")
+    for name in names + ((flat,) if flat_due(version) else ()):
+        data = f"{'plugin ' if name == plugin else 'flat ' if name == flat else ''}archive of {version}\n".encode("utf-8")
         digest = hashlib.sha256(data).hexdigest()
         (dist / name).write_bytes(data)
         (dist / (name + ".sha256")).write_text(f"{digest}  {name}\n", encoding="utf-8")
@@ -1284,12 +1386,26 @@ def real_git(env: dict) -> str:
     return found
 
 
-def place_script(folder: Path) -> Path:
+def planted(text: str, line: str, value: str, name: str) -> str:
+    """text with value planted between the double quotes of its 1 line that starts with line, the start of the
+    assignment of the latch of the flat zip in name; the test fails unless text holds that line once."""
+    found = re.findall(rf'^{re.escape(line)}"[0-9.]*"$', text, re.M)
+    if len(found) != 1:
+        raise AssertionError(f"{name} holds {len(found)} lines of the form {line}\"...\", not 1")
+    return text.replace(f"\n{found[0]}\n", f'\n{line}"{value}"\n')
+
+
+def place_script(folder: Path, flat: str | None = None) -> Path:
     """Write the copy of the script that the docstring paragraph on how a ref case runs the real script
-    describes at folder/tools/release-dry-run.sh, and return its path."""
+    describes at folder/tools/release-dry-run.sh, and return its path. Given flat, the copy holds that value
+    in its first_flat_version line, as the docstring paragraph of the flat cases says."""
     target = folder / "tools" / "release-dry-run.sh"
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(DRY_RUN.read_bytes())
+    if flat is None:
+        target.write_bytes(DRY_RUN.read_bytes())
+    else:
+        target.write_bytes(planted(DRY_RUN.read_bytes().decode("utf-8"), "first_flat_version=", flat,
+                                   DRY_RUN.name).encode("utf-8"))
     target.chmod(0o755)
     return target
 
@@ -1770,9 +1886,11 @@ STOP_AT_MOVE = ("43",)
 class Fixture:
     """The repository of a case, which the docstring paragraph on how a ref case runs the real script
     describes, with main checked out in the main worktree, feature 1 commit past the base, v1.0.0 and
-    refs/remotes/origin/main at main, and v0.9.0 at the base."""
+    refs/remotes/origin/main at main, and v0.9.0 at the base. Given flat, a flat case's value, the copy of
+    the script holds it in its first_flat_version line, and the stand-ins hold tools_flat, or flat when
+    tools_flat is not given, as their FIRST_FLAT_VERSION."""
 
-    def __init__(self, tmp: Path):
+    def __init__(self, tmp: Path, flat: str | None = None, tools_flat: str | None = None):
         self.tmp = tmp
         self.env = environment(tmp)
         self.main = tmp / "main"
@@ -1780,9 +1898,12 @@ class Fixture:
         self.hooks = tmp / "hooks"
         self.main.mkdir()
         self.hooks.mkdir()
-        self.script = place_script(self.main)
+        self.script = place_script(self.main, flat)
+        stub = STUB
+        if flat is not None:
+            stub = planted(STUB, "FIRST_FLAT_VERSION = ", flat if tools_flat is None else tools_flat, "the stand-in")
         for name in STUB_TOOLS:
-            (self.main / "tools" / f"{name}.py").write_text(STUB, encoding="utf-8")
+            (self.main / "tools" / f"{name}.py").write_text(stub, encoding="utf-8")
         package = self.main / "tools" / "release-package.sh"
         package.write_text('#!/bin/sh\nexec python3 -I "$(dirname "$0")/release-package.py" "$@"\n',
                            encoding="utf-8")
@@ -2783,31 +2904,41 @@ class FailClosedCases(unittest.TestCase):
                 self.assert_ends_at(wrapper, lambda event: event == f"grep -qxF -- {line} site/_redirects")
 
     def test_a_hosted_version_that_cannot_be_compared_fails(self):
-        # The docstring describes this case: what each of the 4 runs commits and the message it must end with.
+        # The docstring describes this case: what each of the 6 runs commits, the value that the last 2 plant, and
+        # the message each must end with.
         long_version = "0.0.1" + "0" * 18
         long_zip = f"site/downloads/cleanlanguage-plugin-{long_version}.zip"
         pair = [f"site/downloads/cleanlanguage-{family}0.00.1.zip{end}"
                 for family in ("", "plugin-") for end in ("", ".sha256")]
         lone = "site/downloads/cleanlanguage-plugin-0.9.0.zip"
         lettered = "site/downloads/cleanlanguage-plugin-v0.8.0.zip"
+        later_zip = "site/downloads/cleanlanguage-plugin-1.0.20.zip"
         form = "which is not X.Y.Z in canonical form, each number without a leading zero and of at most 18 digits"
         stops = "so the dry run stops instead of keeping or evicting a file by that version"
-        for state, added, removed, version, message in (
-                ("a number of 19 digits", [long_zip], [], "1.0.0",
+        for state, added, removed, version, latch, message in (
+                ("a number of 19 digits", [long_zip], [], "1.0.0", None,
                  f"release-dry-run: {long_zip} is hosted under the version {long_version}, {form}, {stops}"),
-                ("a leading zero", pair, [lone], "1.0.0",
+                ("a leading zero", pair, [lone], "1.0.0", None,
                  f"release-dry-run: {pair[0]} is hosted under the version 0.00.1, {form}, {stops}"),
-                ("no digit directly after the prefix", [lettered], [], "1.0.0",
+                ("no digit directly after the prefix", [lettered], [], "1.0.0", None,
                  f"release-dry-run: {lettered} is hosted under a name that starts with cleanlanguage-plugin and is "
                  "not cleanlanguage-plugin-X.Y.Z.zip or cleanlanguage-plugin-X.Y.Z.zip.sha256, so the dry run stops "
                  "instead of keeping or evicting a file by that name"),
-                ("the version at HEAD", [], [], "1.00.0",
+                ("the version at HEAD", [], [], "1.00.0", None,
                  "release-dry-run: site/downloads/ hosts the plugin zip of version 0.9.0 without its pair, and "
                  f"SKILL.md at HEAD names version 1.00.0, {form}, so the dry run cannot compare it with 1.0.19 "
                  "and stops instead of evicting this lone zip"),
+                ("a lone plugin zip above 1.0.19 that is not due", [later_zip], [], "1.0.0", "1.0.21",
+                 "release-dry-run: site/downloads/ hosts the plugin zip of version 1.0.20 without its pair; from "
+                 "version 1.0.19 a hosted version is a complete pair, in the pre-tag window as in the published "
+                 "state, so the dry run stops instead of evicting it"),
+                ("a lone plugin zip above 1.0.19 that is due", [later_zip], [], "1.0.0", "1.0.20",
+                 "release-dry-run: site/downloads/ hosts the plugin zip of version 1.0.20 without its pair; from "
+                 "version 1.0.20 a hosted version is a complete pair with its flat zip, in the pre-tag window as in "
+                 "the published state, so the dry run stops instead of evicting it"),
         ):
             with self.subTest(state=state), tempfile.TemporaryDirectory() as name:
-                fixture = Fixture(Path(name))
+                fixture = Fixture(Path(name), flat=latch)
                 for path in added:
                     (fixture.main / path).write_text("a hosted file\n", encoding="utf-8")
                 for path in removed:
@@ -4102,11 +4233,48 @@ def versions_below(version: str, count: int) -> list:
     return found
 
 
+# The 6 programs that hold the latch of the flat zip, each with the start of the 1 line that assigns it.
+FLAT_CARRIERS = (("tools/set-release-links.py", "FIRST_FLAT_VERSION = "),
+                 ("tools/check-release-links.py", "FIRST_FLAT_VERSION = "),
+                 ("tools/check-headers.py", "FIRST_FLAT_VERSION = "),
+                 ("tools/check-release-checksum-live.py", "FIRST_FLAT_VERSION = "),
+                 ("tools/release-dry-run.sh", "first_flat_version="),
+                 ("tools/release-package.sh", "first_flat_version="))
+
+
+def flat_due(version: str, latch: str) -> bool:
+    """Whether version is due at latch: each is X.Y.Z, each number without a leading zero, and version is not
+    below latch. While latch is the empty string, no version is due."""
+    read = [re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", text) for text in (version, latch)]
+    return all(read) and [int(part) for part in read[0].groups()] >= [int(part) for part in read[1].groups()]
+
+
+def hosted_names(version: str, latch: str) -> list:
+    """The 4 file names of the hosted pair of version and after them, when version is due at latch, those of its
+    flat zip and of the sidecar of that zip, 6 names."""
+    names = [f"cleanlanguage-{version}.zip", f"cleanlanguage-{version}.zip.sha256",
+             f"cleanlanguage-plugin-{version}.zip", f"cleanlanguage-plugin-{version}.zip.sha256"]
+    if flat_due(version, latch):
+        names += [f"cleanlanguage-flat-{version}.zip", f"cleanlanguage-flat-{version}.zip.sha256"]
+    return names
+
+
+def latch_of(root: Path) -> str:
+    """The value that tools/set-release-links.py of root assigns to FIRST_FLAT_VERSION, in 1 line."""
+    found = re.findall(r'^FIRST_FLAT_VERSION = "([0-9.]*)"$',
+                       (root / "tools" / "set-release-links.py").read_bytes().decode("utf-8"), re.M)
+    if len(found) != 1:
+        raise AssertionError(f"tools/set-release-links.py of {root} assigns FIRST_FLAT_VERSION {len(found)} times")
+    return found[0]
+
+
 def hosted_tree(tmp: Path, env: dict, today: str, source: Path = REPO_ROOT, name: str = "hosted",
-                older: int = 0) -> tuple:
+                older: int = 0, flat: str | None = None) -> tuple:
     """Build in tmp/name the hosted repository that the docstring paragraph of the hosted-state cases
     describes, from source, the checkout unless a case names another repository, with older synthetic kept
-    pairs committed under the new pair, and return its path and the version that it hosts."""
+    pairs committed under the new pair, and return its path and the version that it hosts. Given flat, a flat
+    hosted case's value, each of FLAT_CARRIERS holds it in the tree. The tree follows the latch that it
+    holds (latch_of): each version that is due at it is hosted with its flat zip and the sidecar of that zip."""
     root = tmp / name
     git = real_git(env)
 
@@ -4135,6 +4303,11 @@ def hosted_tree(tmp: Path, env: dict, today: str, source: Path = REPO_ROOT, name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes((source / path).read_bytes())
         target.chmod(0o755 if mode == "100755" else 0o644)
+    if flat is not None:
+        for relative, line in FLAT_CARRIERS:
+            carrier = root / relative
+            carrier.write_bytes(planted(carrier.read_bytes().decode("utf-8"), line, flat, relative).encode("utf-8"))
+    latch = latch_of(root)
     step(git, "add", "-A")
     if step(git, "status", "--porcelain", "--untracked-files=all"):
         step(git, "commit", "-q", "-m", "The uncommitted changes of the checkout")
@@ -4154,15 +4327,20 @@ def hosted_tree(tmp: Path, env: dict, today: str, source: Path = REPO_ROOT, name
     # regular file goes first, whichever family and version it belongs to; an entry of such a name that is
     # not a regular file is left, so the writer refuses it.
     for pattern in ("cleanlanguage-[0-9]*.zip", "cleanlanguage-[0-9]*.zip.sha256",
-                    "cleanlanguage-plugin-*.zip", "cleanlanguage-plugin-*.zip.sha256"):
+                    "cleanlanguage-plugin-*.zip", "cleanlanguage-plugin-*.zip.sha256",
+                    "cleanlanguage-flat-*.zip", "cleanlanguage-flat-*.zip.sha256"):
         for previous in sorted(downloads.glob(pattern)):
             if previous.is_file() and not previous.is_symlink():
                 previous.unlink()
     # older synthetic kept pairs at the versions below version that versions_below gives, each complete, with
-    # each sidecar giving its zip's digest, as the writer and check 9 demand of a kept pair.
+    # each sidecar giving its zip's digest, as the writer and check 9 demand of a kept pair, and each that is
+    # due at the latch with a flat zip and its sidecar in the same form.
     for kept in versions_below(version, older):
-        for kept_name, data in ((f"cleanlanguage-{kept}.zip", f"skill {kept}\n".encode("ascii")),
-                                (f"cleanlanguage-plugin-{kept}.zip", f"plugin {kept}\n".encode("ascii"))):
+        kept_zips = [(f"cleanlanguage-{kept}.zip", f"skill {kept}\n".encode("ascii")),
+                     (f"cleanlanguage-plugin-{kept}.zip", f"plugin {kept}\n".encode("ascii"))]
+        if flat_due(kept, latch):
+            kept_zips.append((f"cleanlanguage-flat-{kept}.zip", f"flat {kept}\n".encode("ascii")))
+        for kept_name, data in kept_zips:
             (downloads / kept_name).write_bytes(data)
             (downloads / f"{kept_name}.sha256").write_text(
                 f"{hashlib.sha256(data).hexdigest()}  {kept_name}\n", encoding="utf-8")
@@ -4170,8 +4348,16 @@ def hosted_tree(tmp: Path, env: dict, today: str, source: Path = REPO_ROOT, name
     shutil.copyfile(root / "dist" / plugin, downloads / plugin)
     checksum = (root / "dist" / f"{skill}.sha256").read_text(encoding="utf-8").split(" ")[0]
     plugin_checksum = (root / "dist" / f"{plugin}.sha256").read_text(encoding="utf-8").split(" ")[0]
+    # The writer takes --flat-checksum exactly when the version is due, with the flat zip of the build committed
+    # beside the 2 others.
+    flat_option = []
+    if flat_due(version, latch):
+        flat_zip = f"cleanlanguage-flat-{version}.zip"
+        shutil.copyfile(root / "dist" / flat_zip, downloads / flat_zip)
+        flat_option = ["--flat-checksum",
+                       (root / "dist" / f"{flat_zip}.sha256").read_text(encoding="utf-8").split(" ")[0]]
     step(sys.executable, "-I", "tools/set-release-links.py", "--version", version, "--tag", f"v{version}",
-         "--checksum", checksum, "--plugin-checksum", plugin_checksum, "--date", today)
+         "--checksum", checksum, "--plugin-checksum", plugin_checksum, *flat_option, "--date", today)
     for gate in (("tools/check-release-links.py",), ("tools/check-headers.py",), ("tools/build-site.py", "--check")):
         step(sys.executable, "-I", *gate)
     shutil.rmtree(root / "dist")
@@ -4185,7 +4371,7 @@ def hosted_tree(tmp: Path, env: dict, today: str, source: Path = REPO_ROOT, name
     left = step(git, "status", "--porcelain", "--untracked-files=all")
     if left:
         raise AssertionError(f"the hosting commit left changes in the hosted tree:\n{left}")
-    for hosted_name in (plugin, skill, f"{skill}.sha256", f"{plugin}.sha256"):
+    for hosted_name in (plugin, skill, f"{skill}.sha256", f"{plugin}.sha256", *hosted_names(version, latch)[4:]):
         if step(git, "ls-files", "--", f"site/downloads/{hosted_name}") != f"site/downloads/{hosted_name}\n":
             raise AssertionError(f"the hosting commit does not hold site/downloads/{hosted_name}")
     return root, version
@@ -4205,6 +4391,7 @@ class HostedStateCases(unittest.TestCase):
                    if key not in ("GIT_AUTHOR_DATE", "GIT_COMMITTER_DATE")}
         cls.env["DRY_DATE"] = cls.today
         cls.root, cls.version = hosted_tree(cls.tmp, cls.env, cls.today, older=4)
+        cls.latch = latch_of(cls.root)
         major_minor, patch = cls.version.rsplit(".", 1)
         cls.dry_version = f"{major_minor}.{int(patch) + 1}"
         cls.oldest = versions_below(cls.version, 4)[-1]
@@ -4213,11 +4400,11 @@ class HostedStateCases(unittest.TestCase):
         cls.success = (f"release-dry-run: every step, gate, and assertion passed for v{cls.dry_version} "
                        "(nothing was published).\n")
 
-    @staticmethod
-    def pair_of(version: str) -> list:
-        """The 4 file names of the hosted pair of version."""
-        return [f"cleanlanguage-{version}.zip", f"cleanlanguage-{version}.zip.sha256",
-                f"cleanlanguage-plugin-{version}.zip", f"cleanlanguage-plugin-{version}.zip.sha256"]
+    @classmethod
+    def pair_of(cls, version: str) -> list:
+        """The file names of the hosted pair of version: 4, or 6 when version is due at the latch that the
+        hosted tree holds (hosted_names)."""
+        return hosted_names(version, cls.latch)
 
     def dry_run(self, name: str, fault: str = "", copy: bool = False, stand_ins: tuple = ()):
         """Run the hosted tree's own copy of the script with the git wrapper and, given fault, the grep
@@ -4509,6 +4696,301 @@ class KeptVersionCases(unittest.TestCase):
                  for node in ast.walk(loops[0]) if isinstance(node, ast.JoinedStr)}
         self.assertLessEqual({"cleanlanguage-{kept}.zip", "cleanlanguage-plugin-{kept}.zip"}, names,
                              "the loop of hosted_tree does not name the 2 zips of an older pair by kept")
+
+
+# The checksums of the plugin archive and of the flat archive that the packager's stand-in builds for version 1.0.1.
+DRY_PLUGIN_CHECKSUM = hashlib.sha256(b"plugin archive of 1.0.1\n").hexdigest()
+DRY_FLAT_CHECKSUM = hashlib.sha256(b"flat archive of 1.0.1\n").hexdigest()
+# The line that a run prints before its success message, for a dry-run version that is due and for one that is not.
+FLAT_RAN = "release-dry-run: the flat zip path ran for version 1.0.1, which is due from version {latch}.\n"
+FLAT_DID_NOT_RUN = "release-dry-run: the flat zip path did not run; no flat zip is due for version 1.0.1.\n"
+
+
+class FlatCases(unittest.TestCase):
+    def run_flat(self, fixture: Fixture):
+        """Run the fixture's copy of the script with the wrappers that the docstring paragraph of the flat cases
+        describes, and return what run_bounded returns, the python3 runs of the writer's stand-in, in order,
+        the folder with the copy of site/downloads/ that the git wrapper made, or None, and the entries of
+        site/downloads/ in the throwaway copy of step 1d, or None."""
+        wrapper, case = fixture.tmp / "wrapper", fixture.tmp / "case"
+        wrapper.mkdir()
+        case.mkdir()
+        recording_python(wrapper, fixture.env)
+        real_grep = shutil.which("grep", path=fixture.env["PATH"])
+        self.assertIsNotNone(real_grep, "no grep on PATH")
+        for tool, text in (("git", VERSION_GIT.format(case=shlex.quote(str(case)),
+                                                      real=shlex.quote(real_git(fixture.env)))),
+                           ("grep", HOSTED_COPY_GREP.format(record=shlex.quote('"checksum": "' + "0" * 64 + '"'),
+                                                            case=shlex.quote(str(case)),
+                                                            real=shlex.quote(real_grep)))):
+            (wrapper / tool).write_text(text, encoding="utf-8")
+            (wrapper / tool).chmod(0o755)
+        result = run_script(fixture.script, fixture.env, wrapper)
+        writer_runs = [event for event in (events(wrapper) if (wrapper / "events").exists() else [])
+                       if event.startswith("python3 -I tools/set-release-links.py ")]
+        copied = sorted(lines_of(case / "copy-downloads")) if (case / "copy-downloads").exists() else None
+        return result, writer_runs, case / "downloads" if (case / "downloads").is_dir() else None, copied
+
+    @staticmethod
+    def writer_runs(flat: str) -> list:
+        """The 3 runs of the writer's stand-in in a run at the fixture's version, as the python3 wrapper records
+        them: with the zero placeholder, the flip and its check, the last 2 with flat, the words of the
+        --flat-checksum option with a space after them, or the empty string."""
+        start = "python3 -I tools/set-release-links.py --version 1.0.1 --tag v1.0.1 --checksum "
+        flip = f"{start}{DRY_CHECKSUM} --plugin-checksum {DRY_PLUGIN_CHECKSUM} {flat}--date {DRY_DATE}"
+        return [f"{start}{'0' * 64} --date {DRY_DATE}", flip, f"{flip} --check"]
+
+    @staticmethod
+    def flat_names(names) -> list:
+        return sorted(name for name in names if name.startswith("cleanlanguage-flat"))
+
+    def test_an_unarmed_dry_run_hosts_no_flat_zip(self):
+        # The docstring describes this case: the value planted is the empty string, or a version above the
+        # dry-run version.
+        for latch in ("", "1.0.2"):
+            with self.subTest(latch=latch), tempfile.TemporaryDirectory() as name:
+                fixture = Fixture(Path(name), flat=latch)
+                (code, out, err), writer_runs, downloads, copied = self.run_flat(fixture)
+                self.assertEqual((code, printed_success(out)), (0, True), f"exit {code}\n{out}{err}")
+                self.assertTrue(out.endswith(FLAT_DID_NOT_RUN + SUCCESS),
+                                f"the run did not print that the flat path did not run, and then the success "
+                                f"message\n{out}")
+                self.assertNotIn("the flat zip path ran", out)
+                self.assertEqual(writer_runs, self.writer_runs(""))
+                self.assertIsNotNone(downloads, "the git wrapper copied no site/downloads/")
+                self.assertEqual(self.flat_names(path.name for path in downloads.iterdir()), [],
+                                 "site/downloads/ of the dry run's worktree holds a flat name")
+                self.assertEqual(self.flat_names(copied or []), [])
+
+    def test_an_armed_dry_run_passes_the_flat_checksum_twice(self):
+        # The docstring describes this case: the value planted is the dry-run version, or the version at HEAD.
+        flat = "cleanlanguage-flat-1.0.1.zip"
+        for latch in ("1.0.1", "1.0.0"):
+            with self.subTest(latch=latch), tempfile.TemporaryDirectory() as name:
+                fixture = Fixture(Path(name), flat=latch)
+                (code, out, err), writer_runs, downloads, copied = self.run_flat(fixture)
+                self.assertEqual((code, printed_success(out)), (0, True), f"exit {code}\n{out}{err}")
+                self.assertTrue(out.endswith(FLAT_RAN.format(latch=latch) + SUCCESS),
+                                f"the run did not print that the flat path ran, and then the success message\n{out}")
+                self.assertNotIn("the flat zip path did not run", out)
+                self.assertEqual(writer_runs, self.writer_runs(f"--flat-checksum {DRY_FLAT_CHECKSUM} "))
+                self.assertIsNotNone(downloads, "the git wrapper copied no site/downloads/")
+                held = {path.name: path.read_bytes() for path in downloads.iterdir()}
+                self.assertEqual(self.flat_names(held), [flat, f"{flat}.sha256"])
+                for hosted_name in hosted_names("1.0.1", latch):
+                    self.assertIn(hosted_name, held)
+                self.assertEqual(held[flat], b"flat archive of 1.0.1\n")
+                self.assertEqual(held[f"{flat}.sha256"], f"{DRY_FLAT_CHECKSUM}  {flat}\n".encode("utf-8"))
+                self.assertEqual(held["SHA256SUMS"], f"{DRY_CHECKSUM}  cleanlanguage-1.0.1.zip\n"
+                                 f"{DRY_PLUGIN_CHECKSUM}  cleanlanguage-plugin-1.0.1.zip\n".encode("utf-8"),
+                                 "SHA256SUMS of the dry run's worktree is not the 2 lines of the skill and plugin zips")
+                self.assertIsNotNone(copied, "the grep stand-in made no record of the throwaway copy")
+                self.assertEqual([entry for entry in copied if "1.0.1" in entry], [],
+                                 "site/downloads/ of the copy of step 1d holds a file of the dry-run version")
+
+    def test_a_build_that_differs_from_the_latch_in_its_flat_outputs_fails(self):
+        # The docstring describes this case: (the value in the script, the value in the stand-ins, the message).
+        flat = "dist/cleanlanguage-flat-1.0.1.zip"
+        for latch, tools_latch, message in (
+                ("1.0.1", "", f"release-dry-run: the build did not write {flat}, which is due from version 1.0.1"),
+                ("1.0.0", "1.0.2", f"release-dry-run: the build did not write {flat}, which is due from version 1.0.0"),
+                ("", "1.0.1", f"release-dry-run: the build wrote {flat} for version 1.0.1, for which no flat zip is due"),
+                ("1.0.2", "1.0.1",
+                 f"release-dry-run: the build wrote {flat} for version 1.0.1, for which no flat zip is due")):
+            with self.subTest(latch=latch, tools_latch=tools_latch), tempfile.TemporaryDirectory() as name:
+                fixture = Fixture(Path(name), flat=latch, tools_flat=tools_latch)
+                (code, out, err), writer_runs, downloads, copied = self.run_flat(fixture)
+                self.assertEqual((code, printed_success(out)), (1, False), f"exit {code}\n{out}{err}")
+                self.assertEqual(last_line(err), message, f"the run did not end at the check of the build\n{out}{err}")
+                self.assertNotIn("the flat zip path", out)
+                self.assertEqual(writer_runs, [], "the writer's stand-in ran after the build that the run refuses")
+                self.assertIsNotNone(downloads, "the git wrapper copied no site/downloads/")
+                self.assertEqual(self.flat_names(path.name for path in downloads.iterdir()), [])
+
+    def test_a_fault_on_the_flat_path_fails(self):
+        # The docstring describes this case: (the fault, the value planted, the pattern of the arguments of the
+        # runs of python3 that the stand-in counts, the number of the run after which it makes the fault, the
+        # commands of the fault, the message).
+        flat = "cleanlanguage-flat-1.0.1.zip"
+        build, flip = "*release-package.py*", "*set-release-links.py*--plugin-checksum*"
+        zeros = "0" * 64
+        for state, latch, pattern, number, fault, message in (
+                ("a second build with another flat zip", "1.0.1", build, 2,
+                 f"printf '%s  {flat}\\n' {zeros} > dist/{flat}.sha256",
+                 f"the flat zip build is not reproducible: {DRY_FLAT_CHECKSUM} vs {zeros} under a different "
+                 "umask/ZIPOPT"),
+                ("a refused build that leaves the flat zip", "1.0.1", build, 3, f"printf 'left\\n' > dist/{flat}",
+                 f"the refused build left dist/{flat} in place"),
+                ("a flip without the flat zip", "1.0.1", flip, 1, f"rm site/downloads/{flat}",
+                 f"site/downloads/{flat} is not a regular file after the flip, which hosts the complete pair of "
+                 "1.0.1"),
+                ("a flat sidecar that is not the dist manifest", "1.0.1", flip, 1,
+                 f"printf '\\n' >> site/downloads/{flat}.sha256",
+                 f"site/downloads/{flat}.sha256 is not byte-equal to the version-named dist manifest of the build"),
+                ("a flat zip of a version that is not due", "", flip, 1, f"printf 'stray\\n' > site/downloads/{flat}",
+                 f"site/downloads/{flat} is in place after the flip of version 1.0.1, for which no flat zip is due")):
+            with self.subTest(state=state), tempfile.TemporaryDirectory() as name:
+                fixture = Fixture(Path(name), flat=latch)
+                wrapper = fixture.tmp / "wrapper"
+                wrapper.mkdir()
+                real = shutil.which("python3", path=fixture.env["PATH"])
+                self.assertIsNotNone(real, "no python3 on PATH")
+                matched, faulted = shlex.quote(str(wrapper / "matched")), shlex.quote(str(wrapper / "faulted"))
+                (wrapper / "python3").write_text(
+                    "#!/bin/sh\n"
+                    f"{shlex.quote(real)} \"$@\"\n"
+                    "status=$?\n"
+                    "case \"$*\" in\n"
+                    f"  {pattern})\n"
+                    f"    printf 'run\\n' >> {matched} || exit 97\n"
+                    f"    if [ \"$(wc -l < {matched})\" -eq {number} ]; then\n"
+                    f"      {fault} || exit 97\n"
+                    f"      : > {faulted} || exit 97\n"
+                    "    fi ;;\n"
+                    "esac\n"
+                    "exit \"${status}\"\n", encoding="utf-8")
+                (wrapper / "python3").chmod(0o755)
+                code, out, err = run_script(fixture.script, fixture.env, wrapper)
+                self.assertTrue((wrapper / "faulted").exists(), f"the python3 stand-in made no fault\n{out}{err}")
+                self.assertEqual((code, printed_success(out)), (1, False), f"exit {code}\n{out}{err}")
+                self.assertEqual(last_line(err), f"release-dry-run: {message}",
+                                 f"the run did not end at the check that the fault defeats\n{out}{err}")
+                self.assertNotIn("the flat zip path", out)
+
+    def hosting(self, fixture: Fixture, versions: tuple, latch: str, without: str = "") -> dict:
+        """Commit in fixture, in place of its lone plugin zip, the files of the hosted pair of each of versions,
+        each as hosted_names names them at latch, other than the file named without, and return the entries of
+        site/downloads/ as that commit holds them, each with its bytes."""
+        downloads = fixture.main / "site" / "downloads"
+        (downloads / "cleanlanguage-plugin-0.9.0.zip").unlink()
+        for version in versions:
+            for hosted_name in hosted_names(version, latch):
+                if hosted_name != without:
+                    (downloads / hosted_name).write_text(f"{hosted_name}\n", encoding="utf-8")
+        fixture.git("add", "-A")
+        fixture.git("commit", "-q", "-m", "The hosted pairs of the run")
+        return {path.name: path.read_bytes() for path in downloads.iterdir()}
+
+    def test_a_due_pair_above_the_cap_goes_with_its_flat_zip(self):
+        # The docstring describes this case: 5 hosted pairs of 6 files, the oldest of which the run evicts.
+        versions = ("0.9.5", "0.9.6", "0.9.7", "0.9.8", "0.9.9")
+        with tempfile.TemporaryDirectory() as name:
+            fixture = Fixture(Path(name), flat="0.9.5")
+            hosted = self.hosting(fixture, versions, "0.9.5")
+            old, new = hosted_names("0.9.5", "0.9.5"), hosted_names("1.0.1", "0.9.5")
+            self.assertEqual((len(old), len(new), len(self.flat_names(hosted))), (6, 6, 10))
+            (code, out, err), writer_runs, downloads, copied = self.run_flat(fixture)
+            self.assertEqual((code, printed_success(out)), (0, True), f"exit {code}\n{out}{err}")
+            self.assertIn(FLAT_RAN.format(latch="0.9.5"), out)
+            self.assertIsNotNone(downloads, "the git wrapper copied no site/downloads/")
+            self.assertEqual(sorted(path.name for path in downloads.iterdir()),
+                             sorted((set(hosted) - set(old)) | set(new) | {"SHA256SUMS"}),
+                             "site/downloads/ of the dry run's worktree is not the hosted entries with the 6 files "
+                             "of 0.9.5 replaced by the 6 of 1.0.1, and SHA256SUMS")
+            self.assertEqual(copied, sorted(hosted),
+                             "site/downloads/ of the copy of step 1d does not hold the hosted entries, the 6 files "
+                             "of 0.9.5 included, and no file of the dry-run version")
+
+    def test_a_due_pair_without_a_flat_file_fails(self):
+        # The docstring describes this case: the hosted pair of 0.9.7 lacks its flat zip, or the sidecar of that zip.
+        versions = ("0.9.5", "0.9.6", "0.9.7", "0.9.8", "0.9.9")
+        message = ("release-dry-run: site/downloads/ hosts an incomplete pair of version 0.9.7; from version 0.9.5 "
+                   "every hosted pair is complete with its flat zip, the 3 zips and a .zip.sha256 sidecar beside "
+                   "each, so the dry run stops instead of evicting it")
+        for without in ("cleanlanguage-flat-0.9.7.zip", "cleanlanguage-flat-0.9.7.zip.sha256"):
+            with self.subTest(without=without), tempfile.TemporaryDirectory() as name:
+                fixture = Fixture(Path(name), flat="0.9.5")
+                hosted = self.hosting(fixture, versions, "0.9.5", without)
+                self.assertNotIn(without, hosted)
+                (code, out, err), writer_runs, downloads, copied = self.run_flat(fixture)
+                self.assertEqual((code, printed_success(out)), (1, False), f"exit {code}\n{out}{err}")
+                self.assertEqual(last_line(err), message, f"the run did not end at the incomplete pair\n{out}{err}")
+                self.assertEqual(writer_runs, [])
+                self.assertIsNotNone(downloads, "the git wrapper copied no site/downloads/")
+                self.assertEqual({path.name: path.read_bytes() for path in downloads.iterdir()}, hosted,
+                                 "the run did not leave the hosted files as the commit holds them")
+
+
+class FlatHostedCases(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # As the hosted-state cases: the day of the run, read once, and the commit dates left to the clock.
+        cls.today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+        folder = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(folder.cleanup)
+        cls.tmp = Path(folder.name)
+        cls.env = {key: value for key, value in environment(cls.tmp).items()
+                   if key not in ("GIT_AUTHOR_DATE", "GIT_COMMITTER_DATE")}
+        cls.env["DRY_DATE"] = cls.today
+        skill = (REPO_ROOT / "cleanlanguage/skills/cleanlanguage/SKILL.md").read_text(encoding="utf-8")
+        found = re.search(r"^Version:[ \t]*([0-9]+\.[0-9]+\.[0-9]+)", skill, re.M)
+        if found is None:
+            raise AssertionError("SKILL.md of the revision under test holds no Version: line")
+        cls.version = found.group(1)
+        major_minor, patch = cls.version.rsplit(".", 1)
+        cls.dry_version = f"{major_minor}.{int(patch) + 1}"
+        cls.oldest = versions_below(cls.version, 4)[-1]
+
+    def flat_run(self, name: str, latch: str):
+        """Build the hosted tree named name with latch planted and 4 older pairs kept, run its script as the
+        hosted copy case does, and return the entries of site/downloads/ of the tree, the case's folder and
+        what run_bounded returns."""
+        self.root, version = hosted_tree(self.tmp, self.env, self.today, name=name, older=4, flat=latch)
+        self.assertEqual(version, self.version)
+        self.assertEqual(latch_of(self.root), latch)
+        before = sorted(entry.name for entry in (self.root / "site" / "downloads").iterdir())
+        # dry_run of the hosted-state cases reads tmp, env and root of the case that it is given.
+        case, result = HostedStateCases.dry_run(self, f"{name}-run", copy=True)
+        return before, case, result
+
+    def assert_flat_run(self, latch: str, before: list, case: Path, code: int, out: str, err: str) -> tuple:
+        """Assert what both cases require of a run at latch, and return the names of the oldest pair and of the
+        dry-run version's pair at latch, and the entries of site/downloads/ in the copy of step 1d."""
+        old, new = hosted_names(self.oldest, latch), hosted_names(self.dry_version, latch)
+        for hosted_name in old:
+            self.assertIn(hosted_name, before)
+        self.assertEqual(code, 0, f"the dry run of the hosted tree exited {code}\n{out}{err}")
+        self.assertTrue(out.endswith(
+            f"release-dry-run: the flat zip path ran for version {self.dry_version}, which is due from version "
+            f"{latch}.\nrelease-dry-run: every step, gate, and assertion passed for v{self.dry_version} (nothing "
+            "was published).\n"), f"the run did not print that the flat path ran, and then the success message\n{out}")
+        self.assertEqual(lines_of(case / "downloads"), sorted((set(before) - set(old)) | set(new)),
+                         f"site/downloads/ of the dry run's worktree, as the run left it, is not the hosted entries "
+                         f"with the files of {self.oldest} replaced by the 6 of {self.dry_version}")
+        for name in ("_headers", "_redirects", "site.json"):
+            text = (case / name).read_text(encoding="utf-8")
+            for hosted_name in old:
+                self.assertNotIn(hosted_name, text, f"{name} of the dry run's worktree still names {hosted_name}")
+        for name in ("_headers", "site.json"):
+            text = (case / name).read_text(encoding="utf-8")
+            for hosted_name in new:
+                self.assertIn(hosted_name, text, f"{name} of the dry run's worktree does not name {hosted_name}")
+        folders = lines_of(case / "copy-folder")
+        self.assertEqual([Path(folder).name for folder in folders], ["tree"],
+                         "the read of the zero placeholder did not run once, in the throwaway copy")
+        return old, new, sorted(lines_of(case / "copy-downloads"))
+
+    def test_a_hosted_tree_at_the_latch_evicts_and_hosts_6_files(self):
+        # The docstring describes this case: the latch is the dry-run version, so no hosted version is due.
+        before, case, (code, out, err) = self.flat_run("at-the-latch", self.dry_version)
+        self.assertEqual([name for name in before if name.startswith("cleanlanguage-flat")], [])
+        old, new, held = self.assert_flat_run(self.dry_version, before, case, code, out, err)
+        self.assertEqual((len(old), len(new)), (4, 6))
+        self.assertEqual(held, before)
+
+    def test_the_pre_tag_copy_holds_no_flat_file(self):
+        # The docstring describes this case: the latch is the oldest hosted version, so each of the 5 is due.
+        before, case, (code, out, err) = self.flat_run("all-due", self.oldest)
+        self.assertEqual(len([name for name in before if name.startswith("cleanlanguage-flat")]), 10)
+        old, new, held = self.assert_flat_run(self.oldest, before, case, code, out, err)
+        self.assertEqual((len(old), len(new)), (6, 6))
+        for hosted_name in new:
+            self.assertNotIn(hosted_name, held,
+                             f"site/downloads/ of the copy of step 1d holds {hosted_name}, which a version-bump "
+                             "pull request does not ship")
+        self.assertEqual(held, before,
+                         "site/downloads/ of the copy of step 1d does not hold the entries of the hosted tree, the "
+                         f"6 files of {self.oldest} included")
 
 
 # The names and paths of the texts that the text case reads, which its docstring paragraph lists.

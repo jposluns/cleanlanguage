@@ -51,7 +51,8 @@ What it updates
   immutable cache for each hosted zip, a sidecar rule for each hosted
   ``.zip.sha256`` sidecar, and the ``SHA256SUMS`` rule with a short cache;
   owned_header_rules), ``site/downloads/SHA256SUMS`` and, on a flip, the 2
-  ``.zip.sha256`` sidecars of this release's pair. With
+  ``.zip.sha256`` sidecars of this release's pair, or 3 with the flat
+  sidecar for a version that is due (flat_due). With
   ``--plugin-checksum`` the hosted side names this release:
   ``site/downloads/cleanlanguage-plugin-<version>.zip`` must exist and hash
   to that value, ``site/downloads/cleanlanguage-<version>.zip`` must exist
@@ -101,7 +102,26 @@ What it updates
   so it is refused there too (version_key). In that window the
   hosted zips and ``SHA256SUMS`` are bound only to each other and to
   that bound: no gate binds them to a published release, since no gh call
-  is made.
+  is made. From FIRST_FLAT_VERSION (flat_due; while it is the empty string,
+  for no version) the files of a hosted version are the 6 of hosted_names:
+  the pair, ``cleanlanguage-flat-<v>.zip`` and its ``.zip.sha256`` sidecar.
+  A run with ``--plugin-checksum`` for such a version is refused (exit 2)
+  without ``--flat-checksum``:
+  ``site/downloads/cleanlanguage-flat-<version>.zip`` must exist and hash
+  to that value (check_hosted_flat), and the run writes the flat sidecar
+  from it beside the 2 others, while ``SHA256SUMS`` stays 2 lines. Check 9
+  holds a hosted flat zip only to its own sidecar, and check 7 demands the
+  sidecar and its header rule and reads no digest, so this option is what
+  holds the committed flat zip to the published digest.
+  ``--flat-checksum`` is refused (exit 2) without ``--plugin-checksum`` and
+  for a version that is not due. Every other hosted version that is due
+  holds its 6 files, the flat sidecar giving the flat zip's digest
+  (validate_pairs), and each of the 6 has its ``site/_headers`` rule and
+  its ``static_files`` entry. A hosted flat name counts for its version
+  only when that version is due and 1 or more of the 4 names of its pair
+  are hosted (flat_hosted); a run is refused (exit 2) while
+  ``site/downloads`` holds any other flat name, which the refusal names
+  with its reason.
 
 The stable ``cleanlanguage.zip`` is deliberately not linked from the site. It
 exists as an always-latest URL to share by hand; the site serves version-named
@@ -119,9 +139,12 @@ is refused.
 exits non-zero if anything would, without writing. ``--checksum`` is the zero
 placeholder until the release is published, and the published checksum after
 that, with ``--plugin-checksum``, the published skill and plugin zips of the
-release committed under ``site/downloads/``, every file of an incomplete
-hosted pair removed, and the 4 files of the oldest pair removed when more
-than MAX_HOSTED_VERSIONS pairs would stay, in 1 pass (the post-release flip,
+release committed under ``site/downloads/``, ``--flat-checksum`` (the SHA-256
+of the published flat zip) with that zip committed beside them only for a
+version that is not below FIRST_FLAT_VERSION of tools/set-release-links.py, for
+none while that is empty, every file of an incomplete
+hosted pair removed, and every file of the oldest version removed when more
+than MAX_HOSTED_VERSIONS versions would stay, in 1 pass (the post-release flip,
 flip_steps); a checksum other than the placeholder with 56 or more of its 64 digits 0,
 such as a mistyped placeholder, is refused (exit 2). ``--plugin-checksum``,
 the SHA-256 of ``cleanlanguage-plugin-<version>.zip``, is validated as
@@ -150,7 +173,7 @@ writer runs check 7's own code (``parse``, ``hosted_files`` and ``check``
 of ``tools/check-headers.py`` beside it, loaded fresh from its source) on the
 ``site/_headers`` the run leaves, with the hosted files the run leaves: the
 files check 7 finds under ``site/downloads`` (the run removes none),
-``SHA256SUMS`` when the run writes it, and the 2 ``.zip.sha256`` sidecars a
+``SHA256SUMS`` when the run writes it, and each ``.zip.sha256`` sidecar a
 flip writes; any problem it reports, such as a
 hosted zip that is missing or not a regular file, or a module that cannot be
 loaded, refuses the run (exit 2). Every
@@ -228,8 +251,8 @@ PLUGIN_SIDE = re.compile(r"cleanlanguage-plugin-((?:0|[1-9][0-9]*)\.(?:0|[1-9][0
 # and tools/check-release-checksum-live.py carry this pattern with the same text; tools/test-release-links.py holds
 # the 4 equal.
 INSTRUCTIONS = re.compile(r"cleanlanguage-instructions(?:-(?:8|11|29)k)?\.md")
-# At most this many hosted version pairs, each complete (both zips and both sidecars); SHA256SUMS names only the
-# current pair, byte-equal to the published file.
+# At most this many hosted version pairs, each complete (both zips and both sidecars, 3 of each for a version that
+# is due, flat_due); SHA256SUMS names only the current pair, byte-equal to the published file.
 MAX_HOSTED_VERSIONS = 5
 # The first release whose post-publish site update hosts the version pair (the skill zip beside the plugin zip, each
 # with its .zip.sha256 sidecar). The writer and check 9 refuse the unhosted layout whenever the release due (the
@@ -248,6 +271,19 @@ MAX_HOSTED_VERSIONS = 5
 # tools/check-release-checksum-live.py carry this constant with the same value; tools/test-release-links.py holds
 # the 4 equal and pins the value.
 FIRST_PAIRED_VERSION = "1.0.19"
+# The first version for which flat_due is true; while it is the empty string or any other value that version_key
+# cannot read, such as 1.1, flat_due is false for every version.
+# tools/set-release-links.py, tools/check-release-links.py, tools/check-headers.py and
+# tools/check-release-checksum-live.py carry this constant with the same value, and tools/release-dry-run.sh and
+# tools/release-package.sh mirror it as first_flat_version; tools/test-release-links.py holds the 6 equal, pins the
+# value and holds it empty or X.Y.Z, each part with no leading zero and of at most 18 digits.
+FIRST_FLAT_VERSION = "1.0.20"
+# The 2 names that hosted_names adds for a version that is due: cleanlanguage-flat-<v>.zip and its .zip.sha256
+# sidecar, version-anchored with canonical components (no leading zero), so no 2 spellings name 1 version.
+# tools/set-release-links.py, tools/check-release-links.py, tools/check-headers.py and
+# tools/check-release-checksum-live.py carry this pattern with the same text; tools/test-release-links.py holds the
+# 4 equal.
+FLAT_SIDE = re.compile(r"cleanlanguage-flat-((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))\.zip(\.sha256)?")
 # The Cache-Control values of the site/_headers rules the writer owns (owned_header_rules): a year and immutable for
 # each version-named zip and .zip.sha256 sidecar, whose bytes never change, and 5 minutes for SHA256SUMS, which each
 # release rewrites.
@@ -340,17 +376,47 @@ def above_first_paired(version: str) -> bool:
     return key is None or first is None or key > first
 
 
+def flat_due(version: str) -> bool:
+    """Whether version and FIRST_FLAT_VERSION are each a comparable X.Y.Z (version_key) and version is not below
+    FIRST_FLAT_VERSION. A version that version_key cannot read is never due, and while FIRST_FLAT_VERSION is the
+    empty string no version is. tools/set-release-links.py, tools/check-release-links.py, tools/check-headers.py
+    and tools/check-release-checksum-live.py carry this function with the same text; tools/test-release-links.py
+    holds the 4 equal."""
+    key, first = version_key(version), version_key(FIRST_FLAT_VERSION)
+    return key is not None and first is not None and key >= first
+
+
+def hosted_names(version: str) -> list[str]:
+    """The file names of version under site/downloads: the 4 of its pair, both zips and both .zip.sha256 sidecars,
+    and after them, when flat_due(version), cleanlanguage-flat-<version>.zip and its .zip.sha256 sidecar, 6 names.
+    tools/set-release-links.py, tools/check-release-links.py, tools/check-headers.py and
+    tools/check-release-checksum-live.py carry this function with the same text; tools/test-release-links.py holds
+    the 4 equal."""
+    names = [f"cleanlanguage-{version}.zip", f"cleanlanguage-{version}.zip.sha256",
+             f"cleanlanguage-plugin-{version}.zip", f"cleanlanguage-plugin-{version}.zip.sha256"]
+    if flat_due(version):
+        names += [f"cleanlanguage-flat-{version}.zip", f"cleanlanguage-flat-{version}.zip.sha256"]
+    return names
+
+
 def flip_steps() -> str:
     """The steps of the post-release flip, which every piece of flip, publish or pin advice names by calling this:
     the published release checksum (--checksum) and --plugin-checksum, with the published skill and plugin zips of
-    the release committed under site/downloads/, every file of an incomplete hosted pair removed, and the 4 files of
-    the oldest pair removed when more than 5 pairs would stay, in 1 pass. tools/set-release-links.py,
+    the release committed under site/downloads/, and --flat-checksum (the SHA-256 of the published flat zip) with that
+    zip committed beside them only for a version that is not below FIRST_FLAT_VERSION of tools/set-release-links.py,
+    for none while that is empty, every file of an incomplete hosted pair removed,
+    and every file of the oldest version removed when more than 5 versions would stay, in 1 pass.
+    tools/set-release-links.py,
     tools/check-release-links.py, tools/check-release-checksum-live.py and tools/build-site.py each carry it with
     the same name and output, for the reason the FLIP_ADVICE_TOOLS comment of tools/test-release-links.py gives;
     that file pins its output in each and holds every advice site of the 4 to a call of it."""
     return ("the published release checksum (--checksum) and --plugin-checksum, with the published skill and plugin "
-            "zips of the release committed under site/downloads/, every file of an incomplete hosted pair removed, "
-            "and the 4 files of the oldest pair removed when more than 5 pairs would stay, in 1 pass")
+            "zips of the release committed under site/downloads/, and --flat-checksum (the SHA-256 of the published "
+            "flat zip) "
+            "with that zip committed beside them only for a version that is not below FIRST_FLAT_VERSION of "
+            "tools/set-release-links.py, for none while that is empty, every file of an "
+            "incomplete hosted pair removed, and every file of the oldest version removed when more than 5 versions "
+            "would stay, in 1 pass")
 
 
 def redirects_body(zip_url: str, sum_url: str, hosted: str | None = None, paired: bool = False,
@@ -572,6 +638,42 @@ def check_hosted_skill(version: str, checksum: str) -> None:
         die(f"{name} hashes to {digest}, not to the --checksum {checksum}")
 
 
+def check_hosted_flat(version: str, flat_checksum: str | None) -> None:
+    """Refuse unless the flat zip of a run with --plugin-checksum is as due. For a version that is not due
+    (flat_due) flat_checksum must be None. For a version that is due it must be given, and
+    site/downloads/cleanlanguage-flat-<version>.zip must be a regular file that hashes to it: check 9 holds a hosted
+    flat zip only to its own .zip.sha256 sidecar, which this run writes from flat_checksum, and check 7 demands that
+    sidecar and its header rule and reads no digest."""
+    name = f"site/downloads/cleanlanguage-flat-{version}.zip"
+    if not flat_due(version):
+        if flat_checksum is not None:
+            die(f"--flat-checksum is refused for version {version}: "
+                + (f"the first version hosted with a flat zip is {FIRST_FLAT_VERSION}"
+                   if version_key(FIRST_FLAT_VERSION) is not None else "no version is hosted with a flat zip"))
+        return
+    if flat_checksum is None:
+        die(f"from version {FIRST_FLAT_VERSION} a version is hosted with its flat zip, so this run for version "
+            f"{version} needs --flat-checksum, the SHA-256 of the published cleanlanguage-flat-{version}.zip; pass "
+            f"{flip_steps()}")
+    data = regular_bytes(REPO_ROOT / name)
+    if data is None:
+        die(f"{name} does not exist; commit the published flat zip beside the skill and plugin zips, and pass "
+            f"{flip_steps()}")
+    digest = hashlib.sha256(data).hexdigest()
+    if digest != flat_checksum:
+        die(f"{name} hashes to {digest}, not to the --flat-checksum {flat_checksum}")
+
+
+def flat_hosted(name: str, pair: list[str]) -> bool:
+    """Whether name is the flat zip or its .zip.sha256 sidecar (FLAT_SIDE) of a version that is due (flat_due) and
+    pair, the hosted names of the 2 families, holds 1 or more of the 4 pair names of that version (the first 4 of
+    hosted_names), as flat_hosted of tools/check-release-links.py and flat_owned of tools/check-headers.py read the
+    same names. family_entries lists each such name; every other flat name is a stray (stray_entries)."""
+    found = FLAT_SIDE.fullmatch(name)
+    return (found is not None and flat_due(found.group(1))
+            and not set(pair).isdisjoint(hosted_names(found.group(1))[:4]))
+
+
 def pair_names(version: str) -> list[str]:
     """The 4 file names of the hosted pair of version: both zips and both .zip.sha256 sidecars."""
     return [f"cleanlanguage-{version}.zip", f"cleanlanguage-{version}.zip.sha256",
@@ -596,11 +698,15 @@ def validate_pairs(current: str, entries: list[str], flip: bool,
     its zip hashes to; and, when skill_sum and plugin_sum (the committed SHA256SUMS lines a keeping run leaves) are
     given, the current zips hash to them. The writer refuses and deletes nothing; its message names what to remove
     for an entry that is no pair file, an incomplete pair, a pair above current and a pair over the cap, and for
-    no other refusal."""
+    no other refusal. For a version that is due (flat_due) the files are the 6 of hosted_names: a flat name of
+    entries that flat_hosted accepts joins its version, which is incomplete without the flat zip or, unless it is
+    the current version of a flip, its sidecar; each kept flat sidecar gives its flat zip's digest as the 2 other
+    sidecars give theirs; and the refusal over the cap names every file of the oldest version."""
     groups: dict[str, set[str]] = {}
     others: list[str] = []
     for name in entries:
-        match = PLUGIN_SIDE.fullmatch(name) or SKILL_SIDE.fullmatch(name)
+        match = (PLUGIN_SIDE.fullmatch(name) or SKILL_SIDE.fullmatch(name)
+                 or (FLAT_SIDE.fullmatch(name) if flat_hosted(name, entries) else None))
         if match is None:
             others.append(f"site/downloads/{name}")
         else:
@@ -611,14 +717,19 @@ def validate_pairs(current: str, entries: list[str], flip: bool,
             f"tools/check-release-links.py would fail; remove {'it' if len(others) == 1 else 'each'} in the same pull "
             f"request")
     for version, names in sorted(groups.items()):
-        wanted = set(pair_names(version))
+        # hosted_names gives each zip before its sidecar, so its even places are the zips.
+        wanted = set(hosted_names(version))
         if flip and version == current:
-            wanted = {f"cleanlanguage-{version}.zip", f"cleanlanguage-plugin-{version}.zip"}
+            wanted = set(hosted_names(version)[::2])
         missing = sorted(wanted - names)
         if missing:
+            whole = "a hosted version is a complete pair, both zips and both .zip.sha256 sidecars"
+            if flat_due(version):
+                whole = (f"from version {FIRST_FLAT_VERSION} a hosted version is a complete pair with its flat zip, "
+                         f"the 3 zips and the 3 .zip.sha256 sidecars")
             die(f"the hosted pair of version {version} is incomplete: site/downloads/"
                 + ", site/downloads/".join(missing)
-                + " missing; a hosted version is a complete pair, both zips and both .zip.sha256 sidecars, so check 9 "
+                + f" missing; {whole}, so check 9 "
                   "of tools/check-release-links.py would fail; host the complete pair or remove the version's files "
                   "in the same pull request")
         if version_key(version) is None or version_key(current) is None or version_key(version) > version_key(current):
@@ -631,13 +742,13 @@ def validate_pairs(current: str, entries: list[str], flip: bool,
     if len(groups) > MAX_HOSTED_VERSIONS:
         oldest = min(groups, key=version_key)
         die(f"{len(groups)} version pairs are hosted, but at most {MAX_HOSTED_VERSIONS} may be; remove the oldest "
-            f"pair's files, site/downloads/" + ", site/downloads/".join(pair_names(oldest))
+            f"version's files, site/downloads/" + ", site/downloads/".join(hosted_names(oldest))
             + ", in the same pull request")
     for version, names in sorted(groups.items()):
-        for zip_name, recorded in ((f"cleanlanguage-{version}.zip", skill_sum),
-                                   (f"cleanlanguage-plugin-{version}.zip", plugin_sum)):
+        # SHA256SUMS never names the flat zip, so only its sidecar holds the digest of a kept one.
+        for zip_name, recorded in zip(hosted_names(version)[::2], (skill_sum, plugin_sum, None)):
             if flip and version == current:
-                continue  # the current zips are held to --checksum and --plugin-checksum; the sidecars are outputs
+                continue  # the current zips are held to the checksums of the run (rewrite); the sidecars are outputs
             data = regular_bytes(SITE / "downloads" / zip_name)
             if data is None:
                 die(f"site/downloads/{zip_name} does not exist")
@@ -657,7 +768,8 @@ def validate_pairs(current: str, entries: list[str], flip: bool,
 def family_entries() -> list[str]:
     """The names, sorted, of every entry of site/downloads in either hosted zip family: a name that starts with
     cleanlanguage-plugin, whatever its type, and a name SKILL_SIDE fullmatches, the version-named skill zips and
-    their sidecars, never the hosted instructions static files. Empty while site/downloads is absent; a
+    their sidecars, never the hosted instructions static files; and each flat name that flat_hosted accepts beside
+    those names. Empty while site/downloads is absent; a
     site/downloads, or a folder of it, that is not a folder, or a listing that fails, is refused (exit 2)."""
     downloads = SITE / "downloads"
     if not folders_present(downloads / "SHA256SUMS"):
@@ -672,10 +784,11 @@ def family_entries() -> list[str]:
         die("site/downloads is not a folder")
     try:
         with os.scandir(downloads) as entries:
-            return sorted(entry.name for entry in entries
-                          if entry.name.startswith("cleanlanguage-plugin") or SKILL_SIDE.fullmatch(entry.name))
+            names = [entry.name for entry in entries]
     except OSError as error:
         die(f"site/downloads could not be read: {error}")
+    pair = [name for name in names if name.startswith("cleanlanguage-plugin") or SKILL_SIDE.fullmatch(name)]
+    return sorted(pair + [name for name in names if flat_hosted(name, pair)])
 
 
 def stray_entries() -> list[str]:
@@ -685,7 +798,8 @@ def stray_entries() -> list[str]:
     cleanlanguage.zip, cleanlanguage-skill-latest.zip, cleanlanguage-1.0.zip, cleanlanguage-instructions.zip or a
     .bak copy, which no family pattern reads, so without this listing nothing would refuse it. An entry at a real
     instructions file name that is not a regular file is refused (exit 2), since the spared name must answer for a
-    real static file. Empty while site/downloads is absent; a site/downloads, or a folder of it, that is not a
+    real static file. A flat name (FLAT_SIDE) is such a stray unless flat_hosted accepts it, as family_entries lists
+    it then. Empty while site/downloads is absent; a site/downloads, or a folder of it, that is not a
     folder, or a listing that fails, is refused (exit 2)."""
     downloads = SITE / "downloads"
     if not folders_present(downloads / "SHA256SUMS"):
@@ -699,6 +813,7 @@ def stray_entries() -> list[str]:
     if not stat.S_ISDIR(info.st_mode):
         die("site/downloads is not a folder")
     strays: list[str] = []
+    pair: list[str] = []
     try:
         with os.scandir(downloads) as entries:
             for entry in entries:
@@ -709,25 +824,40 @@ def stray_entries() -> list[str]:
                         die(f"site/downloads/{entry.name} is not a regular file")
                     continue
                 if entry.name.startswith("cleanlanguage-plugin") or SKILL_SIDE.fullmatch(entry.name):
+                    pair.append(entry.name)
                     continue
                 strays.append(entry.name)
     except OSError as error:
         die(f"site/downloads could not be read: {error}")
-    return sorted(strays)
+    return sorted(name for name in strays if not flat_hosted(name, pair))
 
 
 def refuse_other_plugin_entries(version: str, tag: str, hosted: str | None) -> None:
     """Refuse (exit 2) while site/downloads holds a stray cleanlanguage-named entry (stray_entries), in every layout,
     or a family entry (family_entries) other than the zip of hosted, the version the run leaves SHA256SUMS naming, or
     any family entry while hosted is None: check 9 fails each such entry, so the run would leave a tree that check
-    fails. The message names each entry and says to remove it in the same pull request."""
-    strays = [f"site/downloads/{name}" for name in stray_entries()]
+    fails. The message names each entry and says to remove it in the same pull request. While FIRST_FLAT_VERSION
+    reads as a version (version_key), a stray flat name (FLAT_SIDE) is named with its own reason, as check 9 gives
+    it: no file of its pair is hosted, when its version is due (flat_due), or its version is below
+    FIRST_FLAT_VERSION."""
+    found = stray_entries()
+    flats = [name for name in found if FLAT_SIDE.fullmatch(name) and version_key(FIRST_FLAT_VERSION) is not None]
+    strays = [f"site/downloads/{name}" for name in found if name not in flats]
+    reasons = []
     if strays:
-        die(f"{', '.join(strays)} {'is' if len(strays) == 1 else 'are'} hosted, but "
-            f"{'it is' if len(strays) == 1 else 'each is'} not SHA256SUMS, a hosted instructions file or a "
-            f"version-named zip or .zip.sha256 sidecar of a hosted family, so check 9 of "
-            f"tools/check-release-links.py would fail; remove {'it' if len(strays) == 1 else 'each'} in the same "
-            f"pull request")
+        reasons.append(f"{', '.join(strays)} {'is' if len(strays) == 1 else 'are'} hosted, but "
+                       f"{'it is' if len(strays) == 1 else 'each is'} not SHA256SUMS, a hosted instructions file or a "
+                       f"version-named zip or .zip.sha256 sidecar of a hosted family")
+    for name in flats:
+        flat_version = FLAT_SIDE.fullmatch(name).group(1)
+        reasons.append(f"site/downloads/{name} is hosted, but "
+                       + (f"no zip or .zip.sha256 sidecar of the pair of version {flat_version} is"
+                          if flat_due(flat_version) else
+                          f"version {flat_version} is below {FIRST_FLAT_VERSION}, the first version hosted with a "
+                          f"flat zip"))
+    if reasons:
+        die("; ".join(reasons) + f", so check 9 of tools/check-release-links.py would fail; remove "
+            f"{'it' if len(found) == 1 else 'each'} in the same pull request")
     entries = family_entries()
     if hosted is not None and is_paired(entries):
         # The paired layout: validate_pairs (run by rewrite before this) has already held every entry of either
@@ -777,12 +907,13 @@ def sums_header_rule() -> str:
 def owned_header_rules(version: str, versions: list[str] | None = None) -> list[str]:
     """The site/_headers rules the writer owns, each without its final LF: with versions (the hosted pairs, paired
     layout) a zip and a sidecar rule for each file of each pair and the SHA256SUMS rule; without it (plugin-only
-    layout) the plugin zip rule of version and the SHA256SUMS rule, as before pairs were hosted."""
+    layout) the plugin zip rule of version and the SHA256SUMS rule, as before pairs were hosted. The files of a
+    pair are those of hosted_names, so a version that is due (flat_due) has 6 rules."""
     if versions is None:
         return [zip_header_rule(f"cleanlanguage-plugin-{version}.zip"), sums_header_rule()]
     rules: list[str] = []
     for hosted in versions:
-        for name in pair_names(hosted):
+        for name in hosted_names(hosted):
             rules.append(sidecar_header_rule(name) if name.endswith(".sha256") else zip_header_rule(name))
     return rules + [sums_header_rule()]
 
@@ -899,6 +1030,8 @@ def header_check_problems(text: str, writes_sums: bool, written: set[str] | None
     module.HEADERS = SITE / "_headers"
     # check 7's pair latch reads the writer's value, so the writer under test and the gate read 1 value.
     module.FIRST_PAIRED_VERSION = FIRST_PAIRED_VERSION
+    # check 7 is given the writer's FIRST_FLAT_VERSION in the same way.
+    module.FIRST_FLAT_VERSION = FIRST_FLAT_VERSION
     stderr = io.StringIO()
     try:
         with contextlib.redirect_stderr(stderr):
@@ -918,7 +1051,8 @@ def header_check_problems(text: str, writes_sums: bool, written: set[str] | None
 def hosted_statics(text: str, hosted: str | None, versions: list[str] | None = None) -> str:
     """The text of site-src/site.json with every hosted entry of static_files (HOSTED_STATIC) removed and, when
     hosted names a plugin version, the hosted names appended, in the list's layout of 1 entry a line: with versions
-    (the paired layout) every file of every pair and downloads/SHA256SUMS, without it
+    (the paired layout) every file of every pair (hosted_names, 6 for a version that is due) and
+    downloads/SHA256SUMS, without it
     downloads/cleanlanguage-plugin-<hosted>.zip and downloads/SHA256SUMS as before pairs were hosted. A static_files
     list not in that layout is refused."""
     found = list(re.finditer(r'\n  "static_files": \[\n(.*?)\n  \]', text, re.S))
@@ -934,7 +1068,7 @@ def hosted_statics(text: str, hosted: str | None, versions: list[str] | None = N
         die("site-src/site.json static_files is not a list of file paths, 1 a line")
     kept = [entry for entry in entries if not HOSTED_STATIC.fullmatch(entry)]
     if hosted is not None and versions is not None:
-        kept += [f"downloads/{name}" for version in versions for name in pair_names(version)]
+        kept += [f"downloads/{name}" for version in versions for name in hosted_names(version)]
         kept += ["downloads/SHA256SUMS"]
     elif hosted is not None:
         kept += [f"downloads/cleanlanguage-plugin-{hosted}.zip", "downloads/SHA256SUMS"]
@@ -943,7 +1077,7 @@ def hosted_statics(text: str, hosted: str | None, versions: list[str] | None = N
 
 
 def rewrite(version: str, tag: str, checksum: str, date: str,
-            plugin_checksum: str | None = None) -> dict[Path, str | bytes]:
+            plugin_checksum: str | None = None, flat_checksum: str | None = None) -> dict[Path, str | bytes]:
     base = f"https://github.com/{REPO_SLUG}/releases/download/{tag}"
     zip_url = f"{base}/cleanlanguage-{version}.zip"
     sum_url = f"{zip_url}.sha256"
@@ -964,6 +1098,9 @@ def rewrite(version: str, tag: str, checksum: str, date: str,
         check_hosted_plugin(version, plugin_checksum)
         hosted = version
         check_hosted_skill(version, checksum)
+        # A version that is due (flat_due) is hosted with its flat zip, held to flat_checksum; for any other version
+        # flat_checksum is refused.
+        check_hosted_flat(version, flat_checksum)
         versions = validate_pairs(version, entries, flip=True)
     else:
         hosted = committed
@@ -1038,6 +1175,10 @@ def rewrite(version: str, tag: str, checksum: str, date: str,
                 f"{checksum}  cleanlanguage-{version}.zip\n")
             planned[SITE / "downloads" / f"cleanlanguage-plugin-{version}.zip.sha256"] = (
                 f"{plugin_checksum}  cleanlanguage-plugin-{version}.zip\n")
+            if flat_checksum is not None:
+                # The sidecar of the flat zip, in the same form; SHA256SUMS stays the 2 lines above.
+                planned[SITE / "downloads" / f"cleanlanguage-flat-{version}.zip.sha256"] = (
+                    f"{flat_checksum}  cleanlanguage-flat-{version}.zip\n")
     planned.update(site_pages(release, date, hosted, versions))
     return planned
 
@@ -1204,6 +1345,12 @@ def main() -> int:
         help="SHA-256 of the version-named plugin zip, once the release's skill and plugin zips are committed under "
              "site/downloads/",
     )
+    parser.add_argument(
+        "--flat-checksum",
+        default=None,
+        help="SHA-256 of the version-named flat zip, taken only with --plugin-checksum and only for a version that "
+             "is not below FIRST_FLAT_VERSION, for none while that is empty",
+    )
     parser.add_argument("--check", action="store_true", help="report changes without writing")
     args = parser.parse_args()
 
@@ -1222,6 +1369,12 @@ def main() -> int:
         if checksum == PLACEHOLDER:
             die("--plugin-checksum is refused while --checksum is the zero placeholder; the plugin side keeps the "
                 "version that site/downloads/SHA256SUMS names until the release is published")
+    flat_checksum = None
+    if args.flat_checksum is not None:
+        flat_checksum = valid_checksum(args.flat_checksum, "--flat-checksum ")
+        if plugin_checksum is None:
+            die("--flat-checksum is refused without --plugin-checksum; a run that keeps the hosted version writes no "
+                ".zip.sha256 sidecar")
     # re.ASCII limits \d to 0-9; without it \d matches a digit of any script, such as U+0664.
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", args.date, re.ASCII):
         die(f"{args.date!r} is not a YYYY-MM-DD date")
@@ -1231,7 +1384,7 @@ def main() -> int:
         die(f"{args.date!r} is not a real calendar date")
     tag = args.tag or f"v{args.version}"
 
-    planned = rewrite(args.version, tag, checksum, args.date, plugin_checksum)
+    planned = rewrite(args.version, tag, checksum, args.date, plugin_checksum, flat_checksum)
 
     # Every planned path is read (regular_bytes) before any is written, so a path that is a link, a folder or any
     # other entry that is not a regular file, or that is reached through such a folder, refuses the whole run (exit

@@ -754,11 +754,54 @@ grep -q "article:modified_time\" content=\"${seed_date}\"" site/for-ai/index.htm
 grep -q "\"id\": \"install\", .*\"modified\": \"${seed_date}\"" site-src/site.json \
   || fail "the sentinel seed did not take in site-src/site.json"
 
+# comparable_version VERSION: succeed only when VERSION is X.Y.Z with canonical components (no leading zero), each of
+# at most 18 digits, and then leave the 3 components in BASH_REMATCH[1] to BASH_REMATCH[3]. The length of every
+# component is read before any 2 components are compared.
+comparable_version() {
+  local i
+  [[ "$1" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || return 1
+  for i in 1 2 3; do
+    [ "${#BASH_REMATCH[i]}" -le 18 ] || return 1
+  done
+  return 0
+}
+# The first version for which flat_due succeeds; mirrors FIRST_FLAT_VERSION of tools/set-release-links.py and the 3
+# gates (tools/test-release-links.py pins their value). While it is empty, flat_due fails for every version.
+first_flat_version="1.0.20"
+# flat_due VERSION: succeed only when VERSION and first_flat_version are each X.Y.Z with canonical components (no
+# leading zero) and VERSION is not below first_flat_version, as flat_due of the 4 Python tools reads it; a version
+# with a component longer than 18 digits, which those tools compare, is never due here.
+flat_due() {
+  local candidate found i
+  comparable_version "$1" || return 1
+  candidate=("${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}")
+  comparable_version "${first_flat_version}" || return 1
+  found=("${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}")
+  for i in 0 1 2; do
+    if [ "${candidate[i]}" -gt "${found[i]}" ]; then
+      return 0
+    fi
+    if [ "${candidate[i]}" -lt "${found[i]}" ]; then
+      return 1
+    fi
+  done
+  return 0
+}
+# flat is yes when flat_due reads the dry-run version as due, and no otherwise. flat_option holds no word unless
+# that version is due; step 1a then sets it to the option with which both writer runs of the flip, in steps 2 and 5,
+# name the flat zip's checksum. flat_outputs names the 2 flat outputs of the build for the dry-run version.
+flat=no
+if flat_due "${dry_version}"; then
+  flat=yes
+fi
+flat_option=()
+flat_outputs=("cleanlanguage-flat-${dry_version}.zip" "cleanlanguage-flat-${dry_version}.zip.sha256")
+
 # 1. Validate, package, and verify the zip, exactly as the release does,
 #    including the release-date check the workflow runs with the UTC day.
 tools/release-package.sh --tag "${dry_tag}" --release-date "${dry_date}"
-# The build writes 7 outputs: the stable and version-named skill zips, the
-# version-named plugin zip, a .sha256 beside each, and SHA256SUMS.
+# Every build writes these 7 outputs: the stable and version-named skill zips,
+# the version-named plugin zip, a .sha256 beside each, and SHA256SUMS.
 for output in cleanlanguage.zip "cleanlanguage-${dry_version}.zip" \
   "cleanlanguage-plugin-${dry_version}.zip" cleanlanguage.zip.sha256 \
   "cleanlanguage-${dry_version}.zip.sha256" "cleanlanguage-plugin-${dry_version}.zip.sha256" \
@@ -766,13 +809,29 @@ for output in cleanlanguage.zip "cleanlanguage-${dry_version}.zip" \
   [ -f "dist/${output}" ] \
     || fail "the build did not write dist/${output}"
 done
+# When the dry-run version is due (flat), the build must also have written
+# the 2 flat outputs, the flat zip and its .sha256; otherwise dist/ must hold
+# neither of them.
+for output in "${flat_outputs[@]}"; do
+  if [ "${flat}" = yes ]; then
+    [ -f "dist/${output}" ] \
+      || fail "the build did not write dist/${output}, which is due from version ${first_flat_version}"
+  elif [ -e "dist/${output}" ] || [ -L "dist/${output}" ]; then
+    fail "the build wrote dist/${output} for version ${dry_version}, for which no flat zip is due"
+  fi
+done
 
 # 1a. Prove the build is REPRODUCIBLE: a second build under a different umask
 #     and a hostile ZIPOPT must yield the identical archives and checksums, the
-#     skill zip and the plugin zip alike, so a third party who rebuilds the
+#     skill zip and the plugin zip alike, and the flat zip when the dry-run
+#     version is due, so a third party who rebuilds the
 #     commit to verify the release gets our bytes.
 first_sum="$(cut -d' ' -f1 < dist/cleanlanguage.zip.sha256)"
 first_plugin_sum="$(cut -d' ' -f1 < "dist/cleanlanguage-plugin-${dry_version}.zip.sha256")"
+first_flat_sum=""
+if [ "${flat}" = yes ]; then
+  first_flat_sum="$(cut -d' ' -f1 < "dist/cleanlanguage-flat-${dry_version}.zip.sha256")"
+fi
 ( umask 077; ZIPOPT="-0" ZIP="-1" tools/release-package.sh --tag "${dry_tag}" --release-date "${dry_date}" >/dev/null )
 second_sum="$(cut -d' ' -f1 < dist/cleanlanguage.zip.sha256)"
 second_plugin_sum="$(cut -d' ' -f1 < "dist/cleanlanguage-plugin-${dry_version}.zip.sha256")"
@@ -782,10 +841,10 @@ second_plugin_sum="$(cut -d' ' -f1 < "dist/cleanlanguage-plugin-${dry_version}.z
   || fail "the plugin zip build is not reproducible: ${first_plugin_sum} vs ${second_plugin_sum} under a different umask/ZIPOPT"
 # The real checksums of the skill zip and the plugin zip just built, for step
 # 2. They are read here because the refused build in 1b removes the packager's
-# outputs from dist/. For the same reason both version-named zips are copied
+# outputs from dist/. For the same reason the 2 zips of the pair are copied
 # into the worktree's site/downloads/ here, where the post-release pull
-# request commits the published pair, and dist/SHA256SUMS and the 2
-# version-named dist manifests are each held by their sha256 for step 4.
+# request commits the published pair, and dist/SHA256SUMS and the dist
+# manifests of those 2 zips are each held by their sha256 for step 4.
 checksum="$(cut -d' ' -f1 < "dist/cleanlanguage-${dry_version}.zip.sha256")"
 plugin_checksum="$(cut -d' ' -f1 < "dist/cleanlanguage-plugin-${dry_version}.zip.sha256")"
 sums_digest="$(sha256sum < dist/SHA256SUMS)" || fail "could not hash dist/SHA256SUMS"
@@ -793,22 +852,41 @@ skill_sidecar_digest="$(sha256sum < "dist/cleanlanguage-${dry_version}.zip.sha25
   || fail "could not hash dist/cleanlanguage-${dry_version}.zip.sha256"
 plugin_sidecar_digest="$(sha256sum < "dist/cleanlanguage-plugin-${dry_version}.zip.sha256")" \
   || fail "could not hash dist/cleanlanguage-plugin-${dry_version}.zip.sha256"
+# When the dry-run version is due, the flat zip of the second build is held
+# to that of the first, and its checksum and the sha256 of its dist manifest
+# are read here for the same reason, for the flip and for step 4; the flat zip is copied with the 2 zips of the pair.
+flat_sidecar_digest=""
+if [ "${flat}" = yes ]; then
+  flat_checksum="$(cut -d' ' -f1 < "dist/cleanlanguage-flat-${dry_version}.zip.sha256")"
+  [ "${first_flat_sum}" = "${flat_checksum}" ] \
+    || fail "the flat zip build is not reproducible: ${first_flat_sum} vs ${flat_checksum} under a different umask/ZIPOPT"
+  flat_sidecar_digest="$(sha256sum < "dist/cleanlanguage-flat-${dry_version}.zip.sha256")" \
+    || fail "could not hash dist/cleanlanguage-flat-${dry_version}.zip.sha256"
+  flat_option=(--flat-checksum "${flat_checksum}")
+fi
 # A tree that already hosts zips holds earlier files of the 2 hosted zip
 # families in site/downloads/: version pairs of 4 files each, the skill and
 # plugin zips of 1 version with a .zip.sha256 sidecar beside each, or a lone
-# plugin zip kept from before pairs were hosted. The release pull request
+# plugin zip kept from before pairs were hosted. A version that is due
+# (flat_due) has 6 files, its flat zip and the .zip.sha256 sidecar of that
+# zip with those 4: its pair is complete only with all 6, and all 6 go when
+# it is evicted. The loops below find a version only by a file of those 2
+# families, so they read a flat name only as 1 of the 6 files of such a
+# version. The release pull request
 # keeps each complete pair that fits under the cap of 5 hosted version pairs
 # counted with this release's, and takes out, in the same pull request as it
 # commits the new pair, the lone plugin zips of the pre-pair layout, below
-# FIRST_PAIRED_VERSION and only while the version at HEAD is not above it, and the 4
-# files of each oldest pair above that cap, as the writer's pair refusals
+# FIRST_PAIRED_VERSION and only while the version at HEAD is not above it, and the
+# files of each oldest pair above that cap, 4 or 6, as the writer's pair refusals
 # demand, so the dry run evicts the same files here, as git rm would, before
 # it copies in the new pair. Once any skill-family file or .zip.sha256 sidecar
 # is hosted (the paired layout), an incomplete pair is damage, never a
 # planned state, so the dry run fails on it instead of evicting it, and a
 # lone plugin zip at or above FIRST_PAIRED_VERSION is a rollback of the
 # hosted skill side, never a pre-pair layout, so the dry run fails on it too
-# instead of evicting it, as it does on a lone plugin zip below that version
+# instead of evicting it (its message names first_flat_version when flat_due
+# reads the version of that zip as due), as it does on a lone plugin zip below
+# FIRST_PAIRED_VERSION
 # while the SKILL.md version at HEAD is above it (above_first_paired), since
 # each release above it follows a flip that hosted the pair before. A regular
 # file of either family whose version is not X.Y.Z in canonical form, each
@@ -843,27 +921,22 @@ for previous in site/downloads/cleanlanguage-plugin*; do
   fi
 done
 # pair_files VERSION: set pair_files to the 4 file paths of the hosted pair of
-# VERSION under site/downloads/, both zips and both sidecars.
+# VERSION under site/downloads/, both zips and both sidecars, and after them,
+# when flat_due reads VERSION as due, those of its flat zip and of the
+# sidecar of that zip, 6 paths.
 pair_files() {
   pair_files=("site/downloads/cleanlanguage-$1.zip"
     "site/downloads/cleanlanguage-$1.zip.sha256"
     "site/downloads/cleanlanguage-plugin-$1.zip"
     "site/downloads/cleanlanguage-plugin-$1.zip.sha256")
+  if flat_due "$1"; then
+    pair_files+=("site/downloads/cleanlanguage-flat-$1.zip"
+      "site/downloads/cleanlanguage-flat-$1.zip.sha256")
+  fi
 }
 # The first release whose post-publish site update hosts the version pair; mirrors FIRST_PAIRED_VERSION of
 # tools/set-release-links.py and the 3 gates (tools/test-release-links.py pins their value).
 first_paired_version="1.0.19"
-# comparable_version VERSION: succeed only when VERSION is X.Y.Z with canonical components (no leading zero), each of
-# at most 18 digits, and then leave the 3 components in BASH_REMATCH[1] to BASH_REMATCH[3]. The length of every
-# component is read before any 2 components are compared.
-comparable_version() {
-  local i
-  [[ "$1" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || return 1
-  for i in 1 2 3; do
-    [ "${#BASH_REMATCH[i]}" -le 18 ] || return 1
-  done
-  return 0
-}
 # below_first_paired VERSION: succeed only when VERSION is X.Y.Z with canonical components (no leading zero) and
 # below first_paired_version, as below_first_paired of the 4 Python tools reads it; any other spelling is never
 # below, nor is a version with a component longer than 18 digits, which those tools compare, so an unreadable
@@ -934,10 +1007,14 @@ for previous in "${family_files[@]}"; do
   done
   if [ "${complete}" = yes ]; then
     complete_versions+=("${found_version}")
+  elif [ "${paired}" = yes ] && flat_due "${found_version}"; then
+    fail "site/downloads/ hosts an incomplete pair of version ${found_version}; from version ${first_flat_version} every hosted pair is complete with its flat zip, the 3 zips and a .zip.sha256 sidecar beside each, so the dry run stops instead of evicting it"
   elif [ "${paired}" = yes ]; then
     fail "site/downloads/ hosts an incomplete pair of version ${found_version}; in the paired layout every hosted pair is complete, both zips and both .zip.sha256 sidecars, so the dry run stops instead of evicting it"
+  elif ! below_first_paired "${found_version}" && flat_due "${found_version}"; then
+    fail "site/downloads/ hosts the plugin zip of version ${found_version} without its pair; from version ${first_flat_version} a hosted version is a complete pair with its flat zip, in the pre-tag window as in the published state, so the dry run stops instead of evicting it"
   elif ! below_first_paired "${found_version}"; then
-    fail "site/downloads/ hosts the plugin zip of version ${found_version} without its pair; from version ${first_paired_version} a hosted version is a complete pair, both zips and both .zip.sha256 sidecars, in the pre-tag window as in the published state, so the dry run stops instead of evicting it"
+    fail "site/downloads/ hosts the plugin zip of version ${found_version} without its pair; from version ${first_paired_version} a hosted version is a complete pair, in the pre-tag window as in the published state, so the dry run stops instead of evicting it"
   elif ! comparable_version "${version}"; then
     fail "site/downloads/ hosts the plugin zip of version ${found_version} without its pair, and SKILL.md at HEAD names version ${version}, which is not X.Y.Z in canonical form, each number without a leading zero and of at most 18 digits, so the dry run cannot compare it with ${first_paired_version} and stops instead of evicting this lone zip"
   elif above_first_paired "${version}"; then
@@ -986,11 +1063,15 @@ cp -- "dist/cleanlanguage-${dry_version}.zip" "site/downloads/cleanlanguage-${dr
   || fail "could not copy dist/cleanlanguage-${dry_version}.zip into site/downloads/"
 cp -- "dist/cleanlanguage-plugin-${dry_version}.zip" "site/downloads/cleanlanguage-plugin-${dry_version}.zip" \
   || fail "could not copy dist/cleanlanguage-plugin-${dry_version}.zip into site/downloads/"
+if [ "${flat}" = yes ]; then
+  cp -- "dist/cleanlanguage-flat-${dry_version}.zip" "site/downloads/cleanlanguage-flat-${dry_version}.zip" \
+    || fail "could not copy dist/cleanlanguage-flat-${dry_version}.zip into site/downloads/"
+fi
 
 # 1b. Prove the release-date check is live: the same commit, asked to release
 #     on the sentinel day its Released line does not name, must be refused for
 #     exactly that reason, before anything is built, and must leave no zip,
-#     no .sha256 and no SHA256SUMS in dist/.
+#     no .sha256 and no SHA256SUMS in dist/, the 2 flat outputs included.
 if date_err="$(tools/release-package.sh --tag "${dry_tag}" --release-date "${seed_date}" 2>&1 >/dev/null)"; then
   fail "the packager accepted a release date (${seed_date}) that the Released line does not name"
 fi
@@ -1001,7 +1082,7 @@ esac
 for output in cleanlanguage.zip cleanlanguage.zip.sha256 \
   "cleanlanguage-${dry_version}.zip" "cleanlanguage-${dry_version}.zip.sha256" \
   "cleanlanguage-plugin-${dry_version}.zip" "cleanlanguage-plugin-${dry_version}.zip.sha256" \
-  SHA256SUMS; do
+  "${flat_outputs[@]}" SHA256SUMS; do
   [ ! -e "dist/${output}" ] \
     || fail "the refused build left dist/${output} in place"
 done
@@ -1110,7 +1191,9 @@ rm -rf "${pretag_dir}/tree/.git" "${pretag_dir}/tree/dist"
 rm -f "${pretag_dir}/tree/site/downloads/cleanlanguage-${dry_version}.zip" \
   "${pretag_dir}/tree/site/downloads/cleanlanguage-plugin-${dry_version}.zip" \
   "${pretag_dir}/tree/site/downloads/cleanlanguage-${dry_version}.zip.sha256" \
-  "${pretag_dir}/tree/site/downloads/cleanlanguage-plugin-${dry_version}.zip.sha256"
+  "${pretag_dir}/tree/site/downloads/cleanlanguage-plugin-${dry_version}.zip.sha256" \
+  "${pretag_dir}/tree/site/downloads/${flat_outputs[0]}" \
+  "${pretag_dir}/tree/site/downloads/${flat_outputs[1]}"
 for previous in "${evicted_files[@]}"; do
   mv -- "${pretag_dir}/evicted/${previous##*/}" "${pretag_dir}/tree/${previous}" \
     || fail "could not put the evicted ${previous} into the copy for the pre-tag placeholder state"
@@ -1143,9 +1226,10 @@ rm -rf "${pretag_folder}" || fail "could not remove the folder ${pretag_folder} 
 #    including the real checksum of the skill zip built in step 1, read
 #    after 1a, and flip the hosted side to the version pair copied there in
 #    step 1a, with the plugin zip's real checksum (--plugin-checksum), in
-#    the same pass.
+#    the same pass, and with the flat zip's (--flat-checksum, in
+#    flat_option) exactly when the dry-run version is due.
 python3 -I tools/set-release-links.py --version "${dry_version}" --tag "${dry_tag}" \
-  --checksum "${checksum}" --plugin-checksum "${plugin_checksum}" --date "${dry_date}"
+  --checksum "${checksum}" --plugin-checksum "${plugin_checksum}" "${flat_option[@]}" --date "${dry_date}"
 
 # The sitemap is regenerated from the restamped pages, repairing the sentinel
 # dates seeded above. set-release-links no longer edits the sitemap; the
@@ -1276,16 +1360,29 @@ grep -qxF "/downloads/cleanlanguage-plugin-latest.zip /downloads/cleanlanguage-p
   || fail "expected site/_redirects to hold the plugin latest line for ${dry_version}"
 [ "$(sha256sum < site/downloads/SHA256SUMS)" = "${sums_digest}" ] \
   || fail "site/downloads/SHA256SUMS is not byte-equal to the dist/SHA256SUMS of the build"
-# The flip hosts the new version as a complete pair: its 4 files are regular
+# The flip hosts the new version as a complete pair: its 4 files, or its 6
+# with the flat zip and the sidecar of that zip when the dry-run version is
+# due, are regular
 # files under site/downloads/, with each written sidecar byte for byte the
 # version-named dist manifest of the build (a real flip commits the published
-# manifest's bytes), compared by the sha256s held before 1b.
+# manifest's bytes), compared by the sha256s held before 1b. When the dry-run
+# version is not due, neither flat name of it is an entry there.
 pair_files "${dry_version}"
 for file in "${pair_files[@]}"; do
   if [ ! -f "${file}" ] || [ -L "${file}" ]; then
     fail "${file} is not a regular file after the flip, which hosts the complete pair of ${dry_version}"
   fi
 done
+if [ "${flat}" = yes ]; then
+  [ "$(sha256sum < "site/downloads/cleanlanguage-flat-${dry_version}.zip.sha256")" = "${flat_sidecar_digest}" ] \
+    || fail "site/downloads/cleanlanguage-flat-${dry_version}.zip.sha256 is not byte-equal to the version-named dist manifest of the build"
+else
+  for output in "${flat_outputs[@]}"; do
+    if [ -e "site/downloads/${output}" ] || [ -L "site/downloads/${output}" ]; then
+      fail "site/downloads/${output} is in place after the flip of version ${dry_version}, for which no flat zip is due"
+    fi
+  done
+fi
 [ "$(sha256sum < "site/downloads/cleanlanguage-${dry_version}.zip.sha256")" = "${skill_sidecar_digest}" ] \
   || fail "site/downloads/cleanlanguage-${dry_version}.zip.sha256 is not byte-equal to the version-named dist manifest of the build"
 [ "$(sha256sum < "site/downloads/cleanlanguage-plugin-${dry_version}.zip.sha256")" = "${plugin_sidecar_digest}" ] \
@@ -1343,7 +1440,7 @@ done
 
 # 5. A second run must find nothing left to change.
 python3 -I tools/set-release-links.py --version "${dry_version}" --tag "${dry_tag}" \
-  --checksum "${checksum}" --plugin-checksum "${plugin_checksum}" --date "${dry_date}" --check
+  --checksum "${checksum}" --plugin-checksum "${plugin_checksum}" "${flat_option[@]}" --date "${dry_date}" --check
 
 # 6. Prove that the dry run moved no tag, no note and not the HEAD of the
 #    script's worktree, and that no ref that git for-each-ref lists from it
@@ -1360,4 +1457,11 @@ and after:
 ${refs_after}"
 ref_leak_check "${dry_commit}"
 
+# Whether the flat path ran: the checks of the flat zip in steps 1, 1a and 4,
+# and --flat-checksum in both writer runs of the flip.
+if [ "${flat}" = yes ]; then
+  echo "release-dry-run: the flat zip path ran for version ${dry_version}, which is due from version ${first_flat_version}."
+else
+  echo "release-dry-run: the flat zip path did not run; no flat zip is due for version ${dry_version}."
+fi
 echo "release-dry-run: every step, gate, and assertion passed for ${dry_tag} (nothing was published)."

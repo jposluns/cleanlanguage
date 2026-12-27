@@ -208,7 +208,9 @@ Behaviour:
     the SKILL.md version, and the committed plugin zip it names must hash to
     its plugin line. In that window the hosted plugin zip and ``SHA256SUMS``
     are bound only to each other and to that bound: no gate binds them to a
-    published release, since no gh call is made. The published state, the page
+    published release, since no gh call is made. The same is so there of the
+    flat zip of a hosted version that is due and of its sidecar, which are
+    bound only to each other (the flat side, below). The published state, the page
     showing a published checksum of a published release: the file is held to
     the same form, the same version rule and the same hash of the zip to its
     line, and the gate also downloads that
@@ -221,17 +223,18 @@ Behaviour:
     plugin digest, and the committed ``SHA256SUMS`` to be byte-equal to the
     published one.
     The hosted skill side and the pair latch: outside the unhosted state the
-    gate reads, of the hosted files, only the committed ``SHA256SUMS`` and the
+    gate reads, of the hosted files, only the committed ``SHA256SUMS``, the
     4 pair files of the hosted version, the version that ``SHA256SUMS``
-    names; no file of an older kept pair is read. The committed skill zip of that version, when
+    names, and, when that version is due (flat_due), its 2 flat files (the
+    flat side, below); no file of an older kept pair is read. The committed skill zip of that version, when
     it is hosted, is held to the skill line of the committed ``SHA256SUMS``,
-    each committed ``.zip.sha256`` sidecar of that version's 2 zips is held
+    each committed ``.zip.sha256`` sidecar of its skill zip and its plugin zip is held
     to its zip's digest and name, '<digest>  <zip name>' with 1 LF (to
     that zip's line in ``SHA256SUMS`` when the zip
     is absent), and such a sidecar that is not a regular file, a broken
     symbolic link included, exits 3. From FIRST_PAIRED_VERSION the hosted
-    version must be a complete pair, both zips and both
-    sidecars, so the unhosted layout is refused whenever the page's release
+    version must be a complete pair,
+    so the unhosted layout is refused whenever the page's release
     is at or above it, and the plugin-only layout whenever the hosted
     version is at or above it or the release due (the SKILL.md version in
     the pre-tag state, the page's release otherwise) is above it
@@ -239,6 +242,23 @@ Behaviour:
     pre-tag window as in the published state; in
     every state a hosted pair file of the hosted version pulls in the rest
     of its pair.
+    The flat side: for a hosted version that is due (flat_due), the gate
+    also reads, with no gh call, that version's
+    ``cleanlanguage-flat-<v>.zip`` and its ``.zip.sha256`` sidecar, the last
+    2 names of hosted_names, in the pre-tag state as in the published one.
+    Both are then due with the 4 files of the pair, 6 files, an entry at either
+    name that is not a regular file exits 3, and the sidecar is held to the
+    flat zip's digest and name, '<digest>  <zip name>' with 1 LF;
+    ``SHA256SUMS`` never names the flat zip. In the published state, when
+    the page's release is due, the gate also downloads that release's
+    ``cleanlanguage-flat-<v>.zip.sha256`` (published_flat_sidecar), after
+    the comparisons of the plugin side, and requires the hosted flat zip to
+    hash to the digest it gives and the hosted flat sidecar to be byte-equal
+    to it. The gate requests a flat asset in no other state and for no
+    release that is not due. In the unhosted state, a page that names a
+    release that is due as published fails, also below FIRST_PAIRED_VERSION.
+    The gate opens no archive, so it does not compare the entries of the
+    flat zip with those of the skill zip.
     A published asset the gate cannot download or read, or that is malformed,
     stops only this comparison. Every check that needs only the committed
     ``SHA256SUMS``, the hosted files it reads, SKILL.md and the verify page
@@ -256,7 +276,8 @@ Behaviour:
     the completeness, the 5-pair cap and the not-above-current bound of the
     older kept version pairs, the bytes, digests and file types of those
     older pairs' zips and sidecars (this gate reads no hosted file other than
-    ``SHA256SUMS`` and the hosted version's 4 pair files), and every
+    ``SHA256SUMS``, the hosted version's 4 pair files and, when that version
+    is due, its 2 flat files), and every
     ``site/_redirects`` line
     this gate
     does not read there (the plugin latest line, the skill-side lines and
@@ -288,21 +309,24 @@ Exit codes:
      window),
      or the hosted side breaks its state: in the unhosted state a
      ``cleanlanguage*`` entry other than the real hosted instructions files,
-     a plugin line or a hosted skill line is committed, or the unhosted
-     layout itself stands at or above FIRST_PAIRED_VERSION; in the pre-tag
+     a plugin line or a hosted skill line is committed, the unhosted
+     layout itself stands at or above FIRST_PAIRED_VERSION, or the page names
+     a release that is due (flat_due) as published; in the pre-tag
      or published state the
      committed ``site/downloads/SHA256SUMS`` is not 2 lines in sha256sum form,
      its skill line and plugin line name different versions, the hosted
      plugin zip it names does not hash to its plugin line, the hosted
      version's skill zip, when hosted, does not hash to its skill line, a
-     hosted ``.zip.sha256`` sidecar of that version's 2 zips
+     hosted ``.zip.sha256`` sidecar of its skill zip and its plugin zip
      does not give its zip's digest and name, or a file of the hosted
      version's pair is missing
      while another of its pair files is hosted, the hosted version is at or
      above
      FIRST_PAIRED_VERSION or the release due is above it (the plugin-only
      layout at or above the latch, and the one a release above the latch
-     keeps, included); in the pre-tag state the
+     keeps, included), or the hosted version is due (flat_due) and its flat
+     zip, its flat sidecar or another file of its pair is missing, or its
+     flat sidecar does not give the flat zip's digest and name; in the pre-tag state the
      version that file names is not below the SKILL.md version (a SKILL.md
      version that is not X.Y.Z exits 3, below); in the published state that file names
      another version, its plugin line or the hosted zip differs from the
@@ -310,7 +334,9 @@ Exit codes:
      ``SHA256SUMS``, or its skill line differs from the skill digest verified
      above (the published skill zip hashing to its own manifest), also when
      it is byte-equal to a published ``SHA256SUMS`` that carries the same
-     skill line
+     skill line, or, when the page's release is due (flat_due), the hosted
+     flat zip does not hash to the digest of the published flat ``.sha256``
+     or the hosted flat sidecar is not byte-equal to it
   2  could not verify: a gh call that cannot be run or whose status or value
      the gate cannot read; a status other than 200 or 404 for a release or a
      tag the gate reads; a tag the gate reads that exists with no published
@@ -318,7 +344,8 @@ Exit codes:
      ``.sha256`` the gate cannot download or read, a malformed manifest, or a
      zip that does not hash to its manifest, and, in the published state, a
      plugin ``.sha256`` or ``SHA256SUMS`` the gate cannot download or read or
-     that is malformed;
+     that is malformed, and there, when the page's release is due (flat_due),
+     a flat ``.sha256`` the gate cannot download or read or that is malformed;
      or, for the release SKILL.md names, when it is published and SKILL.md has
      a Released line or names a version above the undated baseline, an
      ``immutable`` field that is not exactly true, or, with a Released line, a
@@ -327,7 +354,9 @@ Exit codes:
      among them, outside the unhosted state, ``site/downloads/SHA256SUMS``,
      the hosted plugin zip it names and, when hosted, the hosted version's
      skill zip and that version's 2 hosted
-     ``.zip.sha256`` sidecars (the only hosted files this gate reads), and
+     ``.zip.sha256`` sidecars and, when that version is due (flat_due) and
+     they are hosted, its flat zip and flat sidecar (the only hosted files
+     this gate reads), and
      in any state an entry at a real hosted
      instructions file name that is not a regular file; ``site/_redirects`` is not UTF-8 or
      holds a carriage return anywhere; in any state a ``site/downloads/``
@@ -511,6 +540,19 @@ FIRST_PLUGIN_RELEASE = "1.0.17"
 # tools/check-release-checksum-live.py carry this constant with the same value; tools/test-release-links.py holds
 # the 4 equal and pins the value.
 FIRST_PAIRED_VERSION = "1.0.19"
+# The first version for which flat_due is true; while it is the empty string or any other value that version_key
+# cannot read, such as 1.1, flat_due is false for every version.
+# tools/set-release-links.py, tools/check-release-links.py, tools/check-headers.py and
+# tools/check-release-checksum-live.py carry this constant with the same value, and tools/release-dry-run.sh and
+# tools/release-package.sh mirror it as first_flat_version; tools/test-release-links.py holds the 6 equal, pins the
+# value and holds it empty or X.Y.Z, each part with no leading zero and of at most 18 digits.
+FIRST_FLAT_VERSION = "1.0.20"
+# The 2 names that hosted_names adds for a version that is due: cleanlanguage-flat-<v>.zip and its .zip.sha256
+# sidecar, version-anchored with canonical components (no leading zero), so no 2 spellings name 1 version.
+# tools/set-release-links.py, tools/check-release-links.py, tools/check-headers.py and
+# tools/check-release-checksum-live.py carry this pattern with the same text; tools/test-release-links.py holds the
+# 4 equal.
+FLAT_SIDE = re.compile(r"cleanlanguage-flat-((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))\.zip(\.sha256)?")
 
 
 def read_regular_nofollow(path: Path) -> bytes:
@@ -1013,6 +1055,29 @@ def above_first_paired(version: str) -> bool:
     return key is None or first is None or key > first
 
 
+def flat_due(version: str) -> bool:
+    """Whether version and FIRST_FLAT_VERSION are each a comparable X.Y.Z (version_key) and version is not below
+    FIRST_FLAT_VERSION. A version that version_key cannot read is never due, and while FIRST_FLAT_VERSION is the
+    empty string no version is. tools/set-release-links.py, tools/check-release-links.py, tools/check-headers.py
+    and tools/check-release-checksum-live.py carry this function with the same text; tools/test-release-links.py
+    holds the 4 equal."""
+    key, first = version_key(version), version_key(FIRST_FLAT_VERSION)
+    return key is not None and first is not None and key >= first
+
+
+def hosted_names(version: str) -> list[str]:
+    """The file names of version under site/downloads: the 4 of its pair, both zips and both .zip.sha256 sidecars,
+    and after them, when flat_due(version), cleanlanguage-flat-<version>.zip and its .zip.sha256 sidecar, 6 names.
+    tools/set-release-links.py, tools/check-release-links.py, tools/check-headers.py and
+    tools/check-release-checksum-live.py carry this function with the same text; tools/test-release-links.py holds
+    the 4 equal."""
+    names = [f"cleanlanguage-{version}.zip", f"cleanlanguage-{version}.zip.sha256",
+             f"cleanlanguage-plugin-{version}.zip", f"cleanlanguage-plugin-{version}.zip.sha256"]
+    if flat_due(version):
+        names += [f"cleanlanguage-flat-{version}.zip", f"cleanlanguage-flat-{version}.zip.sha256"]
+    return names
+
+
 def die(message: str) -> None:
     report_plugin_problems()
     print(f"check-release-checksum-live: {message}", file=sys.stderr)
@@ -1022,14 +1087,21 @@ def die(message: str) -> None:
 def flip_steps() -> str:
     """The steps of the post-release flip, which every piece of flip, publish or pin advice names by calling this:
     the published release checksum (--checksum) and --plugin-checksum, with the published skill and plugin zips of
-    the release committed under site/downloads/, every file of an incomplete hosted pair removed, and the 4 files of
-    the oldest pair removed when more than 5 pairs would stay, in 1 pass. tools/set-release-links.py,
+    the release committed under site/downloads/, and --flat-checksum (the SHA-256 of the published flat zip) with that
+    zip committed beside them only for a version that is not below FIRST_FLAT_VERSION of tools/set-release-links.py,
+    for none while that is empty, every file of an incomplete hosted pair removed,
+    and every file of the oldest version removed when more than 5 versions would stay, in 1 pass.
+    tools/set-release-links.py,
     tools/check-release-links.py, tools/check-release-checksum-live.py and tools/build-site.py each carry it with
     the same name and output, for the reason the FLIP_ADVICE_TOOLS comment of tools/test-release-links.py gives;
     that file pins its output in each and holds every advice site of the 4 to a call of it."""
     return ("the published release checksum (--checksum) and --plugin-checksum, with the published skill and plugin "
-            "zips of the release committed under site/downloads/, every file of an incomplete hosted pair removed, "
-            "and the 4 files of the oldest pair removed when more than 5 pairs would stay, in 1 pass")
+            "zips of the release committed under site/downloads/, and --flat-checksum (the SHA-256 of the published "
+            "flat zip) "
+            "with that zip committed beside them only for a version that is not below FIRST_FLAT_VERSION of "
+            "tools/set-release-links.py, for none while that is empty, every file of an "
+            "incomplete hosted pair removed, and every file of the oldest version removed when more than 5 versions "
+            "would stay, in 1 pass")
 
 
 def cannot_verify(message: str) -> None:
@@ -1446,6 +1518,38 @@ def published_plugin_assets(tag: str, version: str) -> tuple[str, bytes]:
     return manifest.group(1).decode("ascii"), read["SHA256SUMS"]
 
 
+def published_flat_sidecar(tag: str, version: str) -> tuple[str, bytes]:
+    """Download ``cleanlanguage-flat-<version>.zip.sha256`` of release ``tag`` through the route published_digest
+    uses, and return the digest it gives and its bytes; exits 2 when it cannot be downloaded or read, is not a
+    regular file, or is not exactly ``<digest>  cleanlanguage-flat-<version>.zip`` and 1 LF, the form of the plugin
+    ``.sha256`` that published_plugin_assets reads. check_plugin_side calls it only in the published state, for a
+    ``version`` that is due (flat_due)."""
+    manifest_name = f"cleanlanguage-flat-{version}.zip.sha256"
+    zip_name = manifest_name.removesuffix(".sha256")
+    with tempfile.TemporaryDirectory() as tmp:
+        try:
+            gh("release", "download", tag, "--repo", REPO, "--dir", tmp, "--clobber", "--pattern", manifest_name)
+        except subprocess.CalledProcessError as exc:
+            cannot_verify(f"could not download {manifest_name} from {tag}: {(exc.stderr or '').strip()}")
+        asset = Path(tmp) / manifest_name
+        try:
+            present = stat.S_ISREG(os.lstat(asset).st_mode)
+        except (FileNotFoundError, NotADirectoryError):
+            present = False
+        except OSError as error:
+            cannot_verify(f"could not read {manifest_name} from {tag}: {type(error).__name__}: {error}")
+        if not present:
+            cannot_verify(f"release {tag} is missing {manifest_name}")
+        try:
+            data = read_regular_nofollow(asset)
+        except OSError as error:
+            cannot_verify(f"could not read {manifest_name} from {tag}: {type(error).__name__}: {error}")
+    manifest = re.fullmatch(rb"([0-9a-f]{64})  " + re.escape(zip_name.encode("ascii")) + rb"\n", data)
+    if manifest is None:
+        cannot_verify(f"the published {manifest_name} of {tag} is not '<digest>  {zip_name}' and 1 LF")
+    return manifest.group(1).decode("ascii"), data
+
+
 def github_plugin_zip_code(tag: str, version: str, skill_digest: str | None = None) -> int:
     """Download the GitHub plugin zip ``cleanlanguage-plugin-<version>.zip`` of release ``tag``, the file the install
     page links to, with its published ``.sha256`` and the published ``SHA256SUMS``, and check that the zip hashes to
@@ -1531,7 +1635,9 @@ def check_plugin_side(version: str, redirects: str, pending: bool, current: str 
     version, the hosted zip a regular file hashing to its line, the pre-tag bound, and the hosted version against
     the verify page) runs before the state branch, so a problem it finds is reported before any stop of the download
     (UNREPORTED_PLUGIN_PROBLEMS). In the pre-tag and published states this function reads, of the hosted files, only
-    the committed SHA256SUMS and the 4 pair files of the hosted version, the version that SHA256SUMS names; a stray
+    the committed SHA256SUMS and the 4 pair files of the hosted version, the version that SHA256SUMS names; for a
+    hosted version that is due (flat_due) it also reads the 2 flat files of that version, the last 2 names of
+    hosted_names; a stray
     cleanlanguage* entry
     or 2nd plugin zip, the completeness, cap and not-above-current bound of the older kept pairs, the bytes, digests
     and file types of those older pairs' zips and sidecars, and the redirect lines this gate
@@ -1539,14 +1645,20 @@ def check_plugin_side(version: str, redirects: str, pending: bool, current: str 
     held by check 9 (tools/check-release-links.py), not here; in the unhosted state this gate fails every committed
     cleanlanguage* entry other than the real hosted instructions files (an entry at one of those names that is not a
     regular file exits 3) and any plugin or hosted skill line of site/_redirects. The pair latch: from
-    FIRST_PAIRED_VERSION the hosted version must be a complete pair, both zips and both .zip.sha256 sidecars; the
+    FIRST_PAIRED_VERSION the hosted version must be a complete pair; the
     unhosted
     layout is refused whenever ``version`` is at or above the latch, and the plugin-only layout whenever the hosted
     version is at or above it or the release due (``current``, the SKILL.md version, in the pre-tag state;
     ``version`` otherwise) is above it (above_first_paired), in the pre-tag window as in the published state; in
-    every state a hosted pair file of the hosted version pulls in the rest of its pair, and a hosted sidecar of that
-    version's 2 zips is held to its zip's digest,
-    or to that zip's line in SHA256SUMS when the zip is absent."""
+    every state a hosted pair file of the hosted version pulls in the rest of its pair, and a hosted sidecar of its
+    skill zip and its plugin zip is held to its zip's digest,
+    or to that zip's line in SHA256SUMS when the zip is absent. The flat side: a hosted version that is due
+    (flat_due) is whole only with its 2 flat files, each read as a regular file (exit 3 otherwise), and its flat
+    sidecar is held to the digest and name of the flat zip beside it. In the published state, when ``version`` is
+    due, the published flat ``.sha256`` (published_flat_sidecar) is downloaded after the comparisons of the plugin
+    side, and the hosted flat zip must hash to the digest it gives and the hosted flat sidecar must be byte-equal to
+    it; no other state requests a flat asset. In the unhosted state a ``version`` that is due and that the page
+    names as published fails."""
     # site/ and site/downloads/ are read with lstat first: a symbolic link there, also a broken one, exits 3 and is
     # never read as the unhosted state; only a site/downloads/ that does not exist is.
     try:
@@ -1593,6 +1705,12 @@ def check_plugin_side(version: str, redirects: str, pending: bool, current: str 
             problems.append(f"site/downloads/SHA256SUMS, the record of the hosted zips, is absent, but the verify "
                             f"page {page_state}; from version {FIRST_PAIRED_VERSION} the site hosts a release pair "
                             f"under site/downloads/, in the pre-tag window as in the published state")
+        elif not pending and flat_due(version):
+            # The page names a release that is due (flat_due) as published while nothing is hosted, below the pair
+            # latch: its flat zip is not hosted, so no state passes with a flat zip that is due and was not read.
+            problems.append(f"site/downloads/SHA256SUMS, the record of the hosted zips, is absent, but the verify "
+                            f"page names release v{version} as published; from version {FIRST_FLAT_VERSION} the "
+                            f"site hosts a published release with its flat zip under site/downloads/")
     else:
         if not stat.S_ISREG(info.st_mode):
             die("site/downloads/SHA256SUMS is not a regular file")
@@ -1626,7 +1744,7 @@ def check_plugin_side(version: str, redirects: str, pending: bool, current: str 
             # The hosted skill side of the paired layout, checked locally when its files are committed: the hosted
             # version's skill zip is held to the skill line of SHA256SUMS (in the published state that line is held
             # below to the published skill digest, so the committed zip binds to the published asset), and each
-            # committed .zip.sha256 sidecar of the hosted version's 2 zips is held to its zip's digest and name,
+            # committed .zip.sha256 sidecar of its skill zip and its plugin zip is held to its zip's digest and name,
             # '<digest>  <zip name>' with 1 LF; no zip or sidecar of any other hosted version is read. A sidecar
             # whose zip is absent is held to that zip's line in SHA256SUMS, so a lone sidecar is still read, and such
             # a sidecar that is not a regular file, a broken symbolic link included, exits 3 like every other file
@@ -1673,13 +1791,46 @@ def check_plugin_side(version: str, redirects: str, pending: bool, current: str 
                     problems.append(f"site/downloads/{hosted_zip}.sha256 does not name site/downloads/{hosted_zip} "
                                     f"with its digest {zip_digest}; each hosted .zip.sha256 sidecar is exactly "
                                     f"'<digest>  <zip name>' with 1 LF")
+            # The flat side of a hosted version that is due (flat_due), the last 2 names of hosted_names: the flat
+            # zip and its .zip.sha256 sidecar are each read when hosted, an entry at either name that is not a
+            # regular file exits 3, and the sidecar is held to the flat zip's digest and name as the 2 sidecars
+            # above are held to theirs. SHA256SUMS never names the flat zip, so a flat sidecar whose zip is absent
+            # is held to nothing here; the completeness rule below names the absent zip. For a hosted version that
+            # is not due the list is empty and nothing is read.
+            flat_names = hosted_names(hosted)[4:]
+            flat_read = {}
+            for flat_name in flat_names:
+                flat_path = DOWNLOADS / flat_name
+                try:
+                    flat_info = os.lstat(flat_path)
+                except (FileNotFoundError, NotADirectoryError):
+                    continue
+                except OSError as error:
+                    die(f"site/downloads/{flat_name} could not be read: {type(error).__name__}: {error}")
+                if not stat.S_ISREG(flat_info.st_mode):
+                    die(f"site/downloads/{flat_name} is not a regular file")
+                try:
+                    flat_read[flat_name] = read_regular_nofollow(flat_path)
+                except OSError as error:
+                    die(f"site/downloads/{flat_name} could not be read: {type(error).__name__}: {error}")
+            flat_zip_name = f"cleanlanguage-flat-{hosted}.zip"
+            flat_digest = (hashlib.sha256(flat_read[flat_zip_name]).hexdigest() if flat_zip_name in flat_read
+                           else None)
+            flat_sidecar = flat_read.get(f"{flat_zip_name}.sha256")
+            if (flat_digest is not None and flat_sidecar is not None
+                    and flat_sidecar != f"{flat_digest}  {flat_zip_name}\n".encode("ascii")):
+                problems.append(f"site/downloads/{flat_zip_name}.sha256 does not name site/downloads/{flat_zip_name} "
+                                f"with its digest {flat_digest}; each hosted .zip.sha256 sidecar is exactly "
+                                f"'<digest>  <zip name>' with 1 LF")
             # The pair latch and pair completeness: from FIRST_PAIRED_VERSION the hosted version must be a complete
-            # pair, both zips and both .zip.sha256 sidecars, in the pre-tag window as in the published state, and in
+            # pair, in the pre-tag window as in the published state, and in
             # every state a hosted pair file of the hosted version pulls in the rest of its pair, so a half-hosted or
             # rolled-back plugin-only layout never passes at or above the latch (the older kept pairs are held whole
             # by check 9, not here); and every release above the latch follows a flip that
             # hosted its predecessor's pair, so the pair is due too when the release due (the SKILL.md version in
             # the pre-tag state, the page's release otherwise) is above the latch, whatever the hosted version.
+            # A hosted version that is due (flat_due) is hosted with the 6 names of hosted_names, so the pair and
+            # the 2 flat files are due together there, whatever the pair latch says.
             hosted_pair_files = ({skill_zip_name} if skill_info is not None else set())
             hosted_pair_files |= {f"{name}.sha256" for name in present_sidecars}
             if pending:
@@ -1687,11 +1838,15 @@ def check_plugin_side(version: str, redirects: str, pending: bool, current: str 
                 current = skill_version() if current is None else current
             pair_due = not below_first_paired(hosted)
             kept_above = not pair_due and above_first_paired(current if pending else version)
-            if hosted_pair_files or pair_due or kept_above:
-                missing = sorted({skill_zip_name, f"{skill_zip_name}.sha256", f"{zip_name}.sha256"}
-                                 - hosted_pair_files)
+            if hosted_pair_files or pair_due or kept_above or flat_names:
+                missing = sorted(set(hosted_names(hosted)) - {zip_name} - hosted_pair_files - set(flat_read))
                 if missing:
-                    if pair_due:
+                    whole = "both zips and both .zip.sha256 sidecars"
+                    if flat_names:
+                        why = (f"from version {FIRST_FLAT_VERSION} a hosted version is a complete pair with its flat "
+                               f"zip, in the pre-tag window as in the published state")
+                        whole = "the 3 zips and the 3 .zip.sha256 sidecars"
+                    elif pair_due:
                         why = (f"from version {FIRST_PAIRED_VERSION} a hosted version is a complete pair, in the "
                                f"pre-tag window as in the published state")
                     elif kept_above:
@@ -1701,7 +1856,7 @@ def check_plugin_side(version: str, redirects: str, pending: bool, current: str 
                         why = "a hosted pair file makes the whole pair due"
                     problems.append(f"site/downloads hosts the plugin zip of version {hosted} without "
                                     + ", ".join(f"site/downloads/{name}" for name in missing)
-                                    + f"; {why}: both zips and both .zip.sha256 sidecars")
+                                    + f"; {why}: {whole}")
             if pending:
                 # The pre-tag state: the hosted version is below the SKILL.md version (current), with no gh call.
                 if (version_key(current) is None or version_key(hosted) is None
@@ -1717,6 +1872,9 @@ def check_plugin_side(version: str, redirects: str, pending: bool, current: str 
                 if not problems:
                     awaited = (f"the site moves to release v{version}, which is already out" if released
                                else f"release v{version} is published")
+                    if flat_names:
+                        print(f"The hosted site/downloads/{flat_zip_name} hashes to the digest that "
+                              f"site/downloads/{flat_zip_name}.sha256 gives.")
                     if skill_info is not None:
                         print(f"The hosted site/downloads/{skill_zip_name} and site/downloads/{zip_name} hash to "
                               f"their lines in site/downloads/SHA256SUMS; the hosted side stays at version {hosted} "
@@ -1744,6 +1902,21 @@ def check_plugin_side(version: str, redirects: str, pending: bool, current: str 
                 if skill_digest is not None and skill_sum != skill_digest:
                     problems.append(f"the skill line of site/downloads/SHA256SUMS gives {skill_sum}, but the "
                                     f"published cleanlanguage-{version}.zip.sha256 gives {skill_digest}")
+                # The flat side of a release that is due (flat_due): the published flat .sha256 is downloaded, after
+                # the comparisons above, so a stop of this download hides none of them, and the hosted flat zip must
+                # hash to the digest it gives and the hosted flat sidecar must be byte-equal to it. The offline
+                # checks hold the hosted flat zip only to its own sidecar, so a flat zip replaced together with its
+                # sidecar fails here alone. For a release that is not due no flat asset is requested.
+                flat_published = flat_due(version)
+                if flat_published:
+                    flat_manifest_name = f"cleanlanguage-flat-{version}.zip.sha256"
+                    flat_sum, flat_manifest = published_flat_sidecar(tag, version)
+                    if flat_digest is not None and flat_digest != flat_sum:
+                        problems.append(f"site/downloads/{flat_zip_name} hashes to {flat_digest}, but the published "
+                                        f"{flat_manifest_name} gives {flat_sum}")
+                    if flat_sidecar is not None and flat_sidecar != flat_manifest:
+                        problems.append(f"site/downloads/{flat_zip_name}.sha256 is not byte-equal to the published "
+                                        f"{flat_manifest_name} of release {tag}")
                 if not problems:
                     if skill_info is not None:
                         print(f"The hosted site/downloads/{skill_zip_name}, site/downloads/{zip_name} and "
@@ -1751,6 +1924,9 @@ def check_plugin_side(version: str, redirects: str, pending: bool, current: str 
                     else:
                         print(f"The hosted site/downloads/{zip_name} and site/downloads/SHA256SUMS match the "
                               f"published {manifest_name} and SHA256SUMS of release {tag}.")
+                    if flat_published:
+                        print(f"The hosted site/downloads/{flat_zip_name} and site/downloads/{flat_zip_name}.sha256 "
+                              f"match the published {flat_manifest_name} of release {tag}.")
     if problems:
         report_plugin_problems()
         return 1

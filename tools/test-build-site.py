@@ -4143,8 +4143,11 @@ def check_release_near_placeholder(failures: list[str]) -> int:
                      "digits 0, such as a mistyped placeholder; run tools/set-release-links.py with the zero "
                      "placeholder until the release is published, and after that, with the published release checksum "
                      "(--checksum) and --plugin-checksum, with the published skill and plugin zips of the release "
-                     "committed under site/downloads/, every file of an incomplete hosted pair removed, and the 4 "
-                     "files of the oldest pair removed when more than 5 pairs would stay, in 1 pass")
+                     "committed under site/downloads/, and --flat-checksum (the SHA-256 of the published flat zip) "
+                     "with that zip committed beside them only for a version that is not below FIRST_FLAT_VERSION of "
+                     "tools/set-release-links.py, for none while that is empty, every file of an "
+                     "incomplete hosted pair removed, and every file of the oldest version removed when more than 5 "
+                     "versions would stay, in 1 pass")
             if not refused or str(error) != whole:
                 failures.append(f"release near placeholder: {checksum} refused: {error}")
             continue
