@@ -1346,7 +1346,7 @@ def main() -> int:
         "--flat-checksum",
         default=None,
         help="SHA-256 of the version-named flat zip, taken only with --plugin-checksum and only for a version that "
-             "is hosted with a flat zip",
+             "is not below FIRST_FLAT_VERSION, for none while that is empty",
     )
     parser.add_argument("--check", action="store_true", help="report changes without writing")
     args = parser.parse_args()

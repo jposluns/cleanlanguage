@@ -241,9 +241,13 @@ What it verifies
    an HTML page may write ``cleanlanguage-flat-<version>.zip`` only for the
    SKILL.md version, and only while that version is due and check 9
    validated it whole (flat_name_problems); otherwise that name on a page
-   is not judged. In every state, a line of ``site/_redirects`` that holds
-   that name, with any version, in a ``/downloads/`` path or in a GitHub
-   release address, is a failure that names the line.
+   is not judged. In every state, each line of ``site/_redirects`` that
+   FLAT_ZIP_NAME matches anywhere, in a comment line or inside a longer
+   word too, is a failure that names the line. The pattern does not see a
+   name that is not written out, such as one with a placeholder for the
+   version (``:version``) or a percent-encoded character; RedirectHopTest
+   of ``tools/test-release-links.py`` refuses a rule of the committed file
+   that holds either.
 10. The sentence on what the plugin install command installs names that
    version, in ``INSTALL.md`` and on the built install page
    (plugin_sentence_problems). Each of the 2 files carries the sentence
@@ -1079,9 +1083,10 @@ def check_hosted(expected: str, redirects: str, placeholder: bool) -> tuple[list
     for source in sorted({source for source in sources if sources.count(source) > 1}):
         problems.append(f"site/_redirects holds {sources.count(source)} rules whose source is {source}; Cloudflare "
                         f"Pages serves the first matching rule, so 1 of them shadows the other; it must hold 1")
-    # Every state: no line of site/_redirects names a flat zip (FLAT_ZIP_NAME), whatever its version: in a
-    # /downloads/ path, which makes the line a skill-side line too, or in a GitHub release address, which
-    # HOSTED_SKILL_LINE never matches.
+    # Every state: each line of site/_redirects that FLAT_ZIP_NAME matches anywhere, in a comment line or inside a
+    # longer word too, is a failure that names the line. The pattern does not see a name that is not written out,
+    # such as one with a placeholder for the version (:version) or a percent-encoded character; RedirectHopTest of
+    # tools/test-release-links.py refuses a rule of the committed file that holds either.
     for line in redirects.split("\n"):
         if FLAT_ZIP_NAME.search(line):
             problems.append(f"site/_redirects holds the line {line!r}, which names a flat zip; no line of "

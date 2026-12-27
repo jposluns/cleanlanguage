@@ -5719,8 +5719,8 @@ class SharedTextTest(unittest.TestCase):
         # whatever value is pinned, it is empty or X.Y.Z in canonical form, each part with no leading zero and of at
         # most 18 digits (empty_or_canonical). The rule is tried on planted values first: it allows the empty string
         # and exactly the other planted values that comparable_version of tools/release-dry-run.sh reads, so not
-        # 1.1 and not a part of 19 digits, which version_key reads. The writer gives its own value to the check 7
-        # module it runs, shown with a planted value.
+        # 1.1, which version_key does not read either, and not a part of 19 digits, which version_key does read. The
+        # writer gives its own value to the check 7 module it runs, shown with a planted value.
         values = {relative: assignment_text(relative, "FIRST_FLAT_VERSION") for relative in LATCH_TOOLS}
         for name in ("release-dry-run.sh", "release-package.sh"):
             with self.subTest(name):
