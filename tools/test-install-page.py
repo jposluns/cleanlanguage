@@ -603,7 +603,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "430ece51c1928cf67bc27c46acb4e4764e5f264438bd0b06440fbbfb94920d7d"
+GATE_SHA256 = "f5498606ba1e9080fbb7b21411d994f102cdb2b4031f40f2262f91f83ab3816d"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -674,9 +674,9 @@ FILES = [PAGE, HEADERS, REDIRECTS, RELEASE_JSON, OUTLINE, "tools/check-headers.p
          "site/assets/baseline/fonts.css", "site/assets/baseline/palettes.css", "site/assets/baseline/baseline.css",
          "site/assets/site.css",
          # The full instruction file, whose size the page states, and the hosted skill zip, where the committed tree
-         # holds it, whose size the page states too: the gate's outline_values() reads both. The 11k and the 8k
-         # instruction file, which the page links and whose limits it states: the gate's link_problems() and
-         # size_problems() read the 3 files, and size_problems() the zip.
+         # holds it, whose size the page states too: the gate's outline_values() reads the zip and asks the size of
+         # the full file. The 11k and the 8k instruction file, which the page links and whose limits it states: the
+         # gate's link_problems() and size_problems() read the 3 files, and size_problems() the zip.
          "site/downloads/cleanlanguage-instructions.md", MD_FILES[0], MD_FILES[1],
          *(name for name in (HOSTED_ZIP,) if (REPO_ROOT / name).is_file())]
 # The meta and link elements, by the gate's head_key(), whose attribute here the gate's HEAD_PIN leaves free (None):
@@ -1687,7 +1687,7 @@ CASES = [
         edit(PAGE, f'class="btn inline" href="{ZIP_URL}"', 'class="btn inline" href="{zip_url}"'),
         (1, ('the page gives 3 a id="get" class="btn inline" href="{{zip_url}}"',
              GET_BUTTON + " leads to {zip_url}" + GET_ADDRESS))),
-    ("the download button stating another size", edit(PAGE, "Download the skill (", "Download the skill (about "),
+    ("the button with the word about before its size", edit(PAGE, "Download the skill (", "Download the skill (about "),
         (1, ('expects 4 "Download the skill ({size.zip})"; the page gives 4 "Download the skill (about ',
              BUTTON_SIZE + "Download the skill (about "))),
     ("the full instruction file with 1000 more bytes",
@@ -1950,8 +1950,8 @@ CASES = [
     ("a Copy button naming an id that no element carries, the outline following",
         follow('data-copy="say-code"', 'data-copy="say-gone"', 'data-copy="say-code"', 'data-copy="say-gone"'),
         (1, (COPY_NO_ID.format("say-gone", 0),))),
-    # An id counts for a Copy button only outside every element of INERT_ELEMENTS: here 1 element carries
-    # plugin-add, in a noscript, and then 2 do, the page's own and a copy in a noscript at the end of the content.
+    # The id that a Copy button names stands on exactly 1 element, and that 1 outside every element of INERT_ELEMENTS:
+    # here 1 element carries plugin-add, in a noscript, and then 2 do, the page's own and a copy in a noscript.
     ("the first plugin line in a noscript",
         edit(PAGE, f'<code id="plugin-add">{PLUGIN_ADD}</code>',
              f'<noscript><code id="plugin-add">{PLUGIN_ADD}</code></noscript>'),
@@ -2548,10 +2548,10 @@ CASES = [
         into_mast('<ul id="other-ai">', "</ul>", '. 2 ul id="other-ai"\n', ". 1 details\n", hidden_copy("div"),
                   MAIN_END),
         (1, (NO_FILES, DOC_ALONE + "the id other-ai is missing; tools/install-page-outline.txt " + KEPT))),
-    # In the 2nd run too, an id or a link inside an element of INERT_ELEMENTS does not count. A link in a noscript
-    # in div.doc to main-content, an id outside div.doc, gives no problem of a link that names no id. With the second
-    # plugin line in a noscript in its pre and a copy of it first in header.mast, the 1st run counts 2 elements with
-    # its id, and the 2nd run 1, which stands in the noscript.
+    # In the 2nd run too, a link inside an element of INERT_ELEMENTS does not count, nor an id there as a kept id or
+    # as the target of a link. A link in a noscript in div.doc to main-content, an id outside div.doc, gives no
+    # problem of a link that names no id. With the second plugin line in a noscript in its pre and a copy of it first
+    # in header.mast, the 1st run counts 2 elements with its id, and the 2nd run 1, which stands in the noscript.
     ("a link to main-content in a noscript before the lead paragraph, the outline following",
         follow(LEAD, '<noscript><a href="#main-content">Top</a></noscript>' + LEAD, '. 1 p class="meta"\n',
                '. 1 noscript\n. 2 a href="#main-content"\n. 3 "Top"\n. 1 p class="meta"\n'),
@@ -2643,7 +2643,7 @@ CASES = [
     # A meta refresh in the content is none of the meta, link and base elements of HEAD_PIN.
     ("a meta refresh before the where heading", edit(PAGE, WHERE_START, REFRESH + WHERE_START),
         (1, "site/install/index.html: " + REFRESH + " is not 1 of the meta, link and base elements")),
-    # No end tag may close an element other than the innermost: a browser may keep the span open after the first, and
+    # An end tag that closes an element other than the innermost: a browser may keep the span open after the first, and
     # the div after the second, so each can hide the heading after it.
     ("the where heading after <span class=\"vh\"><div></span>",
         edit(PAGE, WHERE_START, '<span class="vh"><div></span>' + WHERE_START), (1, "</span> closes <span> with <div> " + MISNESTED)),
@@ -3435,7 +3435,7 @@ CASES = [
         (1, HEAD_PINNED)),
     ("a meta color-scheme on the install page", edit(PAGE, "</head>", '<meta name="color-scheme" content="dark">\n</head>'),
         (1, HEAD_PINNED)),
-    ("a link that preloads the home page", edit(PAGE, "</head>", '<link rel="prerender" href="/">\n</head>'),
+    ("a link with rel prerender to the home page", edit(PAGE, "</head>", '<link rel="prerender" href="/">\n</head>'),
         (1, HEAD_PINNED)),
     ("an icon with a further attribute", edit(PAGE, 'type="image/svg+xml">', 'type="image/svg+xml" sizes="any">'),
         (1, HEAD_PINNED)),

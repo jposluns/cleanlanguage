@@ -3740,8 +3740,8 @@ def check_clean_build(failures: list[str]) -> int:
 
 
 # The rows of the install page's table of assistants (table.where), by tbody: 7 chat assistants and 15 development
-# tools, 22 in all, each a tr of 3 td cells. INSTALL_IDS gives 8 of the ids of the earlier install page that this
-# page keeps, each with the markup that carries it here.
+# tools, 22 in all, with 3 td cells for each in all. INSTALL_IDS gives 8 of the ids of the earlier install page that
+# this page keeps, each with the markup that carries it here.
 INSTALL_ROWS = [7, 15]
 INSTALL_IDS = {
     "pick": '<div id="pick" class="tablewrap"><table class="where">',

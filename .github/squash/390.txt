@@ -30,8 +30,8 @@ Microsoft 365 Copilot, #pick around the table, #other-ways and
 on the list of instruction files, #chat on the heading Chat
 assistants and #instruction-file on the first paragraph of the first
 fold. #get is the download button, #plugin the Plugin box. #check, the
-block of the hash command in the published state, stood on the page
-before, and the outline does not record it as kept. The outline
+block of the hash command in the published state, stands on the page,
+and the outline does not record it among the ids to keep. The outline
 records 10 ids as retired, and none of them stands on the page:
 #check-mac, #check-linux, #plugin-install, #published-checksum,
 #moved, #test, #specimen, #how-to-use, #spelling and #assurance. The 5
@@ -167,9 +167,10 @@ tools/test-build-site.py holds the table of 22 rows, no h3, 8 ids of
 the earlier page, the hash fold in each release state, the button
 text, the exit 3 for a folder in place of the zip, the 2nd form of
 the copy button, the digest of site.css and new digests of the verify
-and licence pages. It no longer holds the h3 ids or the count of
-assistants, which the pages lost, and holds that /install/ has no
-closing block.
+and licence pages. It no longer holds the h3 ids, which the pages
+lost. Its count of assistants is INSTALL_ROWS, 7 rows and 15, and its
+comment says 22 rows in all. It holds that /install/ has no closing
+block.
 
 tools/check-release-links.py holds the plugin zip link, the
 SHA256SUMS link and the plugin sentence on the verify page, where it

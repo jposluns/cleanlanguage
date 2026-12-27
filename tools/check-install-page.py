@@ -654,9 +654,9 @@ What it verifies
    ``viewport`` or ``charset`` with another value, a ``color-scheme``
    meta and a ``link`` of another kind. ``tools/test-install-page.py`` fails
    unless ``HEAD_PIN`` holds exactly what the committed page carries, with
-   exactly the values that its ``FREE_HEAD_VALUES`` leaves free. A correct new
-   or changed ``meta`` or ``link`` on the page (a ``theme-color`` meta, say,
-   or an ``og:image`` with another value) fails until ``HEAD_PIN`` changes with the page.
+   exactly the values that its ``FREE_HEAD_VALUES`` leaves free. A correct ``meta`` or
+   ``link`` of a key outside ``HEAD_PIN`` (a ``theme-color`` meta) or a changed pinned value
+   (an ``og:image`` with another value) fails until ``HEAD_PIN`` changes with the page.
 10. No server entry point that Cloudflare Pages runs, no Wrangler
     configuration file that it reads, and none of the root files named
     below that a Pages build image can read before the build command at the
@@ -724,8 +724,8 @@ browser with scripting on might not render as page elements or, for ``audio``,
 ``canvas``, ``datalist``, ``meter``, ``object``, ``progress``, ``rp``,
 ``select`` and ``video``, may render only as fallback, only in its control or not
 at all) is not in ``html > head``, so check 6 never counts it as placed there
-or as the load of ``copy.js``; nor does check 3 count an id or an in-page
-link inside one. What guarantees the committed page is the
+or as the load of ``copy.js``; nor does check 3 count an in-page link inside one, or an
+id there as a kept id or as a link's target. What guarantees the committed page is the
 generator: ``tools/build-site.py --check``, a site gate, compares them byte
 for byte with a fresh build, and the generator's validator holds each page's
 ``header.mast`` block to its pinned markup. The generator, not a page source,
@@ -1306,8 +1306,8 @@ PAGE_TAGS = (
 )
 # Checks 6 and 7: the first path segment of every file the committed page loads (each src, each href of a link other
 # than the canonical link, and each url() of the 4 stylesheets, read from the stylesheet's address). Every src on the
-# page must be a path under 1 of them (check 6). Under a pattern of site/_headers that reaches_page reads, failing
-# closed, as able to match a path under 1 of them, only the headers and values that INSTALL_HEADERS gives that pattern
+# page must be a path under 1 of them (check 6). Under a pattern of site/_headers that reaches_page() reads as able to
+# match the install page or a path under 1 of them, only the headers and values that INSTALL_HEADERS gives that pattern
 # may appear, and a rule of site/_redirects whose source lies under 1 of them passes only as redirect_problems()
 # states (check 7). tools/test-install-page.py fails unless this is exactly what the committed tree loads.
 LOADED_SEGMENTS = ("assets",)
@@ -1437,7 +1437,7 @@ class PageParser(HTMLParser):
         self.page_tags: Counter = Counter()
         self.later_attrs: list[str] = []
         # Each end tag that closes an open element other than the innermost and 1 of the elements it would close inside
-        # it, which a browser can keep open, reopen or close differently (check 8), unless IMPLIED_ENDS holds each.
+        # it (check 8), unless each is an html, head or body or 1 that IMPLIED_ENDS lets end there (handle_endtag).
         self.misnested: list[str] = []
         # The line of each </p> that the parser meets while it holds no p open: a browser can make an empty p
         # element from such an end tag, which this parser does not read (check 8).
@@ -2323,8 +2323,8 @@ def outline_values() -> list[tuple[str, str]]:
     whose SHA-256 is that checksum, and "zip" otherwise (with a published checksum, where the entry of that name is
     not a regular file, a symbolic link included, zip_size() of tools/build-site.py gives no text and raises
     Unreadable); and ({size.full}), "N KB" for site/downloads/cleanlanguage-instructions.md. N is the size of the file
-    in bytes, divided by 1000 and rounded as round() rounds it. The 2nd size is left out where its file cannot be
-    read, so the page's line that states it differs from the outline's."""
+    in bytes, divided by 1000 and rounded as round() rounds it. The 2nd size is left out where os.stat() fails for
+    its file, so the page's line that states it differs from the outline's."""
     version, checksum = release_record()
     zip_name, zip_url, sum_url = release_addresses()
     values = [(sum_url, "{sum_url}"), (zip_url, "{zip_url}"), (zip_name, "{zip_name}"), (version, "{version}")]
