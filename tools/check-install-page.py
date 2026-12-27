@@ -33,7 +33,9 @@ What it verifies
    id ``main-content`` and ``div`` with the class ``wrap``), so another
    class or attribute on 1 of them fails; and no text other than whitespace
    sits directly in that body, ``main`` or ``div.wrap``. Every element
-   counts, shown or hidden. The page holds exactly 1 ``h1``, as the parser
+   counts, shown or hidden. The page holds exactly 1 element with the class
+   ``doc``, that ``div.doc``, which the outline and rules h and j read
+   (``pinned_doc``). The page holds exactly 1 ``h1``, as the parser
    reads it. Because a browser can move into the body, above its first
    element, what that pin does not read, the page holds, shown or hidden, no
    element outside every element but ``html``, no element directly in that
@@ -112,8 +114,9 @@ What it verifies
       each stand once, in that order, and the text of each is exactly its
       line of ``PLUGIN_LINES``.
    d. ``copy_problems``: each ``button`` with ``data-copy`` names an id that
-      no other such button names and that exactly 1 element carries, outside
-      every element of ``INERT_ELEMENTS``; it stands in a ``pre``; and the
+      no other such button names and that exactly 1 element of the page
+      carries, 1 inside an element of ``INERT_ELEMENTS`` counted too, and
+      that 1 outside every such element; it stands in a ``pre``; and the
       text that ``copy.js`` would copy from the element with that id
       (``copied_text``: every text that it holds but the text of such
       buttons, with whitespace taken from both ends) is not empty and is the
@@ -147,10 +150,10 @@ What it verifies
       page links no such address. In either state, no element carries the
       class ``sum``, and the text of the page, every text of it joined,
       holds no run of 64 hexadecimal digits.
-   h. ``fold_problems``: the page holds exactly 2 ``details``, each without
-      ``open`` and with exactly 1 ``summary`` directly in it, before any
-      other element or text of it; and no ``details`` or ``summary`` carries
-      an id.
+   h. ``fold_problems``: the page holds exactly 2 ``details``
+      (``FOLD_COUNT``), each in ``div.doc``, without ``open`` and with
+      exactly 1 ``summary`` directly in it, before any other element or text
+      of it; and no ``details`` or ``summary`` carries an id.
    i. ``id_problems``: check 3.
    j. ``shown_problems``: in ``div.doc``, that ``div`` included, no element
       hides (``is_hiding_element``: by ``hidden``, ``inert``, ``popover``
@@ -173,7 +176,10 @@ What it verifies
       the id ``get`` has exactly the address of the skill zip of the
       version of ``site-src/release.json``. And 1 ``details`` holds a link
       to each of the 3 instruction files, ``/downloads/`` and the name of
-      ``FULL_FILE`` or of a file of ``SIZE_LIMITS``, each with such text.
+      ``FULL_FILE`` or of a file of ``SIZE_LIMITS``, each with text that is
+      more than whitespace and characters of ``UNSEEN``, text whose only
+      hiding is 1 closed ``details`` counted; in the text of such a link
+      the rule refuses no character.
 
    Rules f and g hold other things in each release state.
    ``tools/test-install-page.py`` runs the cases of each state in that
@@ -979,10 +985,11 @@ INVISIBLE = "".join(chr(code) for first, last in (
     (0xE0000, 0xE0FFF),
 ) for code in range(first, last + 1) if chr(code) not in ZERO_WIDTH)
 # Characters outside those 2 sets that may show nothing, which has_visible_text reads as invisible too: the interlinear
-# annotation characters (U+FFF9 to U+FFFB), and each control character (U+0001 to U+001F and U+007F to U+009F) that
-# str.strip does not remove as whitespace.
+# annotation characters (U+FFF9 to U+FFFB), and each control character (U+0001 to U+001F and U+007F to U+009F) but the
+# 4 that HTML reads as whitespace: TAB, LF, FF and CR. U+000B, U+001C to U+001F and U+0085, which str.isspace reads as
+# whitespace and HTML does not, are among them.
 CONTROLS = "\ufff9\ufffa\ufffb" + "".join(
-    chr(code) for code in (*range(0x01, 0x20), *range(0x7F, 0xA0)) if not chr(code).isspace())
+    chr(code) for code in (*range(0x01, 0x20), *range(0x7F, 0xA0)) if chr(code) not in "\t\n\f\r")
 # The characters has_visible_text deletes before it looks for a visible one, as a table for str.translate.
 # shown_problems() refuses each of them but the no-break space, which shows as a space, in the text that it reads.
 UNSEEN = dict.fromkeys(map(ord, ZERO_WIDTH + INVISIBLE + CONTROLS + "\0"))
@@ -1022,6 +1029,8 @@ FILE_ROWS = ("Gemini", "Microsoft 365 Copilot", "Perplexity")
 COPILOT_ROW = "Microsoft 365 Copilot"
 # The id that the first p directly in the first details carries, the target of the rows of FILE_ROWS (id_problems).
 FILE_ID = "instruction-file"
+# The number of details that the page holds, each in div.doc (fold_problems).
+FOLD_COUNT = 2
 # The 2 plugin lines, each as the id of its code element and its exact text, in the order of the page
 # (plugin_line_problems).
 PLUGIN_LINES = (("plugin-add", "/plugin marketplace add jposluns/plugins"),
@@ -1117,8 +1126,9 @@ def inert_elements() -> tuple[str, ...]:
 # ("img.only-dark, .only-dark { display: none; }") and sets display: block again only on an img in the dark scheme,
 # and skip, to which baseline.css gives an offset (".skip { position: absolute; left: 1rem; top: -4rem; ... }") that
 # may put it off-screen until it has focus, depending on its containing block. Classes that the rules of baseline.css
-# give display: none, or clip: rect(0 0 0 0) with width: 1px and height: 1px, only as a descendant (.figure .stack,
-# .figure .wide, .family .cards .cname, .family .sig .pre and .post) are not listed.
+# give display: none, or clip: rect(0 0 0 0) with width: 1px and height: 1px, only as a descendant (.scheme .sun and
+# .scheme .moon, th .grp in a table.matrix with data-one-grp, .figure .stack, .figure .wide, .family .cards .cname,
+# .family .sig .pre and .post, and img.only-light in the dark scheme) are not listed.
 HIDING_CLASSES = ("vh", "visually-hidden", "only-dark", "skip")
 # The HTML standard's rendering rules may hide these with no stylesheet: display: none on datalist, rp, script and
 # title, and on noscript when scripting is on. The parser here reads each as an element that can hold the checked
@@ -1137,7 +1147,7 @@ HIDING_ELEMENTS = (
 # Rule j of check 4: the only elements that may hide (is_hiding_element) in div.doc, each after why the page hides
 # it: its tag; its attributes, all of them, each with its value (None: any value); the tag of the element directly
 # around it, with an attribute and the value that this element carries (None: none asked); whether it is the last
-# thing in that element; and its text, all that it holds (may_hide).
+# thing in that element; and its text, the 1 text that is all that it holds (may_hide).
 MAY_HIDE = (
     # Words for a screen reader: the link opens in a new tab.
     ("span", {"class": "vh"}, ("a", "target", "_blank"), True, " (opens in a new tab)"),
@@ -2015,16 +2025,13 @@ def outside_problems(where: str, parser: PageParser) -> list[str]:
     return problems
 
 
-def opening_problems(where: str, parser: PageParser) -> list[str]:
-    """Check 1's pin of what stands around /install/'s content: the first elements of the first body are
-    BODY_OPENING, the main among them holds 1 element, div.wrap, and that holds 1 element, div.doc (MAIN_OPENING);
-    the elements that the parser holds open around that div.doc are those of DOC_ANCESTORS, each with exactly its
-    attributes and values; and no text other than whitespace sits directly in that body, main or div.wrap. Every
-    element counts, shown or hidden. outline_problems() holds what that div.doc holds."""
+def opening_path(parser: PageParser) -> list[dict]:
+    """Check 1: the first elements of the first body, as many as BODY_OPENING names, then the 1 element that the
+    main among them holds and the 1 element that this holds, where each has the tag and carries the class that
+    BODY_OPENING and MAIN_OPENING give it; [] otherwise. Every element counts, shown or hidden."""
     children: dict = {}
     for element in parser.elements:
         children.setdefault(element["parent"], []).append(element)
-    by_order = {element["order"]: element for element in parser.elements}
     body = next((element for element in parser.elements if element["tag"] == "body"), None)
     path = children.get(body["order"], [])[:len(BODY_OPENING)] if body else []
     # The body's first elements, then every element in main and every element in div.wrap, 1 each.
@@ -2035,12 +2042,39 @@ def opening_problems(where: str, parser: PageParser) -> list[str]:
     if len(path) != len(pinned) or any(
             element["tag"] != tag or (name is not None and name not in element["classes"])
             for element, (tag, name) in zip(path, pinned)):
+        return []
+    return path
+
+
+def pinned_doc(parser: PageParser) -> dict | None:
+    """The div.doc that check 1 pins, the last element of opening_path(); None where the page gives no such path.
+    outline_lines(), fold_problems() and shown_problems() read this element, and opening_problems() refuses a
+    page on which another element carries the class doc."""
+    path = opening_path(parser)
+    return path[-1] if path else None
+
+
+def opening_problems(where: str, parser: PageParser) -> list[str]:
+    """Check 1's pin of what stands around /install/'s content: the first elements of the first body are
+    BODY_OPENING, the main among them holds 1 element, div.wrap, and that holds 1 element, div.doc (MAIN_OPENING,
+    opening_path); the elements that the parser holds open around that div.doc are those of DOC_ANCESTORS, each
+    with exactly its attributes and values; no text other than whitespace sits directly in that body, main or
+    div.wrap; and no other element of the page carries the class doc. Every element counts, shown or hidden.
+    outline_problems() holds what that div.doc holds."""
+    by_order = {element["order"]: element for element in parser.elements}
+    path = opening_path(parser)
+    if not path:
         return [
             f"{where}: what stands around the page's content is not a.skip, header.mast and main as the body's "
             "first elements, div.wrap alone in that main and div.doc alone in that div.wrap; the outline holds what "
             "that div.doc holds."
         ]
+    body = by_order[path[0]["parent"]]
     problems: list[str] = []
+    docs = sum("doc" in element["classes"] for element in parser.elements)
+    if docs != 1:
+        problems.append(f"{where}: {docs} elements of the page carry the class doc; only the div.doc that check 1 "
+                        "pins may carry it, the 1 element that the outline and rules h and j read (pinned_doc).")
     around: list[dict] = []
     parent = path[-1]["parent"]
     while parent is not None:
@@ -2192,11 +2226,11 @@ def outline_values() -> list[tuple[str, str]]:
 
 def outline_lines(parser: PageParser) -> list[str]:
     """The content of the page as the node lines of the outline write it, without their state: 1 line for each
-    element and each text that the first div with the class doc holds, that div included, in the order of the page,
-    as its depth, a space and the node; none where the page holds no such div. The depth is the number of elements
-    that the parser holds open between the node and that div, which stands at 0. An element is its tag, then each
-    attribute as its start tag writes it, in that order: a space and the name, then, unless it has no value, "="
-    and the value as a JSON string in ASCII. A text is a JSON string in ASCII, so each character outside ASCII
+    element and each text that the div.doc that check 1 pins holds (pinned_doc), that div included, in the order of
+    the page, as its depth, a space and the node; none where the page gives no such div. The depth is the number of
+    elements that the parser holds open between the node and that div, which stands at 0. An element is its tag, then
+    each attribute as its start tag writes it, in that order: a space and the name, then, unless it has no value,
+    "=" and the value as a JSON string in ASCII. A text is a JSON string in ASCII, so each character outside ASCII
     shows as an escape. Texts with no element between them read as 1 text. Outside a pre, a text that is only
     ASCII whitespace gives no line, and each run of ASCII whitespace in any other reads as 1 space; in a pre, a
     text gives 1 line for each of its lines, whitespace and empty lines included. In each value and each text,
@@ -2210,8 +2244,8 @@ def outline_lines(parser: PageParser) -> list[str]:
             value = value.replace(held, token)
         return json.dumps(value)
 
-    doc = next((index for index, (_, node) in enumerate(parser.nodes) if isinstance(node, dict)
-                and node["tag"] == "div" and "doc" in node["classes"]), None)
+    pinned = pinned_doc(parser)
+    doc = next((index for index, (_, node) in enumerate(parser.nodes) if node is pinned), None)
     if doc is None:
         return []
     base = parser.nodes[doc][0]
@@ -2384,7 +2418,7 @@ def row_kind_problems(where: str, parser: PageParser) -> list[str]:
     flat = load_outline()[0]["flat-zip"]
     if flat == "none" and offered != list(FILE_ROWS):
         problems.append(f"{where}: the rows that offer the instruction file are {', '.join(offered) or 'none'}, "
-                        f"not {', '.join(FILE_ROWS)}, while tools/{OUTLINE.name} records no flat zip.")
+                        f"not {', '.join(FILE_ROWS)} (FILE_ROWS), while tools/{OUTLINE.name} records no flat zip.")
     try:
         names = sorted(entry.name for entry in list_folder(DOWNLOADS))
     except OSError as error:
@@ -2416,9 +2450,9 @@ def plugin_line_problems(where: str, parser: PageParser) -> list[str]:
 
 def copy_problems(where: str, parser: PageParser) -> list[str]:
     """Each id that 2 or more buttons with data-copy name; and each such button whose data-copy is not the id of
-    exactly 1 element of the page, outside every element of INERT_ELEMENTS, that stands in no pre, or that would
-    copy (copied_text of the element with that id) no text or another text than the pre that holds the button
-    gives, read the same way."""
+    exactly 1 element of the page, 1 inside an element of INERT_ELEMENTS counted too, or is the id of 1 that
+    stands inside such an element; that stands in no pre; or that would copy (copied_text of the element with
+    that id) no text or another text than the pre that holds the button gives, read the same way."""
     by_order = {element["order"]: element for element in parser.elements}
     buttons = [element for element in parser.elements
                if element["tag"] == "button" and "data-copy" in element["values"]]
@@ -2430,7 +2464,8 @@ def copy_problems(where: str, parser: PageParser) -> list[str]:
         targets = [element for element in parser.elements if element["id"] == name]
         if len(targets) != 1 or name not in parser.id_live:
             problems.append(f"{where}: the id {name}, which a Copy button names, stands on {len(targets)} of the page's "
-                            "elements; it must stand on exactly 1, outside every element of INERT_ELEMENTS.")
+                            "elements, 1 inside an element of INERT_ELEMENTS counted too; it must stand on exactly "
+                            "1, and that 1 outside every element of INERT_ELEMENTS.")
             continue
         holder = by_order.get(button["parent"])
         while holder is not None and holder["tag"] != "pre":
@@ -2559,10 +2594,14 @@ def hash_fold_problems(where: str, parser: PageParser) -> list[str]:
 
 
 def fold_problems(where: str, parser: PageParser) -> list[str]:
-    """The folds of the page, anywhere on it: the page does not hold exactly 2 details, or 1 of them carries open,
-    or does not hold exactly 1 summary directly, or holds an element or text other than ASCII whitespace before
-    that summary; and each details or summary that carries an id."""
+    """The folds of the page, anywhere on it: the page does not hold exactly FOLD_COUNT details, or 1 of them
+    carries open, or does not hold exactly 1 summary directly, or holds an element or text other than ASCII
+    whitespace before that summary; where the page gives the div.doc that check 1 pins (pinned_doc), each details
+    that this div does not hold, so that the first details of the page, which id_problems() reads, stands where
+    shown_problems() holds what hides; and each details or summary that carries an id."""
     folds = [element for element in parser.elements if element["tag"] == "details"]
+    doc = pinned_doc(parser)
+    inside = [node for _, node in held_nodes(parser, doc)] if doc else []
     sound = 0
     for details in folds:
         held = held_nodes(parser, details)
@@ -2571,9 +2610,13 @@ def fold_problems(where: str, parser: PageParser) -> list[str]:
                      and node["parent"] == details["order"]]
         sound += "open" not in details["attrs"] and len(summaries) == 1 and first is summaries[0]
     problems: list[str] = []
-    if len(folds) != 2 or sound != 2:
+    if len(folds) != FOLD_COUNT or sound != FOLD_COUNT:
         problems.append(f"{where}: the page holds {len(folds)} details, {sound} of them closed with 1 summary, "
-                        "first in it; it must hold 2, each closed, with its summary first.")
+                        f"first in it; it must hold {FOLD_COUNT} (FOLD_COUNT), each closed, with its summary first.")
+    outside = sum(not any(node is details for node in inside) for details in folds) if doc else 0
+    if outside:
+        problems.append(f"{where}: the div.doc that check 1 pins does not hold {outside} of the page's details; "
+                        "each fold stands in that div.doc, where rule j holds what may hide.")
     problems += [f"{where}: a {element['tag']} carries the id {element['id']}; no details or summary may carry "
                  "an id." for element in parser.elements
                  if element["tag"] in ("details", "summary") and element["id"] is not None]
@@ -2612,37 +2655,41 @@ def seen_text(record: dict, folded: bool = False) -> str:
 
 
 def may_hide(parser: PageParser, element: dict) -> bool:
-    """Whether an element is 1 of MAY_HIDE: it has the tag of an entry and exactly its attributes, each with the
-    entry's value where it gives 1; the element directly around it has the entry's tag and, where the entry names
-    an attribute, that attribute with that value; it holds no element and exactly the entry's text; and, where the
-    entry asks it, nothing follows it in the element around it."""
+    """Whether an element is 1 of MAY_HIDE, by 3 comparisons with an entry. Its tag, the tag of the element
+    directly around it, the value that this element gives the attribute that the entry names (None where the
+    entry names none), and all that it holds are the entry's: it holds 1 text, the entry's, and nothing else. Its
+    attributes are the entry's, each with the entry's value, any value read as None where the entry gives None.
+    And, where the entry asks it, nothing follows it in the element around it."""
     around = next((holder for holder in parser.elements if holder["order"] == element["parent"]), None)
+    if around is None:
+        return False
     held = held_nodes(parser, element)
-    last = around is not None and held_nodes(parser, around)[-len(held) - 1][1] is element
+    last = held_nodes(parser, around)[-len(held) - 1][1] is element
     return any(
-        element["tag"] == tag and around is not None and around["tag"] == holder
-        and set(element["values"]) == set(attributes)
-        and all(value is None or element["values"][name] == value for name, value in attributes.items())
-        and (asked is None or around["values"].get(asked) == wanted) and (last or not ends)
-        and all(isinstance(node, str) for _, node in held) and "".join(node for _, node in held) == text
+        (element["tag"], around["tag"], around["values"].get(asked), [node for _, node in held])
+        == (tag, holder, wanted, [text])
+        and {name: None if attributes.get(name, "") is None else value
+             for name, value in element["values"].items()} == attributes
+        and (last or not ends)
         for tag, attributes, (holder, asked, wanted), ends, text in MAY_HIDE)
 
 
 def shown_problems(where: str, parser: PageParser) -> list[str]:
-    """What hides and what must show, as the parser reads the static markup. Each element in the first div with
-    the class doc, that div included, that is_hiding_element() reads as hiding and that is none of MAY_HIDE
-    (may_hide), named by its start tag. Each of these that holds no text but whitespace and characters of UNSEEN
-    (seen_text), or whose text holds a character of UNSEEN other than the no-break space: an h1, a table, an a with
-    the id get and a summary, each read with no closed details around it; and a pre that holds a button with
-    data-copy and an element with the id that such a button names, each read with the text whose only hiding is 1
-    closed details. Each such button without hidden. Each a with the id get whose address is not exactly that of
-    the skill zip of the release record (release_addresses). And the page, where no details holds, for each of the
-    3 instruction files (FULL_FILE and SIZE_LIMITS), an a whose address is "/downloads/" and its name and that
-    holds such text, in 1 closed details included."""
+    """What hides and what must show, as the parser reads the static markup. Each element in the div.doc that
+    check 1 pins (pinned_doc), that div included, that is_hiding_element() reads as hiding and that is none of
+    MAY_HIDE (may_hide), named by its start tag. Each of these that holds no text but whitespace and characters of
+    UNSEEN (seen_text), or whose text holds a character of UNSEEN other than the no-break space: an h1, a table, an
+    a with the id get and a summary, each read with no closed details around it; and a pre that holds a button
+    with data-copy and an element with the id that such a button names, each read with the text whose only hiding
+    is 1 closed details. Each such button without hidden. Each a with the id get whose address is not exactly that
+    of the skill zip of the release record (release_addresses). And the page, where no details holds, for each of
+    the 3 instruction files (FULL_FILE and SIZE_LIMITS), an a whose address is "/downloads/" and its name and that
+    holds text that is more than whitespace and characters of UNSEEN, text whose only hiding is 1 closed details
+    counted; in the text of such a link no character is refused."""
     version = release_record()[0]
     zip_url = release_addresses()[1]
     by_order = {element["order"]: element for element in parser.elements}
-    doc = next((element for element in parser.elements if element["tag"] == "div" and "doc" in element["classes"]), None)
+    doc = pinned_doc(parser)
     problems: list[str] = []
     for node in ([doc] + [node for _, node in held_nodes(parser, doc)] if doc else []):
         if isinstance(node, dict) and is_hiding_element(node["tag"], node["values"]) and not may_hide(parser, node):

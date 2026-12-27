@@ -15,7 +15,7 @@ Copilot and Perplexity link the help pages on agents and on Projects.
 
 It no longer holds the 4 general steps, the section of steps for each
 assistant with its verified line, the callout or the fold for a whole
-organization: the steps are on the help pages that the table links.
+organization: the table links a help page for each assistant.
 It shows no checksum. That of the skill zip stays on /verify/, the
 hash fold links the checksum file of the release, and no page shows
 that of an instruction file. The sentence on what the plugin install
@@ -42,9 +42,11 @@ INSTALL.md and site/README.md follow the new page, and the 4 badges
 of README.md lead to /install/#chat. INSTALL.md and README.md send a
 Gemini user to a new skill, not to a Gem, and /use/ no longer names a
 Gem. INSTALL.md gives that skill a name, for example cleanlanguage.
-The disclosure page says that the steps are on the help pages except
-for the 2 plugin lines for Claude Code. Only /install/ and
-/disclosure/ get a new date.
+The disclosure page says that the install page links a help page for
+each assistant, which this project does not control, and names no
+date on which a row was checked. 5 pages carry the date 2026-12-26,
+those whose words change: the home page, /verify/, /use/, /install/
+and /disclosure/.
 
 tools/build-site.py writes the hash fold and the size on the button:
 zip, N KB while the release record holds a published checksum and the
@@ -59,30 +61,35 @@ files or counts h3 sections: the page has none.
 
 tools/check-install-page.py holds div.doc line by line against a new
 file, tools/install-page-outline.txt, in each state of the release
-record, and names the first line that differs. 10 rules hold whatever
-the outline says: the zip and download links, the kind of each row,
-the plugin lines, the copy buttons, the 2 blocks, the sizes, the hash
-fold, the folds, the ids, and what may hide and what must show. By the
-9th, each kept id stands, and #instruction-file on the first paragraph
-of the first fold. By the 10th, no element in div.doc hides but those
-of 1 list, MAY_HIDE, each with exactly its attributes, its place and
-its text: the span that says that a link opens in a new tab, last in a
-link with target _blank, the caption of the table, and a Copy button
-with hidden in a pre. A closed fold hides its content; every other
-element that hides fails and is named. The h1, the table, the
-download button, each summary, each pre with a Copy button and each
-element that a Copy button names hold text that is more than
-whitespace and characters that may show nothing, and none of those
-characters but the no-break space: a zero-width, bidi or control
-character fails, and so does a soft hyphen or U+FE0F. Each Copy
-button carries hidden, the download button leads to the skill zip of
-the release, and 1 fold links the 3 instruction files. It asks for 4
-stylesheet links and holds each ?v= token under /assets/baseline/ to
-the pinned version. It no longer holds the family links, the route
-headings, the step list, the download blocks or the parent link,
-which the page lost, or the class pin: the outline holds the classes
-and attributes of div.doc. It keeps its pins of the attributes and of
-the tags of the whole page (PAGE_ATTRIBUTES, PAGE_TAGS).
+record, and names the first line that differs. It holds the page to 1
+element with the class doc, the div.doc that it pins in main; the
+outline, the 8th rule and the 10th read that one. 10 rules hold
+whatever the outline says: the zip and download links, the kind of
+each row, the plugin lines, the copy buttons, the 2 blocks, the sizes,
+the hash fold, the folds, the ids, and what may hide and what must
+show. By the 8th, the page holds 2 folds, each in div.doc, closed and
+with its summary first. By the 9th, each kept id stands, and
+#instruction-file on the first paragraph of the first fold. By the
+10th, no element in div.doc hides but those of 1 list, MAY_HIDE, each
+with exactly its attributes, its place and its text: the span that
+says that a link opens in a new tab, last in a link with target
+_blank, the caption of the table, and a Copy button with hidden in a
+pre. A closed fold hides its content; every other element that hides
+fails and is named. The h1, the table, the download button, each
+summary, each pre with a Copy button and each element that a Copy
+button names hold text that is more than whitespace and the
+characters of 1 list of the gate, UNSEEN, and none of those
+characters but the no-break space: a zero-width or bidi character
+fails, a control character other than TAB, LF, FF and CR fails, and
+so does a soft hyphen or U+FE0F. Each Copy button carries hidden, the
+download button leads to the skill zip of the release, and 1 fold
+links the 3 instruction files. It asks for 4 stylesheet links and
+holds each ?v= token under /assets/baseline/ to the pinned version.
+It no longer holds the family links, the route headings, the step
+list, the download blocks or the parent link, which the page lost,
+or the class pin: the outline holds the classes and attributes of
+div.doc. It keeps its pins of the attributes and of the tags of the
+whole page (PAGE_ATTRIBUTES, PAGE_TAGS).
 
 tools/test-install-page.py holds the outline compare, the form of the
 outline file, the 10 rules, also where the outline follows an edit of
@@ -91,8 +98,10 @@ is byte for byte what its --print-outline prints. Its rule pin,
 tools/install-page-rules.txt, reads 4 stylesheets and the classes of
 the whole page and of the outline, where it read the gate's class
 pin. It runs a copy of the gate without each entry of MAY_HIDE, which
-must refuse the page. The cases of the checks that the gate lost are
-gone.
+must refuse the page, and holds 1 page for each thing that the gate
+compares with an entry of that list, a page with a 2nd element of the
+class doc and a page with a fold in the header. The cases of the
+checks that the gate lost are gone.
 
 tools/test-build-site.py holds the table of 22 rows, no h3, 8 ids of
 the earlier page, the hash fold in each release state, the button
