@@ -603,7 +603,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "dd2b7240bb9e28db062826e8f631ec252e3ed7da7c7b4592449bfd6be622879d"
+GATE_SHA256 = "430ece51c1928cf67bc27c46acb4e4764e5f264438bd0b06440fbbfb94920d7d"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -2232,7 +2232,7 @@ CASES = [
         (1, ('<span class="vh"' + HIDES, DIFFERS.format("span", "its text")))),
     # Texts with no element between them read as 1 text: a comment in the words of the span gives the parser 2 texts
     # and a reader 1, so that page passes; with a base start tag in the comment it fails by check 9, which matches
-    # start tags in the raw text of the page, and with an empty span between those 2 texts it fails.
+    # that tag in the raw text of the page, and with an empty span between those 2 texts it fails.
     ("an HTML comment in the new tab span of a help link",
         edit(PAGE, HELP_SPAN, 'Claude help<span class="vh"> (opens in a<!-- a note --> new tab)</span>'),
         (0, PASS_MESSAGE)),

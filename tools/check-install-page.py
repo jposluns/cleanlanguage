@@ -157,19 +157,20 @@ What it verifies
       holds at most 1,500 characters (``BLOCK_LIMIT``), and ``say-code``
       differs from it on no line but line 3, which ends with
       ``PLUGIN_SENTENCE``.
-   f. ``size_problems``: the download button, the 1 ``a`` with the id ``get``, says "Download the skill (S)" as
-      ``own_text`` reads the text directly in it, each run of ASCII whitespace as 1 space. In the published
-      state S is "zip, N KB" for the skill zip of the record's version under
-      ``site/downloads/``, which must be a regular file whose SHA-256 is the
-      record's checksum; in the placeholder state S is "zip", and no zip is
-      read. Each file of ``SIZE_LIMITS``, read as UTF-8, holds no more
-      characters than its limit (11,000 and 8,000), and the element directly
-      around each link to it says "(at most L characters)"; the
+   f. ``size_problems``: the download button, the 1 ``a`` with the id
+      ``get``, says "Download the skill (S)" as ``own_text`` reads the text
+      directly in it, each run of ASCII whitespace as 1 space. In the
+      published state S is "zip, N KB" for the skill zip of the record's
+      version under ``site/downloads/``, which must be a regular file whose
+      SHA-256 is the record's checksum; in the placeholder state S is "zip",
+      and no zip is read. Each file of ``SIZE_LIMITS``, read as UTF-8, holds
+      no more characters than its limit (11,000 and 8,000), and the element
+      directly around each link to it says "(at most L characters)"; the
       element directly around each link to the full instruction file says
-      "(N KB)", each read the same way. N is the size in bytes, divided by 1000 and rounded
-      as ``round()`` rounds it. A file that is missing, is not a regular
-      file, cannot be read or, for a file of ``SIZE_LIMITS``, is not UTF-8
-      fails.
+      "(N KB)", each read the same way. N is the size in bytes, divided by
+      1000 and rounded as ``round()`` rounds it. A file that is missing, is
+      not a regular file, cannot be read or, for a file of ``SIZE_LIMITS``,
+      is not UTF-8 fails.
    g. ``hash_fold_problems``: in the published state only, each link whose
       address, its query and fragment set aside, ends in ``.sha256`` in any
       letter case is exactly the address of the checksum file of the
@@ -182,7 +183,8 @@ What it verifies
    h. ``fold_problems``: the page holds exactly 2 ``details``
       (``FOLD_COUNT``), each in ``div.doc``, without ``open`` and with
       exactly 1 ``summary`` directly in it, before any other element of it
-      and any text of it but ASCII whitespace; and no ``details`` or ``summary`` carries an id.
+      and any text of it but ASCII whitespace; and no ``details`` or
+      ``summary`` carries an id.
    i. ``id_problems``: check 3.
    j. ``shown_problems``: in ``div.doc``, that ``div`` included, no element
       hides (``is_hiding_element``: by ``hidden``, ``inert``, ``popover``
@@ -195,10 +197,10 @@ What it verifies
       ``hide_faults``) or as a tag that no entry has. Its text is all that
       it holds, texts with no element between them read as 1 text, so a
       comment in that text changes nothing where it holds no tag: check 9
-      matches start tags in the raw text of the page too, a tag in a comment
-      included. A ``details``
-      without ``open`` hides what it holds outside its first ``summary``, as
-      rule h holds the 2 folds. Each ``h1``, ``table``, ``a`` with the id
+      matches ``meta``, ``link`` and ``base`` start tags in the raw text of
+      the page too, a tag in a comment included. A ``details`` without
+      ``open`` hides what it holds outside its first ``summary``, as rule h
+      holds the 2 folds. Each ``h1``, ``table``, ``a`` with the id
       ``get`` and ``summary`` reads as shown and holds text that no element
       hides and that is more than whitespace and characters of ``UNSEEN``
       (``seen_text``); so do each ``pre`` that holds a ``button`` with
@@ -207,9 +209,8 @@ What it verifies
       Where check 1 pins that ``div.doc`` (``pinned_doc``), each of those 6
       kinds of element stands in it, so an ``h1``, a ``table``, the download
       button, a ``summary`` or such a ``pre`` in ``header.mast`` fails. The
-      2nd run of the rules does not stand in for that list: no rule asks
-      for an ``h1`` or a ``summary``, so for 1 of them in ``header.mast``
-      that run gives nothing.
+      2nd run of the rules does not stand in for that list: no rule asks for
+      an ``h1``, so for 1 in ``header.mast`` that run gives nothing.
       None of the texts read holds a character of ``UNSEEN`` but the no-break
       space: the rule does not judge where such a character shows, so it
       refuses a zero-width space and a bidi formatting character, and also
@@ -1240,9 +1241,8 @@ HIDING_CLASSES = ("vh", "visually-hidden", "only-dark", "skip")
 # its control, so they hide here too, which can refuse more than a browser may hide. Of the other elements that the
 # HTML standard's rendering rules may hide, the void elements cannot hold that markup, as the parser never holds 1
 # open; the parser holds head open as it holds any element that is not void, and check 1 refuses an element in
-# html > head outside HEAD_TAGS (outside_problems); check 5
-# refuses style, template, noembed and noframes; a popover attribute, a dialog without open
-# and a details without open are tested in is_hiding_element and PageParser.
+# html > head outside HEAD_TAGS (outside_problems); check 5 refuses style, template, noembed and noframes; a popover
+# attribute and a dialog without open are tested in is_hiding_element, a details without open in PageParser.
 HIDING_ELEMENTS = (
     "datalist", "noscript", "rp", "script", "title", "audio", "canvas", "meter", "object", "progress", "select", "video"
 )
@@ -1306,10 +1306,10 @@ PAGE_TAGS = (
 )
 # Checks 6 and 7: the first path segment of every file the committed page loads (each src, each href of a link other
 # than the canonical link, and each url() of the 4 stylesheets, read from the stylesheet's address). Every src on the
-# page must be a path under 1 of them (check 6). No rule of site/_headers may have a pattern that reaches_page reads,
-# failing closed, as able to match a path under 1 of them, and a rule of site/_redirects whose source lies under 1 of
-# them passes only as redirect_problems() states (check 7).
-# tools/test-install-page.py fails unless this is exactly what the committed tree loads.
+# page must be a path under 1 of them (check 6). Under a pattern of site/_headers that reaches_page reads, failing
+# closed, as able to match a path under 1 of them, only the headers and values that INSTALL_HEADERS gives that pattern
+# may appear, and a rule of site/_redirects whose source lies under 1 of them passes only as redirect_problems()
+# states (check 7). tools/test-install-page.py fails unless this is exactly what the committed tree loads.
 LOADED_SEGMENTS = ("assets",)
 # Check 7: a segment of an exact source of site/_redirects under 1 of LOADED_SEGMENTS (exact_path_problem()).
 EXACT_SEGMENT = re.compile(r"[A-Za-z0-9._~-]+")
@@ -1408,11 +1408,11 @@ class PageParser(HTMLParser):
 
     def __init__(self, inert_tags: tuple[str, ...] | None = None) -> None:
         super().__init__()
-        # The tags read as inert: a tuple, which may be empty, or
-        # None to have inert_elements() read them from tools/check-inline-code.py, which it does only at a start tag, a
-        # self-closing one included, or a </br> end tag that the parser meets while it holds an element open. They
-        # decide only which ids and links count, never which h1 elements count, so main() gives each probe of
-        # READING_PROBES the empty tuple, and no probe reads a file.
+        # The tags read as inert: a tuple, which may be empty, or None to have inert_elements() read them from
+        # tools/check-inline-code.py, which it does only at a start tag, a self-closing one included, or a </br>
+        # end tag that the parser meets while it holds an element open. They decide only which ids and links
+        # count, never which h1 elements count, so main() gives each probe of READING_PROBES the empty tuple,
+        # and no probe reads a file.
         self.inert_tags = inert_tags
         self.stack: list[dict] = []
         self.order = 0
@@ -2322,10 +2322,9 @@ def outline_values() -> list[tuple[str, str]]:
     that name under site/downloads/ while the record holds a published checksum and that file is a regular file
     whose SHA-256 is that checksum, and "zip" otherwise (with a published checksum, where the entry of that name is
     not a regular file, a symbolic link included, zip_size() of tools/build-site.py gives no text and raises
-    Unreadable); and
-    ({size.full}), "N KB" for site/downloads/cleanlanguage-instructions.md. N is the size of the file in bytes,
-    divided by 1000 and rounded as round() rounds it. The 2nd size is left out where its file cannot be read, so
-    the page's line that states it differs from the outline's."""
+    Unreadable); and ({size.full}), "N KB" for site/downloads/cleanlanguage-instructions.md. N is the size of the file
+    in bytes, divided by 1000 and rounded as round() rounds it. The 2nd size is left out where its file cannot be
+    read, so the page's line that states it differs from the outline's."""
     version, checksum = release_record()
     zip_name, zip_url, sum_url = release_addresses()
     values = [(sum_url, "{sum_url}"), (zip_url, "{zip_url}"), (zip_name, "{zip_name}"), (version, "{version}")]
