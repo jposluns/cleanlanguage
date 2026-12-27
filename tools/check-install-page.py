@@ -89,9 +89,9 @@ What it verifies
 
    10 rules hold whatever the outline says, so an edit that changes the page
    and the outline together still fails them. Each reads the whole page,
-   and a row is a ``tr`` that holds exactly 3 ``td`` elements directly and
-   no other element (``page_rows``), named by the text directly in its
-   first cell. Where check 1 pins that ``div.doc``, the 10 rules then run a
+   and a row is an assistant's row in the form that rule b gives it
+   (``page_rows``), named by the text with which its first cell starts.
+   Where check 1 pins that ``div.doc``, the 10 rules then run a
    2nd time on that ``div`` alone, with what it holds and nothing else of
    the page (``doc_view``), so what a rule asks to be on the page stands in
    ``div.doc``: a plugin line, a block, a hash command, a row that offers
@@ -111,14 +111,28 @@ What it verifies
       address that starts with ``/downloads/`` is linked once, and is, as
       written, with no query or fragment, the path of a regular file under
       ``site/``, so a missing file, a folder and a link each fail.
-   b. ``row_kind_problems``: the second cell of each row holds exactly 1
+   b. ``row_kind_problems``: the page holds exactly 1 ``table``, and each
+      ``tr`` of the page has 1 of 3 forms (``page_rows``). The head row
+      holds 3 ``th`` directly and no other element and is the only ``tr`` of
+      the page directly in a ``thead``. A group row holds 1 element
+      directly, a ``th`` with ``colspan="3"``. No ``th`` of those 2 forms
+      holds an element. An assistant's row holds 3 ``td`` directly and no
+      other element; its first cell starts with its name as text, texts
+      with no element between them read as 1 text, which is printable ASCII
+      with no space at either end and no 2 spaces together (``ROW_NAME``),
+      and holds after it nothing, or 1 ``span`` whose only attribute is
+      ``class="sub"``, in which and after which the cell holds no element
+      and after which it holds no text; what that ``span`` says is no part
+      of the name. Any other ``tr`` fails, with those forms in short
+      (``ROW_FORMS``), and so do 2 assistant's rows whose names are equal
+      without regard to letter case. The second cell of each assistant's
+      row holds exactly 1
       link, whose words are 1 of ``ROW_KINDS`` ("Skill zip", "Skill",
       "Instruction file" or "Plugin") and whose address is of the kind that
       those words give: an address that ends in ``.zip`` (rule a holds which
       zip), ``#instruction-file`` or ``#plugin``. While the outline's record
       ``flat-zip`` is ``none``, the rows that offer the instruction file are
-      exactly those of ``FILE_ROWS``, in that order, and each name of
-      ``FILE_ROWS`` stands on exactly 1 row. In either state of that
+      exactly those of ``FILE_ROWS``, in that order. In either state of that
       record, ``site/downloads/`` holds no zip but a skill zip or a plugin
       zip of a version (``HOSTED_ZIP``) and the zip that the record names; a
       folder that cannot be listed fails. A change that brings a flat zip
@@ -180,7 +194,9 @@ What it verifies
       attributes, the element around it, its text or its place;
       ``hide_faults``) or as a tag that no entry has. Its text is all that
       it holds, texts with no element between them read as 1 text, so a
-      comment in that text changes nothing. A ``details``
+      comment in that text changes nothing where it holds no tag: check 9
+      matches start tags in the raw text of the page too, a tag in a comment
+      included. A ``details``
       without ``open`` hides what it holds outside its first ``summary``, as
       rule h holds the 2 folds. Each ``h1``, ``table``, ``a`` with the id
       ``get`` and ``summary`` reads as shown and holds text that no element
@@ -606,9 +622,10 @@ What it verifies
    this parser and a browser can build another tree,
    ``tools/build-site.py --main-guard``, which ``tools/run_all_checks.sh``
    runs, refuses each on which the vendored HTML5 parser reports a parse
-   error, and that parser reports none for text directly in a ``table`` or a
-   ``tr``, or for a ``p`` that a ``ul`` start tag ends and no ``</p>``
-   follows.
+   error, and that parser reports none for, for example, text directly in a
+   ``table``, a ``tbody`` or a ``tr``, a ``p`` that a ``ul``, ``pre`` or
+   ``table`` start tag ends and no ``</p>`` follows, or an ``li`` without
+   its end tag.
 9. On the page, every ``meta``, ``link`` and ``base`` element, at any
    depth, shown or hidden, and every ``meta``, ``link`` and ``base`` start tag
    that a text match finds, a tag in a comment included, is 1 that the
@@ -755,7 +772,9 @@ rules and checks 1, 2, 3, 5, 6, 8 and 9 hold, each only what it states; such an 
 the diff of the outline, which rests on review. So a part that an edit takes out of
 ``div.doc`` and out of the outline together passes where no rule asks for it: each Copy
 button, the help link in the third cell of a row, and the ids ``where`` and ``always``,
-which the outline does not record as kept. Rule j does not see a control character that the
+which the outline does not record as kept. No rule reads what ``div.doc`` says of an
+assistant outside the table; an edit of it shows in the diff of the outline. Rule j does not
+see a control character that the
 page writes as a numeric character reference for which ``html.unescape`` gives no character
 (rule j). Rule d restates what ``copy.js`` copies and
 does not read that script. Rule j reads what hides from the static markup alone: a class
@@ -1077,10 +1096,19 @@ HOSTED_ZIP = re.compile(r"cleanlanguage-(?:plugin-)?" + RELEASE_VERSION.pattern 
 # link; None stands for an address whose path ends in ".zip", which link_problems() holds to the skill zip of the
 # release record (row_kind_problems).
 ROW_KINDS = {"Skill zip": None, "Skill": None, "Instruction file": "#instruction-file", "Plugin": "#plugin"}
-# The rows that offer the instruction file while the outline records no flat zip, by the text of their first cell
-# and in the order of the page (row_kind_problems).
+# The name of an assistant's row, the text with which its first cell starts: printable ASCII with no space at either
+# end and no 2 spaces together (page_rows).
+ROW_NAME = re.compile(r"[!-~]+(?: [!-~]+)*")
+# The 3 forms of a tr of the page, in short, as row_kind_problems() gives them for a tr that has none of them
+# (page_rows).
+ROW_FORMS = ('the head row, the only tr in a thead, with 3 th; a group row, 1 th with colspan="3"; an assistant\'s '
+             "row, 3 td, the first of which starts with the name as text (printable ASCII, no space at either end, no "
+             '2 spaces together) and holds after it at most 1 span whose only attribute is class="sub". Each of '
+             "those th and that span hold text only, and a cell without its end tag holds the cell after it")
+# The rows that offer the instruction file while the outline records no flat zip, by their names and in the order of
+# the page (row_kind_problems).
 FILE_ROWS = ("Gemini", "Microsoft 365 Copilot", "Perplexity")
-# The row that carries the id copilot, by the text of its first cell (id_problems).
+# The row that carries the id copilot, by its name (id_problems).
 COPILOT_ROW = "Microsoft 365 Copilot"
 # The id that the first p directly in the first details carries, the target of the rows of FILE_ROWS (id_problems).
 FILE_ID = "instruction-file"
@@ -2407,20 +2435,47 @@ def copied_text(parser: PageParser, element: dict) -> str:
     return "".join(texts).strip(JS_SPACE)
 
 
-def page_rows(parser: PageParser) -> list[tuple[str, dict, list[dict]]]:
-    """Each tr of the page that holds 3 td elements directly and no other element, in the order of the page: the
-    text that stands directly in its first cell (own_text), the row's record, and the record of each a element that
-    its second cell holds, at any depth."""
+def page_rows(parser: PageParser) -> tuple[list[tuple[str, dict, list[dict]]], list[dict]]:
+    """The tr elements of the page, anywhere on it, by their form, each list in the order of the page. First the
+    assistant's rows: each tr that holds 3 td elements directly and no other element, and whose first cell starts
+    with text that is, whole, ROW_NAME, its name, texts with no element between them read as 1 text, and holds
+    after it nothing, or 1 span whose only attribute is class="sub" and in which and after which the cell holds no
+    element and after which it holds no text; given as that name, the row's record, and the record of each a
+    element that its second cell holds, at any depth. Then the record of each tr that has none of the 3 forms:
+    every other tr but the head row, a tr that holds 3 th directly and no other element and is the only tr of the
+    page directly in a thead, and a group row, a tr that holds 1 element directly, a th with colspan="3"; no th of
+    those 2 forms holds an element."""
     children: dict = {}
     for element in parser.elements:
         children.setdefault(element["parent"], []).append(element)
+    heads = [element["order"] for element in parser.elements if element["tag"] == "thead"]
+    in_head = [element for element in parser.elements if element["tag"] == "tr" and element["parent"] in heads]
     rows: list[tuple[str, dict, list[dict]]] = []
+    others: list[dict] = []
     for row in parser.elements:
+        if row["tag"] != "tr":
+            continue
         cells = children.get(row["order"], [])
-        if row["tag"] == "tr" and [cell["tag"] for cell in cells] == ["td", "td", "td"]:
+        tags = [cell["tag"] for cell in cells]
+        plain = not any(children.get(cell["order"]) for cell in cells)
+        if tags == ["th", "th", "th"] and plain and len(in_head) == 1 and in_head[0] is row:
+            continue
+        if tags == ["th"] and plain and cells[0]["values"].get("colspan") == "3":
+            continue
+        held = held_nodes(parser, cells[0]) if tags == ["td", "td", "td"] else []
+        texts = 0
+        while texts < len(held) and isinstance(held[texts][1], str):
+            texts += 1
+        name = "".join(node for _, node in held[:texts])
+        rest = held[texts:]
+        if ROW_NAME.fullmatch(name) and (not rest or (
+                rest[0][1]["tag"] == "span" and rest[0][1]["values"] == {"class": "sub"}
+                and all(isinstance(node, str) and depth > rest[0][0] for depth, node in rest[1:]))):
             links = [node for _, node in held_nodes(parser, cells[1]) if isinstance(node, dict) and node["tag"] == "a"]
-            rows.append((own_text(parser, cells[0]), row, links))
-    return rows
+            rows.append((name, row, links))
+        else:
+            others.append(row)
+    return rows, others
 
 
 def zip_address(href: str) -> bool:
@@ -2447,7 +2502,7 @@ def link_problems(where: str, parser: PageParser) -> list[str]:
     file under site/, a link included (os.lstat). A file that is missing or cannot be read fails here."""
     version = release_record()[0]
     zip_url = release_addresses()[1]
-    rows = {link["order"]: name for name, _, links in page_rows(parser) for link in links}
+    rows = {link["order"]: name for name, _, links in page_rows(parser)[0] for link in links}
     problems: list[str] = []
     for anchor in parser.anchors:
         if zip_address(anchor["href"]) and anchor["href"] != zip_url:
@@ -2471,19 +2526,38 @@ def link_problems(where: str, parser: PageParser) -> list[str]:
 
 
 def row_kind_problems(where: str, parser: PageParser) -> list[str]:
-    """Each row (page_rows) whose second cell does not hold exactly 1 link; each whose link has words, the text
+    """The form of the table and what its rows offer. The page not holding exactly 1 table; each tr of the page
+    that has none of the 3 forms (page_rows), named by the tags of what it holds directly and by its text, every
+    text that it holds, with a space between 2 of them, each run of ASCII whitespace read as 1 space and none at
+    either end, with ROW_FORMS;
+    and each set of 2 or more assistant's rows whose names are equal without regard to letter case. Each
+    assistant's row (page_rows) whose second cell does not hold exactly 1 link; each whose link has words, the text
     directly in it (own_text), outside ROW_KINDS; and each whose link does not go to the address that ROW_KINDS
     gives those words: an address that zip_address() reads as a zip, or exactly the in-page address. While the
-    record "flat-zip" of the outline is "none": the rows that offer the instruction file are not exactly FILE_ROWS,
-    in that order, and each name of FILE_ROWS that names no row or more than 1. In either state of that record: each
+    record "flat-zip" of the outline is "none": the rows that offer the instruction file not being exactly
+    FILE_ROWS, in that order. In either state of that record: each
     entry of site/downloads/ whose name ends in ".zip" in any
     letter case and is neither a skill zip nor a plugin zip of a version (HOSTED_ZIP) nor the name that the record
     gives; a folder that cannot be listed fails here. So a change that brings a flat zip writes its name into that
     record, and this function does not then hold what the rows of FILE_ROWS offer."""
     problems: list[str] = []
     offered: list[str] = []
-    named = Counter(name for name, _, _ in page_rows(parser))
-    for name, _, links in page_rows(parser):
+    rows, others = page_rows(parser)
+    tables = sum(element["tag"] == "table" for element in parser.elements)
+    if tables != 1:
+        problems.append(f"{where}: the page holds {tables} table elements, not 1; rule b holds the rows of 1 table.")
+    for row in others:
+        tags = [element["tag"] for element in parser.elements if element["parent"] == row["order"]]
+        said = ASCII_WHITESPACE.sub(" ", " ".join(node for _, node in held_nodes(parser, row)
+                                                  if isinstance(node, str))).strip(" ")
+        problems.append(f"{where}: the tr that holds {', '.join(tags) or 'no element'} directly and says "
+                        f"{json.dumps(said)} has none of the 3 forms of a row (ROW_FORMS): {ROW_FORMS}.")
+    alike: dict[str, list[str]] = {}
+    for name, _, _ in rows:
+        alike.setdefault(name.lower(), []).append(name)
+    problems += [f"{where}: {len(names)} rows are named {', '.join(names)}; no 2 rows of the table have names that "
+                 "are equal without regard to letter case." for names in alike.values() if len(names) > 1]
+    for name, _, links in rows:
         if len(links) != 1:
             problems.append(f"{where}: the row {name} holds {len(links)} links in its second cell, not 1.")
             continue
@@ -2499,9 +2573,6 @@ def row_kind_problems(where: str, parser: PageParser) -> list[str]:
     if flat == "none" and offered != list(FILE_ROWS):
         problems.append(f"{where}: the rows that offer the instruction file are {', '.join(offered) or 'none'}, "
                         f"not {', '.join(FILE_ROWS)} (FILE_ROWS), while tools/{OUTLINE.name} records no flat zip.")
-    if flat == "none":
-        problems += [f"{where}: {named[name]} rows are named {name}, not 1; each name of FILE_ROWS stands on exactly 1 "
-                     f"row while tools/{OUTLINE.name} records no flat zip." for name in FILE_ROWS if named[name] != 1]
     try:
         names = sorted(entry.name for entry in list_folder(DOWNLOADS))
     except OSError as error:
@@ -2719,7 +2790,7 @@ def id_problems(where: str, parser: PageParser) -> list[str]:
                  for name in records["retired-ids"].split(" ") if name in parser.id_counts]
     problems += [f"{where}: the link {href} names no id." for href in dict.fromkeys(parser.hrefs)
                  if href.startswith("#") and href[1:] not in parser.id_live]
-    if not any(name == COPILOT_ROW and row["id"] == "copilot" for name, row, _ in page_rows(parser)):
+    if not any(name == COPILOT_ROW and row["id"] == "copilot" for name, row, _ in page_rows(parser)[0]):
         problems.append(f"{where}: copilot is not on the row of {COPILOT_ROW}.")
     details = next((element["order"] for element in parser.elements if element["tag"] == "details"), None)
     first = next((element for element in parser.elements if element["tag"] == "p" and element["parent"] == details), None)
@@ -2860,8 +2931,7 @@ def doc_view(parser: PageParser) -> PageParser | None:
     div. The view holds no body, so pinned_doc() gives None for it, and there fold_problems() and shown_problems()
     leave what they read of that div to the reading of the whole page. The h1 records and the id counts of the view
     change no output today, since each problem that a rule gives from them it gives in the same words on the whole
-    page, and its links change it only where link_problems() or hash_fold_problems() gives a count or a list of the
-    links of the view that differs from that of the whole page, which the 1st run then refuses too."""
+    page."""
     doc = pinned_doc(parser)
     if doc is None:
         return None
@@ -2889,7 +2959,7 @@ def rule_problems(where: str, parser: PageParser) -> list[str]:
 
 
 def check_install_page(text: str) -> list[str]:
-    """Checks 1 to 6 and 8 on /install/: the checks that hold on the page as a whole (common_checks), the 1 h1,
+    """Checks 1 to 6, 8 and 9 on /install/: the checks that hold on the page as a whole (common_checks), the 1 h1,
     what stands around the page's content (opening_problems, outside_problems), the content itself, line by line
     (outline_problems), and the 10 rules of what that content means, which hold whatever the outline says
     (rule_problems: link_problems, row_kind_problems, plugin_line_problems, copy_problems, block_problems,
@@ -2897,7 +2967,7 @@ def check_install_page(text: str) -> list[str]:
     the whole page, and, where check 1 pins a div.doc, on that div alone (doc_view), so that what a rule asks to
     be on the page stands in that div, and a copy of it in header.mast or after main does not stand in for it.
     A problem of the 2nd run that the page has already is not given again; any other of its problems is given
-    after the words DOC_ALONE, as often as the 2nd run gives it."""
+    after the words DOC_ALONE."""
     parser = parse(text)
     where = WHERE
     problems = common_checks(where, text, parser)

@@ -602,7 +602,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "cd06a8af3f5e3d7ed8e22b6023669ca0b0673864bd6ab81da08e6616e8f1d1e8"
+GATE_SHA256 = "82a19b0e278fb8d033a50c0f92220ef3bde02922851147ea7a598283476cec19"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -730,7 +730,8 @@ BODY_TEXT = "text other than whitespace sits directly in the body, main or div.w
 # The gate's words for each of its 10 rules of what the content means, which hold whatever the outline says: a zip
 # link that is not the skill zip of the release record, and a link under /downloads/ to no regular file or linked
 # more than once (its link_problems()); a row whose link does not go where its words say, the rows that offer the
-# instruction file, a name of FILE_ROWS that stands on no row or on more than 1, and a further zip under
+# instruction file, a page that does not hold 1 table, a tr that has none of the 3 forms of a row, rows whose names
+# are equal without regard to letter case, and a further zip under
 # site/downloads/ (its row_kind_problems()); a plugin
 # line and the order of the 2 (its plugin_line_problems()); a Copy button (its copy_problems()); the 2 blocks (its
 # block_problems()); the size on the button, the hosted zip that gives it, the size or limit beside a link to an
@@ -747,7 +748,9 @@ LINKED_TWICE = "2 times, not once."
 ROW_LINK = ", but its link goes to "
 ROW_WORDS = "(ROW_KINDS)"
 FILE_ROWS = "the rows that offer the instruction file are"
-ROW_NAMED = "{} rows are named {}, not 1; each name of FILE_ROWS stands on exactly 1 row"
+TABLE_COUNT = "the page holds {} table elements, not 1; rule b holds the rows of 1 table."
+NO_FORM = "the tr that holds {} directly and says {} has none of the 3 forms of a row (ROW_FORMS): the head row, "
+ROW_ALIKE = "{} rows are named {}; no 2 rows of the table have names that are equal without regard to letter case."
 FURTHER_ZIP = "it may hold no zip but the skill and plugin zips"
 PLUGIN_LINE = " is not exactly `/plugin "
 PLUGIN_ORDER = "code#plugin-add and code#plugin-get do not stand in that order"
@@ -779,8 +782,10 @@ COPILOT = "copilot is not on the row of Microsoft 365 Copilot"
 FILE_PLACE = "instruction-file is not on the first p directly in the first details."
 HIDES = "> hides; in div.doc nothing may hide but a closed details, as rule h holds it, and the elements of MAY_HIDE"
 PART_OUTSIDE = " stands outside the div.doc that check 1 pins; each part whose text rule j reads stands in that div.doc"
-# The gate's sentence, after those words, on the first thing by which an element that hides differs from the 1
-# entry of MAY_HIDE that has its tag, and its sentence on a tag that no entry has.
+# The end of the gate's sentence that HIDES starts, and its sentence, after those words, on the first thing by which
+# an element that hides differs from the 1 entry of MAY_HIDE that has its tag, and its sentence on a tag that no
+# entry has.
+HIDES_END = ", each with exactly its attributes, its place and its text."
 DIFFERS = " From the {} of MAY_HIDE it differs by {}."
 NO_ENTRY = " MAY_HIDE holds no {}."
 NOT_SEEN = " reads as hidden or holds no text that reads as visible."
@@ -1447,6 +1452,19 @@ def follow(old: str, new: str, line: str, written: str):
     return both(edit(PAGE, old, new), edit(OUTLINE, line, written))
 
 
+# A cell that offers the skill zip, with its lines of the outline at the depth of a cell of the table, and the start
+# tag of the row Gemini, before which a case writes a row.
+ZIP_CELL = f'<td><a href="{ZIP_URL}">Skill zip</a></td>'
+ZIP_CELL_LINES = '. 5 td\n. 6 a href="{zip_url}"\n. 7 "Skill zip"\n'
+GEMINI_ROW = '<tr id="gemini">'
+
+
+def row_before_gemini(markup: str, lines: str):
+    """Write markup, 1 or more tr, before the row Gemini of the page, and lines before the line of that row in the
+    outline (follow())."""
+    return follow(GEMINI_ROW, markup + "\n" + GEMINI_ROW, '. 4 tr id="gemini"\n', lines + '. 4 tr id="gemini"\n')
+
+
 def into_mast(start: str, end: str, first: str, after: str, change, place: str = MAST):
     """Move the part of the page from the first start to the first end after it, end included (span_of()), to the
     start of header.mast, or to after the first place of the page, as change() gives it, and take out of the outline
@@ -1470,7 +1488,10 @@ MAIN_END = "</main>\n"
 
 def hidden_copy(tag: str = "span"):
     """What into_mast() writes for a part that a case hides outside div.doc: the code element of the part, or the
-    whole part where it holds none, without a Copy button, in an element of tag with the class vh."""
+    whole part where it holds none, without a Copy button, in an element of tag with the class vh. It needs a part
+    with at most 1 code element, since it keeps what stands between the first and the last, a Copy button
+    included, and a part that is not already that code element in such an element of tag, which it gives back
+    unchanged and into_mast() then refuses."""
     def change(part: str) -> str:
         code = re.search(r"(?s)<code.*</code>", part)
         kept = code.group(0) if code else re.sub(r"<button.*?</button>", "", part.strip())
@@ -1479,14 +1500,38 @@ def hidden_copy(tag: str = "span"):
 
 
 def cut_each(relative: str, pattern: str):
-    """Take each part that pattern reads out of a file of the copy. It raises unless the file holds 1 at least."""
+    """Take each part that pattern reads out of a file of the copy. It raises unless the file holds 1 at least that
+    is not empty, so a pattern that reads only empty text there, which would leave the file as it was, fails
+    (cut_each_problems())."""
     def apply(root: Path) -> None:
         path = root / relative
-        text, found = re.subn(pattern, "", path.read_text(encoding="utf-8"))
-        if not found:
-            raise AssertionError(f"{pattern!r} reads nothing in {relative}")
+        before = path.read_text(encoding="utf-8")
+        text, found = re.subn(pattern, "", before)
+        if not found or text == before:
+            raise AssertionError(f"{pattern!r} reads nothing in {relative}, or only empty text")
         path.write_text(text, encoding="utf-8")
     return apply
+
+
+def cut_each_problems() -> list[str]:
+    """A problem unless cut_each(), on a file that holds "ab", takes out the part that the pattern "a" reads, and
+    raises AssertionError, leaving the file as it was, for the pattern "c", which reads nothing there, and for the
+    pattern "c*", which reads only empty text there."""
+    problems: list[str] = []
+    with tempfile.TemporaryDirectory() as scratch:
+        root = Path(scratch)
+        for pattern, wanted in (("a", "b"), ("c", None), ("c*", None)):
+            (root / "qz.txt").write_text("ab", encoding="utf-8")
+            try:
+                cut_each("qz.txt", pattern)(root)
+                found = (root / "qz.txt").read_text(encoding="utf-8")
+            except AssertionError:
+                found = None
+            if found != wanted or (root / "qz.txt").read_text(encoding="utf-8") != (wanted or "ab"):
+                problems.append(f"cut_each(), given the pattern {pattern!r} for a file that holds 'ab', "
+                                + ("raises AssertionError" if found is None else f"leaves {found!r}") + ", and does not "
+                                + ("raise it and leave the file as it was" if wanted is None else f"leave {wanted!r}"))
+    return problems
 
 
 def exchange(relative: str, first: str, second: str):
@@ -1711,8 +1756,9 @@ CASES = [
              append(OUTLINE, '. 1 p\n. 2 a href="/downloads/qz.md"\n. 3 "x"\n')),
         (1, ("the link /downloads/qz.md " + NO_FILE,))),
     # row_kind_problems(): the link of a row goes where its words say; while the outline records no flat zip, the
-    # 3 rows of FILE_ROWS offer the instruction file, each name of FILE_ROWS stands on 1 row, and site/downloads/
-    # holds no zip but the skill and plugin zips. With a flat zip recorded, that zip may stand there.
+    # 3 rows of FILE_ROWS offer the instruction file, no 2 rows have names that are equal without regard to letter
+    # case, and site/downloads/ holds no zip but the skill and plugin zips. With a flat zip recorded, that zip may
+    # stand there.
     ("Gemini's link set to the skill zip, the outline following",
         follow('<td>Gemini</td><td><a href="#instruction-file">', f'<td>Gemini</td><td><a href="{ZIP_URL}">',
                '. 6 a href="#instruction-file"', '. 6 a href="{zip_url}"'),
@@ -1729,7 +1775,124 @@ CASES = [
                                    '<tr id="gemini">', '. 4 tr id="gemini"\n',
                '. 4 tr\n. 5 td\n. 6 "Gemini"\n. 5 td\n. 6 a href="{zip_url}"\n. 7 "Skill zip"\n. 5 td\n'
                '. 4 tr id="gemini"\n'),
-        (1, (ROW_NAMED.format(2, "Gemini"),))),
+        (1, (ROW_ALIKE.format(2, "Gemini, Gemini"),))),
+    # The form of the table, which holds whatever the outline says: the page holds 1 table, and each tr of it is the
+    # head row, a group row or an assistant's row. A 2nd row for Gemini that offers the skill zip fails with its
+    # name in a th, in a strong or in a span, with a no-break space or a space after it or in lower case, and as a
+    # row of 2 cells, of 4 cells or of 3 th; so do a 2nd row for Microsoft 365 Copilot with 2 spaces together in
+    # its name, a 2nd tr in the thead, a 2nd thead, a group row without colspan, a link in a th of the head row or
+    # of a group row, and a name with another element after it than the span with the class sub alone, with a link
+    # in that span or with text after it.
+    *[(f"a 2nd row for Gemini {what}, offering the skill zip, the outline following",
+       row_before_gemini(f"<tr>{cells}</tr>", ". 4 tr\n" + lines), (1, (words,)))
+      for what, cells, lines, words in (
+          ("with its name in a th", "<th>Gemini</th>" + ZIP_CELL + "<td></td>",
+           '. 5 th\n. 6 "Gemini"\n' + ZIP_CELL_LINES + ". 5 td\n", NO_FORM.format("th, td, td", '"Gemini Skill zip"')),
+          ("with its name in a strong", "<td><strong>Gemini</strong></td>" + ZIP_CELL + "<td></td>",
+           '. 5 td\n. 6 strong\n. 7 "Gemini"\n' + ZIP_CELL_LINES + ". 5 td\n",
+           NO_FORM.format("td, td, td", '"Gemini Skill zip"')),
+          ("with its name in a span", "<td><span>Gemini</span></td>" + ZIP_CELL + "<td></td>",
+           '. 5 td\n. 6 span\n. 7 "Gemini"\n' + ZIP_CELL_LINES + ". 5 td\n",
+           NO_FORM.format("td, td, td", '"Gemini Skill zip"')),
+          ("with a no-break space after its name", "<td>Gemini&nbsp;</td>" + ZIP_CELL + "<td></td>",
+           '. 5 td\n. 6 "Gemini\\u00a0"\n' + ZIP_CELL_LINES + ". 5 td\n",
+           NO_FORM.format("td, td, td", '"Gemini\\u00a0 Skill zip"')),
+          ("with a space after its name", "<td>Gemini </td>" + ZIP_CELL + "<td></td>",
+           '. 5 td\n. 6 "Gemini "\n' + ZIP_CELL_LINES + ". 5 td\n", NO_FORM.format("td, td, td", '"Gemini Skill zip"')),
+          ("with its name in lower case", "<td>gemini</td>" + ZIP_CELL + "<td></td>",
+           '. 5 td\n. 6 "gemini"\n' + ZIP_CELL_LINES + ". 5 td\n", ROW_ALIKE.format(2, "gemini, Gemini")),
+          ("of 2 cells", "<td>Gemini</td>" + ZIP_CELL, '. 5 td\n. 6 "Gemini"\n' + ZIP_CELL_LINES,
+           NO_FORM.format("td, td", '"Gemini Skill zip"')),
+          ("of 4 cells", "<td>Gemini</td>" + ZIP_CELL + "<td></td><td></td>",
+           '. 5 td\n. 6 "Gemini"\n' + ZIP_CELL_LINES + ". 5 td\n. 5 td\n",
+           NO_FORM.format("td, td, td, td", '"Gemini Skill zip"')),
+          ("of 3 th", "<th>Gemini</th>" + ZIP_CELL.replace("td>", "th>") + "<th></th>",
+           '. 5 th\n. 6 "Gemini"\n' + ZIP_CELL_LINES.replace("td\n", "th\n") + ". 5 th\n",
+           NO_FORM.format("th, th, th", '"Gemini Skill zip"')),
+          ("as a group row without colspan", "<th>Gemini</th>", '. 5 th\n. 6 "Gemini"\n',
+           NO_FORM.format("th", '"Gemini"')),
+          ("as a group row over 3 columns with a link", f'<th colspan="3">Gemini <a href="{ZIP_URL}">Skill zip</a></th>',
+           '. 5 th colspan="3"\n. 6 "Gemini "\n. 6 a href="{zip_url}"\n. 7 "Skill zip"\n',
+           NO_FORM.format("th", '"Gemini Skill zip"')),
+          ("under another name, with the name Gemini in a div with the class sub after it",
+           '<td>Qz<div class="sub">Gemini</div></td>' + ZIP_CELL + "<td></td>",
+           '. 5 td\n. 6 "Qz"\n. 6 div class="sub"\n. 7 "Gemini"\n' + ZIP_CELL_LINES + ". 5 td\n",
+           NO_FORM.format("td, td, td", '"Qz Gemini Skill zip"')),
+          ("under another name, with the name Gemini in a span without the class sub after it",
+           "<td>Qz<span>Gemini</span></td>" + ZIP_CELL + "<td></td>",
+           '. 5 td\n. 6 "Qz"\n. 6 span\n. 7 "Gemini"\n' + ZIP_CELL_LINES + ". 5 td\n",
+           NO_FORM.format("td, td, td", '"Qz Gemini Skill zip"')),
+          ("under another name, with the name Gemini in a strong in the span with the class sub",
+           '<td>Qz<span class="sub"><strong>Gemini</strong></span></td>' + ZIP_CELL + "<td></td>",
+           '. 5 td\n. 6 "Qz"\n. 6 span class="sub"\n. 7 strong\n. 8 "Gemini"\n' + ZIP_CELL_LINES + ". 5 td\n",
+           NO_FORM.format("td, td, td", '"Qz Gemini Skill zip"')),
+          ("under another name, with the name Gemini after the span with the class sub",
+           '<td>Qz<span class="sub">x</span>Gemini</td>' + ZIP_CELL + "<td></td>",
+           '. 5 td\n. 6 "Qz"\n. 6 span class="sub"\n. 7 "x"\n. 6 "Gemini"\n' + ZIP_CELL_LINES + ". 5 td\n",
+           NO_FORM.format("td, td, td", '"Qz x Gemini Skill zip"')))],
+    ("a 2nd row for Microsoft 365 Copilot with 2 spaces together in its name, offering the skill zip, the outline "
+     "following",
+        row_before_gemini("<tr><td>Microsoft  365 Copilot</td>" + ZIP_CELL + "<td></td></tr>",
+                          '. 4 tr\n. 5 td\n. 6 "Microsoft 365 Copilot"\n' + ZIP_CELL_LINES + ". 5 td\n"),
+        (1, (NO_FORM.format("td, td, td", '"Microsoft 365 Copilot Skill zip"'),))),
+    ("a 2nd tr in the thead that offers Gemini the skill zip, the outline following",
+        follow("</tr></thead>", f'</tr><tr><th>Gemini</th><th><a href="{ZIP_URL}">Skill zip</a></th><th></th></tr></thead>',
+               ". 3 tbody\n", '. 4 tr\n. 5 th\n. 6 "Gemini"\n. 5 th\n. 6 a href="{zip_url}"\n. 7 "Skill zip"\n. 5 th\n'
+               ". 3 tbody\n"),
+        (1, (NO_FORM.format("th, th, th", '"Assistant Use How"'), NO_FORM.format("th, th, th", '"Gemini Skill zip"')))),
+    ("a 2nd thead whose row names Gemini, the outline following",
+        follow("</thead>", "</thead><thead><tr><th>Gemini</th><th>Skill zip</th><th></th></tr></thead>",
+               ". 3 tbody\n", '. 3 thead\n. 4 tr\n. 5 th\n. 6 "Gemini"\n. 5 th\n. 6 "Skill zip"\n. 5 th\n. 3 tbody\n'),
+        (1, (NO_FORM.format("th, th, th", '"Assistant Use How"'), NO_FORM.format("th, th, th", '"Gemini Skill zip"')))),
+    ("a link to the skill zip in a th of the head row, the outline following",
+        follow('<th scope="col">Use</th>', f'<th scope="col">Use <a href="{ZIP_URL}">Skill zip</a></th>',
+               '. 6 "Use"\n', '. 6 "Use "\n. 6 a href="{zip_url}"\n. 7 "Skill zip"\n'),
+        (1, (NO_FORM.format("th, th, th", '"Assistant Use Skill zip How"'),))),
+    # The page holds 1 table: a 2nd table after the folds fails with 3 rows that name the rows of FILE_ROWS in a th,
+    # each of which fails too, and with 1 row that has the form of an assistant's row and a name of its own.
+    ("a 2nd table after the folds with 3 rows that offer Gemini, Microsoft 365 Copilot and Perplexity the skill zip, "
+     "each name in a th, the outline following",
+        both(edit(PAGE, DOC_END, "<table>" + "".join(f"<tr><th>{name}</th>{ZIP_CELL}<td></td></tr>"
+                                                     for name in FILE_ROW_NAMES) + "</table>" + DOC_END),
+             append(OUTLINE, ". 1 table\n" + "".join(
+                 f'. 2 tr\n. 3 th\n. 4 "{name}"\n. 3 td\n. 4 a href="{{zip_url}}"\n. 5 "Skill zip"\n. 3 td\n'
+                 for name in FILE_ROW_NAMES))),
+        (1, (TABLE_COUNT.format(2),
+             *(NO_FORM.format("th, td, td", f'"{name} Skill zip"') for name in FILE_ROW_NAMES)))),
+    ("a 2nd table after the folds with 1 row of a new name, the outline following",
+        both(edit(PAGE, DOC_END, f"<table><tr><td>Qz</td>{ZIP_CELL}<td></td></tr></table>" + DOC_END),
+             append(OUTLINE, '. 1 table\n. 2 tr\n. 3 td\n. 4 "Qz"\n. 3 td\n. 4 a href="{zip_url}"\n. 5 "Skill zip"\n'
+                             ". 3 td\n")),
+        (1, (TABLE_COUNT.format(2),))),
+    # 8 right edits of the table, each of which passes: a new assistant's row, alone, with a note in the span with
+    # the class sub and with a name that begins like 1 of FILE_ROWS; a 3rd group with its row; a comment in the name
+    # of a row; another name for a row that is none of FILE_ROWS and for a group; and another word in the head row.
+    ("a new assistant's row, the outline following",
+        row_before_gemini(f"<tr><td>Qz</td>{ZIP_CELL}<td></td></tr>", '. 4 tr\n. 5 td\n. 6 "Qz"\n' + ZIP_CELL_LINES
+                          + ". 5 td\n"), (0, PASS_MESSAGE)),
+    ("a new assistant's row with a note in a span with the class sub, the outline following",
+        row_before_gemini(f'<tr><td>Qz<span class="sub">Pro</span></td>{ZIP_CELL}<td></td></tr>',
+                          '. 4 tr\n. 5 td\n. 6 "Qz"\n. 6 span class="sub"\n. 7 "Pro"\n' + ZIP_CELL_LINES + ". 5 td\n"),
+        (0, PASS_MESSAGE)),
+    ("a new assistant's row whose name begins with Gemini, the outline following",
+        row_before_gemini(f"<tr><td>Gemini in Chrome</td>{ZIP_CELL}<td></td></tr>",
+                          '. 4 tr\n. 5 td\n. 6 "Gemini in Chrome"\n' + ZIP_CELL_LINES + ". 5 td\n"), (0, PASS_MESSAGE)),
+    ("a 3rd group with its row, the outline following",
+        both(edit(PAGE, "</tbody>\n</table>", '</tbody>\n<tbody><tr><th colspan="3" scope="rowgroup">Other tools</th>'
+                                              f"</tr><tr><td>Qz</td>{ZIP_CELL}<td></td></tr></tbody>\n</table>"),
+             edit(OUTLINE, '. 1 h2 id="always"\n', '. 3 tbody\n. 4 tr\n. 5 th colspan="3" scope="rowgroup"\n'
+                           '. 6 "Other tools"\n. 4 tr\n. 5 td\n. 6 "Qz"\n' + ZIP_CELL_LINES + ". 5 td\n"
+                           '. 1 h2 id="always"\n')), (0, PASS_MESSAGE)),
+    ("an HTML comment in the name of the row Gemini", edit(PAGE, "<td>Gemini</td>", "<td>Gem<!-- a note -->ini</td>"),
+        (0, PASS_MESSAGE)),
+    ("the row Manus under another name, the outline following",
+        follow("<td>Manus</td>", "<td>Manus AI</td>", '. 6 "Manus"\n', '. 6 "Manus AI"\n'), (0, PASS_MESSAGE)),
+    ("the group Chat assistants under another name, the outline following",
+        follow(">Chat assistants</th>", ">Chat tools</th>", '. 6 "Chat assistants"\n', '. 6 "Chat tools"\n'),
+        (0, PASS_MESSAGE)),
+    ("another word in the 3rd cell of the head row, the outline following",
+        follow('<th scope="col">How</th>', '<th scope="col">Help</th>', '. 6 "How"\n', '. 6 "Help"\n'),
+        (0, PASS_MESSAGE)),
     ("a row whose link has other words, the outline following",
         follow('<td>Claude Code</td><td><a href="#plugin">Plugin</a>', '<td>Claude Code</td><td><a href="#plugin">Add-on</a>',
                '. 7 "Plugin"', '. 7 "Add-on"'),
@@ -1953,11 +2116,13 @@ CASES = [
     ("the class vh on the download button, the outline following",
         follow('<a id="get" class="btn inline"', '<a id="get" class="btn inline vh"',
                '. 3 a id="get" class="btn inline"', '. 3 a id="get" class="btn inline vh"'),
-        (1, ('<a id="get" class="btn inline vh" href=', GET_BUTTON + NOT_SEEN))),
+        (1, ('<a id="get" class="btn inline vh" href=', HIDES + HIDES_END + NO_ENTRY.format("a"),
+             GET_BUTTON + NOT_SEEN))),
     ("the class vh on div.tablewrap, the outline following",
         follow('<div id="pick" class="tablewrap">', '<div id="pick" class="tablewrap vh">',
                '. 1 div id="pick" class="tablewrap"\n', '. 1 div id="pick" class="tablewrap vh"\n'),
-        (1, ('<div id="pick" class="tablewrap vh"' + HIDES, "a table" + NOT_SEEN))),
+        (1, ('<div id="pick" class="tablewrap vh"' + HIDES + HIDES_END + NO_ENTRY.format("div"),
+             "a table" + NOT_SEEN))),
     # 5 pages that hide a part beside text that shows. The list of what may hide refuses each: alone for the h1,
     # the summary and the paragraph; the table page fails also as a table that shows no text, and the row page also
     # as a row whose link has no words (row_kind_problems()).
@@ -1965,7 +2130,9 @@ CASES = [
         both(follow('<div id="pick" class="tablewrap"><table class="where">',
                     '<div id="pick" class="tablewrap"><p>Note.</p><table class="where vh">',
                     '. 2 table class="where"\n', '. 2 p\n. 3 "Note."\n. 2 table class="where vh"\n')),
-        (1, ('<table class="where vh"' + HIDES, '<caption class="vh"' + HIDES, "a table" + NOT_SEEN))),
+        (1, ('<table class="where vh"' + HIDES + HIDES_END + NO_ENTRY.format("table"),
+             '<caption class="vh"' + HIDES + HIDES_END + DIFFERS.format("caption", "the element around it"),
+             "a table" + NOT_SEEN))),
     ("the words of the h1 in a span with the class vh beside a full stop, the outline following",
         follow(HERO, '<h1><span class="vh">Install CleanLanguage</span>.</h1>', '. 2 "Install CleanLanguage"\n',
                '. 2 span class="vh"\n. 3 "Install CleanLanguage"\n. 2 "."\n'),
@@ -1976,17 +2143,19 @@ CASES = [
                '<summary><span class="vh">If you want to validate the hash of your download</span>.</summary>',
                '. 3 "If you want to validate the hash of your download"\n',
                '. 3 span class="vh"\n. 4 "If you want to validate the hash of your download"\n. 3 "."\n'),
-        (1, ('<span class="vh"' + HIDES,))),
+        (1, ('<span class="vh"' + HIDES + HIDES_END + DIFFERS.format("span", "the element around it"),))),
     ("the words of the links of a row in spans with the class vh, the outline following",
         both(follow('<a href="#plugin">Plugin</a>', '<a href="#plugin"><span class="vh">Plugin</span></a>',
                     '. 7 "Plugin"\n', '. 7 span class="vh"\n. 8 "Plugin"\n'),
              follow('rel="noopener noreferrer">Claude Code help<', 'rel="noopener noreferrer"><span class="vh">Claude '
                     'Code help</span><', '. 7 "Claude Code help"\n', '. 7 span class="vh"\n. 8 "Claude Code help"\n')),
-        (1, ("the row Claude Code offers , which is none of", '<span class="vh"' + HIDES))),
+        (1, ("the row Claude Code offers , which is none of",
+             '<span class="vh"' + HIDES + HIDES_END + DIFFERS.format("span", "the element around it"),
+             '<span class="vh"' + HIDES + HIDES_END + DIFFERS.format("span", "its text")))),
     ("the class vh on the paragraph with the instruction-file id, the outline following",
         follow(FOLD_PARAGRAPH, '<p id="instruction-file" class="vh">', '. 2 p id="instruction-file"\n',
                '. 2 p id="instruction-file" class="vh"\n'),
-        (1, ('<p id="instruction-file" class="vh"' + HIDES,))),
+        (1, ('<p id="instruction-file" class="vh"' + HIDES + HIDES_END + NO_ENTRY.format("p"),))),
     # The span that may hide stands last in a link with target="_blank": before the words of its link it fails.
     ("the new tab span of the download button before its words, the outline following",
         both(change_line('<a id="get"', lambda line: re.sub(r">(Download the skill \([^()<]*\))(<span.*</span>)</a>",
@@ -2008,8 +2177,9 @@ CASES = [
     # may_hide(): 1 page for each thing that it compares with an entry of MAY_HIDE, each of which differs from the
     # committed page in that thing alone, on the span of the help link of the row Claude, on the Copy button of the
     # first plugin line or on the link of the row Claude Code: the tag; a further attribute; a missing attribute;
-    # the value of an attribute; the tag of the element around it; the attribute of that element; its text; and an
-    # element in it. The case above, of the span before the words of its link, is the page for its place. Each
+    # the value of an attribute; the tag of the element around it; the attribute of that element; and its text, with
+    # other words and with an element in it, which the gate's hide_faults() reports as its text too. The case above,
+    # of the span before the words of its link, is the page for its place. Each
     # names what the gate says differs: a tag that no entry has, or the first thing that differs from the entry of
     # its tag.
     ("the new tab span of a help link as a p, the outline following",
@@ -2046,10 +2216,14 @@ CASES = [
                HELP_LINES + ". 8 span\n"),
         (1, ('<span class="vh"' + HIDES, DIFFERS.format("span", "its text")))),
     # Texts with no element between them read as 1 text: a comment in the words of the span gives the parser 2 texts
-    # and a reader 1, so that page passes; with an empty span between those 2 texts it fails.
+    # and a reader 1, so that page passes; with a base start tag in the comment it fails by check 9, which matches
+    # start tags in the raw text of the page, and with an empty span between those 2 texts it fails.
     ("an HTML comment in the new tab span of a help link",
         edit(PAGE, HELP_SPAN, 'Claude help<span class="vh"> (opens in a<!-- a note --> new tab)</span>'),
         (0, PASS_MESSAGE)),
+    ("an HTML comment that holds a base start tag in the new tab span of a help link",
+        edit(PAGE, HELP_SPAN, 'Claude help<span class="vh"> (opens in a<!-- <base target="x"> --> new tab)</span>'),
+        (1, (HEAD_PINNED,))),
     ("an empty span between the words of the new tab span of a help link, the outline following",
         follow(HELP_SPAN, 'Claude help<span class="vh"> (opens in a<span></span> new tab)</span>', HELP_LINES,
                '. 7 "Claude help"\n. 7 span class="vh"\n. 8 " (opens in a"\n. 8 span\n. 8 " new tab)"\n'),
@@ -2085,8 +2259,9 @@ CASES = [
     ("the table moved into header.mast with the name of a row in a span with the class vh, the outline following",
         into_mast('<table class="where">', "</table>", '. 2 table class="where"\n', '. 1 h2 id="always"\n',
                   lambda part: part.replace("<td>Manus</td>", '<td><span class="vh">Manus</span>.</td>')),
-        (1, ("a table" + PART_OUTSIDE, DOC_ALONE + FILE_ROWS + " none, not ",
-             *(DOC_ALONE + ROW_NAMED.format(0, name) for name in FILE_ROW_NAMES),
+        (1, ("a table" + PART_OUTSIDE,
+             NO_FORM.format("td, td, td", '"Manus . Skill zip (opens in a new tab) Manus help (opens in a new tab)"'),
+             DOC_ALONE + TABLE_COUNT.format(0), DOC_ALONE + FILE_ROWS + " none, not ",
              *(DOC_ALONE + f"the id {gid} is missing; tools/install-page-outline.txt " + KEPT
                for gid in ("chat", "chatgpt", "claude", "copilot", "gemini", "other-ways", "technical")),
              DOC_ALONE + COPILOT))),
@@ -2105,13 +2280,14 @@ CASES = [
     ("a summary first in header.mast with its words in a span with the class vh beside a full stop",
         edit(PAGE, MAST, MAST + '<summary><span class="vh">More</span>.</summary>'),
         (1, ("a summary" + PART_OUTSIDE,))),
-    # A table and a summary are read without the text that a closed fold hides: a table in the first fold, and a
-    # 2nd summary in it, which rule h refuses too, each show no text.
+    # A table and a summary are read without the text that a closed fold hides: a table in the first fold, which
+    # rule b refuses too, as a 2nd table and for its tr, and a 2nd summary in it, which rule h refuses too, each show
+    # no text.
     ("a table in the first fold, the outline following",
         follow(FOLD_PARAGRAPH, '<table class="where"><tbody><tr><th>x</th></tr></tbody></table>' + FOLD_PARAGRAPH,
                '. 2 p id="instruction-file"\n',
                '. 2 table class="where"\n. 3 tbody\n. 4 tr\n. 5 th\n. 6 "x"\n. 2 p id="instruction-file"\n'),
-        (1, ("a table" + NOT_SEEN,))),
+        (1, ("a table" + NOT_SEEN, TABLE_COUNT.format(2), NO_FORM.format("th", '"x"')))),
     ("a 2nd summary in the first fold, the outline following",
         follow("</summary>\n" + FOLD_PARAGRAPH, "</summary><summary>More</summary>\n" + FOLD_PARAGRAPH,
                '. 2 p id="instruction-file"\n', '. 2 summary\n. 3 "More"\n. 2 p id="instruction-file"\n'),
@@ -2176,9 +2352,12 @@ CASES = [
                '. 2 "Install CleanLanguage"', '. 2 "Install Clean\\u202eLanguage"'),
         (1, ("the h1 holds the character U+202E" + UNSEEN_CHAR,))),
     # The rule does not judge where a character of UNSEEN shows, so it refuses 2 that hide nothing where they stand.
+    # Rule b refuses the first too, in the name of a row, which is printable ASCII.
     ("a soft hyphen in the name of a row, the outline following",
         follow("<td>Manus</td>", "<td>Ma\u00adnus</td>", '. 6 "Manus"', '. 6 "Ma\\u00adnus"'),
-        (1, ("a table holds the character U+00AD" + UNSEEN_CHAR,))),
+        (1, ("a table holds the character U+00AD" + UNSEEN_CHAR,
+             NO_FORM.format("td, td, td", '"Ma\\u00adnus Skill zip (opens in a new tab) Manus help (opens in a new '
+                                          'tab)"')))),
     ("a check mark and U+FE0F in the summary of the hash fold, the outline following",
         follow("<summary>If you want to validate", "<summary>\u2714\ufe0f If you want to validate",
                '. 3 "If you want to validate', '. 3 "\\u2714\\ufe0f If you want to validate'),
@@ -2239,8 +2418,7 @@ CASES = [
     # 8 pages that hide such a copy outside div.doc, 6 of which the 1st run passes: the 2 plugin lines in
     # header.mast and after main, the 2 blocks, the 2 hash commands, the chat id with the where and always ids, for
     # which no rule asks, and the plugin id. On the other 2, a row that offers Gemini the instruction file and the
-    # copilot id on a row, the 1st run of rule b names a 2nd row of 1 name of FILE_ROWS, and check 8 the tr, which
-    # stands in a span.
+    # copilot id on a row, the 1st run of rule b names 2 rows of 1 name, and check 8 the tr, which stands in a span.
     ("the 2 plugin lines, without Copy buttons, in spans with the class vh in header.mast, the outline following",
         both(into_mast('<pre class="oneline"><code id="plugin-get">', "</pre>", GET_BOX_LINES, '. 2 li id="skill"\n',
                        hidden_copy()),
@@ -2275,7 +2453,7 @@ CASES = [
                     '. 6 "Gemini"\n. 5 td\n. 6 a href="{zip_url}"\n. 7 "Skill zip"'),
              edit(PAGE, MAST, MAST + '<span class="vh"><tr><td>Gemini</td><td><a href="#instruction-file">Instruction '
                                      "file</a></td><td></td></tr></span>")),
-        (1, ("<tr" + TABLE_PART.format("<span>", ROW_PARENTS), ROW_NAMED.format(2, "Gemini"),
+        (1, ("<tr" + TABLE_PART.format("<span>", ROW_PARENTS), ROW_ALIKE.format(2, "Gemini, Gemini"),
              DOC_ALONE + FILE_ROWS + " Microsoft 365 Copilot, Perplexity, not Gemini, Microsoft 365 Copilot, "
              "Perplexity (FILE_ROWS), while"))),
     ("the copilot id on a row of Microsoft 365 Copilot in a span with the class vh in header.mast, the outline "
@@ -2284,7 +2462,7 @@ CASES = [
              edit(PAGE, MAST, MAST + '<span class="vh"><tr id="copilot"><td>Microsoft 365 Copilot</td><td><a '
                                      'href="#plugin">Plugin</a></td><td></td></tr></span>')),
         (1, ('<tr id="copilot"' + TABLE_PART.format("<span>", ROW_PARENTS),
-             ROW_NAMED.format(2, "Microsoft 365 Copilot"),
+             ROW_ALIKE.format(2, "Microsoft 365 Copilot, Microsoft 365 Copilot"),
              DOC_ALONE + "the id copilot is missing; tools/install-page-outline.txt " + KEPT, DOC_ALONE + COPILOT))),
     ("the chat, where and always ids on empty paragraphs with the class vh in header.mast, the outline following",
         both(follow('<th id="chat" colspan="3"', '<th colspan="3"', '. 5 th id="chat" colspan="3"', '. 5 th colspan="3"'),
@@ -2310,7 +2488,7 @@ CASES = [
                   '. 4 tr\n. 5 td\n. 6 "Manus"\n', hidden_copy("div"), MAIN_END),
         (1, ("<tr" + TABLE_PART.format("<div>", ROW_PARENTS),
              DOC_ALONE + FILE_ROWS + " Gemini, Microsoft 365 Copilot, not Gemini, Microsoft 365 Copilot, Perplexity "
-             "(FILE_ROWS), while", DOC_ALONE + ROW_NAMED.format(0, "Perplexity")))),
+             "(FILE_ROWS), while"))),
     ("rule c, the first plugin line, without its Copy button, in a span with the class vh in header.mast, the "
      "outline following",
         into_mast('<pre class="oneline"><code id="plugin-add">', "</pre>\n", PLUGIN_BOX_LINES, GET_BOX_LINES,
@@ -2465,14 +2643,16 @@ CASES = [
     # on an empty tr, tbody or th after the h1 does not stand in for the id that the row, the group or the heading
     # lost, 3 rows in the first fold, outside every table, do not offer the instruction file for the 3 rows of the
     # table that offer the skill zip, which rule b refuses too, as 2 rows of each name, and an empty tr after the end
-    # tag of html, outside every element, fails too.
+    # tag of html, outside every element, fails too. Rule b refuses each empty tr too, which has none of the 3 forms
+    # of a row.
     *[(f"the {gid} id on an empty {tag} after the h1, the outline following",
        both(follow(f'<{tag} id="{gid}"', f"<{tag}", f'. {depth} {tag} id="{gid}"', f". {depth} {tag}"),
             follow(HERO, HERO + f'<{tag} id="{gid}"></{tag}>', '. 2 "Install CleanLanguage"\n',
                    f'. 2 "Install CleanLanguage"\n. 1 {tag} id="{gid}"\n')),
-       (1, (f'<{tag} id="{gid}"' + TABLE_PART.format("<div>", parents),)))
-      for gid, tag, depth, parents in (("claude", "tr", 4, ROW_PARENTS), ("other-ways", "tbody", 3, "table"),
-                                       ("chat", "th", 5, "tr"))],
+       (1, (f'<{tag} id="{gid}"' + TABLE_PART.format("<div>", parents), *more)))
+      for gid, tag, depth, parents, more in (
+          ("claude", "tr", 4, ROW_PARENTS, (NO_FORM.format("no element", '""'),)),
+          ("other-ways", "tbody", 3, "table", ()), ("chat", "th", 5, "tr", ()))],
     ("Gemini, Microsoft 365 Copilot and Perplexity offering the skill zip in the table, and 3 rows in the first "
      "fold, outside every table, offering them the instruction file, the outline following",
         both(edit(PAGE, '<td><a href="#instruction-file">Instruction file</a></td>',
@@ -2486,10 +2666,10 @@ CASES = [
                         f'. 2 tr\n. 3 td\n. 4 "{name}"\n. 3 td\n. 4 a href="#instruction-file"\n'
                         '. 5 "Instruction file"\n. 3 td\n' for name in FILE_ROW_NAMES))),
         (1, ("<tr" + TABLE_PART.format("<details>", ROW_PARENTS),
-             *(ROW_NAMED.format(2, name) for name in FILE_ROW_NAMES)))),
+             *(ROW_ALIKE.format(2, f"{name}, {name}") for name in FILE_ROW_NAMES)))),
     ("an empty tr after the end tag of html", append(PAGE, "<tr></tr>\n"),
         (1, ("the elements ['tr'] sit outside the head and the body",
-             "<tr" + TABLE_PART.format("no element", ROW_PARENTS)))),
+             "<tr" + TABLE_PART.format("no element", ROW_PARENTS), NO_FORM.format("no element", '""')))),
     # A browser may ignore the start tag of a table part outside a table, so it may open each p in the span and ignore
     # </span> with the p open, and the heading after it can sit in the hiding span (TABLE_PARTS).
     ("the where heading after <span class=\"vh\"><td><p>x</td></span>",
@@ -3174,15 +3354,18 @@ CASES = [
     ("a root Gemfile", create("Gemfile", 'source "https://rubygems.org"\n'), (1, "Gemfile " + SERVER_ENTRY)),
     # Further cases of checks 1, 6 and 8. A </p> that closes no open p. 4 pieces of markup with an omitted end tag
     # at the end of main, which the end tag rule passes: the gate names what stands around the content and, since
-    # the page then gives no div.doc that check 1 pins, the first node line of the outline. A src that the baseline
+    # the page then gives no div.doc that check 1 pins, the first node line of the outline; rule b refuses each of
+    # the 2 tables too, as a 2nd table and for each tr that has none of the 3 forms of a row, the head row of the
+    # page among them where the markup brings a 2nd thead. A src that the baseline
     # pin or the outline compare refuses. And a section, which the page tag pin refuses.
     ("a </p> with no p open directly in div.doc before the h1",
         edit(PAGE, HERO, "</p>" + HERO), (1, STRAY_P)),
     ("a one-cell table without </td>", edit(PAGE, "</main>", "<table><tr><td>Cell</tr></table></main>"),
-        (1, (AROUND, NO_DOC))),
+        (1, (AROUND, NO_DOC, TABLE_COUNT.format(2), NO_FORM.format("td", '"Cell"')))),
     ("a table of p elements left open in each part", edit(PAGE, "</main>",
         "<table><caption><p>x</caption><thead><tr><th><p>y</tr></thead><tbody><tr><td><p>z</tr></tbody></table></main>"),
-        (1, (AROUND, NO_DOC))),
+        (1, (AROUND, NO_DOC, TABLE_COUNT.format(2), NO_FORM.format("th, th, th", '"Assistant Use How"'),
+             NO_FORM.format("th", '"y"'), NO_FORM.format("td", '"z"')))),
     ("a p left open in a div", edit(PAGE, "</main>", "<div><p>Note</div></main>"), (1, (AROUND, NO_DOC))),
     ("a list written <ul><li>a<li>b</ul>", edit(PAGE, "</main>", "<ul><li>a<li>b</ul></main>"),
         (1, (AROUND, NO_DOC))),
@@ -8102,7 +8285,7 @@ PASS_END = " passed."
 # the call, or the statement by which main() adds the problems of the case loop to its failures. check_call_problems()
 # reads the phrases from the pass line itself, so a phrase that the pass line names and this table does not fails.
 MAIN_CHECKS = (("all {cases_run} cases", ("failures += looped",)),
-               ("the {len(RESIDUALS)} named residuals", ("failures += looped",)),
+               ("the {len(RESIDUALS)} named residuals", ("failures += looped", "cut_each_problems()")),
                ("the docstring check of ALLOWED_SCRIPTS", ("statement_problems()",)),
                ("the scan of this file for literal versions", ("version_literal_problems()",)),
                ("version_binding_problems()", ("version_binding_problems()",)),
@@ -8159,7 +8342,7 @@ MAIN_CALL_PIN = frozenset((
     "each_name_control_problems()", "letter_case_problems()", "case_loop_problems()", "problem_set_problems()",
     "second_look_problems()", "main_call_problems()", "check_call_problems()", "workflow_path_problems()",
     "workflow_case_problems()", "version_problems()", "sheet_case_problems()", "pin_case_problems()",
-    "stylesheet_problems()"))
+    "stylesheet_problems()", "cut_each_problems()"))
 
 
 def check_call_problems(source: str | None = None) -> list[str]:
@@ -8290,6 +8473,7 @@ def main() -> int:
     for name, _, words in RESIDUALS:
         if words not in doc:
             failures.append(f"{name}: the docstring of tools/{GATE.name} does not name it ({words!r}).")
+    failures += [f"the cuts of the residuals: {problem}" for problem in cut_each_problems()]
     failures += [f"the letter-case guard: {problem}" for problem in letter_case_problems()]
     failures += [f"the case loop: {problem}" for problem in case_loop_problems()]
     failures += [f"the problem sets: {problem}" for problem in problem_set_problems()]

@@ -64,8 +64,9 @@ file, tools/install-page-outline.txt, in each state of the release
 record, and names the first line that differs. It holds the page to 1
 element with the class doc, the div.doc that it pins in main; the
 outline, the 8th rule and the 10th read that one. 10 rules hold
-whatever the outline says: the zip and download links, the kind of
-each row, the plugin lines, the copy buttons, the 2 blocks, the sizes,
+whatever the outline says: the zip and download links, the form of
+the table and the kind of each row, the plugin lines, the copy
+buttons, the 2 blocks, the sizes,
 the hash fold, the folds, the ids, and what may hide and what must
 show. The 10 rules run 2 times, on the whole page and on that div.doc
 alone, so what a rule asks to be on the page stands in div.doc: a
@@ -107,10 +108,20 @@ caption, tbody, tfoot, thead, tr, td or th, whose parent is none that
 its list TABLE_PARTS names for it, anywhere on the page: a browser
 may drop the start tag of such a part outside a table, so a kept id
 on an empty tr after the h1 fails, and so do 3 rows in a fold,
-outside every table. By the 2nd rule, while the outline records no
-flat zip, each of the names Gemini, Microsoft 365 Copilot and
-Perplexity stands on exactly 1 row. A comment in the text of an
-element of MAY_HIDE changes nothing.
+outside every table. By the 2nd rule, the page holds 1 table, and
+each tr of the page has 1 of 3 forms: the head row, the only tr in a
+thead, with 3 th; a group row, 1 th with colspan 3; an assistant's
+row, 3 td, the first of which starts with the name as text, printable
+ASCII with no space at either end and no 2 spaces together, and holds
+after it at most 1 span whose only attribute is the class sub. Those
+th and that span hold no element, and what the span says is no part
+of the name. Any other tr fails, with the 3 forms in short, and so do
+2 rows whose names are equal without regard to letter case. While the
+outline records no flat zip, the rows that offer the instruction file
+are exactly Gemini, Microsoft 365 Copilot and Perplexity, in that
+order. A comment in the text of an element of MAY_HIDE changes
+nothing where it holds no tag: the gate matches the start tags of
+meta, link and base in the raw text of the page too.
 
 tools/test-install-page.py holds the outline compare, the form of the
 outline file, the 10 rules, also where the outline follows an edit of
@@ -122,7 +133,8 @@ pin. It runs a copy of the gate without each entry of MAY_HIDE, which
 must refuse the page, and holds 1 page for each thing that the gate
 compares with an entry of that list, 2 pages that differ from an
 entry in 2 things, a page with a comment in the text of an entry,
-which passes, 3 pages with a 2nd element of the class doc, a page
+which passes, and 1 with a base start tag in that comment, which
+fails, 3 pages with a 2nd element of the class doc, a page
 with a fold in the header and 5 pages with a part that the 10th rule
 reads in the header: the h1, the table, the download button, a pre
 with a Copy button and a summary. For the 2nd run of the rules it
@@ -130,11 +142,19 @@ holds 18 pages with a part that stands only outside div.doc, in the
 header or after main, the outline following: 8 that hide a copy of a
 part there, and 1 for each rule; 2 of the 18 run only while the
 release record holds a published checksum. It holds 2 more pages for
-that run, with a link or an id in a noscript in div.doc. It holds 5
-pages with a table part outside the parents of TABLE_PARTS, a kept id
-on an empty tr, tbody or th after the h1, 3 rows in the first fold
-and a tr after the end tag of html, and 1 page with 2 rows named
-Gemini. It holds 5 edits that the gate passes and that the docstring
+that run, with a link or an id in a noscript in div.doc. Its cases
+on a table part outside the parents of TABLE_PARTS show that a kept
+id on an empty tr, tbody or th after the h1, 3 rows in the first fold
+and a tr after the end tag of html each fail. Its cases on the 2nd
+rule show that a 2nd row for Gemini that offers the skill zip fails,
+the outline following, under the same name, with its name in a th, a
+strong or a span, with a no-break space or a space after it, in lower
+case, as a row of 2 cells, of 4 cells or of 3 th and as a group row;
+that a 2nd tr in the thead, a link in a th, an element after a name
+other than the span with the class sub and a 2nd table fail; and that
+a new row, a 3rd group with its row, a comment in a name, a name that
+begins with Gemini and another name for the row Manus pass. It holds
+5 edits that the gate passes and that the docstring
 of the gate names: another address on a link of the header or of the
 footer, each Copy button or a help link of the table taken out of
 div.doc and of the outline together, and a control character written
