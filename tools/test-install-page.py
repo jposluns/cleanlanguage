@@ -86,7 +86,8 @@ The test holds the code of the gate by 2 layers.
    the gate binds: its constants and imports. reader_pin_problems() runs the
    code of those bytes through load_gate() and fails unless the derived names
    are exactly those written; unless each is bound exactly once in the whole
-   gate, by a statement at its top level, so that a later binding of it, a
+   gate, at the line of a statement at its top level, so that a later binding
+   of it, a
    local one, a parameter, a global statement or a star import fails; unless
    the gate as loaded binds each function, under its wrappers
    (__wrapped__), to the function that its def makes, with that def's
@@ -205,7 +206,8 @@ The test holds the code of the gate by 2 layers.
    that class, not a complete list, are a rebinding through globals(), setattr
    or exec of a builtin, of a module by another module of the same name, of
    __file__, of a pinned value by another module, class or path of the same
-   name, or of a function of a sibling tool, rebound and restored around a call.
+   name, of load_tool by an lru_cache wrapper of its own function, or of a
+   function of a sibling tool, rebound and restored around a call.
 
 A reviewer records a new digest of either layer only after reading the
 change. The residuals, stated once:
@@ -348,7 +350,8 @@ case_run_problems() takes run_cases() and folds_on_second_look() by default
 and main() calls it exactly once, as case_run_problems(run, wanted,
 run_cases, folds_on_second_look), calls none of run_cases(),
 unrun_problems() and folds_on_second_look() itself, binds none of the names
-of those 4 functions by a name node or by the name or asname of an import,
+of those 4 functions by a name node or by the asname, or else the whole
+dotted name, of an import (import run_cases.y, which binds run_cases, passes),
 declares no name global or nonlocal and sets or deletes no attribute. It reads
 only those forms in the syntax tree, so an edit to main() that runs the cases
 another way, as through globals() or under another name, or an edit that changes
@@ -504,9 +507,15 @@ in its list, inside an at-rule or not: a type selector, or ``*``, and the class
 selectors decide, and what it does not read by names and classes (a combinator
 and what comes before it, an attribute selector, an id, a pseudo-class with or
 without arguments, :has(), :is() and :not() among them, and a pseudo-element)
-counts as matching; a class name, a bracket or a comma in a string counts for
+counts as matching, as does a last compound selector that holds a ``|``
+outside brackets and parentheses, a namespace, whatever its classes
+(``svg|section.zz``; ``svg|section .zz`` is read by ``.zz``); a class name, a
+bracket or a comma in a string counts for
 nothing. By that reading it holds a keyframe written ``from``, ``to`` or
-``50%``. It also holds every @font-face rule that holds a declaration, and every
+``50%``, and 1 written ``12.5%`` only where an element named ``12`` may carry
+the class ``5``. It also holds every at-rule whose block holds a declaration of
+its own, a lone ``;`` included (an @font-face, or a bare declaration in @media
+or @supports), and every
 rule that sets a custom property that a rule it holds names after ``var(`` in
 lower case, compared with regard to case, as CSS compares them, until no more is
 added. Each rule is held verbatim, by the first 16 hexadecimal
@@ -606,7 +615,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "86cd8df360970805ebd18c7e34ef61b669072b11e70bbc5715a45d6dcc62992b"
+GATE_SHA256 = "9f73e2d7949a6398809bb4f9bb55f437d2bb840e5595815f1791b15fc9dd0232"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -754,9 +763,9 @@ ROW_WORDS = "(ROW_KINDS)"
 FILE_ROWS = "the rows that offer the instruction file are"
 TABLE_COUNT = "the page holds {} table elements, not 1; rule b holds the rows of 1 table."
 NO_FORM = "the tr that holds {} directly and says {} has none of the 3 forms of a row (ROW_FORMS): the head row, "
-ROW_ALIKE = "{} rows are named {}; no 2 rows of the table have names that are equal without regard to letter case."
+ROW_ALIKE = "{} rows are named {}; no 2 rows of the table may have names that are equal without regard to letter case."
 FURTHER_ZIP = "it may hold no zip but the skill, plugin and flat zips of a version (HOSTED_ZIP)"
-PLUGIN_LINE = " is not exactly `/plugin "
+PLUGIN_LINE = " does not stand once, or is not exactly `/plugin "
 PLUGIN_ORDER = "code#plugin-add and code#plugin-get do not stand in that order"
 COPY_TEXT = "the text of the pre that holds it"
 COPY_TWICE = "each must name an id of its own"
@@ -764,7 +773,8 @@ COPY_NO_ID = ("the id {}, which a Copy button names, stands on {} of the page's 
               "of INERT_ELEMENTS counted too; it must stand on exactly 1, and that 1 outside every element of "
               "INERT_ELEMENTS.")
 BLOCK_SIZE = "say-chat holds 1,501 characters, more than 1,500."
-BLOCK_LINE = "say-code differs from say-chat on line {}; only line 3 may differ"
+BLOCK_LINE = ("say-code differs from say-chat on line {}, or has no line 3 that ends with the plugin sentence; only "
+              "line 3 may differ")
 BLOCK_SAME = "line 3 of say-code is the same as line 3 of say-chat; it must end with the plugin sentence"
 BUTTON_SIZE = "the button says "
 NO_BUTTON = "a elements with the id get, not 1, the download button"
@@ -772,7 +782,7 @@ HOSTED = "the hosted zip of release"
 FILE_SIZE = "the line of the link /downloads/"
 OVER_LIMIT = " characters, more than "
 NO_SIZE = "; the page states its size."
-HASH_COMMAND = "pre#{} is not `"
+HASH_COMMAND = "pre#{} does not stand once, or is not `"
 SUM_LINK = "the page links a .sha256 file"
 OTHER_SUM = "not the checksum file of the skill zip of release v"
 SUM_CLASS = "site/install/index.html: the page holds an element with the class sum."
@@ -780,13 +790,15 @@ SUM_VALUE = "site/install/index.html: the text of the page holds a 64 digit valu
 FOLDS = "it must hold 2 (FOLD_COUNT), each closed, with its summary first"
 FOLD_OUTSIDE = "the div.doc that check 1 pins does not hold 1 of the page's details"
 FOLD_ID = "no details or summary may carry an id"
-KEPT = "keeps it for existing links (kept-ids)"
+KEPT = ("is missing outside every element of INERT_ELEMENTS; tools/install-page-outline.txt keeps it for existing "
+        "links (kept-ids)")
 RETIRED = "the retired id test is back"
-NO_ID = " names no id."
+NO_ID = " names no id outside every element of INERT_ELEMENTS."
 COPILOT = "copilot is not on the row of Microsoft 365 Copilot"
 FILE_PLACE = "instruction-file is not on the first p directly in the first details."
 HIDES = "> hides; in div.doc nothing may hide but a closed details, as rule h holds it, and the elements of MAY_HIDE"
-PART_OUTSIDE = " stands outside the div.doc that check 1 pins; each part whose text rule j reads stands in that div.doc"
+PART_OUTSIDE = (" stands outside the div.doc that check 1 pins; each part whose text rule j reads must stand in that "
+                "div.doc")
 # The end of the gate's sentence that HIDES starts, and its sentence, after those words, on the first thing by which
 # an element that hides differs from the 1 entry of MAY_HIDE that has its tag, and its sentence on a tag that no
 # entry has.
@@ -837,10 +849,10 @@ HEAD_PINNED = "(HEAD_PIN)"
 REDIRECT = ("which this gate reads, failing closed, as able to match the install page or a file the page loads; "
             "a rule that matches such a path can send the reader away")
 # The gate's words, after REDIRECT, for the only rules that pass although reaches_install reads their source as able
-# to match an install page: the exact 301 of each folded family page, with and without its trailing slash, each
+# to match an install page: the 301 of each folded family page, with and without its trailing slash, each
 # exactly once (INSTALL_REDIRECTS; the gate also requires all 10 and refuses any other rule whose destination
 # reaches_install reads as able to reach the install page or a path under it).
-ONLY_FOLDED = ('Only the 301 of each folded family page passes, exactly "/install/<family> /install/ 301" or '
+ONLY_FOLDED = ('Only the 301 of each folded family page passes, with the fields "/install/<family> /install/ 301" or '
                '"/install/<family>/ /install/ 301" and each exactly once (INSTALL_REDIRECTS)')
 # The gate's words for a rule whose source does not reach an install page but whose destination reaches_install
 # reads, failing closed, as able to reach the install page or a path under it, in any spelling: no trailing slash,
@@ -1034,7 +1046,7 @@ CASE_SHEET = 'h1 { margin: 0 var(--pad); font-family: "a  b", serif; } .y { --pa
 CASE_RULES = (("the case: h1", 'the case: h1 { margin: 0 var(--pad); font-family: "a  b", serif; }'),
               ("the case: .y", "the case: .y { --pad: var(--q); }"), ("the case: .z", "the case: .z { --q: 1rem; }"))
 ADDED = "which the pin does not hold there"
-GONE = "no longer give the pinned rule"
+GONE = "do not give the pinned rule"
 SHEET_CASES = (
     ("the pinned rules as pinned", CASE_SHEET, ""),
     ("the pinned rules with only whitespace and comments changed", '/* note */ h1  {\n  margin: 0\tvar(--pad); /* } */\n'
@@ -1239,10 +1251,10 @@ def link(relative: str, to: str):
 
 
 def whole_site(root: Path) -> None:
-    """Copy the whole committed site/ over the copy's, so that occupied() of check 7 lists every file and folder of
-    the committed tree, then put it into the unhosted state, as make_root() does: no hosted zip but HOSTED_ZIP,
-    whose size the page states, no .zip.sha256 sidecar and no SHA256SUMS under site/downloads/, and site/_redirects
-    and site/_headers as unhosted_text() gives them."""
+    """Copy the whole committed site/ over the copy's, then put it into the unhosted state, as make_root() does: no
+    hosted zip but HOSTED_ZIP, whose size the page states, no .zip.sha256 sidecar and no SHA256SUMS under
+    site/downloads/, and site/_redirects and site/_headers as unhosted_text() gives them. So occupied() of check 7
+    lists every file and folder of the committed tree but the hosted files taken out."""
     shutil.copytree(REPO_ROOT / "site", root / "site", dirs_exist_ok=True, symlinks=True)
     downloads = root / "site/downloads"
     if downloads.is_dir():
@@ -1257,7 +1269,7 @@ def whole_site(root: Path) -> None:
 
 
 def target(rest: str, source: str = "/assets/baseline/logos/aiqt-zz.svg"):
-    """A rule of source followed by rest, after the committed rules."""
+    """A rule of source followed by rest, after the rules of the copy."""
     return append(REDIRECTS, f"{source} {rest}\n")
 
 
@@ -1384,7 +1396,7 @@ def flip_probe(name: str):
         at = [index for index, line in enumerate(lines)
               if line.startswith(f'    ("{name}", ') and line.endswith((", 0),", ", 1),"))]
         if len(at) != 1:
-            raise AssertionError(f"READING_PROBES of tools/{GATE.name} has {len(at)} lines that start with the probe "
+            raise AssertionError(f"tools/{GATE.name} has {len(at)} lines that start with the probe "
                                  f"{name!r} and end with an expected count of 0 or 1, not exactly 1")
         line = lines[at[0]]
         lines[at[0]] = line[:-3] + ("1" if line[-3] == "0" else "0") + "),"
@@ -1649,7 +1661,7 @@ class Whole(str):
 PASS_MESSAGE = Whole("Every check of this gate passes.\nThis gate does not hold every address of a link in the header "
                      "or the footer; tools/build-site.py --check compares the built page with a fresh build.")
 CASES = [
-    ("the committed tree", None, (0, PASS_MESSAGE)),
+    ("the copy in the unhosted state, with no edit", None, (0, PASS_MESSAGE)),
     # The outline compare: the gate names the first place at which the content of div.doc differs from the node lines
     # of tools/install-page-outline.txt for the state of the release record, and nothing after it. Each of these
     # cases states its whole set of problems: the outline compare alone, or, where the case names more, the outline
@@ -1712,7 +1724,8 @@ CASES = [
              'class="btn inline" href="' + ZIP_URL.replace(SITE_VERSION, SUM_VERSION) + '"'),
         (1, ('expects 3 a id="get" class="btn inline" href="{zip_url}" target="_blank" rel="noopener noreferrer"; '
              'the page gives 3 a id="get" class="btn inline" href="' + ZIP_URL.replace(SITE_VERSION, SUM_VERSION) + '"',
-             "the link outside the rows names " + ZIP_URL.replace(SITE_VERSION, SUM_VERSION) + ", " + OTHER_ZIP,
+             "the link outside the second cell of every assistant's row names "
+             + ZIP_URL.replace(SITE_VERSION, SUM_VERSION) + ", " + OTHER_ZIP,
              GET_BUTTON + " leads to " + ZIP_URL.replace(SITE_VERSION, SUM_VERSION) + GET_ADDRESS))),
     ("the download button with the words {zip_url} as its address",
         edit(PAGE, f'class="btn inline" href="{ZIP_URL}"', 'class="btn inline" href="{zip_url}"'),
@@ -1737,7 +1750,7 @@ CASES = [
              HOSTED + f" {SITE_VERSION}, {HOSTED_ZIP}, does not have the checksum")))]
       if HOSTED_ZIP in FILES and PUBLISHED else []),
     # The outline itself: the gate exits 3 where the file is missing or is not in its form.
-    ("the outline missing", remove(OUTLINE), (3, "tools/install-page-outline.txt does not exist")),
+    ("the outline missing", remove(OUTLINE), (3, "tools/install-page-outline.txt is missing or is not a file")),
     ("the outline without its form record", edit(OUTLINE, "! form 1\n", ""),
         (3, 'line 1 is not the record "! form" with its words')),
     ("the outline of another form", edit(OUTLINE, "! form 1\n", "! form 2\n"), (3, 'the first of them "! form 1"')),
@@ -1968,7 +1981,8 @@ CASES = [
         (1, ("code#plugin-add" + PLUGIN_LINE,))),
     ("the first plugin line emptied, the outline following",
         follow(PLUGIN_ADD + "</code>", "</code>", f'. 5 "{PLUGIN_ADD}"\n', ""),
-        (1, ("code#plugin-add" + PLUGIN_LINE, "the Copy button for plugin-add would copy '', not '', " + COPY_TEXT,
+        (1, ("code#plugin-add" + PLUGIN_LINE,
+             "the Copy button for plugin-add would copy ''; it must copy '', " + COPY_TEXT,
              COPY_BLOCK + "plugin-add" + NOT_SEEN, "the element with the id plugin-add" + COPY_NAMED + NOT_SEEN))),
     ("the first plugin line removed with its box, the outline following",
         follow(PLUGIN_BOX, "", PLUGIN_BOX_LINES, ""), (1, ("code#plugin-add" + PLUGIN_LINE,))),
@@ -1977,7 +1991,7 @@ CASES = [
     ("the 2nd Copy button naming plugin-add, the outline following",
         follow('data-copy="plugin-get"', 'data-copy="plugin-add"', 'data-copy="plugin-get"', 'data-copy="plugin-add"'),
         (1, ("2 Copy buttons name the id plugin-add; " + COPY_TWICE,
-             f"the Copy button for plugin-add would copy {PLUGIN_ADD!r}, not {PLUGIN_GET!r}, " + COPY_TEXT))),
+             f"the Copy button for plugin-add would copy {PLUGIN_ADD!r}; it must copy {PLUGIN_GET!r}, " + COPY_TEXT))),
     ("a Copy button naming an id that no element carries, the outline following",
         follow('data-copy="say-code"', 'data-copy="say-gone"', 'data-copy="say-code"', 'data-copy="say-gone"'),
         (1, (COPY_NO_ID.format("say-gone", 0),))),
@@ -2127,7 +2141,7 @@ CASES = [
     # instruction-file id is on the first p directly in the first details.
     ("the claude id removed, the outline following",
         follow('<tr id="claude">', "<tr>", '. 4 tr id="claude"\n', ". 4 tr\n"),
-        (1, ("the id claude is missing; tools/install-page-outline.txt " + KEPT,))),
+        (1, ("the id claude " + KEPT,))),
     ("the retired id test on the lead paragraph, the outline following",
         follow(LEAD, '<p class="meta" id="test">', '. 1 p class="meta"\n', '. 1 p class="meta" id="test"\n'),
         (1, (RETIRED,))),
@@ -2146,7 +2160,7 @@ CASES = [
         (1, ("the link #instruction-files" + NO_ID,))),
     ("the chat id removed, the outline following",
         follow('<th id="chat" colspan="3"', '<th colspan="3"', '. 5 th id="chat" colspan="3"', '. 5 th colspan="3"'),
-        (1, ("the id chat is missing; tools/install-page-outline.txt " + KEPT,))),
+        (1, ("the id chat " + KEPT,))),
     ("the instruction-file id moved to the first link of the first fold, the outline following",
         both(follow('<p id="instruction-file">', "<p>", '. 2 p id="instruction-file"\n', ". 2 p\n"),
              follow('<ul id="other-ai"><li>', '<ul id="other-ai"><li id="instruction-file">',
@@ -2308,7 +2322,7 @@ CASES = [
         (1, ("a table" + PART_OUTSIDE,
              NO_FORM.format("td, td, td", '"Manus . Skill zip (opens in a new tab) Manus help (opens in a new tab)"'),
              DOC_ALONE + TABLE_COUNT.format(0), DOC_ALONE + FILE_ROWS + " none, not ",
-             *(DOC_ALONE + f"the id {gid} is missing; tools/install-page-outline.txt " + KEPT
+             *(DOC_ALONE + f"the id {gid} " + KEPT
                for gid in ("chat", "chatgpt", "claude", "copilot", "gemini", "other-ways", "technical")),
              DOC_ALONE + COPILOT))),
     ("the download button moved into header.mast with other words in its span with the class vh, the outline "
@@ -2509,14 +2523,14 @@ CASES = [
                                      'href="#plugin">Plugin</a></td><td></td></tr></span>')),
         (1, ('<tr id="copilot"' + TABLE_PART.format("<span>", ROW_PARENTS),
              ROW_ALIKE.format(2, "Microsoft 365 Copilot, Microsoft 365 Copilot"),
-             DOC_ALONE + "the id copilot is missing; tools/install-page-outline.txt " + KEPT, DOC_ALONE + COPILOT))),
+             DOC_ALONE + "the id copilot " + KEPT, DOC_ALONE + COPILOT))),
     ("the chat, where and always ids on empty paragraphs with the class vh in header.mast, the outline following",
         both(follow('<th id="chat" colspan="3"', '<th colspan="3"', '. 5 th id="chat" colspan="3"', '. 5 th colspan="3"'),
              follow(WHERE_START, "<h2>", '. 1 h2 id="where"\n', ". 1 h2\n"),
              follow('<h2 id="always">', "<h2>", '. 1 h2 id="always"\n', ". 1 h2\n"),
              edit(PAGE, MAST, MAST + '<p class="vh" id="chat"></p><p class="vh" id="where"></p><p class="vh" '
                                      'id="always"></p>')),
-        (1, (DOC_ALONE + "the id chat is missing; tools/install-page-outline.txt " + KEPT,))),
+        (1, (DOC_ALONE + "the id chat " + KEPT,))),
     ("the plugin id on an empty paragraph with the class vh in header.mast, the outline following",
         both(follow('<li id="plugin">', "<li>", '. 2 li id="plugin"\n', ". 2 li\n"),
              edit(PAGE, MAST, MAST + '<p class="vh" id="plugin"></p>')),
@@ -2528,7 +2542,7 @@ CASES = [
     # The page of rule b fails by check 8 too, as a tr that stands in a div.
     ("rule a, a link to the zip of another version in a span with the class vh in the footer",
         edit(PAGE, '<ul class="tail"', f'<span class="vh"><a href="{OTHER_URL}">x</a></span><ul class="tail"'),
-        (1, (f"the link outside the rows names {OTHER_URL}, " + OTHER_ZIP,))),
+        (1, (f"the link outside the second cell of every assistant's row names {OTHER_URL}, " + OTHER_ZIP,))),
     ("rule b, the row Perplexity in a div with the class vh after main, the outline following",
         into_mast("<tr><td>Perplexity</td>", "</tr>\n", '. 4 tr\n. 5 td\n. 6 "Perplexity"\n',
                   '. 4 tr\n. 5 td\n. 6 "Manus"\n', hidden_copy("div"), MAIN_END),
@@ -2545,7 +2559,7 @@ CASES = [
         both(follow(f'<code id="plugin-add">{PLUGIN_ADD}</code>', "",
                     f'. 4 code id="plugin-add"\n. 5 "{PLUGIN_ADD}"\n', ""),
              edit(PAGE, MAST, MAST + f'<code id="plugin-add">{PLUGIN_ADD}</code>')),
-        (1, (f"the Copy button for plugin-add would copy {PLUGIN_ADD!r}, not '', " + COPY_TEXT,
+        (1, (f"the Copy button for plugin-add would copy {PLUGIN_ADD!r}; it must copy '', " + COPY_TEXT,
              COPY_BLOCK + "plugin-add" + NOT_SEEN,
              "the element with the id plugin-add" + COPY_NAMED + PART_OUTSIDE,
              DOC_ALONE + "code#plugin-add" + PLUGIN_LINE, DOC_ALONE + COPY_NO_ID.format("plugin-add", 0)))),
@@ -2567,18 +2581,18 @@ CASES = [
                   '. 1 details\n. 2 summary\n. 3 "If you want', lambda part: f"<div>{part.strip()}</div>"),
         (1, (FOLD_OUTSIDE, "a summary" + PART_OUTSIDE,
              DOC_ALONE + "the page holds 1 details, 1 of them closed with 1 summary, first in it; " + FOLDS,
-             DOC_ALONE + "the id instruction-file is missing; tools/install-page-outline.txt " + KEPT,
-             DOC_ALONE + "the id other-ai is missing; tools/install-page-outline.txt " + KEPT,
+             DOC_ALONE + "the id instruction-file " + KEPT,
+             DOC_ALONE + "the id other-ai " + KEPT,
              DOC_ALONE + "the link #instruction-file" + NO_ID, DOC_ALONE + FILE_PLACE, DOC_ALONE + NO_FILES))),
     ("rule i, the pick id on an empty paragraph with the class vh after main, the outline following",
         both(follow('<div id="pick" class="tablewrap">', '<div class="tablewrap">',
                     '. 1 div id="pick" class="tablewrap"\n', '. 1 div class="tablewrap"\n'),
              edit(PAGE, MAIN_END, MAIN_END + '<p class="vh" id="pick"></p>\n')),
-        (1, (DOC_ALONE + "the id pick is missing; tools/install-page-outline.txt " + KEPT,))),
+        (1, (DOC_ALONE + "the id pick " + KEPT,))),
     ("rule j, the list of the 3 instruction files in a div with the class vh after main, the outline following",
         into_mast('<ul id="other-ai">', "</ul>", '. 2 ul id="other-ai"\n', ". 1 details\n", hidden_copy("div"),
                   MAIN_END),
-        (1, (NO_FILES, DOC_ALONE + "the id other-ai is missing; tools/install-page-outline.txt " + KEPT))),
+        (1, (NO_FILES, DOC_ALONE + "the id other-ai " + KEPT))),
     # In the 2nd run too, a link inside an element of INERT_ELEMENTS does not count, nor an id there as a kept id or
     # as the target of a link. A link in a noscript in div.doc to main-content, an id outside div.doc, gives no
     # problem of a link that names no id. With the second plugin line in a noscript in its pre and a copy of it first
@@ -3103,7 +3117,7 @@ CASES = [
         append(HEADERS, "\nhttps://cleanlanguage.ai/downloads/cleanlanguage-instructions.md\n  Refresh: 0; url=/\n"), 0),
     # No rule of site/_redirects may have a source that can match an install page, read as reaches_install reads a
     # pattern of site/_headers: a redirect sends the reader away, and a rewrite (200) serves other content there. The
-    # only exception is the exact 301 of each folded family page, "/install/<family> /install/ 301" and
+    # only exception is the 301 of each folded family page, "/install/<family> /install/ 301" and
     # "/install/<family>/ /install/ 301", each exactly once (the gate's INSTALL_REDIRECTS), which the committed
     # site/_redirects holds in full; an 11th rule into /install/, from any source, a rewrite of 1 of the 10, a
     # duplicate of 1, a 301 of 1 to another destination and a file without all 10 each fail.
@@ -3193,7 +3207,7 @@ CASES = [
     ("1 exact redirect of a dropped logo, after the 30 release lines alone",
         write(REDIRECTS, RELEASE_LINES + "/assets/baseline/logos/aiqt-card.svg /assets/baseline/logos/aiqt.svg 301\n"),
         0),
-    ("the committed redirects with all 22 logo lines, beside the whole committed site", whole_site, 0),
+    ("the unhosted redirects with all 22 logo lines, beside the whole unhosted site", whole_site, 0),
     ("a redirect of every asset", append(REDIRECTS, "/assets/* /assets/baseline/logos/aiqt.svg 302\n"),
         (1, "site/_redirects line 53 has the source /assets/*, " + REDIRECT)),
     ("a redirect of every logo", append(REDIRECTS, "/assets/baseline/logos/* /assets/baseline/logos/aiqt.svg 301\n"),
@@ -3224,12 +3238,12 @@ CASES = [
                          "/assets/baseline/logos/aiqt.svg 301\n"),
        (1, f"has the source /assets/baseline/{text}/dancing-script-wght-normal.ttf, " + NOT_EXACT))
       for text in (":x", ":zz", "**")],
-    ("a redirect of a logo the install page loads, beside the whole committed site",
+    ("a redirect of a logo the install page loads, beside the whole unhosted site",
         both(whole_site,
              append(REDIRECTS, "/assets/baseline/logos/cleanlanguage.svg /assets/baseline/logos/aiqt.svg 301\n")),
         (1, "has the source /assets/baseline/logos/cleanlanguage.svg, at or above which "
             "site/assets/baseline/logos/cleanlanguage.svg exists, " + OCCUPIED)),
-    ("a redirect of a logo the install page loads, in another letter case, beside the whole committed site",
+    ("a redirect of a logo the install page loads, in another letter case, beside the whole unhosted site",
         both(whole_site,
              append(REDIRECTS, "/Assets/Baseline/Logos/CleanLanguage.SVG /assets/baseline/logos/aiqt.svg 301\n")),
         (1, "at or above which site/assets/baseline/logos/cleanlanguage.svg exists, " + OCCUPIED)),
@@ -3361,7 +3375,7 @@ CASES = [
     # only the refusal of the character can fail the file.
     ("a comment line of site/_redirects that holds U+0080", append(REDIRECTS, "# note\x80\n"), (1, BREAK.format(0x80))),
     ("a comment line of site/_redirects that holds U+009F", append(REDIRECTS, "# note\x9f\n"), (1, BREAK.format(0x9F))),
-    ("the committed redirects with a space and no other whitespace between fields",
+    ("the unhosted redirects with a space and no other whitespace between fields",
         append(REDIRECTS, "/downloads/old2.md   /downloads/cleanlanguage-instructions.md   301\n"), 0),
     # A browser may request /favicon.ico from the site's root for any page without a link, so a redirect of that path
     # fails, in any letter case, whatever its destination and status. The gate reads the first segment of the source,
@@ -3479,7 +3493,7 @@ CASES = [
         lambda root: edit(PAGE, span_of(root, PAGE, MODIFIED, '">'), MODIFIED + '2000-01-01">')(root)), 0),
     # The shape rules of release_record(): each malformed site-src/release.json stops the gate with exit 3 before
     # any result line.
-    ("site-src/release.json missing", remove(RELEASE_JSON), (3, "site-src/release.json does not exist")),
+    ("site-src/release.json missing", remove(RELEASE_JSON), (3, "site-src/release.json is missing or is not a file")),
     ("site-src/release.json that is not UTF-8",
         lambda root: (root / RELEASE_JSON).write_bytes(b"\xff"), (3, "site-src/release.json could not be read")),
     ("site-src/release.json that is not valid JSON", write(RELEASE_JSON, "{"),
@@ -3490,7 +3504,8 @@ CASES = [
     # and the gate would read the committed record.
     ("site-src/release.json with a member name written twice",
         edit(RELEASE_JSON, "{", '{"version": "9.9.9", '),
-        (3, "site-src/release.json is not valid JSON: the member name 'version' appears twice in 1 object")),
+        (3, "site-src/release.json is not valid JSON with each member name once in its object: the member name "
+            "'version' appears twice in 1 object")),
     ("site-src/release.json with a version with a leading zero",
         set_release("01.0.99", "0" * 64), (3, "is not X.Y.Z with no leading zero")),
     ("site-src/release.json with a tag that does not match its version",
@@ -3660,9 +3675,11 @@ def css_rules(css: str) -> tuple[list[tuple[str, str, tuple[str, ...]]], str]:
     delimits anything. It fails closed on what it does not model: an unclosed comment, a comment between 2 NAME_CHAR
     in a selector, a string that a line break, escaped or not, or its end leaves open, a backslash, "<!--" or "-->"
     outside a string, a comment and an unquoted url(), an unquoted url() holding a quote, a "(", a brace, a backslash or
-    a line break, a brace inside brackets or parentheses, unbalanced braces, brackets or parentheses, and a rule inside
-    a rule (CSS nesting). The character before a comment is the last one read before it and before the empty comments
-    that adjacent comments left, so a run of adjacent comments between 2 NAME_CHAR in a selector fails too."""
+    a line break, a brace inside brackets or parentheses, unbalanced braces, brackets or parentheses, a rule inside a
+    rule (CSS nesting), and an at-rule outside AT_RULES that starts a prelude, or a statement that ends at a ";" or at
+    the end of the stylesheet (unread_at_rule()). The character before a comment is the last one read before it and
+    before the empty comments that adjacent comments left, so a run of adjacent comments between 2 NAME_CHAR in a
+    selector fails too."""
     rules: list[tuple[str, str, tuple[str, ...]]] = []
     blocks: list[list[str]] = []
     brackets: list[str] = []
@@ -3786,7 +3803,9 @@ def can_match(prelude: str, classes: dict[str, set[str]]) -> bool:
     may carry; any element may carry none), read by the subject of each selector, its last compound selector, and
     conservatively: what it does not read by names and classes (a combinator and what comes before it, an attribute
     selector, an id, a pseudo-class with or without arguments, :has(), :is() and :not() among them, and a
-    pseudo-element) is taken to match. What sits in a string counts for nothing (blank_strings)."""
+    pseudo-element) is taken to match, as is a subject that holds a "|" outside brackets and parentheses, a namespace,
+    whatever its classes (svg|section.zz; svg|section .zz is read by .zz). What sits in a string counts for nothing
+    (blank_strings)."""
     for selector in split_outside(prelude, ","):
         subject = split_outside(selector.strip(" "), " >+~")[-1]
         depth, kept = 0, []
@@ -3820,15 +3839,16 @@ def rule_pins(sheets: list[tuple[str, str]], classes: dict[str, set[str]]) -> tu
     """The rules of sheets, as (path, css) pairs read together, that the pin holds, in order, each as its name (its
     file name, ": " and the preludes before its declarations) and its text ("<path>: <rule>"), and the problems of the
     stylesheets that css_rules() cannot read or that hold no rule. It holds every rule with no "@" at the start of its
-    prelude that can_match() reads as able to match an element of classes, every @font-face rule that holds a
-    declaration, and every rule that sets a custom property that a rule it holds names after var( in lower case, until
-    no more is added."""
+    prelude that can_match() reads as able to match an element of classes (a keyframe written 12.5% only where classes
+    gives an element named 12 the class 5), every rule with "@" there that holds a declaration of its own, a lone ";"
+    included (an @font-face, or a bare declaration in @media or @supports), and every rule that sets a custom property
+    that a rule it holds names after var( in lower case, until no more is added."""
     problems: list[str] = []
     read: list[tuple[str, tuple[str, str, tuple[str, ...]]]] = []
     for relative, css in sheets:
         rules, problem = css_rules(css)
         if problem or not rules:
-            problems.append(f"{relative} {problem or 'holds no rule'}; it cannot be read.")
+            problems.append(f"{relative} {problem or 'holds no rule'}.")
         read += [(relative, rule) for rule in rules]
     held = {
         at for at, (_, (prelude, declarations, _)) in enumerate(read)
@@ -3983,11 +4003,9 @@ def diff_problems(pin: list[str], held: list[tuple[str, str]]) -> list[str]:
     for kind, first, last, start, end in difflib.SequenceMatcher(a=pin, b=lines, autojunk=False).get_opcodes():
         if kind == "equal":
             continue
-        problems += [f"the stylesheets no longer give the pinned rule {line.partition(' ')[2]!r} there, or give it "
+        problems += [f"the stylesheets do not give the pinned rule {line.partition(' ')[2]!r} there, or give it "
                      "changed." for line in pin[first:last]]
-        problems += [f"the stylesheets give the rule {text!r}, {ADDED}; can_match() reads it as able to "
-                     "match an element of the committed page or of the outline, or it sets a custom property that a "
-                     "pinned rule uses." for _, text in held[start:end]]
+        problems += [f"the stylesheets give the rule {text!r}, {ADDED}." for _, text in held[start:end]]
     return problems
 
 
@@ -4008,12 +4026,12 @@ def head_pin_problems(loader=load_gate) -> list[str]:
                 free = FREE_HEAD_VALUES.get(key)
                 values = {name: None if name == free else value for name, value in element["values"].items()}
                 if found.setdefault(key, values) != values:
-                    problems.append(f"{relative} carries {key} as {values}, another page as {found[key]}.")
+                    problems.append(f"{relative} carries {key} as {values} and as {found[key]}.")
     except (Exception, SystemExit) as error:
         return [f"HEAD_PIN of tools/{GATE.name} could not be checked: {error!r}"]
     if gate.HEAD_PIN != found:
         problems.append(f"HEAD_PIN of tools/{GATE.name} holds {gate.HEAD_PIN}; the committed page carries {found}.")
-    return problems + [f"FREE_HEAD_VALUES names {key}, which no committed page carries."
+    return problems + [f"FREE_HEAD_VALUES names {key}, which the committed page does not carry."
                        for key in FREE_HEAD_VALUES if key not in found]
 
 
@@ -4486,7 +4504,7 @@ READER_SHA256 = {
     "pinned_files": "3bd69b5a098bac275f719dff08f9a3dcc7794db1372361a76e072a653c09517f",
     "reaches_install": "be81c8b70d07bb5d0ac4db0b1d54f641558aae970eba6ab1a6d1e2f92c9cb8e7",
     "redirect_break": "775340540fd3db064acb684840f4eb493f12474e564b8e70ab788f809d1d8cac",
-    "redirect_problems": "7b62e6bc1f2eb8fd17601e924480cb1469945bba26c48c805587cfc36db6e57e",
+    "redirect_problems": "bce36437e414cbc5d6b91165aed5502c9843d8a39201b814e6ade22ce5460ebd",
     "target_problem": "9ab8d4bcd7a3c5ca07cc7aa9ec13f69d4e24e6fb087e6f5a27015101ae5a22cd",
     "EXACT_SEGMENT": "8c6c96af990441a69281d416c0b374cdf4bc9351ab4cac03c0370b9b325e619d",
     "INSTALL_REDIRECTS": "50740661e318be5b14f2369fc7e5e2336e81547ff723d193f65c659bfdca0c05",
@@ -4587,8 +4605,9 @@ def reader_names(source: bytes) -> tuple[tuple[str, ...], tuple[str, ...]]:
 
 
 def top_statements(tree: ast.Module, name: str) -> list[ast.stmt]:
-    """The statements at the top level of tree that are a def or a class named name, an assignment with a name node of
-    name in a target, or an import whose asname, or else the 1st part of its dotted name, is name."""
+    """The statements at the top level of tree that are a def, an async def or a class named name, an assignment, an
+    annotated or an augmented assignment with a name node of name in a target, or an import whose asname, or else the
+    1st part of its dotted name, is name."""
     found: list[ast.stmt] = []
     for statement in tree.body:
         if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
@@ -4711,8 +4730,9 @@ def reader_pin_problems(source: bytes | None = None) -> list[str]:
     syntax tree and symbol table, and the code that compiling them gives runs as the gate in load_gate(). A problem
     unless the names that reader_names() gives are READER_NAMES and READER_GLOBALS, naming each list and each name that
     it lacks or holds more; unless READER_SHA256 holds exactly those names, naming each name that it lacks or holds
-    more; for a star import; for each name that the source binds other than exactly once, by a statement at its top
-    level; for each function that the loaded gate binds, under its wrappers (__wrapped__), to anything but the function
+    more; for a star import; for each name that the source binds other than exactly once, at the line of a statement
+    at its top level; for each function that the loaded gate binds, under its wrappers (__wrapped__), to anything but
+    the function
     that its def makes: a function, with that def's own code object, the gate's globals and no closure; for each name
     whose value pin_value() refuses (UnpinnableValue); and for each name whose reader_pin_text() does not hash to its
     digest in READER_SHA256. In place of all of these, 1 problem that names the error, if reading the source or loading
@@ -4720,7 +4740,8 @@ def reader_pin_problems(source: bytes | None = None) -> list[str]:
     reader_names() cannot derive the names, or a gate whose code raises when it loads. each_name_control_problems()
     holds each of these rules for every name that it is stated for, and the problem that names the error as exactly 1
     problem for a SyntaxError, a ValueError, a SystemExit and a KeyError. binding_form_problems() holds the rule of a
-    binding exactly 1 time, by a statement at the top level, for every name with each placement of binding_placements();
+    binding exactly 1 time, at the line of a statement at the top level, for every name with each placement of
+    binding_placements();
     a check that skips a binding by another trait of it, the traits that residual 4 of the module docstring names, or an
     error path that gives more than 1 problem for another error, is held by no finite set of gates (residual 4 of the
     module docstring)."""
@@ -4746,8 +4767,8 @@ def reader_pin_problems(source: bytes | None = None) -> list[str]:
     for name in sorted({*functions, *others, *READER_NAMES, *READER_GLOBALS}):
         statements = top_statements(tree, name)
         if len(statements) != 1 or sites.get(name, []) != [statements[0].lineno]:
-            problems.append(f"tools/{GATE.name} binds {name} at lines {sites.get(name, [])}, not exactly once, by a "
-                            "statement at its top level, so the pin cannot hold the binding that runs")
+            problems.append(f"tools/{GATE.name} binds {name} at lines {sites.get(name, [])}, not exactly once, at the "
+                            "line of a statement at its top level, so the pin cannot hold the binding that runs")
             continue
         statement, value = statements[0], vars(gate).get(name)
         if isinstance(statement, ast.FunctionDef):
@@ -5216,7 +5237,7 @@ def pin_value_problems() -> list[str]:
     READER_SHA256 records, and each gate with the statement replaced keeps the comments of its base gate, as the
     tokenizer reads them.
     Before it replaces the statement of a built base gate, it requires that reader_pin_problems() gives no problem on
-    it, since it is otherwise no faithful stand-in for the committed gate, and that it has the layout of the
+    it and that it has the layout of the
     docstring of its builder, in 2 parts, each checked apart (layout()). So a builder that returns its source
     unchanged, or that breaks either part of its layout, fails. control_problems() holds that this check fails with
     each of these rules broken, each part of each layout included."""
@@ -5444,8 +5465,7 @@ def pin_value_problems() -> list[str]:
             problems.append(f"{label}, {build.__name__}() of tools/{GATE.name}, could not be built or read: {error!r}")
             continue
         if found:
-            problems.append(f"reader_pin_problems() gives {found!r} on {label}, so it is no faithful stand-in for "
-                            f"tools/{GATE.name}")
+            problems.append(f"reader_pin_problems() gives {found!r} on {label}, not no problem")
             continue
         departure = layout(shared, base)
         if departure:
@@ -5492,8 +5512,7 @@ def pin_value_problems() -> list[str]:
                 problems.append(f"the comments of {label} with {replacement!r} could not be read: {error!r}")
                 continue
             if not kept:
-                problems.append(f"{label} with {replacement!r} does not keep the comments of {label}, so the replaced "
-                                "span reaches a comment beside the statement")
+                problems.append(f"{label} with {replacement!r} does not keep the comments of {label}")
     return problems
 
 
@@ -5726,7 +5745,7 @@ def binding_pin_problems() -> list[str]:
              f"once the {BINDING_PIN_REFUSED} that Python compiles nowhere (INVENTORY_REFUSED) are taken away"),
             ("the docstring of binding_depths()", depth_doc, "the module docstring states the count of depths")):
         if words not in doc:
-            problems.append(f"{where} does not state {words!r}, the count that the pinned literals give")
+            problems.append(f"{where} does not state {words!r}")
     return problems
 
 
@@ -5737,7 +5756,8 @@ def binding_form_problems(names: tuple[str, ...] | None = None) -> list[str]:
     places exactly the pairs of binding_pairs(), each form at each depth at which Python compiles it, each exactly 1
     time, read from the tables apart from binding_placements(), so that a placement that binding_placements() leaves
     out fails; and unless reader_pin_problems(), given binding_form_gate() of the name, gives exactly 1 problem, the
-    problem that the gate binds the name at lines other than once, by a statement at its top level, and names in it
+    problem that the gate binds the name at lines other than once, at the line of a statement at its top level, and
+    names in it
     exactly the line of that statement and the line of each binding that a placement of binding_placements() adds, each
     as many times as it binds the name there, so that a binding check that skips any 1 placement, for any 1 name, fails.
     Each problem names the form and the depth of each line that the reader pin does not name, and each line that it
@@ -5748,7 +5768,7 @@ def binding_form_problems(names: tuple[str, ...] | None = None) -> list[str]:
     problems: list[str] = binding_pin_problems() + binding_inventory_problems()
     pairs = binding_pairs()
     for name in (*READER_NAMES, *READER_GLOBALS) if names is None else names:
-        where = f"the committed gate with {name} bound by each binding form at each depth"
+        where = f"the committed gate with {name} bound by each placement of binding_placements()"
         try:
             source, statement_line, bindings, placed = binding_form_gate(name)
         except ValueError as error:
@@ -5766,7 +5786,8 @@ def binding_form_problems(names: tuple[str, ...] | None = None) -> list[str]:
             problems.append(f"reader_pin_problems() raised {error!r} on {where}")
             continue
         named = re.fullmatch(rf"{re.escape(gate)} binds {re.escape(name)} at lines \[([0-9, ]*)\], not exactly once, "
-                             r"by a statement at its top level, so the pin cannot hold the binding that runs",
+                             r"at the line of a statement at its top level, so the pin cannot hold the binding that "
+                             r"runs",
                              found[0]) if len(found) == 1 else None
         if named is None:
             problems.append(f"reader_pin_problems() gives {found!r} on {where}, not exactly 1 problem that names the "
@@ -5921,8 +5942,9 @@ def control_problems() -> list[str]:
     their line, a problem that names each part; with both builders rebound to a stand-in that raises ValueError on every
     source, a problem for each built base gate, which could not be built; with GATE_BYTES rebound to the gate with a 2nd
     statement of PIN_NAME after it, a problem that the committed gate binds PIN_NAME by 2 statements; with both builders
-    rebound to stand-ins that add a binding of LOADED_SEGMENTS after the result of the builder, a problem that each
-    built base gate is no faithful stand-in; with both builders rebound to stand-ins that add a 2nd statement of
+    rebound to stand-ins that add a binding of LOADED_SEGMENTS after the result of the builder, a problem that the
+    reader pin gives a problem on each built base gate; with both builders rebound to stand-ins that add a 2nd
+    statement of
     PIN_NAME after the result of the builder, and reader_pin_problems() to 1 that finds no problem, a problem for each
     built base gate that it does not bind each name that its layout reads by exactly 1 statement; and with PIN_SUBCLASS
     rebound to PIN_PLAIN and PIN_PLAIN to PIN_PLAIN with a comment after it, a problem on each base gate that it does
@@ -6245,7 +6267,8 @@ def control_problems() -> list[str]:
     shared_names = f"the statements of {PIN_NEIGHBOURS[0]}, {PIN_NAME} and {PIN_NEIGHBOURS[1]}"
     reflowed_name = f"the statement of {PIN_NAME}"
     # Each stand-in breaks exactly 1 part of the layout of its builder and keeps every statement of the result, so
-    # that the built base gate stays a faithful stand-in and the problem for that part is the one that it must give.
+    # that the reader pin gives no problem on the built base gate and the problem for that part is the one that it
+    # must give.
     # The shared-line stand-ins move each of the 3 statements out of its place, or drop the comment; the reflowed ones
     # put the statement on 2 lines or on 4 lines, or drop the comment.
     on_line = f"the line of the statement of {PIN_NAME}, parsed alone, does not end with {shared_names}, in that order"
@@ -6298,7 +6321,7 @@ def control_problems() -> list[str]:
            GATE_BYTES=GATE_BYTES + f"\n{PIN_NAME} = ()\n".encode("utf-8"))
     rebinding = f"\n{PIN_NEIGHBOURS[0]} = ()\n".encode("utf-8")
     expect("pin_value_problems() with builders that add a binding", pin_value_problems,
-           [("reader_pin_problems() gives ", f"on {label}, so it is no faithful stand-in")
+           [("reader_pin_problems() gives ", f"on {label}, not no problem")
             for label in ("the shared-line gate", "the reflowed gate")],
            pin_shared_gate=lambda source: real_shared(source) + rebinding,
            pin_reflowed_gate=lambda source: real_reflowed(source) + rebinding)
@@ -6368,13 +6391,13 @@ def control_problems() -> list[str]:
              ", not exactly 1 problem that names the lines"),
             ("that gives each problem 2 times", lambda source=None: real_reader(source) * 2,
              "reader_pin_problems() gives [", ", not exactly 1 problem that names the lines"),
-            ("that leaves out the 1st line", relined(lambda lines: sorted(lines)[1:]),
+            ("that leaves out the lowest line", relined(lambda lines: sorted(lines)[1:]),
              "reader_pin_problems() does not find ", " bound by a global statement at the top level, inside a false "),
-            ("that leaves out the last line", relined(lambda lines: sorted(lines)[:-1]),
+            ("that leaves out the highest line", relined(lambda lines: sorted(lines)[:-1]),
              "reader_pin_problems() does not name line ", ", the statement of "),
             ("that names line 0 too", relined(lambda lines: [0, *lines]),
              "reader_pin_problems() names line 0 of the committed gate with ", ", at which no form binds "),
-            ("that names the last line 2 times", relined(lambda lines: [*lines, max(lines)]),
+            ("that names the highest line 2 times", relined(lambda lines: [*lines, max(lines)]),
              "reader_pin_problems() names line ", ", or names it more times than forms bind it there")):
         expect(f"binding_form_problems() with a reader pin {what}", binding_form_problems,
                [(start, inner)] * len(pinned_names), reader_pin_problems=stand_in)
@@ -6402,8 +6425,8 @@ def control_problems() -> list[str]:
                    GATE_BYTES=b"".join(rows))
             expect("binding_form_problems() with a committed gate that binds PIN_NAME by 0 statements",
                    binding_form_problems,
-                   [(f"the committed gate with {PIN_NAME} bound by each binding form at each depth could not be "
-                     f"built: tools/{GATE.name} binds {PIN_NAME} by 0 statements at its top level, not by 1 "
+                   [(f"the committed gate with {PIN_NAME} bound by each placement of binding_placements() could not "
+                     f"be built: tools/{GATE.name} binds {PIN_NAME} by 0 statements at its top level, not by 1 "
                      "statement", "")],
                    GATE_BYTES=b"".join(rows))
 
@@ -6566,7 +6589,7 @@ def control_problems() -> list[str]:
     exactly("binding_form_problems() of PIN_NAME with a reader pin that raises SystemExit",
             lambda: binding_form_problems((PIN_NAME,)),
             [f"reader_pin_problems() raised SystemExit('qz') on the committed gate with {PIN_NAME} bound by each "
-             "binding form at each depth"], among="reader_pin_problems() ",
+             "placement of binding_placements()"], among="reader_pin_problems() ",
             reader_pin_problems=lambda source=None: exiting())
     # The guard of zero_controls() of exactly 1 statement of PIN_NAME, with a committed gate that binds it by 0
     # statements, its statement renamed, and by 2: each must give the problem of the guard that names the count, no
@@ -6698,8 +6721,9 @@ def zero_grid(problems: list[str], zero_controls) -> None:
             right = ran == 0 and len(caught) == 1 and named in caught[0]
         if not right:
             problems.append(f"zero_controls() gives {caught!r} and runs {ran} control(s) for a committed gate that "
-                            f"binds {PIN_NAME} by {count} statements, so its rule that the controls run only for "
-                            "exactly 1 statement, with 1 problem that names the count otherwise, is not held")
+                            + ("does not parse" if count is None else f"binds {PIN_NAME} by {count} statements")
+                            + ", so its rule that the controls run only for exactly 1 statement, with 1 problem that "
+                            "names the count or the SyntaxError otherwise, is not held")
     if zero_cells != 5 or sum(controls.values()) != 2:
         problems.append(f"the grid of zero_controls() runs {zero_cells} cells and calls its stand-in calls "
                         f"{sum(controls.values())} times, not 5 cells and 2 calls, the counts of its stated domain")
@@ -7102,7 +7126,8 @@ def each_name_control_problems(names: tuple[str, ...] | None = None) -> list[str
                  GATE_BYTES + f"\n{name} = {name}\n".encode("utf-8"), [line, len(rows) + 2])):
             expect(f"reader_pin_problems() given the committed gate with a 2nd binding of {name} {where}",
                    lambda source=source: reader_pin_problems(source),
-                   [(f"{gate} binds {name} at lines {sites}, not exactly once, by a statement at its top level", "")])
+                   [(f"{gate} binds {name} at lines {sites}, not exactly once, at the line of a statement at its top "
+                     "level", "")])
         unbound = b"".join((*rows[:start - 1], b"if True:\n", *(b"    " + each for each in rows[start - 1:end]),
                             *rows[end:]))
         what = f"the committed gate with the statement of {name} inside a true conditional"
@@ -7110,8 +7135,8 @@ def each_name_control_problems(names: tuple[str, ...] | None = None) -> list[str
             exact(what, unbound, f"KeyError({name!r})")
         else:
             expect(f"reader_pin_problems() given {what}", lambda source=unbound: reader_pin_problems(source),
-                   [(f"{gate} binds {name} at lines [{line + 1}], not exactly once, by a statement at its top level",
-                     "")])
+                   [(f"{gate} binds {name} at lines [{line + 1}], not exactly once, at the line of a statement at its "
+                     "top level", "")])
     for name in READER_NAMES if names is None else [each for each in READER_NAMES if each in names]:
         statements = top_statements(tree, name)
         if len(statements) != 1:
@@ -7130,7 +7155,7 @@ def each_name_control_problems(names: tuple[str, ...] | None = None) -> list[str
                 ("an object that is not a function but holds the code object of its def, the gate's globals and no "
                  "closure", lambda function, space: type("QzFunction", (), {
                      "__code__": function.__code__, "__globals__": space, "__closure__": None})())):
-            expect(f"reader_pin_problems() with {name} bound to {what}", reader_pin_problems,
+            expect(f"reader_pin_problems() with {name} bound, under its wrappers, to {what}", reader_pin_problems,
                    [(f"the loaded gate binds {name} to ", f", not to the function that its def at line {line} makes")],
                    load_gate=rebinding(name, change, inside=True))
     if names is not None:
@@ -7421,8 +7446,7 @@ def workflow_path_problems(text: str | None = None) -> list[str]:
         problems += [f"path list {number} of {WORKFLOW} holds the negative pattern {pattern}; this test does not read "
                      "the order of the patterns, so it refuses every negative 1." for pattern in held if pattern[:1] == "!"]
         patterns = [glob_pattern(pattern) for pattern in held if pattern[:1] != "!"]
-        problems += [f"path list {number} of {WORKFLOW} does not cover {path}, which the gate, its test or the "
-                     "workflow reads."
+        problems += [f"path list {number} of {WORKFLOW} does not cover {path}."
                      for path in [*read, *entries] if not any(pattern.fullmatch(path) for pattern in patterns)]
     return problems
 
@@ -7446,11 +7470,11 @@ def workflow_case_problems() -> list[str]:
     text = (REPO_ROOT / WORKFLOW).read_text(encoding="utf-8")
     line = '      - "site/_redirects"\n'
     if text.count(line) != 2:
-        return [f"{WORKFLOW} lists site/_redirects {text.count(line)} times, not once in each path list."]
+        return [f"{WORKFLOW} holds the text {line!r} {text.count(line)} times, not 2 times."]
     # site/** covers site/_redirects too, so the removal takes both lines out.
     site_tree = '      - "site/**"\n'
     if text.count(site_tree) != 2:
-        return [f"{WORKFLOW} lists site/** {text.count(site_tree)} times, not once in each path list."]
+        return [f"{WORKFLOW} holds the text {site_tree!r} {text.count(site_tree)} times, not 2 times."]
     problems: list[str] = []
     for name, edited in (("from the first path list", text.replace(line, "", 1).replace(site_tree, "", 1)),
                          ("from both", text.replace(line, "").replace(site_tree, ""))):
@@ -7462,7 +7486,7 @@ def workflow_case_problems() -> list[str]:
             problems.append(f"site/** removed {name}: workflow_path_problems() found no problem.")
     tree = '      - "functions/**"\n'
     if text.count(tree) != 2:
-        return problems + [f"{WORKFLOW} lists functions/** {text.count(tree)} times, not once in each path list."]
+        return problems + [f"{WORKFLOW} holds the text {tree!r} {text.count(tree)} times, not 2 times."]
     narrow = '      - "functions/*"\n'
     for name, edited in (("in the first path list", text.replace(tree, narrow, 1)), ("in both", text.replace(tree, narrow))):
         if not workflow_path_problems(edited):
@@ -8131,7 +8155,7 @@ def unrun_problems(unrun: list[tuple[str, str]], look=folds_on_second_look) -> l
     for name, reason in unrun:
         if name not in TWINNED or reason != FOLDED:
             failures.append(f"{name}: main() did not run it, with the reason {reason!r}, but only a case of "
-                            "CASE_FOLDER_CASES may go unrun, with the reason FOLDED")
+                            "CASE_FOLDER_CASES may go unrun in its loop, with the reason FOLDED")
             continue
         try:
             folds = look()
@@ -8278,8 +8302,9 @@ def main_call_problems(source: str | None = None) -> list[str]:
     """A problem unless case_run_problems() takes run_cases() and folds_on_second_look() by default, and unless main(),
     in the syntax tree of source, this file by default, calls case_run_problems() exactly once, as
     case_run_problems(run, wanted, run_cases, folds_on_second_look), calls none of run_cases(), unrun_problems() and
-    folds_on_second_look() itself, binds none of the names of those 4 functions by a name node or by the name or asname
-    of an import, declares no name global or nonlocal, and sets or deletes no attribute, as those forms read in the
+    folds_on_second_look() itself, binds none of the names of those 4 functions by a name node or by the asname, or
+    else the whole dotted name, of an import (import run_cases.y, which binds run_cases, passes), declares no name
+    global or nonlocal, and sets or deletes no attribute, as those forms read in the
     syntax tree: main() passes the loop and the look itself, so a change of the defaults after this check reads them
     does not reach its call. It reads no other form, so an edit to main() that runs the cases, or reads those it left
     unrun, with another loop or look in such a form, as through globals() or under another name, and an edit that
@@ -8509,7 +8534,7 @@ def main() -> int:
     failures += [f"the binding forms: {problem}" for problem in binding_form_problems()]
     failures += [f"the captured kinds: {problem}" for problem in capture_problems()]
     failures += [f"the scope sentence: {problem}" for problem in scope_sentence_problems()]
-    failures += [f"the controls of the pin's checks: {problem}" for problem in control_problems()]
+    failures += [f"the controls of the checks: {problem}" for problem in control_problems()]
     failures += [f"the controls of each name: {problem}" for problem in each_name_control_problems()]
     failures += [f"the checked load: {problem}" for problem in checked_load_problems()]
     failures += [f"the workflow paths: {problem}" for problem in workflow_path_problems() + workflow_case_problems()]

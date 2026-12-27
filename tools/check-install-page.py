@@ -256,7 +256,7 @@ What it verifies
    page: the page must hold a stylesheet link to each of ``fonts.css``,
    ``palettes.css`` and ``baseline.css`` from ``/assets/baseline/`` with
    ``?v=X.Y.Z``, a stylesheet link to the site's own stylesheet,
-   ``/assets/site.css`` with a token of 12 hex digits (``SITE_SHEET``), and
+   ``/assets/site.css`` with a token of 12 lower-case hex digits (``SITE_SHEET``), and
    a script tag for ``copy.js`` with ``defer`` outside every element of
    ``INERT_ELEMENTS``, from ``/assets/baseline/`` with ``?v=X.Y.Z``, and no
    other stylesheet link: every ``<link>`` element whose ``rel`` names
@@ -265,7 +265,7 @@ What it verifies
    included, must be written in exactly the form
    ``<link rel="stylesheet" href="/assets/baseline/NAME?v=X.Y.Z">`` for 1
    of those 3, or as ``<link rel="stylesheet" href="/assets/site.css?v=``,
-   12 hex digits and ``">`` (``SHEET_TAG``), the only forms in which the
+   12 lower-case hex digits and ``">`` (``SHEET_TAG``), the only forms in which the
    gate reads a stylesheet as loaded; and the page holds exactly 4
    stylesheet links, read as parsed elements, so a 2nd link to 1 of the 4
    stylesheets, with the same token or another, fails. So, with check 7's
@@ -968,8 +968,9 @@ SCHEME_TAG = re.compile(r'<script data-cfasync="false" src="/assets/baseline/sch
 # Every other script tag with a src must be written in exactly this form.
 DEFERRED_TAG = re.compile(r'<script src="/assets/baseline/([a-z]+\.js)\?v=[0-9]+\.[0-9]+\.[0-9]+" defer></script>')
 # Every stylesheet link must be written in exactly 1 of these 2 forms: 1 of the 3 baseline stylesheets with a
-# ?v=X.Y.Z token, or the site's own stylesheet, /assets/site.css, with a token of 12 hex digits, as tools/build-site.py
-# writes it (SITE_SHEET). They are the 4 stylesheets that the rule pin of tools/test-install-page.py reads.
+# ?v=X.Y.Z token, or the site's own stylesheet, /assets/site.css, with a token of 12 lower-case hex digits, as
+# tools/build-site.py writes it (SITE_SHEET). They are the 4 stylesheets that the rule pin of
+# tools/test-install-page.py reads.
 SITE_SHEET = r"/assets/site\.css\?v=[0-9a-f]{12}"
 SHEET_TAG = re.compile(r'<link rel="stylesheet" href="(?:/assets/baseline/(fonts|palettes|baseline)\.css'
                        r'\?v=[0-9]+\.[0-9]+\.[0-9]+|' + SITE_SHEET + r')">')
@@ -1729,8 +1730,8 @@ def common_checks(where: str, text: str, parser: PageParser) -> list[str]:
     site_sheet = re.compile(r'<link rel="stylesheet" href="' + SITE_SHEET + r'">')
     if not any(site_sheet.match(text, at) for at, _, _ in loads.sheets):
         problems.append(f'{where}: no stylesheet link is written as <link rel="stylesheet" href="/assets/site.css?v= '
-                        'then 12 hex digits and ">, the only form in which this gate reads the site\'s own stylesheet '
-                        "as loaded.")
+                        'then 12 lower-case hex digits and ">, the only form in which this gate reads the site\'s own '
+                        "stylesheet as loaded.")
     scheme_tags = [at for at, _, _ in loads.scripts if SCHEME_TAG.match(text, at)]
     deferred = []
     for at, attrs, tag in loads.scripts:
@@ -1739,8 +1740,8 @@ def common_checks(where: str, text: str, parser: PageParser) -> list[str]:
         name = DEFERRED_TAG.match(text, at)
         if name is None or name.group(1) not in ALLOWED_SCRIPTS:
             problems.append(
-                f"{where}: {tag} is not 1 of the baseline scripts this site uses ({', '.join(ALLOWED_SCRIPTS)}) "
-                "with a ?v=X.Y.Z token and defer."
+                f'{where}: {tag} is not, with its end tag, exactly <script src="/assets/baseline/NAME?v=X.Y.Z" defer>'
+                f"</script> for 1 of the baseline scripts this site uses ({', '.join(ALLOWED_SCRIPTS)})."
             )
         elif at not in loads.inert:
             deferred.append(name.group(1))
@@ -1758,8 +1759,8 @@ def common_checks(where: str, text: str, parser: PageParser) -> list[str]:
         name = re.search(r'src="/assets/baseline/([a-z]+\.js)\?v=[0-9]+\.[0-9]+\.[0-9]+"', tag)
         if name is None or name.group(1) not in ALLOWED_SCRIPTS or not tag.endswith(" defer>"):
             problems.append(
-                f"{where}: {tag} is not 1 of the baseline scripts this site uses ({', '.join(ALLOWED_SCRIPTS)}) "
-                "with a ?v=X.Y.Z token and defer."
+                f'{where}: {tag} is not, with its end tag, exactly <script src="/assets/baseline/NAME?v=X.Y.Z" defer>'
+                f"</script> for 1 of the baseline scripts this site uses ({', '.join(ALLOWED_SCRIPTS)})."
             )
     first_sheet = min((at for at, _, _ in loads.sheets), default=-1)
     if len(scheme_tags) != 1:
@@ -1778,9 +1779,10 @@ def common_checks(where: str, text: str, parser: PageParser) -> list[str]:
                    if "stylesheet" in match.group(0).lower()]
     for tag in dict.fromkeys(sheet_tags):
         if not SHEET_TAG.fullmatch(tag):
-            problems.append(f"{where}: {tag} is not 1 of fonts.css, palettes.css and baseline.css from /assets/baseline/ "
-                            "with a ?v=X.Y.Z token, nor /assets/site.css with a token of 12 hex digits, the only "
-                            "stylesheets that the rule pin reads.")
+            problems.append(f'{where}: {tag} is not written as <link rel="stylesheet" href="ADDRESS"> with the address '
+                            "of 1 of the only stylesheets that the rule pin reads: fonts.css, palettes.css or "
+                            "baseline.css from /assets/baseline/ with a ?v=X.Y.Z token, or /assets/site.css with a "
+                            "token of 12 lower-case hex digits.")
     if len(loads.sheets) != 4:
         problems.append(f"{where}: the page holds {len(loads.sheets)} stylesheet links, not 4, 1 for each stylesheet "
                         "that the rule pin reads.")
@@ -2063,7 +2065,7 @@ def redirect_problems(redirects: str) -> list[str]:
                 # The 301 of a folded family page, its fields as INSTALL_REDIRECTS gives them, exactly once each.
                 seen.append(rule)
                 continue
-            problems.append(head + reach + " Only the 301 of each folded family page passes, exactly "
+            problems.append(head + reach + " Only the 301 of each folded family page passes, with the fields "
                             '"/install/<family> /install/ 301" or "/install/<family>/ /install/ 301" and each exactly '
                             "once (INSTALL_REDIRECTS).")
             continue
@@ -2083,9 +2085,10 @@ def redirect_problems(redirects: str) -> list[str]:
                 # target_problem() below reads its destination, which passes only to a pinned file.
                 problems.append(head + f"and the destination {fields[1]}, which this gate reads, failing closed, as "
                                 "able to reach the install page or a path under it; only the 301 of each folded "
-                                'family page may send a source there, exactly "/install/<family> /install/ 301" or '
-                                '"/install/<family>/ /install/ 301" (INSTALL_REDIRECTS), so that no other rule sends '
-                                "any source into /install/ in any spelling.")
+                                "family page may send a source there, with the fields "
+                                '"/install/<family> /install/ 301" or "/install/<family>/ /install/ 301" '
+                                "(INSTALL_REDIRECTS), so that no other rule sends any source into /install/ in any "
+                                "spelling.")
             if len(fields) >= 2 and dot_segment(fields[1]):
                 problems.append(head + f"and the destination {fields[1]}, which holds a dot segment, \".\" or "
                                 "\"..\", as dot_segment() reads it, with each placeholder such as :splat taken out "
@@ -2233,7 +2236,7 @@ def release_record() -> tuple[str, str]:
     from, held to this form (exit 3 otherwise): a JSON object whose version is RELEASE_VERSION, whose tag is v
     then that version, and whose checksum is 64 lower-case hex digits, either the all-zero placeholder or a value
     that is not near it (NEAR_PLACEHOLDER_ZEROS).
-    A member name written twice in 1 object of the file is refused as not valid JSON (exit 3), as
+    A member name written twice in 1 object of the file is refused (exit 3), as
     unique_members() of tools/build-site.py refuses it: json.loads() alone keeps the last of 2 members with 1 name
     and reports nothing of the first. The record decides which node lines of the outline the page must give
     (release_state) and gives the version and the checksum for the release values that those lines name by a token
@@ -2252,7 +2255,7 @@ def release_record() -> tuple[str, str]:
     except (OSError, UnicodeError) as error:
         die(f"site-src/release.json could not be read: {error}")
     except ValueError as error:
-        die(f"site-src/release.json is not valid JSON: {error}")
+        die(f"site-src/release.json is not valid JSON with each member name once in its object: {error}")
     if not isinstance(record, dict):
         die("site-src/release.json is not a JSON object")
     version, tag, checksum = record.get("version"), record.get("tag"), record.get("checksum")
@@ -2534,7 +2537,8 @@ def link_problems(where: str, parser: PageParser) -> list[str]:
     problems: list[str] = []
     for anchor in parser.anchors:
         if zip_address(anchor["href"]) and anchor["href"] != zip_url:
-            place = f"of the row {rows[anchor['order']]}" if anchor["order"] in rows else "outside the rows"
+            place = (f"of the row {rows[anchor['order']]}" if anchor["order"] in rows
+                     else "outside the second cell of every assistant's row")
             problems.append(f"{where}: the link {place} names {anchor['href']}, not the skill zip of release "
                             f"v{version} (site-src/release.json).")
     hosted = Counter(anchor["href"] for anchor in parser.anchors if anchor["href"].startswith("/downloads/"))
@@ -2582,8 +2586,8 @@ def row_kind_problems(where: str, parser: PageParser) -> list[str]:
     alike: dict[str, list[str]] = {}
     for name, _, _ in rows:
         alike.setdefault(name.lower(), []).append(name)
-    problems += [f"{where}: {len(names)} rows are named {', '.join(names)}; no 2 rows of the table have names that "
-                 "are equal without regard to letter case." for names in alike.values() if len(names) > 1]
+    problems += [f"{where}: {len(names)} rows are named {', '.join(names)}; no 2 rows of the table may have names "
+                 "that are equal without regard to letter case." for names in alike.values() if len(names) > 1]
     for name, _, links in rows:
         if len(links) != 1:
             problems.append(f"{where}: the row {name} holds {len(links)} links in its second cell, not 1.")
@@ -2622,7 +2626,7 @@ def plugin_line_problems(where: str, parser: PageParser) -> list[str]:
         found = [element for element in parser.elements if element["id"] == name and element["tag"] == "code"]
         if len(found) != 1 or "".join(node for _, node in held_nodes(parser, found[0])
                                       if isinstance(node, str)) != line:
-            problems.append(f"{where}: code#{name} is not exactly `{line}`.")
+            problems.append(f"{where}: code#{name} does not stand once, or is not exactly `{line}`.")
         places += [element["order"] for element in found[:1]]
     if places != sorted(places):
         problems.append(f"{where}: code#{PLUGIN_LINES[0][0]} and code#{PLUGIN_LINES[1][0]} do not stand in that "
@@ -2657,8 +2661,8 @@ def copy_problems(where: str, parser: PageParser) -> list[str]:
             continue
         copied, shown = copied_text(parser, targets[0]), copied_text(parser, holder)
         if copied != shown or not copied:
-            problems.append(f"{where}: the Copy button for {name} would copy {copied!r}, not {shown!r}, the text of "
-                            "the pre that holds it.")
+            problems.append(f"{where}: the Copy button for {name} would copy {copied!r}; it must copy {shown!r}, the "
+                            "text of the pre that holds it, which may not be empty.")
     return problems
 
 
@@ -2687,8 +2691,9 @@ def block_problems(where: str, parser: PageParser) -> list[str]:
         problems.append(f"{where}: line 3 of {BLOCKS[1]} is the same as line 3 of {BLOCKS[0]}; it must end with the "
                         f"plugin sentence, {PLUGIN_SENTENCE!r}.")
     elif differs is not None or not second[2:3] or not second[2].endswith(PLUGIN_SENTENCE):
-        problems.append(f"{where}: {BLOCKS[1]} differs from {BLOCKS[0]} on line {differs or 3}; only line 3 may "
-                        f"differ, and it ends with the plugin sentence, {PLUGIN_SENTENCE!r}.")
+        problems.append(f"{where}: {BLOCKS[1]} differs from {BLOCKS[0]} on line {differs or 3}, or has no line 3 that "
+                        "ends with the plugin sentence; only line 3 may differ, and it must end with that sentence, "
+                        f"{PLUGIN_SENTENCE!r}.")
     return problems
 
 
@@ -2771,7 +2776,7 @@ def hash_fold_problems(where: str, parser: PageParser) -> list[str]:
             command = form.format(zip=zip_name)
             found = [element for element in parser.elements if element["id"] == name and element["tag"] == "pre"]
             if len(found) != 1 or copied_text(parser, found[0]) != command:
-                problems.append(f"{where}: pre#{name} is not `{command}`.")
+                problems.append(f"{where}: pre#{name} does not stand once, or is not `{command}`.")
     if any("sum" in element["classes"] for element in parser.elements):
         problems.append(f"{where}: the page holds an element with the class sum.")
     if SUM_VALUE.search("".join(node for _, node in parser.nodes if isinstance(node, str))):
@@ -2802,7 +2807,7 @@ def fold_problems(where: str, parser: PageParser) -> list[str]:
     outside = sum(not any(node is details for node in inside) for details in folds) if doc else 0
     if outside:
         problems.append(f"{where}: the div.doc that check 1 pins does not hold {outside} of the page's details; "
-                        "each fold stands in that div.doc, where rule j holds what may hide.")
+                        "each fold must stand in that div.doc, where rule j holds what may hide.")
     problems += [f"{where}: a {element['tag']} carries the id {element['id']}; no details or summary may carry "
                  "an id." for element in parser.elements
                  if element["tag"] in ("details", "summary") and element["id"] is not None]
@@ -2816,11 +2821,13 @@ def id_problems(where: str, parser: PageParser) -> list[str]:
     carried id, as written; the id copilot not standing on the row whose first cell says COPILOT_ROW
     (page_rows); and FILE_ID not standing on the first p directly in the first details of the page."""
     records = load_outline()[0]
-    problems = [f"{where}: the id {name} is missing; tools/{OUTLINE.name} keeps it for existing links (kept-ids)."
+    problems = [f"{where}: the id {name} is missing outside every element of INERT_ELEMENTS; tools/{OUTLINE.name} "
+                "keeps it for existing links (kept-ids)."
                 for name in records["kept-ids"].split(" ") if name not in parser.id_live]
     problems += [f"{where}: the retired id {name} is back (retired-ids of tools/{OUTLINE.name})."
                  for name in records["retired-ids"].split(" ") if name in parser.id_counts]
-    problems += [f"{where}: the link {href} names no id." for href in dict.fromkeys(parser.hrefs)
+    problems += [f"{where}: the link {href} names no id outside every element of INERT_ELEMENTS."
+                 for href in dict.fromkeys(parser.hrefs)
                  if href.startswith("#") and href[1:] not in parser.id_live]
     if not any(name == COPILOT_ROW and row["id"] == "copilot" for name, row, _ in page_rows(parser)[0]):
         problems.append(f"{where}: copilot is not on the row of {COPILOT_ROW}.")
@@ -2941,7 +2948,7 @@ def shown_problems(where: str, parser: PageParser) -> list[str]:
     for what, text, part in parts:
         if doc and not any(node is part for node in inside):
             problems.append(f"{where}: {what} stands outside the div.doc that check 1 pins; each part whose text "
-                            "rule j reads stands in that div.doc, where the rule holds what may hide.")
+                            "rule j reads must stand in that div.doc, where the rule holds what may hide.")
         if not has_visible_text(text):
             problems.append(f"{where}: {what} reads as hidden or holds no text that reads as visible.")
         problems += [f"{where}: {what} holds the character U+{ord(char):04X}, which may show nothing or show the "
@@ -3175,7 +3182,7 @@ def main() -> int:
                 f"{fragment!r}, not {expected} (READING_PROBES)")
     for path in (PAGE, HEADERS, REDIRECTS, RELEASE, OUTLINE):
         if not path.is_file():
-            die(f"{path.relative_to(REPO_ROOT)} does not exist")
+            die(f"{path.relative_to(REPO_ROOT)} is missing or is not a file")
     try:
         page_text = PAGE.read_text(encoding="utf-8")
         headers = HEADERS.read_text(encoding="utf-8")
