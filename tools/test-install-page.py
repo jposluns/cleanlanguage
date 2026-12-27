@@ -1270,8 +1270,37 @@ def both(*faults):
 
 
 def wrap(relative: str, start: str, end: str, before: str, after: str):
-    """Put before ahead of the first start and after behind the first end, so the markup between sits inside."""
-    return both(edit(relative, start, before + start), edit(relative, end, end + after))
+    """Put before ahead of the first start and after behind the first end after it, so the markup between sits inside.
+    It raises unless the file holds start and an end after it (wrap_problems())."""
+    def apply(root: Path) -> None:
+        path = root / relative
+        head, found, rest = path.read_text(encoding="utf-8").partition(start)
+        inside, closed, tail = rest.partition(end)
+        if not found or not closed:
+            raise AssertionError(f"{start!r}, or {end!r} after it, is not in {relative}")
+        path.write_text(head + before + start + inside + end + after + tail, encoding="utf-8")
+    return apply
+
+
+def wrap_problems() -> list[str]:
+    """A problem unless wrap(), given the start "a", the end "b", "(" and ")", leaves "b(ab)b" in a file that holds
+    "babb", and raises AssertionError, leaving the file as it was, for a file that holds "ba", with no end after the
+    start, and for a file that holds "b", with no start."""
+    problems: list[str] = []
+    with tempfile.TemporaryDirectory() as scratch:
+        root = Path(scratch)
+        for held, wanted in (("babb", "b(ab)b"), ("ba", None), ("b", None)):
+            (root / "qz.txt").write_text(held, encoding="utf-8")
+            try:
+                wrap("qz.txt", "a", "b", "(", ")")(root)
+                found = (root / "qz.txt").read_text(encoding="utf-8")
+            except AssertionError:
+                found = None
+            if found != wanted or (root / "qz.txt").read_text(encoding="utf-8") != (wanted or held):
+                problems.append(f"wrap(), given the start 'a' and the end 'b' for a file that holds {held!r}, "
+                                + ("raises AssertionError" if found is None else f"leaves {found!r}") + ", and does not "
+                                + ("raise it and leave the file as it was" if wanted is None else f"leave {wanted!r}"))
+    return problems
 
 
 def into_body(first: str, before: str = "", after: str = ""):
@@ -2871,10 +2900,13 @@ CASES = [
     ("the first fold with an empty summary",
         lambda root: edit(PAGE, span_of(root, PAGE, FOLD_START, "</summary>"), FOLD_START + "</summary>")(root),
         (1, OUTLINED)),
-    # The page holds its 2 hash commands only while the release record holds a published checksum.
+    # The page holds its 2 hash commands only while the release record holds a published checksum. The 2nd details
+    # fails as a 3rd fold too, and rule j names its summary, which the hash fold hides, and the pre, which 2 closed
+    # details hide.
     *([("a hash command inside a 2nd closed details in the hash fold",
         wrap(PAGE, '<pre id="check-win"', "</pre>", "<details><summary>Windows</summary>", "</details>"),
-        (1, OUTLINED)),
+        (1, (OUTLINED, "the page holds 3 details, 3 of them closed with 1 summary, first in it; " + FOLDS,
+             "a summary" + NOT_SEEN, COPY_BLOCK + "check-win" + NOT_SEEN))),
        ("a hash command whose zip name a br splits",
         change_line('<pre id="check-win"', lambda line: line.replace(
             f"cleanlanguage-{SITE_VERSION}.zip", f"cleanlanguage-<br>{SITE_VERSION}.zip")),
@@ -8299,7 +8331,7 @@ PASS_END = " passed."
 # that it formats written as {expression}, with each call of a check that main() makes for it, as ast.unparse() writes
 # the call, or the statement by which main() adds the problems of the case loop to its failures. check_call_problems()
 # reads the phrases from the pass line itself, so a phrase that the pass line names and this table does not fails.
-MAIN_CHECKS = (("all {cases_run} cases", ("failures += looped",)),
+MAIN_CHECKS = (("all {cases_run} cases", ("failures += looped", "wrap_problems()")),
                ("the {len(RESIDUALS)} named residuals", ("failures += looped", "cut_each_problems()")),
                ("the docstring check of ALLOWED_SCRIPTS", ("statement_problems()",)),
                ("the scan of this file for literal versions", ("version_literal_problems()",)),
@@ -8357,7 +8389,7 @@ MAIN_CALL_PIN = frozenset((
     "each_name_control_problems()", "letter_case_problems()", "case_loop_problems()", "problem_set_problems()",
     "second_look_problems()", "main_call_problems()", "check_call_problems()", "workflow_path_problems()",
     "workflow_case_problems()", "version_problems()", "sheet_case_problems()", "pin_case_problems()",
-    "stylesheet_problems()", "cut_each_problems()"))
+    "stylesheet_problems()", "cut_each_problems()", "wrap_problems()"))
 
 
 def check_call_problems(source: str | None = None) -> list[str]:
@@ -8489,6 +8521,7 @@ def main() -> int:
         if words not in doc:
             failures.append(f"{name}: the docstring of tools/{GATE.name} does not name it ({words!r}).")
     failures += [f"the cuts of the residuals: {problem}" for problem in cut_each_problems()]
+    failures += [f"the wrap of a case: {problem}" for problem in wrap_problems()]
     failures += [f"the letter-case guard: {problem}" for problem in letter_case_problems()]
     failures += [f"the case loop: {problem}" for problem in case_loop_problems()]
     failures += [f"the problem sets: {problem}" for problem in problem_set_problems()]
