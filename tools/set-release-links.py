@@ -51,7 +51,8 @@ What it updates
   immutable cache for each hosted zip, a sidecar rule for each hosted
   ``.zip.sha256`` sidecar, and the ``SHA256SUMS`` rule with a short cache;
   owned_header_rules), ``site/downloads/SHA256SUMS`` and, on a flip, the 2
-  ``.zip.sha256`` sidecars of this release's pair. With
+  ``.zip.sha256`` sidecars of this release's pair, or 3 with the flat
+  sidecar for a version that is due (flat_due). With
   ``--plugin-checksum`` the hosted side names this release:
   ``site/downloads/cleanlanguage-plugin-<version>.zip`` must exist and hash
   to that value, ``site/downloads/cleanlanguage-<version>.zip`` must exist
@@ -249,8 +250,8 @@ PLUGIN_SIDE = re.compile(r"cleanlanguage-plugin-((?:0|[1-9][0-9]*)\.(?:0|[1-9][0
 # and tools/check-release-checksum-live.py carry this pattern with the same text; tools/test-release-links.py holds
 # the 4 equal.
 INSTRUCTIONS = re.compile(r"cleanlanguage-instructions(?:-(?:8|11|29)k)?\.md")
-# At most this many hosted version pairs, each complete (both zips and both sidecars); SHA256SUMS names only the
-# current pair, byte-equal to the published file.
+# At most this many hosted version pairs, each complete (both zips and both sidecars, 3 of each for a version that
+# is due, flat_due); SHA256SUMS names only the current pair, byte-equal to the published file.
 MAX_HOSTED_VERSIONS = 5
 # The first release whose post-publish site update hosts the version pair (the skill zip beside the plugin zip, each
 # with its .zip.sha256 sidecar). The writer and check 9 refuse the unhosted layout whenever the release due (the

@@ -5720,7 +5720,11 @@ class SharedTextTest(unittest.TestCase):
         # most 18 digits (empty_or_canonical). The rule is tried on planted values first: it allows the empty string
         # and exactly the other planted values that comparable_version of tools/release-dry-run.sh reads, so not
         # 1.1, which version_key does not read either, and not a part of 19 digits, which version_key does read. The
-        # writer gives its own value to the check 7 module it runs, shown with a planted value.
+        # writer gives its own value to the check 7 module it runs, shown with a planted value that differs from the
+        # value the writer carries, whatever that is: that value with .0 after it.
+        # When a version is bumped and is not to carry the flat zip after all, the value moves in the 6 carriers, in
+        # the literal pinned here with this comment, and in the sentences of README.md and site/README.md that name
+        # it.
         values = {relative: assignment_text(relative, "FIRST_FLAT_VERSION") for relative in LATCH_TOOLS}
         for name in ("release-dry-run.sh", "release-package.sh"):
             with self.subTest(name):
@@ -5749,10 +5753,11 @@ class SharedTextTest(unittest.TestCase):
             self.assertTrue(empty_or_canonical(value), (relative, value))
         check_7 = unittest.mock.Mock()
         check_7.parse.return_value = check_7.hosted_files.return_value = check_7.check.return_value = []
+        other = values["tools/set-release-links.py"] + ".0"
         with unittest.mock.patch.object(writer, "load_header_check", lambda: check_7), \
-                unittest.mock.patch.object(writer, "FIRST_FLAT_VERSION", "1.0.20"):
+                unittest.mock.patch.object(writer, "FIRST_FLAT_VERSION", other):
             writer.header_check_problems("", False)
-        self.assertEqual(check_7.FIRST_FLAT_VERSION, "1.0.20")
+        self.assertEqual(check_7.FIRST_FLAT_VERSION, other)
 
     def test_the_flat_due_helper_is_1_text(self):
         # flat_due, hosted_names, which calls it, and the FLAT_SIDE pattern are each 1 text in the 4 tools. The
