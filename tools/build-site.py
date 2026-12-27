@@ -483,7 +483,10 @@ comes before its ``span.t``. After the class pins,
   classes or attributes, under another parent, or (``copy``) after text or
   an element in its parent: ``copy`` only on a ``button`` with ``hidden``
   first in a ``pre.hascopy``, which the hiding reader reads as hidden, so the
-  label rule joins the text around it; ``btn`` only on an ``a`` that also
+  label rule joins the text around it, or on the button that
+  ``copy_beside_code()`` reads as the second form of the copy button, last
+  in a ``pre.oneline`` or ``pre.asktext`` (below), and the refusal names
+  both forms; ``btn`` only on an ``a`` that also
   carries ``inline``; ``entries`` only on an ``ol``; ``t`` and ``d`` only on
   a ``span`` in an ``a``, and ``n`` in an ``a`` or an ``li``; ``hero`` only
   on a ``section`` at the top of the source, ``hero-text`` and ``hero-art``
@@ -740,8 +743,8 @@ SOURCE_ATTRIBUTES = {"alt", "aria-hidden", "aria-label", "class", "colspan", "da
 # The only class names a page source may carry (module docstring, "Page source grammar"): those the committed sources
 # use, as with_about() reads them. A stylesheet rule can hide or move an element by a class it names, in a descendant
 # selector (.scheme .sun, .figure .stack and, from baseline 1.18.0, table.stack thead set display: none) or alone
-# (.copy sets position: absolute; PLACED_CLASSES
-# pins it), which the rules do not read apart from the hiding reader's bare single classes. Adding one
+# (.copy sets position: absolute; PLACED_CLASSES and copy_beside_code()
+# pin it), which the rules do not read apart from the hiding reader's bare single classes. Adding one
 # is a deliberate change: review first what each stylesheet rule that names it does, against the rules that read the
 # parsed page.
 SOURCE_CLASSES = {"accent", "after", "arrow", "asktext", "before", "blk", "boxes", "btn", "callout", "choices",
@@ -773,6 +776,7 @@ VALUE_REGION_PIN = ("the grid of .region shows its first child in the label colu
 # and below, .entries .t, .n and .d), pinned to where the committed sources use it, as (element, companion classes it
 # needs, parents, attributes it needs, whether it comes first in its parent). A parent is "*" for any, "" for none (the
 # top level of the source), or an element name with at most 1 class name it carries. .btn.inline sets position: static.
+# The class name copy has a second pinned place, which this table does not hold (copy_beside_code()).
 PLACED_CLASSES = {
     "copy": ("button", (), ("pre.hascopy",), ("hidden",), True),
     "btn": ("a", ("inline",), ("*",), (), False),
@@ -799,6 +803,12 @@ COPY_BUTTON_PIN = ("copy.js shows every button with data-copy and replaces its c
 # one of these class names hold a code element and then the button, and site-src/assets/site.css sets the button
 # back to position: static there (pre.oneline .copy, pre.asktext .copy), so a browser shows it in source order.
 COPY_BESIDE_CLASSES = {"oneline", "asktext"}
+# What placement_pin() adds to its refusal of the class name copy outside its pinned place, after the place that
+# PLACED_CLASSES gives: the second form, with each condition of copy_beside_code().
+COPY_BESIDE_PLACE = (", or, as copy_beside_code() reads its second form, on button.copy with hidden that holds only "
+                     "the text Copy and no element, last inside pre.oneline or pre.asktext, which holds no text "
+                     "other than whitespace directly and exactly 2 children, a code and then the button, whose "
+                     "data-copy value is that code's id")
 # The children of the elements whose grid template places them by area, as the committed sources order them: for the
 # element with each class name (for entries, each a inside it), the slots in order, each the element and class names
 # (sorted) that may fill it. Each slot is filled at most once, and the element holds no text other than whitespace,
@@ -2934,7 +2944,8 @@ def placement_pin(shape: PageScan, where: str, logo_alt: str | None) -> None:
     at most once; with a data-copy attribute other than on a button.copy whose value is its parent's id and whose
     content is only the text Copy (COPY_BUTTON_PIN); or with an img in a div.hero-art whose alt text is not logo_alt.
     On a button that copy_beside_code() reads as the second form of the copy button, neither the class name copy nor
-    the data-copy attribute is refused. Each refusal names where the start tag starts."""
+    the data-copy attribute is refused, and the refusal of the class name copy names both forms (COPY_BESIDE_PLACE).
+    Each refusal names where the start tag starts."""
     for index, (tag, classes, attrs, at, parent, after) in enumerate(shape.elements):
         above = shape.elements[parent] if parent is not None else None
         beside = copy_beside_code(shape, index)
@@ -2952,8 +2963,8 @@ def placement_pin(shape: PageScan, where: str, logo_alt: str | None) -> None:
                                      for wanted in parents)
                 raise BuildError(f"{where}: the class name {name!r} {source_at(at)} is outside its pinned place; a "
                                  "stylesheet rule places an element with it out of its source order, so a page source "
-                                 f"carries it only on {place}, {'first ' if first else ''}inside {inside} "
-                                 "(PLACED_CLASSES)")
+                                 f"carries it only on {place}, {'first ' if first else ''}inside {inside}"
+                                 f"{COPY_BESIDE_PLACE if name == 'copy' else ''} (PLACED_CLASSES)")
         if "data-copy" in attrs and not beside and (tag != "button" or "copy" not in classes or above is None
                                      or attrs["data-copy"] != above[2].get("id")
                                      or any(child[4] == index for child in shape.elements)

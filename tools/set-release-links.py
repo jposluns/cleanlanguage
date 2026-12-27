@@ -29,8 +29,10 @@ What it updates
 * The generated pages under ``site/``, regenerated in-process by
   ``tools/build-site.py`` with those values: the download block of the verify
   page, its version label, the displayed checksum and the version named
-  beside it, the download links of the install page, the file names in the
-  hash commands, and any other page that shows a release value.
+  beside it, the plugin section of the verify page (the release it names,
+  the plugin zip link and the ``SHA256SUMS`` link), the download links of the
+  install page and the size that its download button states, if any, the file
+  names in the hash commands, and any other page that shows a release value.
 * ``site-src/site.json``: the ``modified`` date of every indexable page whose
   output this run changes, set to ``--date``, so the regenerated page carries
   that ``article:modified_time`` and JSON-LD ``dateModified`` and the

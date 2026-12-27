@@ -1080,6 +1080,13 @@ REGION_PLACE_RULE = "is away from its place in the value paragraph's region"
 # order; a hero image whose alt text is not site.json's logo_alt; and a class that only the generator's rail carries.
 PLACED_RULE = "is outside its pinned place"
 DATA_COPY_RULE = "outside the copy button's pinned form"
+# The refusal of the class name copy names both pinned forms of the copy button: the place that the generator's
+# PLACED_CLASSES gives, then the second form with each condition of its copy_beside_code() (COPY_BESIDE_PLACE).
+COPY_PLACE_RULE = ("carries it only on button.copy with hidden, first inside pre.hascopy, or, as copy_beside_code() "
+                   "reads its second form, on button.copy with hidden that holds only the text Copy and no element, "
+                   "last inside pre.oneline or pre.asktext, which holds no text other than whitespace directly and "
+                   "exactly 2 children, a code and then the button, whose data-copy value is that code's id "
+                   "(PLACED_CLASSES)")
 ORDER_RULE = "holds text or children outside its pinned order"
 HERO_ALT_RULE = "has an alt text other than site.json's logo_alt"
 RAIL_RULE = "which only the rail the generator writes at <!--rail--> carries"
@@ -1453,7 +1460,7 @@ SOURCE_REFUSALS = [
     # 1000 px and below the grid areas of .entries a show a span.t before a span.d written ahead of it. Each class
     # that places an element out of its source order is pinned to the element, companion classes, attributes and
     # parent the committed sources use it with (PLACED_CLASSES), and the children of each grid placed by area to their
-    # committed order (PLACED_CHILDREN).
+    # committed order (PLACED_CHILDREN). The class name copy has a second pinned place (copy_beside_code()).
     ("the label in mixed case split by a span.btn in a p.lbl after the value region in home.html",
         after_value('<p class="lbl">About <span class="btn">x</span>This Project</p>'), PLACED_RULE),
     ("the label split by a span.copy in prose", inject('<p>About <span class="copy">x</span>this project</p>'),
@@ -1471,6 +1478,13 @@ SOURCE_REFUSALS = [
         LABEL_RULE),
     ("a button.copy with hidden, first in a pre without hascopy",
         inject('<pre><button class="copy" type="button" hidden>x</button>y</pre>'), PLACED_RULE),
+    # A copy button of the install page, which is in the second form (copy_beside_code()), broken: its data-copy
+    # names the id of another code, or it has no hidden. The refusal names both forms.
+    ("a copy button of install.html whose data-copy names another code", lambda root: edit(
+        root, "site-src/pages/install.html", 'data-copy="plugin-add"', 'data-copy="plugin-get"'), COPY_PLACE_RULE),
+    ("a copy button of install.html without hidden", lambda root: edit(
+        root, "site-src/pages/install.html", 'aria-label="Copy the first line" hidden>',
+        'aria-label="Copy the first line">'), COPY_PLACE_RULE),
     ("the entries class on a ul", inject(
         '<ul class="entries"><li><a href="{{base}}install/"><span class="t">x</span></a></li></ul>'), PLACED_RULE),
     ("a span.t in an li", inject('<ol class="entries"><li><span class="t">x</span></li></ol>'), PLACED_RULE),
@@ -1823,7 +1837,7 @@ SOURCE_PASSES = [
     ("the value region's label beside a closed details", lambda root: edit(
         root, HOME, REGION_LABEL, '<p class="lbl">What it gives you<button type="button"><details><summary>'
         "</summary><p>x</p></details></button></p>")),
-    # The copy button as the committed sources write it, its data-copy naming its pre.
+    # The copy button in its first form, its data-copy naming its pre.
     ("a button.copy with data-copy naming its pre.hascopy", inject(
         '<pre id="c1" class="hascopy"><button class="copy" type="button" data-copy="c1" hidden>Copy</button>x</pre>')),
     # Its second form (copy_beside_code()): last in a pre.oneline, after a code whose id it names.
@@ -3726,8 +3740,8 @@ def check_clean_build(failures: list[str]) -> int:
 
 
 # The rows of the install page's table of assistants (table.where), by tbody: 7 chat assistants and 15 development
-# tools, 22 in all, each a tr of 3 td cells. INSTALL_IDS gives the 8 ids of the earlier install page that this page
-# keeps, each with the markup that carries it here.
+# tools, 22 in all, each a tr of 3 td cells. INSTALL_IDS gives 8 of the ids of the earlier install page that this
+# page keeps, each with the markup that carries it here.
 INSTALL_ROWS = [7, 15]
 INSTALL_IDS = {
     "pick": '<div id="pick" class="tablewrap"><table class="where">',
@@ -3742,7 +3756,7 @@ INSTALL_IDS = {
 
 
 def install_route_problems(text: str) -> list[str]:
-    """What keeps the built install page ``text`` from its table of assistants and its kept ids: not exactly 1
+    """What keeps the built install page ``text`` from its table of assistants and the ids of INSTALL_IDS: not exactly 1
     table.where whose tbody elements hold INSTALL_ROWS rows that start with a td, with 3 td cells for each row; an
     h3; an id of INSTALL_IDS that the page does not carry exactly once, in the markup given for it. It reads the
     built markup as text, not as a browser does."""
@@ -3764,7 +3778,7 @@ def install_route_problems(text: str) -> list[str]:
 
 def check_install_routes(failures: list[str]) -> int:
     """The install page builds with its table of assistants, 22 rows of 3 cells in 2 groups (INSTALL_ROWS), with no
-    h3 and with each of the 8 kept ids at its place (INSTALL_IDS), as install_route_problems() reads the built page;
+    h3 and with each of the 8 ids of INSTALL_IDS at its place, as install_route_problems() reads the built page;
     and that reader gives a problem for a copy with a row more, for a copy with an h3 and for a copy whose copilot
     id sits on the row of Microsoft Copilot Studio. It counts as 1 case for the committed sources and 1 for each of
     the 3 copies."""
