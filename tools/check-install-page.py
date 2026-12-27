@@ -102,8 +102,8 @@ What it verifies
    fails. A problem of the 2nd run that the page has already is not given
    again, and any other starts with the words of ``DOC_ALONE``. In that
    view check 1 pins nothing, so there rules h and j leave what they read
-   of that ``div.doc`` to the 1st run. Rule a asks for no link to be on the
-   page, so its 2nd run refuses no page that its 1st passes.
+   of that ``div.doc`` to the 1st run. For rule a no link has to stand on
+   the page, so its 2nd run refuses no page that its 1st passes.
 
    a. ``link_problems``: each link whose address, its query and fragment
       set aside, ends in ``.zip`` in any letter case is exactly the address
@@ -768,20 +768,35 @@ a ``?v=`` token of 1 under ``/assets/baseline/`` to the pinned version.
 ``tools/build-site.py --check`` refuses such a change made in the built page, which then
 differs from a fresh build; this gate runs no build. Inside ``div.doc`` an edit that changes
 the page and the outline together passes the comparison of check 4, and then only the 10
-rules and checks 1, 2, 3, 5, 6, 8 and 9 hold, each only what it states; such an edit shows in
-the diff of the outline, which rests on review. So a part that an edit takes out of
-``div.doc`` and out of the outline together passes where no rule asks for it: each Copy
-button, the help link in the third cell of a row, and the ids ``where`` and ``always``,
-which the outline does not record as kept. No rule reads what ``div.doc`` says of an
-assistant outside the table; an edit of it shows in the diff of the outline. Rule j does not
-see a control character that the
+rules and checks 1, 2, 3, 5, 6, 8 and 9 hold, each only what it states. The 10 rules are for
+the visitor of the page: they hold what sends a visitor to a wrong address or file, or gives a
+wrong checksum, command or size, and the form of the table, as each rule says it; every other
+wrong part that comes with a renewed outline stands in the diff of that file and is left to
+the person who reads that diff. In those matters the rules leave this open. No rule holds an
+address in ``div.doc`` but those named above and, by rule j, that of the download button, so
+the address of a help link may change with the outline. Rule b holds that the words of a
+row's link and its address agree, and, while the outline records no flat zip, the 3 rows of
+``FILE_ROWS``; which kind any other row offers is left to the outline, so the row Claude Code
+changed from "Plugin" to "Skill", with the address of the skill zip, passes. Rules c and g
+hold the 2 plugin lines and, in the published state, the 2 hash commands, and no rule reads a
+command in another element. Rule e holds that the 2 blocks agree but on line 3, and of their
+words only the end of line 3 of ``say-code``; it limits the length of ``say-chat`` alone.
+Rule g finds a checksum only as 64 hexadecimal digits in 1 run of the text of the page: 2
+groups with a space between them, or 1 in an attribute, pass it. No rule reads the text of an
+``h2``, so an emptied ``h2`` passes, and none reads what ``div.doc`` says of an assistant
+outside the table. So a part that an edit takes out of ``div.doc`` and out of the outline
+together passes where no rule asks for it: each Copy button, the help link in the third cell
+of a row, and the ids ``where`` and ``always``, which the outline does not record as kept.
+Rule j does not see a control character that the
 page writes as a numeric character reference for which ``html.unescape`` gives no character
 (rule j). Rule d restates what ``copy.js`` copies and
 does not read that script. Rule j reads what hides from the static markup alone: a class
 outside ``HIDING_CLASSES`` passes it, whatever a stylesheet rule does with that class. Rule f
-holds the hosted skill zip to the record's checksum in the published state only, and reads
-of the 3 instruction files (``FULL_FILE`` and ``SIZE_LIMITS``) only their sizes, in bytes or,
-read as UTF-8, in characters, and no other file under ``site/downloads/``. An end tag closes
+reads a size only in the words of the download button and in the element directly around a
+link to 1 of the 3 instruction files (``FULL_FILE`` and ``SIZE_LIMITS``), so a size that the
+page states elsewhere passes; it holds the hosted skill zip to the record's checksum in the
+published state only, and reads of those 3 files only their sizes, in bytes or, read as
+UTF-8, in characters, and no other file under ``site/downloads/``. An end tag closes
 here the open element it names and every element opened inside it, and check 8
 refuses an end tag that closes an element other than the innermost, unless each
 element that it closes inside its own is an ``html``, ``head`` or body or 1
@@ -927,12 +942,12 @@ FAMILIES = ["claude", "chatgpt", "gemini", "copilot", "other-ai"]
 # the 10, an 11th redirect into /install/ from any source and in any spelling of the destination, and a duplicate of
 # 1 of the 10 included, and so does a file without all 10.
 INSTALL_REDIRECTS = tuple((f"/install/{fam}{slash}", "/install/", "301") for fam in FAMILIES for slash in ("", "/"))
-# Check 8: the checksum that a version bump writes into site-src/release.json until the post-release flip records
+# Check 4: the checksum that a version bump writes into site-src/release.json until the post-release flip records
 # the published one, and the count of 0 digits at or above which release_record() refuses any other checksum as near
 # the placeholder, such as a mistyped one, as load_release() of tools/build-site.py refuses it.
 PLACEHOLDER_CHECKSUM = "0" * 64
 NEAR_PLACEHOLDER_ZEROS = 56
-# Check 8: a version as site-src/release.json and the page may name one, X.Y.Z with no part holding a leading zero.
+# Check 4: a version as site-src/release.json and the page may name one, X.Y.Z with no part holding a leading zero.
 RELEASE_VERSION = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
 RETIRED_ATTRS = ("data-picker", "data-family-link", "data-family-section", "data-picker-reset", "data-picker-status")
 ALLOWED_SCRIPTS = ("copy.js", "search.js", "rail.js")
@@ -1248,7 +1263,7 @@ MAY_HIDE = (
 # record; a tag not listed carries none there, so it may carry none. Any other attribute on any element of the page
 # fails, so a presentation attribute that sizes a box outside the outline (height on an img of the footer, say)
 # fails, and so do dir and hidden on any element but those listed. tools/test-install-page.py fails unless this is
-# exactly what the page gives, as tools/build-site.py builds it in the 2 states.
+# exactly what the committed page, or an element line of the outline, in either release state, gives.
 PAGE_ATTRIBUTES = {
     "a": ("aria-current", "aria-label", "class", "href", "id", "rel", "target"),
     "button": ("aria-label", "aria-pressed", "class", "data-copy", "data-scheme-toggle", "hidden", "type"),
@@ -1283,7 +1298,7 @@ PAGE_ATTRIBUTES = {
 }
 # Check 8: the tags of every element of the page, in either state of the release record; an element of any other tag
 # there fails, shown or hidden, so a marquee, a bdo or a bdi anywhere on it fails. tools/test-install-page.py fails
-# unless this is exactly what the page gives, as tools/build-site.py builds it in the 2 states.
+# unless this is exactly the tags of the elements of the committed page.
 PAGE_TAGS = (
     "a", "body", "button", "caption", "circle", "code", "details", "div", "footer", "h1", "h2", "head", "header",
     "html", "img", "li", "link", "main", "meta", "nav", "p", "path", "pre", "script", "span", "strong", "summary",
@@ -1667,9 +1682,10 @@ def parse(text: str, inert_tags: tuple[str, ...] | None = None) -> PageParser:
 
 
 def common_checks(where: str, text: str, parser: PageParser) -> list[str]:
-    """Checks 2, 3 (duplicates), 5 and 6, and check 8's refusals of a page without the doctype, of an end tag that
-    closes an element other than the innermost, of a </p> where no p is open, of a later html or body start tag
-    with attributes and of a table part in a parent that TABLE_PARTS does not name for it, which hold on the page."""
+    """Checks 2, 3 (duplicates), 5 and 6, check 8's pins of the tags and attributes of the page (PAGE_TAGS,
+    PAGE_ATTRIBUTES) and its refusals of a page without the doctype, of an end tag that closes an element other than
+    the innermost, of a </p> where no p is open, of a later html or body start tag with attributes and of a table
+    part in a parent that TABLE_PARTS does not name for it, and check 9 (HEAD_PIN), which hold on the page."""
     problems: list[str] = []
     for carrier in parser.retired:
         problems.append(f"{where}: the retired selector attribute appears on {carrier}; this site no longer uses select.js.")
@@ -2529,17 +2545,15 @@ def row_kind_problems(where: str, parser: PageParser) -> list[str]:
     """The form of the table and what its rows offer. The page not holding exactly 1 table; each tr of the page
     that has none of the 3 forms (page_rows), named by the tags of what it holds directly and by its text, every
     text that it holds, with a space between 2 of them, each run of ASCII whitespace read as 1 space and none at
-    either end, with ROW_FORMS;
-    and each set of 2 or more assistant's rows whose names are equal without regard to letter case. Each
-    assistant's row (page_rows) whose second cell does not hold exactly 1 link; each whose link has words, the text
-    directly in it (own_text), outside ROW_KINDS; and each whose link does not go to the address that ROW_KINDS
-    gives those words: an address that zip_address() reads as a zip, or exactly the in-page address. While the
-    record "flat-zip" of the outline is "none": the rows that offer the instruction file not being exactly
-    FILE_ROWS, in that order. In either state of that record: each
-    entry of site/downloads/ whose name ends in ".zip" in any
-    letter case and is neither a skill zip nor a plugin zip of a version (HOSTED_ZIP) nor the name that the record
-    gives; a folder that cannot be listed fails here. So a change that brings a flat zip writes its name into that
-    record, and this function does not then hold what the rows of FILE_ROWS offer."""
+    either end, with ROW_FORMS; and each set of 2 or more assistant's rows whose names are equal without regard to
+    letter case. Each assistant's row (page_rows) whose second cell does not hold exactly 1 link; each whose link
+    has words, the text directly in it (own_text), outside ROW_KINDS; and each whose link does not go to the address
+    that ROW_KINDS gives those words: an address that zip_address() reads as a zip, or exactly the in-page address.
+    While the record "flat-zip" of the outline is "none": the rows that offer the instruction file not being exactly
+    FILE_ROWS, in that order. In either state of that record: each entry of site/downloads/ whose name ends in
+    ".zip" in any letter case and is neither a skill zip nor a plugin zip of a version (HOSTED_ZIP) nor the name
+    that the record gives; a folder that cannot be listed fails here. So a change that brings a flat zip writes its
+    name into that record, and this function does not then hold what the rows of FILE_ROWS offer."""
     problems: list[str] = []
     offered: list[str] = []
     rows, others = page_rows(parser)
@@ -2638,7 +2652,8 @@ def block_problems(where: str, parser: PageParser) -> list[str]:
     """Each id of BLOCKS that is not on exactly 1 element. Then, each block read as its Copy button would copy it
     (copied_text): the first holding more than BLOCK_LIMIT characters; the first line, other than line 3, on which
     the second differs from the first, a line that only 1 of them has included; or, where no such line differs, a
-    line 3 of the second that does not end with PLUGIN_SENTENCE."""
+    line 3 of the second that does not end with PLUGIN_SENTENCE, with a message of its own where both have the same
+    line 3."""
     problems: list[str] = []
     texts: list[str] = []
     for name in BLOCKS:
@@ -2654,7 +2669,10 @@ def block_problems(where: str, parser: PageParser) -> list[str]:
     first, second = texts[0].split("\n"), texts[1].split("\n")
     differs = next((number for number in range(1, max(len(first), len(second)) + 1)
                     if number != 3 and first[number - 1:number] != second[number - 1:number]), None)
-    if differs is not None or not second[2:3] or not second[2].endswith(PLUGIN_SENTENCE):
+    if differs is None and second[2:3] == first[2:3] != [] and not second[2].endswith(PLUGIN_SENTENCE):
+        problems.append(f"{where}: line 3 of {BLOCKS[1]} is the same as line 3 of {BLOCKS[0]}; it must differ, and "
+                        f"end with the plugin sentence, {PLUGIN_SENTENCE!r}.")
+    elif differs is not None or not second[2:3] or not second[2].endswith(PLUGIN_SENTENCE):
         problems.append(f"{where}: {BLOCKS[1]} differs from {BLOCKS[0]} on line {differs or 3}; only line 3 may "
                         f"differ, and it ends with the plugin sentence, {PLUGIN_SENTENCE!r}.")
     return problems

@@ -14,8 +14,9 @@ Pipfile or Gemfile. The copy holds the 4 stylesheets, the outline, the
 release record, the full instruction file, the 2 shorter ones and, where the
 committed tree holds it, the skill zip of the record's version too. A case
 named with "the outline following" changes the page and the outline together,
-so that the comparison with the outline passes and 1 of the gate's 10 rules of
-what the content means refuses the edit. Its
+so that the comparison with the outline passes: it expects exit 1 where 1 of
+the gate's 10 rules of what the content means, or another check, refuses the
+edit, and exit 0 where the gate passes it. Its
 site/_redirects and site/_headers, and the whole site/ that some cases copy,
 are put into the unhosted state (no hosted zip but that skill zip, whose size
 the page states, no .zip.sha256 sidecar, no
@@ -602,7 +603,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "82a19b0e278fb8d033a50c0f92220ef3bde02922851147ea7a598283476cec19"
+GATE_SHA256 = "ba0593ae63d0e74c9f0a4f312db4a1181db48de52ad08172813b29befd558571"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -657,9 +658,6 @@ VERSION_LITERAL = re.compile(r"\?v=[0-9][^\"'\s<>]*")
 PAGE = "site/install/index.html"
 HEADERS = "site/_headers"
 REDIRECTS = "site/_redirects"
-# The 3 stylesheets are copied too, so that the copy holds the files under site/assets/baseline/ that the page links,
-# and occupied() of check 7 finds them. The gate does not read their url(), and a stylesheet that the page links and
-# the copy lacks does not fail it.
 OUTLINE = "tools/install-page-outline.txt"
 RELEASE_JSON = "site-src/release.json"
 # The version of the committed release record, and the skill zip of that version under site/downloads/, which the
@@ -668,6 +666,9 @@ SITE_VERSION = json.loads((REPO_ROOT / RELEASE_JSON).read_bytes().decode("utf-8"
 HOSTED_ZIP = f"site/downloads/cleanlanguage-{SITE_VERSION}.zip"
 # The 11k and the 8k instruction file.
 MD_FILES = ("site/downloads/cleanlanguage-instructions-11k.md", "site/downloads/cleanlanguage-instructions-8k.md")
+# The 4 stylesheets are copied too, so that the copy holds the files under site/assets/ that the page links, and
+# occupied() of check 7 finds them. The gate does not read their url(), and a stylesheet that the page links and the
+# copy lacks does not fail it.
 FILES = [PAGE, HEADERS, REDIRECTS, RELEASE_JSON, OUTLINE, "tools/check-headers.py",
          "tools/check-inline-code.py", "tools/check-baseline-pin.py", ".baseline/pin.toml",
          "site/assets/baseline/fonts.css", "site/assets/baseline/palettes.css", "site/assets/baseline/baseline.css",
@@ -761,6 +762,7 @@ COPY_NO_ID = ("the id {}, which a Copy button names, stands on {} of the page's 
               "INERT_ELEMENTS.")
 BLOCK_SIZE = "say-chat holds 1,501 characters, more than 1,500."
 BLOCK_LINE = "say-code differs from say-chat on line {}; only line 3 may differ"
+BLOCK_SAME = "line 3 of say-code is the same as line 3 of say-chat; it must differ, and end with the plugin sentence"
 BUTTON_SIZE = "the button says "
 NO_BUTTON = "a elements with the id get, not 1, the download button"
 HOSTED = "the hosted zip of release"
@@ -1963,7 +1965,7 @@ CASES = [
         (1, ("the Copy button for say-code stands in no pre.", 'data-copy="say-code" aria-label="Copy the block for '
              'CLAUDE.md or AGENTS.md" hidden' + HIDES))),
     # block_problems(): the chat block holds 1,500 characters at most, and the code block differs from it only on
-    # line 3, which ends with the plugin sentence.
+    # line 3, which ends with the plugin sentence. A line 3 that is the same in both has a message of its own.
     ("the chat block at 1,500 characters, the outline following",
         follow(CHAT_LINE_END, CHAT_LINE_END + "xx", CHAT_LINE_END, CHAT_LINE_END + "xx"), 0),
     ("the chat block at 1,501 characters, the outline following",
@@ -1974,6 +1976,10 @@ CASES = [
     ("line 3 of the code block without the plugin sentence, the outline following",
         follow(PLUGIN_SENTENCE, "Use the CleanLanguage skill.", PLUGIN_SENTENCE, "Use the CleanLanguage skill."),
         (1, (BLOCK_LINE.format(3),))),
+    ("line 3 of the code block made the same as line 3 of the chat block, the outline following",
+        follow(PLUGIN_SENTENCE, "Use the `cleanlanguage` " + CHAT_LINE_END,
+               PLUGIN_SENTENCE, "Use the `cleanlanguage` " + CHAT_LINE_END),
+        (1, (BLOCK_SAME,))),
     ("the code block without its id, the outline following",
         follow('<code id="say-code" ', "<code ", '. 4 code id="say-code" ', ". 4 code "),
         (1, ("the page holds 0 elements with the id say-code, not 1.",

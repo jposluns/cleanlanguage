@@ -63,102 +63,101 @@ tools/check-install-page.py holds div.doc line by line against a new
 file, tools/install-page-outline.txt, in each state of the release
 record, and names the first line that differs. It holds the page to 1
 element with the class doc, the div.doc that it pins in main; the
-outline, the 8th rule and the 10th read that one. 10 rules hold
-whatever the outline says: the zip and download links, the form of
-the table and the kind of each row, the plugin lines, the copy
-buttons, the 2 blocks, the sizes,
-the hash fold, the folds, the ids, and what may hide and what must
-show. The 10 rules run 2 times, on the whole page and on that div.doc
-alone, so what a rule asks to be on the page stands in div.doc: a
-plugin line, a block, a hash command, a row that offers the
-instruction file, a kept id or the id that a link in div.doc names
-does not count where it stands only in the header or after main, and
-a link in div.doc to #main-content fails. A problem that only the 2nd
-run gives says that it reads div.doc without the rest of the page.
-By the 8th, the page holds 2 folds, each in div.doc, closed and
-with its summary first. By the 9th, each kept id stands, and
-#instruction-file on the first paragraph of the first fold. By the
-10th, no element in div.doc hides but those of 1 list, MAY_HIDE, each
-with exactly its attributes, its place and its text: the span that
-says that a link opens in a new tab, last in a link with target
-_blank, the caption of the table, and a Copy button with hidden in a
-pre. A closed fold hides its content; every other element that hides
-fails and is named, with the first thing by which it differs from the
-entry of its tag in that list. The h1, the table, the download
-button, each summary, each pre with a Copy button and each element
-that a Copy button names stand in that div.doc, so an h1 in the
-header fails, and
-hold text that is more than whitespace and the
-characters of 1 list of the gate, UNSEEN, and none of those
-characters but the no-break space: a zero-width or bidi character
-fails, a control character other than TAB, LF, FF and CR fails where
-the page holds the character itself, and so does a soft hyphen or
-U+FE0F. Written as a numeric reference for which html.unescape gives
-no character, such as &#x1F; or &#1;, a control character passes: the
-gate does not see it. Each Copy button carries hidden, the
-download button leads to the skill zip of the release, and 1 fold
-links the 3 instruction files. It asks for 4 stylesheet links and
-holds each ?v= token under /assets/baseline/ to the pinned version.
-It no longer holds the family links, the route headings, the step
-list, the download blocks or the parent link, which the page lost,
-or the class pin: the outline holds the classes and attributes of
-div.doc. It keeps its pins of the attributes and of the tags of the
-whole page (PAGE_ATTRIBUTES, PAGE_TAGS). It refuses a table part, a
-caption, tbody, tfoot, thead, tr, td or th, whose parent is none that
-its list TABLE_PARTS names for it, anywhere on the page: a browser
-may drop the start tag of such a part outside a table, so a kept id
-on an empty tr after the h1 fails, and so do 3 rows in a fold,
-outside every table. By the 2nd rule, the page holds 1 table, and
-each tr of the page has 1 of 3 forms: the head row, the only tr in a
-thead, with 3 th; a group row, 1 th with colspan 3; an assistant's
-row, 3 td, the first of which starts with the name as text, printable
-ASCII with no space at either end and no 2 spaces together, and holds
-after it at most 1 span whose only attribute is the class sub. Those
-th and that span hold no element, and what the span says is no part
-of the name. Any other tr fails, with the 3 forms in short, and so do
-2 rows whose names are equal without regard to letter case. While the
-outline records no flat zip, the rows that offer the instruction file
-are exactly Gemini, Microsoft 365 Copilot and Perplexity, in that
-order. A comment in the text of an element of MAY_HIDE changes
-nothing where it holds no tag: the gate matches the start tags of
-meta, link and base in the raw text of the page too.
+outline, the 8th rule and the 10th read that one. 10 rules hold whatever
+the outline says: the zip and download links, the form of the table,
+that the link of a row goes where its words say, the plugin lines, the
+copy buttons, the 2 blocks, the sizes, the hash fold, the folds, the
+ids, and what may hide and what must show. They are for the visitor:
+they hold what sends a visitor to a wrong address or file, or gives a
+wrong checksum, command or size, and the form of the table, as each rule
+says it. Every other wrong part that comes with a renewed outline stands
+in the diff of that file and is left to the person who reads that diff.
+The 10 rules run 2 times, on the whole page and on that div.doc alone,
+so what a rule asks to be on the page stands in div.doc: a plugin line,
+a block, a hash command, a row that offers the instruction file, a kept
+id or the id that a link in div.doc names does not count where it stands
+only in the header or after main, and a link in div.doc to #main-content
+fails. A problem that only the 2nd run gives says that it reads div.doc
+without the rest of the page. By the 8th, the page holds 2 folds, each
+in div.doc, closed and with its summary first. By the 9th, each kept id
+stands, and #instruction-file on the first paragraph of the first fold.
+By the 10th, no element in div.doc hides but those of 1 list, MAY_HIDE,
+each with exactly its attributes, its place and its text: the span that
+says that a link opens in a new tab, last in a link with target _blank,
+the caption of the table, and a Copy button with hidden in a pre. A
+closed fold hides its content; every other element that hides fails and
+is named, with the first thing by which it differs from the entry of its
+tag in that list. The h1, the table, the download button, each summary,
+each pre with a Copy button and each element that a Copy button names
+stand in that div.doc, so an h1 in the header fails, and hold text that
+is more than whitespace and the characters of 1 list of the gate,
+UNSEEN, and none of those characters but the no-break space: a
+zero-width or bidi character fails, a control character other than TAB,
+LF, FF and CR fails where the page holds the character itself, and so
+does a soft hyphen or U+FE0F. Written as a numeric reference for which
+html.unescape gives no character, such as &#x1F; or &#1;, a control
+character passes: the gate does not see it. Each Copy button carries
+hidden, the download button leads to the skill zip of the release, and 1
+fold links the 3 instruction files. It asks for 4 stylesheet links and
+holds each ?v= token under /assets/baseline/ to the pinned version. It
+no longer holds the family links, the route headings, the step list, the
+download blocks or the parent link, which the page lost, or the class
+pin: the outline holds the classes and attributes of div.doc. It keeps
+its pins of the attributes and of the tags of the whole page
+(PAGE_ATTRIBUTES, PAGE_TAGS). It refuses a table part, a caption, tbody,
+tfoot, thead, tr, td or th, whose parent is none that its list
+TABLE_PARTS names for it, anywhere on the page: a browser may drop the
+start tag of such a part outside a table, so a kept id on an empty tr
+after the h1 fails, and so do 3 rows in a fold, outside every table. By
+the 2nd rule, the page holds 1 table, and each tr of the page has 1 of 3
+forms: the head row, the only tr in a thead, with 3 th; a group row, 1
+th with colspan 3; an assistant's row, 3 td, the first of which starts
+with the name as text, printable ASCII with no space at either end and
+no 2 spaces together, and holds after it at most 1 span whose only
+attribute is the class sub. Those th and that span hold no element, and
+what the span says is no part of the name. Any other tr fails, with the
+3 forms in short, and so do 2 rows whose names are equal without regard
+to letter case. While the outline records no flat zip, the rows that
+offer the instruction file are exactly Gemini, Microsoft 365 Copilot and
+Perplexity, in that order. A comment in the text of an element of
+MAY_HIDE changes nothing where it holds no tag: the gate matches the
+start tags of meta, link and base in the raw text of the page too.
 
 tools/test-install-page.py holds the outline compare, the form of the
 outline file, the 10 rules, also where the outline follows an edit of
-the page, and what stands around div.doc. It fails unless the outline
-is byte for byte what its --print-outline prints. Its rule pin,
-tools/install-page-rules.txt, reads 4 stylesheets and the classes of
-the whole page and of the outline, where it read the gate's class
-pin. It runs a copy of the gate without each entry of MAY_HIDE, which
-must refuse the page, and holds 1 page for each thing that the gate
-compares with an entry of that list, 2 pages that differ from an
-entry in 2 things, a page with a comment in the text of an entry,
-which passes, and 1 with a base start tag in that comment, which
-fails, 3 pages with a 2nd element of the class doc, a page
-with a fold in the header and 5 pages with a part that the 10th rule
-reads in the header: the h1, the table, the download button, a pre
-with a Copy button and a summary. For the 2nd run of the rules it
-holds 18 pages with a part that stands only outside div.doc, in the
-header or after main, the outline following: 8 that hide a copy of a
-part there, and 1 for each rule; 2 of the 18 run only while the
-release record holds a published checksum. It holds 2 more pages for
-that run, with a link or an id in a noscript in div.doc. Its cases
-on a table part outside the parents of TABLE_PARTS show that a kept
-id on an empty tr, tbody or th after the h1, 3 rows in the first fold
-and a tr after the end tag of html each fail. Its cases on the 2nd
-rule show that a 2nd row for Gemini that offers the skill zip fails,
-the outline following, under the same name, with its name in a th, a
-strong or a span, with a no-break space or a space after it, in lower
-case, as a row of 2 cells, of 4 cells or of 3 th and as a group row;
-that a 2nd tr in the thead, a link in a th, an element after a name
-other than the span with the class sub and a 2nd table fail; and that
-a new row, a 3rd group with its row, a comment in a name, a name that
-begins with Gemini and another name for the row Manus pass. It holds
-5 edits that the gate passes and that the docstring
-of the gate names: another address on a link of the header or of the
-footer, each Copy button or a help link of the table taken out of
-div.doc and of the outline together, and a control character written
-as &#x1F;. The cases of the checks that the gate lost are gone.
+the page, and what stands around div.doc. It fails unless the outline is
+byte for byte what its --print-outline prints. Its rule pin,
+tools/install-page-rules.txt, reads 4 stylesheets and the classes of the
+whole page and of the outline, where it read the gate's class pin. It
+runs a copy of the gate without each entry of MAY_HIDE, which must
+refuse the page, and holds 1 page for each thing that the gate compares
+with an entry of that list, 2 pages that differ from an entry in 2
+things, a page with a comment in the text of an entry, which passes, and
+1 with a base start tag in that comment, which fails, 3 pages with a 2nd
+element of the class doc, a page with a fold in the header and 5 pages
+with a part that the 10th rule reads in the header: the h1, the table,
+the download button, a pre with a Copy button and a summary. For the 2nd
+run of the rules it holds 18 pages with a part that stands only outside
+div.doc, in the header or after main, the outline following: 8 that hide
+a copy of a part there, and 1 for each rule; 2 of the 18 run only while
+the release record holds a published checksum. It holds 2 more pages for
+that run, with a link or an id in a noscript in div.doc. Its cases on a
+table part outside the parents of TABLE_PARTS show that a kept id on an
+empty tr, tbody or th after the h1, 3 rows in the first fold and a tr
+after the end tag of html each fail. Its cases on the 2nd rule show that
+a 2nd row for Gemini that offers the skill zip fails, the outline
+following, under the same name, with its name in a th, a strong or a
+span, with a no-break space or a space after it, in lower case, as a row
+of 2 cells, of 4 cells or of 3 th and as a group row; that a 2nd tr in
+the thead, a link in a th, an element after a name other than the span
+with the class sub and a 2nd table fail; and that a new row, a 3rd group
+with its row, a comment in a name, a name that begins with Gemini and
+another name for the row Manus pass. It holds 5 edits that the gate
+passes and that the docstring of the gate names: another address on a
+link of the header or of the footer, each Copy button or a help link of
+the table taken out of div.doc and of the outline together, and a
+control character written as &#x1F;. The cases of the checks that the
+gate lost are gone.
 
 tools/test-build-site.py holds the table of 22 rows, no h3, 8 ids of
 the earlier page, the hash fold in each release state, the button
