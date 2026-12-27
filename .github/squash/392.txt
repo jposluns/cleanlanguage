@@ -77,9 +77,10 @@ tools/test-headers.py: FlatLatchTest holds check 7, planted likewise.
 tools/test-release-checksum-live.py holds the flat side, planted
 likewise: no state but the published one requests a flat asset.
 
-tools/test-release-dry-run-refs.py: 6 cases run the dry run with
-stand-ins and a planted first version and 2 with the real tools on a
-hosted tree; the hosted-version case gains a 5th and a 6th run.
+tools/test-release-dry-run-refs.py: 7 cases run the dry run with
+stand-ins and a planted first version, 6 of them in every run and the
+hosted-version case in the 5th and the 6th run that it gains; 2 more
+run it with the real tools on a hosted tree, planted likewise.
 
 tools/test-build-site.py holds the new advice in 1 refusal.
 

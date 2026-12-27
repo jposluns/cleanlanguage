@@ -402,7 +402,8 @@ version or of its sidecar. The fourth commit sets the Version line of SKILL.md t
 the fixture's lone plugin zip of version 0.9.0, and that run must fail in the same way, with exactly
 the script's message that the version at HEAD is not in that form and cannot be compared with
 1.0.19. The fifth commit adds a lone plugin zip of version 1.0.20, and so does the sixth; the copy of
-the script holds 1.0.21 in its first_flat_version line in the fifth run and 1.0.20 in the sixth. Each
+the script holds 1.0.21 in its first_flat_version line in the fifth run and 1.0.20 in the sixth, and
+so do the stand-ins in their FIRST_FLAT_VERSION line. Each
 of these 2 runs must fail in the same way: the fifth with exactly the script's message that from
 version 1.0.19 a hosted version is a complete pair, and the sixth with exactly its message that from
 version 1.0.20 a hosted version is a complete pair with its flat zip.

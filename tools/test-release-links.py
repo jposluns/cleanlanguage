@@ -31,8 +31,9 @@ a malformed SHA256SUMS, and any plugin zip other than the one the run leaves
 hosted, and removes an unversioned plugin rule and
 ``static_files`` entry, its owned-path patterns held to the names that
 tools/check-headers.py owns (OwnedPathPatternTest). They pin the hosted
-states of the flat zip through check 9 and check 7 of tools/check-headers.py,
-each case with a planted ``FIRST_FLAT_VERSION`` (HostedFlatStatesTest), and
+states of the flat zip through check 9 of tools/check-release-links.py and
+check 7 of tools/check-headers.py, each case with a planted
+``FIRST_FLAT_VERSION`` (HostedFlatStatesTest), and
 the writer's side of the flat zip, planted in the same way (FlatWriterTest):
 the run with ``--flat-checksum`` that hosts the 6 files of a version, and
 each refusal, which leaves every file as it was. They run
