@@ -38,7 +38,7 @@ or the splat ** as the 3rd segment, and a splat * that ends a segment of 21
 characters, in place of part of the path of the font that the install page
 loads, each in a case of its own, and that a header rule
 for such a path still fails; in this process it also calls the gate's redirect_break()
-on 1 character of each class that it refuses or allows
+on characters of each class that it refuses or allows
 (BREAK_CHARACTERS), the line feed among
 them, which no run of the gate gives it. These cases of check 7 are
 examples of its contract. They do not show that no weakening of check 7
@@ -88,13 +88,14 @@ The test holds the code of the gate by 2 layers.
    are exactly those written; unless each is bound exactly once in the whole
    gate, by a statement at its top level, so that a later binding of it, a
    local one, a parameter, a global statement or a star import fails; unless
-   the gate as loaded binds each function to the function that its def makes,
-   with that def's own code object, the gate's globals and no closure; and
+   the gate as loaded binds each function, under its wrappers
+   (__wrapped__), to the function that its def makes, with that def's
+   own code object, the gate's globals and no closure; and
    unless, for each name, the sha256 of its statement, as the syntax tree gives
-   it with any docstring left out, and of its value as the loaded gate holds
-   it, in the text that pin_value() writes for it, equals READER_SHA256, and it
-   names each name that differs. Where reading the bytes or loading the gate
-   raises an exception or SystemExit, it gives in place of all of these 1
+   it with its docstring left out, and of its value as the loaded gate holds
+   it, in the text that reader_pin_text() writes for it, equals READER_SHA256,
+   and it names each name that differs. Where reading the bytes or loading the
+   gate raises an exception or SystemExit, it gives in place of all of these 1
    problem that names the error, so that a gate that does not load fails. That
    text gives plain data by repr(), a pattern by its text and flags, and a
    module, a class or a path by its name, so another module, class or path of
@@ -110,10 +111,10 @@ The test holds the code of the gate by 2 layers.
    read with the builtin type(), which a rebinding of a builtin can change, a
    class that the reader pin does not see (residual 2). For a value of no such
    type, pin_value() raises UnpinnableValue, and the reader pin fails, naming
-   the name, the reviewed gate included; so does reader_pin_text() for a value
-   with __wrapped__ that a def does not bind. pin_value_problems() holds these
-   refusals for each kind of PLAIN_TYPES, PLAIN_CONTAINERS and PIN_KINDS, for
-   an instance of a subclass, for each kind but those of FINAL_KINDS, which
+   the name, the reviewed gate included; reader_pin_text() gives pin_value() a
+   value with __wrapped__ that a def does not bind. pin_value_problems() holds
+   these refusals for each kind of PLAIN_TYPES, PLAIN_CONTAINERS and PIN_KINDS,
+   for an instance of a subclass, for each kind but those of FINAL_KINDS, which
    Python lets no class subclass, and an object whose class gives the kind as
    its __class__, so that each kind test of pin_value() and plain_data() must
    match the exact type, and for a class with its own metaclass, an object
@@ -131,13 +132,13 @@ The test holds the code of the gate by 2 layers.
    included; and that, on the committed gate, the reader pin fails by its
    binding check for each source of GATE_BINDINGS, a 2nd binding of
    REQUESTED_FILES on the line of its statement or by a later statement that
-   leaves 1 statement at the top level that binds it and its value as they
+   leaves 1 statement that top_statements() gives for it and its value as they
    were. binding_form_problems() fails unless, on the committed gate with each
    name of READER_NAMES and READER_GLOBALS bound by each form of BINDING_FORMS
    at each depth of BINDING_DEPTHS at which Python compiles it, the reader pin
    gives exactly 1 problem, which names exactly the line of the name's
    statement and the line of each such binding, so that a binding check that
-   skips any 1 form at any 1 depth for any 1 name fails. binding_forms() makes
+   skips any 1 such binding for any 1 name fails. binding_forms() makes
    the 98 forms of BINDING_FORMS as the product of each binding node and each
    parent node that holds it, sync and async, with the global and the nonlocal
    statement; binding_depths() makes the 13 depths of BINDING_DEPTHS: the top
@@ -149,12 +150,11 @@ The test holds the code of the gate by 2 layers.
    binding_inventory() reads from the ast node classes and their fields apart
    from BINDING_FORMS, once the 6 that Python compiles nowhere
    (INVENTORY_REFUSED) are taken away; unless each placement that BINDING_NEEDS
-   leaves out fails to compile, for the reason that it gives; and unless
-   binding_form_gate() places exactly the pairs of form and depth of
-   binding_pairs(), read from the tables apart from binding_placements(). It
-   fails, too, unless binding_pin_problems() finds that the generator makes
-   exactly the forms of BINDING_PIN_FORMS, each with the text that
-   BINDING_PIN_TEXTS pins beside its words, and the depths of
+   leaves out fails to compile; and unless binding_form_gate() places exactly
+   the pairs of form and depth of binding_pairs(), read from the tables apart
+   from binding_placements(). It fails, too, unless binding_pin_problems() finds
+   that the generator makes exactly the forms of BINDING_PIN_FORMS, each with
+   the text that BINDING_PIN_TEXTS pins beside its words, and the depths of
    BINDING_PIN_DEPTHS, in their order, and gives BINDING_PIN_PLACEMENTS
    placements and BINDING_PIN_BINDINGS bindings of each name, that
    binding_inventory() less INVENTORY_REFUSED holds BINDING_PIN_INVENTORY
@@ -203,10 +203,9 @@ The test holds the code of the gate by 2 layers.
    check does not see a rebinding made while the gate loads that leaves each
    pinned statement and the text of each pinned value as they were. Examples of
    that class, not a complete list, are a rebinding through globals(), setattr
-   or exec of a builtin, of a module by another module of the same name, of a
-   function by a wrapper around it, of __file__, of a pinned value by another
-   module, class or path of the same name, or of a function of a sibling tool,
-   rebound and restored around a call.
+   or exec of a builtin, of a module by another module of the same name, of
+   __file__, of a pinned value by another module, class or path of the same
+   name, or of a function of a sibling tool, rebound and restored around a call.
 
 A reviewer records a new digest of either layer only after reading the
 change. The residuals, stated once:
@@ -308,7 +307,7 @@ off. Words that a case gives as a Whole are a whole message of the gate
 (holds_words()): the case of the committed tree holds the pass message,
 all that the gate writes when it passes; problem_set_problems() holds that
 reading too, and the reading of 1 whole problem, a line of the output after
-its start, which no case uses now. 1 case, of LOCKED_CASES, runs the gate through LOCK_PROBE in place
+its start. 1 case, of LOCKED_CASES, runs the gate through LOCK_PROBE in place
 of the gate alone: the probe loads the copy of the gate, wraps its
 occupied() to record each folder it could not list, sets the folder
 LOCKED_FOLDER to mode 000 and runs the gate's main(). It exits 4 unless
@@ -349,14 +348,14 @@ case_run_problems() takes run_cases() and folds_on_second_look() by default
 and main() calls it exactly once, as case_run_problems(run, wanted,
 run_cases, folds_on_second_look), calls none of run_cases(),
 unrun_problems() and folds_on_second_look() itself, binds none of the names
-of those 4 functions, declares no name global or nonlocal and sets or
-deletes no attribute. It reads only those forms in the syntax tree, so an
-edit to main() that runs the cases another way, as through globals() or
-under another name, or an edit that changes those functions before
-main_call_problems() runs, rests on review. No case holds main()'s own use
-of what case_run_problems() returns, as none holds its use of any check it
-calls. check_call_problems() reads main()'s pass line from the syntax
-tree and fails unless each phrase of it is a phrase of MAIN_CHECKS, and
+of those 4 functions by a name node or by the name or asname of an import,
+declares no name global or nonlocal and sets or deletes no attribute. It reads
+only those forms in the syntax tree, so an edit to main() that runs the cases
+another way, as through globals() or under another name, or an edit that changes
+those functions before main_call_problems() runs, rests on review. No case holds
+main()'s own use of what case_run_problems() returns, as none holds its use of
+any check it calls. check_call_problems() reads main()'s pass line from the
+syntax tree and fails unless each phrase of it is a phrase of MAIN_CHECKS, and
 unless main() makes each call that MAIN_CHECKS ties to those phrases, and
 the statement failures += looped, exactly 1 time, as the syntax tree
 writes it; and unless MAIN_CALL_PIN, a literal written apart from
@@ -405,7 +404,7 @@ at a start tag, a self-closing one included, or a ``</br>`` end tag that it
 meets while it holds an element open. probe_name_problems() fails unless
 PROBE_NAMES holds the names of the gate's ``READING_PROBES`` in their order, so
 that each probe has its copy. 1 more check asserts that the gate's
-docstring names exactly the scripts in ``ALLOWED_SCRIPTS``, and 1 that this
+docstring names the scripts in ``ALLOWED_SCRIPTS``, and 1 that this
 file's own source carries no ``?v=`` token starting with a digit apart from
 those KEPT_TOKENS names, since a case writes the current baseline version as
 BASELINE, read from ``.baseline/pin.toml``, and 1 is
@@ -438,9 +437,8 @@ pattern that the gate's reaches_page() reads as able to match an install page
 or a file the page loads, and unless the gate's HEAD_PIN (check 9) holds
 exactly the meta, link and base elements that the committed page carries, by
 the gate's head_key(), each with its attributes and their values, None only
-where FREE_HEAD_VALUES below leaves a value free, so that neither pin can be
-widened unnoticed. It also fails unless the gate's
-PAGE_ATTRIBUTES (check 8) holds exactly the attributes that the committed
+where FREE_HEAD_VALUES below leaves a value free. It also fails unless the
+gate's PAGE_ATTRIBUTES (check 8) holds exactly the attributes that the committed
 page, anywhere on it, or an element line of the outline, in either release
 state, gives an element of each tag, and its PAGE_TAGS (check 8) exactly the
 tags of the committed page's elements; unless its LOADED_SEGMENTS (checks
@@ -449,8 +447,8 @@ src, each href of a link other than the canonical link, and each url() of
 the 4 stylesheets, read from the stylesheet's address), and its load_path()
 reads each of those as 1 of the files that tools/check-baseline-pin.py pins
 (check 6), but a load that is, whole, the gate's SITE_SHEET; unless its
-has_visible_text(), run in this process, reads text of only U+034F, U+0000
-or U+200B as not visible, and its load_path() refuses a . or .. segment
+has_visible_text(), run in this process, reads U+034F, U+0000 and U+200B
+before U+034F as not visible, and its load_path() refuses a . or .. segment
 (reading_problems()); and unless
 its P_PARENTS, IMPLIED_ENDS, TABLE_PARTS and SVG_SHAPES hold exactly what
 this test states and its parse(), run in this process on fragments, reads no
@@ -458,8 +456,9 @@ misnested end tag where a fragment leaves out an end tag that its IMPLIED_ENDS
 holds in a parent that counts as opened, and 1 where a browser may keep open an
 element that the parser closes, where a table part sits outside the parents of
 its TABLE_PARTS, where a table start tag ends the table around it, where a
-self-closing tag in an svg is not 1 of SVG_SHAPES directly in it, or where the
-parser keeps any element but an li directly in an li open around a sibling
+self-closing div, p or rect is in an svg or a self-closing path is in a b in
+an svg or in a div, or, in 5 fragments, where the parser keeps an element whose
+end tag a fragment omits before a sibling open around that sibling
 (check 8). It also fails unless the outline, tools/install-page-outline.txt,
 is byte for byte what ``python3 -I tools/test-install-page.py
 --print-outline`` prints (outline_print_problems()): the record lines of the
@@ -481,7 +480,7 @@ excluding what the patterns before it include; this check reads no order, so
 it refuses every one) and no line that it cannot read (it reads only an item
 written - "PATTERN" or - 'PATTERN', with no backslash or quote of that kind in
 it and nothing after the closing quote but spaces and a comment, so any other
-form fails, as does a list in any form it does not read as a list),
+form fails, as does a workflow in which it reads fewer than 2 path lists),
 and unless that check refuses the workflow with
 site/_redirects and site/** removed from 1 list or from both, with site/**
 alone removed from 1 list or from both, with functions/** narrowed
@@ -505,22 +504,24 @@ in its list, inside an at-rule or not: a type selector, or ``*``, and the class
 selectors decide, and what it does not read by names and classes (a combinator
 and what comes before it, an attribute selector, an id, a pseudo-class with or
 without arguments, :has(), :is() and :not() among them, and a pseudo-element)
-counts as matching, as does a namespace; a class name, a bracket or a comma
-in a string counts for nothing. It also holds every keyframe and
-@font-face rule, and every rule that sets a custom property that a rule it
-holds names in var(), compared with regard to case, as CSS compares them, until
-no more is added. Each rule is held verbatim, by the first 16 hexadecimal
+counts as matching; a class name, a bracket or a comma in a string counts for
+nothing. By that reading it holds a keyframe written ``from``, ``to`` or
+``50%``. It also holds every @font-face rule that holds a declaration, and every
+rule that sets a custom property that a rule it holds names after ``var(`` in
+lower case, compared with regard to case, as CSS compares them, until no more is
+added. Each rule is held verbatim, by the first 16 hexadecimal
 digits of the sha256 of its text with the preludes of the at-rules around it,
 beside its file name and preludes, which name it (pin_lines()), after
 css_rules() normalizes only CSS whitespace and comments: each
 run of CSS whitespace (space, tab, line feed, carriage return and form feed,
-and no other character) outside a string reads as 1 space, a comment reads as
-nothing where deleting it joins no 2 tokens (beside CSS whitespace, at either
-end of a prelude or a declaration, or beside a parenthesis, a bracket, a
-brace, a comma, a colon or a semicolon, but a ``(`` after a character of
-names), and elsewhere as an empty comment, ``/**/``, so that the boundary it
-keeps stays (``var/**/(--pad)``, which CSS reads as an invalid value, does not
-read as ``var(--pad)``), and a string stays as written. So
+and no other character) outside a string and an unquoted ``url()`` reads as 1
+space, a comment reads as nothing where deleting it joins no 2 tokens (beside
+CSS whitespace, at either end of a prelude or a declaration, or beside a
+parenthesis, a bracket, a brace, a comma, a colon or a semicolon, but a ``(``
+after a character of names), and elsewhere as an empty comment, ``/**/``, so
+that the boundary it keeps stays (``var/**/(--pad)``, which CSS reads as an
+invalid value, does not read as ``var(--pad)``), and a string and an unquoted
+``url()`` stay as written. So
 ``.fresh { --PAD: 9999px; padding: 0 var(--PAD); }`` passes here, and the
 gate refuses ``<h1 class="fresh">``, while ``.btn { writing-mode:
 vertical-rl; }`` fails here. It judges no value: what a pinned rule does is
@@ -545,11 +546,13 @@ no rule, or holds what it does not model: an unclosed comment, a comment
 between 2 characters of names in a selector, where CSS reads no space
 (``.a/**/b`` is not ``.a b``), or a run of adjacent comments there
 (``.a/**//**/b``), a string that a line break, escaped or not, or its end leaves
-open, a backslash outside a string, ``<!--`` or ``-->``, an unquoted ``url()``
-holding a quote, a ``(``, a brace, a backslash or a line break, a brace inside
-brackets or parentheses, unbalanced braces, brackets or parentheses, a rule
-inside a rule, or an at-rule other than those of AT_RULES (``@container``, ``@font-face``,
-``@keyframes``, ``@media`` and ``@supports``). Before it reads them, it fails
+open, a backslash, ``<!--`` or ``-->`` outside a string, a comment and an
+unquoted ``url()``, an unquoted ``url()`` holding a quote, a ``(``, a brace, a
+backslash or a line break, a brace inside brackets or parentheses, unbalanced
+braces, brackets or parentheses, a rule inside a rule, or an at-rule other than
+those of AT_RULES (``@container``, ``@font-face``, ``@keyframes``, ``@media``
+and ``@supports``) that starts a prelude, or a statement that ends at a ``;`` or
+at the end of the stylesheet. Before it reads them, it fails
 unless sheet_problems() reads each of SHEET_CASES as that case expects, and
 unless stylesheet_problems(), which compares the committed stylesheets with
 RULE_PIN, gives each of PIN_CASES, on a copy of the 4 stylesheets and RULE_PIN
@@ -603,7 +606,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "f5498606ba1e9080fbb7b21411d994f102cdb2b4031f40f2262f91f83ab3816d"
+GATE_SHA256 = "86cd8df360970805ebd18c7e34ef61b669072b11e70bbc5715a45d6dcc62992b"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -666,17 +669,17 @@ SITE_VERSION = json.loads((REPO_ROOT / RELEASE_JSON).read_bytes().decode("utf-8"
 HOSTED_ZIP = f"site/downloads/cleanlanguage-{SITE_VERSION}.zip"
 # The 11k and the 8k instruction file.
 MD_FILES = ("site/downloads/cleanlanguage-instructions-11k.md", "site/downloads/cleanlanguage-instructions-8k.md")
-# The 4 stylesheets are copied too, so that the copy holds the files under site/assets/ that the page links, and
-# occupied() of check 7 finds them. The gate does not read their url(), and a stylesheet that the page links and the
-# copy lacks does not fail it.
+# The 4 stylesheets are copied too, so that occupied() of check 7 finds them. The gate does not read their url(), and
+# a stylesheet that the page links and the copy lacks does not fail it.
 FILES = [PAGE, HEADERS, REDIRECTS, RELEASE_JSON, OUTLINE, "tools/check-headers.py",
          "tools/check-inline-code.py", "tools/check-baseline-pin.py", ".baseline/pin.toml",
          "site/assets/baseline/fonts.css", "site/assets/baseline/palettes.css", "site/assets/baseline/baseline.css",
          "site/assets/site.css",
          # The full instruction file, whose size the page states, and the hosted skill zip, where the committed tree
-         # holds it, whose size the page states too: the gate's outline_values() reads the zip and asks the size of
-         # the full file. The 11k and the 8k instruction file, which the page links and whose limits it states: the
-         # gate's link_problems() and size_problems() read the 3 files, and size_problems() the zip.
+         # holds it, whose size the page states too: the gate's outline_values() asks the size of the full file and,
+         # while the record holds a published checksum, reads the zip. The 11k and the 8k instruction file, which the
+         # page links and whose limits it states: the gate's link_problems() asks os.lstat() for the kind of the 3
+         # files, and size_problems() reads them and, while the record holds a published checksum, the zip.
          "site/downloads/cleanlanguage-instructions.md", MD_FILES[0], MD_FILES[1],
          *(name for name in (HOSTED_ZIP,) if (REPO_ROOT / name).is_file())]
 # The meta and link elements, by the gate's head_key(), whose attribute here the gate's HEAD_PIN leaves free (None):
@@ -805,7 +808,7 @@ DOC_ALONE = "site/install/index.html: in the div.doc that check 1 pins, read wit
 INLINE_CODE = "the site's own pages must not use inline code (template specification, section 5)"
 # The gate's words for a page that does not hold exactly 4 stylesheet links.
 SHEET_COUNT = "stylesheet links, not 4"
-# The words of the gate's docstring for the residual of each of RESIDUALS, a link outside div.doc with another address.
+# The words of the gate's docstring for a residual of RESIDUALS, a link outside div.doc with another address.
 OUTSIDE_LINK = "the address of a link in ``header.mast`` or in the footer may change and the gate still passes"
 # The words of the gate's docstring for 2 more residuals: a part that an edit takes out of div.doc and out of the
 # outline together, where no rule asks for it, and a control character written as a numeric character reference.
@@ -1006,7 +1009,8 @@ NAME_CHAR = re.compile(r"[\w\u0080-\U0010ffff-]")
 # reads as an empty comment, /**/, which keeps the boundary: deleted, it could join 2 tokens, and as a space it could
 # add 1 (calc(1px/**/-/**/2px) is not calc(1px - 2px)).
 OWN_TOKENS = "()[]{},:;"
-# A custom property that a var() names, compared with regard to case, as CSS compares them (--PAD is not --pad).
+# A custom property that a var( in lower case names, compared with regard to case, as CSS compares them (--PAD is not
+# --pad).
 VAR_NAME = re.compile(r"var\([ \t\n\r\f]*(--[\w\u0080-\U0010ffff-]+)")
 # The class selectors of a compound selector, and the type selector or * that starts it, once what sits in its
 # brackets and parentheses is dropped (can_match); an id, a pseudo-class or a pseudo-element constrains nothing here.
@@ -1014,7 +1018,8 @@ CLASS_NAME = re.compile(r"\.([\w\u0080-\U0010ffff-]+)")
 TYPE_NAME = re.compile(r"[\w\u0080-\U0010ffff-]+|\*")
 # The at-rules css_rules() reads through: those the stylesheets use, which only say when the rules inside them apply
 # or hold no rule for an element. Any other (@import, which loads rules it never sees, or @scope, whose :scope and
-# bare declarations apply to an element its prelude names, say) makes the stylesheet unreadable.
+# bare declarations apply to an element its prelude names, say) that starts a prelude, or a statement that ends at a
+# ";" or at the end of the stylesheet, makes the stylesheet unreadable.
 AT_RULES = ("container", "font-face", "keyframes", "media", "supports")
 URL_START = re.compile(r"url\(\s*", re.I)
 # A string as css_rules() reads it: a backslash escapes the character after it, so a quote after an odd run of
@@ -1252,8 +1257,7 @@ def whole_site(root: Path) -> None:
 
 
 def target(rest: str, source: str = "/assets/baseline/logos/aiqt-zz.svg"):
-    """A rule of source, an exact path that nothing in the copy occupies, followed by rest, after the committed
-    rules."""
+    """A rule of source followed by rest, after the committed rules."""
     return append(REDIRECTS, f"{source} {rest}\n")
 
 
@@ -1479,7 +1483,7 @@ def change_line(marker: str, change):
 
 def follow(old: str, new: str, line: str, written: str):
     """Change old to new on the page and line to written in the outline, so that the outline holds the page as the
-    case leaves it, and only a rule of what the content means can refuse the edit."""
+    case leaves it."""
     return both(edit(PAGE, old, new), edit(OUTLINE, line, written))
 
 
@@ -1642,10 +1646,8 @@ class Whole(str):
 
 
 # All that the gate writes when it passes, but its last line feed.
-PASS_MESSAGE = Whole("Every check of this gate passes.\nOf the address of a link in the header or the footer this gate "
-                     "holds only 1 that ends in .zip or .sha256 or starts with /downloads/ or #, a javascript: URL "
-                     "and a ?v= token under /assets/baseline/; tools/build-site.py --check compares the built page "
-                     "with a fresh build.")
+PASS_MESSAGE = Whole("Every check of this gate passes.\nThis gate does not hold every address of a link in the header "
+                     "or the footer; tools/build-site.py --check compares the built page with a fresh build.")
 CASES = [
     ("the committed tree", None, (0, PASS_MESSAGE)),
     # The outline compare: the gate names the first place at which the content of div.doc differs from the node lines
@@ -2060,8 +2062,8 @@ CASES = [
       if HOSTED_ZIP in FILES and not PUBLISHED else []),
     # hash_fold_problems(): with a published checksum the 2 hash commands name the zip of the record and the
     # checksum link is that zip's; with the placeholder the page links no .sha256 file; in either state the page
-    # shows no checksum value and no element with the class sum. The cases of each state run in that state, and
-    # the case of the record set to the other state runs in both.
+    # shows no checksum value and no element with the class sum. The cases of each state run in that state, 1 of them
+    # with the record set to the other state; the case above with the record so set, the page as built, runs in both.
     *([("the Windows hash command naming the zip of another version, the outline following",
         follow(f"Get-FileHash cleanlanguage-{SITE_VERSION}.zip", f"Get-FileHash cleanlanguage-{SUM_VERSION}.zip",
                '"Get-FileHash {zip_name} -Algorithm SHA256"', f'"Get-FileHash cleanlanguage-{SUM_VERSION}.zip -Algorithm SHA256"'),
@@ -2406,7 +2408,7 @@ CASES = [
         follow("<summary>If you want to validate", "<summary>\u2714\ufe0f If you want to validate",
                '. 3 "If you want to validate', '. 3 "\\u2714\\ufe0f If you want to validate'),
         (1, ("a summary holds the character U+FE0F" + UNSEEN_CHAR,))),
-    # A span with the class vh around the first plugin line, or around 2 words of the chat block: the list of what
+    # A span with the class vh around the first plugin line, or around 1 word of the chat block: the list of what
     # may hide refuses each, and the first leaves its pre and the element that its Copy button names with no text
     # that shows.
     ("the first plugin line in a span with the class vh, the outline following",
@@ -2414,7 +2416,7 @@ CASES = [
                f'. 4 code id="plugin-add"\n. 5 "{PLUGIN_ADD}"', f'. 4 span class="vh"\n. 5 code id="plugin-add"\n. 6 "{PLUGIN_ADD}"'),
         (1, ('<span class="vh"' + HIDES, COPY_BLOCK + "plugin-add" + NOT_SEEN,
              "the element with the id plugin-add" + COPY_NAMED + NOT_SEEN))),
-    ("2 words of the chat block in a span with the class vh, the outline following",
+    ("1 word of the chat block in a span with the class vh, the outline following",
         follow('your instructions">## CleanLanguage: the', 'your instructions">## <span class="vh">CleanLanguage: </span>the',
                '. 5 "## CleanLanguage: the standard for all writing"',
                '. 5 "## "\n. 5 span class="vh"\n. 6 "CleanLanguage: "\n. 5 "the standard for all writing"'),
@@ -2597,13 +2599,14 @@ CASES = [
              "the element with the id plugin-get" + COPY_NAMED + NOT_SEEN,
              DOC_ALONE + COPY_NO_ID.format("plugin-get", 1)))),
     # What stands around div.doc: the main holds div.wrap alone and that holds div.doc alone, each element around
-    # div.doc carries exactly its attributes and values, and no text sits directly in the body, main or div.wrap.
+    # div.doc carries exactly its attributes and values, and no text other than whitespace sits directly in the body,
+    # main or div.wrap.
     # The class vh on div.wrap hides all that it holds, so shown_problems() names each part that it reads too.
     ("div.wrap with a further class", edit(PAGE, '<div class="wrap"><div class="doc">',
         '<div class="wrap vh"><div class="doc">'), (1, (ANCESTORS, NOT_SEEN, NO_FILES))),
     # The page holds 1 element with the class doc, the div.doc that check 1 pins, and the outline and rule j read
     # that one: with an empty div of that class first in header.mast, or with that class on a span of the footer,
-    # the gate names the 2nd element and nothing of the outline; and with that div and the words of the h1 in a
+    # the gate counts 2 such elements and names nothing of the outline; and with that div and the words of the h1 in a
     # span with the class vh, the outline following those words, it names that span too.
     ("an empty div with the class doc first in header.mast", edit(PAGE, MAST, MAST + '<div class="doc"></div>'),
         (1, (DOC_COUNT,))),
@@ -3040,8 +3043,8 @@ CASES = [
     ("the install page missing", remove(PAGE), 3),
     ("the headers file missing", remove(HEADERS), 3),
     ("a policy on another rule", edit(HEADERS, "/sitemap.xml\n", "/sitemap.xml\n  Content-Security-Policy: default-src 'none'\n"), 1),
-    # Under a pattern that reaches_page() does not read as able to match an install page, only the branches for
-    # X-Content-Security-Policy and for a detached policy refuse these lines.
+    # Under a pattern for which reaches_page() is False, only the branches for X-Content-Security-Policy and for a
+    # detached policy refuse these lines.
     ("an X-Content-Security-Policy line on the sitemap only",
         edit(HEADERS, "/sitemap.xml\n", "/sitemap.xml\n  X-Content-Security-Policy: default-src 'none'\n"),
         (1, "names X-Content-Security-Policy under /sitemap.xml; only Content-Security-Policy carries the policy")),
@@ -3597,7 +3600,7 @@ RESIDUALS = [
 # Faults to a copy of STYLESHEETS and PIN_FILE for stylesheet_problems(), the comparison of the committed stylesheets
 # with RULE_PIN, and the words that its problems must hold, each in 1 of them; none for none. Each rule is named as
 # that comparison names it: a pinned rule by its file name and preludes, a rule the pin does not hold by its text.
-# BASELINE_SHEET is the stylesheet that the faults change. It is not named BASELINE, a name in VERSION_NAMES; see
+# BASELINE_SHEET is a stylesheet that faults change. It is not named BASELINE, a name in VERSION_NAMES; see
 # version_binding_problems().
 BASELINE_SHEET = STYLESHEETS[2]
 INLINE_RULE = ".btn.inline { position: static; display: inline-block; text-decoration: none; margin: 0 0.6rem 0.6rem 0; }"
@@ -3647,20 +3650,19 @@ def css_rules(css: str) -> tuple[list[tuple[str, str, tuple[str, ...]]], str]:
     at-rules being the preludes of the at-rules whose blocks hold it, outermost first, and "" or the 1 problem that
     makes it unreadable.
 
-    It normalizes only CSS whitespace and comments. Outside a string, each run of CSS whitespace reads as 1 space,
-    and none at either end of a prelude or a block; a comment reads as nothing beside CSS whitespace, at either end of
-    a prelude or a declaration, or beside a character of OWN_TOKENS (but a "(" after a NAME_CHAR), and as an empty
-    comment, /**/, between any other 2 characters, so that the boundary it keeps between 2 tokens stays
+    It normalizes only CSS whitespace and comments. Outside a string and an unquoted url(), each run of CSS whitespace
+    reads as 1 space, and none at either end of a prelude or a block; a comment reads as nothing beside CSS whitespace,
+    at either end of a prelude or a declaration, or beside a character of OWN_TOKENS (but a "(" after a NAME_CHAR), and
+    as an empty comment, /**/, between any other 2 characters, so that the boundary it keeps between 2 tokens stays
     (var/**/(--pad) does not read as var(--pad), 1 function, and @media/**/screen reads as itself); a string stays as
     written, in its own quotes. So a comment ends at the first "*/" and opens nowhere inside a string, a string ends
     at its next unescaped quote and opens nowhere inside a comment, and no brace, ";" or comment opener in either
     delimits anything. It fails closed on what it does not model: an unclosed comment, a comment between 2 NAME_CHAR
-    in a selector, a string that a line break, escaped or not, or its end leaves open, a backslash outside a string,
-    "<!--" or "-->", an unquoted url() holding a quote, a "(", a brace, a backslash or a line break, a brace inside
-    brackets or
-    parentheses, unbalanced braces, brackets or parentheses, a rule inside a rule (CSS nesting), and an at-rule outside
-    AT_RULES. The character before a comment is the last one read before it and before the empty comments that
-    adjacent comments left, so a run of adjacent comments between 2 NAME_CHAR in a selector fails too."""
+    in a selector, a string that a line break, escaped or not, or its end leaves open, a backslash, "<!--" or "-->"
+    outside a string, a comment and an unquoted url(), an unquoted url() holding a quote, a "(", a brace, a backslash or
+    a line break, a brace inside brackets or parentheses, unbalanced braces, brackets or parentheses, and a rule inside
+    a rule (CSS nesting). The character before a comment is the last one read before it and before the empty comments
+    that adjacent comments left, so a run of adjacent comments between 2 NAME_CHAR in a selector fails too."""
     rules: list[tuple[str, str, tuple[str, ...]]] = []
     blocks: list[list[str]] = []
     brackets: list[str] = []
@@ -3784,8 +3786,7 @@ def can_match(prelude: str, classes: dict[str, set[str]]) -> bool:
     may carry; any element may carry none), read by the subject of each selector, its last compound selector, and
     conservatively: what it does not read by names and classes (a combinator and what comes before it, an attribute
     selector, an id, a pseudo-class with or without arguments, :has(), :is() and :not() among them, and a
-    pseudo-element) is taken to match, and a namespace makes the selector match. What sits in a string counts for
-    nothing (blank_strings)."""
+    pseudo-element) is taken to match. What sits in a string counts for nothing (blank_strings)."""
     for selector in split_outside(prelude, ","):
         subject = split_outside(selector.strip(" "), " >+~")[-1]
         depth, kept = 0, []
@@ -3818,10 +3819,10 @@ def rule_text(prelude: str, declarations: str, at_rules: tuple[str, ...]) -> str
 def rule_pins(sheets: list[tuple[str, str]], classes: dict[str, set[str]]) -> tuple[list[tuple[str, str]], list[str]]:
     """The rules of sheets, as (path, css) pairs read together, that the pin holds, in order, each as its name (its
     file name, ": " and the preludes before its declarations) and its text ("<path>: <rule>"), and the problems of the
-    stylesheets that css_rules() cannot read. It holds every rule that can_match() reads as able
-    to match an element of classes, every keyframe among them (from, to or a percentage carries no class), every
-    @font-face rule, and every rule that sets a custom property that a rule it holds names in var(), until no more
-    is added."""
+    stylesheets that css_rules() cannot read or that hold no rule. It holds every rule with no "@" at the start of its
+    prelude that can_match() reads as able to match an element of classes, every @font-face rule that holds a
+    declaration, and every rule that sets a custom property that a rule it holds names after var( in lower case, until
+    no more is added."""
     problems: list[str] = []
     read: list[tuple[str, tuple[str, str, tuple[str, ...]]]] = []
     for relative, css in sheets:
@@ -3847,14 +3848,14 @@ def rule_pins(sheets: list[tuple[str, str]], classes: dict[str, set[str]]) -> tu
 def pin_lines(held: list[tuple[str, str]]) -> list[str]:
     """Each rule as RULE_PIN holds it: the first 16 hexadecimal digits of the sha256 of its text, as UTF-8, then a space
     and its name. 64 bits tell apart the changes this pin guards against, honest edits; tools/check-baseline-pin.py
-    pins each whole stylesheet by its full sha256."""
+    pins each whole stylesheet of the baseline by its full sha256."""
     return [f"{hashlib.sha256(text.encode('utf-8')).hexdigest()[:16]} {name}" for name, text in held]
 
 
 def sheet_problems(sheets: list[tuple[str, str]], classes: dict[str, set[str]], pin: list[str]) -> list[str]:
-    """For the stylesheets sheets, as (path, css) pairs read together: css_rules() can read each, and rule_pins() gives
-    exactly the rules of pin, in its order; each rule it gives that pin does not hold there, and each rule of pin it
-    does not give there, is a problem."""
+    """For the stylesheets sheets, as (path, css) pairs read together: css_rules() reads a rule in each, and rule_pins()
+    gives exactly the rules of pin, in its order; where it reads a rule in each, each rule it gives that pin does not
+    hold there, and each rule of pin it does not give there, is a problem."""
     held, problems = rule_pins(sheets, classes)
     return problems or diff_problems(pin, held)
 
@@ -3933,8 +3934,8 @@ def committed_rules(root: Path = REPO_ROOT) -> tuple[list[str], list[str]]:
 
 
 def stylesheet_problems(root: Path = REPO_ROOT) -> list[str]:
-    """The rules of STYLESHEETS under root that can_match() reads as able to match an element of pinned_classes()
-    are exactly those of PIN_FILE under root (RULE_PIN, for the committed tree)."""
+    """The rules of STYLESHEETS under root that rule_pins() holds for the classes of pinned_classes() are exactly
+    those of PIN_FILE under root (RULE_PIN, for the committed tree)."""
     held, problems = committed_rules(root)
     try:
         pin = (root / PIN_FILE).read_text(encoding="utf-8").splitlines()
@@ -3946,7 +3947,7 @@ def stylesheet_problems(root: Path = REPO_ROOT) -> list[str]:
 
 def pin_case_problems(files: list[str] = STYLESHEETS + [PIN_FILE]) -> list[str]:
     """stylesheet_problems(), on a copy of files (STYLESHEETS and PIN_FILE by default) with the fault of each of
-    PIN_CASES, gives problems that hold each of its words, or none where it gives none; a fault whose text the copy does
+    PIN_CASES, gives problems that hold each of its words, or none where it gives none; an edit whose text the copy does
     not hold is a problem. A copy that cannot be made, of a file that is missing or unreadable, say, is named once, as 1
     problem rather than a traceback, and no further case is run."""
     problems: list[str] = []
@@ -3993,8 +3994,8 @@ def diff_problems(pin: list[str], held: list[tuple[str, str]]) -> list[str]:
 def head_pin_problems(loader=load_gate) -> list[str]:
     """The gate's HEAD_PIN holds exactly the meta, link and base elements that the committed page carries, by the
     gate's head_key(), each with every attribute it carries and that attribute's value, None only where
-    FREE_HEAD_VALUES leaves it free, so that the pin cannot be widened unnoticed; the elements of 1 key carry the same
-    attributes, with the same values where they are not free."""
+    FREE_HEAD_VALUES leaves it free; the elements of 1 key carry the same attributes, with the same values where they
+    are not free."""
     try:
         gate = loader()
         found: dict = {}
@@ -4019,7 +4020,7 @@ def head_pin_problems(loader=load_gate) -> list[str]:
 def header_pin_problems(loader=load_gate) -> list[str]:
     """The gate's INSTALL_HEADERS holds, for each URL pattern of the committed site/_headers that the gate's
     reaches_page() reads as able to match the install page or a file the page loads, exactly the headers and values
-    that the file sets there, and no detach, so that the header pin cannot be widened unnoticed."""
+    that the file sets there, and no detach."""
     try:
         gate = loader()
         entries = gate.load_tool("check-headers.py").parse((REPO_ROOT / HEADERS).read_text(encoding="utf-8"))
@@ -4041,8 +4042,8 @@ def header_pin_problems(loader=load_gate) -> list[str]:
 def page_attribute_pin_problems(loader=load_gate) -> list[str]:
     """The gate's PAGE_ATTRIBUTES holds, for each tag, exactly the attributes that the committed page gives an element
     of that tag, anywhere on it, or that an element line of the outline gives it, in either state, and no tag whose
-    elements carry none, so that the pin cannot be widened unnoticed. The outline is read too because the page is
-    committed in 1 release state, and the outline holds the lines of both."""
+    elements carry none. The outline is read too because the page is committed in 1 release state, and the outline
+    holds the lines of both."""
     try:
         gate = loader()
         found: dict[str, set[str]] = {}
@@ -4062,8 +4063,7 @@ def page_attribute_pin_problems(loader=load_gate) -> list[str]:
 
 
 def page_tag_pin_problems(loader=load_gate) -> list[str]:
-    """The gate's PAGE_TAGS holds exactly the tags of the elements of the committed page, anywhere on it, so that
-    the pin cannot be widened unnoticed."""
+    """The gate's PAGE_TAGS holds exactly the tags of the elements of the committed page, anywhere on it."""
     try:
         gate = loader()
         found = {element["tag"] for relative in (PAGE,)
@@ -4127,7 +4127,7 @@ def outline_print_problems() -> list[str]:
 
 def reading_problems() -> list[str]:
     """The gate's has_visible_text() and load_path(), run in this process apart from the pins: has_visible_text()
-    reads text of only U+034F, U+0000 or U+200B as not visible, and load_path() reads a load target as a path from
+    reads U+034F, U+0000 and U+200B before U+034F as not visible, and load_path() reads a load target as a path from
     the site's root, refusing a . or .. segment even where the path it names is pinned, so its refusal does not rest
     on the pin alone."""
     try:
@@ -4436,7 +4436,7 @@ def run_rule_case_problems() -> list[str]:
     return problems
 
 
-# Check 7: for each class of character that redirect_break() of the gate refuses (True) or allows (False), 1 character
+# Check 7: for each class of character that redirect_break() of the gate refuses (True) or allows (False), characters
 # of it. The line feed is among them: redirect_problems() splits site/_redirects at each line feed, so no case that
 # runs the gate gives it one, and only this call checks that it is allowed.
 BREAK_CHARACTERS = (
@@ -4509,16 +4509,14 @@ READER_SHA256 = {
 # Check 7: the fields of the syntax tree that hold a string but bind or declare no name, each as the name of the class
 # of its node and of the field: an attribute, the kind and the value of a constant, the source text of an
 # interpolation, the keywords of a class pattern, the tag of a type: ignore comment and the keyword of a call.
-# binding_sites() reads each other string that a node other than an import or its aliases holds, but in a type comment,
-# as a name that the node binds or declares, so that it fails closed: an entry left out here makes it find more, not
-# less.
+# binding_sites() fails closed: an entry left out here makes it find more, not less.
 UNBOUND_FIELDS = frozenset({("Attribute", "attr"), ("Constant", "kind"), ("Constant", "value"),
                             ("Interpolation", "str"), ("MatchClass", "kwd_attrs"), ("TypeIgnore", "tag"),
                             ("keyword", "arg")})
 
 
 def binding_sites(tree: ast.Module) -> dict[str, list[int]]:
-    """Each name that the source of tree binds or declares anywhere, at any depth and in any scope, with the line of
+    """Each name that the source of tree binds or declares by name, at any depth and in any scope, with the line of
     each node that does, found by walking the whole syntax tree: a name node that is not read (ast.Load), the name
     that an import binds for each of its aliases (its asname, or else the 1st part of its dotted name) and no other
     field of an import or of an alias, such as the module of a from import, and each other string that a node other
@@ -4529,7 +4527,7 @@ def binding_sites(tree: ast.Module) -> dict[str, list[int]]:
     ast module, and binding_pin_problems() against literals apart from the generator. The walk reads every
     node, so it finds each at the top level, in the body of a def, an async def or a class and in a scope
     nested inside another. pin_value_problems() holds it with SECOND_BINDINGS and LINE_BINDINGS, and
-    binding_form_problems() holds it, through the reader pin, with each form at each depth of BINDING_DEPTHS."""
+    binding_form_problems() holds it, through the reader pin, with each placement of binding_placements()."""
     found: dict[str, list[int]] = collections.defaultdict(list)
     for node in ast.walk(tree):
         if isinstance(node, ast.Name):
@@ -4559,7 +4557,7 @@ def reader_names(source: bytes) -> tuple[tuple[str, ...], tuple[str, ...]]:
     """READER_NAMES and READER_GLOBALS as the gate's source gives them: from READER_ROOT, each name that a function
     defined at the top level of the gate reads as a global, in its body by the symbol table that Python's compiler
     builds and in its decorators and defaults by the syntax tree, and that the gate binds at its top level or declares
-    global; a function so read is read in turn, and each other such name is a global. A name that the gate binds
+    global; a def so read is read in turn, and each other such name is a global. A name that the gate binds
     nowhere, such as a builtin or __file__, which the loader sets, is not read."""
     tree = ast.parse(source)
     table = symtable.symtable(importlib.util.decode_source(source), str(GATE), "exec")
@@ -4589,7 +4587,8 @@ def reader_names(source: bytes) -> tuple[tuple[str, ...], tuple[str, ...]]:
 
 
 def top_statements(tree: ast.Module, name: str) -> list[ast.stmt]:
-    """The statements at the top level of tree that bind name: a def or a class, an assignment to it and an import."""
+    """The statements at the top level of tree that are a def or a class named name, an assignment with a name node of
+    name in a target, or an import whose asname, or else the 1st part of its dotted name, is name."""
     found: list[ast.stmt] = []
     for statement in tree.body:
         if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
@@ -4651,8 +4650,8 @@ def plain_data(value) -> bool:
 
 
 def pin_value(value) -> str:
-    """A value of the gate as reader_pin_text() writes it: a pattern by its text and flags, a module or a class by its
-    name, a path by its place in this repository and plain data (plain_data()) by repr(), each kind matched as the
+    """A value of the gate as reader_pin_text() writes it: a pattern by its text and flags, a module, a class or a path
+    by its name and plain data (plain_data()) by repr(), each kind matched as the
     exact type of the value, compared by identity with a type that this test captured when it was imported
     (PLAIN_TYPES, PLAIN_CONTAINERS, PIN_KINDS). The exact type of a value is read with the builtin type(), which a
     rebinding of a builtin can change, a class that the reader pin does not see (residual 2 of the module docstring).
@@ -4686,9 +4685,10 @@ def pin_value(value) -> str:
 
 def reader_pin_text(statement: ast.stmt, value) -> str:
     """What READER_SHA256 holds for a pinned name: the syntax tree of the statement of the gate that binds it, with no
-    line numbers and with the docstring of a def or a class left out, and its value as the loaded gate holds it: the
-    value of a name that a def binds by the type of each wrapper around it and by its defaults, and any other value by
-    pin_value(), so that a value that a def does not bind does not pass as a function by having __wrapped__."""
+    line numbers and with the docstring of a def or a class left out, and its value as the loaded gate holds it: a
+    function, or a value with __wrapped__, that a def or an async def binds by the type of each wrapper around it and
+    by its defaults, and any other value by pin_value(), so that a value that a def does not bind does not pass as a
+    function by having __wrapped__."""
     if (isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
             and ast.get_docstring(statement, clean=False) is not None):
         statement = copy.copy(statement)
@@ -4712,18 +4712,18 @@ def reader_pin_problems(source: bytes | None = None) -> list[str]:
     unless the names that reader_names() gives are READER_NAMES and READER_GLOBALS, naming each list and each name that
     it lacks or holds more; unless READER_SHA256 holds exactly those names, naming each name that it lacks or holds
     more; for a star import; for each name that the source binds other than exactly once, by a statement at its top
-    level; for each function that the loaded gate binds to anything but the function that its def makes: a function,
-    with that def's own code object, the gate's globals and no closure; for each name whose value pin_value() refuses
-    (UnpinnableValue); and for each name whose reader_pin_text() does not hash to its digest in READER_SHA256. In place
-    of all of these, 1 problem that names the error, if reading the source or loading the gate raises an exception or
-    SystemExit: a source that does not parse or compile, a gate from which reader_names() cannot derive the names, or
-    a gate whose code raises when it loads. each_name_control_problems() holds each of these rules for every name
-    that it is stated for, and the problem that names the error as exactly 1 problem for a SyntaxError, a ValueError,
-    a SystemExit and a KeyError. binding_form_problems() holds the rule of a binding exactly 1 time, by a statement at
-    the top level, for every name with each form of BINDING_FORMS at each depth of BINDING_DEPTHS; a check that skips
-    a binding by another trait of it, the traits that residual 4 of the module docstring names, or an error path that
-    gives more than 1 problem for another error, is held by no finite set of gates (residual 4 of the module
-    docstring)."""
+    level; for each function that the loaded gate binds, under its wrappers (__wrapped__), to anything but the function
+    that its def makes: a function, with that def's own code object, the gate's globals and no closure; for each name
+    whose value pin_value() refuses (UnpinnableValue); and for each name whose reader_pin_text() does not hash to its
+    digest in READER_SHA256. In place of all of these, 1 problem that names the error, if reading the source or loading
+    the gate raises an exception or SystemExit: a source that does not parse or compile, a gate from which
+    reader_names() cannot derive the names, or a gate whose code raises when it loads. each_name_control_problems()
+    holds each of these rules for every name that it is stated for, and the problem that names the error as exactly 1
+    problem for a SyntaxError, a ValueError, a SystemExit and a KeyError. binding_form_problems() holds the rule of a
+    binding exactly 1 time, by a statement at the top level, for every name with each placement of binding_placements();
+    a check that skips a binding by another trait of it, the traits that residual 4 of the module docstring names, or an
+    error path that gives more than 1 problem for another error, is held by no finite set of gates (residual 4 of the
+    module docstring)."""
     try:
         source = GATE_BYTES if source is None else source
         tree, code = ast.parse(source), compile(source, str(GATE), "exec", dont_inherit=True)
@@ -4836,7 +4836,7 @@ LINE_BINDINGS = (("{name} = (); del {name}\n", [1, 1]), ("{name} = (lambda {name
                  ("match ():\n    case [{{**{name}}}, {name}]: pass\n", [2, 2]), ("{name} = ()\ndel {name}\n", [1, 2]),
                  ("{name} = ()\nfrom {name} import qz\n", [1]), ("{name} = ()\nimport {name} as qz\n", [1]))
 # Check 7: 2nd bindings of PIN_NAME that pin_value_problems() adds to the committed gate, each of which leaves 1
-# statement at the gate's top level that binds PIN_NAME and leaves its value as it was, so that the reader pin must
+# statement that top_statements() gives for PIN_NAME and leaves its value as it was, so that the reader pin must
 # fail by the lines at which binding_sites() finds PIN_NAME, not by its count of statements: each as True, put on the
 # line of PIN_NAME's statement before it, or False, put after the gate's last line, its text, and the line of its text
 # that binds PIN_NAME, counted from 1. On that line: an assignment expression, a comprehension and a lambda
@@ -4846,13 +4846,13 @@ GATE_BINDINGS = ((True, "({name} := ()); ", 1), (True, "[{name} for {name} in ()
                  (True, "(lambda {name}: 0); ", 1), (False, "\nif False:\n    {name} = ()\n", 3),
                  (False, "\nfor {name} in ():\n    pass\n", 2), (False, "\ndef qz({name}):\n    pass\n", 2))
 # Check 7: the kinds of scope that hold a statement, other than the top level, in which binding_form_problems() puts
-# each form of BINDING_FORMS, each as its code, its words and its head, in which "{}" is z for the outer of 2 scopes
+# forms of BINDING_FORMS, each as its code, its words and its head, in which "{}" is z for the outer of 2 scopes
 # and y for the inner: a def, an async def and a class. binding_depths() makes the depths of BINDING_DEPTHS from them.
 BINDING_SCOPES = (("D", "a def", "def q{}():\n"), ("A", "an async def", "async def q{}():\n"),
                   ("C", "a class", "class Q{}:\n"))
 # Check 7: for each need that an entry of BINDING_FORMS names, the codes of the innermost scopes, M for the top level
 # and those of BINDING_SCOPES, in which Python compiles a form with that need, and the reason that it refuses the form
-# in each other scope. binding_inventory_problems() holds each reason: each placement that it leaves out must fail to
+# in each other scope. binding_inventory_problems() holds the scopes: each placement that it leaves out must fail to
 # compile, and each other placement must compile.
 BINDING_NEEDS = {"": ("MDAC", ""),
                  "async": ("A", "Python compiles an async for, an async with and an async list, set or dict "
@@ -4862,9 +4862,9 @@ BINDING_NEEDS = {"": ("MDAC", ""),
 
 
 def binding_depths() -> tuple[tuple[str, str, str, int, str], ...]:
-    """The depths at which binding_form_problems() puts each form of BINDING_FORMS, made from BINDING_SCOPES and not
-    listed by hand: the top level, inside a false conditional, each kind of scope of BINDING_SCOPES alone at the top
-    level and each nesting of 2 of them, the 1st named the outer; the module docstring states the count of depths.
+    """The depths at which binding_form_problems() puts forms of BINDING_FORMS: the top level, inside a false
+    conditional, each kind of scope of BINDING_SCOPES alone at the top level and each nesting of 2 of them, the 1st
+    named the outer; the module docstring states the count of depths.
     Each is its code, the codes of its scopes, outer first, or M for the top level; its words; its head; the number of
     indents of a form inside that head; and the code of its innermost scope, by which BINDING_NEEDS says whether Python
     compiles a form there. A class whose body runs when the gate loads, one at the top level or inside 1 there, holds
@@ -4887,7 +4887,7 @@ def binding_depths() -> tuple[tuple[str, str, str, int, str], ...]:
 
 def binding_forms() -> tuple[tuple[str, str, str], ...]:
     """The forms by which Python source binds or declares a name, made as the product of each binding node and each
-    parent node that holds it, not listed form by form: each as its words, its text, which binds {name} exactly 1 time
+    parent node that holds it: each as its words, its text, which binds {name} exactly 1 time
     on each line that holds {name}, and its need, a key of BINDING_NEEDS. They are a name as the target, alone, inside
     a tuple, inside a list and starred, of an assignment, a for, an async for, a with and an async with, and alone,
     inside a tuple and inside a list, of a del statement; the 2nd target of a chained assignment, an augmented and an
@@ -4896,14 +4896,14 @@ def binding_forms() -> tuple[tuple[str, str, str], ...]:
     class and a type alias; the target of a list, a set, a dict and a generator comprehension, each sync and async; a
     capture, an as pattern, a star and the rest of a mapping pattern in each kind of pattern that holds a pattern (the
     case itself, a sequence, a value of a mapping, a class pattern by position and by keyword, an as pattern and an
-    or pattern), a star only in a sequence, since Python compiles it nowhere else (INVENTORY_REFUSED); an import, a
-    dotted import, a from import, each with and without an asname where Python has both; a def, an async def and a
+    or pattern), a star only in a sequence, since Python compiles it nowhere else (INVENTORY_REFUSED); an import and
+    a from import, each with and without an asname, and a dotted import; a def, an async def and a
     class; an except and an except* clause; and the global and the nonlocal statement, which declare a name and which
     binding_sites() reads as a binding. The star import binds names that the source does not name, so it is not here:
     the reader pin refuses it apart. The global statement comes 1st, since Python refuses a global statement at the top
     level after a binding of the name there; and the form of the nonlocal statement also assigns the name in the def
     that encloses it, since Python refuses a nonlocal statement with no such binding. binding_inventory_problems()
-    holds that these forms hold every binding node in every parent node that the ast module gives for it."""
+    holds these forms against binding_inventory()."""
     forms = [("a global statement", "global {name}\n", "")]
     targets = (("a name as the target", "{name}", "{name}"), ("a name inside a tuple target", "qz, {name}",
                                                               "(qz, {name})"),
@@ -5149,7 +5149,7 @@ BINDING_PIN_REFUSED = 6
 # own field holds the name that it binds or declares; the statements of them, which a block of statements holds; and
 # the fields that hold a name node as a target, with its context, which the ast module does not give for a field, so
 # that they are listed from the language reference, "Naming and binding", and the grammar: binding_inventory_problems()
-# holds only that each is a field of its class.
+# holds that each is a field of its class.
 BINDING_NODES = (ast.arg, ast.alias, ast.ExceptHandler, ast.MatchAs, ast.MatchStar, ast.MatchMapping, ast.TypeVar,
                  ast.TypeVarTuple, ast.ParamSpec)
 BINDING_STATEMENTS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Global, ast.Nonlocal)
@@ -5201,8 +5201,8 @@ def pin_value_problems() -> list[str]:
     instance of a bare subclass, for each kind but those of FINAL_KINDS, and an object whose class gives the kind as
     its __class__, so that each kind test of pin_value() and plain_data() must match the exact type; a problem for
     each such subclass that cannot be made, for each kind of FINAL_KINDS that Python lets a class subclass, and for
-    each kind of FINAL_KINDS that is in none of the 3 tuples; unless reader_pin_text() raises it for a value with
-    __wrapped__ that a statement other than a def binds; unless binding_sites() finds PIN_NAME bound or declared
+    each kind of FINAL_KINDS that is in none of the 3 tuples; unless reader_pin_text() raises it for a subclass of dict
+    with __wrapped__ that an assignment binds; unless binding_sites() finds PIN_NAME bound or declared
     exactly 2 times in each source of SECOND_BINDINGS after a statement that binds it, and at exactly the lines that
     LINE_BINDINGS gives for each of its sources; unless reader_pin_problems(), given the committed gate with each
     source of GATE_BINDINGS added, gives exactly 1 problem, which starts by naming the lines at which the gate binds
@@ -5554,12 +5554,12 @@ def binding_pairs() -> collections.Counter:
 def binding_inventory() -> set[tuple[str, str, str, bool]]:
     """Each way in which a node can bind or declare a name, read from the ast node classes of the ast module and the
     types of their fields (_fields, _field_types), apart from BINDING_FORMS: each as its parent node class, the field
-    of the parent that holds it, its own node class, with the context of a name node, and whether it is async. Each
-    node of BINDING_NODES in each field of each class whose type admits it; each name node in each field of
-    TARGET_FIELDS; and each statement of BINDING_STATEMENTS, whose parent is a block of statements ("block"). A node
-    that holds arguments, a with item, a comprehension or a case stands in for it as the parent, so that a parameter of
-    a def, of an async def and of a lambda, the target of an async and a sync comprehension of each kind and that of a
-    with and an async with are each a member of its own."""
+    that holds it, its own node class, with the context of a name node, and whether it is the target of an async
+    comprehension. Each node of BINDING_NODES in each field of each class whose type admits it; each name node in each
+    field of TARGET_FIELDS; and each statement of BINDING_STATEMENTS, whose parent is a block of statements ("block"). A
+    node that holds arguments, a with item, a comprehension or a case stands in for it as the parent, so that a
+    parameter of a def, of an async def and of a lambda, the target of an async and a sync comprehension of each kind
+    and that of a with and an async with are each a member of its own."""
     classes = {kind for kind in vars(ast).values() if isinstance(kind, type) and issubclass(kind, ast.AST)}
 
     def kinds(annotation) -> set[type]:
@@ -5624,8 +5624,8 @@ def binding_inventory_problems() -> list[str]:
     does not; for each member of INVENTORY_REFUSED that is not in binding_inventory(), or whose text Python compiles;
     for each class and field of TARGET_FIELDS that is not a field of that class; for each placement that Python does
     not compile alone; and for each form of BINDING_FORMS at each depth of BINDING_DEPTHS that BINDING_NEEDS leaves
-    out that Python compiles, naming the reason that BINDING_NEEDS gives. So a binding node left out of BINDING_FORMS in
-    any parent that the ast module gives for it, sync or async, fails, as does a placement left out with no reason. It
+    out that Python compiles, naming the reason that BINDING_NEEDS gives. So a member of binding_inventory(), sync or
+    async, that neither BINDING_FORMS nor INVENTORY_REFUSED holds fails, as does a placement left out with no reason. It
     reads the ast module of the Python that runs it, and the contexts of TARGET_FIELDS from that table (residual 4 of
     the module docstring)."""
     name = "qzbound"
@@ -5738,13 +5738,12 @@ def binding_form_problems(names: tuple[str, ...] | None = None) -> list[str]:
     time, read from the tables apart from binding_placements(), so that a placement that binding_placements() leaves
     out fails; and unless reader_pin_problems(), given binding_form_gate() of the name, gives exactly 1 problem, the
     problem that the gate binds the name at lines other than once, by a statement at its top level, and names in it
-    exactly the line of that statement and the line of each binding that a form of BINDING_FORMS adds at each depth of
-    BINDING_DEPTHS, each as many times as it binds the name there, so that a binding check that skips any 1 form, at
-    any 1 depth, for any 1 name, fails. Each problem names the form and the depth of each line that the reader pin does
-    not name, and each line that it names and no binding gives. It holds the forms and the depths that those 2 tables
-    give; a check that skips a binding by any other trait of it, the traits that residual 4 of the module docstring
-    names, is not held by any finite set of such gates and rests on review (residual 4 of the module docstring).
-    control_problems() holds its rules."""
+    exactly the line of that statement and the line of each binding that a placement of binding_placements() adds, each
+    as many times as it binds the name there, so that a binding check that skips any 1 placement, for any 1 name, fails.
+    Each problem names the form and the depth of each line that the reader pin does not name, and each line that it
+    names and no binding gives. It holds the forms and the depths that those 2 tables give; a check that skips a binding
+    by any other trait of it, the traits that residual 4 of the module docstring names, is not held by any finite set of
+    such gates and rests on review (residual 4 of the module docstring). control_problems() holds its rules."""
     gate = f"tools/{GATE.name}"
     problems: list[str] = binding_pin_problems() + binding_inventory_problems()
     pairs = binding_pairs()
@@ -5898,7 +5897,7 @@ def control_problems() -> list[str]:
     for each derived instance of a bare subclass of a kind that FINAL_KINDS does not name, and for the value with
     __wrapped__; with FINAL_KINDS rebound to (int, slice) and map added to PLAIN_TYPES, a problem for each kind of the 3
     tuples that the committed FINAL_KINDS names, whose bare subclass cannot be made, for int, whose subclass can, for
-    slice, which is in none of the 3 tuples, and for map, whose bare subclass cannot be made with no arguments; with
+    slice, which is in none of the 3 tuples, and for map, whose bare subclass cannot be called with no arguments; with
     binding_sites() rebound to a stand-in that finds no binding, to 1 that finds each binding 2 times and to 1 that
     finds the 1st binding of each name 1 more time, a problem for each of the 32 sources of SECOND_BINDINGS and for each
     of the 17 sources of LINE_BINDINGS; with binding_sites() rebound to a stand-in that finds only the 1st binding of
@@ -5942,8 +5941,8 @@ def control_problems() -> list[str]:
     binding of each name and to 1 that finds the 1st binding of each name 1 more time, a problem for each name of
     READER_NAMES and READER_GLOBALS and each source of SECOND_BINDINGS, so that its rule of exactly 2 times is held in
     both directions. A problem unless binding_form_problems() gives, with reader_pin_problems() rebound to a stand-in
-    that finds no problem, to 1 that gives each problem 2 times, to 1 that leaves out the 1st line that each problem
-    names, to 1 that leaves out the last, to 1 that names line 0 too and to 1 that names the last line 2 times, a
+    that finds no problem, to 1 that gives each problem 2 times, to 1 that leaves out the lowest line that each problem
+    names, to 1 that leaves out the highest, to 1 that names line 0 too and to 1 that names the highest line 2 times, a
     problem for each name. A problem unless pin_value_problems() and binding_form_problems(), with GATE_BYTES rebound to
     the gate with the statement of PIN_NAME renamed, so that it binds PIN_NAME by 0 statements, each give a problem that
     names that count. A problem unless rebound_problems() and expect() of this function each give exactly 1 problem,
@@ -6161,8 +6160,9 @@ def control_problems() -> list[str]:
                for problem in real_reader(source)])
     # The check of reader_pin_problems() that the names that reader_names() derives are exactly those written, held
     # with each list written with 1 name more and with 1 name fewer, and its check that the loaded gate binds each
-    # function to the function that its def makes, with that def's own code object and the gate's globals, held with
-    # READER_ROOT rebound in the loaded gate to a function with another code object and to 1 with other globals.
+    # function, under its wrappers, to the function that its def makes, with that def's own code object and the gate's
+    # globals, held with READER_ROOT rebound in the loaded gate to a function with another code object and to 1 with
+    # other globals.
     expect("reader_pin_problems() with READER_NAMES written with 1 name more and READER_GLOBALS with 1 fewer",
            reader_pin_problems, [(f"the gate gives {label} as ", ", not as written: ")
                                  for label in ("READER_NAMES", "READER_GLOBALS")],
@@ -6211,7 +6211,7 @@ def control_problems() -> list[str]:
 
     def moved(name: str, change):
         """A stand-in for pin_shared_gate() named name: its result with the text from the start of the 1st of the 3
-        statements that it moves to the end of their line replaced by change() of the texts of the 3 statements and of
+        statements of its layout to the end of their line replaced by change() of the texts of the 3 statements and of
         the rest of that line."""
 
         def build(source: bytes) -> bytes:
@@ -6359,9 +6359,9 @@ def control_problems() -> list[str]:
         return reader
 
     # The rules of binding_form_problems(): exactly 1 problem, and in it exactly the lines of the statement and of each
-    # binding, held with no problem, with each problem 2 times, with the 1st line of the gate's bindings, that of the
-    # global statement at the top level, left out, with the line of the statement, the last, left out, with line 0
-    # added and with the last line named 2 times, a problem for each name.
+    # binding, held with no problem, with each problem 2 times, with the lowest line of the gate's bindings, that of the
+    # global statement at the top level, left out, with the line of the statement, the highest, left out, with line 0
+    # added and with the highest line named 2 times, a problem for each name.
     form_gate = "on the committed gate with "
     for what, stand_in, start, inner in (
             ("that finds no problem", lambda source=None: [], f"reader_pin_problems() gives [] {form_gate}",
@@ -6382,7 +6382,7 @@ def control_problems() -> list[str]:
     # binding_form_problems() must each name the count, not raise.
     def zero_controls() -> None:
         """The controls of a committed gate that binds PIN_NAME by 0 statements, built from GATE_BYTES, or a problem
-        that names the count, with no control run, unless GATE_BYTES binds PIN_NAME by exactly 1 statement."""
+        with no control run, unless GATE_BYTES binds PIN_NAME by exactly 1 statement."""
         try:
             statements = top_statements(ast.parse(GATE_BYTES), PIN_NAME)
         except SyntaxError as error:
@@ -6522,13 +6522,13 @@ def control_problems() -> list[str]:
            [(f"binding_sites() finds {name} at lines ", f" in {text.format(name=name)!r}, not at lines {lines}")
             for name in pinned_names for text, lines in LINE_BINDINGS],
            binding_sites=lambda tree: {name: [line + 1 for line in lines] for name, lines in real_sites(tree).items()})
-    # Both sides of the rule of exactly 1 statement of PIN_NAME in pin_value_problems() and binding_form_gate().
+    # The rule of exactly 1 statement of PIN_NAME in pin_value_problems() and binding_form_gate(), with 2 statements.
     exactly("pin_value_problems() with a committed gate that binds PIN_NAME by 2 statements", pin_value_problems,
             [f"reader_pin_problems() gives ['{gate} binds {PIN_NAME} at lines ["] * 2,
             among="reader_pin_problems() gives ", GATE_BYTES=doubled)
     exactly("binding_form_gate() with a committed gate that binds PIN_NAME by 2 statements", built,
             [f"{gate} binds {PIN_NAME} by 2 statements at its top level, not by 1 statement"], GATE_BYTES=doubled)
-    # A committed gate that does not parse: each check that parses it gives 1 problem that names the error.
+    # A committed gate that does not parse: each check that parses it gives a problem that names the error.
     exactly("binding_form_gate() with a committed gate that does not parse", built,
             [f"{gate} could not be parsed: SyntaxError("], GATE_BYTES=malformed)
     expect("pin_value_problems() with a committed gate that does not parse", pin_value_problems,
@@ -7238,14 +7238,14 @@ def end_tag_problems(loader=load_gate) -> list[str]:
     narrowing any of them fails. Its parse(), run in this process on fragments, reads no misnested end tag (check 8)
     where a page leaves out an end tag that the HTML standard lets it omit where no more content follows in the parent
     element, for each such element and each parent at whose end tag a browser may close it too, inside the table in
-    which a table part counts as opened; where a page leaves out an li's end tag before a sibling li; where a table
-    start tag sits in a cell or a caption or after a table has ended; and for a self-closing svg, or circle or path
-    directly in an svg. It reads 1
-    where a browser may keep open an element that the parser closes (a p in a span, a b or an a, and a div around an
-    open table cell, whose end tag a browser may ignore), where that parent is a table part outside the parents of
-    TABLE_PARTS, which does not count as opened there, where a table start tag ends the table around it, where a
-    self-closing tag in an svg is anything else or is not directly in it, and where the parser keeps any other element
-    whose end tag a page omits before a sibling open around that sibling, as the gate's docstring states."""
+    which a table part counts as opened; in 3 fragments where a page leaves out an li's end tag before a sibling li;
+    where a table start tag sits in a cell or a caption or after a table has ended; and for a self-closing svg, or
+    circle or path directly in an svg. It reads 1 where a browser may keep open an element that the parser closes (a p
+    in a span, a b or an a, and a div around an open table cell, whose end tag a browser may ignore), where that parent
+    is a table part outside the parents of TABLE_PARTS, which does not count as opened there, where a table start tag
+    ends the table around it, where a self-closing div, p or rect is in an svg or a self-closing path is in a b in an
+    svg or in a div, and in 5 fragments where the parser keeps an element whose end tag a page omits before a sibling
+    open around that sibling, as the gate's docstring states."""
     p_parents = ["address", "article", "aside", "blockquote", "caption", "dd", "details", "dialog", "div", "dt", "fieldset",
                  "figcaption", "figure", "footer", "form", "header", "hgroup", "li", "main", "nav", "section", "td", "th"]
     implied = {"li": ["li", "menu", "ol", "ul"], "dd": ["div", "dl"], "p": p_parents, "rt": ["ruby"], "rp": ["ruby"],
@@ -7280,7 +7280,7 @@ def end_tag_problems(loader=load_gate) -> list[str]:
                  # A self-closing tag in an svg that is not 1 of SVG_SHAPES, or 1 whose parent is not the svg.
                  '<span class="vh"><svg><div/></svg></span>', "<svg><p/></svg>", "<svg><rect/></svg>",
                  "<svg><b><path/></b></svg>", "<div><path/></div>",
-                 # An end tag omitted before a sibling, other than an li directly in an li.
+                 # An end tag omitted before a sibling.
                  '<span class="vh"><li>a<li>b</span>', "<ul><li><p>a<li>b</ul>", "<div><p>a<p>b</div>",
                  "<dl><dd>a<dd>b</dl>", "<table><tr><td>a<td>b</table>"]
     try:
@@ -7375,15 +7375,15 @@ def workflow_path_problems(text: str | None = None) -> list[str]:
     workflow read, and every path of the gate's SERVER_ENTRIES, as a file and at any depth under a directory, so that a
     change to any of them runs the workflow, and holds no negative pattern (1 that starts with !). GitHub reads the
     patterns in order, and a negative 1 excludes the paths it matches until a later pattern includes them again; this
-    reads each positive pattern as a match on its own, so it fails closed on every negative pattern, wherever it sits
-    and whatever it matches. A path list is the lines after a line that is only paths:, up to the first line, blank
+    reads each positive pattern as a match on its own, so it fails closed on every negative pattern of a path list,
+    whatever it matches. A path list is the lines after a line that is only paths:, up to the first line, blank
     lines and comment lines aside, that is not indented deeper than it. Of those lines, this reads only an item
     written as - "PATTERN" or - 'PATTERN', with no backslash and no quote of that kind in the pattern and nothing after
     its closing quote but spaces and a comment that spaces set off, and refuses every other line, so an item it cannot
     read (unquoted, escaped, or with a doubled single quote), a negative pattern among them, fails instead of going
     unread. It reads no other form of a list: a paths: line with anything else on it (a flow sequence, an anchor, an
-    alias or a comment), and items not indented deeper than paths:, hold no list here, so the workflow then has fewer
-    than 2 path lists, and that fails."""
+    alias or a comment), and items not indented deeper than paths:, hold no list here, and a workflow with fewer
+    than 2 path lists fails."""
     try:
         if text is None:
             text = (REPO_ROOT / WORKFLOW).read_text(encoding="utf-8")
@@ -7500,7 +7500,7 @@ def workflow_case_problems() -> list[str]:
 
 
 def version_problems() -> list[str]:
-    """The gate runs only on 3.14, and under another version, 3.9 or later, exits 3 before it prints a result line."""
+    """The gate runs only on 3.14, and under each version of FAKED_VERSIONS exits 3 before it prints a result line."""
     problems: list[str] = []
     try:
         gate = load_gate()
@@ -7548,7 +7548,7 @@ def version_problems() -> list[str]:
 
 
 def statement_problems() -> list[str]:
-    """The gate's docstring names exactly the scripts that ALLOWED_SCRIPTS holds."""
+    """The gate's docstring names the scripts that ALLOWED_SCRIPTS holds."""
     try:
         module = load_gate()
     except (Exception, SystemExit) as error:
@@ -7769,8 +7769,8 @@ FOLDED = ("the file system of its scratch folder treats 2 names that differ only
 
 def folds_letter_case(folder: Path) -> bool:
     """Whether the file system that holds folder treats 2 names that differ only in letter case as 1, probed in folder
-    and not read from the platform's name: it makes the folder qzcase there, then QZCASE, which only such a file
-    system refuses as already there, and removes what it made. Any other OSError passes through."""
+    and not read from the platform's name: it makes the folder qzcase there, then QZCASE, which such a file
+    system refuses as already there. Any other OSError passes through."""
     lower, upper = folder / "qzcase", folder / "QZCASE"
     lower.mkdir()
     try:
@@ -7801,9 +7801,9 @@ def raise_error(error: OSError) -> None:
 
 
 def case_twins(root: Path, walk=os.walk) -> list[str]:
-    """Each pair of entries of 1 folder under root whose names differ only in letter case, read with
-    str.casefold(), 2 folders, 2 files or a folder and a file, as their 2 paths from root; os.walk() enters no link.
-    A folder that cannot be listed raises its OSError, so that no twins below it go unread."""
+    """Pairs of entries of 1 folder under root whose names differ only in letter case, read with str.casefold(), 2
+    folders, 2 files or a folder and a file, as their 2 paths from root; os.walk() enters no link. A folder that cannot
+    be listed raises its OSError, so that no twins below it go unread."""
     twins: list[str] = []
     for folder, folders, files in walk(root, onerror=raise_error):
         first: dict[str, str] = {}
@@ -8070,8 +8070,7 @@ def case_loop_problems() -> list[str]:
     of twins: runs each case through the gate with a probe that finds no folding; with a probe that finds folding,
     leaves each case of CASE_FOLDER_CASES unrun with FOLDED and runs the other; fails the other, and still runs the
     gate for it, when its copy holds twins; fails it, without running the gate for it, when a folder of its copy cannot
-    be listed; and fails each case of CASE_FOLDER_CASES whose copy holds none. So main()'s reading of the skip, its loop
-    and its reading and refusal of twins cannot be changed unnoticed."""
+    be listed; and fails each case of CASE_FOLDER_CASES whose copy holds none."""
     twinned, other = sorted(TWINNED), CASES[0][0]
     problems: list[str] = []
     for title, folding, twins_for, failing, expected in (
@@ -8185,7 +8184,7 @@ def second_look_problems() -> list[str]:
     what folds_letter_case() gives on a scratch folder; and unless unrun_problems() passes a case of CASE_FOLDER_CASES
     left unrun with FOLDED only when its look gives True, fails it when the look gives False or raises an OSError,
     fails a case outside it or another reason without a look, and gives nothing, with no look, when no case is left
-    unrun. So the 2nd look, and main()'s reading of it, cannot be changed unnoticed."""
+    unrun."""
     problems: list[str] = []
     for folding in (True, False):
         scratch = StandInScratch(folding)
@@ -8279,15 +8278,16 @@ def main_call_problems(source: str | None = None) -> list[str]:
     """A problem unless case_run_problems() takes run_cases() and folds_on_second_look() by default, and unless main(),
     in the syntax tree of source, this file by default, calls case_run_problems() exactly once, as
     case_run_problems(run, wanted, run_cases, folds_on_second_look), calls none of run_cases(), unrun_problems() and
-    folds_on_second_look() itself, binds none of the names of those 4 functions, declares no name global or nonlocal,
-    and sets or deletes no attribute, as those forms read in the syntax tree: main() passes the loop and the look
-    itself, so a change of the defaults after this check reads them does not reach its call. It reads no other form,
-    so an edit to main() that runs the cases, or reads those it left unrun, with another loop or look in such a form,
-    as through globals() or under another name, and an edit that changes those functions or their defaults before this
-    check runs, as in a check that main() calls first, are not caught and rest on review; so does a name of those 4
-    functions bound again, or 1 of them changed, outside main() after this check runs. No case holds main()'s own use
-    of what that call returns. A problem, too, unless main() calls check_call_problems() exactly 1 time, as
-    check_call_problems(), which holds the call of each other check of main() and that of this check."""
+    folds_on_second_look() itself, binds none of the names of those 4 functions by a name node or by the name or asname
+    of an import, declares no name global or nonlocal, and sets or deletes no attribute, as those forms read in the
+    syntax tree: main() passes the loop and the look itself, so a change of the defaults after this check reads them
+    does not reach its call. It reads no other form, so an edit to main() that runs the cases, or reads those it left
+    unrun, with another loop or look in such a form, as through globals() or under another name, and an edit that
+    changes those functions or their defaults before this check runs, as in a check that main() calls first, are not
+    caught and rest on review; so does a name of those 4 functions bound again, or 1 of them changed, outside main()
+    after this check runs. No case holds main()'s own use of what that call returns. A problem, too, unless main() calls
+    check_call_problems() exactly 1 time, as check_call_problems(), which holds the call of each other check of main()
+    and that of this check."""
     problems: list[str] = []
     if case_run_problems.__defaults__ != (run_cases, folds_on_second_look):
         problems.append(f"case_run_problems() takes {case_run_problems.__defaults__!r} by default, not run_cases() "
@@ -8394,11 +8394,12 @@ MAIN_CALL_PIN = frozenset((
 
 def check_call_problems(source: str | None = None) -> list[str]:
     """A problem unless there is exactly 1 main() in the syntax tree of source, this file by default, and unless it
-    prints exactly 1 pass line, which starts with PASS_HEAD and ends with PASS_END; a problem for each part of that
-    pass line, read from the syntax tree with each value that it formats written as {expression} and split at ", " and
-    " and " where a phrase of MAIN_CHECKS ends, that is no phrase of MAIN_CHECKS, and for each phrase of MAIN_CHECKS
-    that the pass line names other than exactly 1 time; and a problem for each call or statement that MAIN_CHECKS ties
-    to a phrase that the pass line names and that main() makes other than exactly 1 time, as ast.unparse() writes it.
+    prints exactly 1 f-string that starts with PASS_HEAD and "all ", its pass line, and that ends with PASS_END; a
+    problem for each part of that pass line, read from the syntax tree with each value that it formats written as
+    {expression} and split at ", " and " and " where a phrase of MAIN_CHECKS ends, that is no phrase of MAIN_CHECKS, and
+    for each phrase of MAIN_CHECKS that the pass line names other than exactly 1 time; and a problem for each call or
+    statement that MAIN_CHECKS ties to a phrase that the pass line names and that main() makes other than exactly 1
+    time, as ast.unparse() writes it.
     A problem, too, unless MAIN_CALL_PIN, a literal written apart from MAIN_CHECKS, equals the set of calls of checks
     that main() makes, each call of a name that ends with _problems but case_run_problems(); unless it equals the set
     of calls that MAIN_CHECKS ties to its phrases; unless each entry of MAIN_CHECKS ties at least 1 call or statement;

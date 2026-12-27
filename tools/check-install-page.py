@@ -40,7 +40,7 @@ What it verifies
    reads it. Because a browser can move into the body, above its first
    element, what that pin does not read, the page holds, shown or hidden, no
    element outside every element but ``html``, no element directly in that
-   ``html`` but its ``head`` and body, no element at any depth in that
+   ``html`` but a ``head`` or a body, no element at any depth in that
    ``head`` outside those a head may hold (``HEAD_TAGS``, check 6), and no
    text other than whitespace outside every element, directly in that
    ``html`` or ``head``, or in an element in that ``head`` other than
@@ -66,7 +66,8 @@ What it verifies
    holds (``outline_problems``): ``outline_lines`` writes 1 line for that
    ``div`` and for each element and each text in it, in the order of the
    page, as its depth, the number of elements that the parser holds open
-   between it and that ``div``, and the node. An element is its tag and each
+   around it, counted from that ``div``, and the node. An element is its tag
+   and each
    attribute of its start tag, in that order, with its decoded value; a
    text is written whole, each run of ASCII whitespace outside a ``pre``
    read as 1 space, a text of only ASCII whitespace there giving no line,
@@ -100,8 +101,9 @@ What it verifies
    in ``header.mast`` or in the body after ``main``, shown or hidden. So a
    link in ``div.doc`` to an id outside it, such as ``#main-content``,
    fails. A problem of the 2nd run that the page has already is not given
-   again, and any other starts with the words of ``DOC_ALONE``. In that
-   view check 1 pins nothing, so there rules h and j leave what they read
+   again, and any other starts, after the path of the page, with the words
+   of ``DOC_ALONE``. Where that view holds no body, check 1 pins nothing in
+   it, so there rules h and j leave what they read
    of that ``div.doc`` to the 1st run. For rule a no link has to stand on
    the page, so its 2nd run refuses no page that its 1st passes.
 
@@ -205,7 +207,8 @@ What it verifies
       hides and that is more than whitespace and characters of ``UNSEEN``
       (``seen_text``); so do each ``pre`` that holds a ``button`` with
       ``data-copy`` and each element with the id that such a button names,
-      for which text whose only hiding is 1 closed ``details`` counts too.
+      for which text whose only hiding is the 1 closed ``details`` around
+      it counts too.
       Where check 1 pins that ``div.doc`` (``pinned_doc``), each of those 6
       kinds of element stands in it, so an ``h1``, a ``table``, the download
       button, a ``summary`` or such a ``pre`` in ``header.mast`` fails. The
@@ -227,7 +230,8 @@ What it verifies
       to each of the 3 instruction files, ``/downloads/`` and the name of
       ``FULL_FILE`` or of a file of ``SIZE_LIMITS``, each with text that is
       more than whitespace and characters of ``UNSEEN``, text whose only
-      hiding is 1 closed ``details`` counted; in the text of such a link
+      hiding is the 1 closed ``details`` around it counted; in the text of
+      such a link
       the rule refuses no character, but where the link stands in 1 of the
       parts whose text it reads: in the ``summary`` of that ``details`` a
       zero-width space in such a link fails as a character of the
@@ -235,8 +239,8 @@ What it verifies
 
    Rules f and g hold other things in each release state.
    ``tools/test-install-page.py`` runs the cases of each state in that
-   state, by the record of the tree it runs in, and 1 case in either tree
-   that sets the record to the other state. The gate exits 3 where
+   state, by the record of the tree it runs in, and in either tree cases
+   that set the record to the other state. The gate exits 3 where
    ``site-src/release.json`` or the outline is missing, cannot be read or
    is not in its form.
 5. No inline code and no refused markup on the page, as checks 1 to
@@ -278,7 +282,8 @@ What it verifies
    HTML5 ends it: at the first text other than whitespace, start tag other
    than those HTML5 allows in a head
    (``HEAD_TAGS``), or ``</body>``, ``</html>`` or ``</br>``. A self-closing tag
-   leaves an element that is neither void nor in ``<svg>`` open, as a
+   leaves an element that is neither void, nor an ``svg``, nor in ``<svg>`` open,
+   as a
    browser may; in ``<svg>`` this reading closes it, also where a browser may move it
    out of the ``svg`` and keep it open (check 5 refuses such an ``svg``). The
    reading fails closed where it does not model HTML5: such a
@@ -303,7 +308,7 @@ What it verifies
    link, is also 1 of the files under ``assets/baseline/`` that
    ``tools/check-baseline-pin.py`` pins in ``.baseline/pin.toml``, read with
    that gate's own ``load_pin()``, as a path from the site's root
-   (``load_path``), but the ``href`` of a ``link`` that is, whole, the
+   (``load_path``), but the ``src`` or ``href`` of a ``link`` that is, whole, the
    site's own stylesheet (``SITE_SHEET``), which that pin does not hold: its query and fragment set aside, it starts with ``/``,
    and each of its segments is made only of ASCII letters and digits, ``.``,
    ``_``, ``~`` and ``-`` and is neither ``.`` nor ``..``. So a new
@@ -315,7 +320,8 @@ What it verifies
    exactly the first segments of every ``src``, every ``href`` of a ``link``
    other than the canonical link, and every ``url()`` of the 4 stylesheets,
    read from the stylesheet's address, and unless ``load_path`` reads each of
-   them as a pinned file; the gate itself does not read the stylesheets'
+   them, but a load that is, whole, ``SITE_SHEET``, as a pinned file; the gate
+   itself does not read the stylesheets'
    ``url()``. Each ``<script>`` and stylesheet link is read as the parsed
    element, so the gate reads no tag inside a comment as a load, and a
    ``<script>`` or stylesheet link written in another spelling (letter
@@ -414,7 +420,7 @@ What it verifies
    after one would go unjudged, and the gate does not know how Cloudflare
    Pages reads each. A rule whose source ``reaches_install`` reads as able
    to match the install page fails, unless the whole rule, fields and all, is
-   the 301 of a folded family page, exactly
+   the 301 of a folded family page, in its fields exactly
    ``/install/<family> /install/ 301`` or
    ``/install/<family>/ /install/ 301`` (``INSTALL_REDIRECTS``, each family
    in both spellings, since a rule is read as matching only its exact
@@ -512,8 +518,8 @@ What it verifies
    reader then gets a pinned logo in its place; a redirect of another path
    that a browser may request from the site's root without a link, such as
    ``/apple-touch-icon.png``, which a committed line of
-   ``site/_redirects`` redirects, passes, since the redirect reading
-   judges only ``REQUESTED_FILES`` among such paths; and a rule of
+   ``site/_redirects`` redirects, is judged as any other rule, since
+   ``REQUESTED_FILES`` does not hold it; and a rule of
    ``site/_headers`` for ``/favicon.ico`` is held only to the checks that
    apply to every rule, since ``reaches_page`` does not read it as able to
    match the install page or a file the page loads.
@@ -569,7 +575,7 @@ What it verifies
    here, so a ``<path/>`` after a ``span`` in an ``svg`` reads as closed too;
    check 5 refuses every ``svg`` but the 2 of the exact light and dark switch,
    so such a page fails anyway. The parser keeps any other self-closing tag's
-   element open, in an ``svg`` too, so
+   element that is not void open, in an ``svg`` too, so
    ``<span class="vh"><svg><div/></svg></span>`` and ``<svg><rect/></svg>``
    fail, though check 5 and the page tag pin refuse that ``svg`` and that
    ``rect`` anyway.
@@ -600,8 +606,8 @@ What it verifies
    directly in an ``li``, which a browser may close at the second's start tag, so
    ``<ul><li>a<li>b</ul>`` passes, though ``tools/build-site.py`` refuses it
    too, while ``<span class="vh"><li>a<li>b</span>``, after which a browser
-   may keep the ``span`` open, fails. Every other such omission still
-   counts, because the parser keeps the first element open around the next, so
+   may keep the ``span`` open, fails. Other such omissions can still
+   count, because the parser keeps the first element open around the next, so
    ``<ul><li><p>a<li>b</ul>``, ``<div><p>a<p>b</div>``, ``<dl><dd>a<dd>b</dl>``
    and ``<table><tr><td>a<td>b</table>`` fail, though each is valid HTML.
    A ``</p>`` where the parser holds no ``p`` open fails wherever it stands,
@@ -628,8 +634,8 @@ What it verifies
    ``table`` start tag ends and no ``</p>`` follows, or an ``li`` without
    its end tag.
 9. On the page, every ``meta``, ``link`` and ``base`` element, at any
-   depth, shown or hidden, and every ``meta``, ``link`` and ``base`` start tag
-   that a text match finds, a tag in a comment included, is 1 that the
+   depth, shown or hidden, and every start tag that ``TagReader`` reads in a
+   text match of ``HEAD_TAG_TEXT``, a match in a comment included, is 1 that the
    committed page carries, with its attributes and values (``HEAD_PIN``). Its
    key is its tag and the first of ``KEY_ATTRIBUTES`` (``charset``,
    ``http-equiv``, ``name``, ``property`` and ``rel``) that it carries, with
@@ -739,7 +745,8 @@ The generator refuses a page source that
 holds an ``html``, ``head``, ``body`` or ``frameset`` start tag, as written or
 as the parser reads it (``with_about()`` in ``tools/build-site.py``).
 The depth of a node in the outline (check 4) is the number of
-elements that the parser holds open around it, and the gate assumes a browser's reading in these
+elements that the parser holds open around it, counted from ``div.doc``, and
+the gate assumes a browser's reading in these
 ways where the 2 can differ: ``/>`` on an element that is not void
 does not close it, but for an ``svg`` and, directly in an ``svg``, a
 ``circle`` or ``path`` (check 8); of 2 attributes with
@@ -763,7 +770,7 @@ it was pinned.
 These residuals are accepted. Outside ``div.doc`` the gate holds only what checks 1, 2, 3, 5,
 6, 8 and 9 and the 10 rules of check 4 state, so the address of a link in ``header.mast`` or
 in the footer may change and the gate still passes, unless 1 of them holds the new address
-wherever its link stands: rules a, f, g and i hold 1 that ends in ``.zip`` or ``.sha256`` or
+wherever its link stands, as rules a, f, g and i hold 1 that ends in ``.zip`` or ``.sha256`` or
 starts with ``/downloads/`` or ``#``, check 5 refuses a ``javascript:`` URL, and check 6 holds
 a ``?v=`` token of 1 under ``/assets/baseline/`` to the pinned version.
 ``tools/build-site.py --check`` refuses such a change made in the built page, which then
@@ -779,12 +786,14 @@ the address of a help link may change with the outline. Rule b holds that the wo
 row's link and its address agree, and, while the outline records no flat zip, the 3 rows of
 ``FILE_ROWS``; which of ``ROW_KINDS`` any other row offers is left to the outline, so the row Claude
 Code changed from "Plugin" to "Skill", with the address of the skill zip, passes. Rules c and g
-hold the 2 plugin lines and, in the published state, the 2 hash commands, and no rule reads a
+hold the 2 plugin lines and, in the published state, the 2 hash commands, and no rule holds the words
+of a
 command in another element. Rule e holds that the 2 blocks agree but on line 3, and of their
 words only the end of line 3 of ``say-code``; it limits the length of ``say-chat`` alone.
 Rule g finds a checksum only as 64 hexadecimal digits in 1 run of the text of the page: 2
-groups with a space between them, or 1 in an attribute, pass it. No rule reads the text of an
-``h2``, so an emptied ``h2`` passes, and none reads what ``div.doc`` says of an assistant
+groups with a space between them, or 1 in an attribute, pass it. No rule asks for the text of an
+``h2`` of the committed page, so an emptied ``h2`` passes, and none for what ``div.doc`` says of an
+assistant
 outside the table. So a part that an edit takes out of ``div.doc`` and out of the outline
 together passes where no rule asks for it: each Copy button, the help link in the third cell
 of a row, and the ids ``where`` and ``always``, which the outline does not record as kept.
@@ -798,7 +807,8 @@ link to 1 of the 3 instruction files (``FULL_FILE`` and ``SIZE_LIMITS``), so a s
 page states elsewhere passes; it holds the hosted skill zip to the record's checksum in the
 published state only, and reads of those 3 files only their sizes, in bytes or, read as
 UTF-8, in characters, and no other file under ``site/downloads/``. An end tag closes
-here the open element it names and every element opened inside it, and check 8
+here the open element it names, a heading end tag the innermost open heading,
+and every element opened inside it, and check 8
 refuses an end tag that closes an element other than the innermost, unless each
 element that it closes inside its own is an ``html``, ``head`` or body or 1
 that ``IMPLIED_ENDS`` lets end there, so it
@@ -922,7 +932,7 @@ HEADERS = REPO_ROOT / "site" / "_headers"
 REDIRECTS = REPO_ROOT / "site" / "_redirects"
 # The release record that tools/build-site.py builds the page from; release_record() reads it and holds the form of
 # its version, tag and checksum. release_state() reads from it which of the 2 states the page is in, and
-# outline_values() the release values that the outline names by a token.
+# outline_values() the version and the checksum for the release values that the outline names by a token.
 RELEASE = REPO_ROOT / "site-src" / "release.json"
 # The outline: the content of the page, div.doc, line by line, for both states of the release record (load_outline,
 # outline_problems). tools/test-install-page.py --print-outline writes its node lines from 2 builds.
@@ -934,7 +944,7 @@ WHERE = "site/install/index.html"
 FAMILIES = ["claude", "chatgpt", "gemini", "copilot", "other-ai"]
 # Check 7: the only rules of site/_redirects whose source can match the install page, and the only rules whose
 # destination reaches_install reads, failing closed, as able to reach the install page or a path under it: the 301 of
-# each folded family page in each of its 2 spellings, exactly "/install/<family> /install/ 301" and
+# each folded family page in each of its 2 spellings, the fields "/install/<family> /install/ 301" and
 # "/install/<family>/ /install/ 301", each
 # required exactly once (the CleanLanguage row of the site table; migration rule: every moved page path gets a 301
 # kept indefinitely). The spelling without the trailing slash is required too: once the folded page's folder is gone,
@@ -1032,8 +1042,8 @@ IMPLIED_ENDS = {
     "tr": ("table", "tbody", "tfoot", "thead"), "td": ("tr",), "th": ("tr",),
 }
 # Check 8: each table part, with the parents in which the parser counts it as opened, where that parent counts as
-# opened too. Anywhere else, in a template too, the part does not count as opened, so IMPLIED_ENDS holds nothing in it
-# and the gate refuses an end tag that closes it with an element left open inside. A part whose parent, as the parser
+# opened too. Anywhere else, in a template too, the part does not count as opened, so IMPLIED_ENDS holds nothing
+# directly in it. A part whose parent, as the parser
 # holds it, is none of them fails itself (table_part_problems).
 TABLE_PARTS = {
     "caption": ("table",), "tbody": ("table",), "tfoot": ("table",), "thead": ("table",),
@@ -1041,8 +1051,8 @@ TABLE_PARTS = {
 }
 # Check 8: the elements that the committed page puts directly in an svg. The parser reads "/>" on 1 of them as closing
 # it when its parent, as the parser holds it, is an svg; it reads no HTML element as ending an svg, so a <path/> after a
-# span in an svg reads as closed too (check 5 refuses every svg but the 2 of the exact switch). It keeps any other
-# self-closing tag's element open, a div or a p in an svg included.
+# span in an svg reads as closed too (check 5 refuses every svg but the 2 of the exact switch). It keeps a
+# self-closing div or p open, in an svg too.
 SVG_SHAPES = ("circle", "path")
 # HTML separates class names by ASCII whitespace only; str.split() also splits on U+00A0 and other spaces.
 ASCII_WHITESPACE = re.compile(r"[ \t\n\f\r]+")
@@ -1152,8 +1162,8 @@ SUM_VALUE = re.compile(r"[0-9A-Fa-f]{64}")
 # line terminators of ECMAScript (copied_text).
 JS_SPACE = ("\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f"
             "\u205f\u3000\ufeff")
-# The words that start a problem that 1 of the 10 rules gives only on its 2nd run, on the div.doc that check 1 pins
-# alone (doc_view, check_install_page).
+# The words that start, after the path of the page, a problem that 1 of the 10 rules gives only on its 2nd run, on the
+# div.doc that check 1 pins alone (doc_view, check_install_page).
 DOC_ALONE = "in the div.doc that check 1 pins, read without the rest of the page, "
 
 INLINE_RULE = (
@@ -1177,7 +1187,7 @@ REUSED_NAMES = {
 
 @functools.cache
 def load_tool(name: str):
-    """Load a sibling gate as a module, so this gate applies exactly its logic. The source is always read, compiled and
+    """Load a sibling gate as a module, so this gate applies exactly its logic. The source is read, compiled and
     run as a fresh module, so no cached bytecode stands in for it; a source that is not a regular file, or that cannot
     be read, compiled or run, or that lacks any name REUSED_NAMES lists for it, is a gate it reuses that cannot be
     loaded (exit 3)."""
@@ -1317,7 +1327,7 @@ EXACT_SEGMENT = re.compile(r"[A-Za-z0-9._~-]+")
 # as it requests /favicon.ico for a page, each named as the whole first segment of a path; a redirect source whose
 # first segment, after any https:// and host, is 1 of them, in any letter case, fails (redirect_problems()). It is
 # not every such file: a redirect of another, such as /apple-touch-icon.png, which a committed line of
-# site/_redirects redirects, is not judged, a residual that the module docstring names.
+# site/_redirects redirects, is judged as any other rule, a residual that the module docstring names.
 REQUESTED_FILES = ("favicon.ico",)
 # Check 7: the folder, as a path from the site's root, that holds every destination that a rule of site/_redirects
 # whose source lies under 1 of LOADED_SEGMENTS may have (redirect_problems()).
@@ -1466,12 +1476,12 @@ class PageParser(HTMLParser):
                     frame["opened"] = False
         hiding = is_hiding_element(tag, attrs) or any(frame["hiding"] for frame in self.stack)
         # Hiding without the closed-details rule: an element whose only hiding is closed details sits in a fold, and
-        # handle_data() keeps the text that exactly 1 closed details hides apart ("folded"), which only
+        # handle_data() keeps the text whose only hiding is the 1 closed details around it apart ("folded"), which only
         # shown_problems() reads (rule j of check 4).
         veiled = is_hiding_element(tag, attrs) or any(frame["veiled"] for frame in self.stack)
         # A browser may add the attributes of a later html or body start tag to the page's own html or body element,
         # so a hiding one can hide the whole page, the markup before it included. A browser that honours a frameset
-        # start tag may drop the whole body, so a frameset start tag anywhere hides the whole page here too.
+        # start tag may drop the whole body. With either on the page, parse() reads each element, link and h1 as hidden.
         if (tag in ("html", "body") and is_hiding_element(tag, attrs)) or tag == "frameset":
             self.page_hidden = True
         if tag in ("html", "body"):
@@ -1510,8 +1520,8 @@ class PageParser(HTMLParser):
         # values (check 9), "written" each attribute of the start tag, in its order, None for 1 without a
         # value (outline_lines), "hidden" whether the element reads as hidden, by a closed details too, "text"
         # whether it holds visible text that no element hides, "chars" its text that no element hides, and "folded"
-        # the text in it whose only hiding is 1 closed details, which a reader sees once that fold is opened
-        # (shown_problems), and "inert" whether it stands inside an element of INERT_ELEMENTS (doc_view).
+        # the text in it whose only hiding is the 1 closed details around it, which a reader sees once that fold is
+        # opened (shown_problems), and "inert" whether it stands inside an element of INERT_ELEMENTS (doc_view).
         self.elements.append(
             {"tag": tag, "classes": classes, "id": attrs.get("id"), "hidden": hiding, "order": self.order,
              "parent": parent["order"] if parent else None, "text": False, "chars": "",
@@ -1539,7 +1549,7 @@ class PageParser(HTMLParser):
         in_svg = bool(self.stack) and self.stack[-1]["tag"] == "svg"
         self.handle_starttag(tag, attrs_list)
         # The parser closes <svg/> at once, so what follows is not in it, and so too a shape (SVG_SHAPES) whose parent,
-        # as it holds it, is an svg; any other self-closing tag's element, a div or a p in an svg included, stays open.
+        # as it holds it, is an svg; a self-closing div or p stays open, in an svg too.
         if tag == "svg" or (in_svg and tag in SVG_SHAPES):
             self.stack.pop()
 
@@ -1594,8 +1604,8 @@ class PageParser(HTMLParser):
                 if record is not None:
                     record["text"] = True
         elif hidden and not self.stack[-1]["veiled"] and sum(frame["closed"] for frame in self.stack) == 1:
-            # Text whose only hiding is 1 closed details sits in an openable fold: every open element keeps it apart
-            # ("folded"), for shown_problems(). Text
+            # Text whose only hiding is the 1 closed details around it sits in an openable fold: every open element
+            # keeps it apart ("folded"), for shown_problems(). Text
             # in a closed details inside another is not kept: outside the first summary of the inner details it stays
             # hidden when the outer one is opened. A reader then sees the text of that first summary, and the gate
             # does not keep it either, failing closed. Kept
@@ -1813,8 +1823,9 @@ def pinned_version() -> str:
 
 def load_path(target: str) -> str | None:
     """Check 6: the path of a load target from the site's root, without its leading "/", its query or its fragment;
-    None unless that path starts with "/" and each of its segments is LITERAL_SEGMENT and neither "." nor "..", so a
-    target that a browser may resolve elsewhere (/assets/../images/a.png, assets/a.svg or //host/a.svg) has none."""
+    None unless that path is empty, or starts with "/" and each of its segments is LITERAL_SEGMENT and neither "."
+    nor "..", so a target that a browser may resolve elsewhere (/assets/../images/a.png, assets/a.svg or
+    //host/a.svg) has none."""
     path = re.split(r"[?#]", target, maxsplit=1)[0]
     segments = path.split("/")
     if segments[0] or not all(LITERAL_SEGMENT.fullmatch(name) and name not in (".", "..") for name in segments[1:]):
@@ -1825,7 +1836,7 @@ def load_path(target: str) -> str | None:
 def page_attribute_problems(where: str, parser: PageParser) -> list[str]:
     """Check 8: each element of the page, checked or not, of a tag outside PAGE_TAGS, and each attribute that 1 carries
     outside PAGE_ATTRIBUTES; and check 6: each src that is not a path under 1 of LOADED_SEGMENTS, and each src and each
-    href of a link other than the canonical link whose load_path is not 1 of pinned_files, but the href of a link
+    href of a link other than the canonical link whose load_path is not 1 of pinned_files, but the src or href of a link
     that is, whole, SITE_SHEET, the site's own stylesheet, which the baseline pin does not hold."""
     problems: dict[str, None] = {}
     for element in parser.elements:
@@ -1899,9 +1910,9 @@ class TagReader(HTMLParser):
 
 
 def head_problems(where: str, text: str, parser: PageParser) -> list[str]:
-    """Check 9: each meta, link and base element on the page, at any depth, shown or hidden, and each meta, link and
-    base start tag that a text match finds, a tag in a comment or in text included, that does not carry exactly the
-    attributes of its key's entry in HEAD_PIN, with the values that entry gives."""
+    """Check 9: each meta, link and base element on the page, at any depth, shown or hidden, and each start tag that
+    TagReader reads in a text match of HEAD_TAG_TEXT, a match in a comment or in text included, that does not carry
+    exactly the attributes of its key's entry in HEAD_PIN, with the values that entry gives."""
     tags = [(element["tag"], element["values"]) for element in parser.elements
             if element["tag"] in ("meta", "link", "base")]
     for match in HEAD_TAG_TEXT.finditer(text):
@@ -2049,7 +2060,7 @@ def redirect_problems(redirects: str) -> list[str]:
         if reaches_install(source):
             rule = tuple(fields)
             if rule in INSTALL_REDIRECTS and rule not in seen:
-                # The 301 of a folded family page, exactly as INSTALL_REDIRECTS writes it, exactly once each.
+                # The 301 of a folded family page, its fields as INSTALL_REDIRECTS gives them, exactly once each.
                 seen.append(rule)
                 continue
             problems.append(head + reach + " Only the 301 of each folded family page passes, exactly "
@@ -2117,9 +2128,9 @@ def server_entry_problems() -> list[str]:
 
 
 def outside_problems(where: str, parser: PageParser) -> list[str]:
-    """Check 1: each element or text that a browser can move into the body, above its first element, and that the
-    pin, which reads only what the body holds, does not read: an element, other than html, outside every element; an
-    element directly in such an html other than its head and body; an element at any depth in that head outside
+    """Check 1: each element or text that a browser can move into the body, above its first element: an element,
+    other than html, outside every element; an
+    element directly in such an html other than a head or a body; an element at any depth in that head outside
     HEAD_TAGS; and text other than whitespace outside every element, directly in that html or that head, or in an
     element in that head other than title, script or style. Each is refused, shown or hidden; a browser may move an
     element of HEAD_TAGS between the head and the body back into the head, so there this can refuse more."""
@@ -2225,7 +2236,8 @@ def release_record() -> tuple[str, str]:
     A member name written twice in 1 object of the file is refused as not valid JSON (exit 3), as
     unique_members() of tools/build-site.py refuses it: json.loads() alone keeps the last of 2 members with 1 name
     and reports nothing of the first. The record decides which node lines of the outline the page must give
-    (release_state) and the release values that those lines name by a token (outline_values)."""
+    (release_state) and gives the version and the checksum for the release values that those lines name by a token
+    (outline_values)."""
 
     def unique(pairs: list[tuple[str, object]]) -> dict:
         found: dict = {}
@@ -2349,7 +2361,8 @@ def outline_lines(parser: PageParser) -> list[str]:
     """The content of the page as the node lines of the outline write it, without their state: 1 line for each
     element and each text that the div.doc that check 1 pins holds (pinned_doc), that div included, in the order of
     the page, as its depth, a space and the node; none where the page gives no such div. The depth is the number of
-    elements that the parser holds open between the node and that div, which stands at 0. An element is its tag, then
+    elements that the parser holds open around the node, counted from that div, which stands at 0. An element is its
+    tag, then
     each attribute of its start tag, in that order: a space and the name, then, unless it has no value, "=" and the
     decoded value as a JSON string in ASCII. A text is a JSON string in ASCII, so each character outside ASCII
     shows as an escape. Texts with no element between them read as 1 text. Outside a pre, a text that is only
@@ -2514,7 +2527,7 @@ def link_problems(where: str, parser: PageParser) -> list[str]:
     address of the skill zip of the release record (release_addresses), named by its row where it stands in the
     second cell of 1 (page_rows); and each address that starts with "/downloads/" and that the page links more than
     once, or that is not "/" and a path that load_path() reads, as written, with no query or fragment, of a regular
-    file under site/, a link included (os.lstat). A file that is missing or cannot be read fails here."""
+    file under site/, a link included (os.lstat). A file that is missing fails here."""
     version = release_record()[0]
     zip_url = release_addresses()[1]
     rows = {link["order"]: name for name, _, links in page_rows(parser)[0] for link in links}
@@ -2552,8 +2565,8 @@ def row_kind_problems(where: str, parser: PageParser) -> list[str]:
     FILE_ROWS, in that order. In either state of that record: each entry of site/downloads/ whose name ends in
     ".zip" in any letter case and is neither a skill zip, a plugin zip or a flat zip of a version (HOSTED_ZIP) nor
     the name that the record gives; a folder that cannot be listed fails here. So a change that brings a flat zip to
-    the page writes its name into that record, and this function does not then hold what the rows of FILE_ROWS
-    offer."""
+    the page writes its name into that record, and this function does not then hold which rows offer the
+    instruction file."""
     problems: list[str] = []
     offered: list[str] = []
     rows, others = page_rows(parser)
@@ -2800,8 +2813,8 @@ def id_problems(where: str, parser: PageParser) -> list[str]:
     """The ids of the page against the records of the outline (load_outline): each id of "kept-ids" that no element
     carries outside every element of INERT_ELEMENTS; each id of "retired-ids" that an element carries, anywhere;
     each address that starts with "#", of a link outside every element of INERT_ELEMENTS, whose rest is not such a
-    carried id, as written; the id copilot standing elsewhere than on the row whose first cell says COPILOT_ROW
-    (page_rows); and FILE_ID standing elsewhere than on the first p directly in the first details of the page."""
+    carried id, as written; the id copilot not standing on the row whose first cell says COPILOT_ROW
+    (page_rows); and FILE_ID not standing on the first p directly in the first details of the page."""
     records = load_outline()[0]
     problems = [f"{where}: the id {name} is missing; tools/{OUTLINE.name} keeps it for existing links (kept-ids)."
                 for name in records["kept-ids"].split(" ") if name not in parser.id_live]
@@ -2821,7 +2834,8 @@ def id_problems(where: str, parser: PageParser) -> list[str]:
 def seen_text(record: dict, folded: bool = False) -> str:
     """The text of a record of the parser, of an h1, a link or an element, that no element hides ("chars"), where
     the record does not read as hidden; or, with folded, for an element that reads as hidden, its text whose only
-    hiding is 1 closed details ("folded"), which a reader sees once that fold is opened; and "" otherwise."""
+    hiding is the 1 closed details around it ("folded"), which a reader sees once that fold is opened; and ""
+    otherwise."""
     if not record["hidden"]:
         return record["chars"]
     return record["folded"] if folded else ""
@@ -2875,13 +2889,13 @@ def shown_problems(where: str, parser: PageParser) -> list[str]:
     MAY_HIDE that has its tag (hide_faults), or as a tag that no entry has. Each of these that
     holds no text but whitespace and characters of
     UNSEEN (seen_text), or whose text holds a character of UNSEEN other than the no-break space: an h1, a table, an
-    a with the id get and a summary, each read with no closed details around it; and a pre that holds a button
-    with data-copy and an element with the id that such a button names, each read with the text whose only hiding
-    is 1 closed details. Each of those 6 that stands outside that div.doc, where check 1 pins 1. Each such button
+    a with the id get and a summary, each read without folded; and a pre that holds a button
+    with data-copy and an element with the id that such a button names, each read with folded.
+    Each of those 6 that stands outside that div.doc, where check 1 pins 1. Each such button
     without hidden. Each a with the id get whose address is not exactly that of the skill zip of the release record
     (release_addresses). And the page, where no details holds, for each of the 3 instruction files (FULL_FILE and
     SIZE_LIMITS), an a whose address is "/downloads/" and its name and that holds text that is more than whitespace
-    and characters of UNSEEN, text whose only hiding is 1 closed details counted; in the text of such a link no
+    and characters of UNSEEN, read with folded; in the text of such a link no
     character is refused, but where the link stands in 1 of the parts whose text is read, such as a summary."""
     version = release_record()[0]
     zip_url = release_addresses()[1]
@@ -2947,10 +2961,10 @@ def doc_view(parser: PageParser) -> PageParser | None:
     """The page as the 10 rules read it a 2nd time (check_install_page): a parser that holds only the div.doc that
     check 1 pins (pinned_doc) and what that div holds, each element, text, link and h1 as the record that parser
     gives it, with the ids and the in-page addresses of those elements alone; None where check 1 gives no such
-    div. The view holds no body, so pinned_doc() gives None for it, and there fold_problems() and shown_problems()
-    leave what they read of that div to the reading of the whole page. The h1 records and the id counts of the view
-    change no output today, since each problem that a rule gives from them it gives in the same words on the whole
-    page."""
+    div. Where the view holds no body, pinned_doc() gives None for it, and there fold_problems() and shown_problems()
+    leave what they read of that div to the reading of the whole page. There the h1 records and the id counts of the
+    view change no output today, since each problem that a rule gives from them it gives in the same words on the
+    whole page."""
     doc = pinned_doc(parser)
     if doc is None:
         return None
@@ -2986,7 +3000,7 @@ def check_install_page(text: str) -> list[str]:
     the whole page, and, where check 1 pins a div.doc, on that div alone (doc_view), so that what a rule asks to
     be on the page stands in that div, and a copy of it in header.mast or after main does not stand in for it.
     A problem of the 2nd run that the page has already is not given again; any other of its problems is given
-    after the words DOC_ALONE."""
+    with the words DOC_ALONE after the path of the page."""
     parser = parse(text)
     where = WHERE
     problems = common_checks(where, text, parser)
@@ -3135,7 +3149,7 @@ def check_headers(headers: str) -> list[str]:
                 f"site/_headers line {number} sets a Content-Security-Policy for {pattern}; only /* and "
                 f"{DRAFT_PATTERN} may set one."
             )
-    # A detach has no value, so it never matches an entry of INSTALL_HEADERS and always fails here.
+    # A detach has no value, so it never matches an entry of INSTALL_HEADERS.
     for number, pattern, kind, name, value in entries:
         if reaches_page(pattern) and (name.lower(), value) not in INSTALL_HEADERS.get(pattern, ()):
             problems.append(
@@ -3181,8 +3195,7 @@ def main() -> int:
 
     print(
         "Every check of this gate passes.\n"
-        "Of the address of a link in the header or the footer this gate holds only 1 that ends in .zip or .sha256 "
-        "or starts with /downloads/ or #, a javascript: URL and a ?v= token under /assets/baseline/; "
+        "This gate does not hold every address of a link in the header or the footer; "
         "tools/build-site.py --check compares the built page with a fresh build."
     )
     return 0
