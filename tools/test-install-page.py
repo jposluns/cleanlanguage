@@ -602,7 +602,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "8d08c70612898ad48c05cee03699a0754580b003d55f56435330941a94c0008d"
+GATE_SHA256 = "9893c7566f746f432338ac557e3d246d55470f89749f9a3e3c7e2b061f51efb0"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -724,7 +724,7 @@ OTHER_SHEET = "the only stylesheets that the rule pin reads"
 OUTLINED = "of tools/install-page-outline.txt expects"
 AROUND = "what stands around the page's content is not"
 NO_DOC = 'line 5 of tools/install-page-outline.txt expects 0 div class="doc"; the page gives no further node.'
-DOC_COUNT ="2 elements of the page carry the class doc; only the div.doc that check 1 pins may carry it"
+DOC_COUNT = "2 elements of the page carry the class doc; only the div.doc that check 1 pins may carry it"
 ANCESTORS = "the elements around div.doc are"
 BODY_TEXT = "text other than whitespace sits directly in the body, main or div.wrap"
 # The gate's words for each of its 10 rules of what the content means, which hold whatever the outline says: a zip
@@ -737,9 +737,9 @@ BODY_TEXT = "text other than whitespace sits directly in the body, main or div.w
 # .sha256 link in the placeholder state or to another file, and a checksum value or the class sum (its
 # hash_fold_problems()); the folds, a fold outside div.doc and an id on 1 (its fold_problems()); a kept id that is
 # missing, a retired id, an in-page link to no id and the places of the copilot id and of the instruction-file id
-# (its id_problems()); and an element that hides in div.doc outside MAY_HIDE, a part that shows no text, a
-# character that may show nothing or reorder letters, a Copy button without hidden, the address of the download
-# button and the fold of the 3 instruction files (its shown_problems()).
+# (its id_problems()); and an element that hides in div.doc outside MAY_HIDE, a part outside div.doc, a part that
+# shows no text, a character that may show nothing or reorder letters, a Copy button without hidden, the address of
+# the download button and the fold of the 3 instruction files (its shown_problems()).
 OTHER_ZIP = "not the skill zip of release v"
 NO_FILE = "names no regular file under site/"
 LINKED_TWICE = "2 times, not once."
@@ -776,6 +776,7 @@ NO_ID = " names no id."
 COPILOT = "copilot is not on the row of Microsoft 365 Copilot"
 FILE_PLACE = "instruction-file is not on the first p directly in the first details."
 HIDES = "> hides; in div.doc nothing may hide but a closed details, as rule h holds it, and the elements of MAY_HIDE"
+PART_OUTSIDE = " stands outside the div.doc that check 1 pins; each part whose text rule j reads stands in that div.doc"
 NOT_SEEN = " reads as hidden or holds no text that reads as visible."
 UNSEEN_CHAR = ", which may show nothing or show the letters around it in another order."
 NOT_HIDDEN = " does not carry hidden, which copy.js takes away"
@@ -1425,6 +1426,21 @@ def follow(old: str, new: str, line: str, written: str):
     return both(edit(PAGE, old, new), edit(OUTLINE, line, written))
 
 
+def into_mast(start: str, end: str, first: str, after: str, change):
+    """Move the part of the page from the first start to the first end after it, end included (span_of()), to the
+    start of header.mast, as change() gives it, and take out of the outline the lines from first up to after, so
+    that the outline holds the div.doc that the case leaves. It raises unless change() gives another part."""
+    def apply(root: Path) -> None:
+        part = span_of(root, PAGE, start, end)
+        if change(part) == part:
+            raise AssertionError(f"the case does not change the part of {PAGE} from {start!r} to {end!r}")
+        both(edit(PAGE, part, ""), edit(PAGE, MAST, MAST + change(part)))(root)
+        outline = (root / OUTLINE).read_text(encoding="ascii")
+        at = outline.index(first)
+        (root / OUTLINE).write_text(outline[:at] + outline[outline.index(after, at):], encoding="ascii")
+    return apply
+
+
 def exchange(relative: str, first: str, second: str):
     """Write second in place of every first of a file of the copy, and first in place of every second."""
     def apply(root: Path) -> None:
@@ -1836,11 +1852,11 @@ CASES = [
         (1, ("the page holds 2 details, 1 of them closed with 1 summary, first in it; " + FOLDS, FILE_PLACE))),
     # Each fold stands in the div.doc that check 1 pins: a details first in header.mast, which the outline does not
     # read, fails as a 3rd fold, as a fold outside that div.doc and as the first details of the page, whose first p
-    # does not carry the instruction-file id.
+    # does not carry the instruction-file id; rule j names its summary too, as a part outside that div.doc.
     ("a details first in header.mast",
         edit(PAGE, MAST, MAST + "<details><summary>More</summary><p>x</p></details>"),
         (1, ("the page holds 3 details, 3 of them closed with 1 summary, first in it; " + FOLDS, FOLD_OUTSIDE,
-             FILE_PLACE))),
+             FILE_PLACE, "a summary" + PART_OUTSIDE))),
     # id_problems(): each id that the outline records as kept stands, none that it records as retired is back,
     # each in-page link names an id, the copilot id is on the row of Microsoft 365 Copilot, and the
     # instruction-file id is on the first p directly in the first details.
@@ -1873,10 +1889,11 @@ CASES = [
         (1, (FILE_PLACE,))),
     # shown_problems(): in div.doc no element hides but those of MAY_HIDE, each with its attributes, its place and
     # its text; the h1, the table, the download button and each summary read as shown and hold visible text, and so
-    # do each pre with a Copy button and the element that the button names, in a closed fold too; none of those
-    # texts holds a character that may show nothing or reorder letters; each Copy button carries hidden; the
-    # address of the download button is exactly that of the skill zip of the release record; and 1 fold holds, for
-    # each of the 3 instruction files, a link whose address is exactly "/downloads/" and its name.
+    # do each pre with a Copy button and the element that the button names, in a closed fold too; each of those
+    # parts stands in div.doc; none of those texts holds a character that may show nothing or reorder letters; each
+    # Copy button carries hidden; the address of the download button is exactly that of the skill zip of the
+    # release record; and 1 fold holds, for each of the 3 instruction files, a link whose address is exactly
+    # "/downloads/" and its name.
     ("the class vh on the download button, the outline following",
         follow('<a id="get" class="btn inline"', '<a id="get" class="btn inline vh"',
                '. 3 a id="get" class="btn inline"', '. 3 a id="get" class="btn inline vh"'),
@@ -1974,6 +1991,33 @@ CASES = [
     ("the class vh on div.doc, the outline following",
         follow('<div class="doc">', '<div class="doc vh">', '. 0 div class="doc"\n', '. 0 div class="doc vh"\n'),
         (1, ('<div class="doc vh"' + HIDES, NOT_SEEN, NO_FILES))),
+    # Each part whose text rule j reads stands in the div.doc that check 1 pins, where the rule holds what hides.
+    # Moved to the start of header.mast, which the outline does not read, with words in a span with the class vh,
+    # the h1, the table, the download button and the pre of the first plugin line each fail, the pre with the
+    # element that its Copy button names; so does a summary written there, for which the outline has no line.
+    ("the h1 moved into header.mast with its words in a span with the class vh beside a full stop, the outline "
+     "following",
+        into_mast("<h1>", "</h1>", ". 1 h1\n", '. 1 div class="rail"\n',
+                  lambda part: part.replace("Install CleanLanguage", '<span class="vh">Install CleanLanguage</span>.')),
+        (1, ("the h1" + PART_OUTSIDE,))),
+    ("the table moved into header.mast with the name of a row in a span with the class vh, the outline following",
+        into_mast('<table class="where">', "</table>", '. 2 table class="where"\n', '. 1 h2 id="always"\n',
+                  lambda part: part.replace("<td>Manus</td>", '<td><span class="vh">Manus</span>.</td>')),
+        (1, ("a table" + PART_OUTSIDE,))),
+    ("the download button moved into header.mast with other words in its span with the class vh, the outline "
+     "following",
+        into_mast('<a id="get"', "</a>", '. 3 a id="get"', '. 1 h2 id="where"\n',
+                  lambda part: part.replace(" (opens in a new tab)", " (opens in this tab)")),
+        (1, (GET_BUTTON + PART_OUTSIDE,))),
+    ("the pre of the first plugin line moved into header.mast with 1 word in a span with the class vh, the outline "
+     "following",
+        into_mast('<pre class="oneline">', "</pre>", PLUGIN_BOX_LINES, GET_BOX_LINES,
+                  lambda part: part.replace("jposluns/plugins", '<span class="vh">jposluns/plugins</span>')),
+        (1, (COPY_BLOCK + "plugin-add" + PART_OUTSIDE,
+             "the element with the id plugin-add" + COPY_NAMED + PART_OUTSIDE))),
+    ("a summary first in header.mast with its words in a span with the class vh beside a full stop",
+        edit(PAGE, MAST, MAST + '<summary><span class="vh">More</span>.</summary>'),
+        (1, ("a summary" + PART_OUTSIDE,))),
     # A table and a summary are read without the text that a closed fold hides: a table in the first fold, and a
     # 2nd summary in it, which rule h refuses too, each show no text.
     ("a table in the first fold, the outline following",
@@ -2823,8 +2867,8 @@ CASES = [
     # site/_redirects ends a line only at a line feed, and a line that holds another character at which a reading may
     # end a line or a field fails, so a destination after such a character cannot go unjudged.
     *break_cases(),
-    # The ends of the control range U+007F to U+009F in a comment line, where no rule is read, so that only the
-    # refusal of the character can fail the file.
+    # U+0080 and U+009F, of the control range U+007F to U+009F, each in a comment line, where no rule is read, so that
+    # only the refusal of the character can fail the file.
     ("a comment line of site/_redirects that holds U+0080", append(REDIRECTS, "# note\x80\n"), (1, BREAK.format(0x80))),
     ("a comment line of site/_redirects that holds U+009F", append(REDIRECTS, "# note\x9f\n"), (1, BREAK.format(0x9F))),
     ("the committed redirects with a space and no other whitespace between fields",

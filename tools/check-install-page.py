@@ -168,6 +168,9 @@ What it verifies
       (``seen_text``); so do each ``pre`` that holds a ``button`` with
       ``data-copy`` and each element with the id that such a button names,
       for which text whose only hiding is 1 closed ``details`` counts too.
+      Where check 1 pins that ``div.doc`` (``pinned_doc``), each of those 6
+      kinds of element stands in it, so an ``h1``, a ``table``, the download
+      button, a ``summary`` or such a ``pre`` in ``header.mast`` fails.
       None of those texts holds a character of ``UNSEEN`` but the no-break
       space: the rule does not judge where such a character shows, so it
       refuses a zero-width space and a bidi formatting character, and also
@@ -2681,32 +2684,37 @@ def shown_problems(where: str, parser: PageParser) -> list[str]:
     UNSEEN (seen_text), or whose text holds a character of UNSEEN other than the no-break space: an h1, a table, an
     a with the id get and a summary, each read with no closed details around it; and a pre that holds a button
     with data-copy and an element with the id that such a button names, each read with the text whose only hiding
-    is 1 closed details. Each such button without hidden. Each a with the id get whose address is not exactly that
-    of the skill zip of the release record (release_addresses). And the page, where no details holds, for each of
-    the 3 instruction files (FULL_FILE and SIZE_LIMITS), an a whose address is "/downloads/" and its name and that
-    holds text that is more than whitespace and characters of UNSEEN, text whose only hiding is 1 closed details
-    counted; in the text of such a link no character is refused."""
+    is 1 closed details. Each of those 6 that stands outside that div.doc, where check 1 pins 1. Each such button
+    without hidden. Each a with the id get whose address is not exactly that of the skill zip of the release record
+    (release_addresses). And the page, where no details holds, for each of the 3 instruction files (FULL_FILE and
+    SIZE_LIMITS), an a whose address is "/downloads/" and its name and that holds text that is more than whitespace
+    and characters of UNSEEN, text whose only hiding is 1 closed details counted; in the text of such a link no
+    character is refused."""
     version = release_record()[0]
     zip_url = release_addresses()[1]
     by_order = {element["order"]: element for element in parser.elements}
     doc = pinned_doc(parser)
+    inside = [doc] + [node for _, node in held_nodes(parser, doc)] if doc else []
     problems: list[str] = []
-    for node in ([doc] + [node for _, node in held_nodes(parser, doc)] if doc else []):
+    for node in inside:
         if isinstance(node, dict) and is_hiding_element(node["tag"], node["values"]) and not may_hide(parser, node):
             written = "".join(f" {name}" if value is None else f" {name}={json.dumps(value)}"
                               for name, value in node["written"])
             problems.append(f"{where}: <{node['tag']}{written}> hides; in div.doc nothing may hide but a closed "
                             "details, as rule h holds it, and the elements of MAY_HIDE, each with exactly its "
                             "attributes, its place and its text.")
-    parts = [("the h1", seen_text(heading)) for heading in parser.h1]
-    parts += [("a table", seen_text(element)) for element in parser.elements if element["tag"] == "table"]
+    # Each part whose text the rule reads, with that text and its element: the records of parser.h1 stand in the
+    # order of the h1 elements of parser.elements.
+    parts = [("the h1", seen_text(heading), element) for heading, element in zip(
+        parser.h1, (element for element in parser.elements if element["tag"] == "h1"))]
+    parts += [("a table", seen_text(element), element) for element in parser.elements if element["tag"] == "table"]
     for anchor in parser.anchors:
         if anchor["id"] == "get":
-            parts.append(("the download button, a#get,", seen_text(anchor)))
+            parts.append(("the download button, a#get,", seen_text(anchor), by_order[anchor["order"]]))
             if anchor["href"] != zip_url:
                 problems.append(f"{where}: the download button, a#get, leads to {anchor['href']}, not to the skill "
                                 f"zip of release v{version} (site-src/release.json).")
-    parts += [("a summary", seen_text(element)) for element in parser.elements if element["tag"] == "summary"]
+    parts += [("a summary", seen_text(element), element) for element in parser.elements if element["tag"] == "summary"]
     for button in parser.elements:
         if button["tag"] != "button" or "data-copy" not in button["values"]:
             continue
@@ -2717,10 +2725,13 @@ def shown_problems(where: str, parser: PageParser) -> list[str]:
         block = by_order.get(button["parent"])
         while block is not None and block["tag"] != "pre":
             block = by_order.get(block["parent"])
-        parts += [(f"the pre that holds the Copy button for {name}", seen_text(block, True))] if block else []
-        parts += [(f"the element with the id {name}, which a Copy button names,", seen_text(element, True))
+        parts += [(f"the pre that holds the Copy button for {name}", seen_text(block, True), block)] if block else []
+        parts += [(f"the element with the id {name}, which a Copy button names,", seen_text(element, True), element)
                   for element in parser.elements if element["id"] == name and element is not block]
-    for what, text in parts:
+    for what, text, part in parts:
+        if doc and not any(node is part for node in inside):
+            problems.append(f"{where}: {what} stands outside the div.doc that check 1 pins; each part whose text "
+                            "rule j reads stands in that div.doc, where the rule holds what may hide.")
         if not has_visible_text(text):
             problems.append(f"{where}: {what} reads as hidden or holds no text that reads as visible.")
         problems += [f"{where}: {what} holds the character U+{ord(char):04X}, which may show nothing or show the "

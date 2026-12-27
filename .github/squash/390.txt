@@ -77,7 +77,8 @@ _blank, the caption of the table, and a Copy button with hidden in a
 pre. A closed fold hides its content; every other element that hides
 fails and is named. The h1, the table, the download button, each
 summary, each pre with a Copy button and each element that a Copy
-button names hold text that is more than whitespace and the
+button names stand in that div.doc, so an h1 in the header fails, and
+hold text that is more than whitespace and the
 characters of 1 list of the gate, UNSEEN, and none of those
 characters but the no-break space: a zero-width or bidi character
 fails, a control character other than TAB, LF, FF and CR fails, and
@@ -100,8 +101,10 @@ the whole page and of the outline, where it read the gate's class
 pin. It runs a copy of the gate without each entry of MAY_HIDE, which
 must refuse the page, and holds 1 page for each thing that the gate
 compares with an entry of that list, a page with a 2nd element of the
-class doc and a page with a fold in the header. The cases of the
-checks that the gate lost are gone.
+class doc, a page with a fold in the header and 5 pages with a part
+that the 10th rule reads in the header: the h1, the table, the
+download button, a pre with a Copy button and a summary. The cases of
+the checks that the gate lost are gone.
 
 tools/test-build-site.py holds the table of 22 rows, no h3, 8 ids of
 the earlier page, the hash fold in each release state, the button
