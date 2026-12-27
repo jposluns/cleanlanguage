@@ -1,0 +1,90 @@
+Build, publish, host and check a flat zip from version 1.0.20 (#392)
+
+From version 1.0.20 on, a release also carries
+cleanlanguage-flat-<version>.zip and its .sha256: the files of the
+skill zip at the top level, with no cleanlanguage/ folder, for tools
+that refuse a zip with a folder. The 7 other assets keep their names,
+SHA256SUMS keeps its 2 lines and does not name the flat zip, and a
+version before 1.0.20 gets none. No version is raised: the published
+release stays 1.0.19, and no page of the site names the flat zip yet.
+
+tools/release-package.sh builds the flat zip and its .sha256, 9
+outputs, for a version that is due: one not below first_flat_version,
+1.0.20. It refuses a flat zip whose entries are not the skill zip's,
+in name without cleanlanguage/ and in bytes. It removes each regular
+file in dist/ at a flat name of any version, and refuses any other
+object at the 2 flat names of its version.
+
+The publish step of .github/workflows/release-skill.yml reads from
+dist/ whether the release has a flat zip. With both flat files there
+it uploads and reads back 9 assets, and a re-run requires 9 and holds
+the flat zip to its published .sha256; with neither, 7. Any other
+state is refused before the step reads or changes a tag or a release.
+A published asset with a flat name that dist/ lacks fails the run.
+
+tools/set-release-links.py takes --flat-checksum. For a version that
+is due, a run with --plugin-checksum is refused without it, or when
+the committed flat zip is absent or does not hash to it; the run
+writes the flat sidecar, and a site/_headers rule and a static_files
+entry for each of the 6 files. It refuses the option for an earlier
+version, a kept version that is due without its 6 files, and a stray
+flat name: one of an earlier version, or with no pair file hosted.
+
+Check 9 of tools/check-release-links.py fails a hosted version that is
+due without its 2 flat files, a flat sidecar of another digest, a lone
+plugin zip of such a version, a stray flat name, each line of
+site/_redirects that names a flat zip, and a page that names one other
+than that of a SKILL.md version that is due and hosted whole.
+
+Check 7 of tools/check-headers.py demands the rule of each flat name
+of a hosted version that is due, and fails a hosted zip or sidecar of
+such a version without the 5 other names, and a stray flat name.
+
+tools/check-release-checksum-live.py reads, with no gh call, the 2
+flat files of a hosted version that is due: a missing one fails, one
+that is no regular file exits 3, and the sidecar must give the zip's
+digest and name. In the published state of a release that is due,
+both must match the published flat .sha256; when the gate cannot
+download or read that file, or it is malformed, the gate exits 2.
+
+tools/release-dry-run.sh, for a dry-run version that is due, requires
+the flat outputs of the build, the same flat zip from the second
+build, --flat-checksum in both writer runs of the flip, and the flat
+zip and its sidecar hosted after it; for any other version it fails on
+a flat output. It counts 6 files to a hosted version that is due, and
+prints whether the flat path ran.
+
+tools/build-site.py changes in flip_steps() alone, the advice that it
+shares with the writer and 2 gates: it names --flat-checksum and the
+removal of every file of the oldest version. README.md and
+site/README.md describe the flat zip.
+
+tools/test-release-package-dist.py: cases 47 to 56 hold the flat zip
+of the packager, 9 of them with a first_flat_version planted in the
+packager of a clone, and the near-miss names take in the flat names.
+
+tools/test-release-skill-workflow.py: FlatZipTest runs the publish
+step on the states of the flat names in dist/ and on the release.
+
+tools/test-release-links.py: HostedFlatStatesTest runs checks 9 and 7
+and FlatWriterTest the writer, each case with a planted first version.
+SharedTextTest pins 1.0.20 in the 6 programs that carry it.
+
+tools/test-headers.py: FlatLatchTest holds check 7, planted likewise.
+
+tools/test-release-checksum-live.py holds the flat side, planted
+likewise: no state but the published one requests a flat asset.
+
+tools/test-release-dry-run-refs.py: 6 cases run the dry run with
+stand-ins and a planted first version and 2 with the real tools on a
+hosted tree; the hosted-version case gains a 5th run.
+
+tools/test-build-site.py holds the new advice in 1 refusal.
+
+Limits that the tools state: checks 9 and 7 hold a hosted flat zip
+only to its own sidecar; --flat-checksum and the published state of
+the live gate hold it to the release, and in the pre-tag window no
+gate does. No gate opens an archive to compare the flat zip with the
+skill zip. Check 9 does not see a flat name that is not written out,
+such as one with :version. The 2 scripts read a version with a number
+of more than 18 digits as not due; the Python tools compare it.
