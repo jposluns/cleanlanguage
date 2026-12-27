@@ -6,11 +6,11 @@ generates it on the shared template (baseline) from
 ``site-src/pages/install.html`` and the release record,
 ``site-src/release.json``, in 1 of 2 states: the placeholder state, while that
 record's checksum is the all-zero placeholder, and the published state, while
-it is any other. The gate holds the page in 3 layers: what stands around its
-content (checks 1, 2, 5, 6, 8 and 9); the content itself, ``div.doc``, line by
-line against the outline, ``tools/install-page-outline.txt`` (check 4); and 10
-rules of what that content means, which hold whatever the outline says (checks
-3 and 4). It also holds ``site/_headers`` and ``site/_redirects`` (check 7)
+it is any other. The gate holds the page in 3 layers: the whole page, with what stands around
+its content (checks 1, 2, 5, 6, 8 and 9); the content itself, ``div.doc``, line by line against
+the outline, ``tools/install-page-outline.txt`` (check 4); and 10 rules of what that content
+means, which hold whatever the outline says and read the whole page where they do not say
+otherwise (checks 3 and 4). It also holds ``site/_headers`` and ``site/_redirects`` (check 7)
 and refuses a server entry point (check 10). The 5 old
 ``site/install/<family>/index.html`` pages are folded into the page, each path
 301-redirecting to ``/install/`` (check 7).
@@ -43,9 +43,9 @@ What it verifies
    ``head`` outside those a head may hold (``HEAD_TAGS``, check 6), and no
    text other than whitespace outside every element, directly in that
    ``html`` or ``head``, or in an element in that ``head`` other than
-   ``title``, ``script`` or ``style`` (``outside_problems``). This check
-   reads nothing inside ``header.mast`` and nothing after ``main``; check 4
-   holds what ``div.doc`` holds.
+   ``title``, ``script`` or ``style`` (``outside_problems``). In
+   ``header.mast`` and in that body after ``main`` this check reads only the class
+   ``doc``, an ``h1`` and text directly in that body; check 4 holds what ``div.doc`` holds.
 2. No element on the page carries the retired selector attributes
    ``data-picker``, ``data-family-link``, ``data-family-section``,
    ``data-picker-reset`` or ``data-picker-status``.
@@ -698,22 +698,22 @@ classes that the committed page, or an element line of the outline, gives
 (its rule pin), and what a pinned rule does is what a reviewer accepted when
 it was pinned.
 
-These residuals are accepted. Outside ``div.doc`` the gate holds only what
-checks 1, 2, 5, 6, 8 and 9 state: there check 8 reads the names of tags and
-attributes, and no check reads a text, a class or the value of an attribute
-but those that checks 1, 6 and 9 name, so the address of a link in
-``header.mast`` or in the footer may change and the gate still passes.
-``tools/build-site.py --check`` refuses such a change made in the built page,
-which then differs from a fresh build; this gate does not read what the
-builder writes there. Inside ``div.doc`` an edit that changes the page and the
-outline together passes the comparison of check 4, and then only the 10 rules
-hold, each only what it states; such an edit shows in the diff of the outline,
-which rests on review. Rule d restates what ``copy.js`` copies and does not
-read that script. Rule j reads as hidden only what it names, from the static
-markup: a class outside ``HIDING_CLASSES`` passes it, whatever a stylesheet
-rule does with that class. Rule f holds the hosted skill zip to the record's checksum
-in the published state only, and reads of the other files under
-``site/downloads/`` only their sizes. An end tag closes
+These residuals are accepted. Outside ``div.doc`` the gate holds only what checks 1, 2, 3, 5,
+6, 8 and 9 and the 10 rules of check 4 state, so the address of a link in ``header.mast`` or
+in the footer may change and the gate still passes, unless 1 of them holds the new address
+wherever its link stands: rules a, f, g and i hold 1 that ends in ``.zip`` or ``.sha256`` or
+starts with ``/downloads/`` or ``#``, check 5 refuses a ``javascript:`` URL, and check 6 holds
+a ``?v=`` token of 1 under ``/assets/baseline/`` to the pinned version.
+``tools/build-site.py --check`` refuses such a change made in the built page, which then
+differs from a fresh build; this gate runs no build. Inside ``div.doc`` an edit that changes
+the page and the outline together passes the comparison of check 4, and then only the 10
+rules and checks 1, 2, 3, 5, 6, 8 and 9 hold, each only what it states; such an edit shows in
+the diff of the outline, which rests on review. Rule d restates what ``copy.js`` copies and
+does not read that script. Rule j reads what hides from the static markup alone: a class
+outside ``HIDING_CLASSES`` passes it, whatever a stylesheet rule does with that class. Rule f
+holds the hosted skill zip to the record's checksum in the published state only, and reads
+of the 3 instruction files (``FULL_FILE`` and ``SIZE_LIMITS``) only their sizes, in bytes or,
+read as UTF-8, in characters, and no other file under ``site/downloads/``. An end tag closes
 here the open element it names and every element opened inside it, and check 8
 refuses an end tag that closes an element other than the innermost, so it
 refuses these end tags, whose possible browser repairs can hide markup that the
