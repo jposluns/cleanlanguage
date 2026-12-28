@@ -197,8 +197,8 @@ def run(root: Path, *args: str) -> subprocess.CompletedProcess:
 def edit(root: Path, relative: str, old: str, new: str, count: int = 1) -> None:
     path = root / relative
     text = path.read_text(encoding="utf-8")
-    if text.count(old) < 1:
-        raise AssertionError(f"{old!r} not in {relative}")
+    if text.count(old) != 1:
+        raise AssertionError(f"{old!r} stands {text.count(old)} times in {relative}, expected 1")
     path.write_text(text.replace(old, new, count), encoding="utf-8")
 
 
@@ -886,7 +886,9 @@ def staged(root: Path) -> None:
 
 
 def exclude_draft_home(root: Path) -> None:
-    """Exclude the draft's home page from the sitemap (recorded exclusion E1), once, as the draft branch does."""
+    """Write draft/index.html, the draft's home page, once into the exclude list of the copy's
+    tools/sitemap-config.json, as the draft branch does: the exclusion that the generator's check_sitemap_exclusion()
+    requires at base /draft/."""
     path = root / "tools" / "sitemap-config.json"
     data = json.loads(path.read_text(encoding="utf-8"))
     data["exclude"] = [entry for entry in data["exclude"] if entry != "draft/index.html"] + ["draft/index.html"]
@@ -2510,6 +2512,60 @@ def check_uppercase_selectors(failures: list[str]) -> int:
     return len(cases) + 2
 
 
+def check_uppercase_memory(failures: list[str]) -> int:
+    """For every argument that 1 build of the committed sources gives uppercase_here(), it answers through
+    UPPERCASE_SEEN what uppercase_matched() computes: after that build, where shown_upper() here must show upper case
+    for the same arguments, with each selector list emptied and with the 2 exchanged on the loaded module, and with
+    the limit set to 3, which the memory must reach and not pass. For 1 element, a classes list changed in place
+    between 2 calls must change the answer. A wrong entry planted in the memory must be reported, so the comparison
+    can fail."""
+    generator = load_module(GENERATOR)
+    here, asked = generator.uppercase_here, []
+    generator.uppercase_here = lambda elements: (asked.append([(n, list(c)) for n, c in elements]), here(elements))[1]
+    generator.build(REPO_ROOT)
+    generator.uppercase_here = here
+    distinct = list({repr(elements): elements for elements in asked}.values())
+
+    def differing(label: str, given: list) -> list[str]:
+        return [f"uppercase memory, {label}: {elements!r} reads {here(elements)!r} from the memory, not "
+                f"{generator.uppercase_matched(elements)!r}" for elements in given
+                if here(elements) is not generator.uppercase_matched(elements)]
+
+    if len(distinct) < 100 or len(asked) < 10 * len(distinct) or len(generator.UPPERCASE_SEEN) != len(distinct):
+        failures.append(f"uppercase memory: 1 build asked {len(asked)} times about {len(distinct)} distinct elements "
+                        f"and left {len(generator.UPPERCASE_SEEN)} entries, so the memory is not what answers")
+    failures.extend(differing("after 1 build", distinct))
+    failures.extend(f"uppercase memory: shown_upper() reads {elements!r} otherwise" for elements in distinct
+                    if (here(elements) is True) != shown_upper(elements, False))
+    listed, resets = generator.UPPERCASE_SELECTORS, generator.RESET_SELECTORS
+    for label, lists in (("no uppercase selector", ((), resets)), ("no reset selector", (listed, ())),
+                         ("the lists exchanged", (resets, listed))):
+        generator.UPPERCASE_SELECTORS, generator.RESET_SELECTORS = lists
+        failures.extend(differing(label, distinct))
+        if not lists[0] and any(here(elements) for elements in distinct):
+            failures.append("uppercase memory: an answer of the full lists is given with no uppercase selector")
+    generator.UPPERCASE_SELECTORS, generator.RESET_SELECTORS = listed, resets
+    classes = ["plain"]
+    first = here([("p", classes)])
+    classes[:] = ["lbl"]
+    if first is not None or here([("p", classes)]) is not True:
+        failures.append("uppercase memory: a classes list changed in place between 2 calls keeps its first answer")
+    generator.UPPERCASE_SEEN.clear()
+    generator.UPPERCASE_SEEN_LIMIT = 3
+    most = 0
+    for elements in distinct[:50]:
+        here(elements)
+        most = max(most, len(generator.UPPERCASE_SEEN))
+    if most != 3:
+        failures.append(f"uppercase memory: it held {most} entries at a limit of 3")
+    failures.extend(differing("at a limit of 3", distinct))
+    generator.UPPERCASE_SEEN.clear()
+    generator.UPPERCASE_SEEN[(tuple(listed), tuple(resets), (("p", ("lbl",)),))] = False
+    if not differing("a planted wrong entry", [[("p", ["lbl"])]]):
+        failures.append("uppercase memory: a wrong entry planted in the memory is not reported")
+    return 11
+
+
 def check_about_spacing(failures: list[str]) -> int:
     """The About row's spacing of specification 7.24 (1 ordinary space after each dot span and none before it) on the
     committed landing page, 1 fault each: validate(), called directly, refuses by the block's rule, and the build
@@ -3188,6 +3244,13 @@ INPUT_REFUSALS = (
     ("a Khitan small script filler in a navigation label",
         lambda root: set_page(root, "demo", nav_label="Use it\U00016fe4"),
         ("--check",), 3, "site-src/site.json holds the character U+16FE4 (general category Mn)"),
+    # The refusal names where the string stands (unseen_place); the first is read before the page list is.
+    ("a zero width space in a title of the first entry of pages",
+        lambda root: edit(root, "site-src/site.json", '"pages": [', '"pages": [{"title": "Use\\u200b it"}, '),
+        ("--check",), 3, "which a reader cannot see, in the value of the member 'title' of the entry at position 1 of "
+                         "the member 'pages'; "),
+    ("a zero width space in a member name", lambda root: set_config(root, **{"tl\u200bd": ".ai"}),
+        ("--check",), 3, "which a reader cannot see, in the member name 'tl\\u200bd' of the outermost object; "),
     # The form of a page path and of a page source (path_form_problem). Each second entry has an id of its own and
     # a path that no other entry writes, so the duplicate rules do not refuse it first.
     ("a page path with a dot segment", add_page(id="copy", path="./use/"),
@@ -3230,7 +3293,8 @@ INPUT_REFUSALS = (
     ("a nav_hidden that is a number", lambda root: set_page(root, "demo", nav_hidden=1),
         ("--check",), 3, f"{NAV_HIDDEN_TYPE_WORDS} (found 1)"),
     ("a nav_hidden that is null",
-        lambda root: edit(root, "site-src/site.json", '"nav_hidden": "CleanLanguage"', '"nav_hidden": null'),
+        lambda root: edit(root, "site-src/site.json", '"nav_label": "Use it", "nav_hidden": "CleanLanguage"',
+                          '"nav_label": "Use it", "nav_hidden": null'),
         ("--check",), 3, f"{NAV_HIDDEN_TYPE_WORDS} (found None)"),
     ("a nav_hidden that is the empty string", lambda root: set_page(root, "demo", nav_hidden=""),
         ("--check",), 3, f"{NAV_HIDDEN_BLANK_WORDS} (found '')"),
@@ -3238,9 +3302,11 @@ INPUT_REFUSALS = (
         ("--check",), 3, f"{NAV_HIDDEN_BLANK_WORDS} (found '   ')"),
     ("a nav_hidden of a no-break space alone", lambda root: set_page(root, "demo", nav_hidden="\u00a0"),
         ("--check",), 3, f"{NAV_HIDDEN_BLANK_WORDS} (found '\\xa0')"),
-    # The member is read on every entry that has it, also on a page that the bar does not link.
+    # The member is read on every entry that has it, also on a page that the bar does not link, so the refusal names
+    # no bar link of the page itself.
     ("a nav_hidden that is true on a page outside the bar", lambda root: set_page(root, "verify", nav_hidden=True),
-        ("--check",), 3, f"{NAV_HIDDEN_TYPE_WORDS} (found True)"),
+        ("--check",), 3, f"{NAV_HIDDEN_TYPE_WORDS} (found True); the member is written as the text that follows the "
+                         "label of a bar link, which only a page that nav names has, or it is left out\n"),
     # White space round the text. Without the rule each of the 3 builds, with that white space in the span, and
     # --check exits 1.
     ("a nav_hidden that starts with a space", lambda root: set_page(root, "demo", nav_hidden=" CleanLanguage"),
@@ -4348,7 +4414,7 @@ def check_disclosure_states(failures: list[str]) -> int:
     each phrase in Section 4 only once, so it binds no sentence that restates a phrase in other words, and no quotation
     of a phrase while Section 4 holds that phrase elsewhere, such as the limitation's quotation of the note while the
     claim quotes it. The test pages check the section reading: Section 4's heading with an extra attribute, Section 4 as
-    the last entry before the blocks that follow the entries, and a page with no Section 4 heading, among others.
+    the last section before the blocks that follow the sections, and a page with no Section 4 heading, among others.
     d4_failures() has 1 except clause around the call of its reader, for ShortCommentRefused, which d4_failures() turns
     into a failure line; check_disclosure_states() has no except clause around its calls of d4_failures() with
     disclosure_d4_section(). A stand-in reader case checks the catch in d4_failures() for 2 exception classes only: the
@@ -4372,7 +4438,7 @@ def check_disclosure_states(failures: list[str]) -> int:
 
     lacks_note = [f"Section 4 of the test page lacks CHECKSUM_PENDING_NOTE, {note!r}"]
     short = "the test page holds the text {}, which the generator refuses"
-    entry_4 = f'<p class="lbl sec">Section 4</p>\n<h2 id="d-4">Four</h2>\n<p>{published} 1.</p>\n'
+    section_4 = f'<p class="lbl sec">Section 4</p>\n<h2 id="d-4">Four</h2>\n<p>{published} 1.</p>\n'
     blocks = ('<p class="lbl blk">Your browser</p>\n<p>{}</p>\n<p class="lbl blk">Security</p>\n<p>Report.</p>\n'
               '<div class="next"><p class="lbl">Next</p><a class="start" href="/">Home</a>\n</div>\n')
     cases = (
@@ -4381,21 +4447,21 @@ def check_disclosure_states(failures: list[str]) -> int:
         ("the note only before the Section 4 heading on its line",
          f'<p class="lbl sec">Section 4</p><p>{note}.</p><h2 id="d-4">Four</h2>\n<p>{published} 1.</p>\n'
          f'<p class="lbl sec">Section 5</p>\n', lacks_note),
-        ("Section 4 as the last entry, its note on the line of the label that ends it",
-         entry_4 + f"<p>{note}.</p>" + blocks.format("Local storage."), []),
+        ("Section 4 as the last section, its note on the line of the label that ends it",
+         section_4 + f"<p>{note}.</p>" + blocks.format("Local storage."), []),
         ("a class attribute whose only class name is nolbl, before the note in Section 4",
-         entry_4 + f'<p class="nolbl">Aside.</p>\n<p>{note}.</p>\n<h2 id="d-5">Five</h2>\n', []),
+         section_4 + f'<p class="nolbl">Aside.</p>\n<p>{note}.</p>\n<h2 id="d-5">Five</h2>\n', []),
         ("a class attribute whose only class name joins lbl and x with a no-break space, before the note in Section 4",
-         entry_4 + f'<p class="lbl\u00a0x">Aside.</p>\n<p>{note}.</p>\n<h2 id="d-5">Five</h2>\n', []),
+         section_4 + f'<p class="lbl\u00a0x">Aside.</p>\n<p>{note}.</p>\n<h2 id="d-5">Five</h2>\n', []),
         ("the note only after an element with 2 class attributes, the first lbl sec and the second x",
-         entry_4 + f'<p class="lbl sec" class="x">Section 5</p>\n<p>{note}.</p>\n<h2 id="d-5">Five</h2>\n', lacks_note),
+         section_4 + f'<p class="lbl sec" class="x">Section 5</p>\n<p>{note}.</p>\n<h2 id="d-5">Five</h2>\n', lacks_note),
         ("an element with 2 class attributes, the first x and the second lbl, before the note in Section 4",
-         entry_4 + f'<p class="x" class="lbl">Aside.</p>\n<p>{note}.</p>\n<h2 id="d-5">Five</h2>\n', []),
-        ("Section 4 at the end of the page", entry_4 + f"<p>{note}.</p>\n", []),
-        ("the note only on the next entry's label line",
-         entry_4 + f'<p class="lbl sec">Section 5, {note}</p>\n<h2 id="d-5">Five</h2>\n', lacks_note),
-        ("the note only in a block after Section 4 as the last entry", entry_4 + blocks.format(note), lacks_note),
-        ("the note only after the next h2 heading", entry_4 + f'<h2 id="d-5">Five</h2>\n<p>{note}</p>\n', lacks_note),
+         section_4 + f'<p class="x" class="lbl">Aside.</p>\n<p>{note}.</p>\n<h2 id="d-5">Five</h2>\n', []),
+        ("Section 4 at the end of the page", section_4 + f"<p>{note}.</p>\n", []),
+        ("the note only on the next section's label line",
+         section_4 + f'<p class="lbl sec">Section 5, {note}</p>\n<h2 id="d-5">Five</h2>\n', lacks_note),
+        ("the note only in a block after Section 4 as the last section", section_4 + blocks.format(note), lacks_note),
+        ("the note only after the next h2 heading", section_4 + f'<h2 id="d-5">Five</h2>\n<p>{note}</p>\n', lacks_note),
         ("no Section 4 heading", f'<p class="lbl sec">Section 3</p>\n<h2 id="d-3">Three</h2>\n<p id="d-4">{note}; {published}'
          " 1.</p>\n", ["the test page has no Section 4 heading, an h2 element whose id attribute is d-4"]),
         ("a Section 4 heading with 2 id attributes, the first d-4 and the second x",
@@ -4411,16 +4477,16 @@ def check_disclosure_states(failures: list[str]) -> int:
         # disclosure_d4_section() records only where start tags stand, so a reading that passes <!----> on as text and
         # goes on after <!----> gives the same result.
         ("the note after <!--> and a Section 5 label (the generator refuses <!-->)",
-         entry_4 + f'<!--><p class="lbl sec">Section 5</p><!---->\n<p>{note}.</p>\n<h2 id="d-5">Five</h2>\n',
+         section_4 + f'<!--><p class="lbl sec">Section 5</p><!---->\n<p>{note}.</p>\n<h2 id="d-5">Five</h2>\n',
          [short.format("<!-->")]),
         ("the note after <!---> and a Section 5 label (the generator refuses <!--->)",
-         entry_4 + f'<!---><p class="lbl sec">Section 5</p><!---->\n<p>{note}.</p>\n<h2 id="d-5">Five</h2>\n',
+         section_4 + f'<!---><p class="lbl sec">Section 5</p><!---->\n<p>{note}.</p>\n<h2 id="d-5">Five</h2>\n',
          [short.format("<!--->")]),
         ("the note only after an empty comment <!----> and a Section 5 label",
-         entry_4 + f'<!----><p class="lbl sec">Section 5</p>\n<p>{note}.</p>\n<h2 id="d-5">Five</h2>\n', lacks_note),
+         section_4 + f'<!----><p class="lbl sec">Section 5</p>\n<p>{note}.</p>\n<h2 id="d-5">Five</h2>\n', lacks_note),
         ("the note only after a Section 5 label on a div element",
-         entry_4 + f'<div class="lbl sec">Section 5</div>\n<p>{note}.</p>\n<h2 id="d-5">Five</h2>\n', lacks_note),
-        ("the note directly before the next h2 heading on its line", entry_4 + f'{note}<h2 id="d-5">Five</h2>\n', []),
+         section_4 + f'<div class="lbl sec">Section 5</div>\n<p>{note}.</p>\n<h2 id="d-5">Five</h2>\n', lacks_note),
+        ("the note directly before the next h2 heading on its line", section_4 + f'{note}<h2 id="d-5">Five</h2>\n', []),
         ("the Section 4 heading first on the page and the note last, with no line break after it",
          f'<h2 id="d-4">Four</h2>{published} 1;\n{note}', []),
     )
@@ -4580,7 +4646,7 @@ PIN_FORMS = [
     # The stand-in file name and download link written in place of their tokens render
     # the bytes the pin hashes; stand_in_problems() refuses them.
     ("the stand-in file name written in place of {{release.zip_name}}",
-        (("{{release.zip_name}}", f"cleanlanguage-{PIN_VERSION}.zip"),)),
+        (('noreferrer">{{release.zip_name}}', f'noreferrer">cleanlanguage-{PIN_VERSION}.zip'),)),
     ("the stand-in download link written in place of {{release.zip_url}}",
         (("{{release.zip_url}}", f"https://github.com/jposluns/cleanlanguage/releases/download/v{PIN_VERSION}/"
                                  f"cleanlanguage-{PIN_VERSION}.zip"),)),
@@ -4923,7 +4989,18 @@ def check_check_mode(failures: list[str]) -> int:
             ran += 1
             if code != 1:
                 failures.append(f"check mode '{name}': exit {code}, expected 1")
-    return ran
+    # A committed output whose bytes cannot be read is refused in 1 line that names its repository path (exit 3).
+    with tempfile.TemporaryDirectory() as scratch:
+        root = make_root(Path(scratch))
+        built = run(root).returncode
+        (root / "site/verify/index.html").chmod(0)
+        result = run(root, "--check")
+        expected = "build-site: site/verify/index.html could not be read: PermissionError (Permission denied)\n"
+        if built != 0 or result.returncode != 3 or result.stderr != expected:
+            failures.append(f"check mode 'an output that cannot be read': the build gave exit {built} and --check "
+                            f"exit {result.returncode}, expected 0 and 3 printing {expected!r} alone (running as "
+                            f"root?) ({result.stderr.strip()[-300:]})")
+    return ran + 1
 
 
 def check_output_links(failures: list[str]) -> int:
@@ -6905,6 +6982,7 @@ def main() -> int:
     ran += check_value_signs(failures)
     ran += check_about_block(failures)
     ran += check_uppercase_selectors(failures)
+    ran += check_uppercase_memory(failures)
     ran += check_about_spacing(failures)
     ran += check_generator_header(failures)
     ran += check_nav_hidden(failures)
