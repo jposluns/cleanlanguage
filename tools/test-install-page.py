@@ -10,7 +10,7 @@ user and 1 as root, adding a cached file of it too), or
 adds a file that Cloudflare Pages may run or read: package.json,
 functions/_middleware.js, site/_worker.js, site/_worker.js/index.js,
 wrangler.json, wrangler.jsonc, wrangler.toml, runtime.txt, requirements.txt,
-Pipfile or Gemfile. The copy holds the 4 stylesheets, the outline, the
+Pipfile or Gemfile. The copy holds the 3 stylesheets, the outline, the
 release record, the full instruction file, the 2 shorter ones and, where the
 committed tree holds it, the skill zip of the record's version too. A case
 named with "the outline following" changes the page and the outline together,
@@ -447,9 +447,9 @@ state, gives an element of each tag, and its PAGE_TAGS (check 8) exactly the
 tags of the committed page's elements; unless its LOADED_SEGMENTS (checks
 6 and 7) holds exactly the first path segments of every file it loads (each
 src, each href of a link other than the canonical link, and each url() of
-the 4 stylesheets, read from the stylesheet's address), and its load_path()
+the 3 stylesheets, read from the stylesheet's address), and its load_path()
 reads each of those as 1 of the files that tools/check-baseline-pin.py pins
-(check 6), but a load that is, whole, the gate's SITE_SHEET; unless its
+(check 6); unless its
 has_visible_text(), run in this process, reads U+034F, U+0000 and U+200B
 before U+034F as not visible, and its load_path() refuses a . or .. segment
 (reading_problems()); and unless
@@ -494,8 +494,8 @@ passes it with a blank line and a comment line after functions/** in both, or
 with functions/** or site/** single-quoted or followed by a comment.
 
 It also pins the stylesheets the install page loads (fonts.css,
-palettes.css and baseline.css under site/assets/baseline/, and
-site/assets/site.css): it fails unless
+palettes.css and baseline.css under site/assets/baseline/; the site has no
+stylesheet of its own, and the gate refuses one): it fails unless
 the rules that rule_pins() holds are exactly those of RULE_PIN
 (tools/install-page-rules.txt), in its order, naming each rule added, changed,
 moved or removed. rule_pins() holds every rule whose selector can match an
@@ -536,7 +536,7 @@ gate refuses ``<h1 class="fresh">``, while ``.btn { writing-mode:
 vertical-rl; }`` fails here. It judges no value: what a pinned rule does is
 what a reviewer accepted when it was pinned.
 
-To update the pin after a deliberate change to the 4 stylesheets (a baseline
+To update the pin after a deliberate change to the 3 stylesheets (a baseline
 update re-pinned by tools/check-baseline-pin.py, say): read each rule this test
 names and confirm that it hides, clips, zeroes the opacity of and moves no
 element of the page's content, then run
@@ -564,10 +564,10 @@ and ``@supports``) that starts a prelude, or a statement that ends at a ``;`` or
 at the end of the stylesheet. Before it reads them, it fails
 unless sheet_problems() reads each of SHEET_CASES as that case expects, and
 unless stylesheet_problems(), which compares the committed stylesheets with
-RULE_PIN, gives each of PIN_CASES, on a copy of the 4 stylesheets and RULE_PIN
+RULE_PIN, gives each of PIN_CASES, on a copy of the 3 stylesheets and RULE_PIN
 with its fault, the problems that case expects: the copy as committed passes,
-and a pinned rule changed, removed or moved, a rule the pin must hold added,
-to baseline.css or, as ``.where { display: none; }``, to site.css,
+and a pinned rule changed, removed or moved, a rule the pin must hold added
+to baseline.css, 1 of them ``.where { display: none; }``,
 a comment between ``var`` and its ``(`` in a pinned rule (``.wrap``),
 a pin entry with another digest, and 4 rules that the pin must hold only
 because a string is read as CSS reads it (``h1[title="].fresh"]``,
@@ -615,7 +615,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "5fd3a1fb73337e67f9b899fb8bb0e45644fb4abea2ba771038b251226a56e21e"
+GATE_SHA256 = "6be081725b95b00574241e9e7e7f06ca7a3580036cf4cd7c150d0200670c4555"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -663,8 +663,8 @@ VERSION_NAMES = ("BASELINE",)
 # version_literal_problems() refuses any other, so that no case carries a baseline version that goes stale at a move.
 KEPT_TOKENS = {
     "?v=20260101-1": "the retired install script's own token, which its case refuses for the path, not the version",
-    "?v=0123456789ab": "the stand-in content token of site.css, which is not a baseline version",
-    "?v=0123456789a": "a stand-in token of site.css that is 1 digit short, which its case refuses for its length",
+    "?v=0123456789ab": "the stand-in content token of a site.css, which the gate refuses and which is not a baseline "
+                       "version",
 }
 VERSION_LITERAL = re.compile(r"\?v=[0-9][^\"'\s<>]*")
 PAGE = "site/install/index.html"
@@ -678,12 +678,11 @@ SITE_VERSION = json.loads((REPO_ROOT / RELEASE_JSON).read_bytes().decode("utf-8"
 HOSTED_ZIP = f"site/downloads/cleanlanguage-{SITE_VERSION}.zip"
 # The 11k and the 8k instruction file.
 MD_FILES = ("site/downloads/cleanlanguage-instructions-11k.md", "site/downloads/cleanlanguage-instructions-8k.md")
-# The 4 stylesheets are copied too, so that occupied() of check 7 finds them. The gate does not read their url(), and
+# The 3 stylesheets are copied too, so that occupied() of check 7 finds them. The gate does not read their url(), and
 # a stylesheet that the page links and the copy lacks does not fail it.
 FILES = [PAGE, HEADERS, REDIRECTS, RELEASE_JSON, OUTLINE, "tools/check-headers.py",
          "tools/check-inline-code.py", "tools/check-baseline-pin.py", ".baseline/pin.toml",
          "site/assets/baseline/fonts.css", "site/assets/baseline/palettes.css", "site/assets/baseline/baseline.css",
-         "site/assets/site.css",
          # The full instruction file, whose size the page states, and the hosted skill zip, where the committed tree
          # holds it, whose size the page states too: the gate's outline_values() asks the size of the full file and,
          # while the record holds a published checksum, reads the zip. The 11k and the 8k instruction file, which the
@@ -818,8 +817,13 @@ NO_FILES = "no details holds a link to each of the 3 instruction files"
 DOC_ALONE = "site/install/index.html: in the div.doc that check 1 pins, read without the rest of the page, "
 # The gate's words for inline code, which end each problem that tools/check-inline-code.py gives it (check 5).
 INLINE_CODE = "the site's own pages must not use inline code (template specification, section 5)"
-# The gate's words for a page that does not hold exactly 4 stylesheet links.
-SHEET_COUNT = "stylesheet links, not 4"
+# The gate's words for a page that does not hold exactly 3 stylesheet links.
+SHEET_COUNT = "stylesheet links, not 3"
+# The gate's words for a page whose text holds the address of a stylesheet of the site's own, and for that file.
+OWN_SHEET = "the text of the page holds assets/site.css, the address of a stylesheet of the site's own (OWN_SHEET)"
+OWN_SHEET_FILE = "site/assets/site.css exists; the site has no stylesheet of its own"
+# The gate's words for the block of a hash command on the page while the record holds the placeholder.
+PLACEHOLDER_PRE = "the page holds pre#{}, the block of a hash command, while site-src/release.json holds the placeholder."
 # The words of the gate's docstring for a residual of RESIDUALS, a link outside div.doc with another address.
 OUTSIDE_LINK = "the address of a link in ``header.mast`` or in the footer may change and the gate still passes"
 # The words of the gate's docstring for 2 more residuals: a part that an edit takes out of div.doc and out of the
@@ -985,11 +989,10 @@ SCHEME = f'<script data-cfasync="false" src="/assets/baseline/scheme.js?v={BASEL
 COPY = f'<script src="/assets/baseline/copy.js?v={BASELINE}" defer></script>'
 FONTS = f'<link rel="stylesheet" href="/assets/baseline/fonts.css?v={BASELINE}">'
 LATER = f'<link rel="stylesheet" href="/assets/baseline/baseline.css?v={BASELINE}">'
-# The link to site.css of the committed page, with its content token, as the page writes it.
-SITE_LINK = re.search(r'<link rel="stylesheet" href="/assets/site\.css\?v=[0-9a-f]{12}">',
-                      (REPO_ROOT / PAGE).read_text(encoding="utf-8")).group(0)
-STYLESHEETS = ["site/assets/baseline/fonts.css", "site/assets/baseline/palettes.css", "site/assets/baseline/baseline.css",
-               "site/assets/site.css"]
+# A link to a stylesheet of the site's own, as tools/build-site.py would write it with a stand-in content token; the
+# site has none, and the gate refuses the link and the file.
+SITE_LINK = '<link rel="stylesheet" href="/assets/site.css?v=0123456789ab">'
+STYLESHEETS = ["site/assets/baseline/fonts.css", "site/assets/baseline/palettes.css", "site/assets/baseline/baseline.css"]
 # The rule pin: each rule of STYLESHEETS that rule_pins() keeps, as a digest of its text and its name (pin_lines()),
 # 1 per line, in the order the stylesheets give them. Update it only as the docstring says.
 PIN_FILE = "tools/install-page-rules.txt"
@@ -1450,6 +1453,13 @@ WHERE_HEADING = WHERE_START + "How and where to add it</h2>"
 CHAT_LINE_END = "skill where it is installed."
 QUOTED_RULE = "- Quoted text keeps its own dashes and spelling."
 PLUGIN_SENTENCE = "Use the CleanLanguage plugin if it is installed; otherwise use the CleanLanguage skill."
+# The command for Windows of the hash fold, with {zip} for the name of the skill zip and each brace of the command
+# doubled, written out here, not read from the gate, so that a change to the gate's HASH_COMMANDS fails a case; the
+# skill zip of the committed release record; and the text line of the outline that holds the command.
+WINDOWS_COMMAND = ("if ((Get-FileHash {zip} -Algorithm SHA256).Hash -eq ((Select-String -Path {zip}.sha256 -Pattern "
+                   "' {zip}$').Line -split ' ')[0]) {{ '{zip}: OK' }} else {{ '{zip}: FAILED' }}")
+SITE_ZIP = f"cleanlanguage-{SITE_VERSION}.zip"
+WINDOWS_LINE = WINDOWS_COMMAND.replace("{zip}", "{zip_name}")
 
 
 # The release record of a case, written over site-src/release.json in the copy, in the shape
@@ -1743,8 +1753,9 @@ CASES = [
     # file; with a published checksum, the hosted zip must have it and the page must hold both hash commands.
     ("the release record in the other state, the page as built",
         set_release(SITE_VERSION, "0" * 64 if PUBLISHED else SUM_CHECKSUM),
-        (1, (OUTLINED, BUTTON_SIZE, SUM_LINK) if PUBLISHED
-            else (OUTLINED, HOSTED, HASH_COMMAND.format("check"), HASH_COMMAND.format("check-win")))),
+        (1, (OUTLINED, BUTTON_SIZE, SUM_LINK, PLACEHOLDER_PRE.format("check"), PLACEHOLDER_PRE.format("check-windows"))
+            if PUBLISHED
+            else (OUTLINED, HOSTED, HASH_COMMAND.format("check"), HASH_COMMAND.format("check-windows")))),
     *([("the hosted zip with 1 more byte, the page as built",
         lambda root: (root / HOSTED_ZIP).write_bytes((root / HOSTED_ZIP).read_bytes() + b"x"),
         (1, ('expects 4 "Download the skill ({size.zip})"; the page gives 4 "Download the skill (zip, ',
@@ -1828,8 +1839,9 @@ CASES = [
     # name in a th, in a strong or in a span, with a no-break space or a space after it or in lower case, and as a
     # row of 2 cells, of 4 cells or of 3 th; so do a 2nd row for Microsoft 365 Copilot with 2 spaces together in
     # its name, a 2nd tr in the thead, a 2nd thead, a group row without colspan, a link in a th of the head row or
-    # of a group row, and a name with another element after it than the span with the class sub alone, with a strong
-    # in that span or with text after it.
+    # of a group row, and a name with an element after it: a div or a span, with the class sub or without, also
+    # with a strong in that span or with text after it. A span with the class sub held the small line on plans of 2
+    # rows until baseline 1.20.0; with a note in it, such a span fails as each other element does.
     *[(f"a 2nd row for Gemini {what}, offering the skill zip, the outline following",
        row_before_gemini(f"<tr>{cells}</tr>", ". 4 tr\n" + lines), (1, (words,)))
       for what, cells, lines, words in (
@@ -1869,6 +1881,10 @@ CASES = [
            "<td>Qz<span>Gemini</span></td>" + ZIP_CELL + "<td></td>",
            '. 5 td\n. 6 "Qz"\n. 6 span\n. 7 "Gemini"\n' + ZIP_CELL_LINES + ". 5 td\n",
            NO_FORM.format("td, td, td", '"Qz Gemini Skill zip"')),
+          ("under another name, with a note in a span with the class sub after it",
+           '<td>Qz<span class="sub">Pro</span></td>' + ZIP_CELL + "<td></td>",
+           '. 5 td\n. 6 "Qz"\n. 6 span class="sub"\n. 7 "Pro"\n' + ZIP_CELL_LINES + ". 5 td\n",
+           NO_FORM.format("td, td, td", '"Qz Pro Skill zip"')),
           ("under another name, with the name Gemini in a strong in the span with the class sub",
            '<td>Qz<span class="sub"><strong>Gemini</strong></span></td>' + ZIP_CELL + "<td></td>",
            '. 5 td\n. 6 "Qz"\n. 6 span class="sub"\n. 7 strong\n. 8 "Gemini"\n' + ZIP_CELL_LINES + ". 5 td\n",
@@ -1911,16 +1927,12 @@ CASES = [
              append(OUTLINE, '. 1 table\n. 2 tr\n. 3 td\n. 4 "Qz"\n. 3 td\n. 4 a href="{zip_url}"\n. 5 "Skill zip"\n'
                              ". 3 td\n")),
         (1, (TABLE_COUNT.format(2),))),
-    # 8 right edits of the table, each of which passes: a new assistant's row, alone, with a note in the span with
-    # the class sub and with a name that begins like 1 of FILE_ROWS; a 3rd group with its row; a comment in the name
-    # of a row; another name for a row that is none of FILE_ROWS and for a group; and another word in the head row.
+    # 7 right edits of the table, each of which passes: a new assistant's row, alone and with a name that begins
+    # like 1 of FILE_ROWS; a 3rd group with its row; a comment in the name of a row; another name for a row that is
+    # none of FILE_ROWS and for a group; and another word in the head row.
     ("a new assistant's row, the outline following",
         row_before_gemini(f"<tr><td>Qz</td>{ZIP_CELL}<td></td></tr>", '. 4 tr\n. 5 td\n. 6 "Qz"\n' + ZIP_CELL_LINES
                           + ". 5 td\n"), (0, PASS_MESSAGE)),
-    ("a new assistant's row with a note in a span with the class sub, the outline following",
-        row_before_gemini(f'<tr><td>Qz<span class="sub">Pro</span></td>{ZIP_CELL}<td></td></tr>',
-                          '. 4 tr\n. 5 td\n. 6 "Qz"\n. 6 span class="sub"\n. 7 "Pro"\n' + ZIP_CELL_LINES + ". 5 td\n"),
-        (0, PASS_MESSAGE)),
     ("a new assistant's row whose name begins with Gemini, the outline following",
         row_before_gemini(f"<tr><td>Gemini in Chrome</td>{ZIP_CELL}<td></td></tr>",
                           '. 4 tr\n. 5 td\n. 6 "Gemini in Chrome"\n' + ZIP_CELL_LINES + ". 5 td\n"), (0, PASS_MESSAGE)),
@@ -2079,10 +2091,30 @@ CASES = [
     # checksum link is that zip's; with the placeholder the page links no .sha256 file; in either state the page
     # shows no checksum value and no element with the class sum. The cases of each state run in that state, 1 of them
     # with the record set to the other state; the case above with the record so set, the page as built, runs in both.
-    *([("the Windows hash command naming the zip of another version, the outline following",
-        follow(f"Get-FileHash cleanlanguage-{SITE_VERSION}.zip", f"Get-FileHash cleanlanguage-{SUM_VERSION}.zip",
-               '"Get-FileHash {zip_name} -Algorithm SHA256"', f'"Get-FileHash cleanlanguage-{SUM_VERSION}.zip -Algorithm SHA256"'),
-        (1, (HASH_COMMAND.format("check-win") + f"Get-FileHash cleanlanguage-{SITE_VERSION}.zip -Algorithm SHA256`.",))),
+    # The command for Windows names the zip 4 times, reads the first field of the line of the checksum file that ends
+    # with a blank and the zip's name, and prints OK or FAILED: a command that names another zip in 1 of the 4 places,
+    # takes field [1], drops the $ of the pattern, is the bare Get-FileHash line of the page before baseline 1.20.0,
+    # or stands under that page's id check-win, fails by rule g alone where the outline follows.
+    *([*((f"the Windows hash command {name}, the outline following",
+          follow(WINDOWS_COMMAND.format(zip=SITE_ZIP), change(WINDOWS_COMMAND.format(zip=SITE_ZIP)),
+                 f'"{WINDOWS_LINE}"', f'"{change(WINDOWS_LINE)}"'),
+          (1, (HASH_COMMAND.format("check-windows") + WINDOWS_COMMAND.format(zip=SITE_ZIP) + "`.",)))
+         for name, change in (
+             ("hashing another zip", lambda text: text.replace("Get-FileHash ", "Get-FileHash x", 1)),
+             ("reading the checksum file of another zip", lambda text: text.replace("-Path ", "-Path x", 1)),
+             ("matching the line of another zip", lambda text: text.replace("-Pattern ' ", "-Pattern ' x", 1)),
+             ("printing OK for another zip", lambda text: text.replace("{ '", "{ 'x", 1)),
+             ("taking field [1] of the line, the empty text between its 2 blanks",
+              lambda text: text.replace("[0]", "[1]", 1)),
+             ("without the $ that ends its pattern at the zip's name", lambda text: text.replace("$'", "'", 1)))),
+       ("the bare Get-FileHash line of the page before baseline 1.20.0 as the Windows hash command, the outline "
+        "following",
+        follow(WINDOWS_COMMAND.format(zip=SITE_ZIP), f"Get-FileHash {SITE_ZIP} -Algorithm SHA256",
+               f'"{WINDOWS_LINE}"', '"Get-FileHash {zip_name} -Algorithm SHA256"'),
+        (1, (HASH_COMMAND.format("check-windows") + WINDOWS_COMMAND.format(zip=SITE_ZIP) + "`.",))),
+       ("the Windows hash command under the id check-win of the page before baseline 1.20.0, the outline following",
+        both(edit(PAGE, '"check-windows"', '"check-win"', every=True), edit(OUTLINE, '"check-windows"', '"check-win"', every=True)),
+        (1, (HASH_COMMAND.format("check-windows") + WINDOWS_COMMAND.format(zip=SITE_ZIP) + "`.",))),
        ("the shasum command without -c, the outline following",
         follow("shasum -a 256 -c cleanlanguage", "shasum -a 256 cleanlanguage",
                '"shasum -a 256 -c {zip_name}.sha256"', '"shasum -a 256 {zip_name}.sha256"'),
@@ -2094,15 +2126,23 @@ CASES = [
        ("the record set to the placeholder, the page and the outline keeping the published fold",
         both(set_release(SITE_VERSION, "0" * 64), one_state_outline,
              button_words("(zip)", '"Download the skill ({size.zip})"')),
-        (1, (SUM_LINK + f" ({ZIP_URL}.sha256) while site-src/release.json holds the placeholder.",)))]
+        (1, (SUM_LINK + f" ({ZIP_URL}.sha256) while site-src/release.json holds the placeholder.",
+             Whole("site/install/index.html: " + PLACEHOLDER_PRE.format("check")),
+             Whole("site/install/index.html: " + PLACEHOLDER_PRE.format("check-windows")))))]
       if PUBLISHED else
       [("a link to a checksum file in the placeholder paragraph, the outline following",
         follow('<p id="check">The checksum file', f'<p id="check"><a href="{ZIP_URL}.sha256">The</a> checksum file',
                'z 3 "The checksum file', 'z 3 a href="{sum_url}"\nz 4 "The"\nz 3 " checksum file'),
         (1, (SUM_LINK + f" ({ZIP_URL}.sha256) while site-src/release.json holds the placeholder.",))),
+       # The command for Windows stands on the page only with a published checksum: its block after the placeholder
+       # paragraph fails by rule g alone where the outline follows.
+       ("the block of the Windows hash command after the placeholder paragraph, the outline following",
+        both(edit(PAGE, "site update adds it.</p>", 'site update adds it.</p><pre id="check-windows" class="hascopy">x</pre>'),
+             append(OUTLINE, 'z 2 pre id="check-windows" class="hascopy"\nz 3 "x"\n')),
+        (1, (Whole("site/install/index.html: " + PLACEHOLDER_PRE.format("check-windows")),))),
        ("the record set to a published checksum, the page and the outline keeping the placeholder fold",
         both(set_release(SITE_VERSION, SUM_CHECKSUM), one_state_outline),
-        (1, (HOSTED, HASH_COMMAND.format("check"), HASH_COMMAND.format("check-win"))))]),
+        (1, (HOSTED, HASH_COMMAND.format("check"), HASH_COMMAND.format("check-windows"))))]),
     ("a paragraph with the class sum at the end of the content, the outline following",
         both(edit(PAGE, DOC_END, '<p class="sum">x</p>' + DOC_END), append(OUTLINE, '. 1 p class="sum"\n. 2 "x"\n')),
         (1, (Whole(SUM_CLASS),))),
@@ -2500,12 +2540,12 @@ CASES = [
         (1, (DOC_ALONE + "the page holds 0 elements with the id say-chat, not 1.",
              DOC_ALONE + "the page holds 0 elements with the id say-code, not 1."))),
     *([("the 2 hash commands, without Copy buttons, in spans with the class vh in header.mast, the outline following",
-        both(into_mast('<pre id="check-win" class="hascopy">', "</pre>\n", 'p 2 pre id="check-win" class="hascopy"\n',
-                       "p 2 p\n", hidden_copy()),
+        both(into_mast('<pre id="check-windows" class="hascopy">', "</pre>\n",
+                       'p 2 pre id="check-windows" class="hascopy"\n', "p 2 p\n", hidden_copy()),
              into_mast('<pre id="check" class="hascopy">', "</pre>\n", 'p 2 pre id="check" class="hascopy"\n',
                        "p 2 p\n", hidden_copy())),
         (1, (DOC_ALONE + HASH_COMMAND.format("check") + "shasum -a 256 -c ",
-             DOC_ALONE + HASH_COMMAND.format("check-win") + "Get-FileHash ")))] if PUBLISHED else []),
+             DOC_ALONE + HASH_COMMAND.format("check-windows") + "if ((Get-FileHash ")))] if PUBLISHED else []),
     ("Gemini offering the skill zip and a row in a span with the class vh in header.mast offering Gemini the "
      "instruction file, the outline following",
         both(follow('<td>Gemini</td><td><a href="#instruction-file">Instruction file</a>',
@@ -2574,9 +2614,9 @@ CASES = [
         (1, (GET_BUTTON + PART_OUTSIDE, DOC_ALONE + "the page holds 0 " + NO_BUTTON))),
     *([("rule g, the Windows hash command, without its Copy button, in a span with the class vh in header.mast, the "
         "outline following",
-        into_mast('<pre id="check-win" class="hascopy">', "</pre>\n", 'p 2 pre id="check-win" class="hascopy"\n',
-                  "p 2 p\n", hidden_copy()),
-        (1, (DOC_ALONE + HASH_COMMAND.format("check-win") + "Get-FileHash ",)))] if PUBLISHED else []),
+        into_mast('<pre id="check-windows" class="hascopy">', "</pre>\n",
+                  'p 2 pre id="check-windows" class="hascopy"\n', "p 2 p\n", hidden_copy()),
+        (1, (DOC_ALONE + HASH_COMMAND.format("check-windows") + "if ((Get-FileHash ",)))] if PUBLISHED else []),
     ("rule h, the first fold in a div in header.mast, the outline following",
         into_mast("<details><summary>If your assistant", "</details>\n", ". 1 details\n",
                   '. 1 details\n. 2 summary\n. 3 "If you want', lambda part: f"<div>{part.strip()}</div>"),
@@ -2678,15 +2718,46 @@ CASES = [
         (1, "the page holds a bdo, " + PAGE_TAG)),
     ("an ol before the where heading", edit(PAGE, WHERE_START, "<ol><li>a</li></ol>" + WHERE_START),
         (1, "the page holds an ol, " + PAGE_TAG)),
+    # The headings of the 2 cards under Keep it on are h3 from baseline 1.20.0, and those of the Plugin and the Skill
+    # card stay h2: the outline holds each, PAGE_TAGS holds no h4, and PAGE_ATTRIBUTES gives an h3 no attribute.
+    ("the heading In a chat assistant back as an h2", edit(PAGE, "<h3>In a chat assistant</h3>", "<h2>In a chat assistant</h2>"),
+        (1, ("of tools/install-page-outline.txt expects 3 h3; the page gives 3 h2.",))),
+    ("the heading In a code project back as an h2", edit(PAGE, "<h3>In a code project</h3>", "<h2>In a code project</h2>"),
+        (1, ("of tools/install-page-outline.txt expects 3 h3; the page gives 3 h2.",))),
+    ("the heading Skill as an h3", edit(PAGE, "<h2>Skill</h2>", "<h3>Skill</h3>"),
+        (1, ("of tools/install-page-outline.txt expects 3 h2; the page gives 3 h3.",))),
+    ("the heading In a code project as an h4", edit(PAGE, "<h3>In a code project</h3>", "<h4>In a code project</h4>"),
+        (1, ("of tools/install-page-outline.txt expects 3 h3; the page gives 3 h4.", "the page holds a h4, " + PAGE_TAG))),
+    ("the heading In a code project as an h4, the outline following",
+        follow("<h3>In a code project</h3>", "<h4>In a code project</h4>",
+               '. 3 h3\n. 4 "In a code project"', '. 3 h4\n. 4 "In a code project"'),
+        (1, ("the page holds a h4, " + PAGE_TAG,))),
+    ("the heading In a chat assistant with an id, the outline following",
+        follow("<h3>In a chat assistant</h3>", '<h3 id="chat-box">In a chat assistant</h3>',
+               '. 3 h3\n. 4 "In a chat assistant"', '. 3 h3 id="chat-box"\n. 4 "In a chat assistant"'),
+        (1, "a h3 carries the attribute 'id', " + NONE_GIVEN)),
+    # The small line on plans that the rows ChatGPT and Microsoft 365 Copilot held until baseline 1.20.0: back on the
+    # page, it fails by the outline and by rule b, which gives such a row none of the 3 forms.
+    ("the line on plans back in the row ChatGPT",
+        edit(PAGE, "<td>ChatGPT</td>", '<td>ChatGPT<span class="sub">Business, Enterprise, Healthcare and Edu plans</span></td>'),
+        (1, ('of tools/install-page-outline.txt expects 5 td; the page gives 6 span class="sub".',
+             NO_FORM.format("td, td, td", '"ChatGPT Business, Enterprise, Healthcare and Edu plans Skill zip (opens in '
+                            'a new tab) ChatGPT help (opens in a new tab)"')))),
+    ("the line on plans back in the row Microsoft 365 Copilot",
+        edit(PAGE, "<td>Microsoft 365 Copilot</td>", '<td>Microsoft 365 Copilot<span class="sub">Premium</span></td>'),
+        (1, 'of tools/install-page-outline.txt expects 5 td; the page gives 6 span class="sub".')),
     # Every src, and every href of a link other than the canonical link, on the page is 1 of the files
-    # tools/check-baseline-pin.py pins, read as a path from the site's root with no . or .. segment, but the href of
-    # the link to site.css in its 1 form.
+    # tools/check-baseline-pin.py pins, read as a path from the site's root with no . or .. segment; no address has
+    # an exception, so a link that preloads a site.css fails as an img that loads one does.
     ("an illustration outside the baseline pin", edit(PAGE, LEAD, '<img src="/assets/install-illustration.svg" alt="">' + LEAD),
         (1, "an img may load '/assets/install-illustration.svg', " + OUTSIDE_PIN)),
     ("an img of a build tool that the pin holds", edit(PAGE, LEAD, '<img src="/.baseline/build_card.js" alt="">' + LEAD),
         (1, "an img may load '/.baseline/build_card.js', " + OUTSIDE_PIN)),
     ("an img that loads site.css with its token", edit(PAGE, LEAD, '<img src="/assets/site.css?v=0123456789ab" alt="">' + LEAD),
         (1, "an img may load '/assets/site.css?v=0123456789ab', " + OUTSIDE_PIN)),
+    ("a link that preloads site.css with its token", edit(PAGE, "</head>",
+        '<link rel="preload" href="/assets/site.css?v=0123456789ab">\n</head>'),
+        (1, "a link may load '/assets/site.css?v=0123456789ab', " + OUTSIDE_PIN)),
     # A meta refresh in the content is none of the meta, link and base elements of HEAD_PIN.
     ("a meta refresh before the where heading", edit(PAGE, WHERE_START, REFRESH + WHERE_START),
         (1, "site/install/index.html: " + REFRESH + " is not 1 of the meta, link and base elements")),
@@ -2922,11 +2993,11 @@ CASES = [
     # fails as a 3rd fold too, and rule j names its summary, which the hash fold hides, and the pre, which 2 closed
     # details hide.
     *([("a hash command inside a 2nd closed details in the hash fold",
-        wrap(PAGE, '<pre id="check-win"', "</pre>", "<details><summary>Windows</summary>", "</details>"),
+        wrap(PAGE, '<pre id="check-windows"', "</pre>", "<details><summary>Windows</summary>", "</details>"),
         (1, (OUTLINED, "the page holds 3 details, 3 of them closed with 1 summary, first in it; " + FOLDS,
-             "a summary" + NOT_SEEN, COPY_BLOCK + "check-win" + NOT_SEEN))),
+             "a summary" + NOT_SEEN, COPY_BLOCK + "check-windows" + NOT_SEEN))),
        ("a hash command whose zip name a br splits",
-        change_line('<pre id="check-win"', lambda line: line.replace(
+        change_line('<pre id="check-windows"', lambda line: line.replace(
             f"cleanlanguage-{SITE_VERSION}.zip", f"cleanlanguage-<br>{SITE_VERSION}.zip")),
         (1, OUTLINED))] if PUBLISHED else []),
     ("the install page with a later hidden body start tag", edit(PAGE, "</main>", "</main><body hidden>"), 1),
@@ -3028,21 +3099,31 @@ CASES = [
     ("fonts.css loaded only inside a comment", edit(PAGE, FONTS, "<!--" + FONTS + "-->"), 1),
     ("rail.js with another attribute", edit(PAGE, "</head>",
         f'<script src="/assets/baseline/rail.js?v={BASELINE}" type="module" defer></script>\n</head>'), 1),
-    # The rule pin reads only the 3 baseline stylesheets and site.css, so no other loads, and site.css only with a
-    # content token of 12 lower-case hex digits; the page must link site.css in that form. The gate counts the
-    # stylesheet links of the page, so a 2nd link to site.css with another such token fails.
-    ("site.css without its content token", edit(PAGE, "</head>", '<link rel="stylesheet" href="/assets/site.css?w=1">\n</head>'),
-        (1, OTHER_SHEET)),
-    ("site.css with a token of 11 hex digits", edit(PAGE, "</head>", '<link rel="stylesheet" href="/assets/site.css?v=0123456789a">\n</head>'),
-        (1, OTHER_SHEET)),
-    ("a 2nd link to site.css, with another token of 12 lower-case hex digits",
-        edit(PAGE, "</head>", '<link rel="stylesheet" href="/assets/site.css?v=0123456789ab">\n</head>'),
+    # The rule pin reads only the 3 baseline stylesheets, so the page loads no other, and the gate counts the
+    # stylesheet links of the page. The site has no stylesheet of its own: the gate refuses the address
+    # assets/site.css anywhere in the text of the page, in any letter case, and the file site/assets/site.css, also
+    # as a link that leads nowhere, whatever the page holds.
+    ("a link to site.css as tools/build-site.py would write it, a 4th stylesheet link",
+        edit(PAGE, "</head>", SITE_LINK + "\n</head>"),
+        (1, (OWN_SHEET, OTHER_SHEET, SHEET_COUNT, "a link may load '/assets/site.css?v=0123456789ab', " + OUTSIDE_PIN))),
+    ("a link to site.css without a content token", edit(PAGE, "</head>", '<link rel="stylesheet" href="/assets/site.css?w=1">\n</head>'),
+        (1, (OWN_SHEET, OTHER_SHEET, SHEET_COUNT, "a link may load '/assets/site.css?w=1', " + OUTSIDE_PIN))),
+    ("a link to SITE.CSS in upper case", edit(PAGE, "</head>", SITE_LINK.replace("site.css", "SITE.CSS") + "\n</head>"),
+        (1, (OWN_SHEET, OTHER_SHEET, SHEET_COUNT, "a link may load '/assets/SITE.CSS?v=0123456789ab', " + OUTSIDE_PIN))),
+    ("the link to site.css in place of the link to fonts.css, 3 stylesheet links", edit(PAGE, FONTS, SITE_LINK),
+        (1, (OWN_SHEET, OTHER_SHEET, "no stylesheet link starts", "a link may load '/assets/site.css?v=0123456789ab', " + OUTSIDE_PIN))),
+    ("the link to site.css only inside a comment", edit(PAGE, "</head>", "<!--" + SITE_LINK + "-->\n</head>"),
+        (1, (OWN_SHEET, OTHER_SHEET))),
+    ("the address assets/site.css as text in a comment", edit(PAGE, "</head>", "<!-- /assets/site.css -->\n</head>"),
+        (1, (Whole("site/install/index.html: " + OWN_SHEET + "; the site has none, and the rule pin reads only the 3 "
+                   "baseline stylesheets."),))),
+    ("a file site/assets/site.css that no page links", create("site/assets/site.css", ".where { display: none; }\n"),
+        (1, (OWN_SHEET_FILE,))),
+    ("a link site/assets/site.css that leads nowhere", link("site/assets/site.css", "nowhere.css"),
+        (1, (OWN_SHEET_FILE,))),
+    ("a 2nd link to fonts.css, as the first is written, a 4th stylesheet link", edit(PAGE, FONTS, FONTS + "\n" + FONTS),
         (1, (SHEET_COUNT,))),
-    ("a 2nd link to fonts.css, as the first is written", edit(PAGE, FONTS, FONTS + "\n" + FONTS), (1, (SHEET_COUNT,))),
-    ("the page without its link to site.css", edit(PAGE, SITE_LINK, ""), (1, "no stylesheet link is written as")),
-    ("the link to site.css only inside a comment", edit(PAGE, SITE_LINK, "<!--" + SITE_LINK + "-->"),
-        (1, "no stylesheet link is written as")),
-    ("a 5th stylesheet, from /assets/", edit(PAGE, "</head>", '<link rel="stylesheet" href="/assets/extra.css?v=0123456789ab">\n</head>'),
+    ("a 4th stylesheet, from /assets/", edit(PAGE, "</head>", '<link rel="stylesheet" href="/assets/extra.css?v=0123456789ab">\n</head>'),
         (1, OTHER_SHEET)),
     ("another baseline stylesheet", edit(PAGE, "</head>",
         f'<link rel="stylesheet" href="/assets/baseline/print.css?v={BASELINE}">\n</head>'), (1, OTHER_SHEET)),
@@ -3050,9 +3131,10 @@ CASES = [
         (1, OTHER_SHEET)),
     # As for scripts, the text match also finds a tag that the parser reads as a comment or as text.
     ("another stylesheet only inside a comment", edit(PAGE, "</head>",
-        '<!--<link rel="stylesheet" href="/assets/site.css?w=1">-->\n</head>'), (1, OTHER_SHEET)),
-    ("site.css without its token beside a token inside a comment", edit(PAGE, "</head>",
-        '<!--<link rel="stylesheet" href="/assets/site.css?v=0123456789ab">--><link rel="stylesheet" href="/assets/site.css?w=1">\n</head>'), 1),
+        '<!--<link rel="stylesheet" href="/assets/extra.css?w=1">-->\n</head>'), (1, (OTHER_SHEET,))),
+    ("a link to site.css without a token beside one with a token inside a comment", edit(PAGE, "</head>",
+        '<!--<link rel="stylesheet" href="/assets/site.css?v=0123456789ab">--><link rel="stylesheet" href="/assets/site.css?w=1">\n</head>'),
+        (1, OWN_SHEET)),
     # Until PR 218 this was a named residual: the gate matched the tag as text, so a tag in a comment counted.
     ("the tokened baseline.css tag only in a comment", decoy(PAGE), 1),
     ("the install page missing", remove(PAGE), 3),
@@ -3636,8 +3718,8 @@ PIN_CASES = (
         (f"{GONE} 'baseline.css: .btn.inline' there", f"the rule '{BASELINE_SHEET}: {WIDER_RULE}', {ADDED}")),
     ("a rule the pin must hold added", append(BASELINE_SHEET, "\n.btn { writing-mode: vertical-rl; }\n"),
         (f"the rule '{BASELINE_SHEET}: .btn {{ writing-mode: vertical-rl; }}', {ADDED}",)),
-    ("a rule added to site.css that hides the where table", append(STYLESHEETS[3], "\n.where { display: none; }\n"),
-        (f"the rule '{STYLESHEETS[3]}: .where {{ display: none; }}', {ADDED}",)),
+    ("a rule added to baseline.css that hides the where table", append(BASELINE_SHEET, "\n.where { display: none; }\n"),
+        (f"the rule '{BASELINE_SHEET}: .where {{ display: none; }}', {ADDED}",)),
     ("a pinned rule removed", edit(BASELINE_SHEET, HOVER_RULE + "\n", ""), (f"{GONE} 'baseline.css: .btn.inline:hover' there",)),
     ("a pinned rule moved", edit(BASELINE_SHEET, INLINE_RULE + "\n" + HOVER_RULE, HOVER_RULE + "\n" + INLINE_RULE),
         (f"{GONE} 'baseline.css: .btn.inline:hover' there", f"the rule '{BASELINE_SHEET}: {HOVER_RULE}', {ADDED}")),
@@ -7333,7 +7415,7 @@ def loaded_segment_problems(loader=load_gate) -> list[str]:
     """The gate's LOADED_SEGMENTS holds exactly the first path segments of the files the committed page loads: each
     src, each href of a link other than the canonical link, and each url() of STYLESHEETS, read from the address of
     its stylesheet, so that the redirect and header refusal of check 7 covers every 1 of them. Each load is 1 of the
-    files that tools/check-baseline-pin.py pins, but a load that is, whole, the gate's SITE_SHEET."""
+    files that tools/check-baseline-pin.py pins."""
     try:
         gate = loader()
         loads: set[str] = set()
@@ -7350,8 +7432,7 @@ def loaded_segment_problems(loader=load_gate) -> list[str]:
                 loads.add(urllib.parse.urljoin(address, match.group(1)))
         found = {gate.path_segment(load).lower() for load in loads}
         recorded = set(gate.LOADED_SEGMENTS)
-        unpinned = sorted(load for load in loads if gate.load_path(load) not in gate.pinned_files()
-                          and not re.fullmatch(gate.SITE_SHEET, load))
+        unpinned = sorted(load for load in loads if gate.load_path(load) not in gate.pinned_files())
     except (Exception, SystemExit) as error:
         return [f"LOADED_SEGMENTS of tools/{GATE.name} could not be checked: {error!r}"]
     if any(not load.startswith("/") for load in loads):
@@ -7359,7 +7440,7 @@ def loaded_segment_problems(loader=load_gate) -> list[str]:
                 "not a path from the site's root, so LOADED_SEGMENTS cannot cover it."]
     if unpinned:
         return [f"the committed page or stylesheets load {unpinned}, which the gate's load_path() does not read as 1 "
-                "of the files tools/check-baseline-pin.py pins and which is not the gate's SITE_SHEET."]
+                "of the files tools/check-baseline-pin.py pins."]
     if recorded != found:
         return [f"LOADED_SEGMENTS of tools/{GATE.name} holds {sorted(recorded)}; the committed page loads files under "
                 f"{sorted(found)}."]

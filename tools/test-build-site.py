@@ -1088,8 +1088,8 @@ DATA_COPY_RULE = "outside the copy button's pinned form"
 COPY_PLACE_RULE = ("carries it only on button.copy with hidden, first inside pre.hascopy, or, as copy_beside_code() "
                    "reads its second form, on button.copy with hidden that holds only the text Copy and no element, "
                    "last inside pre.oneline or pre.asktext, which holds no text other than whitespace directly and "
-                   "exactly 2 children, a code and then the button, whose data-copy value is that code's id "
-                   "(PLACED_CLASSES)")
+                   "exactly 2 children, a code and then the button, whose data-copy value is that code's id, the pre "
+                   "inside an element with the class name choices (PLACED_CLASSES)")
 ORDER_RULE = "holds text or children outside its pinned order"
 HERO_ALT_RULE = "has an alt text other than site.json's logo_alt"
 RAIL_RULE = "which only the rail the generator writes at <!--rail--> carries"
@@ -1488,6 +1488,11 @@ SOURCE_REFUSALS = [
     ("a copy button of install.html without hidden", lambda root: edit(
         root, "site-src/pages/install.html", 'aria-label="Copy the first line" hidden>',
         'aria-label="Copy the first line">'), COPY_PLACE_RULE),
+    # The second form outside an element with the class name choices: baseline.css of baseline 1.20.0 sets the
+    # button back to position: static only inside .choices, so elsewhere it keeps the position: absolute of .copy.
+    ("a copy button in the second form in a pre.oneline outside an element with the class name choices", inject(
+        '<pre class="oneline"><code id="c1">x</code><button class="copy" type="button" data-copy="c1" hidden>Copy'
+        "</button></pre>"), COPY_PLACE_RULE),
     ("the entries class on a ul", inject(
         '<ul class="entries"><li><a href="{{base}}install/"><span class="t">x</span></a></li></ul>'), PLACED_RULE),
     ("a span.t in an li", inject('<ol class="entries"><li><span class="t">x</span></li></ol>'), PLACED_RULE),
@@ -1843,10 +1848,10 @@ SOURCE_PASSES = [
     # The copy button in its first form, its data-copy naming its pre.
     ("a button.copy with data-copy naming its pre.hascopy", inject(
         '<pre id="c1" class="hascopy"><button class="copy" type="button" data-copy="c1" hidden>Copy</button>x</pre>')),
-    # Its second form (copy_beside_code()): last in a pre.oneline, after a code whose id it names.
-    ("a button.copy with data-copy naming the code before it in a pre.oneline", inject(
-        '<pre class="oneline"><code id="c1">x</code><button class="copy" type="button" data-copy="c1" hidden>Copy'
-        "</button></pre>")),
+    # Its second form (copy_beside_code()): last in a pre.oneline inside a div.choices, after a code whose id it names.
+    ("a button.copy with data-copy naming the code before it in a pre.oneline inside a div.choices", inject(
+        '<div class="choices"><pre class="oneline"><code id="c1">x</code><button class="copy" type="button" '
+        'data-copy="c1" hidden>Copy</button></pre></div>')),
 ]
 
 
@@ -3808,14 +3813,17 @@ def check_clean_build(failures: list[str]) -> int:
 
 # The rows of the install page's table of assistants (table.where), by tbody: 7 chat assistants and 15 development
 # tools, 22 in all, with 3 td cells for each in all. INSTALL_IDS gives 8 of the ids of the earlier install page that
-# this page keeps, each with the markup that carries it here.
+# this page keeps, each with the markup that carries it here; the first cell of the ChatGPT row and of the
+# Microsoft 365 Copilot row holds the name alone, with no line on plans. INSTALL_H3 gives the page's only h3
+# elements, the headings of the 2 cards under Keep it on (baseline 1.20.0), each with the li start tag before it.
 INSTALL_ROWS = [7, 15]
+INSTALL_H3 = ("<li><h3>In a chat assistant</h3>", "<li><h3>In a code project</h3>")
 INSTALL_IDS = {
     "pick": '<div id="pick" class="tablewrap"><table class="where">',
     "claude": '<tr id="claude"><td>Claude</td>',
-    "chatgpt": '<tr id="chatgpt"><td>ChatGPT<span',
+    "chatgpt": '<tr id="chatgpt"><td>ChatGPT</td>',
     "gemini": '<tr id="gemini"><td>Gemini</td>',
-    "copilot": '<tr id="copilot"><td>Microsoft 365 Copilot<span',
+    "copilot": '<tr id="copilot"><td>Microsoft 365 Copilot</td>',
     "other-ways": '<tbody id="other-ways">\n<tr><th id="technical" ',
     "technical": '<th id="technical" colspan="3" scope="rowgroup">Development tools</th>',
     "other-ai": '<ul id="other-ai"><li><a href="/downloads/cleanlanguage-instructions.md">Full</a>',
@@ -3825,8 +3833,9 @@ INSTALL_IDS = {
 def install_route_problems(text: str) -> list[str]:
     """What keeps the built install page ``text`` from its table of assistants and the ids of INSTALL_IDS: not exactly 1
     table.where whose tbody elements hold INSTALL_ROWS rows that start with a td and which holds 3 td cells for each
-    of those rows in all; an h3; an id of INSTALL_IDS that the page does not carry exactly once, in the markup given
-    for it. It reads the built markup as text, not as a browser does."""
+    of those rows in all; a count of h3 start tags other than 2, or a heading of INSTALL_H3 that the page does not
+    hold exactly once; an id of INSTALL_IDS that the page does not carry exactly once, in the markup given for it. It
+    reads the built markup as text, not as a browser does."""
     problems = []
     tables = re.findall(r'<table class="where">(.*?)</table>', text, re.S)
     table = "".join(tables)
@@ -3835,8 +3844,9 @@ def install_route_problems(text: str) -> list[str]:
         problems.append(f"install/index.html holds {len(tables)} table.where with the rows {rows} and "
                         f"{table.count('<td>')} td cells, expected 1 with the rows {INSTALL_ROWS} and "
                         f"{3 * sum(INSTALL_ROWS)} td cells")
-    if "<h3" in text:
-        problems.append("install/index.html holds an h3")
+    if text.count("<h3") != len(INSTALL_H3) or any(text.count(heading) != 1 for heading in INSTALL_H3):
+        problems.append(f"install/index.html holds {text.count('<h3')} h3 start tags, expected exactly the "
+                        f"{len(INSTALL_H3)} h3 headings of the cards under Keep it on, each once: {INSTALL_H3}")
     for name, markup in INSTALL_IDS.items():
         if text.count(f'id="{name}"') != 1 or text.count(markup) != 1:
             problems.append(f"install/index.html does not carry the id {name} exactly once, in {markup!r}")
@@ -3844,16 +3854,22 @@ def install_route_problems(text: str) -> list[str]:
 
 
 def check_install_routes(failures: list[str]) -> int:
-    """The install page builds with its table of assistants, 22 rows in 2 groups (INSTALL_ROWS), 66 td cells, with no
-    h3 and with each of the 8 ids of INSTALL_IDS at its place, as install_route_problems() reads the built page;
-    and that reader gives a problem for a copy with a row more, for a copy with an h3 and for a copy whose copilot
-    id sits on the row of Microsoft Copilot Studio. It counts as 1 case for the committed sources and 1 for each of
-    the 3 copies."""
+    """The install page builds with its table of assistants, 22 rows in 2 groups (INSTALL_ROWS), 66 td cells, with
+    exactly the 2 h3 headings of INSTALL_H3 and with each of the 8 ids of INSTALL_IDS at its place, as
+    install_route_problems() reads the built page; and that reader gives a problem for a copy with a row more, for
+    a copy with a 3rd h3, for a copy whose first card heading under Keep it on is an h2 again, for a copy whose
+    ChatGPT row holds its line on plans again and for a copy whose copilot id sits on the row of Microsoft Copilot
+    Studio. It counts as 1 case for the committed sources and 1 for each of the 5 copies."""
     # (name, the edits of site-src/pages/install.html, a word of the problem it must give)
     faults = (
         ("a copy with a row more", (("<tr><td>Manus</td>", "<tr><td>Spare</td><td>x</td><td>y</td></tr>\n<tr><td>Manus</td>"),),
          "rows"),
-        ("a copy with an h3", (("<h2>Skill</h2>", "<h3>Skill</h3>"),), "h3"),
+        ("a copy with a 3rd h3", (("<h2>Skill</h2>", "<h3>Skill</h3>"),), "h3"),
+        ("a copy whose first card heading under Keep it on is an h2 again",
+         (("<li><h3>In a chat assistant</h3>", "<li><h2>In a chat assistant</h2>"),), "h3"),
+        ("a copy whose ChatGPT row holds its line on plans again",
+         (("<td>ChatGPT</td>", '<td>ChatGPT<span class="sub">Business, Enterprise, Healthcare and Edu plans</span></td>'),),
+         "the id chatgpt"),
         ("a copy whose copilot id sits on the row of Microsoft Copilot Studio", (
             ('<tr id="copilot">', "<tr>"),
             ("<tr><td>Microsoft Copilot Studio</td>", '<tr id="copilot"><td>Microsoft Copilot Studio</td>')), "copilot"),
@@ -3879,6 +3895,58 @@ def check_install_routes(failures: list[str]) -> int:
             if word is not None and not any(word in problem for problem in problems):
                 failures.append(f"install routes, {name}: no problem that holds {word!r} ({problems})")
     return 1 + len(faults)
+
+
+# The end of the built 404 page (specification 7.17 of baseline 1.20.0): a plain Home link, then the end tags of the
+# document and of its wrapper. NOT_FOUND_NEXT is the last line of the page source before that version, a Next block
+# that led home, which specification 7.15 takes off the 404 page.
+NOT_FOUND_END = '<p><a href="/">Home</a></p></div></div>'
+NOT_FOUND_NEXT = ('<div class="next"><a class="start" href="{{base}}">Home <span class="arrow" aria-hidden="true">'
+                  '&rarr;</span></a></div></div>')
+
+
+def not_found_problems(text: str) -> list[str]:
+    """What keeps the built 404 page ``text`` from its form: NOT_FOUND_END not held exactly once, or a class attribute
+    with the word next or start, as class_count() counts them. It reads the built markup as text, not as a browser
+    does."""
+    problems = []
+    if text.count(NOT_FOUND_END) != 1:
+        problems.append(f"404.html does not hold its plain Home link exactly once, as {NOT_FOUND_END!r}")
+    for word in ("next", "start"):
+        if class_count(text, word):
+            problems.append(f"404.html holds {class_count(text, word)} class attributes with the word {word}; the "
+                            "page has no Next block")
+    return problems
+
+
+def check_not_found_page(failures: list[str]) -> int:
+    """The 404 page builds with its plain Home link and no Next block, as not_found_problems() reads the built page,
+    and that reader gives a problem that names the Next block for a copy whose source ends with NOT_FOUND_NEXT
+    again. It counts as 1 case for the committed sources and 1 for the copy."""
+    source_end = '<p><a href="{{base}}">Home</a></p></div>'
+    for name, edits, word in (("the committed sources", (), None),
+                              ("a copy whose source ends with the Next block again", ((source_end, NOT_FOUND_NEXT),),
+                               "Next block")):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = make_root(Path(scratch))
+            try:
+                for old, new in edits:
+                    edit(root, "site-src/pages/404.html", old, new)
+            except AssertionError as error:
+                # The source no longer holds what the copy changes, so the copy cannot be made: a failure, not a crash.
+                failures.append(f"404 page, {name} cannot be made in the sources: {error}")
+                continue
+            out = Path(scratch) / "out"
+            result = run(root, "--out", str(out))
+            if result.returncode != 0:
+                failures.append(f"404 page, {name}: exit {result.returncode}: {result.stderr.strip()[:200]}")
+                continue
+            problems = not_found_problems((out / "404.html").read_text(encoding="utf-8"))
+            if word is None and problems:
+                failures.append(f"404 page, {name}: {'; '.join(problems)}")
+            if word is not None and not any(word in problem for problem in problems):
+                failures.append(f"404 page, {name}: no problem that holds {word!r} ({problems})")
+    return 2
 
 
 class EntryTiles(HTMLParser):
@@ -3951,7 +4019,7 @@ TILE_PAGES = [
 
 def check_home_tiles(failures: list[str]) -> int:
     """The landing page's Start here list holds exactly 4 tiles, in the source and in the committed page: baseline
-    1.18.0 holds a home page to four Start here destinations, five or six only with the owner's approval
+    1.20.0 holds a home page to four Start here destinations, five or six only with the owner's approval
     (SPECIFICATION.md section 7.3, CHANGELOG.md, owner rulings 2026-12-12 (18:31 and 18:57)), and the maintainer chose
     4 for this site by dropping the Copy the instructions tile (2026-12-13). The entries placement pins fix where the
     entries classes sit, not how many tiles the list holds, so a fifth tile would pass them; it fails here instead,
@@ -4147,13 +4215,14 @@ INSTALL_FOLD = {
         "run:</p>\n"
         '<pre id="check" class="hascopy"><button class="copy" type="button" data-copy="check" aria-label="Copy the '
         'command for macOS and Linux" hidden>Copy</button>shasum -a 256 -c cleanlanguage-9.8.7.zip.sha256</pre>\n'
+        "<p>On Windows, in PowerShell:</p>\n"
+        '<pre id="check-windows" class="hascopy"><button class="copy" type="button" data-copy="check-windows" '
+        'aria-label="Copy the command for Windows" hidden>Copy</button>if ((Get-FileHash cleanlanguage-9.8.7.zip '
+        "-Algorithm SHA256).Hash -eq ((Select-String -Path cleanlanguage-9.8.7.zip.sha256 -Pattern "
+        "' cleanlanguage-9.8.7.zip$').Line -split ' ')[0]) { 'cleanlanguage-9.8.7.zip: OK' } else "
+        "{ 'cleanlanguage-9.8.7.zip: FAILED' }</pre>\n"
         "<p><strong>OK</strong> after the file name: the download is good.</p>\n"
-        "<p>On Windows, in PowerShell, run:</p>\n"
-        '<pre id="check-win" class="hascopy"><button class="copy" type="button" data-copy="check-win" aria-label="Copy '
-        'the command for Windows" hidden>Copy</button>Get-FileHash cleanlanguage-9.8.7.zip -Algorithm SHA256</pre>\n'
-        "<p>Open the checksum file in Notepad. Compare the hash that PowerShell prints with the one in the file; "
-        "letter case does not matter. <strong>The same</strong>: the download is good.</p>\n"
-        "<p><strong>FAILED</strong>, a different hash, or an error: do not use the file. Delete the zip and the "
+        "<p><strong>FAILED</strong>, or an error: do not use the file. Delete the zip and the "
         "checksum file, download both again, and repeat the check. If it fails again, "
         '<a href="https://posluns.ca/security/" target="_blank" rel="noopener noreferrer">report it<span class="vh"> '
         "(opens in a new tab)</span></a>.</p>"
@@ -4166,9 +4235,12 @@ INSTALL_FOLD = {
 # Words that the install page holds in 1 state alone, so a page that carries a part of the other state's fold beside
 # its own fails: the published state's checksum file, commands and Copy buttons, and the placeholder state's note.
 INSTALL_STATE_WORDS = {
-    "published": (".sha256", "shasum", "Get-FileHash", 'data-copy="check', 'id="check-win"', "Notepad", "FAILED"),
+    "published": (".sha256", "shasum", "Get-FileHash", 'data-copy="check', 'id="check-windows"', "Select-String", "FAILED"),
     "placeholder": ("appears here after",),
 }
+# The paragraph that followed the command for Windows while that command only printed a hash: check_release_flip() plants it in a copy of the built page, and the comparison of the whole fold must refuse it.
+NOTEPAD_PARAGRAPH = ("<p>Open the checksum file in Notepad. Compare the hash that PowerShell prints with the one in "
+                     "the file; letter case does not matter. <strong>The same</strong>: the download is good.</p>\n")
 # The stand-in zip that a case hosts under the release's name in its copy: 12,345 bytes, which file_kb() gives as 12 KB.
 STAND_IN_ZIP = b"z" * 12345
 
@@ -4187,8 +4259,9 @@ def check_release_flip(failures: list[str]) -> int:
     placeholder state on the page. The copy hosts STAND_IN_ZIP under the release's name and its release.json holds
     that file's SHA-256, so the download button says "zip, 12 KB"; with a hosted zip of another size in its place,
     which no longer has that SHA-256, and with no hosted zip, the button says "zip" alone; with a folder of the zip's
-    name, the build stops with exit 3 and names it. It counts as 1 case for the first build and 1 for each of the 3
-    others."""
+    name, the build stops with exit 3 and names it. A copy of the first build's page whose fold holds the earlier
+    paragraph on Notepad (NOTEPAD_PARAGRAPH) before its last paragraph must differ from INSTALL_FOLD["published"]. It
+    counts as 1 case for the first build, 1 for that copy and 1 for each of the 3 others."""
     with tempfile.TemporaryDirectory() as scratch:
         root = make_root(Path(scratch))
         skill = root / "cleanlanguage/skills/cleanlanguage/SKILL.md"
@@ -4224,6 +4297,12 @@ def check_release_flip(failures: list[str]) -> int:
         for gone in INSTALL_STATE_WORDS["placeholder"]:
             if gone in install:
                 failures.append(f"release flip: the install page with a published checksum still carries {gone!r}")
+        # The planted fault: the built page with the earlier paragraph on Notepad put back before the last paragraph
+        # of its fold, which the comparison of the whole fold must refuse.
+        planted = install.replace("<p><strong>FAILED</strong>", NOTEPAD_PARAGRAPH + "<p><strong>FAILED</strong>")
+        if install.count("<p><strong>FAILED</strong>") != 1 or install_fold(planted) == INSTALL_FOLD["published"]:
+            failures.append("release flip: a hash fold that holds the earlier paragraph on Notepad before its last "
+                            "paragraph is not refused, or the page does not hold that last paragraph exactly once")
         # The button of zip_size(): the size of the hosted zip only while that file has the checksum of release.json.
         sizes = (("the hosted zip with the checksum of release.json", lambda: None, "zip, 12 KB"),
                  ("a hosted zip of another size", lambda: hosted.write_bytes(STAND_IN_ZIP + b"z" * 1000), "zip"),
@@ -4245,7 +4324,7 @@ def check_release_flip(failures: list[str]) -> int:
         if result.returncode != 3 or "site/downloads/cleanlanguage-9.8.7.zip is not a regular file" not in result.stderr:
             failures.append(f"release flip, a folder of the zip's name: exit {result.returncode}, expected 3 naming "
                             f"it ({result.stderr.strip()[:200]})")
-    return len(sizes) + 1
+    return len(sizes) + 2
 
 
 def check_release_placeholder(failures: list[str]) -> int:
@@ -4571,13 +4650,13 @@ PIN_DATE = "2000-01-02"
 COMMITTED_PREVIEW = json.loads((REPO_ROOT / "site-src/site.json").read_text(encoding="utf-8")).get("preview") is True
 VERIFY_PAGE_PINS = {
     False: {
-        "placeholder": "97bb5dfe5a8b881812b39093bb527ffcc5619e97ea46ebf259e5ef82e6dce47b",
-        "published": "a8131968c72e3ed9db555b365de0a57f1554c5191c5980e0e036d9917b95a4d2",
+        "placeholder": "75cb1b07acfbc88b0069778273555dabd51d32827c03f8f11e11a141dbe843ee",
+        "published": "49931358bfe69e69e0e9e9d4ecb6942c4818e36478df69d940656ac20ed572df",
     },
     True: {"placeholder": None, "published": None},
 }
 VERIFY_PAGE_PIN = VERIFY_PAGE_PINS[COMMITTED_PREVIEW]
-SITE_CSS_PIN = "e7b7b45a6350205cbd1dbe3d2f2b87d69d8c50a97b51013a150844d1ad8c39df"
+SITE_CSS_PIN = None
 PIN_PROCEDURE = ("if the change is intended, follow the update procedure at VERIFY_PAGE_PIN in tools/test-build-site.py: "
                  "read the rendering, confirm that no part of the page is hidden or contradicted, set the digest in "
                  "the same commit and name the update in the pull request description")
@@ -4831,9 +4910,9 @@ def check_committed_render(failures: list[str]) -> int:
     return len(cases)
 
 
-# The footer signature of baseline 1.18.0 and the licence page in the fleet model form (the owner ruling of
-# 2026-12-14, which makes the opfiles licence page the model for every site licence page and departs from baseline
-# 1.18.0 section 7.16 until site_template.md 1.2 merges), as check_licence_page_and_signature reads them.
+# The footer signature of baseline 1.20.0 and the licence page in the fleet model form (the owner ruling of
+# 2026-12-14, which makes the opfiles licence page the model for every site licence page; section 7.16 of baseline
+# 1.20.0 names the same ruling and the same model page), as check_licence_page_and_signature reads them.
 # The generator holds the signature as 3 whole literals. LICENCE_SIGNATURE holds the second of them whole, then the
 # third, less its closing </a></div> tags, split into 3 adjacent literals around the at sign; it leaves out the
 # first, which opens the tile and the link.
@@ -4857,12 +4936,15 @@ LICENCE_CALLOUT = (
 # The pin of the whole served licence page: the sha256 of site/license/index.html, the page in the fleet model form
 # under the Apache License 2.0, as committed and as the copied generator builds it, with nothing normalized, so any
 # change to the page fails until the pin is updated on purpose. To update it: read the whole page, confirm that it
-# states the licence and follows the fleet model (heading, callout, the licence section, the Parts section and the
-# closing line, with no summary of what the licence permits), replace the digest in the same commit as the change,
+# states the licence and follows the fleet model (the Home link below the bar, heading, callout, the licence section
+# with its scope sentence, the Parts section and the closing line, with no summary of what the licence permits), replace the digest in the same commit as the change,
 # and name the update in the pull request description.
-LICENCE_PAGE_SHA256S = {False: "96c55e51a35e7fb59e2095fd4ac61ecc27ea589a8418097bf51283b806002c77", True: None}
+LICENCE_PAGE_SHA256S = {False: "7f4bfc3b350605728f9b3bc99a0d0119ec89485305a583933e48e7cab1fa6571", True: None}
 LICENCE_PAGE_SHA256 = LICENCE_PAGE_SHA256S[COMMITTED_PREVIEW]
 LICENCE_ABSENT = ("CC" "0", "public " "domain", "The shared site template files", "What you may do")
+# The end of the page's scope sentence with the first word of the sentence after it, which the page source holds
+# once: the place where 3 flips of check_licence_page_and_signature add a term of LICENCE_ABSENT.
+LICENCE_ANCHOR = " is not covered by this statement. Read "
 LICENCE_BUILD = "the build of the copied generator"
 
 
@@ -4901,20 +4983,22 @@ def licence_page_problems(root: Path, out: Path) -> list[str]:
 
 
 def check_licence_page_and_signature(failures: list[str]) -> int:
-    """The footer signature of baseline 1.18.0 and the licence page in the fleet model form (the owner ruling of
-    2026-12-14, which departs from baseline 1.18.0 section 7.16), both built from the fixture root by a copy of the
-    generator, into a scratch output. The home page's signature tile carries the lower-case visible text of the
+    """The footer signature of baseline 1.20.0 and the licence page in the fleet model form (the owner ruling of
+    2026-12-14, which baseline 1.20.0 section 7.16 names with the same model page), both built from the fixture root
+    by a copy of the generator, into a scratch output. The home page's signature tile carries the lower-case visible text of the
     reference markup, with its spans and aria-label; license/index.html holds the owner's policy callout
     (LICENCE_CALLOUT), is byte for byte the pinned page (LICENCE_PAGE_SHA256), and holds none of LICENCE_ABSENT; the
-    served site/license/index.html must be the pinned page as well. Each of 7 flips, made in a fresh scratch root and
+    served site/license/index.html must be the pinned page as well. Each of 9 flips, made in a fresh scratch root and
     rebuilt before the assertions, must fail with this case's own message and never with a build error: 1 capital
     restored in the copied generator's signature; a What you may do summary section restored in the page source,
     which must fail naming both of the LICENCE_ABSENT terms it holds, the first and the fourth, so LICENCE_ABSENT
     itself refuses such a section by its heading and its CC terms, while a summary of what the licence permits that
     is worded past every LICENCE_ABSENT term is refused only by the whole-page pin LICENCE_PAGE_SHA256 and its
     update rule above; the first term of LICENCE_ABSENT added to the page source; the second term added there,
-    outside the callout; the third term added there, so every term of LICENCE_ABSENT has a flip of its own; the
-    callout bytes changed; and the closing line shortened, which only the pin refuses. It counts as 1 case."""
+    outside the callout; the third term added there, so every term of LICENCE_ABSENT has a flip of its own, each of
+    the 3 at LICENCE_ANCHOR, the end of the scope sentence; the Home link below the bar removed and the scope
+    sentence of the earlier page restored, which only the pin refuses; the callout bytes changed; and the closing
+    line shortened, which only the pin refuses. It counts as 1 case."""
     failures += [f"licence page: {problem}" for problem in licence_pin_problems(
         "the served site/license/index.html", (REPO_ROOT / "site" / "license" / "index.html").read_bytes())]
     # A What you may do section in the old page's shape, which the fleet model removed, with the first term of
@@ -4928,15 +5012,22 @@ def check_licence_page_and_signature(failures: list[str]) -> int:
          summary + '<p class="lbl sec">Other parts</p>',
          "the licence page holds " "CC" "0, What you may do"),
         ("the first term of LICENCE_ABSENT added", "site-src/pages/license.html",
-         " under the Apache License 2.0. Read ", " under the Apache License 2.0 or " "CC" "0 1.0. Read ",
+         LICENCE_ANCHOR, " is not covered by this statement, nor is the " "CC" "0 1.0 material. Read ",
          "the licence page holds " "CC" "0"),
         ("the second term of LICENCE_ABSENT added", "site-src/pages/license.html",
-         " under the Apache License 2.0. Read ", " under the Apache License 2.0 or " "public " "domain. Read ",
+         LICENCE_ANCHOR, " is not covered by this statement, nor is the " "public " "domain material. Read ",
          "the licence page holds " "public " "domain"),
         ("the third term of LICENCE_ABSENT added", "site-src/pages/license.html",
-         " under the Apache License 2.0. Read ",
-         " under the Apache License 2.0. The shared site template files keep their own terms. Read ",
+         LICENCE_ANCHOR,
+         " is not covered by this statement. The shared site template files keep their own terms. Read ",
          "the licence page holds The shared site template files"),
+        ("the Home link below the bar removed", "site-src/pages/license.html",
+         '<p class="up"><a href="{{base}}">Home</a></p>\n', "", "is not the pinned page"),
+        ("the scope sentence of the earlier page restored", "site-src/pages/license.html",
+         "CleanLanguage's own content and code, and those of its site, are licensed under the Apache License 2.0, "
+         "except the parts listed below. The shared site template that the site is built on is not covered by this "
+         "statement. Read ", "CleanLanguage is published under the Apache License 2.0. Read ",
+         "is not the pinned page"),
         ("the callout bytes changed", "site-src/pages/license.html", "prefer to publish openly.",
          "prefer to publish openly where they can.", "the owner's callout sentence"),
         ("the closing line shortened", "site-src/pages/license.html",
@@ -6994,6 +7085,7 @@ def main() -> int:
     ran += check_clean_build(failures)
     ran += check_staged_build(failures)
     ran += check_install_routes(failures)
+    ran += check_not_found_page(failures)
     ran += check_home_tiles(failures)
     ran += check_stated_count(failures)
     ran += check_footer(failures)

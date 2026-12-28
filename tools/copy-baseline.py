@@ -33,8 +33,9 @@ https://posluns.ca/baseline/SHA256SUMS, and refuses to copy unless:
 
 It then copies these of the runtime and licence files that the baseline README
 lists ("Adoption in a repository", step 2): the stylesheets, the fonts with
-their licence files, 5 of its 6 scripts (``rail.js`` from 1.3.0, ``scheme.js``
-from 1.6.0; this site leaves out ``matrix.js``, by the owner's decision), the
+their licence files, 4 of its 6 scripts (``rail.js`` from 1.3.0, ``scheme.js``
+from 1.6.0; this site leaves out ``matrix.js``, by the owner's decision, and
+``select.js``, which no page loads: the gate's ``LEFT_OUT``), the
 logos that the site's pages load, which the gate's ``LOGOS`` names (from
 1.12.2 the README's step 2 copies from ``logos/`` only those, where earlier
 versions copied ``logos/`` whole), the marks with ``marks/NOTICE.md``,
@@ -225,9 +226,9 @@ README_HEADING = re.compile(r"^# Baseline ([0-9]+\.[0-9]+\.[0-9]+): ")
 # a repository" step 7 for both tools.
 GATE = Path(__file__).resolve().parent / "check-baseline-pin.py"
 
-TOP_FILES = {"baseline.css", "palettes.css", "fonts.css", "copy.js", "select.js", "search.js", "rail.js", "scheme.js", "LICENSE", "NOTICE.md"}
-# The folders copied whole, apart from any .ico file. From logos/ only the gate's LOGOS are copied (wanted()).
-FOLDERS = ("fonts/", "marks/")
+# The top-level files copied are the gate's TOP_FILES, the folders copied whole, apart from any .ico file, its
+# WHOLE_FOLDERS, and the scripts never copied its LEFT_OUT, so that the copy and the gate cannot disagree on them.
+# From logos/ only the gate's LOGOS are copied (wanted()).
 LOGO_FOLDER = "logos/"
 ICO = ".ico"
 # Each value these validate is matched whole with fullmatch(): "$" also matches before a final newline, so match()
@@ -311,7 +312,8 @@ def write_new(target: Path, data: bytes) -> None:
 
 
 def load_gate():
-    """tools/check-baseline-pin.py as a module, for its TOOLS, LOGOS, notice_entry(), NOTICE_STEP, ENTRY_PREFIX, and
+    """tools/check-baseline-pin.py as a module, for its TOOLS, LOGOS, TOP_FILES, WHOLE_FOLDERS, LEFT_OUT,
+    notice_entry(), NOTICE_STEP, ENTRY_PREFIX, and
     the check() and Unreadable with which this tool checks the tree it wrote. The gate is compiled from its source, so
     no cached byte code for it is read, and sys.dont_write_bytecode keeps any from being written: loading it writes
     nothing, not even under tools/__pycache__/, and a stale or planted cache file there is never run, as the normal
@@ -332,15 +334,16 @@ def load_gate():
     return module
 
 
-def wanted(name: str, logos: frozenset[str]) -> bool:
-    """Whether the version's file name is copied to the served copy folder: a top-level runtime or licence file, a file
-    under fonts/ or marks/, or a logo the site's pages load, logos/<name> with name in logos, the gate's LOGOS; never
-    a file whose name ends in .ico in any letter case, in any folder."""
-    if name.casefold().endswith(ICO):
+def wanted(name: str, gate) -> bool:
+    """Whether the version's file name is copied to the served copy folder: a top-level runtime or licence file in the
+    gate's TOP_FILES, a file under 1 of its WHOLE_FOLDERS, fonts/ and marks/, or a logo the site's pages load,
+    logos/<name> with name in the gate's LOGOS; never a script in the gate's LEFT_OUT, and never a file whose name
+    ends in .ico in any letter case, in any folder."""
+    if name.casefold().endswith(ICO) or name in gate.LEFT_OUT:
         return False
     if name.startswith(LOGO_FOLDER):
-        return name[len(LOGO_FOLDER):] in logos
-    return name in TOP_FILES or name.startswith(FOLDERS)
+        return name[len(LOGO_FOLDER):] in gate.LOGOS
+    return name in gate.TOP_FILES or name.startswith(gate.WHOLE_FOLDERS)
 
 
 def output_root() -> Path:
@@ -463,8 +466,6 @@ def main() -> int:
     # tools/test-baseline-pin.py appends to the gate runs before the first read of the version.
     gate = load_gate()
     tools = gate.TOOLS
-    # The logos the site's pages load, from the same gate, so that the copy and the gate cannot disagree on them.
-    logos = frozenset(gate.LOGOS)
 
     # Each file in the version is read once, and the bytes checked are the bytes written, so a file that changes
     # while this tool runs cannot be written unchecked.
@@ -501,7 +502,7 @@ def main() -> int:
     for name in DOCUMENTS:
         if name not in listed:
             die(1, f"SHA256SUMS does not list the document {name}")
-    chosen = sorted(name for name in listed if wanted(name, logos))
+    chosen = sorted(name for name in listed if wanted(name, gate))
     kept = {*chosen, *tools.values(), *DOCUMENTS}
     contents: dict[str, bytes] = {}
     for name, digest in listed.items():

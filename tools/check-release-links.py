@@ -146,11 +146,10 @@ What it verifies
    ``tools/check-baseline-pin.py`` holds each to the digest that the pinned
    baseline version publishes, so an edit to one fails that gate, and a new
    baseline version changes the tokens, so it fails the pin in
-   ``tools/test-build-site.py`` until the pin is updated on purpose. The page
-   loads a 4th stylesheet, the site-owned ``assets/site.css``, which the
-   generator copies from ``site-src/assets/site.css``, with the first 12
-   digits of its SHA-256 as its ``?v=`` token, and SITE_CSS_PIN there pins
-   its content.
+   ``tools/test-build-site.py`` until the pin is updated on purpose. The site
+   has no stylesheet of its own: SITE_CSS_PIN there is None, so a file added
+   at ``site-src/assets/site.css`` fails that test until the pin holds its
+   SHA-256.
 9. The hosted zip side, recorded by ``site/downloads/SHA256SUMS``, is in 1
    of 3 states (check_hosted). In every state, a ``site/downloads/`` entry
    whose name starts with ``cleanlanguage`` but is neither a real hosted

@@ -7,8 +7,11 @@ Each gate case but the last builds a small pinned tree in a temporary folder
 clean tree, runs the gate on that tree as a separate process and asserts its
 exit code, and for some cases a line of its output. Among the faults: a logo
 the pages do not load, copied and pinned; an .ico file copied and pinned under
-``logos/``, and 1 with an upper-case suffix under ``marks/``; and a logo the
-pages load dropped from the copy and the pin. A further gate case
+``logos/``, and 1 with an upper-case suffix under ``marks/``; a logo the
+pages load dropped from the copy and the pin; a font, and a mark, that
+``SHA256SUMS`` lists dropped from the copy and the pin together; ``select.js``
+listed, copied and pinned, and listed and copied only; and a file of the
+version outside the copied set, copied and pinned. A further gate case
 runs it on a tree whose root's name holds a newline and without
 ``SHA256SUMS``, and asserts that its error is 1 line with the newline
 written as ``\\n``. 2 more give it a ``site-src/site.json`` of 200,000
@@ -20,7 +23,8 @@ and assert:
 
 - what it copies and pins: the runtime and licence files to the served copy
   folder, under site/ or, with the base path /draft/, under site/draft/, and
-  never matrix.js, reference/ or tools/; from logos/ only the logos the pages
+  never matrix.js, select.js, reference/ or tools/, with a select.js that an
+  earlier copy left in the folder gone; from logos/ only the logos the pages
   load, never another logo, an .ico under logos/ or, with an upper-case
   suffix, under marks/, ``tools/build_icons.py`` or
   ``tools/site-card.example.toml``; the build tools, the palette gate and
@@ -152,12 +156,20 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 GATE = REPO_ROOT / "tools" / "check-baseline-pin.py"
 COPY_TOOL = REPO_ROOT / "tools" / "copy-baseline.py"
 
-FILES = {"baseline.css": b"a { color: red; }\n", "fonts/x.woff2": b"\x00\x01font", "marks/NOTICE.md": b"# marks\n"}
+# fonts/x.woff2 and marks/orcid-id.svg are not in the gate's REQUIRED: the gate asks for each in the pin because
+# SHA256SUMS lists it under a folder that the site copies whole.
+FILES = {"baseline.css": b"a { color: red; }\n", "fonts/x.woff2": b"\x00\x01font", "marks/NOTICE.md": b"# marks\n",
+         "marks/orcid-id.svg": b"<!-- marks/orcid-id.svg -->\n"}
 # The rest of the files the gate requires in the pin (REQUIRED), from the README's runtime and licence set:
-# among them 5 of its 6 scripts (this site leaves out matrix.js, by the owner's decision).
-for _name in ("palettes.css", "fonts.css", "copy.js", "select.js", "search.js", "rail.js", "scheme.js", "LICENSE",
+# among them 4 of its 6 scripts (this site leaves out matrix.js, by the owner's decision, and select.js, which no
+# page loads).
+for _name in ("palettes.css", "fonts.css", "copy.js", "search.js", "rail.js", "scheme.js", "LICENSE",
               "NOTICE.md"):
     FILES[_name] = f"/* {_name} */\n".encode()
+# The scripts that the site leaves out, which the gate refuses in the pin and in the copy folder (its LEFT_OUT) and
+# which the copy tool never copies. They are written out here, not read from the gate, so that a change to the gate's
+# list fails a case.
+LEFT_OUT_NAMES = ("matrix.js", "select.js")
 # The logos the site's pages load, which the gate requires in the pin (its LOGOS) and which the copy tool alone copies
 # from logos/. They are written out here, not read from the gate, so that a change to the gate's list fails a case.
 LOGO_NAMES = ("aiqt.svg", "auditthis.svg", "cleanlanguage-favicon.svg", "cleanlanguage-touch.png", "cleanlanguage.svg",
@@ -282,6 +294,40 @@ def fault_ico_pinned_in_logos(root: Path) -> None:
 def fault_ico_pinned_in_marks(root: Path) -> None:
     # The suffix in upper case: the gate matches it in any letter case.
     pin_extra(root, "marks/orcid-id.ICO", b"\x00\x00\x01\x00icon")
+
+
+def drop(root: Path, name: str) -> None:
+    """Take name out of the copy and out of the pin together, so that the files present still match the pin; its
+    SHA256SUMS line stays."""
+    (copied(root) / name).unlink()
+    edit_pin(root, f'"assets/baseline/{name}" = "{digest(FILES[name])}"\n', "")
+
+
+def fault_font_dropped(root: Path) -> None:
+    drop(root, "fonts/x.woff2")
+
+
+def fault_mark_dropped(root: Path) -> None:
+    drop(root, "marks/orcid-id.svg")
+
+
+SELECT_JS = b"/* select.js */\n"
+
+
+def fault_select_js_pinned(root: Path) -> None:
+    # As a copy of baseline 1.18.0 held it: listed in SHA256SUMS, copied and pinned with its digest.
+    pin_extra(root, "select.js", SELECT_JS)
+
+
+def fault_select_js_copied_only(root: Path) -> None:
+    (copied(root) / "select.js").write_bytes(SELECT_JS)
+    with (root / ".baseline" / "SHA256SUMS").open("a", encoding="utf-8") as stream:
+        stream.write(f"{digest(SELECT_JS)}  select.js\n")
+
+
+def fault_other_file_pinned(root: Path) -> None:
+    # A file of the version that is neither in the copied set nor a left-out script.
+    pin_extra(root, "gen_palettes.py", b"# gen_palettes.py\n")
 
 
 def fault_required_logo_dropped(root: Path) -> None:
@@ -704,6 +750,19 @@ CASES = [
     ("logos/cleanlanguage-favicon.svg dropped from the copy and the pin", fault_required_logo_dropped, 1,
         "assets/baseline/logos/cleanlanguage-favicon.svg is part of the baseline's runtime and licence set but is not "
         "pinned"),
+    # The exact set (check 5). In each of the next 2 cases the files present match the pin, so only the rule that
+    # the pin holds every file that SHA256SUMS lists under fonts/ or marks/ refuses the tree.
+    ("fonts/x.woff2 dropped from the copy and the pin", fault_font_dropped, 1,
+        "assets/baseline/fonts/x.woff2 is part of the baseline's runtime and licence set but is not pinned"),
+    ("marks/orcid-id.svg dropped from the copy and the pin", fault_mark_dropped, 1,
+        "assets/baseline/marks/orcid-id.svg is part of the baseline's runtime and licence set but is not pinned"),
+    ("select.js listed, copied and pinned, as a copy of baseline 1.18.0 held it", fault_select_js_pinned, 1,
+        "assets/baseline/select.js is pinned, but it is not part of the set this site copies from the version",
+        "site/draft/assets/baseline/select.js is copied, but no page of this site loads select.js (LEFT_OUT)"),
+    ("select.js listed and copied, not pinned", fault_select_js_copied_only, 1,
+        "site/draft/assets/baseline/select.js is copied, but no page of this site loads select.js (LEFT_OUT)"),
+    ("a file of the version outside the copied set, gen_palettes.py, copied and pinned", fault_other_file_pinned, 1,
+        "assets/baseline/gen_palettes.py is pinned, but it is not part of the set this site copies from the version"),
     ("the pinned build tool edited", fault_tool_edited, 1),
     ("the pinned build tool deleted", fault_tool_deleted, 1),
     ("the build tool's pin entry removed", fault_tool_unpinned, 1),
@@ -979,8 +1038,9 @@ def run_copy(root: Path, package: dict[str, bytes], gate: bytes | None = None,
     return copy_run(root, arguments, version)
 
 
-# A version also holds files that copy-baseline does not copy: the 6th script, matrix.js, and reference/.
-NOT_COPIED = {"matrix.js": b"/* matrix.js */\n", "reference/landing.html": b"<html></html>\n"}
+# A version also holds files that copy-baseline does not copy: the 2 scripts that the site leaves out, matrix.js and
+# select.js, and reference/.
+NOT_COPIED = {"matrix.js": b"/* matrix.js */\n", "select.js": SELECT_JS, "reference/landing.html": b"<html></html>\n"}
 PACKAGE = {**FILES, **DOCS, **NOT_COPIED, "tools/check_palette.py": TOOL,
            **{package_name(key): data for key, data in CARD.items()}}
 # Versions copy-baseline refuses (exit 1) before it replaces a served file: each changes a copy of PACKAGE in place
@@ -1897,6 +1957,29 @@ def logo_copy_problems() -> list[str]:
     return problems
 
 
+def left_out_problems() -> list[str]:
+    """copy-baseline neither copies nor pins a script that the site leaves out, though the version's SHA256SUMS lists
+    it: on PACKAGE, which holds matrix.js and select.js, run over a tree whose copy folder still holds select.js from
+    an earlier copy, it exits 0, the served copy folder holds exactly FILES, so the earlier file is gone, and the pin
+    names neither script."""
+    with tempfile.TemporaryDirectory() as scratch:
+        root = Path(scratch)
+        earlier = root / "site" / "assets" / "baseline" / "select.js"
+        earlier.parent.mkdir(parents=True)
+        earlier.write_bytes(NOT_COPIED["select.js"])
+        result = run_copy(root, dict(PACKAGE))
+        pin = (root / ".baseline" / "pin.toml").read_text(encoding="utf-8") if result.returncode == 0 else ""
+        served = sorted(path.relative_to(root / "site" / "assets" / "baseline").as_posix()
+                        for path in (root / "site" / "assets" / "baseline").rglob("*") if path.is_file())
+        named = [name for name in LEFT_OUT_NAMES if name in pin]
+        if result.returncode != 0 or served != sorted(FILES) or named:
+            return [f"copy-baseline: a version whose SHA256SUMS lists {list(LEFT_OUT_NAMES)}, copied over a tree that "
+                    f"serves select.js, exits {result.returncode}, serves {served} and pins {named}; expected 0, "
+                    f"exactly the runtime and licence files, and neither script copied or pinned: "
+                    f"{result.stderr.strip()[-200:]!r}"]
+    return []
+
+
 def pin_header_problems() -> list[str]:
     """The pin's header, as tools/copy-baseline.py writes it and as committed, gives each key's base."""
     with tempfile.TemporaryDirectory() as scratch:
@@ -1992,10 +2075,12 @@ def main() -> int:
                            + python_floor_problems() + copy_source_problems() + alias_problems()
                            + failure_problems() + whole_value_problems() + read_once_problems()
                            + planted_cache_problems() + sums_line_problems() + read_refusal_problems()
-                           + input_refusal_problems() + newline_path_problems() + logo_copy_problems())
+                           + input_refusal_problems() + newline_path_problems() + logo_copy_problems()
+                           + left_out_problems())
     # The 7 cases of failure_problems(), read_once_problems(), planted_cache_problems(), in copy_problems() the
-    # base path /draft/ and the NOTICE.md entry naming the previous version, and the 2 of logo_copy_problems().
-    ran = 11 + 7 + 1 + 1 + 2 + 2
+    # base path /draft/ and the NOTICE.md entry naming the previous version, the 2 of logo_copy_problems(), and
+    # the 1 of left_out_problems().
+    ran = 11 + 7 + 1 + 1 + 2 + 2 + 1
     ran += (len(COPY_REFUSALS) + len(COPY_SUMS_REFUSALS) + len(COPY_TREE_REFUSALS) + len(COPY_SOURCE_REFUSALS)
             + len(WHOLE_VALUE_REFUSALS) + len(SUMS_LINE_REFUSALS) + len(READ_REFUSALS) + len(INPUT_REFUSALS)
             + len(NEWLINE_PATHS))

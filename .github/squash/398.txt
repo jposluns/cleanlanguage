@@ -1,0 +1,47 @@
+Move the site to shared template 1.20.0 (#398)
+
+tools/copy-baseline.py copied baseline 1.20.0 and wrote the pin: 34
+served files and 6 build tool files. select.js, which no page loads,
+is no longer copied. Both NOTICE files name 1.20.0.
+
+Check 5 of tools/check-baseline-pin.py holds the pin to an exact
+set: REQUIRED and every file that SHA256SUMS lists under fonts/ or
+marks/, .ico files apart. A font taken out of the pin and the folder
+together fails, and so does a pinned key outside the set, and
+matrix.js or select.js in the copy folder. The copy tool takes
+TOP_FILES, WHOLE_FOLDERS and LEFT_OUT from the gate.
+
+site-src/assets/site.css and site/assets/site.css are deleted:
+baseline.css 1.20.0 holds the rules of the install page. Each page
+links 3 stylesheets. tools/check-install-page.py refuses a page that
+names assets/site.css, a tree that holds site/assets/site.css, and a
+count of stylesheet links other than 3.
+
+Pages:
+- /install/: the lines on plans under ChatGPT and Microsoft 365
+  Copilot are gone. The 2 card headings under Keep it on are h3. In
+  the hash fold the command for Windows, pre#check-windows, prints OK
+  or FAILED; the paragraph on Notepad is gone, and the OK sentence
+  stands once, after both commands.
+- /license/: a Home link opens the page. The scope sentence is the
+  one of the template's reference page, with the project's name.
+- /verify/: the Next link reads Continue installing CleanLanguage.
+- 404: a plain Home link replaces the Next block.
+- /disclosure/: the page says that the site has no stylesheet of
+  its own.
+The modified date of these 5 pages is 2026-12-28.
+
+tools/build-site.py takes the copy button after a code element only
+inside an element with the class choices: baseline.css 1.20.0 sets
+that button back to position: static only there.
+
+Pins renewed: VERIFY_PAGE_PINS in both states, LICENCE_PAGE_SHA256S,
+GATE_SHA256 and tools/install-page-rules.txt. SITE_CSS_PIN is None.
+
+Tests: test-baseline-pin.py gains 6 cases for the exact set.
+test-install-page.py gains cases for the Windows command, an own
+stylesheet, the h3 headings and a line on plans. test-build-site.py
+gains check_not_found_page() and 2 licence flips. The release tools
+search for the Windows command, and test-release-package-dist.py
+holds each .sha256 file to 64 hex digits, 2 spaces, the bare name
+and 1 line feed.

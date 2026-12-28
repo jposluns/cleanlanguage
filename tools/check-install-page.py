@@ -119,13 +119,12 @@ What it verifies
       the page directly in a ``thead``. A group row holds 1 element
       directly, a ``th`` with ``colspan="3"``. No ``th`` of those 2 forms
       holds an element. An assistant's row holds 3 ``td`` directly and no
-      other element; its first cell starts with its name as text, texts
+      other element; its first cell holds its name as text, texts
       with no element between them read as 1 text, which is printable ASCII
       with no space at either end and no 2 spaces together (``ROW_NAME``),
-      and holds after it nothing, or 1 ``span`` whose only attribute is
-      ``class="sub"``, in which and after which the cell holds no element
-      and after which it holds no text; what that ``span`` says is no part
-      of the name. Any other ``tr`` fails, with those forms in short
+      and holds nothing after it: no element, so no ``span`` with the class
+      ``sub``, the small line on plans that 2 rows held until baseline
+      1.20.0. Any other ``tr`` fails, with those forms in short
       (``ROW_FORMS``), and so do 2 assistant's rows whose names are equal
       without regard to letter case. The second cell of each assistant's
       row holds exactly 1
@@ -176,10 +175,13 @@ What it verifies
    g. ``hash_fold_problems``: in the published state only, each link whose
       address, its query and fragment set aside, ends in ``.sha256`` in any
       letter case is exactly the address of the checksum file of the
-      record's skill zip, and ``pre#check`` and ``pre#check-win`` each stand
-      once with exactly their command of ``HASH_COMMANDS`` for that zip,
-      read as ``copied_text`` reads them. In the placeholder state only, the
-      page links no such address. In either state, no element carries the
+      record's skill zip, and ``pre#check`` and ``pre#check-windows`` each
+      stand once with exactly their command of ``HASH_COMMANDS`` for that
+      zip, read as ``copied_text`` reads them: ``shasum -a 256 -c`` on the
+      checksum file, and for Windows the 1 PowerShell line that prints the
+      zip's name with ``OK`` or ``FAILED``. In the placeholder state only,
+      the page links no such address and no ``pre`` carries either of those
+      2 ids. In either state, no element carries the
       class ``sum``, and the text of the page, every text of it joined,
       holds no run of 64 hexadecimal digits.
    h. ``fold_problems``: the page holds exactly 2 ``details``
@@ -255,8 +257,7 @@ What it verifies
 6. Versioned asset tokens and the script and stylesheet tags on the
    page: the page must hold a stylesheet link to each of ``fonts.css``,
    ``palettes.css`` and ``baseline.css`` from ``/assets/baseline/`` with
-   ``?v=X.Y.Z``, a stylesheet link to the site's own stylesheet,
-   ``/assets/site.css`` with a token of 12 lower-case hex digits (``SITE_SHEET``), and
+   ``?v=X.Y.Z``, and
    a script tag for ``copy.js`` with ``defer`` outside every element of
    ``INERT_ELEMENTS``, from ``/assets/baseline/`` with ``?v=X.Y.Z``, and no
    other stylesheet link: every ``<link>`` element whose ``rel`` names
@@ -264,11 +265,18 @@ What it verifies
    tag naming ``stylesheet`` that a text match finds, a tag in a comment
    included, must be written in exactly the form
    ``<link rel="stylesheet" href="/assets/baseline/NAME?v=X.Y.Z">`` for 1
-   of those 3, or as ``<link rel="stylesheet" href="/assets/site.css?v=``,
-   12 lower-case hex digits and ``">`` (``SHEET_TAG``), the only forms in which the
-   gate reads a stylesheet as loaded; and the page holds exactly 4
-   stylesheet links, read as parsed elements, so a 2nd link to 1 of the 4
-   stylesheets, with the same token or another, fails. So, with check 7's
+   of those 3 (``SHEET_TAG``), the only form in which the
+   gate reads a stylesheet as loaded; and the page holds exactly 3
+   stylesheet links, read as parsed elements, so a 2nd link to 1 of the 3
+   stylesheets, with the same token or another, fails. The site has no
+   stylesheet of its own, since ``baseline.css`` holds the rules of the
+   install page from baseline 1.20.0: the page fails where its text holds
+   ``assets/site.css`` in any letter case (``OWN_SHEET``), in a link, a
+   comment or anywhere else, and where a file, folder or link
+   ``site/assets/site.css`` exists, which ``tools/build-site.py`` writes
+   and links on every page where ``site-src/assets/site.css`` exists. A
+   later stylesheet of the site's own needs a change of this check and of
+   the rule pin. So, with check 7's
    refusal of a ``Link`` header, the rule pin of
    ``tools/test-install-page.py`` reads every stylesheet that a link in the
    page's markup or a ``Link`` header in ``site/_headers`` names; a header
@@ -308,8 +316,7 @@ What it verifies
    link, is also 1 of the files under ``assets/baseline/`` that
    ``tools/check-baseline-pin.py`` pins in ``.baseline/pin.toml``, read with
    that gate's own ``load_pin()``, as a path from the site's root
-   (``load_path``), but the ``src`` or ``href`` of a ``link`` that is, whole, the
-   site's own stylesheet (``SITE_SHEET``), which that pin does not hold: its query and fragment set aside, it starts with ``/``,
+   (``load_path``): its query and fragment set aside, it starts with ``/``,
    and each of its segments is made only of ASCII letters and digits, ``.``,
    ``_``, ``~`` and ``-`` and is neither ``.`` nor ``..``. So a new
    ``/assets/install-illustration.svg``, whose bytes no pin holds,
@@ -318,9 +325,9 @@ What it verifies
    fails until this check changes with it. ``tools/test-install-page.py``
    fails unless ``LOADED_SEGMENTS`` holds
    exactly the first segments of every ``src``, every ``href`` of a ``link``
-   other than the canonical link, and every ``url()`` of the 4 stylesheets,
+   other than the canonical link, and every ``url()`` of the 3 stylesheets,
    read from the stylesheet's address, and unless ``load_path`` reads each of
-   them, but a load that is, whole, ``SITE_SHEET``, as a pinned file; the gate
+   them as a pinned file; the gate
    itself does not read the stylesheets'
    ``url()``. Each ``<script>`` and stylesheet link is read as the parsed
    element, so the gate reads no tag inside a comment as a load, and a
@@ -761,7 +768,7 @@ What it does NOT verify (the reviewer's and cross-family QA's job)
 
 It does not apply any stylesheet or run any script, and it does NOT judge
 whether a stylesheet rule hides, clips, zeroes the opacity of or moves an
-element of the page: ``tools/test-install-page.py`` pins each rule of the 4
+element of the page: ``tools/test-install-page.py`` pins each rule of the 3
 stylesheets that it reads as able to match an element with a name and the
 classes that the committed page, or an element line of the outline, gives
 (its rule pin), and what a pinned rule does is what a reviewer accepted when
@@ -967,13 +974,15 @@ ALLOWED_SCRIPTS = ("copy.js", "search.js", "rail.js")
 SCHEME_TAG = re.compile(r'<script data-cfasync="false" src="/assets/baseline/scheme\.js\?v=[0-9]+\.[0-9]+\.[0-9]+"></script>')
 # Every other script tag with a src must be written in exactly this form.
 DEFERRED_TAG = re.compile(r'<script src="/assets/baseline/([a-z]+\.js)\?v=[0-9]+\.[0-9]+\.[0-9]+" defer></script>')
-# Every stylesheet link must be written in exactly 1 of these 2 forms: 1 of the 3 baseline stylesheets with a
-# ?v=X.Y.Z token, or the site's own stylesheet, /assets/site.css, with a token of 12 lower-case hex digits, as
-# tools/build-site.py writes it (SITE_SHEET). They are the 4 stylesheets that the rule pin of
-# tools/test-install-page.py reads.
-SITE_SHEET = r"/assets/site\.css\?v=[0-9a-f]{12}"
-SHEET_TAG = re.compile(r'<link rel="stylesheet" href="(?:/assets/baseline/(fonts|palettes|baseline)\.css'
-                       r'\?v=[0-9]+\.[0-9]+\.[0-9]+|' + SITE_SHEET + r')">')
+# Every stylesheet link must be written in exactly this form: 1 of the 3 baseline stylesheets with a ?v=X.Y.Z token.
+# They are the 3 stylesheets that the rule pin of tools/test-install-page.py reads.
+SHEET_TAG = re.compile(r'<link rel="stylesheet" href="/assets/baseline/(fonts|palettes|baseline)\.css'
+                       r'\?v=[0-9]+\.[0-9]+\.[0-9]+">')
+# The site has no stylesheet of its own: from baseline 1.20.0 baseline.css holds the rules of the install page. The
+# address under which tools/build-site.py would serve and link one, as a text match finds it anywhere in the text of
+# the page, in any letter case (check 6); common_checks() also refuses the file site/assets/site.css that it would
+# write.
+OWN_SHEET = re.compile(r"assets/site\.css", re.I)
 # Each page begins with exactly this, as tools/build-site.py writes it: the doctype that can keep a browser in
 # standards mode, where class selectors match class names with regard to case, as the outline and the rule pin compare
 # them (check 8).
@@ -1129,9 +1138,9 @@ ROW_NAME = re.compile(r"[!-~]+(?: [!-~]+)*")
 # The 3 forms of a tr of the page, in short, as row_kind_problems() gives them for a tr that has none of them
 # (page_rows).
 ROW_FORMS = ('the head row, the only tr in a thead, with 3 th; a group row, 1 th with colspan="3"; an assistant\'s '
-             "row, 3 td, the first of which starts with the name as text (printable ASCII, no space at either end, no "
-             '2 spaces together) and holds after it at most 1 span whose only attribute is class="sub". Each of '
-             "those th and that span hold text only, and a cell without its end tag holds the cell after it")
+             "row, 3 td, the first of which holds the name as text (printable ASCII, no space at either end, no "
+             "2 spaces together) and nothing else, so no span with the class sub. Each of "
+             "those th holds text only, and a cell without its end tag holds the cell after it")
 # The rows that offer the instruction file while the outline records no flat zip, by their names and in the order of
 # the page (row_kind_problems).
 FILE_ROWS = ("Gemini", "Microsoft 365 Copilot", "Perplexity")
@@ -1156,7 +1165,9 @@ FULL_FILE = "cleanlanguage-instructions.md"
 SIZE_LIMITS = (("cleanlanguage-instructions-11k.md", 11000), ("cleanlanguage-instructions-8k.md", 8000))
 # The 2 hash commands of the published state, each as the id of its pre and its text, with {zip} for the name of the
 # skill zip of the release record (hash_fold_problems).
-HASH_COMMANDS = (("check", "shasum -a 256 -c {zip}.sha256"), ("check-win", "Get-FileHash {zip} -Algorithm SHA256"))
+HASH_COMMANDS = (("check", "shasum -a 256 -c {zip}.sha256"),
+                 ("check-windows", "if ((Get-FileHash {zip} -Algorithm SHA256).Hash -eq ((Select-String -Path {zip}.sha256 "
+                                   "-Pattern ' {zip}$').Line -split ' ')[0]) {{ '{zip}: OK' }} else {{ '{zip}: FAILED' }}"))
 # A run of 64 hexadecimal digits, the form of a SHA-256 value (hash_fold_problems).
 SUM_VALUE = re.compile(r"[0-9A-Fa-f]{64}")
 # The whitespace that String.prototype.trim() of JavaScript takes from both ends of a text: the white space and the
@@ -1311,12 +1322,12 @@ PAGE_ATTRIBUTES = {
 # there fails, shown or hidden, so a marquee, a bdo or a bdi anywhere on it fails. tools/test-install-page.py fails
 # unless this is exactly the tags of the elements of the committed page.
 PAGE_TAGS = (
-    "a", "body", "button", "caption", "circle", "code", "details", "div", "footer", "h1", "h2", "head", "header",
-    "html", "img", "li", "link", "main", "meta", "nav", "p", "path", "pre", "script", "span", "strong", "summary",
-    "svg", "table", "tbody", "td", "th", "thead", "title", "tr", "ul",
+    "a", "body", "button", "caption", "circle", "code", "details", "div", "footer", "h1", "h2", "h3", "head",
+    "header", "html", "img", "li", "link", "main", "meta", "nav", "p", "path", "pre", "script", "span", "strong",
+    "summary", "svg", "table", "tbody", "td", "th", "thead", "title", "tr", "ul",
 )
 # Checks 6 and 7: the first path segment of every file the committed page loads (each src, each href of a link other
-# than the canonical link, and each url() of the 4 stylesheets, read from the stylesheet's address). Every src on the
+# than the canonical link, and each url() of the 3 stylesheets, read from the stylesheet's address). Every src on the
 # page must be a path under 1 of them (check 6). Under a pattern of site/_headers that reaches_page() reads as able to
 # match the install page or a path under 1 of them, only the headers and values that INSTALL_HEADERS gives that pattern
 # may appear, and a rule of site/_redirects whose source lies under 1 of them passes only as redirect_problems()
@@ -1726,11 +1737,16 @@ def common_checks(where: str, text: str, parser: PageParser) -> list[str]:
         if not any(sheet.match(text, at) for at, _, _ in loads.sheets):
             problems.append(f'{where}: no stylesheet link starts <link rel="stylesheet" href="/assets/baseline/{name}'
                             '?v=X.Y.Z", the only form in which this gate reads that file as loaded.')
-    site_sheet = re.compile(r'<link rel="stylesheet" href="' + SITE_SHEET + r'">')
-    if not any(site_sheet.match(text, at) for at, _, _ in loads.sheets):
-        problems.append(f'{where}: no stylesheet link is written as <link rel="stylesheet" href="/assets/site.css?v= '
-                        'then 12 lower-case hex digits and ">, the only form in which this gate reads the site\'s own '
-                        "stylesheet as loaded.")
+    # The site has no stylesheet of its own, whose rules the rule pin would not read: the text match also finds its
+    # address in a comment, in text or in another attribute, and the file is refused wherever the page stands.
+    if OWN_SHEET.search(text):
+        problems.append(f"{where}: the text of the page holds assets/site.css, the address of a stylesheet of the "
+                        "site's own (OWN_SHEET); the site has none, and the rule pin reads only the 3 baseline "
+                        "stylesheets.")
+    if os.path.lexists(REPO_ROOT / "site" / "assets" / "site.css"):
+        problems.append("site/assets/site.css exists; the site has no stylesheet of its own, and "
+                        "tools/build-site.py writes that file and links it on every page where "
+                        "site-src/assets/site.css exists.")
     scheme_tags = [at for at, _, _ in loads.scripts if SCHEME_TAG.match(text, at)]
     deferred = []
     for at, attrs, tag in loads.scripts:
@@ -1772,7 +1788,7 @@ def common_checks(where: str, text: str, parser: PageParser) -> list[str]:
                         "none.")
     elif scheme_tags[0] in loads.outside_head or any(at in loads.outside_head for at, _, _ in loads.sheets):
         problems.append(f"{where}: the scheme.js tag or a stylesheet link starts outside <head>.")
-    # Every stylesheet is 1 of the 4 the rule pin reads; the text match also finds a tag in a comment or in text.
+    # Every stylesheet is 1 of the 3 the rule pin reads; the text match also finds a tag in a comment or in text.
     sheet_tags = [tag for _, _, tag in loads.sheets]
     sheet_tags += [match.group(0) for match in re.finditer(r"<link\b[^>]*>", text, re.I)
                    if "stylesheet" in match.group(0).lower()]
@@ -1780,10 +1796,9 @@ def common_checks(where: str, text: str, parser: PageParser) -> list[str]:
         if not SHEET_TAG.fullmatch(tag):
             problems.append(f'{where}: {tag} is not written as <link rel="stylesheet" href="ADDRESS"> with the address '
                             "of 1 of the only stylesheets that the rule pin reads: fonts.css, palettes.css or "
-                            "baseline.css from /assets/baseline/ with a ?v=X.Y.Z token, or /assets/site.css with a "
-                            "token of 12 lower-case hex digits.")
-    if len(loads.sheets) != 4:
-        problems.append(f"{where}: the page holds {len(loads.sheets)} stylesheet links, not 4, 1 for each stylesheet "
+                            "baseline.css from /assets/baseline/ with a ?v=X.Y.Z token.")
+    if len(loads.sheets) != 3:
+        problems.append(f"{where}: the page holds {len(loads.sheets)} stylesheet links, not 3, 1 for each stylesheet "
                         "that the rule pin reads.")
     # Each ?v= token of an address under /assets/baseline/ is the pinned baseline version, so a further 0 at its end fails.
     for name, token in dict.fromkeys(BASELINE_TOKEN.findall(text)):
@@ -1837,8 +1852,7 @@ def load_path(target: str) -> str | None:
 def page_attribute_problems(where: str, parser: PageParser) -> list[str]:
     """Check 8: each element of the page, checked or not, of a tag outside PAGE_TAGS, and each attribute that 1 carries
     outside PAGE_ATTRIBUTES; and check 6: each src that is not a path under 1 of LOADED_SEGMENTS, and each src and each
-    href of a link other than the canonical link whose load_path is not 1 of pinned_files, but the src or href of a link
-    that is, whole, SITE_SHEET, the site's own stylesheet, which the baseline pin does not hold."""
+    href of a link other than the canonical link whose load_path is not 1 of pinned_files."""
     problems: dict[str, None] = {}
     for element in parser.elements:
         tag = ("an " if element["tag"][:1] in "aeiou" else "a ") + element["tag"]
@@ -1849,8 +1863,7 @@ def page_attribute_problems(where: str, parser: PageParser) -> list[str]:
         if element["tag"] == "link" and element["values"].get("rel") != "canonical":
             targets.append(element["values"].get("href"))
         for target in targets:
-            if target is not None and load_path(target) not in pinned_files() and not (
-                    element["tag"] == "link" and re.fullmatch(SITE_SHEET, target)):
+            if target is not None and load_path(target) not in pinned_files():
                 problems[f"{where}: {tag} may load {target!r}, which is not 1 of the files tools/check-baseline-pin.py "
                          "pins, read as a path from the site's root with no . or .. segment (load_path); no check here "
                          "reads what another file holds."] = None
@@ -2469,8 +2482,8 @@ def page_rows(parser: PageParser) -> tuple[list[tuple[str, dict, list[dict]]], l
     """The tr elements of the page, anywhere on it, by their form, each list in the order of the page. First the
     assistant's rows: each tr that holds 3 td elements directly and no other element, and whose first cell starts
     with text that is, whole, ROW_NAME, its name, texts with no element between them read as 1 text, and holds
-    after it nothing, or 1 span whose only attribute is class="sub" and in which and after which the cell holds no
-    element and after which it holds no text; given as that name, the row's record, and the record of each a
+    nothing after it, so that a span with the class sub, the small line on plans that 2 rows held until baseline
+    1.20.0, gives the row none of the 3 forms; given as that name, the row's record, and the record of each a
     element that its second cell holds, at any depth. Then the record of each tr that has none of the 3 forms:
     every other tr but the head row, a tr that holds 3 th directly and no other element and is the only tr of the
     page directly in a thead, and a group row, a tr that holds 1 element directly, a th with colspan="3"; no th of
@@ -2498,9 +2511,7 @@ def page_rows(parser: PageParser) -> tuple[list[tuple[str, dict, list[dict]]], l
             texts += 1
         name = "".join(node for _, node in held[:texts])
         rest = held[texts:]
-        if ROW_NAME.fullmatch(name) and (not rest or (
-                rest[0][1]["tag"] == "span" and rest[0][1]["values"] == {"class": "sub"}
-                and all(isinstance(node, str) and depth > rest[0][0] for depth, node in rest[1:]))):
+        if ROW_NAME.fullmatch(name) and not rest:
             links = [node for _, node in held_nodes(parser, cells[1]) if isinstance(node, dict) and node["tag"] == "a"]
             rows.append((name, row, links))
         else:
@@ -2757,7 +2768,7 @@ def hash_fold_problems(where: str, parser: PageParser) -> list[str]:
     letter case and is not exactly the address of the checksum file of the record's zip (release_addresses), and
     each id of HASH_COMMANDS that is not on exactly 1 pre whose text, as its Copy button would copy it
     (copied_text), is exactly its command for that zip. In the placeholder state only: any link whose address ends
-    so. In either state: an element with the class sum, or a run of 64 hexadecimal digits (SUM_VALUE) in the text
+    so, and each id of HASH_COMMANDS that a pre carries. In either state: an element with the class sum, or a run of 64 hexadecimal digits (SUM_VALUE) in the text
     of the page, every text of it joined in the order of the page, shown or hidden."""
     version = release_record()[0]
     zip_name, _, sum_url = release_addresses()
@@ -2768,6 +2779,10 @@ def hash_fold_problems(where: str, parser: PageParser) -> list[str]:
         if sums:
             problems.append(f"{where}: the page links a .sha256 file ({', '.join(sums)}) while "
                             "site-src/release.json holds the placeholder.")
+        for name, _ in HASH_COMMANDS:
+            if any(element["id"] == name and element["tag"] == "pre" for element in parser.elements):
+                problems.append(f"{where}: the page holds pre#{name}, the block of a hash command, while "
+                                "site-src/release.json holds the placeholder.")
     else:
         problems += [f"{where}: the page links {href}, not the checksum file of the skill zip of release "
                      f"v{version} (site-src/release.json)." for href in sums if href != sum_url]

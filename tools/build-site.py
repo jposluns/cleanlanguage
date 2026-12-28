@@ -45,12 +45,13 @@ Sources
   the committed page to equal and ``tools/test-build-site.py`` pins.
 - ``site-src/pages/<page>.html``: the hand-written content of each page, with
   ``{{token}}`` placeholders.
-- ``site-src/assets/site.css``, optional: the stylesheet of the site's own,
-  loaded after ``baseline.css`` on every page. It holds the styles of the
-  install page (the 2 choices, the large button and the table of assistants),
-  since the Content-Security-Policy of ``site/_headers`` admits no inline
-  style. It sets neither of the measured per-site constants ``--sw`` and
-  ``--logo-inset`` (baseline README, "Per-site constants"): this site uses
+- ``site-src/assets/site.css``, optional: a stylesheet of the site's own,
+  loaded after ``baseline.css`` on every page when the file exists. The site
+  has none: ``baseline.css`` of baseline 1.20.0 holds the styles of the
+  install page (the 2 choices, the large button and the table of
+  assistants), and ``tools/check-install-page.py`` refuses a page that links
+  one. The site sets neither of the measured per-site constants ``--sw`` and
+  ``--logo-inset`` (baseline README, "Per-site constants"): it uses
   the values shipped in ``baseline.css``.
 - Generated from the skill's own files: the Examples pairs
   (``references/examples.md``), the By channel lists
@@ -234,7 +235,7 @@ other than a bare single class its ``HIDING_CLASSES`` lists (that gate's
 tests fail when a stylesheet the pages load hides another bare single class).
 Rather than model the others, the class pins hold the classes a source may
 use: in the value region, ``VALUE_REGION_CLASSES``, and no rule of
-``baseline.css`` of baseline 1.18.0 whose class parts are those, ``wrap``
+``baseline.css`` of baseline 1.20.0 whose class parts are those, ``wrap``
 and the site class hides an element or positions one absolutely, other
 than those that need the ``hidden`` attribute or one that
 ``SOURCE_ATTRIBUTES`` leaves out (read from the stylesheet, not checked in a
@@ -244,10 +245,10 @@ element (such as ``.scheme .sun``, ``.figure .stack`` and ``.figure .wide``),
 other than the rules that the hiding reader reads (``[hidden]`` and ``.vh``)
 or that need an attribute ``SOURCE_ATTRIBUTES`` leaves out (such as
 ``[data-preset]``). Where ``SOURCE_CLASSES`` admits a class that a rule of
-``baseline.css`` of baseline 1.18.0 uses to place an element out of its
-source order (``copy``, ``btn``, ``entries``, ``t``, ``n``, ``d``, the hero's
-classes and ``start``), the placement pins (below) hold it to where the
-committed sources use it, and ``rail_pin()`` keeps ``rail`` and ``rail-logo``
+``baseline.css`` of baseline 1.20.0 uses to place an element out of its
+source order (``copy``, ``btn``, the hero's classes and ``start``), or used
+so in baseline 1.18.0 (``entries``, ``t``, ``n``, ``d``), the placement
+pins (below) hold it to where the committed sources use it, and ``rail_pin()`` keeps ``rail`` and ``rail-logo``
 to the rail the generator writes. The About block is pinned byte
 for byte, so its classes are pinned too. The label rule joins text in source
 order, and a page source holds at most 1 hero (``placement_pin()``), whose
@@ -267,7 +268,9 @@ that moves an element without reordering it (``.start:hover .arrow``,
 ``.code-note``, ``.verified``); and no rule reads a hiding selector with a
 sibling combinator or of an element name alone (the label rule reads ``th``,
 an element name alone, only as a selector that sets upper case), and none of
-either kind sets ``display: none`` in ``baseline.css`` of baseline 1.18.0.
+either kind sets ``display: none`` in ``baseline.css`` of baseline 1.20.0.
+Its print rule ``.copy, .scheme { display: none; }`` (``@media print``) is
+not read either: the rules read a page as a screen shows it.
 The label rule reads a tie
 in specificity between an uppercase and a reset selector as upper case, and
 an uppercase rule inside ``@media`` or ``@supports`` as always applying, so
@@ -465,8 +468,9 @@ Page source placement
 ---------------------
 
 Some admitted classes are safe only where the committed sources use them: a
-rule of ``baseline.css`` of baseline 1.18.0 places an element that carries
-one out of its source order, so a browser can show text that the label rule
+rule of ``baseline.css`` places an element that carries
+one out of its source order, in baseline 1.20.0 or, for the classes of the
+home cards, in baseline 1.18.0, so a browser can show text that the label rule
 reads apart as joined. ``.copy`` and ``.btn`` set ``position: absolute``
 (``.btn.inline`` sets it back to ``static``); ``.hero``, ``.hero-text``,
 ``.hero-art``, ``.statement``, ``.hero .intro``, ``.hero .lbl`` and
@@ -485,7 +489,8 @@ comes before its ``span.t``. After the class pins,
   first in a ``pre.hascopy``, which the hiding reader reads as hidden, so the
   label rule joins the text around it, or on the button that
   ``copy_beside_code()`` reads as the second form of the copy button, last
-  in a ``pre.oneline`` or ``pre.asktext`` (below), and the refusal names
+  in a ``pre.oneline`` or ``pre.asktext`` inside an element with the class
+  name ``choices`` (below), and the refusal names
   both forms; ``btn`` only on an ``a`` that also
   carries ``inline``; ``entries`` only on an ``ol``; ``t`` and ``d`` only on
   a ``span`` in an ``a``, and ``n`` in an ``a`` or an ``li``; ``hero`` only
@@ -508,8 +513,9 @@ comes before its ``span.t``. After the class pins,
   (``copy_beside_code()``), on a ``button.copy`` with ``hidden`` that holds
   only the text ``Copy``, last in a ``pre.oneline`` or ``pre.asktext`` that
   holds no text of its own other than whitespace and whose only other child
-  is a ``code`` with the ``id`` that is the button's value;
-  ``site-src/assets/site.css`` sets the
+  is a ``code`` with the ``id`` that is the button's value, the ``pre``
+  inside an element with the class name ``choices``;
+  ``baseline.css`` of baseline 1.20.0 sets the
   button back to ``position: static`` there, so a browser shows it in source
   order (``COPY_BUTTON_PIN``): ``copy.js`` selects every
   ``button[data-copy]``, shows it and, on a copy, replaces its content with
@@ -757,7 +763,7 @@ SOURCE_CLASSES = {"accent", "after", "arrow", "asktext", "before", "blk", "boxes
                   "rail-logo", "region", "sec", "size", "start", "statement", "steps", "sub", "sum", "t", "tablewrap",
                   "up", "value", "verified", "vh", "where", "wide"}
 # The only class names that the landing page source's value region (the div.region nearest its p.value) and the
-# elements inside it may carry: those the committed landing page uses there. No rule of baseline.css of baseline 1.18.0
+# elements inside it may carry: those the committed landing page uses there. No rule of baseline.css of baseline 1.20.0
 # whose class parts are these, wrap and site.json's site_class hides an element or positions one absolutely, other than
 # those that need the hidden attribute, which the hiding reader reads, or an attribute that SOURCE_ATTRIBUTES leaves
 # out; .copy, which SOURCE_CLASSES admits, sets position: absolute. Each has 1 place there
@@ -774,10 +780,10 @@ VALUE_REGION_CHILDREN = (("p.lbl",), ("div",))
 VALUE_REGION_PIN = ("the grid of .region shows its first child in the label column, so it holds only a p.lbl with "
                     "text that shows, then the div that holds the p.value, and no text (VALUE_REGION_CHILDREN)")
 # The page source placement pins (module docstring, "Page source placement"): each class name of SOURCE_CLASSES that a
-# rule of baseline.css of baseline 1.18.0 uses to place an element out of its source order (.copy and .btn set
-# position: absolute; the grid areas of .hero, .hero-text, .hero-art, .statement, .hero .intro, .start and, at 1000 px
-# and below, .entries .t, .n and .d), pinned to where the committed sources use it, as (element, companion classes it
-# needs, parents, attributes it needs, whether it comes first in its parent). A parent is "*" for any, "" for none (the
+# rule of baseline.css uses to place an element out of its source order (in baseline 1.20.0, .copy and .btn set
+# position: absolute, and .hero, .hero-text, .hero-art, .statement, .hero .intro and .start have grid areas; in
+# baseline 1.18.0, .entries .t, .n and .d had grid areas at 1000 px and below, and their pins stay), pinned to where
+# the committed sources use it, as (element, companion classes it needs, parents, attributes it needs, whether it comes first in its parent). A parent is "*" for any, "" for none (the
 # top level of the source), or an element name with at most 1 class name it carries. .btn.inline sets position: static.
 # The class name copy has a second pinned place, which this table does not hold (copy_beside_code()).
 PLACED_CLASSES = {
@@ -800,18 +806,22 @@ PLACED_CLASSES = {
 # the text Copy, first in a pre.hascopy whose id is its value (PLACED_CLASSES) or as copy_beside_code() reads it.
 COPY_BUTTON_PIN = ("copy.js shows every button with data-copy and replaces its content on a copy, so a page source "
                    "carries it only on a button.copy with hidden, first in a pre.hascopy whose id is its value, "
-                   "or last in a pre.oneline or pre.asktext, directly after its only other child, a code whose id "
-                   "is its value, holding only the text Copy (COPY_BUTTON_PIN)")
+                   "or last in a pre.oneline or pre.asktext inside an element with the class name choices, directly "
+                   "after its only other child, a code whose id is its value, holding only the text Copy "
+                   "(COPY_BUTTON_PIN)")
 # The second pinned form of the copy button (copy_beside_code()), which the install page uses: the pre elements with
-# one of these class names hold a code element and then the button, and site-src/assets/site.css sets the button
-# back to position: static there (pre.oneline .copy, pre.asktext .copy), so a browser shows it in source order.
+# one of these class names hold a code element and then the button, and baseline.css of baseline 1.20.0 sets the
+# button back to position: static there only inside an element with the class name of COPY_BESIDE_ANCESTOR
+# (.choices .oneline .copy, .choices .asktext .copy), which copy_beside_code() requires, so a browser shows it in
+# source order.
 COPY_BESIDE_CLASSES = {"oneline", "asktext"}
+COPY_BESIDE_ANCESTOR = "choices"
 # What placement_pin() adds to its refusal of the class name copy outside its pinned place, after the place that
 # PLACED_CLASSES gives: the second form, with each condition of copy_beside_code().
 COPY_BESIDE_PLACE = (", or, as copy_beside_code() reads its second form, on button.copy with hidden that holds only "
                      "the text Copy and no element, last inside pre.oneline or pre.asktext, which holds no text "
                      "other than whitespace directly and exactly 2 children, a code and then the button, whose "
-                     "data-copy value is that code's id")
+                     "data-copy value is that code's id, the pre inside an element with the class name choices")
 # The children of the elements whose grid template places them by area, as the committed sources order them: for the
 # element with each class name (for entries, each a inside it), the slots in order, each the element and class names
 # (sorted) that may fill it. Each slot is filled at most once, and the element holds no text other than whitespace,
@@ -1413,8 +1423,8 @@ def release_tokens(version: str, tag: str, checksum: str) -> dict:
 def hash_fold(version: str, checksum: str, zip_name: str, sum_url: str) -> str:
     """What the install page's fold on the hash of the download holds after its summary (release.hash_fold), in each
     state of release.json. With a published checksum: the link to the checksum file, the command for macOS and Linux
-    (pre#check) and the command for Windows (pre#check-win), each with its Copy button and the result that shows a
-    good download, and what to do when the check fails. While the checksum is the zero placeholder: 1 paragraph with
+    (pre#check) and the command for Windows (pre#check-windows), each with its Copy button, then once the result that
+    shows a good download, and what to do when the check fails. While the checksum is the zero placeholder: 1 paragraph with
     the id check, in the words of CHECKSUM_PENDING_NOTE, with no link, command or button."""
     if checksum == PLACEHOLDER_CHECKSUM:
         return f'<p id="check">The checksum file for version {version} {CHECKSUM_PENDING_NOTE}.</p>'
@@ -1423,13 +1433,13 @@ def hash_fold(version: str, checksum: str, zip_name: str, sum_url: str) -> str:
         "folder, on macOS or Linux, run:</p>",
         '<pre id="check" class="hascopy"><button class="copy" type="button" data-copy="check" '
         f'aria-label="Copy the command for macOS and Linux" hidden>Copy</button>shasum -a 256 -c {zip_name}.sha256</pre>',
+        "<p>On Windows, in PowerShell:</p>",
+        '<pre id="check-windows" class="hascopy"><button class="copy" type="button" data-copy="check-windows" '
+        'aria-label="Copy the command for Windows" hidden>Copy</button>'
+        f"if ((Get-FileHash {zip_name} -Algorithm SHA256).Hash -eq ((Select-String -Path {zip_name}.sha256 "
+        f"-Pattern ' {zip_name}$').Line -split ' ')[0]) {{ '{zip_name}: OK' }} else {{ '{zip_name}: FAILED' }}</pre>",
         "<p><strong>OK</strong> after the file name: the download is good.</p>",
-        "<p>On Windows, in PowerShell, run:</p>",
-        '<pre id="check-win" class="hascopy"><button class="copy" type="button" data-copy="check-win" '
-        f'aria-label="Copy the command for Windows" hidden>Copy</button>Get-FileHash {zip_name} -Algorithm SHA256</pre>',
-        "<p>Open the checksum file in Notepad. Compare the hash that PowerShell prints with the one in the file; "
-        "letter case does not matter. <strong>The same</strong>: the download is good.</p>",
-        "<p><strong>FAILED</strong>, a different hash, or an error: do not use the file. Delete the zip and the "
+        "<p><strong>FAILED</strong>, or an error: do not use the file. Delete the zip and the "
         "checksum file, download both again, and repeat the check. If it fails again, "
         f"{external('https://posluns.ca/security/', 'report it')}.</p>",
     ))
@@ -2971,12 +2981,18 @@ def copy_beside_code(shape: PageScan, index: int) -> bool:
     """Whether the element at index, as shape reads it, is the copy button in its second pinned form
     (COPY_BUTTON_PIN): a button.copy with hidden that holds only the text Copy and no element, last in a pre with a
     class name of COPY_BESIDE_CLASSES that holds no text other than whitespace directly and exactly 2 children, a
-    code and then the button, the button's data-copy value being that code's id."""
+    code and then the button, the button's data-copy value being that code's id, the pre inside an element with the
+    class name of COPY_BESIDE_ANCESTOR."""
     tag, classes, attrs, _, parent, _ = shape.elements[index]
     if tag != "button" or "copy" not in classes or "hidden" not in attrs or parent is None:
         return False
     above = shape.elements[parent]
     if above[0] != "pre" or not COPY_BESIDE_CLASSES & set(above[1]) or parent in shape.texts:
+        return False
+    ancestor = above[4]
+    while ancestor is not None and COPY_BESIDE_ANCESTOR not in shape.elements[ancestor][1]:
+        ancestor = shape.elements[ancestor][4]
+    if ancestor is None:
         return False
     children = [number for number, child in enumerate(shape.elements) if child[4] == parent]
     if len(children) != 2 or children[1] != index or shape.elements[children[0]][0] != "code":
