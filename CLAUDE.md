@@ -3,7 +3,7 @@
 ## Merging pull requests
 
 Claude may merge a pull request to `main` automatically once its required CI
-checks are green and the local battery below has passed, without waiting for
+checks are green and the battery below has passed, without waiting for
 further approval. On this repository the
 required checks are the GitHub Actions checks `Plugin manifests`, `Skill
 discovery`, and `Agent Plugins manifest`, each of the 3 pinned to the GitHub
@@ -36,22 +36,44 @@ on it. A run of it can still block a green reading: `tools/ci-status.sh` reads
 every run that GitHub reports, so a completed run of it whose conclusion is not
 success, neutral or skipped turns a reading red, and an unfinished run keeps
 the reading from green (pending, or red when another check has failed). A
-missing run of it blocks nothing. By Maintainer Prime's decision of 2026-12-07,
-recorded in the maintainer
+missing run of it blocks nothing.
+
+By Maintainer Prime's decision of 2026-12-07, recorded in the maintainer
 decision record, the merge condition for the gates is a local run of them,
-not their GitHub run: before every merge, run
-`bash tools/run_all_checks.sh`, which runs `bash tools/pages-build.sh`, and do
-not merge unless it passes. Gate coverage before merge rests on that local
-battery. It is a procedural step: the orchestrator runs it on the head to be
-merged and records its result before the merge, and no check in this tree
-enforces it, so neither GitHub nor `tools/ci-status.sh` can tell whether it
-ran or on which revision. Residual: a merge made without that step, or after
-a run on another revision, is not gated by the 6 site gates; by the same
-decision this residual stays, and no GitHub check is added for it. This
-departs from the pinned baseline row `.baseline/SPECIFICATION.md:66`, which
-asks each site's Cloudflare Pages build command to run the gates and fail the
-deploy; by the same decision the Pages
-build command of `cleanlanguage_site` is none. An export of `site/` to
+not their GitHub run: before every merge the orchestrator runs the battery,
+`bash tools/run_all_checks.sh`, which runs `bash tools/pages-build.sh`, on the
+head to be merged, records its result, and does not merge unless it passes.
+That step is procedural: no check in this tree enforces it, so neither GitHub
+nor `tools/ci-status.sh` can tell whether it ran or on which revision.
+Residual: a merge made without that step, or after a run on another revision,
+is not gated by the 6 site gates; by the same decision this residual stays,
+no GitHub check is added for it, and the Pages build command of
+`cleanlanguage_site` is none. This departs from the pinned baseline row
+`.baseline/SPECIFICATION.md:66`, which asks each site's Cloudflare Pages
+build command to run the gates and fail the deploy.
+
+By Maintainer Prime's decision of 2026-12-28 a check that has passed is not
+repeated on unchanged content: a recorded run of the battery on the project's
+test host stands in for the local run under these 5 conditions. When one
+fails, or that host cannot be used, the local run decides. The residual above
+holds for either run, and the merge record holds 1 line for each condition.
+
+1. The run was on the exact head to be merged.
+2. The record, which this project cannot write, names
+   `tools/run_all_checks.sh` and the full id of that commit.
+3. The orchestrator reads the record of each run of that commit that it
+   asked for, as its own notes list them. Each record shows exit 0 and
+   a log that ends with `==> every command passed`, or exit 1 and a log that
+   ends with `==> 1 of the commands failed:` and the line of
+   `python3 -I tools/check-release-checksum-live.py (exit 2)`.
+4. No step is left out. Where that check ended with exit 2 in a record, the
+   orchestrator runs it on the same commit before the merge and sees exit 0.
+   A record that shows exit 0 asks nothing more.
+5. After the merge the orchestrator compares the tree of the tested commit
+   with the tree that landed, and at once runs the battery on the landed
+   commit if they differ.
+
+An export of `site/` to
 `cleanlanguage_site` goes through an export pull request that records at the
 repository root the commit the site was built from, never a direct push to its
 `main`, as fleet standards 4 and 14 set. The same gates are to run on the exact

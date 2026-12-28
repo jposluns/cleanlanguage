@@ -324,8 +324,9 @@ check-runs API; never rely on the `actions/runs` or
 success, neutral or skipped turns the reading red, an unfinished one keeps it from green, and a missing one
 blocks nothing), AND only when the local battery `bash tools/run_all_checks.sh`
 (which runs the 6 site gates through `bash tools/pages-build.sh`) has passed on the head to be merged,
+or a recorded run of it on the project's test host stands in under the 5 conditions of CLAUDE.md,
 AND only when every review thread is resolved (fleet standard 15). The battery is a procedural step: the
-orchestrator runs it and records its result before the merge, and no check in this tree enforces it, so
+orchestrator records its result before the merge, and no check in this tree enforces it, so
 neither GitHub nor `tools/ci-status.sh` can tell whether it ran or on which revision. That is a named
 residual, kept by Maintainer Prime's decision of 2026-12-07 that the merge condition for the gates is a
 local run of them, not their GitHub run
