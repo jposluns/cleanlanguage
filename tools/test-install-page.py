@@ -4697,8 +4697,7 @@ def pin_value(value) -> str:
         return f"path {value.relative_to(REPO_ROOT)}" if value.is_relative_to(REPO_ROOT) else f"path {value}"
     if plain_data(value):
         return repr(value)
-    raise UnpinnableValue(f"pin_value() does not write its value, whose type names itself "
-                          f"{type(value).__module__}.{type(value).__qualname__}")
+    raise UnpinnableValue("pin_value() does not write its value")
 
 
 def reader_pin_text(statement: ast.stmt, value) -> str:
@@ -7100,7 +7099,8 @@ def each_name_control_problems(names: tuple[str, ...] | None = None) -> list[str
                  "the new digest only after reading the change", "")],
                READER_SHA256={**READER_SHA256, name: changed})
         expect(f"reader_pin_problems() with {name} bound to object() in the loaded gate", reader_pin_problems,
-               [(f"{name} of {gate} cannot be pinned: ", "")], load_gate=rebinding(name, lambda value, space: object()))
+               [(f"{name} of {gate} cannot be pinned: pin_value() does not write its value", "")],
+               load_gate=rebinding(name, lambda value, space: object()))
         statements = top_statements(tree, name)
         if len(statements) != 1:
             problems.append(f"{gate} binds {name} by {len(statements)} statements at its top level, not by 1 "
