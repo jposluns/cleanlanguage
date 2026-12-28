@@ -3,8 +3,8 @@
 ## Merging pull requests
 
 Claude may merge a pull request to `main` automatically once its required CI
-checks are green and the battery below has passed, without waiting for
-further approval. On this repository the
+checks are green and the battery below has passed, or a recorded run stands
+in for it (below), without waiting for further approval. On this repository the
 required checks are the GitHub Actions checks `Plugin manifests`, `Skill
 discovery`, and `Agent Plugins manifest`, each of the 3 pinned to the GitHub
 Actions app. `tools/ci-status.sh` insists on those 3 checks and also on the
@@ -53,28 +53,31 @@ no GitHub check is added for it, and the Pages build command of
 `.baseline/SPECIFICATION.md:66`, which asks each site's Cloudflare Pages
 build command to run the gates and fail the deploy.
 
-By Maintainer Prime's decision of 2026-12-28 a check that has passed is not
-repeated on unchanged content: a recorded run of the battery on the project's
-test host stands in for the local run under these 5 conditions, the 5th a
-duty after the merge. When one of the first 4 fails, or that host cannot be
-used, the local run decides. The residual above holds for either run, and
-the merge record holds 1 line for each condition.
+By Maintainer Prime's decision of 2026-12-28 a recorded run of the battery
+on the project's test host stands in for the local run under these 5
+conditions, the 5th a duty after the merge. When one of the first 4 fails,
+or that host cannot be used, the local run decides. The residual above
+holds for either run, and the merge record holds 1 line for each condition.
 
 1. The orchestrator's own notes list the run as 1 that it asked for, on the
    exact head to be merged.
 2. The record, which this project cannot write, names
-   `tools/run_all_checks.sh`, the full id of that commit and an end at most
-   24 hours before the merge, since the battery reads the clock and the
-   network.
-3. That record, and that of every other listed run of that commit, shows
-   exit 0 and a log that ends with `==> every command passed`, or exit 1 and
-   a log that ends with `==> 1 of the commands failed:` and, indented, only
+   `tools/run_all_checks.sh`, the full id of that commit, the user of the
+   run, which is not root, and an end at most 24 hours before the merge,
+   since the battery reads the clock and the network.
+3. That record, and that of every other run of that commit that those notes
+   or the host's list of runs show, shows exit 0 and a log that ends with
+   `==> every command passed`, or exit 1 and a log that ends with
+   `==> 1 of the commands failed:` and, indented, only
    `python3 -I tools/check-release-checksum-live.py (exit 2)`; so each
-   command of the script ran and has its result. A listed run with no
-   finished record fails this condition.
-4. Before the merge the orchestrator runs, on that commit, that check where
-   a record shows it with exit 2 and each command whose output in a record
-   holds `skipped=`, and sees exit 0 from each.
+   command of the script ran and has its result. A run with no finished
+   record fails this condition.
+4. Before the merge the orchestrator runs, on that commit,
+   `python3 -I tools/check-release-checksum-live.py` and
+   `python3 -I tools/check-security-txt.py`, whatever a record shows, and
+   each command whose output in a record says, in any words, that it
+   skipped a test, and sees exit 0 from each. A case name that only holds
+   the word skipped is no such statement.
 5. After the merge, if the tree that landed differs from the tested one, the
    orchestrator at once runs the battery on the landed commit; if that
    fails, a revert or a repair lands before any other merge.
