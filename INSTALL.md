@@ -55,7 +55,7 @@ In Claude Code, add the shared jposluns plugin marketplace, then install the plu
 
 The install command installs the plugin from the exact commit of release 1.0.20 that the shared marketplace names, so the installed copy matches that release.
 
-Plugin releases after version 1.0.19 also hold a short skill, `cleanlanguage-8k`: a short form of the standard in 1 file of at most 8,000 bytes, with no reference files. It leaves out some rules of the full skill and, of what the reference files hold, all but 1 rule of the quality checklist. Codex CLI 0.172.0 and 0.180.0 pass only the first 8,000 bytes of a skill of this plugin that is called by name, so call the short skill by name there. The full skill, `cleanlanguage`, stays the standard and the default.
+Plugin releases after version 1.0.19 also hold a short skill, `cleanlanguage-8k`: a short form of the standard in 1 file of at most 8,000 bytes, with no reference files. It leaves out some rules of the full skill and much of what the reference files hold. Codex CLI 0.172.0 and 0.180.0 pass only the first 8,000 bytes of a skill of this plugin that is called by name, so call the short skill by name there. The full skill, `cleanlanguage`, stays the standard and the default.
 
 Releases from the one that added the plugin zip on also publish it with a checksum list; the releases page shows which releases carry it. The zip is the copy of a release that you can verify:
 

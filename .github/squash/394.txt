@@ -2,10 +2,13 @@ Prepare release 1.0.20 (#394)
 
 Set the skill version to 1.0.20 with release date 2026-12-28 in both
 SKILL.md files, the full skill and the short skill cleanlanguage-8k,
-in both plugin manifests and in the hand-maintained 11k and 8k
-instructions downloads. Add release-notes/1.0.20.md and give
-CHANGELOG.md the matching section. The skill text is otherwise
-unchanged.
+and in the hand-maintained 11k and 8k instructions downloads, and
+the version alone in both plugin manifests, which hold no date. Add
+release-notes/1.0.20.md and give CHANGELOG.md the matching section.
+The skill text is otherwise unchanged.
+
+INSTALL.md also puts right what the short skill leaves out: some rules
+of the full skill and much of what the reference files hold.
 
 tools/set-release-links.py set version 1.0.20 and the v1.0.20 tag in
 site-src/release.json, the release number in the plugin sentence of
