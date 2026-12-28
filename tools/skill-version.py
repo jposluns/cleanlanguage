@@ -12,7 +12,9 @@ The shell and workflow sites that read the version (``tools/release-dry-run.sh``
 ``.github/workflows/release-skill.yml``, ``tools/check-portable-text-sync.sh``)
 call this tool instead of a hand-rolled ``sed``, so they agree with the gates
 byte for byte, including on a ``NUL`` that the old capture-then-``sed`` form
-silently stripped. Piping the raw blob straight in
+silently stripped, but for an ``X.Y.Z`` that is not in canonical form, such as
+``01.0.14``: ``tools/check-release-links.py`` refuses it (exit 3), this tool
+reads it. Piping the raw blob straight in
 (``git show REF:path | python3 tools/skill-version.py``) reads ALL of stdin, so
 the producer completes and can take no ``SIGPIPE``, ending the exit-141
 regression a large file used to trigger.

@@ -29,7 +29,7 @@ A first Version: line of SKILL.md that is X.Y.Z but not in canonical
 form, a number with a leading zero or with more digits than int()
 reads, passed the version parse. It now exits 3 before the site walk,
 with 1 fixed line. tools/skill-version.py still reads such a version,
-so comments in 5 files under tools/ and in 1 workflow that said that
+so comments in 6 files under tools/ and in 1 workflow that said that
 the readers of that line agree now name this exception.
 
 What the check leaves out or cannot see, as its docstring says: it
