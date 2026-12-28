@@ -27,10 +27,17 @@ What it verifies
    the direct links cannot point at different releases. A ``site/_redirects``
    with no release-asset URL fails, except in the paired pre-tag window of
    check 9 while it validated the current pair whole.
-6. Every version-named zip file name written out on a page outside a release
-   URL, such as the words of a link or the file in a hash command, names
-   that same version, so a page cannot send the reader looking for an old file.
-   This covers every page under ``site/``. The exceptions are exact states
+6. Every version-named zip file name written out in a file under ``site/``
+   outside a release URL, such as the words of a link or the file in a hash
+   command, names that same version, so no file can send the reader looking
+   for an old file. Checks 1, 2, 3 and 6 read every regular file under
+   ``site/`` but 1 kind: an entry of ``site/downloads/`` whose whole name is
+   a zip or ``.zip.sha256`` sidecar name of a hosted family
+   (HOSTED_FAMILIES), which check 9 holds. Each file is read as UTF-8. A
+   file that is not UTF-8 exits 3 when its name ends ``.html`` or has no
+   ending and does not start with a dot; any other such file is searched as
+   bytes, each read as 1 character (latin-1), so a name in UTF-16 or in
+   compressed data is not found. The exceptions are exact states
    of check 9: the skill zip line of ``site/downloads/SHA256SUMS`` is not
    scanned while ``release.json`` holds the zero placeholder and that file is
    2 well-formed lines naming 1 version below the SKILL.md version (the
@@ -43,7 +50,17 @@ What it verifies
    skill-side lines legitimately name it, while a kept older pair version
    never appears there, so its name is scanned. In every other state, and
    for every other file, the scan is as above. The plugin zip's name
-   (``cleanlanguage-plugin-<version>.zip``) is held to it on every HTML page.
+   (``cleanlanguage-plugin-<version>.zip``) and the flat zip's
+   (``cleanlanguage-flat-<version>.zip``) are held to that version in every
+   file read but these: ``site/_redirects`` and
+   ``site/downloads/SHA256SUMS``, whose lines check 9 holds;
+   ``site/_headers``, where such a name of another version fails only while
+   ``site/downloads/`` holds no entry of that name; and, for the flat zip's
+   name, an HTML page, where check 9 judges it. A finding of checks 1, 2, 3
+   and 6 says that neither ``tools/set-release-links.py`` nor
+   ``tools/build-site.py`` writes its file (HAND_NOTE), unless the file is
+   an HTML page, ``site/_redirects``, ``site/_headers``,
+   ``site/downloads/SHA256SUMS`` or an ``assets/site.css``.
 7. ``site-src/release.json``, the 1 source of every version string the
    generated pages show, names the same version, the tag ``v<version>``, and a
    well-formed checksum that is the zero placeholder or not close to it: a
@@ -167,7 +184,11 @@ What it verifies
    SKILL.md release exactly once, and in the unhosted and plugin-only
    layouts also the ``/download`` and ``/claude/download`` lines pointing
    at its published zip exactly once each (short_path_problems); in the
-   paired layout the latter 2 are the skill-side lines below. While
+   paired layout the latter 2 are the skill-side lines below. In every
+   state, each other line of ``site/_redirects`` that names the repository
+   (REPOSITORY_NAME: ``jposluns/cleanlanguage`` in any letter case, in a
+   comment line too) is a failure that gives its line number, so in the
+   paired pre-tag window no line may name it. While
    SHA256SUMS is absent
    nothing is hosted (the unhosted state): no entry of either family, a file
    or a folder (a symbolic link under ``site/`` exits 3), may be in
@@ -190,7 +211,7 @@ What it verifies
    while ``release.json`` holds the zero placeholder: the only state that
    passes there once the file is whole is the pre-tag window, whose
    ``/download/checksum`` line names the sidecar of the version that the
-   file names.
+   file names. There too each line that names the repository fails.
    The layout is paired once any skill-family file or plugin sidecar
    is hosted; then every hosted version holds every name of
    ``hosted_names``, at most MAX_HOSTED_VERSIONS versions,
@@ -320,8 +341,10 @@ Exit codes:
      link (whatever it points at, a missing target included) or is neither a
      regular file nor a folder (such as a fifo), naming the path, so check 6
      never skips a page or reads one through a link, a required file or a
-     file under ``site/`` could not be read, the first ``Version:`` line of
-     SKILL.md is missing or not a bare X.Y.Z version, ``release.json`` is not
+     file under ``site/`` could not be read (one that is not UTF-8 as check
+     6 says), the first ``Version:`` line of
+     SKILL.md is missing, not a bare X.Y.Z version or not in canonical form
+     (version_key), ``release.json`` is not
      a JSON object, ``site/downloads`` is there but is not a folder or cannot
      be listed, ``site/downloads/SHA256SUMS``, the plugin zip it names, a
      hosted zip or ``.zip.sha256`` sidecar of either family, or the flat zip
@@ -361,8 +384,8 @@ RELEASE_URL = re.compile(
 ZIP_NAME = re.compile(r"cleanlanguage-(?P<version>[0-9][0-9.]*)\.zip")
 PLUGIN_ZIP_NAME = re.compile(r"cleanlanguage-plugin-(?P<version>[0-9][0-9.]*)\.zip")
 # The flat zip's name as a page writes it, with the version in any form, as PLUGIN_ZIP_NAME reads the plugin zip's;
-# flat_name_problems judges each one found on an HTML page, and check_hosted refuses each line of site/_redirects
-# that holds one.
+# flat_name_problems judges each one found on an HTML page, main holds each one in another file as it holds the
+# plugin zip's (HOSTED_FAMILIES), and check_hosted refuses each line of site/_redirects that holds one.
 FLAT_ZIP_NAME = re.compile(r"cleanlanguage-flat-(?P<version>[0-9][0-9.]*)\.zip")
 # The GitHub plugin zip (and its .sha256) and SHA256SUMS links, which the verify page carries: RELEASE_URL never
 # matches them, so they are checked on their own. SHA256SUMS names no version, so its tag is held to the release.
@@ -434,6 +457,16 @@ FIRST_FLAT_VERSION = "1.0.20"
 # tools/check-release-checksum-live.py carry this pattern with the same text; tools/test-release-links.py holds the
 # 4 equal.
 FLAT_SIDE = re.compile(r"cleanlanguage-flat-((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))\.zip(\.sha256)?")
+# The hosted zip families, 1 entry each: the pattern of the family's file names, which main does not read as
+# entries of site/downloads/, and the pattern of the family's zip name written out bare, which main holds to the
+# SKILL.md version as check 6 says; None for the skill zip, whose bare name ZIP_NAME reads.
+HOSTED_FAMILIES = ((SKILL_SIDE, None), (PLUGIN_SIDE, PLUGIN_ZIP_NAME), (FLAT_SIDE, FLAT_ZIP_NAME))
+# The repository's slug in any letter case, as short_path_problems reads it in a line of site/_redirects.
+REPOSITORY_NAME = re.compile(r"jposluns/cleanlanguage", re.I)
+# What main adds to a finding in a file that neither tool of the closing advice writes.
+HAND_NOTE = ("; neither tools/set-release-links.py nor tools/build-site.py writes {file}, so the advice below does not "
+             "correct it: correct {file} by hand, or correct the source that the tool that writes {file} copies it "
+             "from")
 SKILL_VERSION = re.compile(r"^Version:[ \t]*([0-9]+\.[0-9]+\.[0-9]+)[ \t]*$", re.M)
 VERSION_LINE = re.compile(r"^Version:[^\n]*", re.M)
 # The verify page's checksum element exactly as tools/build-site.py writes it (the template's
@@ -655,6 +688,10 @@ def main() -> int:
     if match is None:
         die("the first 'Version:' line in cleanlanguage/skills/cleanlanguage/SKILL.md is not a bare X.Y.Z version")
     expected = match.group(1)
+    # The digits are not echoed: a component can be longer than int() reads.
+    if version_key(expected) is None:
+        die("the first 'Version:' line in cleanlanguage/skills/cleanlanguage/SKILL.md is not X.Y.Z in canonical form; "
+            "write it there as 3 numbers that int() reads, none with a leading zero, such as 1.0.2 and not 01.0.2")
 
     problems: list[str] = []
     found: dict[str, list[str]] = {}
@@ -706,13 +743,16 @@ def main() -> int:
     # (the skill-side lines name it; a kept older pair version never appears there); every other finding stands,
     # and so does every finding of both files while the current pair is not validated.
     hosted_named: list[tuple[Path, str, str]] = []
-    exemptable = {REDIRECTS, SITE_ROOT / "_headers"}
+    headers_path = SITE_ROOT / "_headers"
+    exemptable = {REDIRECTS, headers_path}
     # The flat zip's name on each HTML page, kept apart with the page and the version each names: check 9 judges
     # them below, after it read the hosted side (flat_name_problems).
     flat_named: list[tuple[str, str]] = []
 
     for path in sorted(site_paths):
-        if path.suffix not in {".html", ""} or path.name.startswith("."):
+        # The 1 kind of file that is not read: an entry of site/downloads/ whose whole name is a file name of a
+        # hosted family. A sidecar names its zip, of a kept version too, and check 9 holds each of these files.
+        if path.parent == sums_path.parent and any(side.fullmatch(path.name) for side, _ in HOSTED_FAMILIES):
             continue
         # collect_site_files refused every entry that is not a regular file or a folder; os.lstat here refuses (exit 3)
         # a path that has become one since the walk, so it is never skipped and never read through a symbolic link.
@@ -722,11 +762,19 @@ def main() -> int:
             die(f"{path.relative_to(REPO_ROOT).as_posix()} could not be read: {error}")
         if not stat.S_ISREG(mode):
             die(f"{path.relative_to(REPO_ROOT).as_posix()} is not a regular file")
+        # A file that is not UTF-8 is refused when its name ends .html or has no ending and does not start with a
+        # dot; any other one is searched as bytes, which latin-1 reads 1 character each.
         try:
-            text = path.read_text(encoding="utf-8", errors="strict")
+            try:
+                text = path.read_text(encoding="utf-8", errors="strict")
+            except UnicodeError:
+                if path.suffix in {".html", ""} and not path.name.startswith("."):
+                    raise
+                text = path.read_bytes().decode("latin-1")
         except (OSError, UnicodeError) as error:
             die(f"{path.relative_to(REPO_ROOT).as_posix()} could not be read: {error}")
         relative = path.relative_to(REPO_ROOT).as_posix()
+        first = len(problems)
         url_spans: list[tuple[int, int]] = []
         for hit in RELEASE_URL.finditer(text):
             url_spans.append(hit.span())
@@ -765,17 +813,31 @@ def main() -> int:
                     hosted_named.append((path, name.group("version"), message))
                 else:
                     problems.append(message)
-        # The plugin zip's bare name, on a page only: site/downloads/SHA256SUMS, site/_redirects and site/_headers
-        # name the hosted plugin zip, which in the pre-tag window is the previous release's, and check 9 and
-        # tools/check-headers.py hold them to it.
-        for name in PLUGIN_ZIP_NAME.finditer(text) if path.suffix == ".html" else ():
-            if any(start <= name.start() and name.end() <= end for start, end in url_spans):
-                continue
-            if name.group("version") != expected:
-                problems.append(f"{relative} names the file cleanlanguage-plugin-{name.group('version')}.zip, "
-                                f"but SKILL.md says {expected}")
-        for name in FLAT_ZIP_NAME.finditer(text) if path.suffix == ".html" else ():
-            flat_named.append((relative, name.group("version")))
+        # The bare zip name of each other family, in every file but site/_redirects and site/downloads/SHA256SUMS,
+        # whose lines check 9 holds. site/_headers names the hosted zips, which in the pre-tag window are the
+        # previous release's and in the paired layout those of each kept version too, so there a name of another
+        # version is a finding only while site/downloads/ holds no entry of that name. The flat zip's name on an
+        # HTML page is kept for flat_name_problems.
+        for bare in [bare for _, bare in HOSTED_FAMILIES if bare is not None and path not in (REDIRECTS, sums_path)]:
+            for name in bare.finditer(text):
+                if bare is FLAT_ZIP_NAME and path.suffix == ".html":
+                    flat_named.append((relative, name.group("version")))
+                elif (name.group("version") == expected
+                        or any(start <= name.start() and name.end() <= end for start, end in url_spans)):
+                    continue
+                elif path != headers_path:
+                    problems.append(f"{relative} names the file {name.group(0)}, but SKILL.md says {expected}")
+                elif not os.path.lexists(sums_path.parent / name.group(0)):
+                    problems.append(f"{relative} names the file {name.group(0)}, but SKILL.md says {expected} and "
+                                    f"site/downloads/ holds no such file; a run of tools/set-release-links.py "
+                                    f"removes a rule whose path line is /downloads/{name.group(0)} or "
+                                    f"/downloads/{name.group(0)}.sha256, and any other place in site/_headers is "
+                                    f"corrected by hand")
+        # A finding in a file other than an HTML page, the 3 files here that the writer writes and the generator's
+        # assets/site.css says that neither tool of the closing advice writes the file.
+        if (path.suffix != ".html" and path not in (REDIRECTS, headers_path, sums_path)
+                and (path.parent.name, path.name) != ("assets", "site.css")):
+            problems[first:] = [problem + HAND_NOTE.format(file=relative) for problem in problems[first:]]
 
     if not found:
         die(f"no release-asset URLs found under {SITE_ROOT.relative_to(REPO_ROOT)}")
@@ -1035,8 +1097,9 @@ def check_hosted(expected: str, redirects: str, placeholder: bool) -> tuple[list
     cleanlanguage-named entry (stray_entries), any repeated redirect source and any line of site/_redirects that
     names a flat zip (FLAT_ZIP_NAME) are failures, and so, in every state
     but the paired pre-tag window, is a missing, repeated or redirected shareable short path
-    (short_path_problems; beside a SHA256SUMS that is not 2 well-formed lines it is not called in the paired layout
-    while release.json holds the zero placeholder), and in every state, pre-tag window and published alike, the
+    (short_path_problems; beside a SHA256SUMS that is not 2 well-formed lines it demands none in the paired layout
+    while release.json holds the zero placeholder), and so, in every state, is each other line of site/_redirects
+    that names the repository, and in every state, pre-tag window and published alike, the
     unhosted layout
     fails unless the SKILL.md version is below FIRST_PAIRED_VERSION (below_first_paired), and the plugin-only layout
     fails unless the hosted version is below it and the SKILL.md version is not above it (above_first_paired).
@@ -1137,9 +1200,9 @@ def check_hosted(expected: str, redirects: str, placeholder: bool) -> tuple[list
         # paired layout those 2 need the version this file names), and /download/checksum in either layout, but not
         # in the paired layout while release.json holds the zero placeholder. The only state that passes there once
         # this file is whole is the pre-tag window, whose /download/checksum line names the hosted sidecar of the
-        # version this file names, so short_path_problems, which demands the published .sha256, is not called.
-        if not (paired and placeholder):
-            problems += short_path_problems(redirects, expected, paired)
+        # version this file names, so short_path_problems demands no line there (window) and still refuses each
+        # line that names the repository.
+        problems += short_path_problems(redirects, expected, paired, window=paired and placeholder)
         return problems, False, set(), set()
     skill_sum, skill_version, plugin_sum, hosted = match.groups()
     zip_name = f"cleanlanguage-plugin-{hosted}.zip"
@@ -1273,10 +1336,10 @@ def check_hosted(expected: str, redirects: str, placeholder: bool) -> tuple[list
     if window:
         # The paired pre-tag window: /download answers with the hosted zip of the version before the SKILL.md
         # release, so /download/checksum is held to that zip's hosted sidecar, a 4th skill-side line, and the
-        # published .sha256 of the SKILL.md release, which short_path_problems demands, is not demanded.
+        # published .sha256 of the SKILL.md release, which short_path_problems demands in every other state, is not
+        # demanded: there it only refuses each line that names the repository.
         required.append(f"/download/checksum {target}.sha256 302")
-    else:
-        problems += short_path_problems(redirects, expected, paired=True)
+    problems += short_path_problems(redirects, expected, paired=True, window=window)
     for line in required:
         if skill_lines.count(line) != 1:
             problems.append(f"site/_redirects holds the skill-side line {line!r} {skill_lines.count(line)} times; "
@@ -1290,18 +1353,23 @@ def check_hosted(expected: str, redirects: str, placeholder: bool) -> tuple[list
     return problems, window, exempt, {hosted}
 
 
-def short_path_problems(redirects: str, expected: str, paired: bool) -> list[str]:
+def short_path_problems(redirects: str, expected: str, paired: bool, window: bool = False) -> list[str]:
     """Check 9, the shareable short paths: site/_redirects holds the /download/checksum line pointing at the
     published .sha256 of release v<expected> exactly once in every layout, and in the pre-pair layouts (unhosted and
     plugin-only) the /claude/download and /download lines pointing at its published zip exactly once each, so no pull
     request can drop, repeat or redirect one of them; in the paired layout check_hosted holds /claude/download and
-    /download to the hosted skill zip instead (the 3 skill-side lines), and in the paired pre-tag window it does not
-    call this: there it holds /download/checksum to the hosted sidecar of that zip (the 4th skill-side line). Nor
-    does it call this in the paired layout beside a SHA256SUMS that is not 2 well-formed lines while release.json
-    holds the zero placeholder: the version of that sidecar cannot be read there."""
+    /download to the hosted skill zip instead (the 3 skill-side lines). With paired and window none of these lines
+    is demanded: check_hosted passes window in the paired pre-tag window, where it holds /download/checksum to the
+    hosted sidecar of that zip (the 4th skill-side line), and in the paired layout beside a SHA256SUMS that is not 2
+    well-formed lines while release.json holds the zero placeholder, where the version of that sidecar cannot be
+    read. In every call, each line that names the repository (REPOSITORY_NAME), a comment line too, and is not 1 of
+    the lines demanded is a failure that gives its number, from 1. The demanded lines name no flat zip: check_hosted
+    refuses each line that names one, so the remedy for such a line is its removal alone."""
     zip_url = f"https://github.com/jposluns/cleanlanguage/releases/download/v{expected}/cleanlanguage-{expected}.zip"
     lines = redirects.split("\n")
-    required = [f"/download/checksum {zip_url}.sha256 302"]
+    required = []
+    if not (paired and window):
+        required.append(f"/download/checksum {zip_url}.sha256 302")
     if not paired:
         required += [f"/claude/download {zip_url} 302", f"/download {zip_url} 302"]
     problems = []
@@ -1310,6 +1378,18 @@ def short_path_problems(redirects: str, expected: str, paired: bool) -> list[str
         if count != 1:
             problems.append(f"site/_redirects holds the line {line!r} {count} times; it must hold it exactly once, "
                             f"so the shareable short path reaches the release asset of v{expected}")
+    held = (f"only the lines that tools/set-release-links.py writes to the release assets of v{expected} may name it "
+            f"({len(required)} of them)" if required else
+            "no line may name it: between a version bump and its tag every short path answers from site/downloads/")
+    for number, line in enumerate(lines, start=1):
+        if REPOSITORY_NAME.search(line) and line not in required:
+            remedy = "remove the line"
+            if not FLAT_ZIP_NAME.search(line):
+                remedy += (", or, to keep it as a further short path, add it to redirects_body in "
+                           "tools/set-release-links.py and to short_path_problems in tools/check-release-links.py in "
+                           "the same pull request")
+            problems.append(f"site/_redirects line {number} names the repository jposluns/cleanlanguage, but in this "
+                            f"state {held}; {remedy}")
     return problems
 
 
