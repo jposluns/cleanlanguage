@@ -642,7 +642,8 @@ fi
 # in a process group of its own, detached from the standard output and
 # standard error this script inherited, with its standard input from
 # /dev/null, its standard output and standard error on its own regular file,
-# and its own new folder as TMPDIR. The job writes the command it runs and,
+# and its own new folder, made before the pool, as TMPDIR; start_job itself
+# runs no program in the foreground. The job writes the command it runs and,
 # as its last act, its numeric exit status to the receipt files of the index,
 # each through a temporary file and a rename, so a receipt is whole or
 # absent, and a write that fails leaves no status record, which the replay
@@ -653,7 +654,6 @@ fi
 # already reaped.
 start_job() {
   local i=$1
-  mkdir "$work/tmp.$i" || structural "no private TMPDIR could be made for ${declared[$i]}"
   (
     exec < /dev/null > /dev/null 2>&1
     export TMPDIR="$work/tmp.$i"
@@ -702,6 +702,15 @@ job_table() {
   done
 }
 
+# The private TMPDIR folder of every command, made here, before the pool
+# turns job control on. A mkdir in start_job was, under set -m, a foreground
+# job in a group of its own, and an INT from the interrupt character of a
+# terminal that ended it alone made bash leave the loop of the pool for the
+# replay; here mkdir runs in the group of this script.
+for i in "${!declared[@]}"; do
+  mkdir "$work/tmp.$i" || structural "no private TMPDIR could be made for ${declared[$i]}"
+done
+
 # The pool: start the next serial-class member only when none is in flight,
 # then fill the free slots from the free queue. Each reaped job's process
 # group is killed, TERM then KILL at once, with no grace, since the job's
@@ -732,7 +741,12 @@ job_table() {
 # collects the job from the kernel itself. For a job that ends with no
 # receipt, as a killed one does, the table is all the pool has; by reading
 # bash, not by a run, the wait for the subshell of each pause collects
-# every child that has exited and brings the table up to date.
+# every child that has exited and brings the table up to date. That wait
+# runs with job control off, and on a copy that so made no wait under job
+# control, a pool left with 1 stopped job did not see the stop and looped
+# in 15 of 18 tries. So after each pause, with job control on again, the
+# pool sends this shell a CHLD, on which bash looks at its children,
+# stopped ones included: with it 18 of 18 such tries ended.
 # What this promises: a job is counted only after a wait of its own pid has
 # returned, and once, since that wait is followed by the pruning of its pid
 # from live, which alone is looked at; no wait -n is left, so the exit that
@@ -742,8 +756,13 @@ job_table() {
 # structural failure, and so does a pause that ends in any way but at its
 # time limit, so the loop cannot spin; and a look itself starts no process:
 # at most 2 lists of at most 64 process ids, each with its end line, are
-# written to a file and read back and 1 entry is tested for each running job, while each pause is 1
-# fork of this shell with no exec, about 20 a second while no job ends.
+# written to a file and read back and 1 entry is tested for each running
+# job, while each pause is 1 fork of this shell with no exec, about 20 a
+# second while no job ends. The loop itself starts no program in the
+# foreground: start_job only forks its job, and the private TMPDIR folders
+# are made before set -m. Cleanup, which a trapped signal or a structural
+# failure runs from inside the loop, starts python3, chmod and rm under
+# job control, but only after it has set INT to be ignored.
 # What it does not promise: a job that ends
 # just after a look is taken at the next one, so up to about 0.05 seconds
 # later; a job that ends with no receipt and whose exit bash does not show
@@ -757,13 +776,10 @@ job_table() {
 # the second is taken as ended while it runs, and its wait then lasts until
 # it ends or stops again, with no other job reaped or started meanwhile; a
 # job taken after such a stop is killed with its group, which the replay
-# names with no exit status was recorded; the mkdir of start_job is still
-# a foreground job of its own, and the interrupt character of a terminal
-# while the pool was starting jobs left the loop with no trap message in
-# 9 of 60 tries, and in 0 of 60 on a copy whose mkdir ran with job control
-# off and ignored INT; and the looks were run on bash 5.3 only. A trapped signal that arrives during a pause
-# is acted on when the subshell of that pause has ended, so up to about
-# 0.05 seconds later, and then exits through cleanup.
+# names with no exit status was recorded; and the looks were run on bash
+# 5.3 only. A trapped signal that arrives during a pause is acted on when
+# the subshell of that pause has ended, so up to about 0.05 seconds later,
+# and then exits through cleanup.
 set -m
 serial_total=${#serial_queue[@]}
 free_total=${#free_queue[@]}
@@ -810,6 +826,7 @@ while [ "$serial_next" -lt "$serial_total" ] || [ "$free_next" -lt "$free_total"
       set +m
       ( trap '' INT QUIT; read -r -t 0.05 pause_line <> "$work/tick" ) || pause_status=$?
       set -m
+      kill -s CHLD "$$"
       if [ "$pause_status" -le 128 ]; then
         structural "the pause of the pool ended with status $pause_status, not at its time limit"
       fi

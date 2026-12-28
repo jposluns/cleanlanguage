@@ -270,7 +270,7 @@ in each of 3 spellings, no cleanup function, a script cut off inside cleanup, th
 after false && on its first line, no line trap cleanup EXIT, that line twice, and that line
 before the function alone.
 
-Pool waits. The summary counts 9 pool wait cases. 7 read the script for a wait with the option n,
+Pool waits. The summary counts 10 pool wait cases. 7 read the script for a wait with the option n,
 which on bash 5.3.9 can miss the exit of a job that ends as the wait begins and then block: the
 committed script must hold none on a line that is no comment line, and 6 altered copies, in which
 such a wait stands in place of the pool's first look, must each fail, naming that line: 3 plain
@@ -280,7 +280,8 @@ case, runs a copy of the script in which a delay makes a job end about when the 
 reap, beside 1 long command, 6 times at 2 jobs, each within 90 seconds; pool_race_case says what
 it requires, how often it failed on the earlier pool and that a pass is no proof. The ninth, the
 terminal case, runs a copy on a pty and writes the interrupt character to it during a pause of the
-pool; pool_tty_case says what it requires.
+pool, and the tenth, the start case, while a mkdir on the stub PATH that writes a marker and waits
+makes the private TMPDIR folder of the command; pool_tty_case says what they require.
 
 Parts. 23 parts cases hold the rule for a test file that the script runs in parts, on run lines
 that name test classes of the file. The test loads such a file with python3 -I in a process of
@@ -351,7 +352,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "tools" / "run_all_checks.sh"
 # The sha256 of the committed bytes of SCRIPT; a reviewer records a new digest only after reading
 # the change to SCRIPT.
-SCRIPT_SHA256 = "ccfe3e4c33422b320169f3d2a8f5223c3e87eee80314223c31f0a74f55ed8831"
+SCRIPT_SHA256 = "abc28a1a2eee9cd58b719e45f44dcb8b4bc1a01dfd969f89d5ca4f4688f13740"
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 PIN_WORKFLOW = WORKFLOWS / "plugin-validate.yml"
 STAGED_RUN = "\n".join((
@@ -1148,9 +1149,17 @@ TTY_COMMAND = ("import os, time\n"
                "open(os.environ['RUN_ALL_CHECKS_TTY_MARKER'], 'w').close()\n"
                f"time.sleep({TTY_SLEEP})\n"
                "open(os.environ['RUN_ALL_CHECKS_TTY_MARKER'] + '.late', 'w').close()\n")
+# The start case: the mkdir on its PATH writes the first marker, waits TTY_SLEEP seconds with INT
+# at its default, as a mkdir has it, and then runs the mkdir that RUN_ALL_CHECKS_TTY_MKDIR names.
+TTY_MKDIR = ("#!/usr/bin/env bash\n"
+             "exec python3 -I -c 'import os, signal, sys, time\n"
+             "signal.signal(signal.SIGINT, signal.SIG_DFL)\n"
+             'open(os.environ["RUN_ALL_CHECKS_TTY_MARKER"], "w").close()\n'
+             f"time.sleep({TTY_SLEEP})\n"
+             'os.execv(os.environ["RUN_ALL_CHECKS_TTY_MKDIR"], ["mkdir"] + sys.argv[1:])\' "$@"\n')
 
 
-def pool_tty_case(failures: list, script: Path = SCRIPT) -> int:
+def pool_tty_case(failures: list, script: Path = SCRIPT, start: bool = False) -> int:
     """The terminal case: the interrupt character of a terminal during a pause of the pool must
     end the run through the trap. A copy of the script at path script, made by plain_script with
     TTY_COMMAND as its 1 command, runs at 2 jobs as the leader of a session whose terminal is a
@@ -1159,15 +1168,20 @@ def pool_tty_case(failures: list, script: Path = SCRIPT) -> int:
     an INT for its foreground process group. The script must exit 1 within TTY_LIMIT seconds
     of its start, name the trapped signal, print no replay banner and leave nothing in its
     TMPDIR, and the second marker must not stand TTY_SLEEP + 1 seconds after this case saw
-    the first, so the job was killed. On the script whose pause was a foreground job of its own under job control this
-    case failed in 11 of 12 runs, the replay running with no trap message, and on the script
-    with job control off for the pause in 0 of 12, on bash 5.3.9 at niceness 19: counts of a
-    race, not bounds. A script
-    that is still running at the time limit has its process group killed; its job, in a group
-    of its own, then ends by itself after TTY_SLEEP seconds. Returns 1."""
+    the first, so the job was killed. On the script whose pause was a foreground job of its
+    own under job control this case failed in 11 of 12 runs, the replay running with no trap
+    message, and on the script with job control off for the pause in 0 of 12, on bash 5.3.9
+    at niceness 19: counts of a race, not bounds. A script that is still running at the time
+    limit has its process group killed; its job, in a group of its own, then ends by itself
+    after TTY_SLEEP seconds. With start, the start case: the same while the private TMPDIR
+    folder of the command is made. TTY_MKDIR stands as mkdir on PATH and writes the first
+    marker, so the byte 3 arrives while that mkdir waits, and the same is required. On the
+    script whose start_job ran mkdir as a foreground job the start case failed in 6 of 6
+    runs, bash leaving the loop of the pool for the replay with no trap message, and on the
+    script that makes the folders before set -m in 0 of 6. Returns 1."""
     import pty
     import select
-    label = "the terminal case"
+    label = "the start case" if start else "the terminal case"
     try:
         text = plain_script(script.read_bytes().decode("utf-8"), ["run python3 -I tools/tty-command.py"])
     except ValueError as error:
@@ -1183,6 +1197,12 @@ def pool_tty_case(failures: list, script: Path = SCRIPT) -> int:
         copy = tree / "tools" / "run_all_checks.sh"
         copy.write_bytes(text.encode("utf-8"))
         (tree / "tools" / "tty-command.py").write_text(TTY_COMMAND, encoding="utf-8")
+        if start:
+            stub = tree / "bin" / "mkdir"
+            env["RUN_ALL_CHECKS_TTY_MKDIR"] = os.path.realpath(stub)
+            stub.unlink()
+            stub.write_text(TTY_MKDIR, encoding="utf-8")
+            stub.chmod(0o755)
         bash = os.path.realpath(shutil.which("bash"))
         try:
             pid, master = pty.fork()
@@ -1219,7 +1239,7 @@ def pool_tty_case(failures: list, script: Path = SCRIPT) -> int:
             os.close(master)
         shown = output.decode("utf-8", "replace")
         if not sent:
-            failures.append(f"{label}: the command never wrote its marker, so no interrupt was sent\n{shown[-1000:]}")
+            failures.append(f"{label}: the first marker was never written, so no interrupt was sent\n{shown[-1000:]}")
         elif status != 1 or "stopped by HUP, INT, TERM, QUIT or PIPE" not in shown or "==> " in shown:
             failures.append(f"{label}: the script ends with {status}, not with exit 1, the trapped signal named "
                             f"and no replay\n{shown[-1000:]}")
@@ -3599,7 +3619,8 @@ def main() -> int:
         parts = parts_cases(failures, lines)
         pinned = read_pin(failures)
         cases = behaviour(lines, failures, pinned) if pinned is not None else 0
-        pool += pool_race_case(failures) + pool_tty_case(failures)
+        pool += (pool_race_case(failures) + pool_tty_case(failures)
+                 + pool_tty_case(failures, start=True))
         evidence = (evidence_cases(failures) + evidence_escape_cases(failures)
                     + evidence_compound_cases(failures))
     finally:
