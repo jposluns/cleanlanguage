@@ -8,9 +8,13 @@ a wait of its own process id, and pauses about 0.05 seconds after a
 look that finds no ended job. The pause is a subshell that holds a read
 with a time limit: with that read in the pool's own shell, a pool that
 read the table alone looped in 2 of 24 timed runs, and a TERM ended
-bash with SIGSEGV in 1 run of the suite. A pool whose remaining jobs
-are all stopped still ends with exit 1 and a named cause. The floor
-stays bash 5.1, since no older bash was run.
+bash with SIGSEGV in 1 run of the suite. Job control is off for that
+pause, so the interrupt character of a terminal reaches the script.
+Each look closes its list with an end line, since the builtin jobs
+returns 0 when its write fails. Cleanup signals no job that the pool
+has reaped. A pool whose remaining jobs are all stopped still ends
+with exit 1 and a named cause. The floor stays bash 5.1, since no
+older bash was run.
 
 The serial class shrinks from 4 commands to 2, the dry run and the
 version consumer tests, which write to this repository's git state.
@@ -23,19 +27,23 @@ repository 383 such clones beside 1063 rounds of a worktree writer
 failed 0 times, and the 2 files were not run beside the writers.
 release-dry-run.yml runs the same 5 run texts as steps in place of 2.
 
-tools/test-run-all-checks.py gains 14 cases: 4 that fail on a wait -n
-in the script, 1 race case, and 9 that require every test class of a
-file in parts to be named exactly once. It pins the new digest of the
-script, and its stopped-pool case now also fails when the run goes on
-to the replay. tools/test-run-all-checks-term-stress.py says how its
-signal is timed and that the hang it reproduced was on the earlier
-pool.
+tools/test-run-all-checks.py gains 34 cases: 7 that fail on a wait -n
+in the script, 1 race case, 1 that sends the interrupt character on a
+pty, 2 on the list of a look, and 23 that require every class with
+test cases that unittest loads from a file in parts to be named exactly
+once. It pins the new digest of the script, and its stopped-pool case
+now also fails when the run goes on to the replay.
+tools/test-run-all-checks-term-stress.py says how its signal is timed
+and that the hang it reproduced was on the earlier pool.
 
 Measured on bash 5.3.9 at niceness 19: 500 very short jobs beside 1
 long one hung in 18 of 40 tries with wait -n -p and in 5 of 40 with
 every process id named. The race case failed in 2 of 3 runs on the
-earlier pool, and 18 runs of its script on the new pool hung 0 times.
-Each pause forks the shell once: while 8 jobs slept 30 seconds the new
-pool used 2.29 seconds of processor time and the earlier one 0.38.
-Estimated, not measured: the start order of the 5 parts and any time
-saved on a whole run.
+earlier pool and in 0 of 4 on this one. The interrupt character during
+a pause left the loop with no trap message in 11 of 12 tries with job
+control on for the pause, in 0 of 30 with it off, and still in 9 of 60
+while jobs were starting. A TERM 0 to 1 second after a slow job began
+ended the run through the trap in 600 of 600 tries. While 8 jobs slept
+30 seconds a pool with its pause under job control used 2.29 seconds
+of processor time and the earlier one 0.38. Estimated, not measured:
+the start order of the 5 parts and any time saved on a whole run.
