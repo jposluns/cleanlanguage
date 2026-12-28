@@ -5,17 +5,31 @@ SKILL.md files, the full skill and the short skill cleanlanguage-8k,
 and in the hand-maintained 11k and 8k instructions downloads, and
 the version alone in both plugin manifests, which hold no date. Add
 release-notes/1.0.20.md and give CHANGELOG.md the matching section.
-The skill text is otherwise unchanged.
 
-INSTALL.md is written anew as the install guide: the
-2 plugin lines for Claude Code, the table of the AI tools with what
-each takes and a link to its help page, the downloads and how to
-check them, the note on the skill's old internal name, and how to
-build the zip. The click steps for Claude, ChatGPT, Gemini, Copilot
-Studio and Microsoft 365 Copilot go, and so do the copy command for
-Claude Code and the commands for Gemini CLI. INSTALL.md also puts
-right what the short skill leaves out: some rules of the full skill
-and much of what the reference files hold. README.md follows in the
+Write the project name as 1 word, CleanLanguage, by the owner's
+ruling: in both SKILL.md files and references/anti-patterns.md, both
+plugin manifests, agents/openai.yaml, both NOTICE.md files, the
+licence section of README.md, the 4 instructions downloads, the
+first paragraph of CHANGELOG.md and the title
+of a release in release-skill.yml. No other word of the skill text
+changes. The tools that hold the name as the right one follow:
+build-portable-text.py, check-portable-text-sync.sh,
+check-standalone-skill.py, build-changelog.py and the 2 create calls
+that test-release-skill-workflow.py expects. The 2 words stay in the
+title of 3 SVG icon and logo files and in the 2 documents under
+.baseline/, which digests bind, in the name of the release workflow,
+in CLAUDE.md and .claude/rules/, in docstrings and test fixtures,
+and in older notes and landing texts.
+
+INSTALL.md is written anew as the install guide: the 2 plugin lines
+for Claude Code, the table of the AI tools with what each takes and
+a link to its help page, the downloads and how to check them, the
+note on the skill's old internal name, and how to build the zip. The
+click steps, the copy command for Claude Code and the commands for
+Gemini CLI go. It says what the short skill leaves out and that it
+is in the plugin, not in the skill zip, that SHA256SUMS has no line
+for the flat zip, and that of the files of a build only the flat zip
+and its .sha256 start with version 1.0.20. README.md follows in the
 2 lines that describe INSTALL.md.
 
 tools/set-release-links.py set version 1.0.20 and the v1.0.20 tag in
@@ -28,14 +42,9 @@ downloads and the recorded skill-source hash. In site/_redirects,
 
 No checksum for cleanlanguage-1.0.20.zip is published before the
 release, so site-src/release.json carries a placeholder of 64 zeros.
-Until a later change adds the checksum, the verify page shows no
-checksum and no compare step and says that the checksum for version
-1.0.20 appears after that version is published; the install page
-shows the download button with no size, and its hash fold says the
-same of the checksum file. Both pages already link the assets of
-v1.0.20 on GitHub, which exist only once the release is published.
-
-The hosted 1.0.19 zips, their sidecars, SHA256SUMS, their header
-rules and static_files entries stay, and the short paths still lead
-to the 1.0.19 zips. The 1.0.20 zips, the flat zip among them, and
-the checksum follow in a later change, after the release.
+Until a later change adds it, the verify page shows no checksum and
+says that it appears after version 1.0.20 is published, and the hash
+fold of the install page says the same of the checksum file. Both
+pages link the v1.0.20 assets on GitHub, which exist only after the
+release. The hosted 1.0.19 files stay, the short paths still lead to
+the 1.0.19 zips, and the 1.0.20 zips follow in a later change.

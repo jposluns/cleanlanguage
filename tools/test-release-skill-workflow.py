@@ -691,14 +691,14 @@ CALL_FORMS = (
                       "dist/cleanlanguage.zip.sha256", "dist/cleanlanguage-<VERSION>.zip",
                       "dist/cleanlanguage-<VERSION>.zip.sha256", "dist/cleanlanguage-plugin-<VERSION>.zip",
                       "dist/cleanlanguage-plugin-<VERSION>.zip.sha256", "dist/SHA256SUMS",
-                      "--title", "Clean Language <TAG>",
+                      "--title", "CleanLanguage <TAG>",
                       "--notes-file", "release-notes/<VERSION>.md"), "create"),
     ("create-flat", "gh", ("release", "create", "<TAG>", "--verify-tag", "dist/cleanlanguage.zip",
                            "dist/cleanlanguage.zip.sha256", "dist/cleanlanguage-<VERSION>.zip",
                            "dist/cleanlanguage-<VERSION>.zip.sha256", "dist/cleanlanguage-plugin-<VERSION>.zip",
                            "dist/cleanlanguage-plugin-<VERSION>.zip.sha256", "dist/cleanlanguage-flat-<VERSION>.zip",
                            "dist/cleanlanguage-flat-<VERSION>.zip.sha256", "dist/SHA256SUMS",
-                           "--title", "Clean Language <TAG>",
+                           "--title", "CleanLanguage <TAG>",
                            "--notes-file", "release-notes/<VERSION>.md"), "create"),
 )
 # The slots of the templates. No slot pattern matches a text that starts

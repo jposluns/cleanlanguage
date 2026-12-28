@@ -1,4 +1,4 @@
-This is the Clean Language skill, written out as rules. Apply it to the writing in this conversation unless I tell you not to.
+This is the CleanLanguage skill, written out as rules. Apply it to the writing in this conversation unless I tell you not to.
 
 # Instructions (8k)
 

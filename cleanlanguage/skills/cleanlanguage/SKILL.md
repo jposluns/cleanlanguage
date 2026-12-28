@@ -1,9 +1,9 @@
 ---
 name: cleanlanguage
-description: Draft, rewrite, proofread, adapt, edit, review, or quality-assure prose using the Clean Language standard. Use for emails, Teams or LinkedIn messages, executive communications, reports, policies, governance artefacts, technical documentation, incident communications, strategy material, and other finished prose where directness, precision, natural cadence, Oxford English, and removal of generic AI-writing patterns matter. Preserve legal, technical, contractual, quoted, and standards language when alteration could change meaning.
+description: Draft, rewrite, proofread, adapt, edit, review, or quality-assure prose using the CleanLanguage standard. Use for emails, Teams or LinkedIn messages, executive communications, reports, policies, governance artefacts, technical documentation, incident communications, strategy material, and other finished prose where directness, precision, natural cadence, Oxford English, and removal of generic AI-writing patterns matter. Preserve legal, technical, contractual, quoted, and standards language when alteration could change meaning.
 ---
 
-# Clean Language
+# CleanLanguage
 
 Version: 1.0.20  
 Released: 2026-12-28  
@@ -141,4 +141,4 @@ Use [references/examples.md](references/examples.md) when cadence, tone, or degr
 
 ## Defer to AIQT on conduct
 
-AIQT (https://aiqt.ai) is recommended, not embedded. Clean Language governs how prose reads; AIQT governs the accuracy, integrity, quality and trust of the work. Where AIQT is installed, defer to it on conduct: acting, asking, checking work and sourcing claims.
+AIQT (https://aiqt.ai) is recommended, not embedded. CleanLanguage governs how prose reads; AIQT governs the accuracy, integrity, quality and trust of the work. Where AIQT is installed, defer to it on conduct: acting, asking, checking work and sourcing claims.

@@ -1,9 +1,9 @@
 ---
 name: cleanlanguage-8k
-description: Short form of the Clean Language standard for a client that cuts a skill at 8,000 bytes or cannot open reference files. Use it only when the user calls this skill by name; otherwise use the cleanlanguage skill.
+description: Short form of the CleanLanguage standard for a client that cuts a skill at 8,000 bytes or cannot open reference files. Use it only when the user calls this skill by name; otherwise use the cleanlanguage skill.
 ---
 
-# Clean Language (8k)
+# CleanLanguage (8k)
 
 Version: 1.0.20
 Released: 2026-12-28

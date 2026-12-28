@@ -51,7 +51,7 @@ Take what the Use column names, and add it as the help page in the How column sa
 
 ## Short skill for Codex CLI
 
-Plugin releases after version 1.0.19 also hold a short skill, `cleanlanguage-8k`: a short form of the standard in 1 file of at most 8,000 bytes, with no reference files, which leaves out some rules of the full skill and much of what the reference files hold. Call it by name in Codex CLI 0.172.0 and 0.180.0, which pass only the first 8,000 bytes of a skill of this plugin that is called by name. The full skill, `cleanlanguage`, stays the standard and the default.
+Plugin releases after version 1.0.19 also hold a short skill, `cleanlanguage-8k`: a short form of the standard in 1 file of at most 8,000 bytes, with no reference files, which leaves out some rules of the full skill and much of what the reference files hold. Call it by name in Codex CLI 0.172.0 and 0.180.0, which pass only the first 8,000 bytes of a skill of this plugin that is called by name. The skill zip that the Codex row of the table links does not hold the short skill: it is in the plugin, at `cleanlanguage/skills/cleanlanguage-8k/SKILL.md` in the plugin zip of such a release and in the repository. The full skill, `cleanlanguage`, stays the standard and the default.
 
 ## Downloads and how to check them
 
@@ -59,7 +59,7 @@ Plugin releases after version 1.0.19 also hold a short skill, `cleanlanguage-8k`
 | --- | --- | --- |
 | Skill zip under its version-named file, `cleanlanguage-<version>.zip` | [cleanlanguage.ai/download](https://cleanlanguage.ai/download) | [cleanlanguage.ai/download/checksum](https://cleanlanguage.ai/download/checksum), the `.sha256` of that zip |
 | Skill zip under the stable name, `cleanlanguage.zip` | [latest release on GitHub](https://github.com/jposluns/cleanlanguage/releases/latest/download/cleanlanguage.zip) | [`cleanlanguage.zip.sha256`](https://github.com/jposluns/cleanlanguage/releases/latest/download/cleanlanguage.zip.sha256) |
-| Flat zip, `cleanlanguage-flat-<version>.zip`, from version 1.0.20 on: the same skill with its files at the top level of the zip, for a tool that asks for that | [releases page](https://github.com/jposluns/cleanlanguage/releases) | `cleanlanguage-flat-<version>.zip.sha256`, in the same release |
+| Flat zip, `cleanlanguage-flat-<version>.zip`, from version 1.0.20 on: the same skill with its files at the top level of the zip, for a tool that asks for that | [releases page](https://github.com/jposluns/cleanlanguage/releases) | `cleanlanguage-flat-<version>.zip.sha256`, in the same release; `SHA256SUMS` has no line for the flat zip |
 | Plugin zip, `cleanlanguage-plugin-<version>.zip` | [releases page](https://github.com/jposluns/cleanlanguage/releases) | `SHA256SUMS`, in the same release |
 
 The version-named file keeps repeat downloads distinguishable. A release holds the same bytes under both names of the skill zip, and either file installs identically. Take a zip and its checksum from the same row, so that both come from the same release.
@@ -91,7 +91,7 @@ The skill's internal name changed from `clean-language` to `cleanlanguage`, so u
 /path/to/cleanlanguage/tools/release-package.sh
 ```
 
-This builds `dist/cleanlanguage.zip` in the clone, whatever your working directory, from the files committed at HEAD, with every entry under 1 `cleanlanguage/` folder. Builds at v1.0.14 to v1.0.17 put the entries at the archive root instead, builds at v1.0.12 and v1.0.13 also put every entry under a `cleanlanguage/` folder, and v1.0.11 and earlier have no `tools/release-package.sh`. From version 1.0.20 on, the build also writes to `dist/` the version-named copy of that zip, the plugin zip, the flat zip, a `.sha256` for each zip, and `SHA256SUMS`.
+This builds `dist/cleanlanguage.zip` in the clone, whatever your working directory, from the files committed at HEAD, with every entry under 1 `cleanlanguage/` folder. Builds at v1.0.14 to v1.0.17 put the entries at the archive root instead, builds at v1.0.12 and v1.0.13 also put every entry under a `cleanlanguage/` folder, and v1.0.11 and earlier have no `tools/release-package.sh`. The build also writes to `dist/` the version-named copy of that zip, the plugin zip, a `.sha256` for each zip, and `SHA256SUMS`; for version 1.0.20 and later it writes the flat zip and its `.sha256` as well. Of these files, only the flat zip and its `.sha256` start with version 1.0.20; [README.md](README.md) names the version with which the plugin zip, its `.sha256` and `SHA256SUMS` start.
 
 To check a release, build at the commit that release was built from, with the same zip binary, and compare the checksum of your build with the checksum the release publishes; 2 successful builds from unmodified checkouts of the same commit, with the same zip binary, give the same bytes. Before it publishes a release, the release workflow tags the commit it built or confirms that the release's tag on origin already names that commit, so build at that tag: `git -C /path/to/cleanlanguage fetch --tags origin` fetches the tags, and `git -C /path/to/cleanlanguage checkout v<version>` checks one out. A build at another commit can give different bytes: the packaged files and the packager can change from one commit to another, and every entry carries the commit time, rounded to an even second.
 
