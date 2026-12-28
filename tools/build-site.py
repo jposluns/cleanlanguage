@@ -647,7 +647,9 @@ output, or an output already there is such an entry or another entry of the
 wrong type (a regular file where a folder should be, or a folder at an output
 file's name), and, where it removes
 stale files (an output folder other than ``site/``, with no ``--out``),
-refuses as ``--check`` does. Both refuse (exit 3, naming the folder) an input
+refuses as ``--check`` does. ``--check`` alone refuses (exit 3, naming the
+path) a committed output whose bytes it cannot read.
+Both refuse (exit 3, naming the folder) an input
 read as text, a download whose size a page states, or an allowlisted root
 file that a link names, when a folder of it below the root is a symbolic
 link or not a folder, or cannot be read with lstat (require_input_folders).
@@ -667,7 +669,8 @@ Exit codes:
      assets/baseline/) could not be read with lstat or listed, is a
      symbolic link, is neither a regular file nor a folder, or is another
      entry of the wrong type (such as a regular file where a folder should
-     be, or a folder at an output file's name)
+     be, or a folder at an output file's name); or --check could not read
+     the bytes of a committed output
 """
 
 from __future__ import annotations
@@ -1021,7 +1024,7 @@ class Unreadable(Exception):
     (require_input_folders); or the output folder, a folder under it or an entry under it could not be read with
     lstat or listed, is a symbolic link, is neither a regular file nor a folder, or is another entry of the wrong type,
     such as a regular file where a folder should be or a folder at an output file's name (require_entry,
-    require_output_path, existing_files): exit 3."""
+    require_output_path, existing_files); or --check could not read the bytes of a committed output (main): exit 3."""
 
 
 # Reading inputs -------------------------------------------------------------
@@ -2674,8 +2677,8 @@ def uppercase_matched(open_elements: list[tuple[str, list[str]]]) -> bool | None
 
 def specificity(selector: str) -> tuple[int, int]:
     """The specificity of selector as (.class parts, names other than *), counting only those parts: an attribute
-    part or a pseudo-element adds nothing. uppercase_here() consults this only for a selector that selector_matches()
-    matches, which carries neither."""
+    part or a pseudo-element adds nothing. uppercase_matched() consults this only for a selector that
+    selector_matches() matches, which carries neither."""
     parts = selector.replace(">", " ").split()
     return (sum(part.count(".") for part in parts),
             sum(1 for part in parts if part.split(".")[0] not in ("", "*")))

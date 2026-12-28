@@ -194,12 +194,12 @@ def run(root: Path, *args: str) -> subprocess.CompletedProcess:
     )
 
 
-def edit(root: Path, relative: str, old: str, new: str, count: int = 1) -> None:
+def edit(root: Path, relative: str, old: str, new: str) -> None:
     path = root / relative
     text = path.read_text(encoding="utf-8")
     if text.count(old) != 1:
         raise AssertionError(f"{old!r} stands {text.count(old)} times in {relative}, expected 1")
-    path.write_text(text.replace(old, new, count), encoding="utf-8")
+    path.write_text(text.replace(old, new), encoding="utf-8")
 
 
 # The sha256 of the light and dark switch of template specification 7.33 (baseline 1.6.0), computed from
