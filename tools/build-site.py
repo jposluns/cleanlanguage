@@ -647,7 +647,9 @@ output, or an output already there is such an entry or another entry of the
 wrong type (a regular file where a folder should be, or a folder at an output
 file's name), and, where it removes
 stale files (an output folder other than ``site/``, with no ``--out``),
-refuses as ``--check`` does. Both refuse (exit 3, naming the folder) an input
+refuses as ``--check`` does. ``--check`` alone refuses (exit 3, naming the
+path) a committed output whose bytes it cannot read.
+Both refuse (exit 3, naming the folder) an input
 read as text, a download whose size a page states, or an allowlisted root
 file that a link names, when a folder of it below the root is a symbolic
 link or not a folder, or cannot be read with lstat (require_input_folders).
@@ -667,7 +669,8 @@ Exit codes:
      assets/baseline/) could not be read with lstat or listed, is a
      symbolic link, is neither a regular file nor a folder, or is another
      entry of the wrong type (such as a regular file where a folder should
-     be, or a folder at an output file's name)
+     be, or a folder at an output file's name); or --check could not read
+     the bytes of a committed output
 """
 
 from __future__ import annotations
@@ -1021,7 +1024,7 @@ class Unreadable(Exception):
     (require_input_folders); or the output folder, a folder under it or an entry under it could not be read with
     lstat or listed, is a symbolic link, is neither a regular file nor a folder, or is another entry of the wrong type,
     such as a regular file where a folder should be or a folder at an output file's name (require_entry,
-    require_output_path, existing_files): exit 3."""
+    require_output_path, existing_files); or --check could not read the bytes of a committed output (main): exit 3."""
 
 
 # Reading inputs -------------------------------------------------------------
@@ -1121,6 +1124,25 @@ def config_strings(value: object):
     elif isinstance(value, list):
         for item in value:
             yield from config_strings(item)
+
+
+def unseen_place(value: object, place: str = "") -> str | None:
+    """The refusal of unseen_character() for the first string of a parsed JSON value that has one, in the order of
+    config_strings(), with where that string stands: a member name, shown by ascii(), which writes the character as
+    an escape, or the value of a member or of an entry of a list, positions counted from 1, and then the members and
+    entries that hold it, innermost first. None if no string has one."""
+    if isinstance(value, str):
+        found = unseen_character(value)
+        return f"{found}, in the value of {place or 'the text'}" if found else None
+    named = isinstance(value, dict)
+    for name, inner in value.items() if named else enumerate(value, start=1) if isinstance(value, list) else ():
+        if named and unseen_character(name):
+            return f"{unseen_character(name)}, in the member name {ascii(name)} of {place or 'the outermost object'}"
+        found = unseen_place(inner, (f"the member {ascii(name)}" if named else f"the entry at position {name}")
+                             + (f" of {place}" if place else ""))
+        if found:
+            return found
+    return None
 
 
 def path_form_problem(value: str, folder_form: bool) -> str | None:
@@ -1271,8 +1293,9 @@ def page_entry_problems(pages: list) -> None:
         problem = nav_hidden_problem(page)
         if problem is not None:
             raise Unreadable(f"site-src/site.json pages: the entry at position {number} has a nav_hidden that "
-                             f"{problem} (found {page['nav_hidden']!r}); it is written as the text that follows the "
-                             "label of the page's bar link, or the member is left out")
+                             f"{problem} (found {page['nav_hidden']!r}); the member is written as the text that "
+                             "follows the label of a bar link, which only a page that nav names has, or it is left "
+                             "out")
         for member in ("modified", "published"):
             value = page.get(member)
             if value is not None and calendar_date(value) is None:
@@ -2619,7 +2642,29 @@ class PageScan(HTMLParser):
         return None
 
 
+# The answers uppercase_here() has given, by what uppercase_matched() reads through specificity() and
+# selector_matches() as this file defines them, of elements that are (name, list of class names) as annotated: the 2
+# selector lists as they stand at the call and the name and classes of each open element, copied into tuples. The key
+# holds neither of those 2 functions, so code that rebinds one on the module must empty the memory. A call that finds
+# no answer under its key while the memory holds UPPERCASE_SEEN_LIMIT entries or more empties it first, and the memory
+# belongs to 1 load of this module, so a fresh load starts with none.
+UPPERCASE_SEEN_LIMIT = 4096
+UPPERCASE_SEEN: dict[tuple, bool | None] = {}
+
+
 def uppercase_here(open_elements: list[tuple[str, list[str]]]) -> bool | None:
+    """The answer UPPERCASE_SEEN holds under this call's key; when it holds none, uppercase_matched(open_elements),
+    which is then kept there."""
+    key = (tuple(UPPERCASE_SELECTORS), tuple(RESET_SELECTORS),
+           tuple((name, tuple(classes)) for name, classes in open_elements))
+    if key not in UPPERCASE_SEEN:
+        if len(UPPERCASE_SEEN) >= UPPERCASE_SEEN_LIMIT:
+            UPPERCASE_SEEN.clear()
+        UPPERCASE_SEEN[key] = uppercase_matched(open_elements)
+    return UPPERCASE_SEEN[key]
+
+
+def uppercase_matched(open_elements: list[tuple[str, list[str]]]) -> bool | None:
     """Whether the stylesheets show the text of the last of open_elements, (name, classes) outermost first, in upper
     case (True) or as written (False), by the selector of UPPERCASE_SELECTORS or RESET_SELECTORS of highest
     specificity that matches it, an uppercase one on a tie; None when none matches it, so it shows its parent's."""
@@ -2632,8 +2677,8 @@ def uppercase_here(open_elements: list[tuple[str, list[str]]]) -> bool | None:
 
 def specificity(selector: str) -> tuple[int, int]:
     """The specificity of selector as (.class parts, names other than *), counting only those parts: an attribute
-    part or a pseudo-element adds nothing. uppercase_here() consults this only for a selector that selector_matches()
-    matches, which carries neither."""
+    part or a pseudo-element adds nothing. uppercase_matched() consults this only for a selector that
+    selector_matches() matches, which carries neither."""
     parts = selector.replace(">", " ").split()
     return (sum(part.count(".") for part in parts),
             sum(1 for part in parts if part.split(".")[0] not in ("", "*")))
@@ -3363,9 +3408,9 @@ def build(
     pages = config.get("pages")
     if not isinstance(pages, list) or not pages:
         raise Unreadable("site-src/site.json lists no pages")
-    unseen = next((found for found in map(unseen_character, config_strings(config)) if found), None)
+    unseen = unseen_place(config)
     if unseen is not None:
-        raise Unreadable(f"site-src/site.json holds {unseen}, in a member name or a string value; a title, label, "
+        raise Unreadable(f"site-src/site.json holds {unseen}; a title, label, "
                          "path or date there is written in characters that show")
     page_entry_problems(pages)
     if date is not None and calendar_date(date) is None:
@@ -4070,8 +4115,15 @@ def main(argv: list[str] | None = None) -> int:
                     problems.append(f"{out / name} is not generated or listed in static_files; remove it or add it to the sources")
                 elif name not in present:
                     problems.append(f"{out / name} is missing; run tools/build-site.py")
-                elif (target / name).read_bytes() != outputs[name]:
-                    problems.append(f"{out / name} differs from a fresh build; run tools/build-site.py")
+                else:
+                    # An OSError is named by its type and reason alone: its own text holds the absolute path.
+                    try:
+                        committed = (target / name).read_bytes()
+                    except OSError as error:
+                        raise Unreadable(f"{out / name} could not be read: {type(error).__name__} "
+                                         f"({error.strerror})") from None
+                    if committed != outputs[name]:
+                        problems.append(f"{out / name} differs from a fresh build; run tools/build-site.py")
             if problems:
                 print("Generated site problems found:")
                 for problem in problems:
