@@ -35,6 +35,9 @@ Sources
   and says that it appears after that version is published, once a separate
   site update (the post-release steps ``flip_steps()`` names) adds it, and to
   compare the checksum of the downloaded file with it then (``sum_tokens()``).
+  In that state the install page's hash fold holds 1 paragraph with no link,
+  command or Copy button (``hash_fold()``), and its download button states no
+  size (``zip_size()``).
   ``verify_download_block()`` renders the verify page's download block alone,
   which ``tools/check-release-links.py`` and
   ``tools/check-release-checksum-live.py`` require on the page, and
@@ -42,10 +45,13 @@ Sources
   the committed page to equal and ``tools/test-build-site.py`` pins.
 - ``site-src/pages/<page>.html``: the hand-written content of each page, with
   ``{{token}}`` placeholders.
-- ``site-src/assets/site.css``, optional: only the measured per-site constants
-  ``--sw`` and ``--logo-inset`` (baseline README, "Per-site constants"),
-  loaded after ``baseline.css``, when the statement or the logo changes. This
-  site uses the values shipped in ``baseline.css``, so there is no such file.
+- ``site-src/assets/site.css``, optional: the stylesheet of the site's own,
+  loaded after ``baseline.css`` on every page. It holds the styles of the
+  install page (the 2 choices, the large button and the table of assistants),
+  since the Content-Security-Policy of ``site/_headers`` admits no inline
+  style. It sets neither of the measured per-site constants ``--sw`` and
+  ``--logo-inset`` (baseline README, "Per-site constants"): this site uses
+  the values shipped in ``baseline.css``.
 - Generated from the skill's own files: the Examples pairs
   (``references/examples.md``), the By channel lists
   (``references/context-modes.md``), the checklist (``references/qa-checklist.md``)
@@ -411,9 +417,12 @@ which elements a source may carry; the tree rules below settle where. An
 element is added only after a review of its parsing rules and of those rules.
 
 ``SOURCE_ATTRIBUTES`` admits only the attribute names the committed sources
-use (``alt``, ``aria-hidden``, ``aria-label``, ``class``, ``data-copy``,
-``hidden``, ``href``, ``id``, ``rel``, ``src``, ``tabindex``, ``target`` and
-``type``; no ``details`` carries any). What a browser does with an attribute
+use (``alt``, ``aria-hidden``, ``aria-label``, ``class``, ``colspan``,
+``data-copy``, ``hidden``, ``href``, ``id``, ``rel``, ``role``, ``scope``,
+``src``, ``tabindex``, ``target`` and ``type``; no ``details`` carries any;
+``colspan`` and ``scope`` sit on the ``th`` cells of the install page's
+table and ``role`` on its 2 ``code`` blocks, and none of the 3 hides or
+moves an element). What a browser does with an attribute
 is open-ended: in a ``details`` name group it closes all but 1 open member,
 so a value paragraph inside a later open member is hidden, while every other
 rule reads that member as open and would pass it. The rules model
@@ -474,7 +483,10 @@ comes before its ``span.t``. After the class pins,
   classes or attributes, under another parent, or (``copy``) after text or
   an element in its parent: ``copy`` only on a ``button`` with ``hidden``
   first in a ``pre.hascopy``, which the hiding reader reads as hidden, so the
-  label rule joins the text around it; ``btn`` only on an ``a`` that also
+  label rule joins the text around it, or on the button that
+  ``copy_beside_code()`` reads as the second form of the copy button, last
+  in a ``pre.oneline`` or ``pre.asktext`` (below), and the refusal names
+  both forms; ``btn`` only on an ``a`` that also
   carries ``inline``; ``entries`` only on an ``ol``; ``t`` and ``d`` only on
   a ``span`` in an ``a``, and ``n`` in an ``a`` or an ``li``; ``hero`` only
   on a ``section`` at the top of the source, ``hero-text`` and ``hero-art``
@@ -492,7 +504,14 @@ comes before its ``span.t``. After the class pins,
 - a ``data-copy`` attribute other than on a ``button.copy`` (so with
   ``hidden``, first in a ``pre.hascopy``) whose value is that pre's ``id``
   and whose content is only the text ``Copy``, as the committed sources
-  write it (``COPY_BUTTON_PIN``): ``copy.js`` selects every
+  write it, or, in the second form that the install page uses
+  (``copy_beside_code()``), on a ``button.copy`` with ``hidden`` that holds
+  only the text ``Copy``, last in a ``pre.oneline`` or ``pre.asktext`` that
+  holds no text of its own other than whitespace and whose only other child
+  is a ``code`` with the ``id`` that is the button's value;
+  ``site-src/assets/site.css`` sets the
+  button back to ``position: static`` there, so a browser shows it in source
+  order (``COPY_BUTTON_PIN``): ``copy.js`` selects every
   ``button[data-copy]``, shows it and, on a copy, replaces its content with
   plain text, whatever its classes, so this pin refuses a hidden, unclassed
   button with ``data-copy`` holding ``About``, a hidden span, then ``this
@@ -719,20 +738,21 @@ SOURCE_ELEMENTS = {"a", "button", "caption", "code", "details", "div", "em", "h1
 # the committed sources use, as with_about() reads them; no details carries any. Adding one is a deliberate change:
 # review first what it makes a browser do (as at a details name group, where a browser closes all but 1 open member),
 # against the rules that read the parsed page.
-SOURCE_ATTRIBUTES = {"alt", "aria-hidden", "aria-label", "class", "data-copy", "hidden", "href", "id", "rel", "src",
-                     "tabindex", "target", "type"}
+SOURCE_ATTRIBUTES = {"alt", "aria-hidden", "aria-label", "class", "colspan", "data-copy", "hidden", "href", "id", "rel",
+                     "role", "scope", "src", "tabindex", "target", "type"}
 # The only class names a page source may carry (module docstring, "Page source grammar"): those the committed sources
 # use, as with_about() reads them. A stylesheet rule can hide or move an element by a class it names, in a descendant
 # selector (.scheme .sun, .figure .stack and, from baseline 1.18.0, table.stack thead set display: none) or alone
-# (.copy sets position: absolute; PLACED_CLASSES
-# pins it), which the rules do not read apart from the hiding reader's bare single classes. Adding one
+# (.copy sets position: absolute; PLACED_CLASSES and copy_beside_code()
+# pin it), which the rules do not read apart from the hiding reader's bare single classes. Adding one
 # is a deliberate change: review first what each stylesheet rule that names it does, against the rules that read the
 # parsed page.
-SOURCE_CLASSES = {"accent", "after", "arrow", "before", "blk", "btn", "callout", "clause", "clauses", "code-note",
-                  "copy", "d", "described", "doc", "download", "entries", "file", "first", "gold", "hascopy", "hero",
-                  "hero-art", "hero-text", "inline", "intro", "lbl", "lead", "meta", "n", "next", "num", "pair", "plan",
-                  "prompt-flow", "rail", "rail-logo", "region", "sec", "size", "start", "statement", "steps", "sum",
-                  "t", "tablewrap", "up", "value", "verified", "vh", "wide"}
+SOURCE_CLASSES = {"accent", "after", "arrow", "asktext", "before", "blk", "boxes", "btn", "callout", "choices",
+                  "clause", "clauses", "code-note", "copy", "d", "described", "doc", "download", "entries", "file",
+                  "first", "gold", "hascopy", "hero", "hero-art", "hero-text", "inline", "intro", "lbl", "lead",
+                  "measure-full", "meta", "n", "next", "num", "oneline", "pair", "plan", "prompt-flow", "rail",
+                  "rail-logo", "region", "sec", "size", "start", "statement", "steps", "sub", "sum", "t", "tablewrap",
+                  "up", "value", "verified", "vh", "where", "wide"}
 # The only class names that the landing page source's value region (the div.region nearest its p.value) and the
 # elements inside it may carry: those the committed landing page uses there. No rule of baseline.css of baseline 1.18.0
 # whose class parts are these, wrap and site.json's site_class hides an element or positions one absolutely, other than
@@ -756,6 +776,7 @@ VALUE_REGION_PIN = ("the grid of .region shows its first child in the label colu
 # and below, .entries .t, .n and .d), pinned to where the committed sources use it, as (element, companion classes it
 # needs, parents, attributes it needs, whether it comes first in its parent). A parent is "*" for any, "" for none (the
 # top level of the source), or an element name with at most 1 class name it carries. .btn.inline sets position: static.
+# The class name copy has a second pinned place, which this table does not hold (copy_beside_code()).
 PLACED_CLASSES = {
     "copy": ("button", (), ("pre.hascopy",), ("hidden",), True),
     "btn": ("a", ("inline",), ("*",), (), False),
@@ -772,11 +793,22 @@ PLACED_CLASSES = {
 }
 # The refusal of a data-copy attribute outside the copy button as the committed sources write it (placement_pin()):
 # copy.js shows every button with data-copy whose value names an element, which the rules read as hidden, and on a
-# copy replaces its content with plain text, so the attribute sits only on a button.copy (PLACED_CLASSES: with hidden,
-# first in a pre.hascopy) whose value is that pre's id and whose content is only the text Copy.
+# copy replaces its content with plain text, so the attribute sits only on a button.copy with hidden that holds only
+# the text Copy, first in a pre.hascopy whose id is its value (PLACED_CLASSES) or as copy_beside_code() reads it.
 COPY_BUTTON_PIN = ("copy.js shows every button with data-copy and replaces its content on a copy, so a page source "
                    "carries it only on a button.copy with hidden, first in a pre.hascopy whose id is its value, "
-                   "holding only the text Copy (COPY_BUTTON_PIN)")
+                   "or last in a pre.oneline or pre.asktext, directly after its only other child, a code whose id "
+                   "is its value, holding only the text Copy (COPY_BUTTON_PIN)")
+# The second pinned form of the copy button (copy_beside_code()), which the install page uses: the pre elements with
+# one of these class names hold a code element and then the button, and site-src/assets/site.css sets the button
+# back to position: static there (pre.oneline .copy, pre.asktext .copy), so a browser shows it in source order.
+COPY_BESIDE_CLASSES = {"oneline", "asktext"}
+# What placement_pin() adds to its refusal of the class name copy outside its pinned place, after the place that
+# PLACED_CLASSES gives: the second form, with each condition of copy_beside_code().
+COPY_BESIDE_PLACE = (", or, as copy_beside_code() reads its second form, on button.copy with hidden that holds only "
+                     "the text Copy and no element, last inside pre.oneline or pre.asktext, which holds no text "
+                     "other than whitespace directly and exactly 2 children, a code and then the button, whose "
+                     "data-copy value is that code's id")
 # The children of the elements whose grid template places them by area, as the committed sources order them: for the
 # element with each class name (for entries, each a inside it), the slots in order, each the element and class names
 # (sorted) that may fill it. Each slot is filled at most once, and the element holds no text other than whitespace,
@@ -891,7 +923,8 @@ UPPERCASE_SELECTORS = (
     "dl.record dt", ".picker a", ".chips a", ".chips button", ".figure svg .t", ".srcview .view h4", ".region .about",
     ".control dt", ".note > .label", ".reg-cap", ".fig .cap", "table.stack td[data-th]::before",
 )
-RESET_SELECTORS = (".lbl.file", "table.matrix tbody th", "table.matrix th .org", ".reg-cap .count", ".navmenu-panel")
+RESET_SELECTORS = (".lbl.file", "table.matrix tbody th", "table.matrix th .org", ".reg-cap .count", ".navmenu-panel",
+                   ".choices .btn.inline")
 # The general categories of the characters, besides VALUE_SPACES and VALUE_SIGNS, that the text of the landing page's
 # value paragraph may hold, read after NFC: letters (Lu, Ll and Lt), decimal digits (Nd), punctuation (P), and
 # currency and math symbols (Sc and Sm). Its text uses Lu, Ll, Nd, Pd and Po today. No Default_Ignorable_Code_Point
@@ -958,7 +991,7 @@ NEAR_PLACEHOLDER_ZEROS = 56
 # The verify page's own words for each state of its checksum (sum_tokens()): part of the note that stands in for the
 # checksum while release.json holds the placeholder, and the start of the sentence that shows the published checksum.
 # Section 4 of site-src/pages/disclosure.html quotes both, and tools/test-build-site.py fails if either is missing from
-# that section.
+# that section. The install page's hash fold holds the first too while release.json holds the placeholder (hash_fold()).
 CHECKSUM_PENDING_NOTE = "appears here after that version is published, once a separate site update adds it"
 CHECKSUM_PUBLISHED_PHRASE = "The published checksum for version"
 # The form of a page path of site-src/site.json other than the empty path of the home page, matched against the whole
@@ -1350,39 +1383,33 @@ def release_tokens(version: str, tag: str, checksum: str) -> dict:
         "release.plugin_zip_url": f"https://github.com/{REPO_SLUG}/releases/download/{tag}/{plugin_zip_name}",
         "release.sums_url": f"https://github.com/{REPO_SLUG}/releases/download/{tag}/SHA256SUMS",
         **sum_tokens(version, checksum, f"{zip_url}.sha256"),
-        **install_tokens(version, checksum),
+        "release.hash_fold": hash_fold(version, checksum, zip_name, f"{zip_url}.sha256"),
     }
 
 
-def install_tokens(version: str, checksum: str) -> dict:
-    """The install page's sentences on the checksums of its downloads in each state of release.json, as
-    release.sum_lead is the verify page's: the lead of the downloads (release.install_lead), the comparison sentence
-    that opens the check procedure (release.install_check) and the comparison step after the commands
-    (release.install_compare). With a published checksum all 4 downloads show a checksum, and the 3 sentences say
-    so. While the checksum is the zero placeholder only the 3 instructions files show one (the skill download shows
-    the note of sum_tokens() in its place), so the 3 sentences name the instructions files alone, and the second
-    says of the skill what that note says, in its words: that its checksum appears after the version is published,
-    once a separate site update adds it, and that the reader compares the checksum of the file with it then."""
+def hash_fold(version: str, checksum: str, zip_name: str, sum_url: str) -> str:
+    """What the install page's fold on the hash of the download holds after its summary (release.hash_fold), in each
+    state of release.json. With a published checksum: the link to the checksum file, the command for macOS and Linux
+    (pre#check) and the command for Windows (pre#check-win), each with its Copy button and the result that shows a
+    good download, and what to do when the check fails. While the checksum is the zero placeholder: 1 paragraph with
+    the id check, in the words of CHECKSUM_PENDING_NOTE, with no link, command or button."""
     if checksum == PLACEHOLDER_CHECKSUM:
-        return {
-            "release.install_lead": " Each instructions file shows its SHA-256 checksum under its link, and the check "
-                                    "procedure follows the downloads.",
-            "release.install_check": " Calculate the checksum of the file you downloaded. For an instructions file, "
-                                     "compare it with the value shown under its download link above. The checksum "
-                                     f"for version {version} of the skill appears under its link after that version "
-                                     "is published, once a separate site update adds it; compare the checksum of "
-                                     "your file with it then.",
-            "release.install_compare": "For an instructions file, compare the value your computer prints with the "
-                                       "checksum shown under the file you downloaded.",
-        }
-    return {
-        "release.install_lead": " Each download shows its SHA-256 checksum under its link, and the check procedure "
-                                "follows the downloads.",
-        "release.install_check": " Calculate the checksum of the file you downloaded and compare it with the value "
-                                 "shown under its download link above.",
-        "release.install_compare": "Compare the value your computer prints with the checksum shown under the file "
-                                   "you downloaded.",
-    }
+        return f'<p id="check">The checksum file for version {version} {CHECKSUM_PENDING_NOTE}.</p>'
+    return "\n".join((
+        f"<p>Save the checksum file {external(sum_url, f'<code>{zip_name}.sha256</code>')} beside the zip. In that "
+        "folder, on macOS or Linux, run:</p>",
+        '<pre id="check" class="hascopy"><button class="copy" type="button" data-copy="check" '
+        f'aria-label="Copy the command for macOS and Linux" hidden>Copy</button>shasum -a 256 -c {zip_name}.sha256</pre>',
+        "<p><strong>OK</strong> after the file name: the download is good.</p>",
+        "<p>On Windows, in PowerShell, run:</p>",
+        '<pre id="check-win" class="hascopy"><button class="copy" type="button" data-copy="check-win" '
+        f'aria-label="Copy the command for Windows" hidden>Copy</button>Get-FileHash {zip_name} -Algorithm SHA256</pre>',
+        "<p>Open the checksum file in Notepad. Compare the hash that PowerShell prints with the one in the file; "
+        "letter case does not matter. <strong>The same</strong>: the download is good.</p>",
+        "<p><strong>FAILED</strong>, a different hash, or an error: do not use the file. Delete the zip and the "
+        "checksum file, download both again, and repeat the check. If it fails again, "
+        f"{external('https://posluns.ca/security/', 'report it')}.</p>",
+    ))
 
 
 def sum_tokens(version: str, checksum: str, sum_url: str) -> dict:
@@ -2895,6 +2922,26 @@ def shape_name(tag: str, classes: list[str]) -> str:
     return tag + "".join(f".{name}" for name in sorted(set(classes)))
 
 
+def copy_beside_code(shape: PageScan, index: int) -> bool:
+    """Whether the element at index, as shape reads it, is the copy button in its second pinned form
+    (COPY_BUTTON_PIN): a button.copy with hidden that holds only the text Copy and no element, last in a pre with a
+    class name of COPY_BESIDE_CLASSES that holds no text other than whitespace directly and exactly 2 children, a
+    code and then the button, the button's data-copy value being that code's id."""
+    tag, classes, attrs, _, parent, _ = shape.elements[index]
+    if tag != "button" or "copy" not in classes or "hidden" not in attrs or parent is None:
+        return False
+    above = shape.elements[parent]
+    if above[0] != "pre" or not COPY_BESIDE_CLASSES & set(above[1]) or parent in shape.texts:
+        return False
+    children = [number for number, child in enumerate(shape.elements) if child[4] == parent]
+    if len(children) != 2 or children[1] != index or shape.elements[children[0]][0] != "code":
+        return False
+    target = shape.elements[children[0]][2].get("id")
+    return (bool(target) and attrs.get("data-copy") == target
+            and not any(child[4] == index for child in shape.elements)
+            and "".join(shape.own_texts.get(index, [])) == "Copy")
+
+
 def placement_pin(shape: PageScan, where: str, logo_alt: str | None) -> None:
     """Refuse a page source, as shape (with_about()'s PageScan) reads it, with a class name of PLACED_CLASSES on an
     element other than its pinned element, without its companion classes or attributes, under another parent, or
@@ -2903,11 +2950,14 @@ def placement_pin(shape: PageScan, where: str, logo_alt: str | None) -> None:
     it) that holds text other than whitespace directly, or children outside its slots, in their order, each filled
     at most once; with a data-copy attribute other than on a button.copy whose value is its parent's id and whose
     content is only the text Copy (COPY_BUTTON_PIN); or with an img in a div.hero-art whose alt text is not logo_alt.
+    On a button that copy_beside_code() reads as the second form of the copy button, neither the class name copy nor
+    the data-copy attribute is refused, and the refusal of the class name copy names both forms (COPY_BESIDE_PLACE).
     Each refusal names where the start tag starts."""
     for index, (tag, classes, attrs, at, parent, after) in enumerate(shape.elements):
         above = shape.elements[parent] if parent is not None else None
+        beside = copy_beside_code(shape, index)
         for name in classes:
-            if name not in PLACED_CLASSES:
+            if name not in PLACED_CLASSES or (name == "copy" and beside):
                 continue
             element, companions, parents, needs, first = PLACED_CLASSES[name]
             fits = any(wanted == "*" or (above is None if wanted == "" else above is not None and (
@@ -2920,9 +2970,9 @@ def placement_pin(shape: PageScan, where: str, logo_alt: str | None) -> None:
                                      for wanted in parents)
                 raise BuildError(f"{where}: the class name {name!r} {source_at(at)} is outside its pinned place; a "
                                  "stylesheet rule places an element with it out of its source order, so a page source "
-                                 f"carries it only on {place}, {'first ' if first else ''}inside {inside} "
-                                 "(PLACED_CLASSES)")
-        if "data-copy" in attrs and (tag != "button" or "copy" not in classes or above is None
+                                 f"carries it only on {place}, {'first ' if first else ''}inside {inside}"
+                                 f"{COPY_BESIDE_PLACE if name == 'copy' else ''} (PLACED_CLASSES)")
+        if "data-copy" in attrs and not beside and (tag != "button" or "copy" not in classes or above is None
                                      or attrs["data-copy"] != above[2].get("id")
                                      or any(child[4] == index for child in shape.elements)
                                      or "".join(shape.own_texts.get(index, [])) != "Copy"):
@@ -3234,8 +3284,8 @@ def file_kb(root: Path, name: str) -> str:
 
 
 def file_sha256(root: Path, name: str) -> str:
-    """The SHA-256 checksum of a download as saved, in lower-case hexadecimal: the value the install page
-    shows under the download's link, so a reader can check the file (site template 1.2, install page rules)."""
+    """The SHA-256 checksum of a download as saved, in lower-case hexadecimal: the value that zip_size() compares
+    with the checksum of the release record."""
     path = root / DOWNLOADS / name
     require_input_folders(root, DOWNLOADS / name)
     try:
@@ -3251,28 +3301,20 @@ def file_sha256(root: Path, name: str) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-class SectionCounter(HTMLParser):
-    """The number of assistant setup sections in install page markup: each h3 start tag with an id attribute, read
-    with html.parser, so an h3 inside an HTML comment does not count and the count agrees with the h3 elements that
-    tools/check-install-page.py reads on the built page (its route_checked holds every h3 to a family id)."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.count = 0
-
-    def handle_starttag(self, tag: str, attrs) -> None:
-        if tag == "h3" and any(name == "id" for name, _ in attrs):
-            self.count += 1
-
-    def handle_startendtag(self, tag: str, attrs) -> None:
-        self.handle_starttag(tag, attrs)
-
-
-def assistant_sections(markup: str) -> int:
-    counter = SectionCounter()
-    counter.feed(markup)
-    counter.close()
-    return counter.count
+def zip_size(root: Path, release: dict) -> str:
+    """What the install page's download button says of the skill zip (size.zip): "zip, N KB", with N KB as file_kb()
+    gives it for the zip of the release hosted under site/downloads/, when release.json holds a published checksum
+    and that file has it as its SHA-256; otherwise "zip" alone, with no size: while the checksum is the zero
+    placeholder, while nothing has the zip's name there, and while the file there has another SHA-256. With a
+    published checksum, an entry of that name that is not a regular file, such as a folder or a symbolic link, raises
+    Unreadable (exit 3), as file_sha256() reads it."""
+    name = release["release.zip_name"]
+    if release["release.checksum"] == PLACEHOLDER_CHECKSUM:
+        return "zip"
+    require_input_folders(root, DOWNLOADS / name)
+    if not os.path.lexists(root / DOWNLOADS / name) or file_sha256(root, name) != release["release.checksum"]:
+        return "zip"
+    return f"zip, {file_kb(root, name)}"
 
 
 def file_chars(root: Path, name: str) -> str:
@@ -3363,27 +3405,17 @@ def build(
     _, channel_sections = parse_sections(read_text(root, REFS / "context-modes.md"), str(REFS / "context-modes.md"))
     _, checklist_sections = parse_sections(read_text(root, REFS / "qa-checklist.md"), str(REFS / "qa-checklist.md"))
     instructions = read_text(root, DOWNLOADS / "cleanlanguage-instructions.md").rstrip("\n")
-    # Each AI chat assistant has its own setup section on the install page, an h3 with an id (the five per-assistant
-    # pages folded into /install/ under site template 1.2); the home page counts them. The count reads the source
-    # with html.parser, as tools/check-install-page.py reads the built page, so an h3 inside an HTML comment does not
-    # count and the 2 readings agree.
-    families = assistant_sections(read_text(root, SRC / "pages" / "install.html"))
-    if families == 0:
-        raise BuildError("site-src/pages/install.html holds no assistant setup section (an h3 with an id); the home page would read 0 assistants")
     values = {
         "base": base,
         **release,
+        "size.zip": zip_size(root, release),
         "size.full": file_kb(root, "cleanlanguage-instructions.md"),
         "size.11k": file_kb(root, "cleanlanguage-instructions-11k.md"),
         "size.8k": file_kb(root, "cleanlanguage-instructions-8k.md"),
-        "sum.full": file_sha256(root, "cleanlanguage-instructions.md"),
-        "sum.11k": file_sha256(root, "cleanlanguage-instructions-11k.md"),
-        "sum.8k": file_sha256(root, "cleanlanguage-instructions-8k.md"),
         "chars.full": file_chars(root, "cleanlanguage-instructions.md"),
         "count.examples": str(example_count),
         "count.channels": str(len(channel_sections)),
         "count.modes": str(operating_mode_count(root)),
-        "count.families": str(families),
         "examples": examples_html,
         "channels": render_reference_sections(channel_sections, "", "Channel", str(REFS / "context-modes.md")),
         "checklist": render_clauses(checklist_sections, str(REFS / "qa-checklist.md")),

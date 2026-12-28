@@ -27,10 +27,12 @@ What it updates
   byte of the file. An ``INSTALL.md`` that is missing or does not carry the
   sentence exactly once is refused (exit 2) before any write.
 * The generated pages under ``site/``, regenerated in-process by
-  ``tools/build-site.py`` with those values: the download blocks of the install
-  and verify pages, their version labels, the displayed checksum and the
-  version named beside it, the file names in the hash commands, the install
-  page's example file name, and any other page that shows a release value.
+  ``tools/build-site.py`` with those values: the download block of the verify
+  page, its version label, the displayed checksum and the version named
+  beside it, the plugin section of the verify page (the release it names,
+  the plugin zip link and the ``SHA256SUMS`` link), the download links of the
+  install page and the size that its download button states, if any, the file
+  names in the hash commands, and any other page that shows a release value.
 * ``site-src/site.json``: the ``modified`` date of every indexable page whose
   output this run changes, set to ``--date``, so the regenerated page carries
   that ``article:modified_time`` and JSON-LD ``dateModified`` and the
@@ -225,7 +227,7 @@ PLACEHOLDER = "0" * 64
 NEAR_PLACEHOLDER_ZEROS = 56
 # The sentence of INSTALL.md on what the plugin install command installs, with the release number as its 1 group,
 # which install_doc sets to --version and check 10 of tools/check-release-links.py holds to the SKILL.md version, in
-# INSTALL.md and on the built install page; the comment at this pattern in that gate says what the rule does not
+# INSTALL.md and on the built verify page; the comment at this pattern in that gate says what the rule does not
 # see. tools/set-release-links.py and tools/check-release-links.py carry this pattern with the same text;
 # tools/test-release-links.py holds the 2 equal.
 PLUGIN_SENTENCE = re.compile(r"The install command installs the plugin from the exact commit of release (\S+) that "

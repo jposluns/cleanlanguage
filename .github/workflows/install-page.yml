@@ -1,8 +1,7 @@
 name: Install page
 
-# Checks that the install page links each AI family's route section with visible
-# buttons, that its general part holds the 1 step list, not hidden, and that each
-# route section holds a verified line and a paragraph, all in the static markup.
+# Checks the static markup of the install page against its outline,
+# tools/install-page-outline.txt, with its head, its headers and its redirects.
 # See tools/check-install-page.py for what it proves and does not prove.
 
 on:
@@ -41,6 +40,14 @@ on:
       - "tools/check-baseline-pin.py"
       - "tools/test-install-page.py"
       - "tools/install-page-rules.txt"
+      - "tools/install-page-outline.txt"
+      - "tools/build-site.py"
+      - "INSTALL.md"
+      - "site-src/**"
+      - "cleanlanguage/skills/cleanlanguage/SKILL.md"
+      - "cleanlanguage/skills/cleanlanguage/references/**"
+      - "tools/sitemap-config.json"
+      - "tools/vendor/**"
       - "tools/check-python-version.py"
       - ".python-version"
       - ".github/workflows/install-page.yml"
@@ -81,6 +88,14 @@ on:
       - "tools/check-baseline-pin.py"
       - "tools/test-install-page.py"
       - "tools/install-page-rules.txt"
+      - "tools/install-page-outline.txt"
+      - "tools/build-site.py"
+      - "INSTALL.md"
+      - "site-src/**"
+      - "cleanlanguage/skills/cleanlanguage/SKILL.md"
+      - "cleanlanguage/skills/cleanlanguage/references/**"
+      - "tools/sitemap-config.json"
+      - "tools/vendor/**"
       - "tools/check-python-version.py"
       - ".python-version"
       - ".github/workflows/install-page.yml"

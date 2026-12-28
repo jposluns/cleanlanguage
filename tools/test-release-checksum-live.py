@@ -5743,7 +5743,7 @@ class ConditionalPassTest(unittest.TestCase):
                          f"page names release v{CURRENT} as published; from version {CURRENT} the site hosts a "
                          f"published release with its flat zip under site/downloads/\n")
 
-    # --- The GitHub plugin zip the install page links to ---------------------
+    # --- The GitHub plugin zip the verify page links to ----------------------
 
     def github_zip_case(self, assets):
         """The published state of release CURRENT, unhosted, with CURRENT taken as the first plugin release, the
