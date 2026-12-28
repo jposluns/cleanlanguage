@@ -62,7 +62,9 @@ What it verifies
    an HTML page, ``site/_redirects``, ``site/_headers``,
    ``site/downloads/SHA256SUMS`` or the stylesheet as ``tools/build-site.py``
    writes it at base /, ``site/assets/site.css``, and, while a draft is
-   staged, at the draft's base, such as ``site/draft/assets/site.css``.
+   staged (staged_draft) at a base that out_dir_for of
+   ``tools/build-site.py`` accepts, at that base, such as
+   ``site/draft/assets/site.css``.
 7. ``site-src/release.json``, the 1 source of every version string the
    generated pages show, names the same version, the tag ``v<version>``, and a
    well-formed checksum that is the zero placeholder or not close to it: a
@@ -189,11 +191,12 @@ What it verifies
    paired layout the latter 2 are the skill-side lines below. In every
    state, each other line of ``site/_redirects`` that names the repository
    (REPOSITORY_NAME: ``jposluns/cleanlanguage`` in any letter case, with or
-   without ``.git``, before a slash, ``?``, ``#``, white space or the end of
-   the line, in a comment line too; only this spelling is read, so not the
-   name with its slash encoded) is a failure that gives its line number, so
-   in the
-   paired pre-tag window no line may name it. While
+   without ``.git``, not directly after an ASCII letter, an ASCII digit or a
+   hyphen, so not in ``xjposluns/cleanlanguage``, the slug of another
+   owner, and before a slash, ``?``, ``#``, white space or the end of the
+   line, in a comment line too; only this spelling is read, so not the name
+   with its slash encoded) is a failure that gives its line number, so in
+   the paired pre-tag window no line may name it. While
    SHA256SUMS is absent
    nothing is hosted (the unhosted state): no entry of either family, a file
    or a folder (a symbolic link under ``site/`` exits 3), may be in
@@ -466,10 +469,12 @@ FLAT_SIDE = re.compile(r"cleanlanguage-flat-((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*
 # entries of site/downloads/, and the pattern of the family's zip name written out bare, which main holds to the
 # SKILL.md version as check 6 says; None for the skill zip, whose bare name ZIP_NAME reads.
 HOSTED_FAMILIES = ((SKILL_SIDE, None), (PLUGIN_SIDE, PLUGIN_ZIP_NAME), (FLAT_SIDE, FLAT_ZIP_NAME))
-# The repository's slug in any letter case, as short_path_problems reads it in a line of site/_redirects: with or
-# without .git, before a slash, a question mark, a number sign, white space or the end of the line. Only this
-# spelling is read, so not the name with its slash encoded.
-REPOSITORY_NAME = re.compile(r"jposluns/cleanlanguage(?:\.git)?(?![^/?#\s])", re.I)
+# The repository's slug in any letter case, as short_path_problems reads it in a line of site/_redirects: not
+# directly after an ASCII letter, an ASCII digit or a hyphen, so not in xjposluns/cleanlanguage or
+# x-jposluns/cleanlanguage, the slug of another owner; with or without .git; and before a slash, a question mark, a
+# number sign, white space or the end of the line. Only this spelling is read, so not the name with its slash
+# encoded.
+REPOSITORY_NAME = re.compile(r"(?<!(?-i:[A-Za-z0-9-]))jposluns/cleanlanguage(?:\.git)?(?![^/?#\s])", re.I)
 # What main adds to a finding in a file that neither tool of the closing advice writes.
 HAND_NOTE = ("; neither tools/set-release-links.py nor tools/build-site.py writes {file}, so the advice below does not "
              "correct it: correct {file} by hand, or correct the source that the tool that writes {file} copies it "
@@ -1564,12 +1569,15 @@ def rendered_verify_page() -> bytes:
 
 
 def staged_draft() -> str | None:
-    """The base path site-src/site.json names when it is not /, which means a draft is staged, or None. The gate
-    renders the live verify page at base / from the sources, the draft's changes included, while tools/build-site.py
-    and tools/set-release-links.py write the draft's pages and not that page, so this selects the advice for that
-    page's equality with the render (check_release_source) and never the verdict. None also
-    when the file cannot be read or names no base as a string, so the advice is as without a draft; the generator
-    refuses a site.json it cannot read (exit 3)."""
+    """The base path site-src/site.json names when it is not /, which means a draft is staged, or None. It has 2
+    uses, and neither changes the verdict. main reads it to tell which stylesheet beside site/assets/site.css
+    gets no hand note (HAND_NOTE): assets/site.css below the folder of a base that out_dir_for of
+    tools/build-site.py accepts. The gate renders the live verify page at base / from the sources, the draft's
+    changes included, while tools/build-site.py and tools/set-release-links.py write the draft's pages and not
+    that page, so check_release_source reads it to select the advice for that page's equality with the render.
+    None also when the file is not a regular file, cannot be read, is not JSON, is nested too deeply for
+    json.loads to read (RecursionError) or names no base as a string, so the note and the advice are as without
+    a draft; a render of the verify page that fails on that file exits 3 (rendered_verify_page)."""
     import json
 
     site_json = REPO_ROOT / "site-src" / "site.json"
@@ -1577,7 +1585,7 @@ def staged_draft() -> str | None:
         if not stat.S_ISREG(os.lstat(site_json).st_mode):
             return None
         config = json.loads(site_json.read_text(encoding="utf-8", errors="strict"))
-    except (OSError, UnicodeError, ValueError):
+    except (OSError, UnicodeError, ValueError, RecursionError):  # JSONDecodeError is a ValueError
         return None
     base = config.get("base") if isinstance(config, dict) else None
     return base if isinstance(base, str) and base != "/" else None

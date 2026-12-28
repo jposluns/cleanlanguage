@@ -40,8 +40,9 @@ each refusal, which leaves every file as it was. They pin checks 1, 2, 3 and
 6 on the files under ``site/`` that are no page, with the note on a file that
 neither tool of the closing advice writes (EveryFileTest), the failure of a
 line of ``site/_redirects`` that names the repository beside the lines
-demanded (HostedPairTest), and the refusal of a SKILL.md version that is not
-in canonical form (VersionParseTest). They run
+demanded (HostedPairTest), the refusal of a SKILL.md version that is not
+in canonical form (VersionParseTest), and the exit 3, in 1 line, on a
+``site-src/site.json`` nested too deeply to read (WholePageTest). They run
 offline with the standard library: the fixtures patch each module's file paths,
 and the writer tests run it on a copy of the generator's inputs under $TMPDIR.
 """
@@ -3391,6 +3392,24 @@ class WholePageTest(unittest.TestCase):
         self.assertNotIn("a draft is staged", output)
         self.assertNotIn("Promotion", output)
 
+    def test_a_site_json_nested_too_deeply_exits_3(self):
+        # site-src/site.json as 200,000 nested arrays, which json.loads does not read (RecursionError): the gate,
+        # run as a process on the copy, exits 3 with 1 line on standard error, which says that tools/build-site.py
+        # could not render the verify page, with no traceback and nothing on standard output, and staged_draft
+        # gives None.
+        (self.root / "site-src/site.json").write_text("[" * 200000 + "]" * 200000, encoding="utf-8")
+        shutil.copyfile(MODULE_PATH, self.root / "tools/check-release-links.py")
+        result = subprocess.run([sys.executable, "-I", str(self.root / "tools/check-release-links.py")],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
+        self.assertEqual(result.stdout, "")
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(result.stderr.count("\n"), 1, result.stderr)
+        self.assertTrue(result.stderr.startswith("check-release-links: tools/build-site.py could not render the "
+                                                 "verify page: RecursionError"), result.stderr)
+        with unittest.mock.patch.object(gate, "REPO_ROOT", self.root):
+            self.assertIsNone(gate.staged_draft())
+
 
 class WorkflowPathsTest(unittest.TestCase):
     """The offline gate holds the verify page to the generator's render, so
@@ -4222,8 +4241,10 @@ class HostedPairTest(unittest.TestCase):
         # In the paired pre-tag window the writer writes no line to the repository, so each line that names it
         # fails, whatever its source and target: the published .sha256 of the release due, the same address in
         # other letter case, a comment, another host that serves the repository, the published zip, the release
-        # page, and the name before .git, a blank, a question mark and a number sign. The line is the 6th of the
-        # file. A line that names another repository, whose name goes on, or the name with its slash encoded passes.
+        # page, the name before .git, a blank, a question mark and a number sign, and the name after a host with no
+        # scheme and after the colon of an SSH address. The line is the 6th of the file. A line that names another
+        # repository, whose name goes on, another owner, whose name ends in jposluns after a letter or a hyphen, or
+        # the name with its slash encoded passes.
         release = URL.format(v="1.0.14")
         for line, named in ((f"/checksum {release}.sha256 302", True),
                             ("# https://github.com/jposluns/cleanlanguage", True),
@@ -4236,8 +4257,12 @@ class HostedPairTest(unittest.TestCase):
                             ("/repo https://github.com/jposluns/cleanlanguage 302", True),
                             ("/issues https://github.com/jposluns/cleanlanguage?tab=readme 302", True),
                             ("/readme https://github.com/jposluns/cleanlanguage#readme 302", True),
+                            ("# github.com/jposluns/cleanlanguage", True),
+                            ("# git clone git@github.com:jposluns/cleanlanguage.git", True),
                             ("/site https://github.com/jposluns/cleanlanguage-site 302", False),
                             ("/pages https://github.com/jposluns/cleanlanguage.github.io 302", False),
+                            ("/other https://github.com/xjposluns/cleanlanguage 302", False),
+                            ("/other https://github.com/x-jposluns/cleanlanguage 302", False),
                             ("/repo https://github.com/jposluns%2Fcleanlanguage 302", False)):
             with self.subTest(line):
                 self.tearDown()
@@ -4892,7 +4917,7 @@ class EveryFileTest(unittest.TestCase):
     def test_the_hand_note_is_on_no_page_and_no_file_that_a_tool_writes(self):
         # A finding on a page, in the stylesheet that the generator writes and in site/_redirects, which the writer
         # writes, carries no note that the file is corrected by hand. site/deep/assets/site.css carries it, unless
-        # /deep/ is the base of a staged draft.
+        # /deep/ is the base of a staged draft; with a base that the generator refuses, it carries it.
         for relative in ("old/index.html", "assets/site.css"):
             with self.subTest(relative):
                 self.tearDown()
@@ -4911,6 +4936,18 @@ class EveryFileTest(unittest.TestCase):
         self.assertEqual(code, 1, output)
         self.assertIn(self.names("site/deep/assets/site.css", "cleanlanguage-1.0.13.zip") + "\n", output)
         self.assertNotIn("by hand", output)
+        # With a base that out_dir_for of tools/build-site.py refuses, though strip("/") of it gives deep, the
+        # finding in site/deep/assets/site.css carries the note.
+        generator_spec = importlib.util.spec_from_file_location("build_site_for_hand_note", gate.GENERATOR)
+        generator = importlib.util.module_from_spec(generator_spec)
+        generator_spec.loader.exec_module(generator)
+        self.assertEqual(generator.out_dir_for("/deep/"), Path("site/deep"))
+        for base in ("/deep", "deep/", "deep", "//deep//"):
+            with self.subTest(base):
+                with self.assertRaises(generator.Unreadable):
+                    generator.out_dir_for(base)
+                self.write(gate.REPO_ROOT / "site-src/site.json", json.dumps({"base": base}))
+                self.assert_named("site/deep/assets/site.css", "cleanlanguage-1.0.13.zip")
         self.tearDown()
         self.setUp()
         self.paired()

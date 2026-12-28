@@ -23,28 +23,28 @@ repository, jposluns/cleanlanguage in any letter case, in a comment
 line too, fails with its line number, unless it is 1 of the short
 path lines that check 9 demands; the remedy is to remove the line.
 The rule does not report another repository whose name starts so,
-such as jposluns/cleanlanguage-site, or an encoded slash.
+such as jposluns/cleanlanguage-site, the name directly after an ASCII
+letter or digit or a hyphen, as in xjposluns/cleanlanguage, or an
+encoded slash.
 
 A first Version: line of SKILL.md that is X.Y.Z but not in canonical
 form, a number with a leading zero or with more digits than int()
 reads, passed the version parse. It now exits 3 before the site walk,
 with 1 fixed line. tools/skill-version.py still reads such a version,
-so comments in 6 files under tools/ and in 1 workflow that said that
-the readers of that line agree now name this exception.
+so comments in 6 files under tools/, that file among them, and in 1
+workflow that said that the readers agree now name this exception;
+tools/test-check-plugin-distribution.py holds that file's new digest.
 
-What the check leaves out or cannot see, as its docstring says: it
-does not read an entry of site/downloads/ whose whole name is a zip or
-.zip.sha256 sidecar name of a hosted family, which check 9 holds. A
-file that is not UTF-8 still exits 3 when its name ends .html or has
-no ending and does not start with a dot; any other such file is
-searched as bytes, so a name in UTF-16 or in compressed data is not
-found. The disclosure page now says only of each check's comparison of
-the verify page that it does not read the files that the page loads.
+As its docstring says, the check does not read an entry of
+site/downloads/ whose whole name is a zip or .zip.sha256 sidecar name
+of a hosted family, which check 9 holds. A file that is not UTF-8
+still exits 3 when its name ends .html or has no ending and does not
+start with a dot; any other is searched as bytes, so a name in UTF-16
+or in compressed data is not found. site-src/pages/disclosure.html
+and the built page now say only of each check's comparison of the
+verify page that it does not read the files that the page loads.
 
-tools/test-release-links.py gains 11 cases: 7 in the new
-EveryFileTest, 3 in HostedPairTest on lines of site/_redirects and 1
-in VersionParseTest. 2 cases change: in HostedFlatStatesTest a
-site/_headers rule for a flat zip that is not hosted now fails this
-check as well as check 7 of tools/check-headers.py, and in
-PairedWriterTest the writer must also refuse a version that ends with
-a dot. A comment of a 3rd case and the header docstring are corrected.
+tools/test-release-links.py gains 12 cases: 7 in the new EveryFileTest,
+3 in HostedPairTest and 1 each in VersionParseTest and WholePageTest.
+2 cases change, in HostedFlatStatesTest and PairedWriterTest; a comment
+of a 3rd case and the header docstring are corrected.

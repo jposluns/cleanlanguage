@@ -19,7 +19,9 @@
 # What it does, in order:
 #
 #   1. Reads the version from the first Version: line in cleanlanguage/skills/cleanlanguage/SKILL.md
-#      at HEAD and requires a bare X.Y.Z, the same rule the release gates apply;
+#      at HEAD and requires a bare X.Y.Z, the rule the 2 release gates apply
+#      (tools/check-release-links.py also refuses an X.Y.Z that is not in
+#      canonical form, such as 01.0.14);
 #      with --tag, fails unless the tag is v<version>. Also requires the
 #      skill name line and at least 1 Markdown reference, the 2 structural
 #      checks the previous inline validation enforced. Reads the Released line
