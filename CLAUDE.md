@@ -63,21 +63,25 @@ holds for either run, and the merge record holds 1 line for each condition.
    exact head to be merged.
 2. The record, which this project cannot write, names
    `tools/run_all_checks.sh`, the full id of that commit, the user of the
-   run, which is not root, and an end at most 24 hours before the merge,
-   since the battery reads the clock and the network.
+   run and its effective user id, which is not 0, and an end at most 24
+   hours before the merge, since the battery reads the clock and the
+   network.
 3. That record, and that of every other run of that commit that those notes
    or the host's list of runs show, shows exit 0 and a log that ends with
    `==> every command passed`, or exit 1 and a log that ends with
    `==> 1 of the commands failed:` and, indented, only
    `python3 -I tools/check-release-checksum-live.py (exit 2)`; so each
    command of the script ran and has its result. A run with no finished
-   record fails this condition.
-4. Before the merge the orchestrator runs, on that commit,
+   record fails this condition, and so does that list when it cannot be
+   read.
+4. Directly before the merge, after every other step of it, the
+   orchestrator runs on its own host, on that commit,
    `python3 -I tools/check-release-checksum-live.py` and
    `python3 -I tools/check-security-txt.py`, whatever a record shows, and
    each command whose output in a record says, in any words, that it
    skipped a test, and sees exit 0 from each. A case name that only holds
-   the word skipped is no such statement.
+   the word skipped is no such statement. Residual: a repeat that skips
+   again can exit 0, as in a local run.
 5. After the merge, if the tree that landed differs from the tested one, the
    orchestrator at once runs the battery on the landed commit; if that
    fails, a revert or a repair lands before any other merge.
