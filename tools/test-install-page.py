@@ -2,7 +2,7 @@
 """Tests for tools/check-install-page.py: the install page's contract and the site-wide policy.
 
 Each case copies the gate and the files it reads into a temporary repository
-(under $TMPDIR) and, the committed tree aside, applies 1 fault there: it
+(under $TMPDIR) and, the copy with no edit aside, applies 1 fault there: it
 changes or removes the install page, site/_headers,
 site/_redirects, .baseline/pin.toml, the copy of the gate,
 tools/check-headers.py or tools/check-inline-code.py (in 2 cases as another
@@ -615,7 +615,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "6bfb9168c22862db7ecbd0c8d0f96e84a84b98d907c5103ad030e4405a6a067b"
+GATE_SHA256 = "5fd3a1fb73337e67f9b899fb8bb0e45644fb4abea2ba771038b251226a56e21e"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -781,7 +781,7 @@ NO_BUTTON = "a elements with the id get, not 1, the download button"
 HOSTED = "the hosted zip of release"
 FILE_SIZE = "the line of the link /downloads/"
 OVER_LIMIT = " characters, more than "
-NO_SIZE = "; the page states its size or its limit."
+NO_SIZE = "; this gate reads its size."
 HASH_COMMAND = "pre#{} does not stand once, or is not `"
 SUM_LINK = "the page links a .sha256 file"
 OTHER_SUM = "not the checksum file of the skill zip of release v"
@@ -4697,8 +4697,8 @@ def pin_value(value) -> str:
         return f"path {value.relative_to(REPO_ROOT)}" if value.is_relative_to(REPO_ROOT) else f"path {value}"
     if plain_data(value):
         return repr(value)
-    raise UnpinnableValue(f"its value, an object of {type(value).__module__}.{type(value).__qualname__}, is not plain "
-                          "data, a pattern, a module, a class or a path")
+    raise UnpinnableValue(f"pin_value() does not write its value, whose type names itself "
+                          f"{type(value).__module__}.{type(value).__qualname__}")
 
 
 def reader_pin_text(statement: ast.stmt, value) -> str:
@@ -4730,8 +4730,8 @@ def reader_pin_problems(source: bytes | None = None) -> list[str]:
     unless the names that reader_names() gives are READER_NAMES and READER_GLOBALS, naming each list and each name that
     it lacks or holds more; unless READER_SHA256 holds exactly those names, naming each name that it lacks or holds
     more; for a star import; for each name that the source binds other than exactly once, at the line of a statement
-    at its top level; for each function that the loaded gate binds, under its wrappers (__wrapped__), to anything but
-    the function
+    at its top level; for each function whose lookup in the loaded gate gives, under its wrappers (__wrapped__),
+    anything but the function
     that its def makes: a function, with that def's own code object, the gate's globals and no closure; for each name
     whose value pin_value() refuses (UnpinnableValue); and for each name whose reader_pin_text() does not hash to its
     digest in READER_SHA256. In place of all of these, 1 problem that names the error, if reading the source or loading
@@ -4779,8 +4779,9 @@ def reader_pin_problems(source: bytes | None = None) -> list[str]:
                 function = function.__wrapped__
             if not (len(made) == 1 and isinstance(function, types.FunctionType) and function.__code__ is made[0]
                     and function.__globals__ is vars(gate) and function.__closure__ is None):
-                problems.append(f"the loaded gate binds {name} to {value!r}, which is not, under its wrappers, the "
-                                f"function that its def at line {statement.lineno} makes")
+                problems.append(f"the lookup of {name} in the loaded gate gives {value!r}, which this test cannot show "
+                                "to be, under its wrappers, the function that its def at line "
+                                f"{statement.lineno} makes")
         try:
             text = reader_pin_text(statement, value)
         except UnpinnableValue as error:
@@ -6223,8 +6224,8 @@ def control_problems() -> list[str]:
             ("other globals", lambda function, held: types.FunctionType(
                 function.__code__, dict(held), function.__name__, function.__defaults__))):
         expect(f"reader_pin_problems() with {READER_ROOT} bound to a function with {what}", reader_pin_problems,
-               [(f"the loaded gate binds {READER_ROOT} to ",
-                 ", which is not, under its wrappers, the function that its def at line ")],
+               [(f"the lookup of {READER_ROOT} in the loaded gate gives ",
+                 ", which this test cannot show to be, under its wrappers, the function that its def at line ")],
                load_gate=loading_with(change))
     expect("pin_value_problems() with builders that return their source", pin_value_problems,
            [(f"{label}, {name}() of tools/{GATE.name}, is not in the layout", "")
@@ -7156,8 +7157,9 @@ def each_name_control_problems(names: tuple[str, ...] | None = None) -> list[str
                  "closure", lambda function, space: type("QzFunction", (), {
                      "__code__": function.__code__, "__globals__": space, "__closure__": None})())):
             expect(f"reader_pin_problems() with {name} bound, under its wrappers, to {what}", reader_pin_problems,
-                   [(f"the loaded gate binds {name} to ",
-                     f", which is not, under its wrappers, the function that its def at line {line} makes")],
+                   [(f"the lookup of {name} in the loaded gate gives ",
+                     ", which this test cannot show to be, under its wrappers, the function that its def at line "
+                     f"{line} makes")],
                    load_gate=rebinding(name, change, inside=True))
     if names is not None:
         return problems

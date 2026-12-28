@@ -900,7 +900,7 @@ Exit codes:
      block, a size, the hash of the download, a fold, an id or a part that a reader must see), a retired attribute, inline code, asset token,
      stylesheet, load path, pinned load, page attribute pin, page tag pin, html or body attribute,
      doctype, end tag order, stray </p>, parent of a table part, header, redirect, meta, link or base discipline, or server entry point regressed; or
-     a file under site/downloads/ whose size or limit the page states is missing, is not a regular file or could not be
+     a file under site/downloads/ whose size this gate reads is missing, is not a regular file or could not be
      read (size_problems), site/downloads/ could not be listed (row_kind_problems), or a
      folder under site/ could not be listed (occupied): each is reported as a problem, failing closed
   3  site/install/index.html, site/_headers, site/_redirects, site-src/release.json or tools/install-page-outline.txt
@@ -2737,7 +2737,7 @@ def size_problems(where: str, parser: PageParser) -> list[str]:
             except UnicodeError as error:
                 data, why = None, f"could not be read as UTF-8: {error}"
         if data is None:
-            problems.append(f"{where}: site/downloads/{name} {why}; the page states its size or its limit.")
+            problems.append(f"{where}: site/downloads/{name} {why}; this gate reads its size.")
             continue
         if limit is not None and len(text) > limit:
             problems.append(f"{where}: site/downloads/{name} holds {len(text):,} characters, more than {limit:,}.")
