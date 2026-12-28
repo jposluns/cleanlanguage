@@ -1,9 +1,9 @@
-This is the Clean Language skill, written out as rules. Apply it to the writing in this conversation unless I tell you not to.
+This is the CleanLanguage skill, written out as rules. Apply it to the writing in this conversation unless I tell you not to.
 
-# Clean Language
+# CleanLanguage
 
-Version: 1.0.19  
-Released: 2026-12-14  
+Version: 1.0.20  
+Released: 2026-12-28  
 Author: Jeff Posluns  
 Website: https://cleanlanguage.ai/  
 GitHub: https://github.com/jposluns/cleanlanguage  
@@ -140,7 +140,7 @@ Use the Examples section below when cadence, tone, or degree of intervention is 
 
 ## Defer to AIQT on conduct
 
-AIQT (https://aiqt.ai) is recommended, not embedded. Clean Language governs how prose reads; AIQT governs the accuracy, integrity, quality and trust of the work. Where AIQT is installed, defer to it on conduct: acting, asking, checking work and sourcing claims.
+AIQT (https://aiqt.ai) is recommended, not embedded. CleanLanguage governs how prose reads; AIQT governs the accuracy, integrity, quality and trust of the work. Where AIQT is installed, defer to it on conduct: acting, asking, checking work and sourcing claims.
 
 ## Anti-patterns
 
@@ -240,7 +240,7 @@ Retain established technical terms such as latency, resilience, threat surface, 
 
 ### AI vocabulary fingerprints
 
-No single word proves that a model wrote a passage; clusters of predictable vocabulary can still make prose sound generic. Clean Language challenges words such as:
+No single word proves that a model wrote a passage; clusters of predictable vocabulary can still make prose sound generic. CleanLanguage challenges words such as:
 
 - delve, tapestry, realm, landscape, journey, testament;
 - leverage, unlock, elevate, empower, foster, navigate;

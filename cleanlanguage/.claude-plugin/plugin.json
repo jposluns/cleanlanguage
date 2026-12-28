@@ -1,9 +1,9 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "cleanlanguage",
-  "displayName": "Clean Language",
-  "version": "1.0.19",
-  "description": "Draft, rewrite, proofread, adapt, and audit prose to the Clean Language editorial standard.",
+  "displayName": "CleanLanguage",
+  "version": "1.0.20",
+  "description": "Draft, rewrite, proofread, adapt, and audit prose to the CleanLanguage editorial standard.",
   "author": {
     "name": "Jeff Posluns",
     "url": "https://cleanlanguage.ai/"

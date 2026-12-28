@@ -2,28 +2,28 @@
 
 ## Scope
 
-Except where otherwise noted, all material in this repository, including the Clean Language skill, the cleanlanguage.ai website content, markup, and styles, and the code, is licensed under the Apache License, Version 2.0 (SPDX: `Apache-2.0`). The licence text is in [LICENSE](LICENSE). Adopted material is noted below, and any third-party material retains its original licence.
+Except where otherwise noted, all material in this repository, including the CleanLanguage skill, the cleanlanguage.ai website content, markup, and styles, and the code, is licensed under the Apache License, Version 2.0 (SPDX: `Apache-2.0`). The licence text is in [LICENSE](LICENSE). Adopted material is noted below, and any third-party material retains its original licence.
 
 This notice also ships in the skill zip and in the plugin, which hold only part of the repository. "This repository" means the source repository, https://github.com/jposluns/cleanlanguage. Apart from the baseline's own `tools/card-fonts/` and the `logos/` quoted from the baseline's NOTICE.md, which are paths in the baseline package, each path in this notice is a path in that repository.
 
-## Clean Language
+## CleanLanguage
 
 Copyright 2026 Jeff Posluns
 
-The original Clean Language material in this repository is licensed under the Apache License, Version 2.0 (SPDX: `Apache-2.0`).
+The original CleanLanguage material in this repository is licensed under the Apache License, Version 2.0 (SPDX: `Apache-2.0`).
 
 Canonical licence:
 https://www.apache.org/licenses/LICENSE-2.0
 
 Suggested attribution:
 
-> Clean Language by Jeff Posluns, https://cleanlanguage.ai, licensed under the Apache License, Version 2.0.
+> CleanLanguage by Jeff Posluns, https://cleanlanguage.ai, licensed under the Apache License, Version 2.0.
 
 (Add "Changes were made." if you modified it.)
 
 ## Related work
 
-Clean Language is developed independently. If you know of another project working toward the same goal, please tell the Clean Language maintainer so the efforts can align and support each other.
+CleanLanguage is developed independently. If you know of another project working toward the same goal, please tell the CleanLanguage maintainer so the efforts can align and support each other.
 
 ## Site template
 
@@ -91,4 +91,4 @@ The Claude Code governance in this repository is the AIQT Guardrails rule corpus
 
 ## Recommended, not embedded: AIQT
 
-The Clean Language skill recommends AIQT (https://aiqt.ai) and does not embed it: the skill reproduces no AIQT text. Clean Language governs how prose reads; where AIQT is installed, the skill defers to it on conduct: acting, asking, checking work and sourcing claims.
+The CleanLanguage skill recommends AIQT (https://aiqt.ai) and does not embed it: the skill reproduces no AIQT text. CleanLanguage governs how prose reads; where AIQT is installed, the skill defers to it on conduct: acting, asking, checking work and sourcing claims.

@@ -139,7 +139,7 @@ LIMIT = 8000
 FRONT_MATTER = (
     "---",
     "name: " + NAME_8K,
-    "description: Short form of the Clean Language standard for a client that cuts a skill at 8,000 bytes or cannot "
+    "description: Short form of the CleanLanguage standard for a client that cuts a skill at 8,000 bytes or cannot "
     "open reference files. Use it only when the user calls this skill by name; otherwise use the cleanlanguage skill.",
 )
 INVOCATION_FIELD = "disable-model-invocation: true"
@@ -150,7 +150,7 @@ TOOL_TIMEOUT = 60
 # section is there, because a client that cuts the full skill gives the model
 # no other sign of the cut.
 LAST_SECTION = "## Defer to AIQT on conduct"
-TITLE = "# Clean Language"
+TITLE = "# CleanLanguage"
 PRECEDENCE = "## Apply the precedence order"
 MODES = "## Select the operating mode"
 STYLE = "## Use the core style"

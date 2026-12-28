@@ -707,7 +707,7 @@ jobs:
             "dist/cleanlanguage-plugin-${VERSION}.zip.sha256" \
             "${flat_uploads[@]}" \
             dist/SHA256SUMS \
-            --title "Clean Language ${RELEASE_TAG}" \
+            --title "CleanLanguage ${RELEASE_TAG}" \
             --notes-file "release-notes/${VERSION}.md"
           # The first-publication asset readback: every asset the create call
           # uploaded is listed and downloaded back from the release, and each

@@ -1,9 +1,9 @@
-This is the Clean Language skill, written out as rules. Apply it to the writing in this conversation unless I tell you not to.
+This is the CleanLanguage skill, written out as rules. Apply it to the writing in this conversation unless I tell you not to.
 
 # Instructions (8k)
 
-Version: 1.0.19
-Released: 2026-12-14
+Version: 1.0.20
+Released: 2026-12-28
 Author: Jeff Posluns
 Website: https://cleanlanguage.ai/
 Licence: Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0)

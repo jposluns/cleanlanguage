@@ -96,7 +96,7 @@ all_files=("${canonical}" "${twin29}" "${eleven}" "${eight}")
 # Released value of the skill: the 4 files above, and under --update the short
 # skill as well.
 stamped_files=("${all_files[@]}")
-opening="This is the Clean Language skill, written out as rules. Apply it to the writing in this conversation unless I tell you not to."
+opening="This is the CleanLanguage skill, written out as rules. Apply it to the writing in this conversation unless I tell you not to."
 
 # The first Version: line is authoritative and must be a bare X.Y.Z, the same
 # strict rule the release gates apply. A malformed first line is rejected (empty

@@ -14,7 +14,7 @@ It removes common AI-writing patterns such as robotic tone, filler, contrast fra
 <p align="center">
   <a href="https://cleanlanguage.ai/install/">Install CleanLanguage</a> ·
   <a href="https://cleanlanguage.ai">Project website</a> ·
-  <a href="INSTALL.md">Repository installation guide</a>
+  <a href="INSTALL.md">Install guide</a>
 </p>
 
 ## What it does
@@ -38,7 +38,7 @@ CleanLanguage uses 1 canonical skill definition for Claude, ChatGPT, Gemini, Cop
 - **Copilot Studio:** create an agent and upload the full skill zip (recommended). **Microsoft 365 Copilot agent:** create the agent, paste `cleanlanguage-instructions-8k.md` as the instructions, and add the full standard as reference.
 - **Other AI systems:** use the portable instructions as custom instructions, project knowledge, or a system prompt.
 
-See [INSTALL.md](INSTALL.md) for complete setup instructions.
+See [INSTALL.md](INSTALL.md) for what each AI tool takes and a link to its help page.
 
 ## Usage examples
 
@@ -67,11 +67,11 @@ The package contains prose instructions, metadata, reference material, PNG and S
 
 ## Licence
 
-Except where otherwise noted, all material in this repository, including the Clean Language skill, the cleanlanguage.ai website content, markup, and styles, and the code, is licensed under the [Apache License, Version 2.0](https://www.apache.org/licenses/LICENSE-2.0) (SPDX: `Apache-2.0`). The licence text is in [LICENSE](LICENSE).
+Except where otherwise noted, all material in this repository, including the CleanLanguage skill, the cleanlanguage.ai website content, markup, and styles, and the code, is licensed under the [Apache License, Version 2.0](https://www.apache.org/licenses/LICENSE-2.0) (SPDX: `Apache-2.0`). The licence text is in [LICENSE](LICENSE).
 
 Suggested attribution:
 
-> Clean Language by Jeff Posluns, https://cleanlanguage.ai, licensed under the Apache License, Version 2.0.
+> CleanLanguage by Jeff Posluns, https://cleanlanguage.ai, licensed under the Apache License, Version 2.0.
 
 (Add "Changes were made." if you modified it.)
 

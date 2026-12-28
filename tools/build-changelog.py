@@ -103,7 +103,7 @@ FIRST = "1.0.16"
 HEADER = (
     "# Changelog\n"
     "\n"
-    f"This file lists the high-level changes in each release of Clean Language from version {FIRST},"
+    f"This file lists the high-level changes in each release of CleanLanguage from version {FIRST},"
     " newest first. Each section holds the release notes of 1 version.\n"
     "\n"
     "It is generated from the release notes in [`release-notes/`](release-notes/) by"
