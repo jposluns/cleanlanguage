@@ -15,8 +15,7 @@ The [releases page](https://github.com/jposluns/cleanlanguage/releases) lists ev
 - Added a flat zip, cleanlanguage-flat-1.0.20.zip, with its .sha256 checksum, for tools that ask for a zip with the files at its top level; SHA256SUMS still names only the skill zip and the plugin zip.
 - The Agent Plugins manifest of the plugin, cleanlanguage/plugin.json, now names the plugin icon under the logo and composerIcon keys of extensions.com.openai.interface; the icon files are unchanged.
 - INSTALL.md now says that the plugin install command of Claude Code installs the plugin from the exact commit of the release that the shared marketplace names, where it said a release zip pinned by its SHA-256 checksum, and it describes the short skill.
-- INSTALL.md now sends a Gemini user to a skill created in Gemini from the instructions file, where it gave the steps for a Gem; the new steps follow the help pages of Google and are not tried yet.
-- INSTALL.md now writes the project name as 1 word, CleanLanguage, no longer says not to unzip the download, lists what the install page of the website holds, and, for an upgrade from an old version, names the skill to remove by its internal name, clean-language.
+- INSTALL.md now gives the list of the install page of the website as text, with the AI tools, what each takes and a link to the help page of each, and no longer gives click steps for Claude, ChatGPT, Gemini, Copilot Studio and Microsoft 365 Copilot. It writes the project name as 1 word, CleanLanguage, and, for an upgrade from an old version, names the skill to remove by its internal name, clean-language.
 - NOTICE.md at the repository root and cleanlanguage/NOTICE.md, which ships in the skill zip, the flat zip and the plugin, now name the newer version of the shared site template in the site template section.
 
 ## 1.0.19

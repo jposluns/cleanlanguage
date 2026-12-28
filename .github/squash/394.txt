@@ -7,8 +7,16 @@ the version alone in both plugin manifests, which hold no date. Add
 release-notes/1.0.20.md and give CHANGELOG.md the matching section.
 The skill text is otherwise unchanged.
 
-INSTALL.md also puts right what the short skill leaves out: some rules
-of the full skill and much of what the reference files hold.
+INSTALL.md is written anew as the text form of the install page: the
+2 plugin lines for Claude Code, the table of the AI tools with what
+each takes and a link to its help page, the downloads and how to
+check them, the note on the skill's old internal name, and how to
+build the zip. The click steps for Claude, ChatGPT, Gemini, Copilot
+Studio and Microsoft 365 Copilot go, and so do the copy command for
+Claude Code and the commands for Gemini CLI. INSTALL.md also puts
+right what the short skill leaves out: some rules of the full skill
+and much of what the reference files hold. README.md follows in the
+2 lines that describe INSTALL.md.
 
 tools/set-release-links.py set version 1.0.20 and the v1.0.20 tag in
 site-src/release.json, the release number in the plugin sentence of
