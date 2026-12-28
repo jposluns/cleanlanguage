@@ -6,20 +6,19 @@ and in the hand-maintained 11k and 8k instructions downloads, and
 the version alone in both plugin manifests, which hold no date. Add
 release-notes/1.0.20.md and give CHANGELOG.md the matching section.
 
-Write the project name as 1 word, CleanLanguage, by the owner's
-ruling: in both SKILL.md files and references/anti-patterns.md, both
-plugin manifests, agents/openai.yaml, both NOTICE.md files, the
-licence section of README.md, the 4 instructions downloads, the
-first paragraph of CHANGELOG.md and the title
-of a release in release-skill.yml. No other word of the skill text
-changes. The tools that hold the name as the right one follow:
-build-portable-text.py, check-portable-text-sync.sh,
+Write the project name as 1 word, CleanLanguage, by the owner's ruling:
+in both SKILL.md files and references/anti-patterns.md, both plugin
+manifests, agents/openai.yaml, both NOTICE.md files, the licence section
+of README.md, the 4 instructions downloads, the first paragraph of
+CHANGELOG.md and the title of a release in release-skill.yml. No other
+word of the skill text changes. The tools that hold the name as the
+right one follow: build-portable-text.py, check-portable-text-sync.sh,
 check-standalone-skill.py, build-changelog.py and the 2 create calls
 that test-release-skill-workflow.py expects. The 2 words stay in the
 title of 3 SVG icon and logo files and in the 2 documents under
-.baseline/, which digests bind, in the name of the release workflow,
-in CLAUDE.md and .claude/rules/, in docstrings and test fixtures,
-and in older notes and landing texts.
+.baseline/, in the name of the release workflow, in CLAUDE.md and
+.claude/rules/, in docstrings and test fixtures, and in landing texts of
+earlier changes.
 
 INSTALL.md is written anew as the install guide: the 2 plugin lines
 for Claude Code, the table of the AI tools with what each takes and
