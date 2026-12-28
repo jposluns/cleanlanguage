@@ -1,0 +1,41 @@
+Run the suites in parts and drop wait -n from the pool (#396)
+
+tools/run_all_checks.sh no longer reaps its pool with wait -n. On bash
+5.3.9 that wait can miss the exit of a job that ends as the wait begins
+and then block until another job ends. The pool now looks at bash's job
+table and at the status receipts of its jobs, takes each ended job with
+a wait of its own process id, and pauses about 0.05 seconds after a
+look that finds no ended job. The pause is a subshell that holds a read
+with a time limit: with that read in the pool's own shell, a pool that
+read the table alone looped in 2 of 24 timed runs, and a TERM ended
+bash with SIGSEGV in 1 run of the suite. A pool whose remaining jobs
+are all stopped still ends with exit 1 and a named cause. The floor
+stays bash 5.1, since no older bash was run.
+
+The serial class shrinks from 4 commands to 2, the dry run and the
+version consumer tests, which write to this repository's git state.
+tools/test-release-package-dist.py and
+tools/test-release-dry-run-refs.py leave it and run in 2 and 3 parts,
+each a run line that names test classes. Their classes that reach this
+repository clone it with git clone --no-local or only read it. That
+they may run beside the 2 writers is read from the code; on a throwaway
+repository 383 such clones beside 1063 rounds of a worktree writer
+failed 0 times, and the 2 files were not run beside the writers.
+release-dry-run.yml runs the same 5 run texts as steps in place of 2.
+
+tools/test-run-all-checks.py gains 14 cases: 4 that fail on a wait -n
+in the script, 1 race case, and 9 that require every test class of a
+file in parts to be named exactly once. It pins the new digest of the
+script, and its stopped-pool case now also fails when the run goes on
+to the replay. tools/test-run-all-checks-term-stress.py says how its
+signal is timed and that the hang it reproduced was on the earlier
+pool.
+
+Measured on bash 5.3.9 at niceness 19: 500 very short jobs beside 1
+long one hung in 18 of 40 tries with wait -n -p and in 5 of 40 with
+every process id named. The race case failed in 2 of 3 runs on the
+earlier pool, and 18 runs of its script on the new pool hung 0 times.
+Each pause forks the shell once: while 8 jobs slept 30 seconds the new
+pool used 2.29 seconds of processor time and the earlier one 0.38.
+Estimated, not measured: the start order of the 5 parts and any time
+saved on a whole run.
