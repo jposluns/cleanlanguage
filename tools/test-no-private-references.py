@@ -17,9 +17,9 @@ kept apart, so a form in a file that is not text is read too. The test reads eac
 pair of adjacent lines joined at the line break, so a form split across a line break is read:
 the joined text is the first line without the spaces, tabs and carriage return at its end, then
 1 space, or nothing when that line ends in a hyphen, then the second line without the spaces and
-tabs at its start and without 1 run of a comment marker (#, //, *, >, ; or --) and the spaces and
-tabs after it. Only a form that starts on the first line and ends on the second is read there,
-so a form inside 1 line is reported once.
+tabs at its start and without 1 run of a comment marker (#, *, > or ;, or 2 or more slashes or
+hyphens) and the spaces and tabs after it. Only a form that starts on the first line and ends
+on the second is read there, so a form inside 1 line is reported once.
 
 A failure names the path, the line number, or the 2 line numbers of a form split across a line
 break, and the number of each form of the refused set that the line holds, and never the text it
@@ -468,7 +468,7 @@ class Cases(unittest.TestCase):
         for first, second in (("Fixed i_tem", "0 today."), ("Fixed i_tem-", "0 today."),
                               ("# Fixed i_tem  ", "#   0 today."), ("* Fixed i_tem\r", " * 0 today."),
                               ("Follows D_-", "0 today."), ("Follows D_-", "-- 0 today."),
-                              ("Fixed i_tem", "---\t0 today.")):
+                              ("Closes t_odo", "---\t0 today."), ("Fixed i_tem", "---\t0 today.")):
             with self.subTest(first=first, second=second):
                 self.put("notes.md", "First line.\n" + unmask(first) + "\n" + unmask(second) + "\n")
                 failures = self.scan()[0]

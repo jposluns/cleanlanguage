@@ -20,7 +20,7 @@ edit, and exit 0 where the gate passes it. Its
 site/_redirects and site/_headers, and the whole site/ that some cases copy,
 are put into the unhosted state (no hosted zip but that skill zip, whose size
 the page states, no .zip.sha256 sidecar, no
-SHA256SUMS and none of their lines), whatever state the committed tree is in,
+SHA256SUMS, and those 2 files as unhosted_text() gives them),
 so the line numbers the cases expect hold in both states. For check 7,
 cases add a page or a folder named as a source, a file, a folder or a link
 under site/assets/, copy the whole committed site/ over the copy, or add a
@@ -920,9 +920,10 @@ def release_zip_url(root: Path) -> str | None:
 
 
 def unhosted_text(relative: str) -> str:
-    """The committed text of relative in the unhosted state, whatever state the committed tree is in: site/_redirects
-    as unhosted_redirect_lines() derives it, site/_headers with no block whose URL pattern is 1 of HOSTED_RULE,
-    and any other file as committed. On a committed tree in the unhosted state this is the committed text, byte for
+    """The committed text of relative, but site/_redirects as unhosted_redirect_lines() derives it.
+    site/_headers loses only a block whose first line that is neither blank nor a comment is exactly /downloads/ and
+    SHA256SUMS or cleanlanguage-<x>.zip, with or without .sha256, and only where the file ends with a line feed.
+    On a committed tree in the unhosted state this is the committed text, byte for
     byte. make_root() and whole_site() write it, so every case reads the line numbers and the release lines of the
     unhosted site/_redirects in either state; tools/test-release-links.py and tools/test-build-site.py build the same
     state with their unhost()."""
@@ -1169,7 +1170,7 @@ def make_root(scratch: Path, files: list[str] = FILES) -> Path:
         (root / relative).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(REPO_ROOT / relative, root / relative)
         if relative in (REDIRECTS, HEADERS):
-            # The copy is in the unhosted state whatever state the committed tree is in (unhosted_text()).
+            # The 2 files as unhosted_text() gives them.
             (root / relative).write_bytes(unhosted_text(relative).encode("utf-8"))
     return root
 

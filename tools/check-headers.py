@@ -124,7 +124,10 @@ What it verifies
    (stray_problems), as the writer and check 9 refuse it. Residual: check 7
    holds only the owned rules, so a
    broader rule such as ``/downloads/*`` that sets ``Cache-Control`` on a
-   hosted file passes check 7. Before it reads a hosted file, check 7 reads
+   hosted file passes check 7. A rule whose pattern ``OWNED_PATTERN`` does
+   not match, such as ``/downloads//<name>`` or ``/downloads/./<name>``,
+   passes check 7 too, whether or
+   not ``<name>`` is hosted. Before it reads a hosted file, check 7 reads
    ``site/`` and ``site/downloads/`` with lstat, so a symbolic link there,
    also a broken one, or an entry that is not a folder exits 3, and it reads
    each listed name (``SHA256SUMS`` and every ``cleanlanguage*`` entry, the
