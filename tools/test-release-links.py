@@ -4241,10 +4241,12 @@ class HostedPairTest(unittest.TestCase):
         # In the paired pre-tag window the writer writes no line to the repository, so each line that names it
         # fails, whatever its source and target: the published .sha256 of the release due, the same address in
         # other letter case, a comment, another host that serves the repository, the published zip, the release
-        # page, the name before .git, a blank, a question mark and a number sign, and the name after a host with no
-        # scheme and after the colon of an SSH address. The line is the 6th of the file. A line that names another
-        # repository, whose name goes on, another owner, whose name ends in jposluns after a letter or a hyphen, or
-        # the name with its slash encoded passes.
+        # page, the name before .git, a blank, a question mark, a number sign, an ampersand, %2F, a closing bracket
+        # and a full stop at the end of the line, and the name after a host with no scheme, after the colon of an
+        # SSH address written with no user, after a letter or a hyphen in the longer name of another owner, and
+        # after %2F or %3A. The line is the 6th of the file. A line that names another repository, whose name goes
+        # on with a hyphen, with a full stop and a letter or with an underscore, or the name with its slash encoded
+        # passes.
         release = URL.format(v="1.0.14")
         for line, named in ((f"/checksum {release}.sha256 302", True),
                             ("# https://github.com/jposluns/cleanlanguage", True),
@@ -4258,11 +4260,18 @@ class HostedPairTest(unittest.TestCase):
                             ("/issues https://github.com/jposluns/cleanlanguage?tab=readme 302", True),
                             ("/readme https://github.com/jposluns/cleanlanguage#readme 302", True),
                             ("# github.com/jposluns/cleanlanguage", True),
-                            ("# git clone git@github.com:jposluns/cleanlanguage.git", True),
+                            ("# git clone github.com:jposluns/cleanlanguage.git", True),
+                            ("/other https://github.com/xjposluns/cleanlanguage 302", True),
+                            ("/other https://github.com/x-jposluns/cleanlanguage 302", True),
+                            ("/in https://github.com/login?return_to=%2Fjposluns/cleanlanguage/releases/ 302", True),
+                            ("/find https://github.com/search?q=repo%3Ajposluns/cleanlanguage 302", True),
+                            ("/code https://github.com/search?q=repo%3Ajposluns/cleanlanguage&type=code 302", True),
+                            ("/list https://github.com/login?return_to=%2Fjposluns/cleanlanguage%2Freleases 302", True),
+                            ("# The source (github.com/jposluns/cleanlanguage)", True),
+                            ("# The source is https://github.com/jposluns/cleanlanguage.", True),
                             ("/site https://github.com/jposluns/cleanlanguage-site 302", False),
                             ("/pages https://github.com/jposluns/cleanlanguage.github.io 302", False),
-                            ("/other https://github.com/xjposluns/cleanlanguage 302", False),
-                            ("/other https://github.com/x-jposluns/cleanlanguage 302", False),
+                            ("/tools https://github.com/jposluns/cleanlanguage_tools 302", False),
                             ("/repo https://github.com/jposluns%2Fcleanlanguage 302", False)):
             with self.subTest(line):
                 self.tearDown()

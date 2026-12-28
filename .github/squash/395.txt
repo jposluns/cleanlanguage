@@ -19,20 +19,20 @@ site/downloads/SHA256SUMS, whose lines check 9 holds, and in
 site/_headers only while site/downloads/ holds no entry of that name.
 
 In every state, each line of site/_redirects that names the
-repository, jposluns/cleanlanguage in any letter case, in a comment
-line too, fails with its line number, unless it is 1 of the short
-path lines that check 9 demands; the remedy is to remove the line.
-The rule does not report another repository whose name starts so,
-such as jposluns/cleanlanguage-site, the name directly after an ASCII
-letter or digit or a hyphen, as in xjposluns/cleanlanguage, or an
-encoded slash.
+repository, in a comment line too, fails with its line number, unless
+it is 1 of the short path lines that check 9 demands; the remedy is to
+remove the line. The name, jposluns/cleanlanguage, is read with or
+without .git, in any letter case, in either form unless an ASCII
+letter, digit, hyphen or underscore comes next, or a full stop followed
+by 1 of these; not with its slash encoded; and wherever it begins, so in
+xjposluns/cleanlanguage of another owner too, an accepted false alarm.
 
 A first Version: line of SKILL.md that is X.Y.Z but not in canonical
 form, a number with a leading zero or with more digits than int()
 reads, passed the version parse. It now exits 3 before the site walk,
 with 1 fixed line. tools/skill-version.py still reads such a version,
-so comments in 6 files under tools/, that file among them, and in 1
-workflow that said that the readers agree now name this exception;
+so 2 docstrings under tools/, that file's among them, and comments in
+4 more files there and in 1 workflow now name this exception;
 tools/test-check-plugin-distribution.py holds that file's new digest.
 
 As its docstring says, the check does not read an entry of

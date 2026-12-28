@@ -190,14 +190,14 @@ What it verifies
    at its published zip exactly once each (short_path_problems); in the
    paired layout the latter 2 are the skill-side lines below. In every
    state, each other line of ``site/_redirects`` that names the repository
-   (REPOSITORY_NAME: ``jposluns/cleanlanguage`` in any letter case, with or
-   without ``.git``, not directly after an ASCII letter, an ASCII digit or a
-   hyphen, so not in ``xjposluns/cleanlanguage``, the slug of another
-   owner, and before a slash, ``?``, ``#``, white space or the end of the
-   line, in a comment line too; only this spelling is read, so not the name
-   with its slash encoded) is a failure that gives its line number, so in
-   the paired pre-tag window no line may name it. While
-   SHA256SUMS is absent
+   (REPOSITORY_NAME: ``jposluns/cleanlanguage``, with or without ``.git``,
+   in any letter case as re.I reads it, wherever it begins, so in
+   ``xjposluns/cleanlanguage`` of another owner too, an accepted false
+   alarm; in either form unless an ASCII letter, digit, hyphen or
+   underscore comes next, or a full stop followed by 1 of these; in a
+   comment line too, but not the name with its slash encoded) is a failure
+   that gives its line number, so in the paired pre-tag window no line may
+   name it. While SHA256SUMS is absent
    nothing is hosted (the unhosted state): no entry of either family, a file
    or a folder (a symbolic link under ``site/`` exits 3), may be in
    ``site/downloads/``, no line of ``site/_redirects`` may name
@@ -469,12 +469,11 @@ FLAT_SIDE = re.compile(r"cleanlanguage-flat-((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*
 # entries of site/downloads/, and the pattern of the family's zip name written out bare, which main holds to the
 # SKILL.md version as check 6 says; None for the skill zip, whose bare name ZIP_NAME reads.
 HOSTED_FAMILIES = ((SKILL_SIDE, None), (PLUGIN_SIDE, PLUGIN_ZIP_NAME), (FLAT_SIDE, FLAT_ZIP_NAME))
-# The repository's slug in any letter case, as short_path_problems reads it in a line of site/_redirects: not
-# directly after an ASCII letter, an ASCII digit or a hyphen, so not in xjposluns/cleanlanguage or
-# x-jposluns/cleanlanguage, the slug of another owner; with or without .git; and before a slash, a question mark, a
-# number sign, white space or the end of the line. Only this spelling is read, so not the name with its slash
-# encoded.
-REPOSITORY_NAME = re.compile(r"(?<!(?-i:[A-Za-z0-9-]))jposluns/cleanlanguage(?:\.git)?(?![^/?#\s])", re.I)
+# The repository's slug as short_path_problems reads it in a line of site/_redirects: with or without .git, in any
+# letter case as re.I reads it and wherever it begins, so in xjposluns/cleanlanguage of another owner too, an
+# accepted false alarm; in either form unless an ASCII letter, digit, hyphen or underscore comes next, or a full
+# stop followed by 1 of these. The name with its slash encoded is not read.
+REPOSITORY_NAME = re.compile(r"jposluns/cleanlanguage(?:\.git)?(?!\.?(?-i:[A-Za-z0-9_-]))", re.I)
 # What main adds to a finding in a file that neither tool of the closing advice writes.
 HAND_NOTE = ("; neither tools/set-release-links.py nor tools/build-site.py writes {file}, so the advice below does not "
              "correct it: correct {file} by hand, or correct the source that the tool that writes {file} copies it "
