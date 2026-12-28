@@ -403,15 +403,17 @@ if git cat-file -e HEAD:cleanlanguage/SKILL.md 2>/dev/null; then
 fi
 skill="$(git show HEAD:cleanlanguage/skills/cleanlanguage/SKILL.md)" \
   || fail "could not read cleanlanguage/skills/cleanlanguage/SKILL.md at HEAD"
-# Read the version exactly as the 2 release gates do, so all 3 consumers
-# agree on every input by construction instead of re-implementing the gates'
-# parse in shell (3 QA rounds found byte-level divergences that a shell
-# re-implementation cannot fully reconcile: NUL location, invalid UTF-8, and CR
-# line endings). This decodes the blob as UTF-8 with universal newlines, exactly
-# as Path.read_text does, and applies the gates' own VERSION_LINE and
+# Read the version with the patterns of the 2 release gates, so all 3 consumers
+# agree on every input but 1 kind by construction instead of re-implementing
+# the gates' parse in shell (3 QA rounds found byte-level divergences that a
+# shell re-implementation cannot fully reconcile: NUL location, invalid UTF-8,
+# and CR line endings). This decodes the blob as UTF-8 with universal newlines,
+# exactly as Path.read_text does, and applies the gates' own VERSION_LINE and
 # SKILL_VERSION patterns verbatim (check-release-links.py and
 # check-release-checksum-live.py), so the verdict and the extracted value are
-# identical here and there.
+# identical here and there, but for an X.Y.Z that is not in canonical form,
+# such as 01.0.14: check-release-links.py refuses it (exit 3), this read reads
+# it.
 # skill_version prints the version that the SKILL.md at the path $1 names at
 # HEAD, so that the short skill, further down, is read by the same program.
 # It exits 2 when the blob holds no Version: line, 3 when the first one is not

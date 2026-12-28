@@ -105,7 +105,9 @@ opening="This is the Clean Language skill, written out as rules. Apply it to the
 #
 # One shared strict extractor, tools/skill-version.py, does the reading and
 # validation, so this helper agrees with the workflow, the dry run, and the
-# Python gates byte for byte (including on CRLF, a lone CR, and a NUL). It reads
+# Python gates byte for byte (including on CRLF, a lone CR, and a NUL), but for
+# an X.Y.Z that is not in canonical form, such as 01.0.14:
+# tools/check-release-links.py refuses it (exit 3), this helper reads it. It reads
 # the file directly, so there is no early-quit pipe and no SIGPIPE on a large
 # file. The contract callers rely on under set -e is unchanged: exit 0 always,
 # printing the version on success and nothing on any failure (2>/dev/null || true

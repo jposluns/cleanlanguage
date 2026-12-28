@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Cross-consumer contract: the packager and the 2 release gates select and
-validate the SKILL.md ``Version:`` line by the same rule.
+validate the SKILL.md ``Version:`` line by the same patterns.
 
 The 2 gates (check-release-links.py, check-release-checksum-live.py) already
 apply a strict rule: the first ``Version:`` line must be a bare ``X.Y.Z``. This
 test pins that the packager (release-package.sh) selects and validates
 identically, so a malformed first line fails in all 3, and a clean version
 still passes. It runs offline: the packager is exercised in a throwaway git
-worktree, and the gates are exercised through their own compiled regexes.
+worktree, and the gates are exercised through their own compiled regexes, so
+not the refusal by check-release-links.py of an ``X.Y.Z`` that is not in
+canonical form, such as ``01.0.14``.
 The packager and the dry run read the Released line through
 tools/skill-release-date-client.py, and each tells input the client
 could not read (client exit 14) apart from an extractor that failed inside or
@@ -631,7 +633,7 @@ MALFORMED = {
 
 class GateParseTest(unittest.TestCase):
     def test_gates_agree_and_are_identical(self):
-        # Both gates apply the identical rule; assert on each so a future
+        # Both gates carry the identical patterns; assert on each so a future
         # divergence between them also goes red.
         for gate in (LINKS, CHECKSUM):
             matched, version = gate_verdict(gate, skill_with(None))

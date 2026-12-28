@@ -60,7 +60,9 @@ What it verifies
    and 6 says that neither ``tools/set-release-links.py`` nor
    ``tools/build-site.py`` writes its file (HAND_NOTE), unless the file is
    an HTML page, ``site/_redirects``, ``site/_headers``,
-   ``site/downloads/SHA256SUMS`` or an ``assets/site.css``.
+   ``site/downloads/SHA256SUMS`` or the stylesheet as ``tools/build-site.py``
+   writes it at base /, ``site/assets/site.css``, and, while a draft is
+   staged, at the draft's base, such as ``site/draft/assets/site.css``.
 7. ``site-src/release.json``, the 1 source of every version string the
    generated pages show, names the same version, the tag ``v<version>``, and a
    well-formed checksum that is the zero placeholder or not close to it: a
@@ -186,8 +188,11 @@ What it verifies
    at its published zip exactly once each (short_path_problems); in the
    paired layout the latter 2 are the skill-side lines below. In every
    state, each other line of ``site/_redirects`` that names the repository
-   (REPOSITORY_NAME: ``jposluns/cleanlanguage`` in any letter case, in a
-   comment line too) is a failure that gives its line number, so in the
+   (REPOSITORY_NAME: ``jposluns/cleanlanguage`` in any letter case, with or
+   without ``.git``, before a slash, ``?``, ``#``, white space or the end of
+   the line, in a comment line too; only this spelling is read, so not the
+   name with its slash encoded) is a failure that gives its line number, so
+   in the
    paired pre-tag window no line may name it. While
    SHA256SUMS is absent
    nothing is hosted (the unhosted state): no entry of either family, a file
@@ -461,8 +466,10 @@ FLAT_SIDE = re.compile(r"cleanlanguage-flat-((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*
 # entries of site/downloads/, and the pattern of the family's zip name written out bare, which main holds to the
 # SKILL.md version as check 6 says; None for the skill zip, whose bare name ZIP_NAME reads.
 HOSTED_FAMILIES = ((SKILL_SIDE, None), (PLUGIN_SIDE, PLUGIN_ZIP_NAME), (FLAT_SIDE, FLAT_ZIP_NAME))
-# The repository's slug in any letter case, as short_path_problems reads it in a line of site/_redirects.
-REPOSITORY_NAME = re.compile(r"jposluns/cleanlanguage", re.I)
+# The repository's slug in any letter case, as short_path_problems reads it in a line of site/_redirects: with or
+# without .git, before a slash, a question mark, a number sign, white space or the end of the line. Only this
+# spelling is read, so not the name with its slash encoded.
+REPOSITORY_NAME = re.compile(r"jposluns/cleanlanguage(?:\.git)?(?![^/?#\s])", re.I)
 # What main adds to a finding in a file that neither tool of the closing advice writes.
 HAND_NOTE = ("; neither tools/set-release-links.py nor tools/build-site.py writes {file}, so the advice below does not "
              "correct it: correct {file} by hand, or correct the source that the tool that writes {file} copies it "
@@ -748,6 +755,12 @@ def main() -> int:
     # The flat zip's name on each HTML page, kept apart with the page and the version each names: check 9 judges
     # them below, after it read the hosted side (flat_name_problems).
     flat_named: list[tuple[str, str]] = []
+    # The stylesheet as tools/build-site.py writes it at base /, site/assets/site.css, and at the base of a staged
+    # draft (staged_draft), assets/site.css below the folder of that base, read as out_dir_for there reads it.
+    stylesheets = [SITE_ROOT / "assets" / "site.css"]
+    draft = staged_draft()
+    if draft is not None and re.match(r"^/[a-z0-9-]+/$", draft):
+        stylesheets.append(SITE_ROOT / draft.strip("/") / "assets" / "site.css")
 
     for path in sorted(site_paths):
         # The 1 kind of file that is not read: an entry of site/downloads/ whose whole name is a file name of a
@@ -834,9 +847,8 @@ def main() -> int:
                                     f"/downloads/{name.group(0)}.sha256, and any other place in site/_headers is "
                                     f"corrected by hand")
         # A finding in a file other than an HTML page, the 3 files here that the writer writes and the generator's
-        # assets/site.css says that neither tool of the closing advice writes the file.
-        if (path.suffix != ".html" and path not in (REDIRECTS, headers_path, sums_path)
-                and (path.parent.name, path.name) != ("assets", "site.css")):
+        # stylesheet (stylesheets) says that neither tool of the closing advice writes the file.
+        if path.suffix != ".html" and path not in (REDIRECTS, headers_path, sums_path, *stylesheets):
             problems[first:] = [problem + HAND_NOTE.format(file=relative) for problem in problems[first:]]
 
     if not found:
@@ -1336,7 +1348,7 @@ def check_hosted(expected: str, redirects: str, placeholder: bool) -> tuple[list
     if window:
         # The paired pre-tag window: /download answers with the hosted zip of the version before the SKILL.md
         # release, so /download/checksum is held to that zip's hosted sidecar, a 4th skill-side line, and the
-        # published .sha256 of the SKILL.md release, which short_path_problems demands in every other state, is not
+        # published .sha256 of the SKILL.md release, which short_path_problems demands without window, is not
         # demanded: there it only refuses each line that names the repository.
         required.append(f"/download/checksum {target}.sha256 302")
     problems += short_path_problems(redirects, expected, paired=True, window=window)
@@ -1363,8 +1375,7 @@ def short_path_problems(redirects: str, expected: str, paired: bool, window: boo
     hosted sidecar of that zip (the 4th skill-side line), and in the paired layout beside a SHA256SUMS that is not 2
     well-formed lines while release.json holds the zero placeholder, where the version of that sidecar cannot be
     read. In every call, each line that names the repository (REPOSITORY_NAME), a comment line too, and is not 1 of
-    the lines demanded is a failure that gives its number, from 1. The demanded lines name no flat zip: check_hosted
-    refuses each line that names one, so the remedy for such a line is its removal alone."""
+    the lines demanded is a failure that gives its number, from 1."""
     zip_url = f"https://github.com/jposluns/cleanlanguage/releases/download/v{expected}/cleanlanguage-{expected}.zip"
     lines = redirects.split("\n")
     required = []
@@ -1380,16 +1391,11 @@ def short_path_problems(redirects: str, expected: str, paired: bool, window: boo
                             f"so the shareable short path reaches the release asset of v{expected}")
     held = (f"only the lines that tools/set-release-links.py writes to the release assets of v{expected} may name it "
             f"({len(required)} of them)" if required else
-            "no line may name it: between a version bump and its tag every short path answers from site/downloads/")
+            "no line may name it: check 9 demands none that does")
     for number, line in enumerate(lines, start=1):
         if REPOSITORY_NAME.search(line) and line not in required:
-            remedy = "remove the line"
-            if not FLAT_ZIP_NAME.search(line):
-                remedy += (", or, to keep it as a further short path, add it to redirects_body in "
-                           "tools/set-release-links.py and to short_path_problems in tools/check-release-links.py in "
-                           "the same pull request")
             problems.append(f"site/_redirects line {number} names the repository jposluns/cleanlanguage, but in this "
-                            f"state {held}; {remedy}")
+                            f"state {held}; remove the line")
     return problems
 
 

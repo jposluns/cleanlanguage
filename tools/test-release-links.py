@@ -36,7 +36,12 @@ check 7 of tools/check-headers.py, each case with a planted
 ``FIRST_FLAT_VERSION`` (HostedFlatStatesTest), and
 the writer's side of the flat zip, planted in the same way (FlatWriterTest):
 the run with ``--flat-checksum`` that hosts the 6 files of a version, and
-each refusal, which leaves every file as it was. They run
+each refusal, which leaves every file as it was. They pin checks 1, 2, 3 and
+6 on the files under ``site/`` that are no page, with the note on a file that
+neither tool of the closing advice writes (EveryFileTest), the failure of a
+line of ``site/_redirects`` that names the repository beside the lines
+demanded (HostedPairTest), and the refusal of a SKILL.md version that is not
+in canonical form (VersionParseTest). They run
 offline with the standard library: the fixtures patch each module's file paths,
 and the writer tests run it on a copy of the generator's inputs under $TMPDIR.
 """
@@ -927,7 +932,8 @@ class VersionParseTest(unittest.TestCase):
         )
 
     def test_unreadable_site_file_fails_closed(self):
-        # A scanned site file that is not valid UTF-8 must fail closed and name
+        # A site file that is not valid UTF-8, whose name ends .html or has no
+        # ending and does not start with a dot, must fail closed and name
         # the file, not be silently skipped -- a skipped file could carry a
         # stale release link that then ships unnoticed.
         gate.SKILL.write_text("Version: 1.0.14\n", encoding="utf-8")
@@ -4188,18 +4194,15 @@ class HostedPairTest(unittest.TestCase):
         self.pair_redirects("1.0.14", extra="/old /downloads/cleanlanguage-1.0.13.zip 302\n")
         self.assert_fails("site/_redirects names the file cleanlanguage-1.0.13.zip, but SKILL.md says 1.0.14")
 
-    # The parts of the finding for a line of site/_redirects that names the repository: what the state holds, and
-    # the remedy of a line that names no flat zip.
-    NO_LINE = "no line may name it: between a version bump and its tag every short path answers from site/downloads/"
+    # What the finding for a line of site/_redirects that names the repository says the state holds.
+    NO_LINE = "no line may name it: check 9 demands none that does"
     WRITTEN = ("only the lines that tools/set-release-links.py writes to the release assets of v1.0.14 may name it "
                "({} of them)")
-    KEEP = (", or, to keep it as a further short path, add it to redirects_body in tools/set-release-links.py and to "
-            "short_path_problems in tools/check-release-links.py in the same pull request")
 
-    def repository_line(self, number: int, held: str, keep: str = KEEP) -> str:
+    def repository_line(self, number: int, held: str) -> str:
         """The finding for line number of site/_redirects, which names the repository, whole."""
         return (f"  - site/_redirects line {number} names the repository jposluns/cleanlanguage, but in this state "
-                f"{held}; remove the line{keep}\n")
+                f"{held}; remove the line\n")
 
     def add_line(self, line: str) -> int:
         """Add line to site/_redirects as its last line, returning its number."""
@@ -4218,15 +4221,24 @@ class HostedPairTest(unittest.TestCase):
     def test_the_paired_pre_tag_state_refuses_every_line_that_names_the_repository(self):
         # In the paired pre-tag window the writer writes no line to the repository, so each line that names it
         # fails, whatever its source and target: the published .sha256 of the release due, the same address in
-        # other letter case, a comment, another host that serves the repository, the published zip and the release
-        # page. The line is the 6th of the file.
+        # other letter case, a comment, another host that serves the repository, the published zip, the release
+        # page, and the name before .git, a blank, a question mark and a number sign. The line is the 6th of the
+        # file. A line that names another repository, whose name goes on, or the name with its slash encoded passes.
         release = URL.format(v="1.0.14")
-        for line in (f"/checksum {release}.sha256 302",
-                     "# https://github.com/jposluns/cleanlanguage",
-                     f"/checksum {release.upper()}.SHA256 302",
-                     "/raw https://raw.githubusercontent.com/jposluns/cleanlanguage/main/README.md 302",
-                     f"/get {release} 302",
-                     "/notes https://github.com/jposluns/cleanlanguage/releases/tag/v1.0.14 302"):
+        for line, named in ((f"/checksum {release}.sha256 302", True),
+                            ("# https://github.com/jposluns/cleanlanguage", True),
+                            (f"/checksum {release.upper()}.SHA256 302", True),
+                            ("/raw https://raw.githubusercontent.com/jposluns/cleanlanguage/main/README.md 302", True),
+                            (f"/get {release} 302", True),
+                            ("/notes https://github.com/jposluns/cleanlanguage/releases/tag/v1.0.14 302", True),
+                            ("# git clone https://github.com/jposluns/cleanlanguage.git", True),
+                            ("/git https://github.com/JPosluns/CleanLanguage.git 302", True),
+                            ("/repo https://github.com/jposluns/cleanlanguage 302", True),
+                            ("/issues https://github.com/jposluns/cleanlanguage?tab=readme 302", True),
+                            ("/readme https://github.com/jposluns/cleanlanguage#readme 302", True),
+                            ("/site https://github.com/jposluns/cleanlanguage-site 302", False),
+                            ("/pages https://github.com/jposluns/cleanlanguage.github.io 302", False),
+                            ("/repo https://github.com/jposluns%2Fcleanlanguage 302", False)):
             with self.subTest(line):
                 self.tearDown()
                 self.setUp()
@@ -4235,15 +4247,15 @@ class HostedPairTest(unittest.TestCase):
                 self.assertEqual(code, 0, output)
                 self.assertEqual(self.add_line(line), 6)
                 code, output = self.run_gate()
-                self.assertEqual(code, 1, output)
-                self.assertIn(self.repository_line(6, self.NO_LINE), output)
+                self.assertEqual(code, 1 if named else 0, output)
+                if named:
+                    self.assertIn(self.repository_line(6, self.NO_LINE), output)
 
     def test_a_further_repository_line_fails_in_every_state(self):
         # A line that names the repository beside the lines that the writer writes to the release assets fails in
         # each state, and the finding gives the count of those lines: 1 in the published paired state, 3 in the
         # unhosted state and in the plugin-only window, and none in the paired layout under the placeholder beside
-        # a SHA256SUMS cut to 1 line. A line that names a flat zip gets the remedy of removal alone, since check 9
-        # refuses each such line.
+        # a SHA256SUMS cut to 1 line.
         release = URL.format(v="1.0.14")
 
         def cut_sums():
@@ -4255,17 +4267,14 @@ class HostedPairTest(unittest.TestCase):
             self.pre_tag()
             HostedPluginTest.host(self, "1.0.13", OTHER)
 
-        for label, build, passes, line, held, keep in (
-            ("paired published", self.paired, True, f"/checksum {release}.sha256 302", self.WRITTEN.format(1),
-             self.KEEP),
-            ("unhosted", lambda: None, True, f"/get {release} 302", self.WRITTEN.format(3), self.KEEP),
+        for label, build, passes, line, held in (
+            ("paired published", self.paired, True, f"/checksum {release}.sha256 302", self.WRITTEN.format(1)),
+            ("unhosted", lambda: None, True, f"/get {release} 302", self.WRITTEN.format(3)),
             ("plugin-only window", plugin_only_window, True,
-             "/notes https://github.com/jposluns/cleanlanguage/releases/tag/v1.0.14 302", self.WRITTEN.format(3),
-             self.KEEP),
-            ("paired, placeholder, SHA256SUMS cut", cut_sums, False, f"/checksum {release}.sha256 302", self.NO_LINE,
-             self.KEEP),
+             "/notes https://github.com/jposluns/cleanlanguage/releases/tag/v1.0.14 302", self.WRITTEN.format(3)),
+            ("paired, placeholder, SHA256SUMS cut", cut_sums, False, f"/checksum {release}.sha256 302", self.NO_LINE),
             ("a flat zip of the release", self.paired, True,
-             f"/flat {release.replace('/cleanlanguage-1', '/cleanlanguage-flat-1')} 302", self.WRITTEN.format(1), ""),
+             f"/flat {release.replace('/cleanlanguage-1', '/cleanlanguage-flat-1')} 302", self.WRITTEN.format(1)),
         ):
             with self.subTest(label):
                 self.tearDown()
@@ -4278,7 +4287,7 @@ class HostedPairTest(unittest.TestCase):
                 code, output = self.run_gate()
                 self.assertEqual(code, 1, output)
                 self.assertEqual([found + "\n" for found in output.split("\n") if "names the repository" in found],
-                                 [self.repository_line(number, held, keep)])
+                                 [self.repository_line(number, held)])
 
     def test_a_further_short_path_on_this_site_passes(self):
         # A further rule whose target is a path of this site names no repository, so the gate does not hold it.
@@ -4882,7 +4891,8 @@ class EveryFileTest(unittest.TestCase):
 
     def test_the_hand_note_is_on_no_page_and_no_file_that_a_tool_writes(self):
         # A finding on a page, in the stylesheet that the generator writes and in site/_redirects, which the writer
-        # writes, carries no note that the file is corrected by hand.
+        # writes, carries no note that the file is corrected by hand. site/deep/assets/site.css carries it, unless
+        # /deep/ is the base of a staged draft.
         for relative in ("old/index.html", "assets/site.css"):
             with self.subTest(relative):
                 self.tearDown()
@@ -4894,11 +4904,20 @@ class EveryFileTest(unittest.TestCase):
                 self.assertNotIn("by hand", output)
         self.tearDown()
         self.setUp()
-        self.paired()
-        self.pair_redirects("1.0.14", extra="/old /downloads/cleanlanguage-1.0.13.zip 302\n")
+        self.write(gate.SITE_ROOT / "deep/assets/site.css", "cleanlanguage-1.0.13.zip\n")
+        self.assert_named("site/deep/assets/site.css", "cleanlanguage-1.0.13.zip")
+        self.write(gate.REPO_ROOT / "site-src/site.json", '{"base": "/deep/"}')
         code, output = self.run_gate()
         self.assertEqual(code, 1, output)
-        self.assertIn(self.names("site/_redirects", "cleanlanguage-1.0.13.zip") + "\n", output)
+        self.assertIn(self.names("site/deep/assets/site.css", "cleanlanguage-1.0.13.zip") + "\n", output)
+        self.assertNotIn("by hand", output)
+        self.tearDown()
+        self.setUp()
+        self.paired()
+        self.pair_redirects("1.0.14", extra="/old " + URL.format(v="1.0.13") + " 302\n")
+        code, output = self.run_gate()
+        self.assertEqual(code, 1, output)
+        self.assertIn("  - site/_redirects links at version 1.0.13, but SKILL.md says 1.0.14\n", output)
         self.assertNotIn("by hand", output)
 
 
