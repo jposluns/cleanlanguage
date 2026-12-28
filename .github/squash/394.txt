@@ -1,0 +1,30 @@
+Prepare release 1.0.20 (#394)
+
+Set the skill version to 1.0.20 with release date 2026-12-28 in both
+SKILL.md files, the full skill and the short skill cleanlanguage-8k,
+in both plugin manifests and in the hand-maintained 11k and 8k
+instructions downloads. Add release-notes/1.0.20.md and give
+CHANGELOG.md the matching section. The skill text is otherwise
+unchanged.
+
+tools/set-release-links.py set version 1.0.20 and the v1.0.20 tag in
+site-src/release.json, the release number in the plugin sentence of
+INSTALL.md, and the date 2026-12-28 on the 3 pages whose output
+changes: /install/, /verify/ and /for-ai/. Regenerated with their
+tools: those 3 pages, the sitemap, the full and 29k instructions
+downloads and the recorded skill-source hash. In site/_redirects,
+/download/checksum now leads to the hosted .sha256 of 1.0.19.
+
+No checksum for cleanlanguage-1.0.20.zip is published before the
+release, so site-src/release.json carries a placeholder of 64 zeros.
+Until a later change adds the checksum, the verify page shows no
+checksum and no compare step and says that the checksum for version
+1.0.20 appears after that version is published; the install page
+shows the download button with no size, and its hash fold says the
+same of the checksum file. Both pages already link the assets of
+v1.0.20 on GitHub, which exist only once the release is published.
+
+The hosted 1.0.19 zips, their sidecars, SHA256SUMS, their header
+rules and static_files entries stay, and the short paths still lead
+to the 1.0.19 zips. The 1.0.20 zips, the flat zip among them, and
+the checksum follow in a later change, after the release.

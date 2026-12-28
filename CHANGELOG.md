@@ -8,6 +8,17 @@ The notes of a version, and so its section here, are normally added on the pull 
 
 The [releases page](https://github.com/jposluns/cleanlanguage/releases) lists every published release with its date and files, including the releases before 1.0.16, whose notes this repository does not keep.
 
+## 1.0.20
+
+- Set the skill version to 1.0.20. The text of the full skill and of its reference files is otherwise unchanged.
+- Added a second skill to the plugin, cleanlanguage-8k, a short form of the standard in 1 file of at most 8,000 bytes with no reference files, for a client that cuts a skill at 8,000 bytes or cannot open reference files; call it by name there. It leaves out some rules of the full skill and, of what the reference files hold, all but 1 rule of the quality checklist. The full skill, cleanlanguage, stays the standard and the default, and the skill zip does not hold the short skill.
+- Added a flat zip, cleanlanguage-flat-1.0.20.zip, with its .sha256 checksum, for tools that ask for a zip with the files at its top level; SHA256SUMS still names only the skill zip and the plugin zip.
+- The Agent Plugins manifest of the plugin, cleanlanguage/plugin.json, now names the plugin icon under the logo and composerIcon keys of extensions.com.openai.interface; the icon files are unchanged.
+- INSTALL.md now says that the plugin install command of Claude Code installs the plugin from the exact commit of the release that the shared marketplace names, where it said a release zip pinned by its SHA-256 checksum, and it describes the short skill.
+- INSTALL.md now sends a Gemini user to a skill created in Gemini from the instructions file, where it gave the steps for a Gem; the new steps follow the help pages of Google and are not tried yet.
+- INSTALL.md now writes the project name as 1 word, CleanLanguage, no longer says not to unzip the download, and lists what the install page of the website holds.
+- NOTICE.md at the repository root and cleanlanguage/NOTICE.md, which ships in the skill zip, the flat zip and the plugin, now name the newer version of the shared site template in the site template section.
+
 ## 1.0.19
 
 - Set the skill version to 1.0.19.
