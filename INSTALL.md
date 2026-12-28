@@ -13,8 +13,6 @@ In Claude Code, add the shared jposluns plugin marketplace, then install the plu
 
 The install command installs the plugin from the exact commit of release 1.0.20 that the shared marketplace names, so the installed copy matches that release.
 
-Plugin releases after version 1.0.19 also hold a short skill, `cleanlanguage-8k`: a short form of the standard in 1 file of at most 8,000 bytes, with no reference files, which leaves out some rules of the full skill and much of what the reference files hold. Call it by name in Codex CLI 0.172.0 and 0.180.0, which pass only the first 8,000 bytes of a skill of this plugin that is called by name. The full skill, `cleanlanguage`, stays the standard and the default.
-
 ## How and where to add it
 
 Take what the Use column names, and add it as the help page in the How column says. Skill zip and Skill link the same download, the skill zip.
@@ -51,12 +49,17 @@ Take what the Use column names, and add it as the help page in the How column sa
 | Replit | [Skill](https://cleanlanguage.ai/download) | [Replit help](https://docs.replit.com/features/agent/skills) |
 | Another tool | [Skill](https://cleanlanguage.ai/download) | [Tools that take skills](https://agentskills.io/clients) |
 
+## Short skill for Codex CLI
+
+Plugin releases after version 1.0.19 also hold a short skill, `cleanlanguage-8k`: a short form of the standard in 1 file of at most 8,000 bytes, with no reference files, which leaves out some rules of the full skill and much of what the reference files hold. Call it by name in Codex CLI 0.172.0 and 0.180.0, which pass only the first 8,000 bytes of a skill of this plugin that is called by name. The full skill, `cleanlanguage`, stays the standard and the default.
+
 ## Downloads and how to check them
 
 | File | Download | Checksum |
 | --- | --- | --- |
 | Skill zip under its version-named file, `cleanlanguage-<version>.zip` | [cleanlanguage.ai/download](https://cleanlanguage.ai/download) | [cleanlanguage.ai/download/checksum](https://cleanlanguage.ai/download/checksum), the `.sha256` of that zip |
 | Skill zip under the stable name, `cleanlanguage.zip` | [latest release on GitHub](https://github.com/jposluns/cleanlanguage/releases/latest/download/cleanlanguage.zip) | [`cleanlanguage.zip.sha256`](https://github.com/jposluns/cleanlanguage/releases/latest/download/cleanlanguage.zip.sha256) |
+| Flat zip, `cleanlanguage-flat-<version>.zip`, from version 1.0.20 on: the same skill with its files at the top level of the zip, for a tool that asks for that | [releases page](https://github.com/jposluns/cleanlanguage/releases) | `cleanlanguage-flat-<version>.zip.sha256`, in the same release |
 | Plugin zip, `cleanlanguage-plugin-<version>.zip` | [releases page](https://github.com/jposluns/cleanlanguage/releases) | `SHA256SUMS`, in the same release |
 
 The version-named file keeps repeat downloads distinguishable. A release holds the same bytes under both names of the skill zip, and either file installs identically. Take a zip and its checksum from the same row, so that both come from the same release.
@@ -72,7 +75,7 @@ The plugin zip is the copy of a release that you can verify, read and keep: it h
 
 ### Instruction files
 
-For an assistant that takes no skill, open an instruction file, copy the text, and paste it into the standing instructions of your assistant: in Gemini, into a new skill (not tried yet, taken from Google's help pages); in Microsoft 365 Copilot, into an agent; in Perplexity, into a Project. The help page of your assistant says how. Use an instruction file too on a phone, or when your network blocks the download from GitHub. Take the largest one that fits:
+For an assistant that takes no skill, open an instruction file, copy the text, and paste it into the standing instructions of your assistant: in Gemini, into a new skill (not tried yet, taken from Google's help pages); in Microsoft 365 Copilot, into an agent; in Perplexity, into a Project. The help page of your assistant says how. Use an instruction file too on a phone, or where a zip cannot be downloaded or uploaded. Take the largest one that fits:
 
 - [`cleanlanguage-instructions.md`](https://cleanlanguage.ai/downloads/cleanlanguage-instructions.md): the full rule set.
 - [`cleanlanguage-instructions-11k.md`](https://cleanlanguage.ai/downloads/cleanlanguage-instructions-11k.md): at most 11,000 characters.
@@ -88,7 +91,7 @@ The skill's internal name changed from `clean-language` to `cleanlanguage`, so u
 /path/to/cleanlanguage/tools/release-package.sh
 ```
 
-This builds `dist/cleanlanguage.zip` in the clone, whatever your working directory, from the files committed at HEAD, with every entry under 1 `cleanlanguage/` folder. Builds at v1.0.14 to v1.0.17 put the entries at the archive root instead, builds at v1.0.12 and v1.0.13 also put every entry under a `cleanlanguage/` folder, and v1.0.11 and earlier have no `tools/release-package.sh`.
+This builds `dist/cleanlanguage.zip` in the clone, whatever your working directory, from the files committed at HEAD, with every entry under 1 `cleanlanguage/` folder. Builds at v1.0.14 to v1.0.17 put the entries at the archive root instead, builds at v1.0.12 and v1.0.13 also put every entry under a `cleanlanguage/` folder, and v1.0.11 and earlier have no `tools/release-package.sh`. From version 1.0.20 on, the build also writes to `dist/` the version-named copy of that zip, the plugin zip, the flat zip, a `.sha256` for each zip, and `SHA256SUMS`.
 
 To check a release, build at the commit that release was built from, with the same zip binary, and compare the checksum of your build with the checksum the release publishes; 2 successful builds from unmodified checkouts of the same commit, with the same zip binary, give the same bytes. Before it publishes a release, the release workflow tags the commit it built or confirms that the release's tag on origin already names that commit, so build at that tag: `git -C /path/to/cleanlanguage fetch --tags origin` fetches the tags, and `git -C /path/to/cleanlanguage checkout v<version>` checks one out. A build at another commit can give different bytes: the packaged files and the packager can change from one commit to another, and every entry carries the commit time, rounded to an even second.
 

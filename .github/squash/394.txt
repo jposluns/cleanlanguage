@@ -7,7 +7,7 @@ the version alone in both plugin manifests, which hold no date. Add
 release-notes/1.0.20.md and give CHANGELOG.md the matching section.
 The skill text is otherwise unchanged.
 
-INSTALL.md is written anew as the text form of the install page: the
+INSTALL.md is written anew as the install guide: the
 2 plugin lines for Claude Code, the table of the AI tools with what
 each takes and a link to its help page, the downloads and how to
 check them, the note on the skill's old internal name, and how to

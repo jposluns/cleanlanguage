@@ -14,7 +14,7 @@ It removes common AI-writing patterns such as robotic tone, filler, contrast fra
 <p align="center">
   <a href="https://cleanlanguage.ai/install/">Install CleanLanguage</a> ·
   <a href="https://cleanlanguage.ai">Project website</a> ·
-  <a href="INSTALL.md">Install page as text</a>
+  <a href="INSTALL.md">Install guide</a>
 </p>
 
 ## What it does
