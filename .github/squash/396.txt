@@ -28,23 +28,23 @@ repository 383 such clones beside 1063 rounds of a worktree writer
 failed 0 times, and the 2 files were not run beside the writers.
 release-dry-run.yml runs the same 5 run texts as steps in place of 2.
 
-tools/test-run-all-checks.py gains 35 cases: 7 that fail on a wait -n
-in the script, 1 race case, 2 that send the interrupt character on a
-pty, 2 on the list of a look, and 23 that require every class with
-test cases that unittest loads from a file in parts to be named exactly
-once. It pins the new digest of the script, and its stopped-pool case
-now also fails when the run goes on to the replay.
-tools/test-run-all-checks-term-stress.py says how its signal is timed
-and that the hang it reproduced was on the earlier pool.
+tools/test-run-all-checks.py gains 38 cases: 8 that fail on a wait -n in
+the script, 1 race case, 2 that send the interrupt character on a pty
+and 1 the quit character, 2 on the list of a look, and 24 that require
+every class with test cases that unittest loads from a file in parts to
+be named exactly once and the file to define no load_tests. It pins the
+new digest of the script, and its stopped-pool case now also fails when
+the replay runs. tools/test-run-all-checks-term-stress.py says how its
+signal is timed and that the hang it reproduced was on the earlier pool.
 
 Measured on bash 5.3.9 at niceness 19: 500 very short jobs beside 1 long
-one hung in 18 of 40 tries with wait -n -p and in 5 of 40 with every
-process id named. The race case failed in 2 of 3 runs on the earlier
-pool and in 0 of 4 on this one. The interrupt character left the loop
-with no trap message in 11 of 12 tries in a pause under job control, 0
-of 30 with it off, and as jobs started in 9 of 60 with mkdir in
-start_job, 0 of 200 without. A TERM 0 to 1 second after a slow job began
-ended the run through the trap in 600 of 600 tries. While 8 jobs slept
-30 seconds a pool with its pause under job control used 2.29 seconds of
-processor time and the earlier one 0.38. Estimated, not measured: the
-start order of the 5 parts and any time saved on a whole run.
+one hung in 18 of 40 tries with wait -n -p, 5 of 40 with every process
+id named. The race case failed in 2 of 3 runs on the earlier pool and in
+0 of 4 on this one before its last edits. The interrupt character left
+the loop with no trap message in 11 of 12 tries in a pause under job
+control, 0 of 30 with it off, and as jobs started in 1 of 60 with mkdir
+in start_job, 0 of 200 without. A TERM 0 to 1 second after a slow job
+began ended the run through the trap in 600 of 600 tries, also before
+them. While 8 jobs slept 30 seconds a pool with its pause under job
+control used 2.29 seconds of processor time, the earlier one 0.38.
+Estimated, not measured: the start order of the 5 parts and time saved.
