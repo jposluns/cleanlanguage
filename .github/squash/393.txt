@@ -14,35 +14,48 @@ manifest declares stays discoverable, where it said that the skill
 stays discoverable through its manifests. No step changes.
 
 tools/check-headers.py: the docstring names 1 more residual of check 7.
-A site/_headers rule whose pattern is /downloads//<name> or
-/downloads/./<name> is not owned, since OWNED_PATTERN does not match
-it, so it passes check 7 whether or not <name> is hosted. No code of
-the check changes.
+A site/_headers rule whose pattern OWNED_PATTERN does not match, such
+as /downloads//<name> or /downloads/./<name>, passes check 7 whether
+or not <name> is hosted. No code of the check changes.
 
 tools/test-agent-plugin-manifest.py: test_bind_socket_in_long_folder
 now also skips where os has no O_PATH, with which bind_socket opens
 the folder of the socket. A new case,
 test_long_folder_case_skips_without_o_path, takes os.O_PATH away and
-requires that the case skips. 2 sentences are put right: Python raises
-"AF_UNIX path too long" for an address longer than a socket address
-holds, where the text said a socket path, and test_bind_socket_order
-sets FD_FOLDER to the fixture root or to a path in it, where the text
-said a path in the fixture. The docstring of bind_socket adds that an
-error of the os.open of the folder is raised in place of the error of
-the first bind.
+requires that the case skips with its message for that, or, where
+/proc/self/fd is not a folder, with its message for that, and that
+os.O_PATH is then as it was before. The text now says in 3 places
+that Python raises its OSError with no errno for an address longer
+than a socket address holds, where 2 said a socket path and 1 a path,
+and that test_bind_socket_order sets FD_FOLDER to the fixture root or
+to a path in it, where it said a path in the fixture. The docstring
+of bind_socket adds that an error of the os.open of the folder is
+raised in place of the error of the first bind.
 
 tools/test-build-site.py: check_hosted_static_missing now reads the
 comment lines of site/_headers too, so a comment line that names a
 hosted file fails the case of the unhosted copy. A 3rd case that holds
 that reading requires it to name a comment line with the pattern of
 the skill zip of the release, which unhost() keeps. The docstring of
-unhost() now says which blocks of site/_headers it removes, those
-whose first line that is no comment is exactly /downloads/ and a
-hosted name, and that a rule in a file with CRLF line ends, or under
-an absolute URL, stays. The docstring of the cases adds that a line
-with /downloads//<name> or /downloads/./<name> is not named. The
-failure of those 3 cases now says that the case names no such line of
-site/_headers, where it said that unhost() keeps the line.
+unhost() now says that site/_headers loses only a block whose first
+line that is neither blank nor a comment is exactly /downloads/ and
+SHA256SUMS or cleanlanguage-<x>.zip, with or without .sha256, and
+only where the file ends with a line feed. The docstring of the cases
+adds that a line with /downloads//<name> or /downloads/./<name> is not
+named. The failure of those 3 cases now says that the case names no
+such line of site/_headers, where it said that unhost() keeps the
+line.
+
+tools/test-install-page.py, tools/test-release-checksum-live.py and
+tools/test-release-links.py: the docstring of unhosted_text() in the
+first and of unhost() in the 2 others now carries that sentence on
+site/_headers too, where each said that no site/_headers rule of a
+hosted file is left. Those 3 docstrings, that of unhost() in
+tools/test-build-site.py and 5 more texts no longer say that the
+unhosted state is built whatever state the committed tree is in: the
+module docstring and 1 comment of the first file, 1 comment of the
+second, and the docstring of WriterTest and 1 comment of the third.
+No code of the 3 files changes.
 
 tools/test-headers.py: test_a_hosted_family_without_sha256sums_fails
 gains 3 names of version 1.0.18: the skill zip, its sidecar and the

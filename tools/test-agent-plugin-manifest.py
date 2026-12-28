@@ -80,7 +80,7 @@ error of that set fails it; the residuals below name what it does not
 catch. unittest counts a skipped case as skipped, not as failed, so a run
 whose other cases pass ends with OK (skipped=N) and exit 0.
 bind_socket makes each Unix socket. It binds the whole path first. Only
-when that bind raises an OSError with no errno, as Python does for a path
+when that bind raises an OSError with no errno, as Python does for an address
 longer than a socket address holds, and FD_FOLDER is a folder, it binds
 FD_FOLDER/N/ and the last part of the path, where N is a descriptor of the
 socket's folder. That address has to fit in a socket address too. Any
@@ -93,7 +93,9 @@ test_bind_socket_in_long_folder requires 2 real sockets in a folder whose
 name alone is longer than a socket address holds; it skips where
 /proc/self/fd is not a folder, where os has no O_PATH, and where the OS
 refuses to make the first socket. test_long_folder_case_skips_without_o_path
-takes os.O_PATH away and requires that the case skips.
+takes os.O_PATH away and requires that the case skips with its message for
+that, or for /proc/self/fd where that is not a folder, and that os.O_PATH
+is then as it was before.
 The script then prints, after unittest's summary, each skip that unittest
 recorded, with the test's id, which for a subtest carries its parameters, so
 each skipped subtest is named once.
@@ -1043,20 +1045,25 @@ class AgentPluginManifestTest(unittest.TestCase):
         self.assertEqual(sorted(os.listdir(folder)), ["second", "socket"])
 
     def test_long_folder_case_skips_without_o_path(self):
-        # With os.O_PATH taken away for the call, the case above must skip:
-        # an AttributeError from bind_socket fails this case. Where
-        # /proc/self/fd is not a folder, the case above skips for that
-        # reason first.
+        # With os.O_PATH taken away for the call, the case above must skip
+        # with its message for a missing O_PATH, or, where /proc/self/fd
+        # is not a folder, with its message for that, which it checks
+        # first. os.O_PATH must then be as it was before the call.
         present = hasattr(os, "O_PATH")
         if present:
             flag = os.O_PATH
             del os.O_PATH
         try:
-            with self.assertRaises(unittest.SkipTest):
+            with self.assertRaises(unittest.SkipTest) as caught:
                 self.test_bind_socket_in_long_folder()
         finally:
             if present:
                 os.O_PATH = flag
+        self.assertEqual(getattr(os, "O_PATH", None), flag if present else None)
+        self.assertEqual(str(caught.exception),
+                         "os has no O_PATH, with which bind_socket opens the folder of the socket"
+                         if os.path.isdir("/proc/self/fd") else
+                         "/proc/self/fd is not a folder, so bind_socket names the whole path only")
 
     def test_licence_copy_device_fails(self):
         # A character device with the numbers of /dev/null reads as empty

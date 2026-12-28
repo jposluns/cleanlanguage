@@ -231,11 +231,13 @@ def release_zip_url(root: Path) -> str | None:
 
 
 def unhost(root: Path) -> None:
-    """Put the copy under ``root`` into the unhosted state, whatever state the committed tree is in, so a fixture that
+    """Put the copy under ``root`` into the unhosted state, so a fixture that
     needs that state builds it: no site/downloads/SHA256SUMS, no hosted zip and no .zip.sha256 sidecar under
-    site/downloads/, none of their site/_headers rules (the blocks whose URL pattern is 1 of those that
-    tools/set-release-links.py owns), site/_redirects as unhosted_redirect_lines() derives it, and no static_files
-    entry of any hosted file in site-src/site.json. site-src/release.json names no hosted file, so it is kept.
+    site/downloads/, site/_redirects as unhosted_redirect_lines() derives it, and no static_files
+    entry of any hosted file in site-src/site.json.
+    site/_headers loses only a block whose first line that is neither blank nor a comment is exactly /downloads/ and
+    SHA256SUMS or cleanlanguage-<x>.zip, with or without .sha256, and only where the file ends with a line feed.
+    site-src/release.json names no hosted file, so it is kept.
     tools/test-build-site.py and tools/test-release-links.py carry the same helper for their fixtures. On a committed
     tree in the unhosted state this changes nothing."""
     downloads = root / "site/downloads"
@@ -6701,8 +6703,8 @@ class WholePageTest(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name)
         copy_generator_inputs(self.root)
-        # The cases read the verify page and the plugin side of the unhosted state, so the copy is put into it,
-        # whatever state the committed tree is in; a hosted plugin zip at the SKILL.md version would fail the
+        # The cases read the verify page and the plugin side of the unhosted state, so unhost() is run on the
+        # copy; a hosted plugin zip at the SKILL.md version would fail the
         # pre-tag bound of the placeholder render.
         unhost(self.root)
         (self.root / "tools").mkdir(exist_ok=True)

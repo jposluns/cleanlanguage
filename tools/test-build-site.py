@@ -156,11 +156,12 @@ def release_zip_url(root: Path) -> str | None:
 
 def unhost(root: Path) -> None:
     """Put the copy under ``root`` into the unhosted state, so a case that needs that state builds it: no
-    site/downloads/SHA256SUMS, no hosted zip and no .zip.sha256 sidecar under site/downloads/, no site/_headers
-    block whose first line that is no comment is exactly /downloads/ and 1 of those names (a rule in a file with
-    CRLF line ends, or under an absolute URL, stays), site/_redirects as unhosted_redirect_lines() derives it, and
-    no static_files entry of any hosted file in site-src/site.json. site-src/release.json names no hosted file, so
-    it is kept. tools/test-release-links.py carries the same helper for its fixtures."""
+    site/downloads/SHA256SUMS, no hosted zip and no .zip.sha256 sidecar under site/downloads/, site/_redirects as
+    unhosted_redirect_lines() derives it, and no static_files entry of any hosted file in site-src/site.json.
+    site/_headers loses only a block whose first line that is neither blank nor a comment is exactly /downloads/ and
+    SHA256SUMS or cleanlanguage-<x>.zip, with or without .sha256, and only where the file ends with a line feed.
+    site-src/release.json names no hosted file, so it is kept. tools/test-release-links.py carries the same helper
+    for its fixtures."""
     downloads = root / "site/downloads"
     if downloads.is_dir():
         for entry in downloads.iterdir():
