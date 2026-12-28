@@ -11,7 +11,8 @@ author can also edit this scan, and deliberate evasion is a named residual.
 
 This scan pins the launch form with one literal rule and refuses every
 other form by design. In the run text it reads, a line passes only when each
-python word and .py name written on it is part of the one form. No line is
+python word and .py name written on it is part of the one form, or of the 1
+further form that the paragraph after the next names. No line is
 exempt: a comment or a message that names python or a .py file is a finding
 like any other, so the workflows name a tool in words (for example "the
 release-date extractor") wherever they mention it outside a launch. The rule
@@ -21,6 +22,20 @@ the scan does not see it (outside the run text, or written so that python or
 a .py name appears only after bash or GitHub expands it), and also when the
 scan sees its text but a deliberate author has written it so that the text
 rules misread it. Residuals, below, names each such case.
+
+1 further form passes, the audited run of a test file through the guard of
+.fleetcheck.toml: `python3 -I tools/test-fleetcheck-table.py
+tools/test-<name>.py`, with single spaces, where `<name>` holds letters,
+digits, `_` and `-`, the left edge is that of rule 3, and the second `.py`
+is directly followed by what rule 3 allows after `.py`. The guard starts
+the test file that it is given as the main module of a second `python3 -I`.
+The scan does not run the guard: it fails unless the guard holds AUDIT_START,
+the text of that start, so it reads that the text stands there and not that
+it runs. The scan takes the test file out of such a line before rule 3 reads
+it, so the guard is a launch like any other; the test file must exist and
+does not count toward the floor. A second test file on the line, a test file
+outside tools/, another script in place of the guard and the guard without
+-I are findings, as before.
 
 A Python-launched gate that finds a planted file on its module path can import
 that file in place of a standard-library module and turn the gate into a green
@@ -289,6 +304,12 @@ PLANT_MARKER = "PLANTED-MODULE-RAN"
 
 YAML_DISAGREEMENT = {"\x85": "U+0085", "\u2028": "U+2028", "\u2029": "U+2029"}
 LAUNCH = re.compile(r"(?<![^ \t|&;()`])python3 -I (tools/[\w.-]+\.py)(?=[ \t|&;()]|[<>](?!\()|\Z)")
+# The audited form: the guard of .fleetcheck.toml and the test file that it starts under python3 -I.
+AUDIT_GUARD = "tools/test-fleetcheck-table.py"
+AUDITED = re.compile(r"(?<![^ \t|&;()`])python3 -I tools/test-fleetcheck-table\.py (tools/test-[\w-]+\.py)"
+                     r"(?=[ \t|&;()]|[<>](?!\()|\Z)")
+# The text of the guard that starts the test file as the main module of a second python3 -I.
+AUDIT_START = '[sys.executable, "-I", str(Path(__file__).resolve()), CHILD_MARK,'
 # What rule 3's left edge reads before a `)` that ends a case pattern.
 CASE_ARM = re.compile(r"(?:^[ \t]*|\bcase[ \t]+[^ \t]+[ \t]+in[ \t]+|;[;&][ \t]*)\(?[\w.*?-]+(?:\|[\w.*?-]+)*\)\Z")
 PYTHON = re.compile(r"python", re.IGNORECASE)
@@ -321,6 +342,10 @@ def check_run(text: str) -> tuple[list[tuple[str, str]], list[tuple[str, bool]]]
     refused: list[tuple[str, str]] = []
     launches: list[tuple[str, bool]] = []
     for line in text.replace("\\\n", "").split("\n"):
+        for m in reversed(list(AUDITED.finditer(line))):
+            if left_edge(line, m.start()):
+                launches.append((m.group(1), False))
+                line = line[:m.start(1) - 1] + line[m.end(1):]
         comment = line.lstrip(" \t").startswith("#")
         launches += [(m.group(1), not comment) for m in LAUNCH.finditer(line) if left_edge(line, m.start())]
         rest = LAUNCH.sub(lambda m: " " if left_edge(line, m.start()) else m.group(0), line)
@@ -482,6 +507,14 @@ def collect(doc, found: list) -> tuple[list, list]:
     return runs, shells
 
 
+def guard_isolated(root: Path) -> bool:
+    """True when the guard at root holds AUDIT_START, the text of its python3 -I start of a test file."""
+    try:
+        return AUDIT_START in (root / AUDIT_GUARD).read_bytes().decode("utf-8")
+    except (OSError, UnicodeDecodeError):
+        return False
+
+
 def scan_tree(root: Path, floor: int, probe_scripts) -> tuple[list[str], int]:
     """Scan root/.github; return (findings, number of counted launches)."""
     files, findings = list_workflows(root)
@@ -516,6 +549,10 @@ def scan_tree(root: Path, floor: int, probe_scripts) -> tuple[list[str], int]:
                 found.append(f"{where}.run: not text")
                 continue
             refused, launches = check_run(value)
+            lines = value.replace("\\\n", "").split("\n")
+            if any(AUDITED.search(line) for line in lines) and not guard_isolated(root):
+                found.append(f"{where}.run: {AUDIT_GUARD} does not hold the text with which it starts the test "
+                             "file that it audits under python3 -I")
             for reason, line in refused:
                 found.append(f"{where}.run: {reason}: {line[:100]}")
             for script, count in launches:
@@ -577,6 +614,20 @@ RUN_CASES = [
     # other than BASH_ENV.
     ("tools/sub/x.py", True),
     ("python3 -I tools/sub/x.py", True),
+    # The 1 further form, an audited run through the guard of .fleetcheck.toml,
+    # with and without class names, and the guard alone, which must pass; and
+    # forms close to it that are not it.
+    ("python3 -I tools/test-fleetcheck-table.py tools/test-x.py", False),
+    ("python3 -I tools/test-fleetcheck-table.py tools/test-x.py First Second", False),
+    ("python3 -I tools/test-fleetcheck-table.py", False),
+    ("python3 -I tools/test-fleetcheck-table.py tools/x.py", True),
+    ("python3 -I tools/test-fleetcheck-table.py scripts/test-x.py", True),
+    ("python3 -I tools/test-fleetcheck-table.py tools/test-x.py tools/test-x.py", True),
+    ("python3 -I tools/test-fleetcheck-table.py  tools/test-x.py", True),
+    ("python3 -I tools/test-fleetcheck-table.py tools/test-gone.py", True),
+    ("python3 -I tools/test-fleetcheck-table.py tools/test-x.py\"w\"", True),
+    ("python3 -I tools/a.py tools/test-x.py", True),
+    ("python3 tools/test-fleetcheck-table.py tools/test-x.py", True),
     (f"python3 -I {X}c", True),
     (f"python3 -E {X}", True),
     (f"ipython3 -I {X}", True),
@@ -929,10 +980,11 @@ def self_test() -> list[str]:
         root = Path(tmp)
         tools = root / "tools"
         tools.mkdir()
-        for name in ("a", "x", "sub/x"):
+        for name in ("a", "x", "sub/x", "test-x", "test-fleetcheck-table"):
             (tools / name).parent.mkdir(parents=True, exist_ok=True)
             (tools / f"{name}.py").write_text("import tempfile\n", encoding="utf-8")
         (tools / "x.pyc").write_bytes(b"")
+        (tools / "test-fleetcheck-table.py").write_text(f"# {AUDIT_START}\n", encoding="utf-8")
         missing, _ = scan_tree(root, 1, ())
         if not any("cannot list" in f for f in missing):
             errors.append("self-test: a missing .github folder gave no finding")
@@ -962,6 +1014,14 @@ def self_test() -> list[str]:
             if bool(scan()) != want:
                 errors.append(f"self-test: step {text!r}: expected {'a finding' if want else 'none'}")
 
+        audited = "python3 -I tools/test-fleetcheck-table.py tools/test-x.py"
+        if check_run(audited) != ([], [("tools/test-x.py", False), (AUDIT_GUARD, True)]):
+            errors.append("self-test: an audited run: expected no finding, the test file as a launch that is not "
+                          "counted and 1 counted launch of the guard")
+        (tools / "test-fleetcheck-table.py").write_text("import tempfile\n", encoding="utf-8")
+        if not any("does not hold the text" in f for f in run_case(audited)):
+            errors.append("self-test: an audited run through a guard without its -I start gave no finding")
+        (tools / "test-fleetcheck-table.py").write_text(f"# {AUDIT_START}\n", encoding="utf-8")
         case.write_text(head, encoding="utf-8")
         if scan():
             errors.append(f"self-test: a clean tree gave {scan()!r}")

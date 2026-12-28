@@ -6,7 +6,8 @@
 # of their files and of their steps, a command that an earlier workflow already
 # runs being run once. Each distinct run text of those steps has a run line of
 # its own, apart from the 5 run texts of the Plugin manifests job, for which the
-# 1 run line plugin_manifests stands in (see below), and the event step of
+# 1 run line bash tools/plugin-manifests.sh stands in (see below), and the
+# event step of
 # pr-text.yml, which checks the pull request's own event payload, a file that
 # only CI provides; the run line of the text gate's suite, which runs that check
 # on payload fixtures, stands in for it. The bash --version step of
@@ -133,17 +134,26 @@
 # whole script with an untrapped signal, such as KILL, gets no exit status,
 # cleanup or naming from the script itself. No command has a time limit here,
 # as none had in the serial form. The script puts no pipe on the command of a
-# run line or on a claude plugin validate of plugin_manifests, though
-# plugin_manifests reads the output of some commands, such as sed and claude
+# run line, and tools/plugin-manifests.sh puts none on a claude plugin
+# validate, though it reads the output of some commands, such as sed and claude
 # --version, through a command substitution, which is a pipe. It unsets
 # CDPATH before its cd, so that cd does not resolve its relative folder
 # through CDPATH and the commands it runs do not inherit it.
 #
 # The Plugin manifests job installs the Claude Code CLI at the version that
 # plugin-validate.yml pins in CLAUDE_CODE_VERSION. This script installs nothing:
-# plugin_manifests reads that pin, fails when claude is missing or when claude
-# --version reports another version, and otherwise runs the 3 validations of
-# that job, the staged skills directory included.
+# tools/plugin-manifests.sh reads that pin, fails when claude is missing or when
+# claude --version reports another version, and otherwise runs the 3 validations
+# of that job, the staged skills directory included.
+#
+# 3 run lines run their test file through tools/test-fleetcheck-table.py, in
+# place of the plain run line: the guard runs the test file once, as the main
+# module of a Python that it starts with -I and an audit hook, and ends with
+# the exit status of the test when that is not 0, and with 1 when the test
+# passed but read a file that .fleetcheck.toml does not declare for it. The
+# run line of that guard with no argument fails when the table and the run
+# lines here differ. No selector reads the table yet, so it leaves no command
+# out of any run.
 #
 # tools/test-run-all-checks.py fails when a run text that it reads is neither a
 # command line here nor one of its listed exceptions, when a command line here
@@ -283,37 +293,6 @@ run() {
   declared+=("$*")
 }
 
-# plugin_manifests: the Plugin manifests job of plugin-validate.yml, on the
-# pinned CLI, which this script never installs.
-plugin_manifests() {
-  local pin version staged status=0
-  pin="$(sed -n 's/^  CLAUDE_CODE_VERSION: "\([0-9][0-9.]*\)"$/\1/p' .github/workflows/plugin-validate.yml)"
-  if [ -z "$pin" ]; then
-    echo "run_all_checks: plugin-validate.yml pins no CLAUDE_CODE_VERSION" >&2
-    return 1
-  fi
-  if ! command -v claude >/dev/null 2>&1; then
-    echo "run_all_checks: claude is not installed; install @anthropic-ai/claude-code@${pin}" >&2
-    return 1
-  fi
-  version="$(claude --version)" || return 1
-  case "$version" in
-    "$pin" | "$pin "*) ;;
-    *)
-      echo "run_all_checks: claude --version reports ${version:-nothing}, not the pinned ${pin}" >&2
-      return 1
-      ;;
-  esac
-  claude plugin validate . --strict || status=1
-  claude plugin validate ./cleanlanguage --strict || status=1
-  staged="$(mktemp -d)" || return 1
-  mkdir -p "${staged}/skills" || status=1
-  cp -r cleanlanguage/skills/. "${staged}/skills/" || status=1
-  claude plugin validate "${staged}/skills" --strict || status=1
-  rm -rf "$staged"
-  return "$status"
-}
-
 # The serial class: the commands that write to this repository's git state.
 # Each of the 2 adds and removes git worktrees on it and commits in them,
 # which writes objects to its object store, and the dry run also proves that
@@ -353,19 +332,19 @@ longest_first=(
   "python3 -I tools/test-release-dry-run-refs.py RefComparisonCases ConfiguredProgramCases"
   "python3 -I tools/test-release-dry-run-refs.py FailClosedCases"
   "python3 -I tools/test-release-dry-run-refs.py CallCases SignalCases ExactFileCases ByteCaptureCases PageCheckCases SuccessTextCases LastLineCases LogReaderCases SkippedRefCases HeldCommitCases SigningCases HookCases HostedStateCases KeptVersionCases FlatCases FlatHostedCases RepeatedTextCases"
-  "python3 -I tools/test-release-package-dist.py TraceReaderTests"
+  "python3 -I tools/test-fleetcheck-table.py tools/test-release-package-dist.py TraceReaderTests"
   "python3 -I tools/test-run-all-checks.py"
   "bash tools/test-ci-status.sh"
   "python3 -I tools/test-install-page.py"
   "python3 -I tools/test-release-checksum-live.py"
   "python3 -I tools/test-release-skill-workflow.py"
   "python3 -I tools/test-check-pr-text.py"
-  "python3 -I tools/test-check-flow-mode.py"
+  "python3 -I tools/test-fleetcheck-table.py tools/test-check-flow-mode.py"
   "python3 -I tools/test-orch-stage2-hooks.py"
   "python3 -I tools/test-page-metadata.py"
   "bash tools/test-version-selectors.sh"
   "python3 -I tools/test-orch-enumerate-backlog.py"
-  "python3 -I tools/test-skill-release-date-client.py"
+  "python3 -I tools/test-fleetcheck-table.py tools/test-skill-release-date-client.py"
   "bash tools/test-portable-text-release-date.sh"
   "python3 -I tools/test-check-licence-names.py"
   "bash tools/pages-build.sh"
@@ -407,7 +386,7 @@ run python3 -I tools/test-gate-weakening-probes.py
 run python3 -I tools/test-ask-mode-guard.py
 run python3 -I tools/test-helper-conventions-guard.py
 run python3 -I tools/check-flow-mode.py
-run python3 -I tools/test-check-flow-mode.py
+run python3 -I tools/test-fleetcheck-table.py tools/test-check-flow-mode.py
 run python3 -I tools/check-orchestration-registry.py .aiqt/orchestration.json
 # page-metadata.yml
 run python3 -I tools/test-web-metadata.py
@@ -420,11 +399,11 @@ run bash tools/pages-build.sh
 run python3 -I tools/test-check-plugin-distribution.py
 run python3 -I tools/check-plugin-distribution.py
 # plugin-validate.yml
-run plugin_manifests
+run bash tools/plugin-manifests.sh
 # portable-text-sync.yml, after tools/check-python-version.py above
 run python3 -I tools/test-portable-text-sync-workflow.py
 run python3 -I tools/test-skill-release-date.py
-run python3 -I tools/test-skill-release-date-client.py
+run python3 -I tools/test-fleetcheck-table.py tools/test-skill-release-date-client.py
 run bash tools/test-portable-text-release-date.sh
 run tools/check-portable-text-sync.sh
 run python3 -I tools/test-build-changelog.py
@@ -446,7 +425,7 @@ run python3 -I tools/check-release-checksum-live.py
 run python3 -I tools/test-skill-version-consumers.py
 run python3 -I tools/test-release-skill-workflow.py
 run python3 -I tools/test-release-package-dist.py DistTests
-run python3 -I tools/test-release-package-dist.py TraceReaderTests
+run python3 -I tools/test-fleetcheck-table.py tools/test-release-package-dist.py TraceReaderTests
 run bash tools/test-version-selectors.sh
 run python3 -I tools/test-release-dry-run-refs.py RefComparisonCases ConfiguredProgramCases
 run python3 -I tools/test-release-dry-run-refs.py FailClosedCases
@@ -480,6 +459,7 @@ run python3 -I tools/test-shell-launch-isolation.py
 run python3 -I tools/test-tools-sys-path.py
 run python3 -I tools/test-action-pins.py
 run python3 -I tools/test-run-all-checks.py
+run python3 -I tools/test-fleetcheck-table.py
 run python3 -I tools/test-gensrc-regenerate.py GateTest
 
 if [ "$self_run_lines" -ne "${#declared[@]}" ]; then

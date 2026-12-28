@@ -75,6 +75,41 @@ trigger, so a merge queue would never see these checks; on 2026-10-31
 Maintainer Prime decided not to add one now, and one must be added before any merge
 queue is turned on.
 
+## Adding a check to the local battery
+
+`tools/run_all_checks.sh` runs every run line on every change.
+`.fleetcheck.toml` declares which files each run line reads, for a selector
+that no run uses yet. To add a check:
+
+1. Add its step to a workflow under `.github/workflows` that a pull request
+   or a push to `main` triggers, and the same run text as a `run` line of
+   `tools/run_all_checks.sh`. `tools/test-run-all-checks.py` fails when the 2
+   differ, and until `SCRIPT_SHA256` in it holds the new sha256 of the script.
+2. Add a `[[check]]` entry to `.fleetcheck.toml` whose `command` holds the
+   words of the run line, with `kinds = ["all"]`. List in `literals` each word
+   that names no file, such as an option. For a test file that runs in parts,
+   give the class names in `tests`, put `{tests}` in their place in `command`
+   and name the file in `parts_file`.
+3. Mark the entry `always = true` when the check reads the clock or the
+   network, and `alone = true` when its run line is in `serial_class`.
+4. Run `python3 -I tools/test-fleetcheck-table.py`. It fails when a run line
+   has no entry, when an entry has no run line and when an entry breaks a rule
+   that its docstring names.
+
+To narrow a slow check, one whose run line is in `longest_first` or
+`serial_class`, to the files that it reads:
+
+1. The check must be a Python test file. Change its run line, its entry in
+   that array and its workflow step to
+   `python3 -I tools/test-fleetcheck-table.py tools/test-<name>.py`, followed
+   by its class names when it runs in parts, and give the entry that command.
+2. Add a `[[kind]]` whose `globs` name the test file and each file that it
+   reads, each a plain path or `FOLDER/**`, and name that kind in the entry.
+3. Run that line. It runs the test once and fails when the test fails, and
+   when the test opens a file or lists a folder outside the kind, or starts a
+   program outside the list of the guard. Read the docstring of the guard for
+   what it cannot see before relying on a narrowed entry.
+
 ## Commit attribution
 
 Do not credit Claude in commit metadata. Omit the `Co-authored-by` trailer

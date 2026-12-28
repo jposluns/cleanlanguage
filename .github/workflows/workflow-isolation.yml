@@ -42,7 +42,7 @@ name: Workflow launch isolation
 # path-filtered required check never reports on a pull request outside its
 # paths. The scan also reads the launch lines below.
 #
-# The ninth step runs GateTest of tools/test-gensrc-regenerate.py, which
+# The tenth step runs GateTest of tools/test-gensrc-regenerate.py, which
 # checks the shape of gensrc-regenerate.yml and that its paths filters cover
 # the inputs that the test can name without running a command, the workflow
 # itself among them. gensrc-regenerate.yml runs the whole test, but a pull
@@ -53,6 +53,13 @@ name: Workflow launch isolation
 # and unless this workflow keeps only its name, triggers, permissions and
 # jobs. It does not check the steps before this one, which can change what
 # GateTest reads; see the test's residuals.
+#
+# The ninth step runs tools/test-fleetcheck-table.py, which fails when the
+# commands of .fleetcheck.toml and the run lines of tools/run_all_checks.sh
+# differ, when a check outside the 2 start-order arrays of that script names
+# another kind than all, or when a case of its self-test does not fail as it
+# must. No selector reads the table yet, so no check is left out of any run.
+# See that guard for what it cannot see.
 #
 # The third step runs tools/test-portable-text-sync-workflow.py, which fails
 # if the triggers of portable-text-sync.yml or of this workflow are anything
@@ -114,6 +121,10 @@ jobs:
       - name: Check that tools/run_all_checks.sh covers the workflow run text that its test reads and fails when a command line fails
         shell: bash
         run: python3 -I tools/test-run-all-checks.py
+
+      - name: Check that .fleetcheck.toml equals the run lines of tools/run_all_checks.sh and that the guard's self-test cases fail as they must
+        shell: bash
+        run: python3 -I tools/test-fleetcheck-table.py
 
       - name: Check the shape and the static paths of the generated-source regenerate workflow
         shell: bash

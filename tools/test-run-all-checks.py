@@ -22,8 +22,9 @@ folder, so a folder that can be entered but not listed still gives them that fil
 runs each command from the repository root, a job with a uses key, which calls a reusable workflow
 whose steps the test does not read, a run step with a working-directory, and a defaults key on the
 workflow or on a job each fail, naming the workflow. A command line is the text after "run " on a
-line of the script that starts with it, or the text before " || status=1" on a line of
-plugin_manifests that starts with "  claude ", a line being the text between line feeds, as bash
+line of the script that starts with it, or the text before " || status=1" on a line of the
+function plugin_manifests of tools/plugin-manifests.sh that starts with "  claude ", a line being
+the text between line feeds, as bash
 reads the script, so a carriage return or another character that Python reads as a line end stays in
 it; a reading case requires that. A command line that is neither such a run text nor the stand-in of
 an exception fails, so does a command line that repeats, and so does an entry of EXCEPTIONS that
@@ -55,7 +56,8 @@ by name added at the end. So no check can be dropped from INSTALL_RUN and the wo
 no line added to both, without a failure, unless INSTALL_GUARDS changes in the same commit.
 
 Behaviour. Each case copies the script into a temporary tree whose tools/ folder holds a stub in
-place of each script a command line names, beside a copy of plugin-validate.yml and a skill folder
+place of each script a command line names, apart from tools/plugin-manifests.sh, which is copied
+whole, beside a copy of plugin-validate.yml and a skill folder
 for the staged validation, and runs it with bash as a separate process in a session of its own
 (start_new_session), so a stub that kills its process group cannot reach this test, with
 RUN_ALL_CHECKS_JOBS set to the job count of the case, or left unset in the default-count case; the
@@ -108,12 +110,15 @@ another folder that holds a tools folder; a stub exiting 1, 2 or 3 (the first, a
 of the uniquely named stubs, so exactly 1 command fails and the summary names 1 failed command)
 leaves the later commands running and the script exiting 1, naming that command; a stub claude
 whose validation of the repository root, of ./cleanlanguage or of the staged skills folder exits 1
-makes the script exit 1, naming plugin_manifests, while the other validations and the other commands
+makes the script exit 1, naming bash tools/plugin-manifests.sh, while the other validations and the
+other commands
 each run once, in order; a claude that reports another version, or no claude, makes the script exit
-1, naming plugin_manifests, without any validation, while the other commands each run once, in
+1, naming bash tools/plugin-manifests.sh, without any validation, while the other commands each run
+once, in
 order. The cases at 4 jobs, where the script starts jobs longest first and up to 4 at a time, so the
 multiset of the calls, not their order, is pinned: every command passing runs each command exactly
-once, with the 4 claude calls in the order of plugin_manifests, and the script exits 0, while the
+once, with the 4 claude calls in the order of tools/plugin-manifests.sh, and the script exits 0,
+while the
 replay still holds each stubbed command's banner and unique output line in the order of the run
 lines, since the replay order is the declared order whatever the start order was; a middle
 stub exiting 2 leaves every other command running exactly once and the script exiting 1, naming that
@@ -210,7 +215,8 @@ the way to the repository root, a work folder, a pause FIFO or a private TMPDIR 
 made, a fork that starts no new background job, a job table that cannot be read back
 or that holds a line that is no process id, a pause of the pool that ends otherwise than at its
 time limit, a
-receipt write that fails inside a job, and, in plugin_manifests, a plugin-validate.yml that pins
+receipt write that fails inside a job, and, in tools/plugin-manifests.sh, a plugin-validate.yml that
+pins
 no CLAUDE_CODE_VERSION, a claude --version that fails and a staging folder that cannot be made.
 A case whose script does not exit within a wait's time bound has the process group the
 script leads killed and the timeout named as that case's failure, with the bash version the script
@@ -224,7 +230,7 @@ wait, has no bound of its own. After every case, the
 folder that served as the script's TMPDIR, the scratch beside the
 tree or, in the newline and dash cases, that case's own folder, checked with the scratch, must
 hold nothing, so a leaked work folder fails that case. The cases read plugin-validate.yml once, for that copy and
-for the version that its CLAUDE_CODE_VERSION line pins, matched as the sed of plugin_manifests
+for the version that its CLAUDE_CODE_VERSION line pins, matched as the sed of tools/plugin-manifests.sh
 matches it, on each line between line feeds, so a line that ends in a carriage return is not such a
 line; when it cannot be read or holds no such line or more than 1, the test fails, naming it and the
 cause, and runs none of these cases, and 5 reading cases require that failure of a folder, of a file
@@ -283,28 +289,33 @@ terminal case, runs a copy on a pty and writes the interrupt character to it dur
 pool, and the tenth, the start case, while a mkdir on the stub PATH that writes a marker and waits
 makes the private TMPDIR folder of the command; pool_tty_case says what they require.
 
-Parts. 23 parts cases hold the rule for a test file that the script runs in parts, on run lines
+Parts. 26 parts cases hold the rule for a test file that the script runs in parts, on run lines
 that name test classes of the file. The test loads such a file with python3 -I in a process of
 its own, as a module that is not the main module, and takes every class of which unittest's
 loader loads at least 1 test case from it, whatever its base and under every name that the module
 binds to it. Each such class must be named exactly once over the run lines of the file, each of
-those lines must be python3 -I, the file and such names with 1 blank between them, and no run
+those lines must be python3 -I, the file and such names with 1 blank between them, or the same
+with tools/test-fleetcheck-table.py, through which the script runs a narrowed test file, before
+the file, and no run
 line may run the file whole beside them; tools/test-gensrc-regenerate.py, which runs whole and
 once more for GateTest, is the 1 listed exception. The committed script and test files must pass,
-with at least 1 file in parts, and each of 22 planted sets of run lines for 2 temporary files must
-give exactly the failures that its entry names, none for the 3 sound sets: for the first file a
+with at least 1 file in parts, and each of 25 planted sets of run lines for 2 temporary files must
+give exactly the failures that its entry names, none for the 4 sound sets: for the first file a
 class named twice on 1 line, a class in 2 parts, a class in no part, a word that is no class, a
 class that is no test class, the whole file beside its parts, a file that is missing, a test
 method in place of its class, a run line without -I, with an option before the file, with an
-option after it and with 2 blanks; for the second a class in no part whose base is an aliased
+option after it and with 2 blanks, a class named in a plain part and in a part through the guard,
+and a run line through the guard with a further option; for the second a class in no part whose
+base is an aliased
 module, an imported name, an assigned name or IsolatedAsyncioTestCase, and a class named under 2
 of its names; and, with the first file listed as running whole and for 1 class, the whole file
 beside another class and that class without the whole file.
 
 The cases pin the commands, not the script's other shell text, so the test also fails unless the
-sha256 of the committed script is SCRIPT_SHA256. To change the script, read the whole change,
+sha256 of the committed script is SCRIPT_SHA256 and that of tools/plugin-manifests.sh is
+MANIFESTS_SHA256. To change either, read the whole change,
 confirm that it still runs every command line unpiped and exactly once, keeps going after a failure,
-and exits 1 for a command with no recorded exit status, then record the new digest in SCRIPT_SHA256
+and exits 1 for a command with no recorded exit status, then record the new digest
 in the same pull request.
 
 Residual: the test reads the run text, not what each command does. A key that the test does not
@@ -352,7 +363,12 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "tools" / "run_all_checks.sh"
 # The sha256 of the committed bytes of SCRIPT; a reviewer records a new digest only after reading
 # the change to SCRIPT.
-SCRIPT_SHA256 = "abc28a1a2eee9cd58b719e45f44dcb8b4bc1a01dfd969f89d5ca4f4688f13740"
+SCRIPT_SHA256 = "270b712b5b8b2fc4bcf095d29bb47fc8b3cd3d71d3a2bac864b8416f037c787e"
+# The script of the Plugin manifests job, which the run line MANIFESTS_RUN of SCRIPT runs, and the
+# sha256 of its committed bytes, which a reviewer records as for SCRIPT.
+MANIFESTS = REPO_ROOT / "tools" / "plugin-manifests.sh"
+MANIFESTS_RUN = "bash tools/plugin-manifests.sh"
+MANIFESTS_SHA256 = "19b6a15ef21814889103e16b339a599016ec81cee2a3fca24fbd564b24995afe"
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 PIN_WORKFLOW = WORKFLOWS / "plugin-validate.yml"
 STAGED_RUN = "\n".join((
@@ -600,11 +616,11 @@ MANIFESTS_WORDS = "the 5 run texts of the Plugin manifests job"
 # words with which the header of the script names the step, which header_failures requires of it.
 EXCEPTIONS = {
     ("plugin-validate.yml", INSTALL_RUN):
-        ("plugin_manifests", "the script installs nothing and runs no install.cjs; it checks the pinned "
+        (MANIFESTS_RUN, "the script installs nothing and runs no install.cjs; it checks the pinned "
          "version instead, the shape check of tools/test-ci-status.sh reads the 3 pins, and "
          "install_cases reads the checks of this step", MANIFESTS_WORDS),
     ("plugin-validate.yml", "claude --version"):
-        ("plugin_manifests", "the script reads claude --version and compares it with the pin", MANIFESTS_WORDS),
+        (MANIFESTS_RUN, "the script reads claude --version and compares it with the pin", MANIFESTS_WORDS),
     ("plugin-validate.yml", STAGED_RUN):
         ('claude plugin validate "${staged}/skills" --strict', "the script stages every skill the same way",
          MANIFESTS_WORDS),
@@ -1255,6 +1271,9 @@ def pool_tty_case(failures: list, script: Path = SCRIPT, start: bool = False) ->
 
 # The test files that the script runs whole and, on another run line, in the named classes too.
 WHOLE_AND_PART = {"tools/test-gensrc-regenerate.py": ("GateTest",)}
+# The guard through which the script runs a narrowed test file: on such a run line it stands
+# between -I and the test file, and the run line counts as a run line of that test file.
+AUDIT_GUARD = "tools/test-fleetcheck-table.py"
 
 
 # What python3 -I -c runs on a test file, its path the 1 argument: it loads the file as a module
@@ -1303,12 +1322,16 @@ def case_classes(path: Path, root: Path = REPO_ROOT) -> dict:
 
 def part_runs(lines: list) -> dict:
     """For each word tools/test-<name>.py that is the first such word of a command line: those
-    command lines, each as the line, its words before that word and its words after it."""
+    command lines, each as the line, its words before that word and its words after it. The
+    word AUDIT_GUARD is passed over when the next word is such a word too."""
     runs = {}
     for line in lines:
         parts = line.split()
         for index, word in enumerate(parts):
             if word.startswith("tools/test-") and word.endswith(".py"):
+                after = parts[index + 1] if index + 1 < len(parts) else ""
+                if word == AUDIT_GUARD and after.startswith("tools/test-") and after.endswith(".py"):
+                    continue
                 runs.setdefault(word, []).append((line, parts[:index], parts[index + 1:]))
                 break
     return runs
@@ -1318,7 +1341,8 @@ def part_failures(lines: list, root: Path = REPO_ROOT, whole_and_part: dict = WH
     """A failure for each way in which the command lines break the rule of the parts. A file of
     part_runs that none of its command lines follows with a further word is not read. Of any
     other, each command line must be python3 -I, the file and the further words with 1 blank
-    between them, and each further word must be a name of case_classes. A file of
+    between them, or the same with AUDIT_GUARD before the file, and each further word must be
+    a name of case_classes. A file of
     whole_and_part must have exactly the 2 command lines that its entry gives, the whole file
     and its named classes. Any other such file runs in parts: no command line may run it whole,
     and every class of case_classes must be named exactly once over all of its command lines,
@@ -1329,7 +1353,8 @@ def part_failures(lines: list, root: Path = REPO_ROOT, whole_and_part: dict = WH
         if all(not words for _, _, words in runs):
             continue
         for line, before, words in runs:
-            if line != " ".join(["python3", "-I", name] + words):
+            if line not in (" ".join(["python3", "-I", name] + words),
+                            " ".join(["python3", "-I", AUDIT_GUARD, name] + words)):
                 failures.append(f"{name}: the run line {line!r} is not python3 -I, the file and class names "
                                 "with 1 blank between them")
         try:
@@ -1372,6 +1397,7 @@ PARTS_BASES = ("import unittest as u\nfrom unittest import IsolatedAsyncioTestCa
                "class Async(IsolatedAsyncioTestCase):\n    async def test_d(self):\n        pass\n\n\n"
                "Bound = ViaAlias\n")
 PARTS_RUN = "python3 -I tools/test-parts.py"
+GUARD_RUN = "python3 -I tools/test-fleetcheck-table.py tools/test-parts.py"
 BASES_RUN = "python3 -I tools/test-bases.py"
 NO_CLASS = "which is no class with test cases"
 NOT_PLAIN = "is not python3 -I, the file and class names with 1 blank between them"
@@ -1403,6 +1429,12 @@ PARTS_FAULTS = (
      ("name -v, " + NO_CLASS,)),
     ("a run line with 2 blanks", ("python3 -I  tools/test-parts.py Third", PARTS_RUN + " First Second"),
      ("'python3 -I  tools/test-parts.py Third' " + NOT_PLAIN,)),
+    ("every class once, 1 part through the guard", (GUARD_RUN + " First Third", PARTS_RUN + " Second"), ()),
+    ("a class named in a plain part and in a part through the guard",
+     (GUARD_RUN + " First Second", PARTS_RUN + " Second Third"), ("the class Second is named 2 times",)),
+    ("a run line through the guard with a further option",
+     ("python3 -I -B tools/test-fleetcheck-table.py tools/test-parts.py Third", PARTS_RUN + " First Second"),
+     ("'python3 -I -B tools/test-fleetcheck-table.py tools/test-parts.py Third' " + NOT_PLAIN,)),
     ("every class of the second file once", (BASES_RUN + " ViaAlias ViaImport", BASES_RUN + " ViaAssigned Async"),
      ()),
     ("a class in no part whose base is an aliased module", (BASES_RUN + " ViaImport ViaAssigned Async",),
@@ -1454,7 +1486,7 @@ def parts_cases(failures: list, lines: list) -> int:
 
 def coverage(failures: list) -> tuple:
     steps, count = workflow_steps(failures)
-    lines = script_lines()
+    lines = script_lines(MANIFESTS) + script_lines()
     mirrored = set(lines)
     for line in sorted({l for l in lines if lines.count(l) > 1}):
         failures.append(f"the command line {line!r} repeats in tools/run_all_checks.sh")
@@ -1722,8 +1754,10 @@ VALIDATIONS = (("the repository root", "."), ("./cleanlanguage", "./cleanlanguag
 
 
 def stub_name(line: str):
-    """The tools/ script a command line runs and its arguments, or None for the plugin_manifests
-    and claude lines."""
+    """The tools/ script a command line runs and its arguments, or None for MANIFESTS_RUN, whose
+    script is copied and not stubbed, and for the claude lines."""
+    if line == MANIFESTS_RUN:
+        return None
     words = line.split()
     if words[:2] == ["python3", "-I"] and len(words) > 2:
         return words[2], words[3:]
@@ -1738,7 +1772,7 @@ def expected_calls(lines: list) -> list:
     """The calls the stubs record when every command passes, in order."""
     out = []
     for line in lines:
-        if line == "plugin_manifests":
+        if line == MANIFESTS_RUN:
             out += ["claude|--version", "claude|plugin validate . --strict",
                     "claude|plugin validate ./cleanlanguage --strict", "claude|plugin validate STAGED --strict"]
         elif not line.startswith("claude "):
@@ -1762,7 +1796,7 @@ def read_pin(failures: list, path: Path = PIN_WORKFLOW):
     pins = [m.group(1) for m in map(PIN_LINE.fullmatch, text.split("\n")) if m]
     if len(pins) != 1:
         failures.append(f"{path.name}: it holds {len(pins)} lines '  CLAUDE_CODE_VERSION: \"<version>\"', each read "
-                        "between line feeds as the sed of tools/run_all_checks.sh reads it, not 1, so the "
+                        "between line feeds as the sed of tools/plugin-manifests.sh reads it, not 1, so the "
                         "behaviour cases cannot run")
         return None
     return data, pins[0]
@@ -1774,6 +1808,7 @@ def make_tree(tmp: Path, lines: list, claude: bool, pin_bytes: bytes) -> dict:
     (tmp / "cleanlanguage" / "skills" / "cleanlanguage").mkdir(parents=True)
     (tmp / "cleanlanguage" / "skills" / "cleanlanguage" / "SKILL.md").write_text("stub\n", encoding="utf-8")
     shutil.copy2(SCRIPT, tmp / "tools" / "run_all_checks.sh")
+    shutil.copy2(MANIFESTS, tmp / "tools" / "plugin-manifests.sh")
     (tmp / ".github" / "workflows" / "plugin-validate.yml").write_bytes(pin_bytes)
     for line in lines:
         stub = stub_name(line)
@@ -2292,7 +2327,7 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
         if piped(log):
             failures.append(f"{label}: a pipe reached {piped(log)!r}")
 
-    plugin = [l for l in lines if l == "plugin_manifests"]
+    plugin = [l for l in lines if l == MANIFESTS_RUN]
     for folder, pattern in VALIDATIONS:
         cases += 1
         code, log, output = run_case(lines, pinned, failures, fail=pattern)
@@ -2301,9 +2336,9 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
             failures.append(f"{label}: the script exits {code}, not 1")
         if calls(log) != want or not plugin:
             failures.append(f"{label}: the calls are {calls(log)!r}, not every command and validation once in "
-                            "order, or no plugin_manifests runs")
-        if "==> exit 1: plugin_manifests" not in output or "  plugin_manifests (exit 1)" not in output:
-            failures.append(f"{label}: the output does not name plugin_manifests as failed")
+                            f"order, or no run line is {MANIFESTS_RUN}")
+        if f"==> exit 1: {MANIFESTS_RUN}" not in output or f"  {MANIFESTS_RUN} (exit 1)" not in output:
+            failures.append(f"{label}: the output does not name {MANIFESTS_RUN} as failed")
         if piped(log):
             failures.append(f"{label}: a pipe reached {piped(log)!r}")
 
@@ -2315,9 +2350,9 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
         if code != 1:
             failures.append(f"{label}: the script exits {code}, not 1")
         if validations or not plugin:
-            failures.append(f"{label}: the script ran {validations!r}, or runs no plugin_manifests")
-        if "==> exit 1: plugin_manifests" not in output:
-            failures.append(f"{label}: the output does not name plugin_manifests as failed")
+            failures.append(f"{label}: the script ran {validations!r}, or no run line is {MANIFESTS_RUN}")
+        if f"==> exit 1: {MANIFESTS_RUN}" not in output:
+            failures.append(f"{label}: the output does not name {MANIFESTS_RUN} as failed")
         others = [c for c in calls(log) if not c.startswith("claude|")]
         if others != [c for c in want if not c.startswith("claude|")]:
             failures.append(f"{label}: the other commands did not all run once in order")
@@ -3610,6 +3645,9 @@ def main() -> int:
         digest = hashlib.sha256(SCRIPT.read_bytes()).hexdigest()
         if digest != SCRIPT_SHA256:
             failures.append(f"tools/run_all_checks.sh has sha256 {digest}, not the reviewed {SCRIPT_SHA256}")
+        digest = hashlib.sha256(MANIFESTS.read_bytes()).hexdigest()
+        if digest != MANIFESTS_SHA256:
+            failures.append(f"tools/plugin-manifests.sh has sha256 {digest}, not the reviewed {MANIFESTS_SHA256}")
         waits = cleanup_wait_cases(failures)
         pool = pool_wait_cases(failures)
         headers = header_cases(failures)

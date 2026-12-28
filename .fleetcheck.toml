@@ -1,0 +1,401 @@
+# .fleetcheck.toml of cleanlanguage, schema 1: what files each check of the battery reads.
+# No selector reads this table yet: tools/run_all_checks.sh runs every run line on every change.
+# Each check is 1 run line of that script, and tools/test-fleetcheck-table.py fails when they differ.
+# Only a slow check (longest_first and serial_class of that script) may be narrowed, and a narrowed
+# check runs through that guard, which fails when the test reads a file outside its kinds.
+# Every other check names the kind all, which holds every file, so it is selected on every change.
+# CLAUDE.md says how to add a run line and its entry.
+schema = 1
+project = "cleanlanguage"
+select_all = ["tools/run_all_checks.sh", "tools/test-fleetcheck-table.py", ".fleetcheck.toml", ".python-version", ".gitignore"]
+# Every file. Every quick check and every slow check that is not narrowed names it.
+[[kind]]
+name = "all"
+globs = ["**"]
+# What tools/test-check-flow-mode.py reads, itself included.
+[[kind]]
+name = "flow-mode"
+globs = [".claude/commands/flow.md", ".claude/rules/external/verifier-panel.md", "tools/check-flow-mode.py", "tools/test-check-flow-mode.py"]
+# What tools/test-skill-release-date-client.py reads, itself included.
+[[kind]]
+name = "release-date"
+globs = ["tools/check-release-checksum-live.py", "tools/skill-release-date-client.py", "tools/skill-release-date.py", "tools/test-skill-release-date-client.py"]
+# What TraceReaderTests of tools/test-release-package-dist.py reads: that file alone.
+[[kind]]
+name = "trace-reader"
+globs = ["tools/test-release-package-dist.py"]
+[[check]]
+name = "test-agent-plugin-manifest"
+command = ["python3", "-I", "tools/test-agent-plugin-manifest.py"]
+kinds = ["all"]
+[[check]]
+name = "check-agent-plugin-manifest"
+command = ["python3", "-I", "tools/check-agent-plugin-manifest.py"]
+kinds = ["all"]
+[[check]]
+name = "test-check-licence-names"
+command = ["python3", "-I", "tools/test-check-licence-names.py"]
+kinds = ["all"]
+[[check]]
+name = "check-licence-names"
+command = ["python3", "-I", "tools/check-licence-names.py"]
+kinds = ["all"]
+[[check]]
+name = "test-ci-status"
+command = ["bash", "tools/test-ci-status.sh"]
+kinds = ["all"]
+always = true  # wall clock: date +%s
+[[check]]
+name = "build-site-main-guard"
+command = ["python3", "-I", "tools/build-site.py", "--main-guard"]
+literals = ["--main-guard"]
+kinds = ["all"]
+[[check]]
+name = "check-python-version"
+command = ["python3", "-I", "tools/check-python-version.py"]
+kinds = ["all"]
+[[check]]
+name = "test-gensrc-regenerate"
+command = ["python3", "-I", "tools/test-gensrc-regenerate.py"]
+kinds = ["all"]
+[[check]]
+name = "test-install-page"
+command = ["python3", "-I", "tools/test-install-page.py"]
+kinds = ["all"]
+[[check]]
+name = "check-install-page"
+command = ["python3", "-I", "tools/check-install-page.py"]
+kinds = ["all"]
+[[check]]
+name = "check-links"
+command = ["python3", "-I", "tools/check-links.py"]
+kinds = ["all"]
+[[check]]
+name = "test-release-links"
+command = ["python3", "-I", "tools/test-release-links.py"]
+kinds = ["all"]
+[[check]]
+name = "check-release-links"
+command = ["python3", "-I", "tools/check-release-links.py"]
+kinds = ["all"]
+[[check]]
+name = "test-manifest-icon"
+command = ["python3", "-I", "tools/test-manifest-icon.py"]
+kinds = ["all"]
+[[check]]
+name = "check-manifest-icon"
+command = ["python3", "-I", "tools/check-manifest-icon.py"]
+kinds = ["all"]
+[[check]]
+name = "check-orchestration-registry"
+command = ["python3", "-I", "tools/check-orchestration-registry.py"]
+kinds = ["all"]
+[[check]]
+name = "test-orchestration-registry"
+command = ["python3", "-I", "tools/test-orchestration-registry.py"]
+kinds = ["all"]
+[[check]]
+name = "test-no-qa-labels"
+command = ["python3", "-I", "tools/test-no-qa-labels.py"]
+kinds = ["all"]
+[[check]]
+name = "test-no-worker-identifiers"
+command = ["python3", "-I", "tools/test-no-worker-identifiers.py"]
+kinds = ["all"]
+[[check]]
+name = "test-no-private-references"
+command = ["python3", "-I", "tools/test-no-private-references.py"]
+kinds = ["all"]
+[[check]]
+name = "test-orch-stage1-hooks"
+command = ["python3", "-I", "tools/test-orch-stage1-hooks.py"]
+kinds = ["all"]
+[[check]]
+name = "test-orch-enumerate-backlog"
+command = ["python3", "-I", "tools/test-orch-enumerate-backlog.py"]
+kinds = ["all"]
+always = true  # wall clock
+[[check]]
+name = "test-orch-migrate-todo"
+command = ["python3", "-I", "tools/test-orch-migrate-todo.py"]
+kinds = ["all"]
+[[check]]
+name = "test-orch-stage2-hooks"
+command = ["python3", "-I", "tools/test-orch-stage2-hooks.py"]
+kinds = ["all"]
+always = true  # wall clock
+[[check]]
+name = "test-gate-weakening-probes"
+command = ["python3", "-I", "tools/test-gate-weakening-probes.py"]
+kinds = ["all"]
+[[check]]
+name = "test-ask-mode-guard"
+command = ["python3", "-I", "tools/test-ask-mode-guard.py"]
+kinds = ["all"]
+[[check]]
+name = "test-helper-conventions-guard"
+command = ["python3", "-I", "tools/test-helper-conventions-guard.py"]
+kinds = ["all"]
+[[check]]
+name = "check-flow-mode"
+command = ["python3", "-I", "tools/check-flow-mode.py"]
+kinds = ["all"]
+[[check]]
+name = "test-check-flow-mode"
+command = ["python3", "-I", "tools/test-fleetcheck-table.py", "tools/test-check-flow-mode.py"]
+kinds = ["flow-mode"]
+[[check]]
+name = "check-orchestration-registry-operand"
+command = ["python3", "-I", "tools/check-orchestration-registry.py", ".aiqt/orchestration.json"]
+kinds = ["all"]
+[[check]]
+name = "test-web-metadata"
+command = ["python3", "-I", "tools/test-web-metadata.py"]
+kinds = ["all"]
+[[check]]
+name = "test-page-metadata"
+command = ["python3", "-I", "tools/test-page-metadata.py"]
+kinds = ["all"]
+always = true  # wall clock, through the main() of the gate
+[[check]]
+name = "check-page-metadata"
+command = ["python3", "-I", "tools/check-page-metadata.py"]
+kinds = ["all"]
+always = true  # wall clock: the date of today
+[[check]]
+name = "test-pages-build"
+command = ["python3", "-I", "tools/test-pages-build.py"]
+kinds = ["all"]
+[[check]]
+name = "pages-build"
+command = ["bash", "tools/pages-build.sh"]
+kinds = ["all"]
+always = true  # wall clock, through tools/check-security-txt.py
+[[check]]
+name = "test-check-plugin-distribution"
+command = ["python3", "-I", "tools/test-check-plugin-distribution.py"]
+kinds = ["all"]
+[[check]]
+name = "check-plugin-distribution"
+command = ["python3", "-I", "tools/check-plugin-distribution.py"]
+kinds = ["all"]
+[[check]]
+name = "plugin-manifests"
+command = ["bash", "tools/plugin-manifests.sh"]
+kinds = ["all"]
+[[check]]
+name = "test-portable-text-sync-workflow"
+command = ["python3", "-I", "tools/test-portable-text-sync-workflow.py"]
+kinds = ["all"]
+[[check]]
+name = "test-skill-release-date"
+command = ["python3", "-I", "tools/test-skill-release-date.py"]
+kinds = ["all"]
+[[check]]
+name = "test-skill-release-date-client"
+command = ["python3", "-I", "tools/test-fleetcheck-table.py", "tools/test-skill-release-date-client.py"]
+kinds = ["release-date"]
+[[check]]
+name = "test-portable-text-release-date"
+command = ["bash", "tools/test-portable-text-release-date.sh"]
+kinds = ["all"]
+[[check]]
+name = "check-portable-text-sync"
+command = ["tools/check-portable-text-sync.sh"]
+kinds = ["all"]
+[[check]]
+name = "test-build-changelog"
+command = ["python3", "-I", "tools/test-build-changelog.py"]
+kinds = ["all"]
+[[check]]
+name = "build-changelog-check"
+command = ["python3", "-I", "tools/build-changelog.py", "--check"]
+literals = ["--check"]
+kinds = ["all"]
+[[check]]
+name = "test-check-skill-consistency"
+command = ["python3", "-I", "tools/test-check-skill-consistency.py"]
+kinds = ["all"]
+[[check]]
+name = "check-skill-consistency"
+command = ["python3", "-I", "tools/check-skill-consistency.py"]
+kinds = ["all"]
+[[check]]
+name = "test-instructions-page"
+command = ["python3", "-I", "tools/test-instructions-page.py"]
+kinds = ["all"]
+[[check]]
+name = "check-instructions-page"
+command = ["python3", "-I", "tools/check-instructions-page.py"]
+kinds = ["all"]
+[[check]]
+name = "test-check-pr-text"
+command = ["python3", "-I", "tools/test-check-pr-text.py"]
+kinds = ["all"]
+[[check]]
+name = "test-release-checksum-live"
+command = ["python3", "-I", "tools/test-release-checksum-live.py"]
+kinds = ["all"]
+[[check]]
+name = "check-release-checksum-live"
+command = ["python3", "-I", "tools/check-release-checksum-live.py"]
+kinds = ["all"]
+always = true  # network and login: gh
+[[check]]
+name = "test-skill-version-consumers"
+command = ["python3", "-I", "tools/test-skill-version-consumers.py"]
+kinds = ["all"]
+alone = true
+[[check]]
+name = "test-release-skill-workflow"
+command = ["python3", "-I", "tools/test-release-skill-workflow.py"]
+kinds = ["all"]
+[[check]]
+name = "test-release-package-dist-DistTests"
+command = ["python3", "-I", "tools/test-release-package-dist.py", "{tests}"]
+tests = ["DistTests"]
+parts_file = "tools/test-release-package-dist.py"
+literals = ["DistTests"]
+kinds = ["all"]
+[[check]]
+name = "test-release-package-dist-TraceReaderTests"
+command = ["python3", "-I", "tools/test-fleetcheck-table.py", "tools/test-release-package-dist.py", "{tests}"]
+tests = ["TraceReaderTests"]
+parts_file = "tools/test-release-package-dist.py"
+literals = ["TraceReaderTests"]
+kinds = ["trace-reader"]
+[[check]]
+name = "test-version-selectors"
+command = ["bash", "tools/test-version-selectors.sh"]
+kinds = ["all"]
+[[check]]
+name = "test-release-dry-run-refs-part1"
+command = ["python3", "-I", "tools/test-release-dry-run-refs.py", "{tests}"]
+tests = ["RefComparisonCases", "ConfiguredProgramCases"]
+parts_file = "tools/test-release-dry-run-refs.py"
+literals = ["RefComparisonCases", "ConfiguredProgramCases"]
+kinds = ["all"]
+[[check]]
+name = "test-release-dry-run-refs-part2"
+command = ["python3", "-I", "tools/test-release-dry-run-refs.py", "{tests}"]
+tests = ["FailClosedCases"]
+parts_file = "tools/test-release-dry-run-refs.py"
+literals = ["FailClosedCases"]
+kinds = ["all"]
+[[check]]
+name = "test-release-dry-run-refs-part3"
+command = ["python3", "-I", "tools/test-release-dry-run-refs.py", "{tests}"]
+tests = ["CallCases", "SignalCases", "ExactFileCases", "ByteCaptureCases", "PageCheckCases", "SuccessTextCases", "LastLineCases", "LogReaderCases", "SkippedRefCases", "HeldCommitCases", "SigningCases", "HookCases", "HostedStateCases", "KeptVersionCases", "FlatCases", "FlatHostedCases", "RepeatedTextCases"]
+parts_file = "tools/test-release-dry-run-refs.py"
+literals = ["CallCases", "SignalCases", "ExactFileCases", "ByteCaptureCases", "PageCheckCases", "SuccessTextCases", "LastLineCases", "LogReaderCases", "SkippedRefCases", "HeldCommitCases", "SigningCases", "HookCases", "HostedStateCases", "KeptVersionCases", "FlatCases", "FlatHostedCases", "RepeatedTextCases"]
+kinds = ["all"]
+always = true  # wall clock: 2 of its classes take the date of today
+[[check]]
+name = "release-dry-run"
+command = ["tools/release-dry-run.sh"]
+kinds = ["all"]
+always = true  # wall clock: date -u
+alone = true
+[[check]]
+name = "test-baseline-pin"
+command = ["python3", "-I", "tools/test-baseline-pin.py"]
+kinds = ["all"]
+[[check]]
+name = "check-baseline-pin"
+command = ["python3", "-I", "tools/check-baseline-pin.py"]
+kinds = ["all"]
+[[check]]
+name = "test-build-site"
+command = ["python3", "-I", "tools/test-build-site.py"]
+kinds = ["all"]
+[[check]]
+name = "build-site-check"
+command = ["python3", "-I", "tools/build-site.py", "--check"]
+literals = ["--check"]
+kinds = ["all"]
+[[check]]
+name = "test-check-palette"
+command = ["python3", "-I", "tools/test-check-palette.py"]
+kinds = ["all"]
+[[check]]
+name = "check-palette"
+command = ["python3", "-I", "tools/check-palette.py"]
+kinds = ["all"]
+[[check]]
+name = "test-headers"
+command = ["python3", "-I", "tools/test-headers.py"]
+kinds = ["all"]
+[[check]]
+name = "check-headers"
+command = ["python3", "-I", "tools/check-headers.py"]
+kinds = ["all"]
+[[check]]
+name = "test-security-txt"
+command = ["python3", "-I", "tools/test-security-txt.py"]
+kinds = ["all"]
+[[check]]
+name = "check-security-txt"
+command = ["python3", "-I", "tools/check-security-txt.py"]
+kinds = ["all"]
+always = true  # wall clock: Expires against now
+[[check]]
+name = "test-inline-code"
+command = ["python3", "-I", "tools/test-inline-code.py"]
+kinds = ["all"]
+[[check]]
+name = "check-inline-code"
+command = ["python3", "-I", "tools/check-inline-code.py"]
+kinds = ["all"]
+[[check]]
+name = "generate-sitemap"
+command = ["python3", "-I", "tools/generate-sitemap.py"]
+kinds = ["all"]
+[[check]]
+name = "test-sitemap"
+command = ["python3", "-I", "tools/test-sitemap.py"]
+kinds = ["all"]
+[[check]]
+name = "test-skill-discovery"
+command = ["python3", "-I", "tools/test-skill-discovery.py"]
+kinds = ["all"]
+[[check]]
+name = "check-skill-discovery"
+command = ["python3", "-I", "tools/check-skill-discovery.py"]
+kinds = ["all"]
+[[check]]
+name = "test-check-standalone-skill"
+command = ["python3", "-I", "tools/test-check-standalone-skill.py"]
+kinds = ["all"]
+[[check]]
+name = "check-standalone-skill"
+command = ["python3", "-I", "tools/check-standalone-skill.py"]
+kinds = ["all"]
+[[check]]
+name = "test-workflow-launch-isolation"
+command = ["python3", "-I", "tools/test-workflow-launch-isolation.py"]
+kinds = ["all"]
+[[check]]
+name = "test-shell-launch-isolation"
+command = ["python3", "-I", "tools/test-shell-launch-isolation.py"]
+kinds = ["all"]
+[[check]]
+name = "test-tools-sys-path"
+command = ["python3", "-I", "tools/test-tools-sys-path.py"]
+kinds = ["all"]
+[[check]]
+name = "test-action-pins"
+command = ["python3", "-I", "tools/test-action-pins.py"]
+kinds = ["all"]
+[[check]]
+name = "test-run-all-checks"
+command = ["python3", "-I", "tools/test-run-all-checks.py"]
+kinds = ["all"]
+[[check]]
+name = "test-fleetcheck-table"
+command = ["python3", "-I", "tools/test-fleetcheck-table.py"]
+kinds = ["all"]
+[[check]]
+name = "test-gensrc-regenerate-GateTest"
+command = ["python3", "-I", "tools/test-gensrc-regenerate.py", "GateTest"]
+literals = ["GateTest"]
+kinds = ["all"]

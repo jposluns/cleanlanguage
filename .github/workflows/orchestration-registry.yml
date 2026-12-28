@@ -170,9 +170,13 @@ jobs:
         shell: bash
         run: python3 -I tools/check-flow-mode.py
 
+      # tools/test-fleetcheck-table.py runs the test file once, under an audit
+      # hook, and ends with the exit status of the test when that is not 0, and
+      # with 1 when the test read a file that .fleetcheck.toml does not declare
+      # for it.
       - name: Run the /flow mode check tests
         shell: bash
-        run: python3 -I tools/test-check-flow-mode.py
+        run: python3 -I tools/test-fleetcheck-table.py tools/test-check-flow-mode.py
 
       # Re-run the gate against the committed registry by its explicit path, so this step is RED both on
       # a malformed edit and (via the gate tests above, which assert the arming keys are present) on a
