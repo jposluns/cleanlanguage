@@ -40,7 +40,8 @@ missing run of it blocks nothing.
 
 By Maintainer Prime's decision of 2026-12-07, recorded in the maintainer
 decision record, the merge condition for the gates is a local run of them,
-not their GitHub run: before every merge the orchestrator runs the battery,
+not their GitHub run: before every merge, unless a recorded run stands in
+(next paragraph), the orchestrator runs the battery,
 `bash tools/run_all_checks.sh`, which runs `bash tools/pages-build.sh`, on the
 head to be merged, records its result, and does not merge unless it passes.
 That step is procedural: no check in this tree enforces it, so neither GitHub
@@ -54,24 +55,29 @@ build command to run the gates and fail the deploy.
 
 By Maintainer Prime's decision of 2026-12-28 a check that has passed is not
 repeated on unchanged content: a recorded run of the battery on the project's
-test host stands in for the local run under these 5 conditions. When one
-fails, or that host cannot be used, the local run decides. The residual above
-holds for either run, and the merge record holds 1 line for each condition.
+test host stands in for the local run under these 5 conditions, the 5th a
+duty after the merge. When one of the first 4 fails, or that host cannot be
+used, the local run decides. The residual above holds for either run, and
+the merge record holds 1 line for each condition.
 
-1. The run was on the exact head to be merged.
+1. The orchestrator's own notes list the run as 1 that it asked for, on the
+   exact head to be merged.
 2. The record, which this project cannot write, names
-   `tools/run_all_checks.sh` and the full id of that commit.
-3. The orchestrator reads the record of each run of that commit that it
-   asked for, as its own notes list them. Each record shows exit 0 and
-   a log that ends with `==> every command passed`, or exit 1 and a log that
-   ends with `==> 1 of the commands failed:` and the line of
-   `python3 -I tools/check-release-checksum-live.py (exit 2)`.
-4. No step is left out. Where that check ended with exit 2 in a record, the
-   orchestrator runs it on the same commit before the merge and sees exit 0.
-   A record that shows exit 0 asks nothing more.
-5. After the merge the orchestrator compares the tree of the tested commit
-   with the tree that landed, and at once runs the battery on the landed
-   commit if they differ.
+   `tools/run_all_checks.sh`, the full id of that commit and an end at most
+   24 hours before the merge, since the battery reads the clock and the
+   network.
+3. That record, and that of every other listed run of that commit, shows
+   exit 0 and a log that ends with `==> every command passed`, or exit 1 and
+   a log that ends with `==> 1 of the commands failed:` and, indented, only
+   `python3 -I tools/check-release-checksum-live.py (exit 2)`; so each
+   command of the script ran and has its result. A listed run with no
+   finished record fails this condition.
+4. Before the merge the orchestrator runs, on that commit, that check where
+   a record shows it with exit 2 and each command whose output in a record
+   holds `skipped=`, and sees exit 0 from each.
+5. After the merge, if the tree that landed differs from the tested one, the
+   orchestrator at once runs the battery on the landed commit; if that
+   fails, a revert or a repair lands before any other merge.
 
 An export of `site/` to
 `cleanlanguage_site` goes through an export pull request that records at the
