@@ -654,8 +654,8 @@ class ManifestIconTest(unittest.TestCase):
         self.assertEqual(err, "check-manifest-icon: directory " + repr(name) + LINK_REFUSAL)
 
     def test_symlink_named_as_the_pruned_directory_below_the_top_is_refused(self):
-        # Only the top-level .git entry is pruned: a .git below the top that is a
-        # symlink to a directory is refused as any other link is.
+        # Only the top-level .git entry is pruned: below the top the name .git
+        # exempts no link, so this symlink to a directory is refused.
         with tempfile.TemporaryDirectory() as outside:
             Path(outside, "plugin.json").write_text("not JSON", encoding="utf-8")
             (self.root / "vendor").mkdir()
@@ -2041,8 +2041,10 @@ name: Manifest icon
 # request and can be a required check: a path-filtered required check never
 # reports on a pull request outside its paths and blocks the merge as
 # forever-pending. On a push to main every path is an input: apart from the
-# top-level .git entry and what lies in it, the gate refuses a symlink to a
-# directory wherever it lies and whatever its name.
+# top-level .git entry and what lies in it, the gate refuses a symlink that its
+# tree walk lists as a directory, wherever it lies and whatever its name;
+# residual 4 in the docstring of tools/check-manifest-icon.py names the links
+# that the walk lists as files, which are not refused.
 
 on:
   pull_request:

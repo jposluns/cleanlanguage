@@ -12,8 +12,10 @@ name: Manifest icon
 # request and can be a required check: a path-filtered required check never
 # reports on a pull request outside its paths and blocks the merge as
 # forever-pending. On a push to main every path is an input: apart from the
-# top-level .git entry and what lies in it, the gate refuses a symlink to a
-# directory wherever it lies and whatever its name.
+# top-level .git entry and what lies in it, the gate refuses a symlink that its
+# tree walk lists as a directory, wherever it lies and whatever its name;
+# residual 4 in the docstring of tools/check-manifest-icon.py names the links
+# that the walk lists as files, which are not refused.
 
 on:
   pull_request:

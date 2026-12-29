@@ -567,7 +567,7 @@ def load(rel: str) -> dict:
 
 
 def discover_manifests(root: Path) -> tuple[set[str], set[str]]:
-    """M1: the manifests and the symlinks to a directory on disk, repository-relative."""
+    """M1: the manifests on disk and the symlinks that M1 refuses, repository-relative."""
     found: set[str] = set()
     links: set[str] = set()
     try:
