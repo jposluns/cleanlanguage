@@ -4,26 +4,26 @@ No hook under .claude/hooks or plugin/ and no check-*.py under tools/
 changes what it allows, denies or reports.
 
 tools/test-orch-stage2-hooks.py: _admit, the audit hook of the file,
-reads the name of an import event as a plain str, whatever methods its
-class has, and refuses it when its last dotted part, a hyphen taken as
-an underscore, is 1 of the 3 modules that can make a subinterpreter;
-before, only the bare name. A name whose own method gave such a module
-for another text was refused and now passes. assert_refusal fails when
-stdout holds the prefix of a pre-check refusal more than 1 time. New
-cases: 3 dotted and 4 hyphen names of those modules; a name that only
-ends with the text of 1, which passes; a str subclass with its own
-rpartition, equality or __str__; an equal copy of each of the 4 inner
-functions of the recorder's launch, the fourth skipped where the launch
-does not call it; the checked line 2 times, and another refusal before
-it, after it and inside a JSON line; a refusal in the stop and in the
-step of a slice constant. The 3 lists of what the file does not see name
-a case that catches the AssertionError of a run with no running case.
+reads the name of an import event as a plain str, and refuses it when
+its last dotted part, a hyphen taken as an underscore, is 1 of the 3
+modules that can make a subinterpreter; before, only the bare name. A
+name whose own method gave such a module for another text was refused
+and now passes. assert_refusal fails when stdout holds the prefix of a
+pre-check refusal more than 1 time. New cases: 3 dotted and 4 hyphen
+names of those modules; a name that only ends with the text of 1, which
+passes; a str subclass with its own rpartition, equality or __str__; an
+equal copy of each of the 4 inner functions of the recorder's launch,
+the fourth skipped where subprocess has its posix_spawn or its closefrom
+switch off; the checked line 2 times, and another refusal before it,
+after it and inside a JSON line; a refusal in the stop and in the step
+of a slice constant. The 3 lists of what the file does not see name a
+case that catches the AssertionError of a run with no running case.
 
 tools/test-check-flow-mode.py: 2 rows, 64 letters after f and a g before
 63 hexadecimal digits as the third item of a row of PARAGRAPHS, fail a
-code_form() that takes either for a sha256. The docstring of
-paragraph_digests() names the statement that it reads, and says that
-none or more than 1 raises ValueError.
+code_form() with [0-9a-z] for [0-9a-f]; with [0-9a-g] the second fails.
+The docstring of paragraph_digests() names the statement that it reads,
+and says that none or more than 1 raises ValueError.
 
 tools/test-helper-conventions-guard.py: cases 563 to 565. A gnuwc list
 read of a capture is allowed, a known residual of the unlisted-word
