@@ -146,7 +146,7 @@
 # claude --version reports another version, and otherwise runs the 3 validations
 # of that job, the staged skills directory included.
 #
-# 3 run lines run their test file through tools/test-fleetcheck-table.py, in
+# 2 run lines run their test file through tools/test-fleetcheck-table.py, in
 # place of the plain run line: the guard runs the test file once, as the main
 # module of a Python that it starts with -I and an audit hook, and ends with
 # the exit status of the test when that is not 0, and with 1 when the test
@@ -332,7 +332,7 @@ longest_first=(
   "python3 -I tools/test-release-dry-run-refs.py RefComparisonCases ConfiguredProgramCases"
   "python3 -I tools/test-release-dry-run-refs.py FailClosedCases"
   "python3 -I tools/test-release-dry-run-refs.py CallCases SignalCases ExactFileCases ByteCaptureCases PageCheckCases SuccessTextCases LastLineCases LogReaderCases SkippedRefCases HeldCommitCases SigningCases HookCases HostedStateCases KeptVersionCases FlatCases FlatHostedCases RepeatedTextCases"
-  "python3 -I tools/test-fleetcheck-table.py tools/test-release-package-dist.py TraceReaderTests"
+  "python3 -I tools/test-release-package-dist.py TraceReaderTests"
   "python3 -I tools/test-run-all-checks.py"
   "bash tools/test-ci-status.sh"
   "python3 -I tools/test-install-page.py"
@@ -425,7 +425,7 @@ run python3 -I tools/check-release-checksum-live.py
 run python3 -I tools/test-skill-version-consumers.py
 run python3 -I tools/test-release-skill-workflow.py
 run python3 -I tools/test-release-package-dist.py DistTests
-run python3 -I tools/test-fleetcheck-table.py tools/test-release-package-dist.py TraceReaderTests
+run python3 -I tools/test-release-package-dist.py TraceReaderTests
 run bash tools/test-version-selectors.sh
 run python3 -I tools/test-release-dry-run-refs.py RefComparisonCases ConfiguredProgramCases
 run python3 -I tools/test-release-dry-run-refs.py FailClosedCases

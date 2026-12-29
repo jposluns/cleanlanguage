@@ -35,7 +35,9 @@ it runs. The scan takes the test file out of such a line before rule 3 reads
 it, so the guard is a launch like any other; the test file must exist and
 does not count toward the floor. A second test file on the line, a test file
 outside tools/, another script in place of the guard and the guard without
--I are findings, as before.
+-I are findings, as before. `--audit-child`, the word of the guard for the
+child that it starts, is a finding in every run line, also with a quote or a
+backslash inside it.
 
 A Python-launched gate that finds a planted file on its module path can import
 that file in place of a standard-library module and turn the gate into a green
@@ -310,6 +312,8 @@ AUDITED = re.compile(r"(?<![^ \t|&;()`])python3 -I tools/test-fleetcheck-table\.
                      r"(?=[ \t|&;()]|[<>](?!\()|\Z)")
 # The text of the guard that starts the test file as the main module of a second python3 -I.
 AUDIT_START = '[sys.executable, "-I", str(Path(__file__).resolve()), CHILD_MARK,'
+# The word of the guard for that second Python, which no run line may hold.
+CHILD_WORD = "--audit-child"
 # What rule 3's left edge reads before a `)` that ends a case pattern.
 CASE_ARM = re.compile(r"(?:^[ \t]*|\bcase[ \t]+[^ \t]+[ \t]+in[ \t]+|;[;&][ \t]*)\(?[\w.*?-]+(?:\|[\w.*?-]+)*\)\Z")
 PYTHON = re.compile(r"python", re.IGNORECASE)
@@ -353,6 +357,8 @@ def check_run(text: str) -> tuple[list[tuple[str, str]], list[tuple[str, bool]]]
             refused.append(("BASH_ENV, GITHUB_PATH, or an ENV or PATH assignment, which can redirect python3", line.strip()))
         if runs_shell_c(line):
             refused.append(("a line that names a shell and carries a -c option cluster", line.strip()))
+        if CHILD_WORD in re.sub(r"\$(?=[\"'])|[\"'\\]", "", line):
+            refused.append((f"{CHILD_WORD}, the word of {AUDIT_GUARD} for the child that it starts", line.strip()))
         if PYTHON.search(rest) or PY_NAME.search(rest):
             refused.append(("python or a .py name other than python3 -I tools/<name>.py", line.strip()))
         for word in line.split():
@@ -615,11 +621,13 @@ RUN_CASES = [
     ("tools/sub/x.py", True),
     ("python3 -I tools/sub/x.py", True),
     # The 1 further form, an audited run through the guard of .fleetcheck.toml,
-    # with and without class names, and the guard alone, which must pass; and
-    # forms close to it that are not it.
+    # and the guard alone, which must pass; forms close to it that are not
+    # it; and the child word of the guard, which no run line may hold.
     ("python3 -I tools/test-fleetcheck-table.py tools/test-x.py", False),
-    ("python3 -I tools/test-fleetcheck-table.py tools/test-x.py First Second", False),
     ("python3 -I tools/test-fleetcheck-table.py", False),
+    ("python3 -I tools/test-fleetcheck-table.py --audit-child record . scripts/x", True),
+    ("python3 -I tools/test-fleetcheck-table.py --audit-\"child\" record . scripts/x", True),
+    ("echo --audit-child", True),
     ("python3 -I tools/test-fleetcheck-table.py tools/x.py", True),
     ("python3 -I tools/test-fleetcheck-table.py scripts/test-x.py", True),
     ("python3 -I tools/test-fleetcheck-table.py tools/test-x.py tools/test-x.py", True),

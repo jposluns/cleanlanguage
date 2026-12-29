@@ -3,57 +3,83 @@
 
 .fleetcheck.toml tells a shared check selector which files each check of the battery reads. No
 selector reads it yet: tools/run_all_checks.sh runs every run line on every change. This guard
-keeps the table true until one does, and after.
+keeps the table true until one does, and after. It catches an honest test that reads a file
+which its entry does not name. It is no fence against a test that wants to deceive.
 
 With no argument (the parity run and the self-test, on the kind all). It fails when:
+- the table, a kind or a check holds a key outside KEYS, such as literals, tests or parts_file,
+  or lacks a key that KEYS requires, 2 kinds or 2 checks have 1 name, or a check names a kind
+  that the table does not define; the guard then reads no more of the table;
 - the run lines of the runner and the commands of the table differ as multisets of text;
 - the table lacks the kind all with the 1 glob **, or select_all does not name the runner, this
   guard and the table;
+- a command holds a word beside python3 -I or bash, 1 script of tools/ and files that the kinds
+  of its check hold, such as an option or a class name, and the check is not always = true;
 - a check outside the arrays longest_first and serial_class names another kind than all;
-- a narrowed check (one that does not name all) is always = true, is not the audited run of 1
-  tools/test-<name>.py through this guard, has kinds that do not name that test file, or has a
+- a narrowed check (one that does not name all) is always = true, is not python3 -I, this
+  guard and 1 tools/test-<name>.py, has kinds that do not name that test file, or has a
   glob that is neither a plain path nor FOLDER/**, or that matches no file of the tree;
 - a check that names all runs through this guard, so an audited run and a narrowed check are
   the same set;
 - alone = true differs from membership in serial_class;
 - an entry of CLOCK_REVIEWED no longer equals a whole line of its file;
-- a self-test case does not fail as it must: an undeclared read of a file, a listing of a
-  folder, a path in the words of a child, a read through a folder descriptor, a module loaded
-  from cached bytecode, a child program outside CHILD_PROGRAMS, a clock word outside the
-  reviewed list, a reviewed clock line that is gone, a test that exits 3, a test that a signal
-  ends, a narrowed quick check, a missing entry, an entry too many, a glob that matches no
-  file, and a check in a wrong order list, 2 ways. 3 sound cases must pass beside them: a probe
-  that reads what its kind declares, a probe whose clock line is reviewed, and a table that
+- a self-test case does not end as it must. 35 must fail: an undeclared read of a file, a
+  listing of a folder, a path in the words of a child, a read through a folder descriptor, a
+  module loaded from cached bytecode, a child program outside CHILD_PROGRAMS, a clock word
+  outside the reviewed list, a test that exits 3, a test that a signal ends, a database that
+  sqlite3 opens, a declared link to an undeclared file, a file renamed out and back, a hard
+  link made outside the tree, a worker of a multiprocessing Pool, a fork, a file named
+  <unknown>, a test that an uncaught exception ends and a test that leaves with a text, each
+  of these 2 with its output before those last words, the child word with a file outside
+  tools/, a reviewed clock line that is gone, a narrowed quick check, a missing entry, an
+  entry too many, a glob that matches no file, a check in a wrong order list, 2 ways, each of
+  the keys alwyas, literals, tests and parts_file, a missing key, 2 checks of 1 name, a kind
+  defined 2 times, an undefined kind, and a word that names no file, without always. 4 sound
+  cases must pass beside them: a probe that reads what its kind declares, a probe whose clock
+  line is reviewed, a probe that formats a traceback and reads this guard, and a table that
   equals its run lines.
 
-With a test file and, for a file that runs in parts, its class names (an audited run). It is
-the run line of a narrowed check, in place of the plain line, so the test runs once. The guard
-starts itself as a child with python3 -I, which installs an audit hook and then runs the test
-file as the main module with the same arguments, the same standard streams and the same
-working folder. The output of the test is not captured: it goes where the output of the guard
-goes. The hook records each file of the repository that the test opens, each folder that it
-lists, the program name of each child process, and each word of a child's command that names
-an entry of the repository. A module loaded from __pycache__ counts as its source file. The
-audited run ends with the exit status of the test when that is not 0, with 128 plus the signal
-number when a signal ended the test, and with 1 when the test passed but a record lies outside
-the kinds of the check, a child program is not in CHILD_PROGRAMS, a tools/ file that was read
-holds a clock word outside CLOCK_REVIEWED, or the record is not whole.
+With 1 test file (an audited run). It is the run line of a narrowed check, in place of the
+plain line, so the test runs once. The guard starts itself as a child with python3 -I, which
+installs an audit hook and then runs the test file as the main module, with the same standard
+streams and the same working folder. argv 0 is the absolute path of the test file, where a
+plain run has the path of the run line. The output of the test is not captured: it goes where
+the output of the guard goes. The hook records each file of the repository that the test opens,
+renames or links, under the name as written and under the name that it resolves to, each
+database file that sqlite3 opens, each folder that it lists, the program name of each child
+process, and each word of a child's command that names an entry of the repository. A fork and a
+start of multiprocessing count as children outside CHILD_PROGRAMS. A module loaded from
+__pycache__ counts as its source file. The hook stays until the Python of the test ends, so it
+records what an atexit handler reads.
 
-Why this keeps a narrowed entry true: a test can begin to read a new file only through a
-change to itself or to a file that it already reads. That change selects the check, and the
-audited run then sees the new read and fails.
+The audited run ends with the exit status that a plain run of the test has, when that is not
+0: sys.exit(300) gives 44 and sys.exit(256) gives 0 in both. 2 ends differ. An uncaught
+exception gives 1 also when it is an interrupt, which ends a plain run by its signal. A signal
+that ends the test gives 128 plus its number. A thread that ends by an exception leaves status
+0, as in a plain run. With status 0 the audited run ends with 1 when a record lies outside the
+kinds of the check, a child is not in CHILD_PROGRAMS, a tools/ file that was read, this guard
+apart, holds a clock word outside CLOCK_REVIEWED, or the record is not whole.
+
+Why this keeps a narrowed entry true: a change that makes a test read a new file is mostly a
+change to the test file or to a file that it already reads. Such a change selects the check,
+and the audited run then fails when the hook sees the new read.
 
 What the guard cannot see:
 - Bash programs. A narrowed check must be a Python test file.
 - What a child process opens. Of a child the guard knows its program name and its words only.
   A path that a child builds, or that stands inside a longer word, is not seen, and neither is
-  what a child reads through its working folder.
+  what a child reads through its working folder. A test file that starts itself again is such
+  a child, so it cannot be audited as a whole.
 - A test of existence or of type (exists, is_dir) and a stat. They raise no audit event.
 - A clock read. The word scan reads whole files, not classes, and only the words of
   CLOCK_WORDS; a clock read written another way passes.
 - The environment, the network, and a folder descriptor that neither os.open nor
   /proc/self/fd can resolve; the last is reported and fails the run.
-- What the test does after it has returned to the guard, such as an atexit handler.
+- A test that writes its own record, or that writes the end line and leaves by os._exit(0).
+- A run line that bash does not run, in a false condition or a here-document, and a run line
+  that stands 2 times with 2 entries.
+- The open of the name <unknown> in binary mode with no flags, as Python 3.14 makes it when it
+  formats a traceback.
 
 3 cases that, once a selector skips checks by this table, only a full run of the battery each
 day finds:
@@ -63,8 +89,11 @@ day finds:
 3. A change weakens this guard, so the audited runs pass falsely. The self-test catches the
    cases that it holds and no others.
 
-Usage: python3 -I tools/test-fleetcheck-table.py [tools/test-<name>.py [CLASS...]]
+Usage: python3 -I tools/test-fleetcheck-table.py [tools/test-<name>.py]
 Exit 0 when nothing fails; otherwise as above, each problem on a line that starts with FAIL.
+The word --audit-child is the guard's own, for the child that it starts: with it the guard runs
+only a tools/test-<name>.py, and tools/test-workflow-launch-isolation.py refuses the word in
+every run line of a workflow.
 """
 
 from __future__ import annotations
@@ -90,6 +119,11 @@ TABLE = ".fleetcheck.toml"
 AUDIT = ["python3", "-I", GUARD]
 CHILD_MARK = "--audit-child"
 TEST_FILE = re.compile(r"tools/test-[a-z0-9-]+\.py")
+
+# For the table, a kind and a check: the keys that it may hold, and those that it must hold.
+KEYS = {"table": ({"schema", "project", "select_all", "kind", "check"}, {"kind", "check"}),
+        "kind": ({"name", "globs"}, {"name", "globs"}),
+        "check": ({"name", "command", "kinds", "always", "alone"}, {"name", "command", "kinds"})}
 
 # The program names that a child of an audited test may have. python3 stands for the Python that
 # runs the guard, under any name. A name is added only after the checks that start it were read.
@@ -129,12 +163,32 @@ def order_list(text: str, name: str):
     return None if match is None else re.findall(r'  "([^"\n]*)"', match.group(1))
 
 
-def expanded(check: dict) -> list:
-    """The words of the command of a check, its {tests} word replaced by its tests."""
-    words = []
-    for word in check["command"]:
-        words += list(check.get("tests", [])) if word == "{tests}" else [word]
-    return words
+def shape(table: dict) -> list:
+    """The problems of the keys, the names and the named kinds of the table."""
+    problems, names = [], {}
+    for what, entries in (("table", [table]), ("kind", table.get("kind", [])), ("check", table.get("check", []))):
+        allowed, needed = KEYS[what]
+        names[what] = [entry.get("name") for entry in entries]
+        for number, entry in enumerate(entries, 1):
+            where = "the table" if what == "table" else f"{what} {entry.get('name', number)!r}"
+            problems += [f"{where} holds the unknown key {key}" for key in sorted(set(entry) - allowed)]
+            problems += [f"{where} lacks the key {key}" for key in sorted(needed - set(entry))]
+        for name in sorted({str(name) for name in names[what] if names[what].count(name) > 1}):
+            problems.append(f"more than 1 entry of {what} holds the name {name}")
+    for check in table.get("check", []):
+        for kind in check.get("kinds", []):
+            if kind not in names["kind"]:
+                problems.append(f"the check {check.get('name')!r} names the undefined kind {kind}")
+    return problems
+
+
+def loose(root: Path, words: list, globs: list) -> list:
+    """The words of a command beside python3 -I or bash, 1 script of tools/ and the files that globs hold."""
+    for start in (["python3", "-I"], ["bash"], []):
+        rest = words[len(start):]
+        if words[:len(start)] == start and rest and rest[0].startswith("tools/"):
+            return [word for word in rest[1:] if not ((root / word).is_file() and covers(globs, word))]
+    return list(words)
 
 
 def clock_stale(root: Path, reviewed: dict) -> list:
@@ -153,19 +207,21 @@ def clock_stale(root: Path, reviewed: dict) -> list:
 
 def parity(root: Path, runner: str, table: dict, reviewed: dict) -> list:
     """The problems of the table against the text of the runner and the tree at root."""
-    problems = []
+    problems = shape(table)
+    if problems:
+        return problems
     lines = run_lines(runner)
     serial, longest = order_list(runner, "serial_class"), order_list(runner, "longest_first")
     if serial is None or longest is None:
         return ["the runner holds no serial_class or no longest_first array that this guard can read"]
-    kinds = {kind["name"]: list(kind["globs"]) for kind in table.get("kind", [])}
-    checks = table.get("check", [])
+    kinds = {kind["name"]: list(kind["globs"]) for kind in table["kind"]}
+    checks = table["check"]
     if kinds.get("all") != ["**"]:
         problems.append("the table holds no kind all with the 1 glob **")
     for name in (RUNNER, GUARD, TABLE):
         if name not in table.get("select_all", []):
             problems.append(f"select_all does not name {name}")
-    texts = [" ".join(expanded(check)) for check in checks]
+    texts = [" ".join(check["command"]) for check in checks]
     want, have = collections.Counter(lines), collections.Counter(texts)
     for line in sorted(want):
         if want[line] > have[line]:
@@ -174,11 +230,15 @@ def parity(root: Path, runner: str, table: dict, reviewed: dict) -> list:
         if have[text] > want[text]:
             problems.append(f"table entry with no run line: {text}")
     for check, text in zip(checks, texts):
-        name, named, words = check["name"], list(check["kinds"]), expanded(check)
+        name, named, words = check["name"], list(check["kinds"]), list(check["command"])
+        globs = [glob for kind in named for glob in kinds[kind]]
         audited = words[:3] == AUDIT and len(words) > 3
         if bool(check.get("alone", False)) != (text in serial):
             problems.append(f"the check {name} is in a wrong order list: alone = true and membership in "
                             "serial_class differ")
+        if loose(root, words, globs) and not check.get("always", False):
+            problems.append(f"the check {name} holds the word {loose(root, words, globs)[0]}, which names no file "
+                            "of its kinds, and is not always = true")
         if named == ["all"]:
             if audited:
                 problems.append(f"the check {name} names the kind all but runs through the guard")
@@ -190,8 +250,7 @@ def parity(root: Path, runner: str, table: dict, reviewed: dict) -> list:
                             "serial_class")
         if check.get("always", False):
             problems.append(f"the check {name} is narrowed and always = true")
-        globs = [glob for kind in named for glob in kinds.get(kind, [])]
-        if not audited or TEST_FILE.fullmatch(words[3]) is None:
+        if not audited or len(words) != 4 or TEST_FILE.fullmatch(words[3]) is None:
             problems.append(f"the check {name} is narrowed, but its command is not the audited run of 1 "
                             "tools/test-<name>.py through the guard")
         elif words[3] not in globs:
@@ -223,17 +282,16 @@ def install(report: int, root: str) -> None:
             except OSError:
                 pass  # the record then lacks its end line, which fails the run
 
-    def inside(path, base=None):
-        """The path as text relative to root when it, or what it resolves to, lies in root."""
+    def inside(path, base=None) -> list:
+        """The path as written and what it resolves to, each as text relative to root when it lies in root."""
         path = os.fsdecode(path)
         if not os.path.isabs(path):
             path = os.path.join(os.getcwd() if base is None else base, path)
-        for found in (os.path.abspath(path), os.path.realpath(path)):
-            if found == root:
-                return ""
-            if found.startswith(root + os.sep):
-                return found[len(root) + 1:].replace(os.sep, "/")
-        return None
+        found = []
+        for full in (os.path.abspath(path), os.path.realpath(path)):
+            if full == root or full.startswith(root + os.sep):
+                found.append(full[len(root) + 1:].replace(os.sep, "/"))
+        return found[:1] if found[1:] == found[:1] else found
 
     def folder_of(descriptor: int):
         try:
@@ -242,15 +300,13 @@ def install(report: int, root: str) -> None:
             return folders.get(descriptor)
 
     def opened(path, base) -> None:
-        found = inside(path, base)
-        if found is None:
-            return
-        parent, _, name = found.rpartition("/")
-        if parent == "__pycache__" or parent.endswith("/__pycache__"):
-            stem = re.sub(r"\.(cpython|pypy)[^/]*$", "", name)
-            found = parent[:-len("__pycache__")] + stem + ".py"
-            note("bytecode", found)
-        note("open", found)
+        for found in inside(path, base):
+            parent, _, name = found.rpartition("/")
+            if parent == "__pycache__" or parent.endswith("/__pycache__"):
+                stem = re.sub(r"\.(cpython|pypy)[^/]*$", "", name)
+                found = parent[:-len("__pycache__")] + stem + ".py"
+                note("bytecode", found)
+            note("open", found)
 
     def child(program, words, cwd) -> None:
         program = os.fsdecode(program if program else words[0])
@@ -265,14 +321,12 @@ def install(report: int, root: str) -> None:
                 word = word.partition("=")[2]
             if not word:
                 continue
-            found = inside(word, base)
-            if found is None:
-                continue
-            full = os.path.join(root, found)
-            if os.path.isdir(full):
-                note("word-folder", found)
-            elif os.path.lexists(full):
-                note("word-file", found)
+            for found in inside(word, base):
+                full = os.path.join(root, found)
+                if os.path.isdir(full):
+                    note("word-folder", found)
+                elif os.path.lexists(full):
+                    note("word-file", found)
 
     def hook(event: str, args: tuple) -> None:
         if getattr(local, "busy", False):
@@ -281,8 +335,8 @@ def install(report: int, root: str) -> None:
         try:
             if event == "open":
                 base = getattr(local, "base", False)
-                if isinstance(args[0], int):
-                    pass
+                if isinstance(args[0], int) or args == ("<unknown>", "rb", 0):
+                    pass  # a descriptor, or what Python 3.14 opens when it formats a traceback
                 elif base is None:
                     note("lost", "an open below a folder descriptor that the guard could not resolve")
                 else:
@@ -294,9 +348,22 @@ def install(report: int, root: str) -> None:
                 if path is None:
                     note("lost", "a listing of a folder descriptor that the guard could not resolve")
                 else:
-                    found = inside(path)
-                    if found is not None:
+                    for found in inside(path):
                         note("list", found)
+            elif event in ("os.rename", "os.link"):  # the test can read the source under its new name
+                base = None if args[2] == -1 else folder_of(args[2])
+                if args[2] != -1 and base is None:
+                    note("lost", "a rename or a link below a folder descriptor that the guard could not resolve")
+                for found in inside(args[0], base):
+                    if os.path.isdir(os.path.join(root, found)):
+                        note("list", found)
+                    else:
+                        opened(os.path.join(root, found), None)
+            elif event == "sqlite3.connect":
+                name = os.fsdecode(args[0])
+                name = name[5:].partition("?")[0] if name.startswith("file:") else name
+                if name not in ("", ":memory:"):
+                    opened(name, None)
             elif event == "subprocess.Popen":
                 child(args[0], list(args[1]), args[2])
             elif event in ("os.exec", "os.posix_spawn"):
@@ -305,6 +372,11 @@ def install(report: int, root: str) -> None:
                 child(args[1], list(args[2]), None)
             elif event == "os.system":
                 child("sh", os.fsdecode(args[0]).split(), None)
+            elif event in ("os.fork", "os.forkpty"):
+                note("child", event)
+            elif event == "_posixsubprocess.fork_exec":  # subprocess.Popen reports its own children above
+                if any("multiprocessing" in os.fsdecode(word) for word in args[1]):
+                    note("child", "multiprocessing")
         except Exception as error:  # fail closed: a record that cannot be made fails the run
             note("lost", f"the event {event} could not be recorded: {type(error).__name__}: {error}")
         finally:
@@ -332,10 +404,10 @@ def install(report: int, root: str) -> None:
     sys.addaudithook(hook)
 
 
-def child_main(report_path: str, root: str, script: str, words: list) -> int:
+def child_main(report_path: str, root: str, script: str) -> int:
     """Run the test file script as the main module under the hook; the exit status of the test."""
     report = os.open(report_path, os.O_WRONLY | os.O_APPEND)
-    sys.argv = [script] + words
+    sys.argv = [script]
     install(report, os.path.realpath(root))
     code = 0
     try:
@@ -343,11 +415,13 @@ def child_main(report_path: str, root: str, script: str, words: list) -> int:
     except SystemExit as stop:
         code = stop.code
     except BaseException:
+        sys.stdout.flush()
         traceback.print_exc()
         code = 1
     if code is None:
         code = 0
     elif not isinstance(code, int):
+        sys.stdout.flush()
         print(code, file=sys.stderr)
         code = 1
     try:
@@ -357,14 +431,14 @@ def child_main(report_path: str, root: str, script: str, words: list) -> int:
     return int(code)
 
 
-def audit(root: Path, script: str, words: list, globs: list, programs: tuple, reviewed: dict, out=None) -> tuple:
+def audit(root: Path, script: str, globs: list, programs: tuple, reviewed: dict, out=None) -> tuple:
     """Run the test file under the hook from root. (status, problems, record): the exit status of
     the audited run, the problems, and the records by kind. out, when given, takes the output."""
     with tempfile.TemporaryDirectory() as tmp:
         report = Path(tmp) / "record"
         report.write_bytes(b"")
         done = subprocess.run([sys.executable, "-I", str(Path(__file__).resolve()), CHILD_MARK, str(report),
-                               str(root), script, *words], cwd=root, stdout=out, stderr=out)
+                               str(root), script], cwd=root, stdout=out, stderr=out)
         notes = [json.loads(line) for line in report.read_bytes().decode("utf-8").split("\n") if line]
     record = collections.defaultdict(list)
     for kind, text in notes:
@@ -391,7 +465,7 @@ def audit(root: Path, script: str, words: list, globs: list, programs: tuple, re
         if name not in programs:
             problems.append(f"a child program outside the reviewed list: {name}")
     problems += sorted(record["lost"])
-    for path in sorted(set(record["open"]) | {script}):
+    for path in sorted((set(record["open"]) | {script}) - {GUARD}):
         if not path.startswith("tools/") or not (root / path).is_file():
             continue
         try:
@@ -409,9 +483,14 @@ def audit(root: Path, script: str, words: list, globs: list, programs: tuple, re
     return status, problems, record
 
 
-# The tree of the self-test: a gate, 2 data files and, for each case, the probe that is audited.
+# The tree of the self-test: a gate, 2 data files, a link to the second of them, a file named
+# <unknown>, a file in the place of this guard that holds a clock word and, for each case, the
+# probe that is audited.
 PROBE = "tools/test-probe.py"
 SOUND = "print('the output of the probe')\nopen('data/a.txt').close()\n"
+TRACE = ("import traceback\ntry:\n    raise ValueError\nexcept ValueError:\n    traceback.format_exc()\n"
+         f"open('{GUARD}').close()\n")
+MOVED = "import os, tempfile\nwith tempfile.TemporaryDirectory() as tmp:\n    os.{}('data/secret.txt', tmp + '/s')\n"
 FAULTS = (
     ("an undeclared read of a file", "open('data/secret.txt').close()\n", 1, "a read outside the table: data/secret.txt"),
     ("a listing of a folder", "import os\nos.listdir('data')\n", 1, "a listing outside the table: data/"),
@@ -433,21 +512,41 @@ FAULTS = (
     ("a test that exits 3", "import sys\nprint('the output of the probe')\nsys.exit(3)\n", 3, None),
     ("a test that a signal ends", "import os, signal\nos.kill(os.getpid(), signal.SIGKILL)\n", 137,
      "the test ended by signal 9"),
+    ("a database that sqlite3 opens", "import sqlite3\nsqlite3.connect('data/secret.txt').close()\n", 1,
+     "a read outside the table: data/secret.txt"),
+    ("a declared link to an undeclared file", "open('data/link.txt').close()\n", 1,
+     "a read outside the table: data/secret.txt"),
+    ("a file renamed out and back",
+     MOVED.format("rename") + "    open(tmp + '/s').close()\n    os.rename(tmp + '/s', 'data/secret.txt')\n", 1,
+     "a read outside the table: data/secret.txt"),
+    ("a hard link made outside the tree", MOVED.format("link") + "    open(tmp + '/s').close()\n", 1,
+     "a read outside the table: data/secret.txt"),
+    ("a worker of a multiprocessing Pool",
+     "import multiprocessing\nif __name__ == '__main__':\n    with multiprocessing.Pool(1) as pool:\n"
+     "        pool.map(abs, [1])\n", 1, "a child program outside the reviewed list: multiprocessing"),
+    ("a fork", "import os\nchild = os.fork()\nif child == 0:\n    os._exit(0)\nos.waitpid(child, 0)\n", 1,
+     "a child program outside the reviewed list: os.fork"),
+    ("a file named <unknown>", "open('<unknown>', 'rb').close()\n", 1, "a read outside the table: <unknown>"),
+    ("a test that an uncaught exception ends", "raise ValueError('the last words of the probe')\n", 1, None),
+    ("a test that leaves with a text", "import sys\nsys.exit('the last words of the probe')\n", 1, None),
 )
 PLANTED_RUNNER = ('serial_class=(\n  "python3 -I tools/test-serial.py"\n)\nlongest_first=(\n'
                   '  "python3 -I tools/test-fleetcheck-table.py tools/test-probe.py"\n)\n'
                   "run python3 -I tools/test-quick.py\nrun python3 -I tools/test-fleetcheck-table.py tools/test-probe.py\n"
-                  "run python3 -I tools/test-serial.py\n")
+                  "run python3 -I tools/test-serial.py\nrun python3 -I tools/test-quick.py --check\n")
 
 
 def planted_table() -> dict:
-    """A sound table for PLANTED_RUNNER: 1 quick check, 1 narrowed slow check and 1 serial check."""
+    """A sound table for PLANTED_RUNNER: a quick check, a narrowed slow check, a serial check and
+    a quick check with an option."""
     return {"select_all": [RUNNER, GUARD, TABLE],
             "kind": [{"name": "all", "globs": ["**"]}, {"name": "probe", "globs": [PROBE, "data/a.txt"]}],
             "check": [{"name": "quick", "command": ["python3", "-I", "tools/test-quick.py"], "kinds": ["all"]},
                       {"name": "probe", "command": AUDIT + [PROBE], "kinds": ["probe"]},
                       {"name": "serial", "command": ["python3", "-I", "tools/test-serial.py"], "kinds": ["all"],
-                       "alone": True}]}
+                       "alone": True},
+                      {"name": "option", "command": ["python3", "-I", "tools/test-quick.py", "--check"],
+                       "kinds": ["all"], "always": True}]}
 
 
 def planted_faults() -> list:
@@ -471,6 +570,25 @@ def planted_faults() -> list:
     table = planted_table()
     table["check"][0]["alone"] = True
     faults.append(("an alone check outside serial_class", table, "the check quick is in a wrong order list"))
+    for key in ("alwyas", "literals", "tests", "parts_file"):
+        table = planted_table()
+        table["check"][0][key] = True
+        faults.append((f"the key {key}", table, f"check 'quick' holds the unknown key {key}"))
+    table = planted_table()
+    del table["check"][0]["kinds"]
+    faults.append(("a missing key", table, "check 'quick' lacks the key kinds"))
+    table = planted_table()
+    table["check"][2]["name"] = "quick"
+    faults.append(("2 checks of 1 name", table, "more than 1 entry of check holds the name quick"))
+    table = planted_table()
+    table["kind"].append({"name": "probe", "globs": [PROBE]})
+    faults.append(("a kind defined 2 times", table, "more than 1 entry of kind holds the name probe"))
+    table = planted_table()
+    table["check"][0]["kinds"] = ["all", "none"]
+    faults.append(("an undefined kind", table, "the check 'quick' names the undefined kind none"))
+    table = planted_table()
+    del table["check"][3]["always"]
+    faults.append(("a word that names no file, without always", table, "the check option holds the word --check"))
     return faults
 
 
@@ -483,14 +601,17 @@ def self_test(failures: list) -> int:
         (root / "data").mkdir()
         (root / "data" / "a.txt").write_text("a\n", encoding="utf-8")
         (root / "data" / "secret.txt").write_text("secret\n", encoding="utf-8")
+        (root / "data" / "link.txt").symlink_to("secret.txt")
+        (root / "<unknown>").write_text("a real file\n", encoding="utf-8")
+        (root / GUARD).write_text("stamp = time.gmtime(0)\n", encoding="utf-8")
         (root / "tools" / "gate.py").write_text("VALUE = 1\n", encoding="utf-8")
         py_compile.compile(str(root / "tools" / "gate.py"), doraise=True)
-        globs = [PROBE, "data/a.txt"]
+        globs = [PROBE, "data/a.txt", "data/link.txt"]
 
         def probe(source: str, reviewed: dict) -> tuple:
             (root / PROBE).write_text(source, encoding="utf-8")
             with open(Path(tmp) / "out", "wb") as out:
-                status, problems, record = audit(root, PROBE, [], globs, CHILD_PROGRAMS, reviewed, out)
+                status, problems, record = audit(root, PROBE, globs, CHILD_PROGRAMS, reviewed, out)
             return status, problems, record, (Path(tmp) / "out").read_text(encoding="utf-8")
 
         cases += 1
@@ -502,6 +623,10 @@ def self_test(failures: list) -> int:
         status, problems, record, output = probe(clock, {(PROBE, "stamp = time.gmtime(0)"): "reads no clock"})
         if status != 0 or problems:
             failures.append(f"self-test, a reviewed clock line: status {status}, problems {problems!r}")
+        cases += 1
+        status, problems, record, output = probe(TRACE, {})
+        if status != 0 or problems or GUARD not in record["open"]:
+            failures.append(f"self-test, a traceback and a read of the guard: status {status}, problems {problems!r}")
         for label, source, want, words in FAULTS:
             cases += 1
             status, problems, record, output = probe(SOUND + source, {})
@@ -512,6 +637,17 @@ def self_test(failures: list) -> int:
                 failures.append(f"self-test, {label}: the module was not loaded from its cached bytecode")
             if label == "a test that exits 3" and "the output of the probe\n" not in output:
                 failures.append(f"self-test, {label}: the output of the failing test did not come through")
+            before, last, _ = output.partition("the last words of the probe")
+            if "the last words of the probe" in source and not (last and "the output of the probe\n" in before):
+                failures.append(f"self-test, {label}: the output {output!r} does not hold the output of the test "
+                                "before its last words")
+        cases += 1
+        (root / "data" / "run.py").write_text("print('the file ran')\n", encoding="utf-8")
+        done = subprocess.run([sys.executable, "-I", str(Path(__file__).resolve()), CHILD_MARK,
+                               str(Path(tmp) / "out"), str(root), "data/run.py"], cwd=root, capture_output=True)
+        if done.returncode != 1 or b"the file ran" in done.stdout:
+            failures.append(f"self-test, the child word with a file outside tools/: status {done.returncode} and "
+                            f"output {done.stdout!r}, not status 1 and a file that did not run")
         (root / PROBE).write_text(SOUND, encoding="utf-8")
         cases += 1
         found = parity(root, PLANTED_RUNNER, planted_table(), {})
@@ -531,7 +667,10 @@ def self_test(failures: list) -> int:
 
 def main(argv: list) -> int:
     if argv[:1] == [CHILD_MARK]:
-        return child_main(argv[1], argv[2], argv[3], argv[4:])
+        if len(argv) != 4 or TEST_FILE.fullmatch(argv[3]) is None:
+            print(f"FAIL: {CHILD_MARK} takes a record, a folder and 1 tools/test-<name>.py", flush=True)
+            return 1
+        return child_main(*argv[1:])
     table = tomllib.loads((ROOT / TABLE).read_bytes().decode("utf-8"))
     if not argv:
         failures = parity(ROOT, (ROOT / RUNNER).read_bytes().decode("utf-8"), table, CLOCK_REVIEWED)
@@ -545,14 +684,18 @@ def main(argv: list) -> int:
               f"checks, {cases} self-test cases")
         return 0
     words = AUDIT + argv
-    entries = [check for check in table.get("check", []) if expanded(check) == words]
-    if len(entries) != 1:
-        print(f"FAIL: {len(entries)} entries of {TABLE} hold the command {' '.join(words)}, not 1", flush=True)
+    problems = shape(table)
+    entries = [check for check in ([] if problems else table["check"]) if check["command"] == words]
+    if not problems and len(entries) != 1:
+        problems = [f"{len(entries)} entries of {TABLE} hold the command {' '.join(words)}, not 1"]
+    for problem in problems:
+        print(f"FAIL: {problem}", flush=True)
+    if problems:
         return 1
-    kinds = {kind["name"]: list(kind["globs"]) for kind in table.get("kind", [])}
+    kinds = {kind["name"]: list(kind["globs"]) for kind in table["kind"]}
     globs = [glob for kind in entries[0]["kinds"] for glob in kinds[kind]]
     sys.stdout.flush()
-    status, problems, record = audit(ROOT, argv[0], argv[1:], globs, CHILD_PROGRAMS, CLOCK_REVIEWED)
+    status, problems, record = audit(ROOT, argv[0], globs, CHILD_PROGRAMS, CLOCK_REVIEWED)
     for problem in problems:
         print(f"FAIL: {' '.join(argv)}: {problem}", flush=True)
     files = sorted(path for path in set(record["open"]) if (ROOT / path).is_file())

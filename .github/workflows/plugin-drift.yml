@@ -22,8 +22,8 @@ name: Plugin manifest drift
 # active-but-untouched case rather than true dormancy. The maintainer keeps a
 # monthly reminder to touch the repository when no code has landed. The pin,
 # CLAUDE_CODE_VERSION in plugin-validate.yml, and the Claude Code CLI that
-# tools/run_all_checks.sh finds on PATH move together. That script refuses to
-# validate when claude --version reports a version other than the pin. The
+# tools/run_all_checks.sh finds on PATH move together. tools/plugin-manifests.sh, which that script
+# runs, refuses to validate when claude --version reports a version other than the pin. The
 # command of a recorded run on the project's test host puts a folder named for
 # a CLI version first on PATH. So the touch bumps that pin only in a
 # month when that CLI has moved, doing the pin maintenance in the same commit,

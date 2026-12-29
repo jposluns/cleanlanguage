@@ -76,7 +76,7 @@ jobs:
         shell: bash
         run: python3 -I tools/test-skill-release-date.py
 
-      # tools/test-fleetcheck-table.py runs the test file of each of the 2 steps that name it once, under an audit
+      # tools/test-fleetcheck-table.py runs the test file once, under an audit
       # hook, and ends with the exit status of the test when that is not 0, and
       # with 1 when the test read a file that .fleetcheck.toml does not declare
       # for it.
@@ -101,7 +101,7 @@ jobs:
 
       - name: Packager trace reader
         shell: bash
-        run: python3 -I tools/test-fleetcheck-table.py tools/test-release-package-dist.py TraceReaderTests
+        run: python3 -I tools/test-release-package-dist.py TraceReaderTests
 
       - name: Version-selector contract
         shell: bash

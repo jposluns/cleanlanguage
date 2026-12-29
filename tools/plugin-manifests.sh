@@ -9,7 +9,8 @@
 # missing, when claude --version fails or reports another version, and when
 # no staging folder can be made. Otherwise it runs the 3 validations of that
 # job, the staged skills directory included, each to its end, and returns 1
-# when any of them failed. It puts no pipe on a claude plugin validate; it
+# when any of them, or the mkdir or the cp that stages the skills, failed. It
+# puts no pipe on a claude plugin validate; it
 # reads the output of sed and of claude --version through a command
 # substitution, which is a pipe. tools/test-run-all-checks.py reads the
 # validations from the lines of the function that start with "  claude " and

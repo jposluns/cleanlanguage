@@ -57,7 +57,7 @@ name: Workflow launch isolation
 # The ninth step runs tools/test-fleetcheck-table.py, which fails when the
 # commands of .fleetcheck.toml and the run lines of tools/run_all_checks.sh
 # differ, when a check outside the 2 start-order arrays of that script names
-# another kind than all, or when a case of its self-test does not fail as it
+# another kind than all, or when a case of its self-test does not end as it
 # must. No selector reads the table yet, so no check is left out of any run.
 # See that guard for what it cannot see.
 #
@@ -122,7 +122,7 @@ jobs:
         shell: bash
         run: python3 -I tools/test-run-all-checks.py
 
-      - name: Check that .fleetcheck.toml equals the run lines of tools/run_all_checks.sh and that the guard's self-test cases fail as they must
+      - name: Check that .fleetcheck.toml equals the run lines of tools/run_all_checks.sh and that the guard's self-test cases end as they must
         shell: bash
         run: python3 -I tools/test-fleetcheck-table.py
 

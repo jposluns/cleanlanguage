@@ -6,23 +6,31 @@ No selector reads the table yet: the runner starts every run line on
 every change, so no check is left out of any run by this change, and
 the change alone saves no time.
 
-83 entries name the kind all, which holds every file. 3 slow checks
+84 entries name the kind all, which holds every file. 2 slow checks
 are narrowed to the files that an audited run of each opened:
 - tools/test-check-flow-mode.py, 4 files;
-- tools/test-skill-release-date-client.py, 4 files;
-- TraceReaderTests of tools/test-release-package-dist.py, 1 file.
+- tools/test-skill-release-date-client.py, 4 files.
+An entry whose command holds a word that names no file, such as an
+option or a class name, is always = true; the guard refuses such an
+entry without it, and the keys literals, tests and parts_file.
 
 tools/test-fleetcheck-table.py is new and has 2 uses:
 - With no argument it fails when the table and the run lines differ,
   when a check outside longest_first and serial_class is narrowed, and
-  when 1 of the 19 cases of its self-test does not end as it must.
+  when 1 of the 39 cases of its self-test does not end as it must.
 - With a test file it runs that file once under an audit hook. The run
   line and the workflow step of each narrowed check now go through it,
   in place of the plain line. It ends with the exit status of the test
-  when that is not 0, and with 1 when the test opened a file or listed
-  a folder outside its kinds, or started a program outside the list of
-  the guard.
-Its docstring says what it cannot see.
+  when that is not 0, and with 1 when the test passed but opened a file
+  or listed a folder outside its kinds, or started a program outside
+  the list of the guard.
+It catches an honest test that reads a file which its entry does not
+name. It is no fence against a test that wants to deceive. Its
+docstring says what it cannot see, among others:
+- a test that writes its own record, or that writes the end line and
+  leaves by os._exit(0);
+- a run line that bash does not run, in a false condition or a
+  here-document, and a run line that stands 2 times with 2 entries.
 
 tools/test-release-skill-workflow.py stays on all. Its audited run
 showed date, gh and git as child programs, whose reads the hook does
@@ -33,11 +41,10 @@ its own, tools/plugin-manifests.sh, which the run line
 bash tools/plugin-manifests.sh starts. Its 3 messages now begin with
 plugin-manifests. tools/test-run-all-checks.py copies that script into
 the tree of each behaviour case, records its sha256 beside that of the
-runner, and reads a run line through the guard as a run line of its
-test file, with 3 more parts cases.
-
+runner, and reads a run line through the guard as 1 of its test file.
 tools/test-workflow-launch-isolation.py passes 1 further form, the
-audited run of a test file through the guard, and fails unless the
-guard holds the text of its python3 -I start; 13 new self-test cases.
-workflow-isolation.yml gains a step that runs the guard with no
-argument. CLAUDE.md says how to add a run line and its entry.
+audited run of a test file through the guard, refuses the child word
+of the guard in every run line, and fails unless the guard holds the
+text of its python3 -I start; 15 new self-test cases. A new step of
+workflow-isolation.yml runs the guard with no argument. CLAUDE.md says
+how to add a run line and its entry.

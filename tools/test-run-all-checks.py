@@ -64,7 +64,9 @@ RUN_ALL_CHECKS_JOBS set to the job count of the case, or left unset in the defau
 tree's TMPDIR is a folder beside the tree, since the script refuses one inside the repository. A
 stub records its name, its arguments, and whether its standard output and standard error are pipes,
 writes 1 output line unique to its command, and exits with the code the case sets; a stub claude on
-PATH answers --version with the version the case sets; a stub named in RUN_ALL_CHECKS_KILL writes a
+PATH answers --version with the version the case sets, and records a call of its own when the
+staged folder that it is to validate lacks the skill file of the tree, so a case that pins the
+calls and reaches that validation fails when tools/plugin-manifests.sh stages nothing; a stub named in RUN_ALL_CHECKS_KILL writes a
 line of partial output and kills its own process group after recording its call; a stub named in
 RUN_ALL_CHECKS_BAD_RECEIPT writes the text of RUN_ALL_CHECKS_BAD_RECEIPT_VALUE, its \\n and \\0
 pairs turned into a line feed and a NUL byte, with a line feed appended unless
@@ -171,7 +173,7 @@ overfills any pipe buffer, so the close always lands before the script can pass 
 banner, the script exits 1, naming the failed write, with every command run exactly once; the
 padded replay's cat fails on the closed pipe, and exactly 1 write of the runner's own output
 fails, after which the run stops at once; a stub that stops its own process
-group makes the script exit 1, naming a pool in which no job is running and none has ended, while
+group, the third of the uniquely named stubs, makes the script exit 1, naming a pool in which no job is running and none has ended, while
 every command runs exactly once and cleanup still reaps the stopped group and removes the work
 folder, and the case runs with a time bound of 120 seconds, so a pool that looped on its stopped
 job would fail it by that bound; a stub
@@ -291,24 +293,23 @@ pool, the eleventh, the start case, while a mkdir on the stub PATH that writes a
 makes the private TMPDIR folder of the command, and the twelfth, the quit case, writes the quit
 character during a pause; pool_tty_case says what they require.
 
-Parts. 27 parts cases hold the rule for a test file that the script runs in parts, on run lines
+Parts. 24 parts cases hold the rule for a test file that the script runs in parts, on run lines
 that name test classes of the file. The test loads such a file with python3 -I -B in a process of
 its own, as a module that is not the main module, and takes every class of which unittest's
 loader loads at least 1 test case from it, whatever its base and under every name that the module
 binds to it. The file may define no load_tests, each such class must be named exactly once over
 the run lines of the file, each of
-those lines must be python3 -I, the file and such names with 1 blank between them, or the same
-with tools/test-fleetcheck-table.py, through which the script runs a narrowed test file, before
-the file, and no run
+those lines must be python3 -I, the file and such names with 1 blank between them, and no run
 line may run the file whole beside them; tools/test-gensrc-regenerate.py, which runs whole and
-once more for GateTest, is the 1 listed exception. The committed script and test files must pass,
-with at least 1 file in parts, and each of 26 planted sets of run lines for 3 temporary files must
-give exactly the failures that its entry names, none for the 4 sound sets: for the first file a
+once more for GateTest, is the 1 listed exception. A run line through
+tools/test-fleetcheck-table.py, the guard of .fleetcheck.toml, counts as a run line of the test
+file after the guard, which it runs whole. The committed script and test files must pass,
+with at least 1 file in parts, and each of 23 planted sets of run lines for 3 temporary files must
+give exactly the failures that its entry names, none for the 3 sound sets: for the first file a
 class named twice on 1 line, a class in 2 parts, a class in no part, a word that is no class, a
 class that is no test class, the whole file beside its parts, a file that is missing, a test
-method in place of its class, a run line without -I, with an option before the file, with an
-option after it and with 2 blanks, a class named in a plain part and in a part through the guard,
-and a run line through the guard with a further option; for the second a class in no part whose
+method in place of its class, and a run line without -I, with an option before the file, with an
+option after it and with 2 blanks; for the second a class in no part whose
 base is an aliased
 module, an imported name, an assigned name or IsolatedAsyncioTestCase, and a class named under 2
 of its names; for the third, which defines load_tests, every class named once; and, with the
@@ -367,12 +368,12 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "tools" / "run_all_checks.sh"
 # The sha256 of the committed bytes of SCRIPT; a reviewer records a new digest only after reading
 # the change to SCRIPT.
-SCRIPT_SHA256 = "d49776256b4460da882f4e88770d4618911d3ea3b60eca5ef75dd77e8216b46c"
+SCRIPT_SHA256 = "011f4860d5d7628415cc0fbe5bb41ddb9a18778bf539e091c63ff0ad61da347d"
 # The script of the Plugin manifests job, which the run line MANIFESTS_RUN of SCRIPT runs, and the
 # sha256 of its committed bytes, which a reviewer records as for SCRIPT.
 MANIFESTS = REPO_ROOT / "tools" / "plugin-manifests.sh"
 MANIFESTS_RUN = "bash tools/plugin-manifests.sh"
-MANIFESTS_SHA256 = "19b6a15ef21814889103e16b339a599016ec81cee2a3fca24fbd564b24995afe"
+MANIFESTS_SHA256 = "ce5ab64a09cefa331bf78564d7dc3ec6970de87506d64d87c29628e455d5e46b"
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 PIN_WORKFLOW = WORKFLOWS / "plugin-validate.yml"
 STAGED_RUN = "\n".join((
@@ -1300,8 +1301,8 @@ def pool_tty_case(failures: list, script: Path = SCRIPT, start: bool = False, qu
 
 # The test files that the script runs whole and, on another run line, in the named classes too.
 WHOLE_AND_PART = {"tools/test-gensrc-regenerate.py": ("GateTest",)}
-# The guard through which the script runs a narrowed test file: on such a run line it stands
-# between -I and the test file, and the run line counts as a run line of that test file.
+# The guard through which the script runs a narrowed test file whole: on such a run line it
+# stands between -I and the test file, and the run line counts as a run line of that test file.
 AUDIT_GUARD = "tools/test-fleetcheck-table.py"
 
 
@@ -1375,8 +1376,7 @@ def part_failures(lines: list, root: Path = REPO_ROOT, whole_and_part: dict = WH
     """A failure for each way in which the command lines break the rule of the parts. A file of
     part_runs that none of its command lines follows with a further word is not read. Of any
     other, each command line must be python3 -I, the file and the further words with 1 blank
-    between them, or the same with AUDIT_GUARD before the file, and each further word must be
-    a name of case_classes. A file of
+    between them, and each further word must be a name of case_classes. A file of
     whole_and_part must have exactly the 2 command lines that its entry gives, the whole file
     and its named classes. Any other such file runs in parts: no command line may run it whole,
     and every class of case_classes must be named exactly once over all of its command lines,
@@ -1390,8 +1390,7 @@ def part_failures(lines: list, root: Path = REPO_ROOT, whole_and_part: dict = WH
         if all(not words for _, _, words in runs):
             continue
         for line, before, words in runs:
-            if line not in (" ".join(["python3", "-I", name] + words),
-                            " ".join(["python3", "-I", AUDIT_GUARD, name] + words)):
+            if line != " ".join(["python3", "-I", name] + words):
                 failures.append(f"{name}: the run line {line!r} is not python3 -I, the file and class names "
                                 "with 1 blank between them")
         try:
@@ -1435,7 +1434,6 @@ PARTS_BASES = ("import unittest as u\nfrom unittest import IsolatedAsyncioTestCa
                "Bound = ViaAlias\n")
 PARTS_LOADS = PARTS_FILE + "\n\ndef load_tests(loader, tests, pattern):\n    return tests\n"
 PARTS_RUN = "python3 -I tools/test-parts.py"
-GUARD_RUN = "python3 -I tools/test-fleetcheck-table.py tools/test-parts.py"
 BASES_RUN = "python3 -I tools/test-bases.py"
 LOADS_RUN = "python3 -I tools/test-loads.py"
 NO_CLASS = "which is no class with test cases"
@@ -1468,12 +1466,6 @@ PARTS_FAULTS = (
      ("name -v, " + NO_CLASS,)),
     ("a run line with 2 blanks", ("python3 -I  tools/test-parts.py Third", PARTS_RUN + " First Second"),
      ("'python3 -I  tools/test-parts.py Third' " + NOT_PLAIN,)),
-    ("every class once, 1 part through the guard", (GUARD_RUN + " First Third", PARTS_RUN + " Second"), ()),
-    ("a class named in a plain part and in a part through the guard",
-     (GUARD_RUN + " First Second", PARTS_RUN + " Second Third"), ("the class Second is named 2 times",)),
-    ("a run line through the guard with a further option",
-     ("python3 -I -B tools/test-fleetcheck-table.py tools/test-parts.py Third", PARTS_RUN + " First Second"),
-     ("'python3 -I -B tools/test-fleetcheck-table.py tools/test-parts.py Third' " + NOT_PLAIN,)),
     ("every class of the second file once", (BASES_RUN + " ViaAlias ViaImport", BASES_RUN + " ViaAssigned Async"),
      ()),
     ("a class in no part whose base is an aliased module", (BASES_RUN + " ViaImport ViaAssigned Async",),
@@ -1530,10 +1522,12 @@ def parts_cases(failures: list, lines: list) -> int:
 
 def coverage(failures: list) -> tuple:
     steps, count = workflow_steps(failures)
-    lines = script_lines(MANIFESTS) + script_lines()
+    held = (("tools/plugin-manifests.sh", script_lines(MANIFESTS)), ("tools/run_all_checks.sh", script_lines()))
+    lines = held[0][1] + held[1][1]
+    home = {line: " and ".join(name for name, own in held if line in own) for line in lines}
     mirrored = set(lines)
     for line in sorted({l for l in lines if lines.count(l) > 1}):
-        failures.append(f"the command line {line!r} repeats in tools/run_all_checks.sh")
+        failures.append(f"the command line {line!r} stands {lines.count(line)} times in {home[line]}")
     used = set()
     for workflow, job, index, run in steps:
         key = (workflow, run)
@@ -1552,9 +1546,8 @@ def coverage(failures: list) -> tuple:
             failures.append(f"the exception for {key[0]} {key[1][:40]!r} names no step of a selected workflow")
     for line in lines:
         if line not in used:
-            failures.append(f"the command line {line!r} of tools/run_all_checks.sh is no run text of a "
-                            "selected workflow")
-    return count, len(steps), lines
+            failures.append(f"the command line {line!r} of {home[line]} is no run text of a selected workflow")
+    return count, len(steps), lines, len(held[0][1])
 
 
 def header_text(text: str) -> str:
@@ -1759,6 +1752,9 @@ out=0; err=0
 [ -p /dev/stderr ] && err=1
 printf 'claude|%s|%s%s\\n' "$*" "$out" "$err" >> "$RUN_ALL_CHECKS_LOG"
 if [ "${1:-}" = --version ]; then printf '%s (Claude Code)\\n' "$CLAUDE_STUB_VERSION"; fi
+case "${3:-}" in
+  */skills) [ -f "$3/cleanlanguage/SKILL.md" ] || printf 'claude|a staged folder without the skill|00\\n' >> "$RUN_ALL_CHECKS_LOG" ;;
+esac
 if [ "${1:-}" = plugin ] && [ -n "${CLAUDE_STUB_FAIL:-}" ]; then
   case "${3:-}" in $CLAUDE_STUB_FAIL) exit 1 ;; esac
 fi
@@ -2610,7 +2606,7 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
         failures.append(f"{label}: the output does not name the empty TMPDIR\n{output[-2000:]}")
 
     cases += 1
-    line = stubs[2]
+    line = unique_py[2]  # a stub that 1 command line runs, so 1 job stops
     name = stub_name(line)[0]
     code, log, output = run_case(lines, pinned, failures, jobs=4, stop=name, timeout=120)
     label = f"{name} stopping its own process group at 4 jobs"
@@ -3697,7 +3693,7 @@ def main() -> int:
         headers = header_cases(failures)
         reads = reading(failures)
         installs = install_cases(failures)
-        count, steps, lines = coverage(failures)
+        count, steps, lines, staged = coverage(failures)
         parts = parts_cases(failures, lines)
         pinned = read_pin(failures)
         cases = behaviour(lines, failures, pinned) if pinned is not None else 0
@@ -3711,8 +3707,8 @@ def main() -> int:
             print(f"FAIL: {failure}", flush=True)
     if failures:
         return 1
-    print(f"OK: {count} workflows, {steps} run steps, {len(lines)} command lines in tools/run_all_checks.sh, "
-          f"{cases} behaviour cases, {reads} reading cases, {installs} install step cases, "
+    print(f"OK: {count} workflows, {steps} run steps, {len(lines) - staged} command lines in tools/run_all_checks.sh "
+          f"and {staged} in tools/plugin-manifests.sh, {cases} behaviour cases, {reads} reading cases, {installs} install step cases, "
           f"{evidence} hung evidence cases, {waits} cleanup wait cases, {headers} header cases, "
           f"{pool} pool wait cases, {parts} parts cases")
     return 0

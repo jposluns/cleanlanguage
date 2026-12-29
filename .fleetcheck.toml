@@ -4,6 +4,9 @@
 # Only a slow check (longest_first and serial_class of that script) may be narrowed, and a narrowed
 # check runs through that guard, which fails when the test reads a file outside its kinds.
 # Every other check names the kind all, which holds every file, so it is selected on every change.
+# A check whose command holds a word that names no file, such as an option or a class name, is
+# always = true: the first selector runs such a check on every change, and refuses the keys
+# literals, tests and parts_file.
 # CLAUDE.md says how to add a run line and its entry.
 schema = 1
 project = "cleanlanguage"
@@ -20,10 +23,6 @@ globs = [".claude/commands/flow.md", ".claude/rules/external/verifier-panel.md",
 [[kind]]
 name = "release-date"
 globs = ["tools/check-release-checksum-live.py", "tools/skill-release-date-client.py", "tools/skill-release-date.py", "tools/test-skill-release-date-client.py"]
-# What TraceReaderTests of tools/test-release-package-dist.py reads: that file alone.
-[[kind]]
-name = "trace-reader"
-globs = ["tools/test-release-package-dist.py"]
 [[check]]
 name = "test-agent-plugin-manifest"
 command = ["python3", "-I", "tools/test-agent-plugin-manifest.py"]
@@ -48,8 +47,8 @@ always = true  # wall clock: date +%s
 [[check]]
 name = "build-site-main-guard"
 command = ["python3", "-I", "tools/build-site.py", "--main-guard"]
-literals = ["--main-guard"]
 kinds = ["all"]
+always = true  # a word of its command names no file
 [[check]]
 name = "check-python-version"
 command = ["python3", "-I", "tools/check-python-version.py"]
@@ -110,6 +109,7 @@ kinds = ["all"]
 name = "test-orch-stage1-hooks"
 command = ["python3", "-I", "tools/test-orch-stage1-hooks.py"]
 kinds = ["all"]
+always = true  # wall clock
 [[check]]
 name = "test-orch-enumerate-backlog"
 command = ["python3", "-I", "tools/test-orch-enumerate-backlog.py"]
@@ -210,8 +210,8 @@ kinds = ["all"]
 [[check]]
 name = "build-changelog-check"
 command = ["python3", "-I", "tools/build-changelog.py", "--check"]
-literals = ["--check"]
 kinds = ["all"]
+always = true  # a word of its command names no file
 [[check]]
 name = "test-check-skill-consistency"
 command = ["python3", "-I", "tools/test-check-skill-consistency.py"]
@@ -252,44 +252,33 @@ command = ["python3", "-I", "tools/test-release-skill-workflow.py"]
 kinds = ["all"]
 [[check]]
 name = "test-release-package-dist-DistTests"
-command = ["python3", "-I", "tools/test-release-package-dist.py", "{tests}"]
-tests = ["DistTests"]
-parts_file = "tools/test-release-package-dist.py"
-literals = ["DistTests"]
+command = ["python3", "-I", "tools/test-release-package-dist.py", "DistTests"]
 kinds = ["all"]
+always = true  # a word of its command names no file
 [[check]]
 name = "test-release-package-dist-TraceReaderTests"
-command = ["python3", "-I", "tools/test-fleetcheck-table.py", "tools/test-release-package-dist.py", "{tests}"]
-tests = ["TraceReaderTests"]
-parts_file = "tools/test-release-package-dist.py"
-literals = ["TraceReaderTests"]
-kinds = ["trace-reader"]
+command = ["python3", "-I", "tools/test-release-package-dist.py", "TraceReaderTests"]
+kinds = ["all"]
+always = true  # a word of its command names no file
 [[check]]
 name = "test-version-selectors"
 command = ["bash", "tools/test-version-selectors.sh"]
 kinds = ["all"]
 [[check]]
 name = "test-release-dry-run-refs-part1"
-command = ["python3", "-I", "tools/test-release-dry-run-refs.py", "{tests}"]
-tests = ["RefComparisonCases", "ConfiguredProgramCases"]
-parts_file = "tools/test-release-dry-run-refs.py"
-literals = ["RefComparisonCases", "ConfiguredProgramCases"]
+command = ["python3", "-I", "tools/test-release-dry-run-refs.py", "RefComparisonCases", "ConfiguredProgramCases"]
 kinds = ["all"]
+always = true  # a word of its command names no file
 [[check]]
 name = "test-release-dry-run-refs-part2"
-command = ["python3", "-I", "tools/test-release-dry-run-refs.py", "{tests}"]
-tests = ["FailClosedCases"]
-parts_file = "tools/test-release-dry-run-refs.py"
-literals = ["FailClosedCases"]
+command = ["python3", "-I", "tools/test-release-dry-run-refs.py", "FailClosedCases"]
 kinds = ["all"]
+always = true  # a word of its command names no file
 [[check]]
 name = "test-release-dry-run-refs-part3"
-command = ["python3", "-I", "tools/test-release-dry-run-refs.py", "{tests}"]
-tests = ["CallCases", "SignalCases", "ExactFileCases", "ByteCaptureCases", "PageCheckCases", "SuccessTextCases", "LastLineCases", "LogReaderCases", "SkippedRefCases", "HeldCommitCases", "SigningCases", "HookCases", "HostedStateCases", "KeptVersionCases", "FlatCases", "FlatHostedCases", "RepeatedTextCases"]
-parts_file = "tools/test-release-dry-run-refs.py"
-literals = ["CallCases", "SignalCases", "ExactFileCases", "ByteCaptureCases", "PageCheckCases", "SuccessTextCases", "LastLineCases", "LogReaderCases", "SkippedRefCases", "HeldCommitCases", "SigningCases", "HookCases", "HostedStateCases", "KeptVersionCases", "FlatCases", "FlatHostedCases", "RepeatedTextCases"]
+command = ["python3", "-I", "tools/test-release-dry-run-refs.py", "CallCases", "SignalCases", "ExactFileCases", "ByteCaptureCases", "PageCheckCases", "SuccessTextCases", "LastLineCases", "LogReaderCases", "SkippedRefCases", "HeldCommitCases", "SigningCases", "HookCases", "HostedStateCases", "KeptVersionCases", "FlatCases", "FlatHostedCases", "RepeatedTextCases"]
 kinds = ["all"]
-always = true  # wall clock: 2 of its classes take the date of today
+always = true  # wall clock: 2 of its classes take the date of today; a word of its command names no file
 [[check]]
 name = "release-dry-run"
 command = ["tools/release-dry-run.sh"]
@@ -311,8 +300,8 @@ kinds = ["all"]
 [[check]]
 name = "build-site-check"
 command = ["python3", "-I", "tools/build-site.py", "--check"]
-literals = ["--check"]
 kinds = ["all"]
+always = true  # a word of its command names no file
 [[check]]
 name = "test-check-palette"
 command = ["python3", "-I", "tools/test-check-palette.py"]
@@ -333,6 +322,7 @@ kinds = ["all"]
 name = "test-security-txt"
 command = ["python3", "-I", "tools/test-security-txt.py"]
 kinds = ["all"]
+always = true  # wall clock, through the main() of the gate
 [[check]]
 name = "check-security-txt"
 command = ["python3", "-I", "tools/check-security-txt.py"]
@@ -397,5 +387,5 @@ kinds = ["all"]
 [[check]]
 name = "test-gensrc-regenerate-GateTest"
 command = ["python3", "-I", "tools/test-gensrc-regenerate.py", "GateTest"]
-literals = ["GateTest"]
 kinds = ["all"]
+always = true  # a word of its command names no file
