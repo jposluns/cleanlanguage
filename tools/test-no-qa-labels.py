@@ -402,7 +402,7 @@ LABEL_PATTERNS = (
     # in the files outside the history pass.
     ("a numbered review pass", re.compile(r"\b(?:DISCOVERY|VERIFY)(?: rounds?)?[- ]#?[0-9]")),
     ("a severity-numbered finding", re.compile(r"(?i)\b(?:CRITICAL|HIGH|MEDIUM|LOW)-[0-9]+\b")),
-    ("a bare finding id", re.compile(r"\b(?:AA|BB|[FGMRSTUWX])[0-9]{1,2}\b")),
+    ("a bare finding id", re.compile(r"\b(?:AA|BB|[FGHIMNRSTUWX])[0-9]{1,2}\b")),
 )
 
 # Matched against prose only: comments and docstrings in a Python file, every line elsewhere.
@@ -913,18 +913,27 @@ class NoReviewLabels(unittest.TestCase):
         self.assertGreater(scanned, 0, "no line was scanned")
         self.assertEqual(found, [], "review-history labels found:\n" + "\n".join(found))
 
-    def test_scanned_holds_every_workflow_both_launch_scans_and_the_release_sources(self):
+    def test_scanned_is_exactly_every_workflow_and_the_files_named_here(self):
         workflows = sorted(path.relative_to(ROOT).as_posix()
                            for pattern in ("*.yml", "*.yaml")
                            for path in (ROOT / ".github/workflows").glob(pattern))
         self.assertGreater(len(workflows), 0, "no workflow was found")
-        for rel in workflows + ["tools/test-shell-launch-isolation.py", "tools/test-workflow-launch-isolation.py",
-                                "tools/check-release-checksum-live.py", "tools/test-release-checksum-live.py",
-                                "tools/test-skill-release-date.py", "CHANGELOG.md",
-                                "tools/build-changelog.py", "tools/test-build-changelog.py",
-                                "tools/test-no-private-references.py"]:
-            with self.subTest(file=rel):
-                self.assertIn(rel, SCANNED)
+        named = [".aiqt/config.md", ".claude/hooks/ask_mode_guard.py", ".claude/hooks/helper_conventions_guard.py",
+                 "CHANGELOG.md", "tools/build-changelog.py", "tools/check-flow-mode.py",
+                 "tools/check-orchestration-registry.py", "tools/check-release-checksum-live.py",
+                 "tools/migrate-todo-aei.py", "tools/orch-enumerate-backlog.py", "tools/orch_doctor.py",
+                 "tools/test-ask-mode-guard.py", "tools/test-build-changelog.py", "tools/test-check-flow-mode.py",
+                 "tools/test-helper-conventions-guard.py", "tools/test-no-private-references.py",
+                 "tools/test-orch-enumerate-backlog.py", "tools/test-orch-migrate-todo.py",
+                 "tools/test-orch-stage1-hooks.py", "tools/test-orch-stage2-hooks.py",
+                 "tools/test-orchestration-registry.py", "tools/test-release-checksum-live.py",
+                 "tools/test-shell-launch-isolation.py", "tools/test-skill-release-date.py",
+                 "tools/test-workflow-launch-isolation.py"]
+        message = "not in SCANNED: {}; not named here: {}".format(
+            sorted(set(workflows + named) - set(SCANNED)), sorted(set(SCANNED) - set(workflows + named)))
+        self.assertEqual(sorted(SCANNED), sorted(workflows + named), message)
+        # The 2 lists are equal here, so a file that stands twice in both is all that is left to fail.
+        self.assertEqual(sorted(SCANNED), sorted(set(SCANNED)), message)
 
     def test_allowlist_names_only_scanned_files(self):
         self.assertEqual(sorted(set(ALLOWLIST) - set(SCANNED)), [])
@@ -1882,6 +1891,12 @@ class PatternSelfCheck(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(labels_in(text, LABEL_PATTERNS), [], text)
                 self.assertEqual(scan("x.py", "value = f({})\n".format(text)), [], text)
+
+    def test_a_bare_id_of_each_code_line_letter_is_caught_in_a_string(self):
+        for letters in ("AA", "BB") + tuple("FGHIMNRSTUWX"):
+            source = "names = [(\"{}1: x\", 1)]\n".format(letters)
+            with self.subTest(letters=letters):
+                self.assertEqual(scan("x.py", source), ["x.py:1: a bare finding id: " + source.strip()], source)
 
     def test_ordinary_python_is_not_caught(self):
         for source in self.ORDINARY_PYTHON:

@@ -57,16 +57,16 @@ The residual: a form outside the refused set passes, as the docstring of
 tools/release-notes-text.py records. That includes, in the tracked files this test reads, a
 record word and its number parted by a character other than a space or a hyphen, such as a
 no-break space, a non-breaking hyphen, an underscore, a colon or a number sign; a capital D
-joined to its number by any character other than a hyphen, such as a space, an underscore, a
-colon, a number sign, a full stop, a non-breaking hyphen or an en dash, or by 2 or more
-hyphens; a number written
-in digits other than ASCII digits, such as full-width digits; the word done in any case other
-than all capitals, such as Done, with a number after it; a form split across more than 1 line
-break, or across a line break after a comment marker that the list above does not name; and a
-form inside the compressed data of a file, such as a member of a zip archive. Both published
-zips of release 1.0.19, the skill zip site/downloads/cleanlanguage-1.0.19.zip and the plugin
-zip site/downloads/cleanlanguage-plugin-1.0.19.zip, are tracked and exempt: in each, every run
-of bytes that spells a form lies in the compressed data of a member, the image
+parted from its number by anything other than 1 hyphen, such as a space, an underscore, a
+colon, a number sign, a full stop, a non-breaking hyphen, an en dash, 2 or more hyphens, or a
+hyphen beside a space; a number written in digits other than ASCII digits, such as full-width
+digits; the word done in any case other than all capitals, such as Done, with a number after
+it; a form split across more than 1 line break, or across a line break after a comment marker
+that the list above does not name; and a form inside the compressed data of a file, such as a
+member of a zip archive. Both published zips of release 1.0.19, the skill zip
+site/downloads/cleanlanguage-1.0.19.zip and the plugin zip
+site/downloads/cleanlanguage-plugin-1.0.19.zip, are tracked and exempt: in each, every run of
+bytes that spells a form lies in the compressed data of a member, the image
 cleanlanguage/assets/CL_icon.png or the context-modes.md member
 (cleanlanguage/references/context-modes.md in the skill zip,
 cleanlanguage/skills/cleanlanguage/references/context-modes.md in the plugin zip), not in any

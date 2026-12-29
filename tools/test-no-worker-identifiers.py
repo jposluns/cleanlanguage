@@ -1001,7 +1001,7 @@ class FixtureRepository(unittest.TestCase):
                        stdin=subprocess.DEVNULL, env=env)
 
     def git_out(self, *args, data=b""):
-        """The output of git at the fixture, its last line feed removed, with data as its input."""
+        """The output of git at the fixture, stripped, with data as its input."""
         env = dict(os.environ, GIT_CEILING_DIRECTORIES=self.tmp.name)
         return subprocess.run(["git", "-C", str(self.root)] + list(args), check=True, capture_output=True,
                               input=data, env=env).stdout.decode("ascii").strip()
@@ -1432,6 +1432,12 @@ class FixtureRepository(unittest.TestCase):
                  answered + second.encode("ascii") + b" object 5\ntext\n\n",
                  {first: b"text\n", second: "unexpected reply"}),
                 ("a size that is no number", answered + second.encode("ascii") + b" blob x\n\n",
+                 {first: b"text\n", second: "unexpected reply"}),
+                ("a size with a sign", answered + second.encode("ascii") + b" blob +5\ntext\n\n",
+                 {first: b"text\n", second: "unexpected reply"}),
+                ("a size with an underscore", answered + second.encode("ascii") + b" blob 0_5\ntext\n\n",
+                 {first: b"text\n", second: "unexpected reply"}),
+                ("a size that a tab follows", answered + second.encode("ascii") + b" blob 5\t\ntext\n\n",
                  {first: b"text\n", second: "unexpected reply"}),
                 ("a size with more digits than Python will convert to an integer",
                  first.encode("ascii") + b" blob " + b"1" * 4301 + b"\ntext\n\n"

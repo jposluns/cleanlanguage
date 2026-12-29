@@ -1,0 +1,43 @@
+Tighten 3 checks of the text scans and correct their texts (#401)
+
+tools/test-no-qa-labels.py: LABEL_PATTERNS, which the lint matches on
+every physical line, now reads a bare id that starts with H, I or N as
+it reads one that starts with AA, BB, F, G, M, R, S, T, U, W or X. A
+new case puts 1 id of each of the 14 starts in a string on a code line
+and expects the report of that line. The pin of SCANNED now compares
+the whole list with every workflow file and 25 files that the test
+names, so a dropped entry, an entry swapped for another file and a
+file that stands twice in either list each fail. Before, it required
+the workflows and 9 named files to be in the list and compared nothing
+else.
+
+tools/check-pr-text.py: a usage error now returns exit status 2
+straight after its usage line, so the count line, "pr-text: <n>
+defect(s)", no longer follows it. The docstring states this in 4
+places. In tools/test-check-pr-text.py the cases for a usage error
+require exit status 2 and exactly 1 line of output, the sweep table
+names the changed statement, and 2 of its arguments are reworded.
+
+tools/test-no-worker-identifiers.py: 3 new subtests give git cat-file
+a size that int() converts but that is not all ASCII digits: with a
+sign, with an underscore, and with a tab after it. Each expects
+unexpected reply and fails when the digit test is removed. The
+docstring of git_out now says that the output is stripped.
+
+Texts only:
+
+- .claude/rules/external/no-worker-identifiers.md and 2 paragraphs of
+  .github/workflows/orchestration-registry.yml say that a submodule
+  has no stored blob, where they say every tracked file or each
+  tracked entry.
+- tools/release-notes-text.py and tools/test-no-private-references.py
+  list a hyphen beside a space among the ways in which a capital D
+  parted from its number passes.
+- tools/test-check-licence-names.py: in the docstring, the clause on
+  the run without --root follows the case it describes; a comment no
+  longer says that each process works in the temporary folder.
+- 54 case names of tools/test-inline-code.py and 9 of
+  tools/test-install-page.py lose the review label at their start, 1
+  of them also the words "the report's"; the docstring of the first
+  loses the sentence on those labels.
+- 7 runs of lines in 5 of these files are filled again to their width.

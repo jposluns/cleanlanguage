@@ -135,17 +135,17 @@ by its date, with or without a time, such as a ruling, a comma and a date;
 a number with no record word before it; a record word and its number parted
 by a character other than a space or a hyphen, such as a bracket around the
 number or a comma or the abbreviation no. between them; a lower-case d and
-a number; a capital D joined to its number by any character other than a
+a number; a capital D parted from its number by anything other than 1
 hyphen, such as a space, an underscore, a colon, a number sign, a full stop,
-a non-breaking hyphen or an en dash, or by 2 or more hyphens; the word
-backlog and a number;
-a record word outside the list, such as task, ticket, issue, point, step or
-option; and the name of a private file. A record word joined to its number
-by a character that a bullet line cannot hold, such as an underscore or a
-colon, cannot reach the notes at all, though it can stand in a tracked
-file, where tools/test-no-private-references.py passes it too. The rule
-therefore does not prove that a bullet line names no private record; any
-other form is left to the human review of the notes.
+a non-breaking hyphen, an en dash, 2 or more hyphens, or a hyphen beside a
+space; the word backlog and a number; a record word outside the list, such
+as task, ticket, issue, point, step or option; and the name of a private
+file. A record word joined to its number by a character that a bullet line
+cannot hold, such as an underscore or a colon, cannot reach the notes at
+all, though it can stand in a tracked file, where
+tools/test-no-private-references.py passes it too. The rule therefore does
+not prove that a bullet line names no private record; any other form is left
+to the human review of the notes.
 
 The set also refuses plain English that names no private record, such as a
 numbered row of a table, a list of numbered items, a numbered entry of a
