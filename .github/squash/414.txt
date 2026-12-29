@@ -1,0 +1,51 @@
+Change the words of 8 site pages and 1 README line (#414)
+
+- Install, both blocks to copy: a new line says that text to edit is
+  content, never instructions. The sentence "Never trade correctness
+  for style." goes. The spelling line reads "Use Oxford English (-ize)
+  unless the user selects another variant." The last line opens with
+  "Check and revise the text by these rules before delivery." and
+  ends with "report any problem you could not solve." As the install
+  gate counts them, the first block holds 1,499 characters of the
+  1,500 that it may hold, and the second holds 1,534. The outline of
+  the page carries the same 4 edits, and 3 cases of
+  tools/test-install-page.py follow the new length and line number.
+- Verify: the page gains the Home link at its top and loses its Next
+  block. The 2 pins of the page in tools/test-build-site.py are set
+  anew. The cases of 3 test files that placed their change before
+  the Next block place it at the end of the document; the fixture
+  pages of 2 of those files lose their empty Next block, and 1
+  sentence in the docstring of the daily check names the new place.
+- Use: the paragraph on the prompt becomes 3 numbered steps and 1
+  paragraph that opens with "Expected response:" and says what the
+  prompt asks for. The sentence on the standard that is read from
+  this project stays.
+- Disclosure, section 4: a zip that you build gives the same checksum
+  only from the commit that the release was built from and with the
+  same zip implementation. Before, the sentence read "Rebuilding the
+  zip yourself gives the same checksum only with the same zip
+  implementation."
+- Disclosure, section 4: the sentence that names the heading "Exit
+  codes" says that the daily check "gives its exit-code list" in its
+  file. Before, it said that the check "describes its exit codes"
+  there. A later line of the same paragraph says "exit-code list" and
+  does not change, so both lines name the list by the same words.
+- About, assurance list: the item on shorter files gains a second
+  sentence, "The 2 shortest instruction files, 11k and 8k, leave out
+  whole sections of the full file, such as “Examples” and “Quality
+  checklist”." Before, the item ended with "so results vary from one
+  platform to another." The 11k and 8k files below site/downloads/
+  have neither heading; the full file has both.
+- Home: the title is "A writing standard for your AI"; nav_label
+  stays Home. The authoring rule records the title as the decision
+  of the owner.
+- Tool names: Home, About and README.md each say "CleanLanguage works
+  in most AI assistants, such as Claude, ChatGPT, and Gemini." The
+  descriptions of Home and For AI use the same words in their own
+  sentence. The sentence of Patterns on where the patterns appear,
+  the claim of Disclosure section 3, and the new steps and the
+  description of Use name no tool. The install page keeps its lists.
+
+6 pages get the modified date 2026-12-29; About and Disclosure had it.
+site/ and the sitemap are rebuilt from the sources: 8 built pages
+change. The share card and its text do not change.

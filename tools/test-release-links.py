@@ -100,6 +100,11 @@ ZEROS = "0" * 64
 OTHER = "0123456789abcdef" * 4
 
 
+# The tags with which tools/build-site.py closes the document and its wrapper, at the end of main: the place of
+# each case that adds to the verify page after the download block and all that follows it.
+DOC_END = "</div></div>\n</main>"
+
+
 def verify_page(v: str, checksum: str) -> str:
     """A verify page laid out as tools/build-site.py writes it: the download block the generator renders for ``v``
     and ``checksum`` (the gate's download_block), inside the elements build() writes around it (BLOCK_ANCESTORS),
@@ -107,7 +112,7 @@ def verify_page(v: str, checksum: str) -> str:
     return ('<!doctype html>\n<html lang="en" class="site-cleanlanguage">\n<head><title>Verify</title></head>\n<body>\n'
             '<main id="main-content">\n<div class="wrap"><div class="doc"><h1>Verify your download</h1>\n'
             + gate.download_block(v, checksum) + PLUGIN_LINKS.format(v=v) + "<p>" + SENTENCE.format(v=v) + "</p>"
-            + '<div class="next"></div></div></div>\n</main>\n</body>\n</html>\n')
+            + DOC_END + '\n</body>\n</html>\n')
 
 
 class Page:
@@ -135,8 +140,8 @@ NOTE = ("<p>The checksum for version {v} appears here after that version is publ
 
 
 def outside(page: str, extra: str) -> str:
-    """``page`` with ``extra`` after the download block, inside main."""
-    return page.replace('<div class="next">', extra + '<div class="next">', 1)
+    """``page`` with ``extra`` after the download block, at the end of the document, inside main."""
+    return page.replace(DOC_END, extra + DOC_END, 1)
 
 
 def fixture_render() -> bytes:
@@ -595,7 +600,7 @@ class ReleaseSourceTest(unittest.TestCase):
             ("a step 3 that rejects a matching value", page.replace(REJECT, REJECT.replace("still differ", "match"))),
             ("step 3, the link and the step 1 lead removed",
              page.replace(LEAD, "<p>Download the skill.</p>").replace(link, "published checksum file")
-             .replace(page[page.index(STEP_3):page.index('<div class="next">')], "")),
+             .replace(page[page.index(STEP_3):page.index(DOC_END)], "")),
         ):
             with self.subTest(label):
                 self.assertNotEqual(changed, page)
@@ -609,7 +614,7 @@ class ReleaseSourceTest(unittest.TestCase):
         # beside it, changes the block; the whole block inside other markup, or a page that copies a hidden
         # attribute onto its body, is not where the generator writes it.
         page = VERIFY.format(v="1.0.14", sum=SUM)
-        start, end = page.index('<p class="lbl blk">Step 1</p>'), page.index('<div class="next">')
+        start, end = page.index('<p class="lbl blk">Step 1</p>'), page.index(DOC_END)
         step_3 = page[page.index(STEP_3):end]
         code_element = CODE.format(sum=SUM)
         for label, changed, report in (
@@ -3235,12 +3240,12 @@ class WholePageTest(unittest.TestCase):
             page = self.publish(checksum)
             code, output = self.gate_run()
             self.assertEqual(code, 0, output)
-            start, end = page.index('<p class="lbl blk">Step 1</p>'), page.index('<div class="next">')
+            start, end = page.index('<p class="lbl blk">Step 1</p>'), page.index(DOC_END)
             block = page[start:end]
             forms = [
                 ("step 3 wrapped in a hidden div on the page alone", page.replace('<p class="lbl blk">Step 3</p>',
                                                                                   '<div hidden><p class="lbl blk">Step 3</p>', 1)
-                 .replace('<div class="next">', '</div><div class="next">', 1)),
+                 .replace(DOC_END, '</div>' + DOC_END, 1)),
                 ("a template that ends the doc div around the block",
                  page[:start] + '<template></div><div class="doc">' + block + "</div></template>" + page[end:]),
                 ("a contradicting step 3 outside the block",
@@ -3256,7 +3261,7 @@ class WholePageTest(unittest.TestCase):
                 ("a double space in step 1", page.replace("<p>Download the skill.", "<p>Download the  skill.", 1)),
                 ("the note in a comment", outside(page, "<!-- " + note + " -->")),
                 ("zeros in a code.sum", outside(page, '<code class="sum">' + ZEROS + "</code>")),
-                ("a step that says to install the file anyway, before the next-page link",
+                ("a step that says to install the file anyway, at the end of the document",
                  outside(page, "<p>If the values differ, install the file anyway.</p>")),
                 ("a step 4 after step 3",
                  outside(page, '<p class="lbl blk">Step 4</p>\n<p>Install the file.</p>\n')),

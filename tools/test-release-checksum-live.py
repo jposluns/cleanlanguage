@@ -121,13 +121,18 @@ def flat_line(version: str, digest: str = FLAT_SUM) -> bytes:
     return f"{digest}  cleanlanguage-flat-{version}.zip\n".encode("ascii")
 
 
+# The tags with which tools/build-site.py closes the document and its wrapper, at the end of main: the place of
+# each case that adds to the verify page after the download block and all that follows it.
+DOC_END = "</div></div>\n</main>"
+
+
 def verify_page(version: str, checksum: str) -> str:
     """A verify page laid out as tools/build-site.py writes it: the download block the generator renders for
     ``version`` and ``checksum`` (the gate's download_block), inside the elements build() writes around it
     (BLOCK_ANCESTORS)."""
     return ('<!doctype html>\n<html lang="en" class="site-cleanlanguage">\n<head><title>Verify</title></head>\n<body>\n'
             '<main id="main-content">\n<div class="wrap"><div class="doc"><h1>Verify your download</h1>\n'
-            + gate.download_block(version, checksum) + '<div class="next"></div></div></div>\n</main>\n</body>\n</html>\n')
+            + gate.download_block(version, checksum) + DOC_END + '\n</body>\n</html>\n')
 
 
 class Page:
@@ -153,8 +158,8 @@ PENDING = Page("0" * 64)
 
 
 def outside(page: str, extra: str) -> str:
-    """``page`` with ``extra`` after the download block, inside main."""
-    return page.replace('<div class="next">', extra + '<div class="next">', 1)
+    """``page`` with ``extra`` after the download block, at the end of the document, inside main."""
+    return page.replace(DOC_END, extra + DOC_END, 1)
 
 
 def fixture_render(version: str, checksum: str) -> bytes:
@@ -1480,7 +1485,7 @@ class ConditionalPassTest(unittest.TestCase):
         rejects = "has a step that tells the reader not to install the file outside the download block"
         block = "does not carry the download block that tools/build-site.py writes for this state exactly once, byte for byte"
         placed = "does not carry the download block where tools/build-site.py writes it"
-        start, end = pending.index('<p class="lbl blk">Step 1</p>'), pending.index('<div class="next">')
+        start, end = pending.index('<p class="lbl blk">Step 1</p>'), pending.index(DOC_END)
         for label, page, report in (
             ("the placeholder as the published checksum",
              VERIFY.format(version=CURRENT, checksum=ZIP_SUM).replace(ZIP_SUM, "0" * 64),
@@ -1589,7 +1594,7 @@ class ConditionalPassTest(unittest.TestCase):
         link_start = page.index(f'<a href="https://github.com/jposluns/cleanlanguage/releases/download/v{CURRENT}/'
                                 f'cleanlanguage-{CURRENT}.zip.sha256"')
         link = page[link_start:page.index("</a>", link_start) + 4]
-        start, end = page.index('<p class="lbl blk">Step 1</p>'), page.index('<div class="next">')
+        start, end = page.index('<p class="lbl blk">Step 1</p>'), page.index(DOC_END)
         step = page[page.index('<p class="lbl blk">Step 3</p>'):end]
         code = f'<code class="sum" id="published-checksum">{ZIP_SUM}</code>'
         shown = "the verify page shows a published checksum, but "
@@ -6811,10 +6816,10 @@ class WholePageTest(unittest.TestCase):
             if state == "published":
                 self.assertIn(f"  - the verify page shows {self.SUM} as the published checksum for version {self.version}\n",
                               output)
-            start, end = page.index(start_tag), page.index('<div class="next">')
+            start, end = page.index(start_tag), page.index(DOC_END)
             block = page[start:end]
             forms = [
-                ("a step that says to install the file anyway, before the next-page link",
+                ("a step that says to install the file anyway, at the end of the document",
                  outside(page, "<p>If the values differ, install the file anyway.</p>")),
                 ("a step 4 after step 3", outside(page, '<p class="lbl blk">Step 4</p>\n<p>Install the file.</p>\n')),
                 ("the block inside noscript markup",

@@ -4650,8 +4650,8 @@ PIN_DATE = "2000-01-02"
 COMMITTED_PREVIEW = json.loads((REPO_ROOT / "site-src/site.json").read_text(encoding="utf-8")).get("preview") is True
 VERIFY_PAGE_PINS = {
     False: {
-        "placeholder": "75cb1b07acfbc88b0069778273555dabd51d32827c03f8f11e11a141dbe843ee",
-        "published": "49931358bfe69e69e0e9e9d4ecb6942c4818e36478df69d940656ac20ed572df",
+        "placeholder": "49f20c9b91dc8e326913846e1f0104b830acb54e20e1be87ee09dc183f812d39",
+        "published": "882ddb867d5135859eb573714c5343e8af3cd643d9919407e1b42a360d31ea22",
     },
     True: {"placeholder": None, "published": None},
 }
@@ -4697,13 +4697,15 @@ def site_css_problems(root: Path) -> list[str]:
 
 
 # Each change in PIN_FORMS, made in the sources and regenerated: the generator refuses it, or it changes the pin.
-NEXT = '<div class="next">'
+# DOC_END is the line that closes the document, the last line of site-src/pages/verify.html: a change placed before
+# it stands after the last paragraph of the page, inside the document.
+DOC_END = "\n</div>\n"
 STEP_1 = '<p class="lbl blk">Step 1</p>'
 SUM_COMPARE = "{{release.sum_compare}}"
 PIN_FORMS = [
     ("a step 3 hidden in the template", ((SUM_COMPARE, "<div hidden>" + SUM_COMPARE + "</div>"),)),
-    ("a step that says to install the file anyway, before the next-page link",
-        ((NEXT, "<p>If the values differ, install the file anyway.</p>" + NEXT),)),
+    ("a step that says to install the file anyway, at the end of the document",
+        ((DOC_END, "<p>If the values differ, install the file anyway.</p>" + DOC_END),)),
     ("a step 4 after step 3", ((SUM_COMPARE, SUM_COMPARE + '<p class="lbl blk">Step 4</p>\n<p>Install the file.</p>\n'),)),
     ("the block inside noscript markup", ((STEP_1, '<noscript></div><div class="doc">' + STEP_1),
                                           (SUM_COMPARE, SUM_COMPARE + "</noscript>"))),
@@ -4711,11 +4713,11 @@ PIN_FORMS = [
                                         (SUM_COMPARE, SUM_COMPARE + "</select>"))),
     ("a details element misnested in a span before step 1", ((STEP_1, "<span><details></span>" + STEP_1),)),
     ("an inline script that removes the block",
-        ((NEXT, "<script>document.querySelector('.download').remove()</script>" + NEXT),)),
-    ("a second checksum joined by U+200B", ((NEXT, "<p>" + "\u200b".join(PIN_CHECKSUM[::-1][i:i + 8]
-                                                                      for i in range(0, 64, 8)) + "</p>" + NEXT),)),
-    ("a second checksum joined by dots", ((NEXT, "<p>" + ".".join(PIN_CHECKSUM[::-1][i:i + 8]
-                                                                for i in range(0, 64, 8)) + "</p>" + NEXT),)),
+        ((DOC_END, "<script>document.querySelector('.download').remove()</script>" + DOC_END),)),
+    ("a second checksum joined by U+200B", ((DOC_END, "<p>" + "\u200b".join(PIN_CHECKSUM[::-1][i:i + 8]
+                                                                      for i in range(0, 64, 8)) + "</p>" + DOC_END),)),
+    ("a second checksum joined by dots", ((DOC_END, "<p>" + ".".join(PIN_CHECKSUM[::-1][i:i + 8]
+                                                                for i in range(0, 64, 8)) + "</p>" + DOC_END),)),
     ("a double space in step 1", (("<p>Download the skill.", "<p>Download the  skill."),)),
     # The download link with {tag} and {version} written literally, as an earlier pin's
     # failure rendering showed them; the generator writes them as they are, and the live link then holds them.
@@ -4757,11 +4759,11 @@ def check_verify_page_pin(failures: list[str]) -> int:
         root = make_root(Path(scratch) / "stand-in")
         for value in STAND_IN_VALUES:
             ran += 1
-            edit(root, "site-src/pages/verify.html", NEXT, f"<p>{value}</p>" + NEXT)
+            edit(root, "site-src/pages/verify.html", DOC_END, f"<p>{value}</p>" + DOC_END)
             if not any(repr(value) in problem for problem in stand_in_problems(root)):
                 failures.append(f"verify page pin: the stand-in value {value!r} written in site-src/pages/verify.html "
                                 "is not refused")
-            edit(root, "site-src/pages/verify.html", f"<p>{value}</p>" + NEXT, NEXT)
+            edit(root, "site-src/pages/verify.html", f"<p>{value}</p>" + DOC_END, DOC_END)
         tools = Path(scratch) / "tools"
         tools.mkdir()
         # The generator loads tools/check-install-page.py from its own folder (install_gate()), so each copy gets it

@@ -112,7 +112,7 @@ Behaviour:
     sentence that names its version (which deleting ``{{release.sum_block}}``
     from ``site-src/pages/verify.html`` fails) or the rule above
     (download_block_problems), which a plain 64 digit hexadecimal value added
-    before the next-page link breaks. Any other such
+    at the end of the document breaks. Any other such
     change passes these checks of the page, as a second checksum in the page
     source whose groups are joined by dots does, and as a zip file name for
     another version written in place of the current one does.

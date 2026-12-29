@@ -2121,12 +2121,12 @@ CASES = [
     # line 3, which ends with the plugin sentence. A line 3 that is the same in both and does not end with that
     # sentence has a message of its own.
     ("the chat block at 1,500 characters, the outline following",
-        follow(CHAT_LINE_END, CHAT_LINE_END + "xx", CHAT_LINE_END, CHAT_LINE_END + "xx"), 0),
+        follow(CHAT_LINE_END, CHAT_LINE_END + "x", CHAT_LINE_END, CHAT_LINE_END + "x"), 0),
     ("the chat block at 1,501 characters, the outline following",
-        follow(CHAT_LINE_END, CHAT_LINE_END + "xxx", CHAT_LINE_END, CHAT_LINE_END + "xxx"), (1, (BLOCK_SIZE,))),
+        follow(CHAT_LINE_END, CHAT_LINE_END + "xx", CHAT_LINE_END, CHAT_LINE_END + "xx"), (1, (BLOCK_SIZE,))),
     ("a rule deleted from the code block only, the outline following",
         both(edit_last(PAGE, QUOTED_RULE + "\n", ""), edit_last(OUTLINE, f'. 5 "{QUOTED_RULE}"\n', "")),
-        (1, (BLOCK_LINE.format(12),))),
+        (1, (BLOCK_LINE.format(13),))),
     ("line 3 of the code block without the plugin sentence, the outline following",
         follow(PLUGIN_SENTENCE, "Use the CleanLanguage skill.", PLUGIN_SENTENCE, "Use the CleanLanguage skill."),
         (1, (BLOCK_LINE.format(3),))),
