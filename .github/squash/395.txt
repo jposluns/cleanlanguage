@@ -1,0 +1,50 @@
+Hold every file under site/ in the release link check (#395)
+
+tools/check-release-links.py refuses 4 more kinds of input. Under
+site/ only the built disclosure page changes, in 1 sentence.
+
+Checks 1, 2, 3 and 6 read only a file whose name does not start with
+a dot and ends .html or has no ending. They now read every regular
+file under site/ but 1 kind, so a release URL or a skill zip name of
+another version than SKILL.md fails in any other file too. A finding
+of these checks says that neither tools/set-release-links.py nor
+tools/build-site.py writes its file, unless the file is an HTML page,
+site/_redirects, site/_headers, site/downloads/SHA256SUMS or the
+site.css that tools/build-site.py writes at / or a staged draft's base.
+
+The plugin zip's name of another version failed on an HTML page only,
+where check 9 judges the flat zip's. Both names of another version now
+fail in every other file read but site/_redirects and
+site/downloads/SHA256SUMS, whose lines check 9 holds, and in
+site/_headers only while site/downloads/ holds no entry of that name.
+
+In every state, each line of site/_redirects that names the
+repository, in a comment line too, fails with its line number, unless
+it is 1 of the short path lines that check 9 demands; the remedy is to
+remove the line. The name, jposluns/cleanlanguage, is read with or
+without .git, in any letter case, in either form unless an ASCII
+letter, digit, hyphen or underscore comes next, or a full stop followed
+by 1 of these; not with its slash encoded; and wherever it begins, so in
+xjposluns/cleanlanguage of another owner too, an accepted false alarm.
+
+A first Version: line of SKILL.md that is X.Y.Z but not in canonical
+form, a number with a leading zero or with more digits than int()
+reads, passed the version parse. It now exits 3 before the site walk,
+with 1 fixed line. tools/skill-version.py still reads such a version,
+so 2 docstrings under tools/, that file's among them, and comments in
+4 more files there and in 1 workflow now name this exception;
+tools/test-check-plugin-distribution.py holds that file's new digest.
+
+As its docstring says, the check does not read an entry of
+site/downloads/ whose whole name is a zip or .zip.sha256 sidecar name
+of a hosted family, which check 9 holds. A file that is not UTF-8
+still exits 3 when its name ends .html or has no ending and does not
+start with a dot; any other is searched as bytes, so a name in UTF-16
+or in compressed data is not found. site-src/pages/disclosure.html
+and the built page now say only of each check's comparison of the
+verify page that it does not read the files that the page loads.
+
+tools/test-release-links.py gains 12 cases: 7 in the new EveryFileTest,
+3 in HostedPairTest and 1 each in VersionParseTest and WholePageTest.
+2 cases change, in HostedFlatStatesTest and PairedWriterTest; a comment
+of a 3rd case and the header docstring are corrected.

@@ -75,7 +75,9 @@ jobs:
           # extractor, the skill version reader, reads and validates it for every
           # site, so the workflow, the dry run, and the gate scripts agree byte
           # for byte (including on a NUL, which the old capture-then-sed form
-          # stripped). The version reader reads the whole file, so there is no
+          # stripped), but for an X.Y.Z that is not in canonical form, such as
+          # 01.0.14: the release link check refuses it, the version reader reads
+          # it. The version reader reads the whole file, so there is no
           # early-quit pipe and no SIGPIPE on a large blob.
           if ! version="$(python3 -I tools/skill-version.py cleanlanguage/skills/cleanlanguage/SKILL.md)"; then
             echo "cleanlanguage/skills/cleanlanguage/SKILL.md has no valid bare X.Y.Z 'Version:' line (see the error above)." >&2
