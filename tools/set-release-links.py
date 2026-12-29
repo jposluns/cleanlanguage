@@ -14,8 +14,8 @@ What it updates
 ---------------
 
 * ``site/_redirects``: the short shareable paths, still pointing at the
-  version-named assets, the fixed redirects kept since promotion (the old
-  download names, ``/privacy`` and the old icon paths), and the 22 logo files
+  version-named assets, the fixed redirects (the old download names and
+  page addresses, ``/privacy`` and the old icon paths), and the 22 logo files
   that the site stopped serving with the move to baseline 1.13.0, whose copy
   holds only the logos the pages load (``DROPPED_LOGOS``), each sent to the
   full-colour logo of its own project, so a release never drops them.
@@ -94,7 +94,7 @@ What it updates
   absent, a plugin entry other than the zip of the version the run leaves
   hosted while the layout is not paired, and, in the paired layout, any
   entry that validate_pairs refuses. A refusal by
-  refuse_other_plugin_entries names each entry and says to remove it in the
+  refuse_other_entries names each entry and says to remove it in the
   same pull request. With the zero placeholder (the pre-tag
   window) and no ``--plugin-checksum``, a committed ``SHA256SUMS`` that names
   ``--version`` or a later version is refused (exit 2) before any write, in
@@ -798,7 +798,7 @@ def stray_entries() -> list[str]:
     hosted zip family as family_entries lists them (every name that starts with cleanlanguage-plugin, and each name
     SKILL_SIDE fullmatches) and is not a real hosted instructions file name (INSTRUCTIONS): a near-miss name, such as
     cleanlanguage.zip, cleanlanguage-skill-latest.zip, cleanlanguage-1.0.zip, cleanlanguage-instructions.zip or a
-    .bak copy, which no family pattern reads, so without this listing nothing would refuse it. An entry at a real
+    .bak copy, which no family pattern reads; check 7 of tools/check-headers.py refuses it too. An entry at a real
     instructions file name that is not a regular file is refused (exit 2), since the spared name must answer for a
     real static file. A flat name (FLAT_SIDE) is such a stray unless flat_hosted accepts it, as family_entries lists
     it then. Empty while site/downloads is absent; a site/downloads, or a folder of it, that is not a
@@ -834,7 +834,7 @@ def stray_entries() -> list[str]:
     return sorted(name for name in strays if not flat_hosted(name, pair))
 
 
-def refuse_other_plugin_entries(version: str, tag: str, hosted: str | None) -> None:
+def refuse_other_entries(version: str, tag: str, hosted: str | None) -> None:
     """Refuse (exit 2) while site/downloads holds a stray cleanlanguage-named entry (stray_entries), in every layout,
     or a family entry (family_entries) other than the zip of hosted, the version the run leaves SHA256SUMS naming, or
     any family entry while hosted is None: check 9 fails each such entry, so the run would leave a tree that check
@@ -1404,7 +1404,7 @@ def main() -> int:
     # Every site/downloads entry that check 9 fails (a stray cleanlanguage name in any layout, any family entry
     # while nothing is hosted, and, in the plugin-only layout, a family entry other than the hosted zip) refuses the
     # run here, after the planned paths are read and before any write, in --check mode as in a write.
-    refuse_other_plugin_entries(args.version, tag, args.version if plugin_checksum is not None else hosted_version())
+    refuse_other_entries(args.version, tag, args.version if plugin_checksum is not None else hosted_version())
     # check 7's own code then runs on the site/_headers the run leaves, planned or committed, with the files the run
     # leaves hosted (header_check_problems): after the plugin entries, so an entry check 9 fails is named as that
     # refusal names it, and before any write, in --check mode as in a write.

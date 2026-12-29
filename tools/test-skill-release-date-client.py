@@ -582,7 +582,7 @@ class BoundsTest(unittest.TestCase):
         # for at most 60 seconds, so a busy host cannot fire it early.
         cap = client.output_cap(client.RESULT_LIMIT)
         real_wait = client.wait_child
-        seen = set()
+        seen = {}
         with tempfile.TemporaryDirectory() as tmp:
             ready = Path(tmp) / "ready"
             tool = self.stub(tmp, (
@@ -599,16 +599,25 @@ class BoundsTest(unittest.TestCase):
 
             def wait_when_ready(proc, timeout):
                 if proc.pid not in seen:
-                    seen.add(proc.pid)
+                    seen[proc.pid] = proc
                     deadline = time.monotonic() + 60
                     while not ready.exists() and time.monotonic() < deadline:
                         if real_wait(proc, 0.05):
                             return True
                 return real_wait(proc, timeout)
 
-            with mock.patch.object(client, "wait_child", wait_when_ready):
-                with self.assertRaises(client.Unavailable) as caught:
-                    client.run_extractor("baseline", {}, timeout=1, tool=tool)
+            try:
+                with mock.patch.object(client, "wait_child", wait_when_ready):
+                    with self.assertRaises(client.Unavailable) as caught:
+                        client.run_extractor("baseline", {}, timeout=1, tool=tool)
+            finally:
+                # A child that the client left unreaped still holds its
+                # process id, so the kill reaches its group and no other.
+                for proc in seen.values():
+                    if proc.returncode is None:
+                        with contextlib.suppress(ProcessLookupError):
+                            os.killpg(proc.pid, signal.SIGKILL)
+                        proc.wait()
             self.assertTrue(ready.exists(), "the child did not get ready")
         self.assertEqual(caught.exception.reason, f"wrote stdout up to the output cap of {cap} bytes")
 
