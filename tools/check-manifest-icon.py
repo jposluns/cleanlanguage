@@ -298,9 +298,12 @@ Residuals this gate does not cover:
      directories, when its target is missing or is no directory, and when it
      cannot stat the target, as in a directory that it may list but not search
      (a link to a directory in one of mode 444, observed on Python 3.14.4).
-     Such a link is read by its own name only: it is not refused as a link and
-     nothing at its target is seen. A top-level .git that is a symlink to a
-     directory is pruned, so it is neither refused nor followed.
+     Such a link is read by its own name only: the tree walk (M1) does not
+     refuse it as a link, and nothing at its target is seen. Where it stands at
+     a declared manifest, at a declared icon or at a directory on the way to
+     one, the path checks (M2 for a manifest, F1 for an icon) refuse it as a
+     symlink, or exit 3 where they cannot inspect it. A top-level .git that is
+     a symlink to a directory is pruned, so it is neither refused nor followed.
   5. A case-insensitive filesystem can resolve a differently cased icon path
      locally while the Linux CI runner refuses it; CI is authoritative.
   6. The floor (PNG or JPEG, square, 512 to 2048, under 2 MB read as 2,000,000
@@ -337,7 +340,8 @@ Exit codes:
   0  every icon field was checked and conforms
   1  an invalid icon field, path, image, manifest, or manifest set, including a
      manifest that is not valid JSON or repeats a key in one object, or a
-     symlink that the tree walk lists as a directory
+     symlink that the tree walk lists as a directory, except a top-level .git,
+     which is pruned
   3  a manifest, directory, or icon that could not be read, inspected, resolved, or
      decoded
 

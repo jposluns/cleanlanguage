@@ -15,7 +15,10 @@ name: Manifest icon
 # top-level .git entry and what lies in it, the gate refuses a symlink that its
 # tree walk lists as a directory, wherever it lies and whatever its name;
 # residual 4 in the docstring of tools/check-manifest-icon.py names the links
-# that the walk lists as files, which are not refused as links.
+# that the walk lists as files. The walk does not refuse those as links; at a
+# declared manifest, at a declared icon or at a directory on the way to one,
+# the path checks refuse one as a symlink, or exit 3 where they cannot inspect
+# it.
 
 on:
   pull_request:

@@ -30,8 +30,8 @@ not seen. A local run also refuses an untracked or ignored link that the
 walk lists as a directory, as in a virtual environment.
 
 In .github/workflows/manifest-icon.yml the push trigger loses its paths
-filter: such a link can lie at any path. No path decides whether a push
-to main starts the workflow.
+filter: a symlink to a directory can lie at any path. No path decides
+whether a push to main starts the workflow.
 
 tools/test-manifest-icon.py runs 182 tests, 11 more than before: the
 refusal of 7 links, the sorted order of 2 links, a link name that holds
