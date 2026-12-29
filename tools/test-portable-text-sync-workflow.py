@@ -3,7 +3,7 @@
 
 The steps of .github/workflows/portable-text-sync.yml read files across the
 repository, and a path list cannot be kept complete against those reads, so
-the workflow runs on every pull request and every push to main.
+the triggers ask for a run on every pull request and every push to main.
 This test fails if a paths or paths-ignore filter comes back under either
 trigger.
 
@@ -142,7 +142,8 @@ LAUNCH = {"shell": "bash", "run": "python3 -I tools/test-portable-text-sync-work
 STEP = "        shell: bash\n        run: python3 -I tools/test-portable-text-sync-workflow.py"
 DRY_RUN_TRIGGERS = {"pull_request": None, "push": {"branches": ["main"]}, "workflow_dispatch": None}
 # The time limit of the dry-run job in minutes. The comment above timeout-minutes in release-dry-run.yml
-# says why the job has a limit and that the value is a choice above the longest measured run time.
+# says why the job has a limit and that the value is a choice above the longest measured time of a whole
+# successful run.
 DRY_RUN_TIMEOUT = 45
 
 
