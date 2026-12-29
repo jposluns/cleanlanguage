@@ -3427,8 +3427,8 @@ class WholePageTest(unittest.TestCase):
     def test_a_site_json_nested_too_deeply_exits_3(self):
         # site-src/site.json as 200,000 nested arrays, which json.loads does not read (RecursionError): the gate,
         # run as a process on the copy, exits 3 with 1 line on standard error, which says that tools/build-site.py
-        # could not render the verify page, with no traceback and nothing on standard output, and staged_draft
-        # gives None.
+        # could not render the verify page, since the generator refuses the file as nested too deeply to be read,
+        # with no traceback and nothing on standard output, and staged_draft gives None.
         (self.root / "site-src/site.json").write_text("[" * 200000 + "]" * 200000, encoding="utf-8")
         shutil.copyfile(MODULE_PATH, self.root / "tools/check-release-links.py")
         result = subprocess.run([sys.executable, "-I", str(self.root / "tools/check-release-links.py")],
@@ -3438,7 +3438,8 @@ class WholePageTest(unittest.TestCase):
         self.assertNotIn("Traceback", result.stderr)
         self.assertEqual(result.stderr.count("\n"), 1, result.stderr)
         self.assertTrue(result.stderr.startswith("check-release-links: tools/build-site.py could not render the "
-                                                 "verify page: RecursionError"), result.stderr)
+                                                 "verify page: Unreadable: site-src/site.json is nested too deeply "
+                                                 "to be read"), result.stderr)
         with unittest.mock.patch.object(gate, "REPO_ROOT", self.root):
             self.assertIsNone(gate.staged_draft())
 

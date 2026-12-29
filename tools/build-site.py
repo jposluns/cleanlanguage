@@ -169,7 +169,12 @@ U+202E and U+2066 to U+2069), as written or as a character reference, and a
 page with one, since a browser reorders the text it shows around one, where
 the label rule reads text in its stored order; a page source with a
 character that ``unseen_character()`` names, the tab and the line feed
-apart, as written or as a character reference; a page with a ``link`` whose
+apart, as written or as a character reference, a numeric reference judged
+by its number, with its semicolon or without one (``unseen_reference()``:
+a number above U+10FFFF and the number of a character outside the set
+build; the comment on ``UNSEEN_CATEGORIES`` names the accepted false
+refusals, and that a CRLF or a lone carriage return as written is read as
+a line feed and builds); a page with a ``link`` whose
 ``rel`` holds white space that ``str.split()`` parts it at and that is not
 ASCII whitespace, such as U+00A0; a landing page whose output
 lacks exactly 1 such ``p.value`` and, once and byte for byte, the whole About
@@ -657,12 +662,18 @@ output, or an output already there is such an entry or another entry of the
 wrong type (a regular file where a folder should be, or a folder at an output
 file's name), and, where it removes stale files (an output folder other than
 ``site/``, with no ``--out``), refuses as ``--check`` does. A build does not
-read the bytes of an output already there. ``--check`` refuses (exit 3,
+read the bytes of an output already there. A build writes its outputs in
+turn, each over the file already there, so a write that fails or stops
+part way leaves the output folder with the outputs written before it,
+at most 1 output cut short and the others as they were, and ``--check``
+fails on that folder until a build has run to its end. A line of a build
+names an output, its folder and the output folder by the path below the
+root, or below ``--out`` as given. ``--check`` refuses (exit 3,
 naming the path) each committed output whose bytes it cannot read, and
 first lists each missing, extra or different file. ``--main-guard`` refuses
 with exit 1 a ``.html`` file under ``site/`` whose bytes it cannot read. A
 build and ``--check`` refuse (exit 3, naming the folder) an input read as
-text, a download whose size a page states, or an allowlisted root file that
+text, a download whose size the build reads, or an allowlisted root file that
 a link names, when a folder of it below the root is a symbolic link or not a
 folder, or cannot be read with lstat (require_input_folders). Writing a
 ``--base /`` override into ``site/`` while ``site-src/site.json`` names
@@ -987,6 +998,15 @@ DEFAULT_IGNORABLE = (
 # hold one in a member name or a string value (build()), site.json also not as a character reference in a string
 # value. Nor may a page source, as written or as a character reference, the tab and the line feed apart (build()).
 # The text that a token brings into a page from a reference file or from the instructions download is not scanned.
+# A reference is read by html.unescape() and, where it is numeric, by its number (unseen_reference()), wherever it
+# stands in the text of a page source or of a string value. Accepted false refusals, each of text in which a browser
+# shows no character of the set: a named reference with no semicolon directly before an equals sign or an ASCII
+# letter or digit in an attribute value, such as &shy=1 in the query of a link, which a browser leaves as written;
+# any reference in a comment, which a browser does not decode; and a numeric reference to 1 of the 27 code points
+# of U+0080 to U+009F for which a browser shows a character of Windows-1252, such as &#128;, and to U+0000 or a
+# surrogate, for which it shows U+FFFD. What is written as a carriage return is not read as one: read_text() gives
+# a CRLF and a lone carriage return as a line feed, so both build in a page source, and only the reference to
+# U+000D, such as &#13;, is refused.
 UNSEEN_CATEGORIES = ("Cf", "Cc", "Zl", "Zp", "Cs")
 # The 2 characters that unseen_character() names beside UNSEEN_CATEGORIES and DEFAULT_IGNORABLE: U+2800 (the Braille
 # pattern blank, general category So) and U+16FE4 (the Khitan small script filler, general category Mn). Neither is a
@@ -996,6 +1016,16 @@ UNSEEN_CATEGORIES = ("Cf", "Cc", "Zl", "Zp", "Cs")
 # private-use code point outside DEFAULT_IGNORABLE (Cn and Co), or any other character that a font shows as nothing;
 # a value with any of those builds.
 UNSEEN_EXTRA = "\u2800\U00016fe4"
+# A numeric character reference as html.unescape() finds one: &# and decimal digits, or &#x or &#X and hexadecimal
+# digits, with a semicolon after them or without one (unseen_reference()).
+NUMERIC_REFERENCE = re.compile(r"&#(?:[xX]([0-9a-fA-F]+)|([0-9]+))")
+# The deepest nesting of lists and objects that a JSON input may hold, the outermost object counted as 1 level
+# (too_deep()), the value of MAX_JSON_DEPTH in tools/check-plugin-distribution.py. It is far below the recursion
+# limit of the interpreter, so that no walk over a parsed JSON input ends in a RecursionError (unseen_place() and
+# config_strings(), which call themselves once for each level, and the repr() of a value in a refusal), and far
+# above the 4 levels that site-src/site.json holds. .baseline/pin.toml has no such limit: nothing here walks its
+# values, and load_pin() names the RecursionError of its parser.
+MAX_JSON_DEPTH = 64
 SLICE_COUNT = 6
 # The seventh footer card of template specification 7.19 (baseline 1.11.0): vendorreplies.ai, always last, after
 # the 6 rotated cards, on every site; its logo is a PNG.
@@ -1105,6 +1135,8 @@ def read_json(root: Path, relative: Path) -> dict:
         raise Unreadable(f"{relative} is not valid JSON: {error}") from error
     except RecursionError:
         raise Unreadable(f"{relative} is nested too deeply to be read") from None
+    if too_deep(value):
+        raise Unreadable(f"{relative} is nested too deeply to be read")
     if not isinstance(value, dict):
         raise Unreadable(f"{relative} is not a JSON object")
     return value
@@ -1136,8 +1168,41 @@ def unseen_character(text: str) -> str | None:
     return None
 
 
+def unseen_reference(text: str, passed: str = "") -> str | None:
+    """The refusal of unseen_character() for the first numeric character reference of text (NUMERIC_REFERENCE) whose
+    number is the code point of a character of its set and of no character of ``passed``; None if there is none.
+    The number is judged itself, with its semicolon or without one, and not what html.unescape() gives for the
+    reference, which is not the character for every number: it gives nothing for U+0001 to U+0008, U+000B, U+000E to
+    U+001F and U+007F, U+FFFD for U+0000 and for a surrogate, and a character of Windows-1252 for 27 of U+0080 to
+    U+009F, as a browser shows those 27. A number above U+10FFFF names no character and is passed, as is the number
+    of a character outside the set, a noncharacter such as U+FFFE among them."""
+    for match in NUMERIC_REFERENCE.finditer(text):
+        # At most 6 hexadecimal or 7 decimal digits after the zeros at the start name a code point; int() is not
+        # called on a longer number, which it refuses in decimal above 4300 digits.
+        digits = (match.group(1) or match.group(2)).lstrip("0") or "0"
+        number = int(digits, 16 if match.group(1) else 10) if len(digits) <= 7 else 0x110000
+        if number <= 0x10FFFF and chr(number) not in passed:
+            found = unseen_character(chr(number))
+            if found is not None:
+                return found
+    return None
+
+
+def too_deep(value: object) -> bool:
+    """Whether value, a parsed JSON input, holds more than MAX_JSON_DEPTH lists and objects, each inside the last,
+    with the outermost counted as 1. It reads the value level by level, without a call of itself."""
+    level = [value]
+    for _ in range(MAX_JSON_DEPTH):
+        level = [inner for item in level if isinstance(item, (dict, list))
+                 for inner in (item.values() if isinstance(item, dict) else item)]
+        if not level:
+            return False
+    return any(isinstance(item, (dict, list)) for item in level)
+
+
 def config_strings(value: object):
-    """Each string that a parsed JSON value holds, at any depth: each member name and each string value."""
+    """Each string that a parsed JSON value holds, at any depth: each member name and each string value. It calls
+    itself once for each level of value, which read_json() holds to MAX_JSON_DEPTH levels."""
     if isinstance(value, str):
         yield value
     elif isinstance(value, dict):
@@ -1154,9 +1219,11 @@ def unseen_place(value: object, place: str = "") -> str | None:
     config_strings(), with where that string stands: a member name, shown by ascii(), which writes the character as
     an escape, or the value of a member or of an entry of a list, positions counted from 1, and then the members and
     entries that hold it, innermost first. None if no string has one. A string value is read with its character
-    references decoded (html.unescape()): mast() and footer() write name, tld and the family names as markup."""
+    references decoded (html.unescape()), and then each numeric reference in it by its number (unseen_reference()):
+    mast() and footer() write name, tld and the family names as markup. It calls itself once for each level of
+    value, which read_json() and build() hold to MAX_JSON_DEPTH levels."""
     if isinstance(value, str):
-        found = unseen_character(html.unescape(value))
+        found = unseen_character(html.unescape(value)) or unseen_reference(value)
         return f"{found}, in the value of {place or 'the text'}" if found else None
     named = isinstance(value, dict)
     for name, inner in value.items() if named else enumerate(value, start=1) if isinstance(value, list) else ():
@@ -1349,15 +1416,19 @@ def page_entry_problems(pages: list) -> None:
 
 # The members of site-src/site.json that config_type_problem() reads.
 CONFIG_STRINGS = ("site_class", "name", "tld", "site_key", "logo_alt", "github")
-CONFIG_LISTS = ("root_allowlist", "nav", "about_paths", "about_linkers")
+CONFIG_LISTS = ("root_allowlist", "nav", "about_linkers")
 PROMOTION_STRINGS = ("origin", "author", "author_url", "article_author", "card_image", "card_image_alt")
 
 
 def config_type_problem(config: dict, pages: list, promotion: bool) -> str | None:
     """What keeps a member of site-src/site.json with no rule of its own from the type the build reads it as, or
-    None; an absent member is found as None. With promotion, as when the build writes the promotion metadata of a
-    page, PROMOTION_STRINGS and author_same_as are read too. Not read: schema, a nav_label on a page that nav does
-    not name, rail and noindex."""
+    None; an absent member is found as None. A member is judged only where the build reads it. With promotion, as
+    when the build writes the promotion metadata of a page (base /, no preview, a page without noindex),
+    PROMOTION_STRINGS and author_same_as are read too, and the description of each page without noindex; without
+    it no description is read, and that of a noindex page is read on no build. about_paths is read only while
+    about_linkers leaves out the id of a page (validate()). The url of a family entry is read on each entry but the
+    one of this site, the first whose key is site_key, which footer() links to the base path. Not read at all:
+    schema, a nav_label on a page that nav does not name, rail and noindex."""
     def strings(value: object) -> bool:
         return isinstance(value, list) and all(isinstance(item, str) for item in value)
 
@@ -1367,15 +1438,22 @@ def config_type_problem(config: dict, pages: list, promotion: bool) -> str | Non
     for name in CONFIG_LISTS + (("author_same_as",) if promotion else ()):
         if not strings(config.get(name)):
             return f"{name} is not a list of strings (found {config.get(name)!r})"
+    if not all(page["id"] in config["about_linkers"] for page in pages) and not strings(config.get("about_paths")):
+        return f"about_paths is not a list of strings (found {config.get('about_paths')!r})"
     family = config.get("family")
     if not isinstance(family, list) or not all(
-            isinstance(site, dict) and all(isinstance(site.get(member), str) for member in ("key", "name", "url"))
+            isinstance(site, dict) and all(isinstance(site.get(member), str) for member in ("key", "name"))
             for site in family):
+        return "family is not a list of objects, each with a string key, name and url"
+    keys = [site["key"] for site in family]
+    own = keys.index(config["site_key"]) if config["site_key"] in keys else None
+    if not all(isinstance(site.get("url"), str) for place, site in enumerate(family) if place != own):
         return "family is not a list of objects, each with a string key, name and url"
     for number, page in enumerate(pages, start=1):
         for member, sound in (("title", isinstance(page.get("title"), str)),
                               ("scripts", strings(page.get("scripts"))),
-                              ("description", isinstance(page.get("description", ""), str)),
+                              ("description", not promotion or bool(page.get("noindex"))
+                               or isinstance(page.get("description", ""), str)),
                               ("nav_label", page["id"] not in config["nav"] or isinstance(page.get("nav_label"), str))):
             if not sound:
                 return (f"pages: the entry at position {number} has a {member} that is not a "
@@ -1384,6 +1462,9 @@ def config_type_problem(config: dict, pages: list, promotion: bool) -> str | Non
 
 
 def skill_version(root: Path) -> str:
+    """The version of the first line of SKILL.md that starts with Version:. The text is parted at line feeds alone,
+    as read_text() gives it: a CRLF and a lone carriage return are read as a line feed there, so either ends a
+    line, and a form feed, U+2028 or another character at which str.splitlines() parts a text does not."""
     for line in read_text(root, SKILL).split("\n"):
         if line.startswith("Version:"):
             match = SKILL_VERSION.match(line)
@@ -2013,20 +2094,22 @@ def install_gate():
     ZERO_WIDTH string, is an input that cannot be read or is malformed (exit 3)."""
     path = Path(__file__).resolve().parent / "check-install-page.py"
     where = f"tools/{path.name}, whose hiding reader the value paragraph rule applies,"
+    # An OSError is named by its type and reason alone: its own text holds the absolute path. The source is compiled
+    # under its name below the root, so that a SyntaxError, whose repr() holds that name, holds no absolute path.
     try:
         info = os.lstat(path)
     except OSError as error:
-        raise Unreadable(f"{where} could not be read: {error}") from error
+        raise Unreadable(f"{where} could not be read: {type(error).__name__} ({error.strerror})") from None
     if not stat.S_ISREG(info.st_mode):
         raise Unreadable(f"{where} is not a regular file")
     try:
         source = path.read_bytes()
     except OSError as error:
-        raise Unreadable(f"{where} could not be read: {error}") from error
+        raise Unreadable(f"{where} could not be read: {type(error).__name__} ({error.strerror})") from None
     module = types.ModuleType("check_install_page")
     module.__file__ = str(path)
     try:
-        exec(compile(source, str(path), "exec", dont_inherit=True), module.__dict__)
+        exec(compile(source, f"tools/{path.name}", "exec", dont_inherit=True), module.__dict__)
     except (Exception, SystemExit) as error:
         raise Unreadable(f"{where} could not be loaded: {error!r}") from error
     if not callable(getattr(module, "is_hiding_element", None)):
@@ -3478,6 +3561,8 @@ def build(
         config = read_json(root, SRC / "site.json")
     elif not isinstance(config, dict):
         raise Unreadable("the site.json override is not a JSON object")
+    elif too_deep(config):
+        raise Unreadable("the site.json override is nested too deeply to be read")
     base = base or config.get("base")
     if not isinstance(base, str):
         raise Unreadable("site-src/site.json has no base")
@@ -3568,7 +3653,10 @@ def build(
         rail_pin(content, page["source"])
         content = content.replace("<!--rail-->", rail(config, page, base, content))
         content = with_about(content, page, base, config.get("logo_alt"))
-        unseen = unseen_character(html.unescape(fragment).replace("\n", "").replace("\t", ""))
+        # The source is read whole, as text: a reference is found wherever html.unescape() finds one, also where a
+        # browser decodes none (unseen_reference() and the UNSEEN_CATEGORIES comment name what that refuses).
+        unseen = (unseen_character(html.unescape(fragment).replace("\n", "").replace("\t", ""))
+                  or unseen_reference(fragment, "\t\n"))
         if unseen is not None:
             raise BuildError(f"{page['source']}: the page source holds {unseen}, as written or as a character "
                              "reference")
@@ -3636,49 +3724,46 @@ def resolve_links(root: Path, out: Path, base: str, config: dict, outputs: dict,
         raise BuildError("; ".join(problems))
 
 
-def require_entry(path: Path, folder: bool, shown: str | None = None) -> bool:
+def require_entry(path: Path, folder: bool, shown: str) -> bool:
     """Read path with lstat: return False when nothing is there, True when it is a folder (folder) or a regular file
-    (not folder); raise Unreadable, naming the path as ``shown`` when given (a repository-relative name, so no
-    absolute path is printed), for anything else, a symbolic link included, so nothing under the output folder is
-    read or written through a link."""
-    name = path if shown is None else shown
+    (not folder); raise Unreadable, naming the path as ``shown`` (a name below the root, or below --out as given, so
+    the absolute path of the root is not printed), for anything else, a symbolic link included, so nothing under
+    the output folder is read or written through a link. An OSError is named by its type alone: its own text holds
+    the absolute path."""
     try:
         mode = os.lstat(path).st_mode
     except (FileNotFoundError, NotADirectoryError):
         return False
     except OSError as error:
-        if shown is not None:
-            raise Unreadable(f"{name} could not be read ({type(error).__name__})") from None
-        raise Unreadable(f"{path} could not be read: {error}") from error
+        raise Unreadable(f"{shown} could not be read ({type(error).__name__})") from None
     if folder and not stat.S_ISDIR(mode):
-        raise Unreadable(f"{name} is not a folder; a symbolic link or other entry is refused under the output folder")
+        raise Unreadable(f"{shown} is not a folder; a symbolic link or other entry is refused under the output folder")
     if not folder and not stat.S_ISREG(mode):
-        raise Unreadable(f"{name} is not a regular file; a symbolic link or other entry is refused under the output folder")
+        raise Unreadable(f"{shown} is not a regular file; a symbolic link or other entry is refused under the output folder")
     return True
 
 
-def require_output_path(target: Path, name: str) -> None:
+def require_output_path(target: Path, name: str, shown: Path) -> None:
     """Raise Unreadable when the output folder target, a folder between it and name, or name itself is present and is
-    a symbolic link or another entry of the wrong type."""
+    a symbolic link or another entry of the wrong type. Each is named below ``shown``, the output folder below the
+    root, or --out as given, and not by its absolute path."""
     path = target
-    require_entry(path, True)
+    require_entry(path, True, shown.as_posix())
     parts = name.split("/")
     for part in parts[:-1]:
-        path = path / part
-        require_entry(path, True)
-    require_entry(path / parts[-1], False)
+        path, shown = path / part, shown / part
+        require_entry(path, True, shown.as_posix())
+    require_entry(path / parts[-1], False, (shown / parts[-1]).as_posix())
 
 
-def existing_files(directory: Path, shown: str | None = None, baseline: bool = False) -> list[str]:
+def existing_files(directory: Path, shown: str, baseline: bool = False) -> list[str]:
     """The regular files under directory, as paths relative to it, skipping assets/baseline unless ``baseline``. Every
     other entry is read with lstat: a folder is walked, and anything that is neither a folder nor a regular file, a
-    symbolic link included, raises Unreadable naming its path, under ``shown`` (a repository-relative name for
-    directory) when given, so no absolute path is printed."""
+    symbolic link included, raises Unreadable naming its path under ``shown`` (a name below the root for
+    directory), so no absolute path is printed."""
     found = []
 
-    def name(path: Path) -> str | None:
-        if shown is None:
-            return None
+    def name(path: Path) -> str:
         relative = path.relative_to(directory).as_posix()
         return shown if relative == "." else f"{shown}/{relative}"
 
@@ -3690,9 +3775,7 @@ def existing_files(directory: Path, shown: str | None = None, baseline: bool = F
         try:
             entries = list(os.scandir(current))
         except OSError as error:
-            if shown is not None:
-                raise Unreadable(f"{name(current)} could not be listed ({type(error).__name__})") from None
-            raise Unreadable(f"{current} could not be listed: {error}") from error
+            raise Unreadable(f"{name(current)} could not be listed ({type(error).__name__})") from None
         for entry in entries:
             relative = Path(entry.path).relative_to(directory).as_posix()
             if relative == "assets/baseline" and not baseline:
@@ -4238,21 +4321,24 @@ def main(argv: list[str] | None = None) -> int:
             raise BuildError(
                 f"refusing to write the / build into site/ while site-src/site.json names base {config.get('base')!r}, without --promote"
             )
+        # The output folder as every line names it: the path below the root, or --out as given, so that no line holds
+        # the absolute path of the root.
+        shown = Path(args.out) if args.out else out
         for name, data in outputs.items():
             path = target / name
-            require_output_path(target, name)
-            # An OSError is named by its type and reason alone: its own text holds the absolute path. The path shown
-            # is the one below the root, or below --out as given.
+            require_output_path(target, name, shown)
+            # An OSError is named by its type and reason alone: its own text holds the absolute path.
             try:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(data)
             except OSError as error:
-                raise Unreadable(f"{(Path(args.out) if args.out else out) / name} could not be written: "
+                raise Unreadable(f"{shown / name} could not be written: "
                                  f"{type(error).__name__} ({error.strerror})") from None
-        removed = [name for name in existing_files(target) if name not in outputs] if not args.out and out != Path("site") else []
+        removed = ([name for name in existing_files(target, out.as_posix()) if name not in outputs]
+                   if not args.out and out != Path("site") else [])
         for name in removed:
             (target / name).unlink()
-        print(f"wrote {len(outputs)} files to {target}" + (f" and removed {len(removed)} stale files" if removed else ""))
+        print(f"wrote {len(outputs)} files to {shown}" + (f" and removed {len(removed)} stale files" if removed else ""))
         return 0
     except BuildError as error:
         print(f"build-site: {error}", file=sys.stderr)
