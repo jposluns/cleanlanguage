@@ -590,10 +590,10 @@ class ManifestIconTest(unittest.TestCase):
 
     def test_symlink_to_a_directory_is_refused(self):
         # The tree walk does not follow a symlink to a directory, so the gate
-        # refuses one by its own message. The 7 links below, 1 at a time, lie at 3
-        # depths and leave the tree, stay in it, or circle. The directory outside
-        # holds a manifest that is not JSON, so a gate that followed a link to it
-        # would fail with another message.
+        # refuses, by its own message, one that the walk lists as a directory. The
+        # 7 links below, 1 at a time, lie at 3 depths and leave the tree, stay in
+        # it, or circle. The directory outside holds a manifest that is not JSON,
+        # so a gate that followed a link to it would fail with another message.
         with tempfile.TemporaryDirectory() as outside:
             Path(outside, "plugin.json").write_text("not JSON", encoding="utf-8")
             cases = (
@@ -666,10 +666,12 @@ class ManifestIconTest(unittest.TestCase):
             )
 
     def test_manifest_name_in_another_letter_case_is_refused_as_undeclared(self):
-        # A manifest name is compared in lower case, so Plugin.json beside the
-        # declared cleanlanguage/plugin.json counts as found. Only the exact name
-        # is declared, so it is refused as on disk and not declared.
-        rel = "cleanlanguage/Plugin.json"
+        # A manifest name is compared in lower case, so Plugin.json counts as found.
+        # Only the exact name is declared, so it is refused as on disk and not
+        # declared. It lies in a folder of its own that holds no other manifest: a
+        # file system without letter case would write it into a plugin.json beside it.
+        rel = "other/Plugin.json"
+        (self.root / rel).parent.mkdir()
         (self.root / rel).write_text("{}", encoding="utf-8")
         err = self.expect_exit(1, "is on disk but not declared in MANIFESTS")
         self.assertEqual(
@@ -1101,6 +1103,17 @@ class ManifestIconTest(unittest.TestCase):
         self.expect_exit(1, f"{MARKET} field icon: an icon in a marketplace manifest is not supported")
         self.write_json(MARKET, {"name": "m", "plugins": [{"name": "a"}, "icon", {"icon": "./x.png"}]})
         self.expect_exit(1, f"{MARKET} field plugins[2].icon: an icon in a marketplace manifest")
+
+    def test_marketplace_icon_under_a_name_in_another_letter_case_fails(self):
+        # The marketplace rule folds letter case as the walk does. The icon is a
+        # file that passes every other check, so a gate that compared the exact
+        # name would pass here.
+        rel = "vendor/Marketplace.json"
+        (self.root / "vendor").mkdir()
+        (self.root / "vendor" / "x.png").write_bytes(make_png(512, 512))
+        self.write_json(rel, {"name": "v", "icon": "./x.png", "plugins": []})
+        gate.MANIFESTS = MANIFESTS + (rel,)
+        self.expect_exit(1, f"{rel} field icon: an icon in a marketplace manifest is not supported")
 
     def test_plugin_entry_icon_in_plugin_manifest_is_checked(self):
         self.write_json(HOOKS, {"name": "hooks", "plugins": [{"icon": "./missing.png"}]})
@@ -2044,7 +2057,7 @@ name: Manifest icon
 # top-level .git entry and what lies in it, the gate refuses a symlink that its
 # tree walk lists as a directory, wherever it lies and whatever its name;
 # residual 4 in the docstring of tools/check-manifest-icon.py names the links
-# that the walk lists as files, which are not refused.
+# that the walk lists as files, which are not refused as links.
 
 on:
   pull_request:

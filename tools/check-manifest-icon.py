@@ -292,7 +292,9 @@ Residuals this gate does not cover:
      record a hard link, so CI cannot see one.
   4. Local versus CI: the tree walk sees untracked manifests and icons that CI will
      not, so a local pass can rest on an uncommitted file; CI on the checkout is the
-     authoritative run. os.walk lists a symlink among the files, not the
+     authoritative run. A local run also refuses an untracked or ignored symlink
+     that the walk lists as a directory, such as one in a virtual environment,
+     which a checkout lacks. os.walk lists a symlink among the files, not the
      directories, when its target is missing or is no directory, and when it
      cannot stat the target, as in a directory that it may list but not search
      (a link to a directory in one of mode 444, observed on Python 3.14.4).
@@ -335,7 +337,7 @@ Exit codes:
   0  every icon field was checked and conforms
   1  an invalid icon field, path, image, manifest, or manifest set, including a
      manifest that is not valid JSON or repeats a key in one object, or a
-     symlink to a directory in the tree
+     symlink that the tree walk lists as a directory
   3  a manifest, directory, or icon that could not be read, inspected, resolved, or
      decoded
 
@@ -567,7 +569,7 @@ def load(rel: str) -> dict:
 
 
 def discover_manifests(root: Path) -> tuple[set[str], set[str]]:
-    """M1: the manifests on disk and the symlinks that M1 refuses, repository-relative."""
+    """M1: what the pruned walk lists: manifest names as files, links included, and links as directories."""
     found: set[str] = set()
     links: set[str] = set()
     try:
@@ -1031,7 +1033,7 @@ def main() -> int:
     checked = 0
     for rel, data in loaded:
         fields = icon_fields(rel, data)
-        if fields and Path(rel).name == "marketplace.json":  # M3
+        if fields and Path(rel).name.lower() == "marketplace.json":  # M3
             die(
                 f"{rel} field {fields[0][0]}: an icon in a marketplace manifest is not "
                 "supported by this gate; the directory its path resolves against is "
