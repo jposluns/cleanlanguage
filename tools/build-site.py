@@ -173,8 +173,8 @@ apart, as written or as a character reference, a numeric reference judged
 by its number, with its semicolon or without one (``read_references()``:
 a number above U+10FFFF and the number of a character outside the set
 build, in hexadecimal digits however many write it; a decimal reference
-of more digits than ``int()`` converts, 4300 by default, is refused,
-since the parser cannot read it, and in a string of
+of more than 640 digits (``MAX_REFERENCE_DIGITS``) is refused, there
+and in each text that goes to a parser, and in a string of
 ``site-src/site.json`` with exit 3; the comment on ``UNSEEN_CATEGORIES``
 names the accepted false
 refusals, and that a CRLF or a lone carriage return as written is read as
@@ -1009,8 +1009,9 @@ DEFAULT_IGNORABLE = (
 # value. Nor may a page source, as written or as a character reference, the tab and the line feed apart (build()).
 # The text that a token brings into a page from a reference file or from the instructions download is not scanned.
 # A reference is read by read_references(), a named one as html.unescape() decodes it and a numeric one by its
-# number, wherever it stands in the text of a page source or of a string value; a decimal one of more digits than
-# int() converts is refused there, whatever its number. Accepted false refusals, each of text in which a browser
+# number, wherever it stands in the text of a page source or of a string value; a decimal one of more than
+# MAX_REFERENCE_DIGITS digits is refused there, whatever its number. Accepted false refusals, each of text in which
+# a browser
 # shows no character of the set: a named reference with no semicolon directly before an equals sign or an ASCII
 # letter or digit in an attribute value, such as &shy=1 in the query of a link, which a browser leaves as written;
 # any reference in a comment, which a browser does not decode; and a numeric reference to 1 of the 27 code points
@@ -1030,6 +1031,13 @@ UNSEEN_EXTRA = "\u2800\U00016fe4"
 # A numeric character reference as html.unescape() and the page parser find one: &# and decimal digits, or &#x or
 # &#X and hexadecimal digits, and the semicolon after them where there is one (read_references()).
 NUMERIC_REFERENCE = re.compile(r"&#(?:[xX]([0-9a-fA-F]+)|([0-9]+));?")
+# The most digits, the zeros at the start counted, that a decimal character reference may have in a text that the
+# build gives a parser (read_references()). Python's parser, in this process, and the vendored HTML5 parser, in the
+# parser child, call int() on those digits, and int() refuses a run of more digits than the limit of its
+# interpreter. No interpreter takes a limit below 640 (sys.int_info.str_digits_check_threshold; 0 means none), so
+# int() converts a run of 640 digits in each of them. The number is fixed here and read from no interpreter: the
+# same reference is refused whatever the limit of the interpreter that runs the build.
+MAX_REFERENCE_DIGITS = 640
 # The 27 numbers of U+0080 to U+009F for which a browser shows a character of Windows-1252, each with that character,
 # as Python's cp1252 codec decodes the byte of that number; the codec decodes none of the 5 other bytes of the range,
 # 0x81, 0x8D, 0x8F, 0x90 and 0x9D. 150 and 151 are the en dash and the em dash (read_references()).
@@ -1202,16 +1210,13 @@ def read_references(text: str) -> tuple[str, str | None]:
     after it the character that a browser shows for it, so &#150; holds an en dash as well as U+0096. A number above
     U+10FFFF names no character and gives none.
 
-    The second is a refusal, or None: the first decimal reference of text with more digits, the zeros at the start
-    counted, than int() converts (sys.get_int_max_str_digits(): 4300, unless the interpreter was started with another
-    limit, and no such reference with no limit). Python's parser, and the vendored one, call int() on the digits of
-    a decimal reference and end in a ValueError on such a run, so build() refuses it in a page source before
-    PageScan reads the page and unseen_place() in each string of site-src/site.json, some of which mast() and
-    footer() write into each page as markup. int() has no limit for hexadecimal digits, so a hexadecimal reference
-    of any length is read by its number alone."""
+    The second is a refusal, or None: the first decimal reference of text with more than MAX_REFERENCE_DIGITS
+    digits, the zeros at the start counted, whatever its number. PageScan.feed() and html5_readings() refuse each
+    text with one before a parser gets it; build() refuses it earlier in a page source as committed, and
+    unseen_place() in each string of site-src/site.json, where the refusal names the member. int() has no limit for
+    hexadecimal digits, so a hexadecimal reference of any length is read by its number alone."""
     characters: list[str] = []
     refusals: list[str] = []
-    limit = sys.get_int_max_str_digits()
 
     def taken(match: re.Match) -> str:
         written = match.group(1) or match.group(2)
@@ -1219,9 +1224,9 @@ def read_references(text: str) -> tuple[str, str | None]:
         number = int(digits, 16 if match.group(1) else 10) if len(digits) <= 7 else 0x110000
         if number <= 0x10FFFF:
             characters.append(chr(number) + WINDOWS_1252.get(number, ""))
-        if match.group(2) and limit and len(written) > limit:
-            refusals.append(f"a decimal character reference of {len(written)} digits, more than the {limit} that the "
-                            "parser of a page reads in a number")
+        if match.group(2) and len(written) > MAX_REFERENCE_DIGITS:
+            refusals.append(f"a decimal character reference of {len(written)} digits, more than the "
+                            f"{MAX_REFERENCE_DIGITS} that the build gives a parser of a page")
         return " "
 
     rest = html.unescape(NUMERIC_REFERENCE.sub(taken, text)) if "&" in text else text
@@ -1260,7 +1265,7 @@ def unseen_place(value: object, place: str = "") -> str | None:
     an escape, or the value of a member or of an entry of a list, positions counted from 1, and then the members and
     entries that hold it, innermost first. None if no string has one. A string value is read with its character
     references read (read_references()), a numeric one by its number: mast() and footer() write name, tld and the
-    family names as markup. A string value with a decimal reference of more digits than the parser of a page reads
+    family names as markup. A string value with a decimal reference of more than MAX_REFERENCE_DIGITS digits
     is refused in the same form, before the characters of that string are judged (the second value of
     read_references()). It calls itself once for each level of value, which read_json() and build() hold to
     MAX_JSON_DEPTH levels."""
@@ -2101,7 +2106,7 @@ def rail(config: dict, page: dict, base: str, content: str) -> str:
     image = f'<img class="rail-logo" src="{base}assets/baseline/logos/{config["site_key"]}.svg" alt="{html.escape(config["logo_alt"])}">'
     if page.get("rail") != "list":
         return f'<div class="rail">{image}</div>'
-    entries = source_shape(content).headings
+    entries = source_shape(content, page["source"]).headings
     # A source outside the grammar, which the parser need not read as a browser does (after a plaintext start tag it
     # reads the rest as text), is left to with_about(), which refuses it with its own message after the rail is in.
     if len(entries) < 2 and source_problem(content) is None:
@@ -2310,11 +2315,13 @@ class PageScan(HTMLParser):
     read them. validate() also pins the markup from <body> to the end of header.mast, and the landing
     page's About block; --check compares the committed pages with a build that passed it. With scripting False
     (scripting_off()), the text that shows is read as a browser with scripting off shows it: the content of each
-    noscript as rendered, its hiding rules all applying, and that of every other element of INERT_TAGS as not."""
+    noscript as rendered, its hiding rules all applying, and that of every other element of INERT_TAGS as not.
+    where names the text for the refusal of feed(): the page source or the page, by the name of its source."""
 
-    def __init__(self, switch_at: tuple[int, int] | None = None, about_at: tuple[int, int] | None = None,
-                 scripting: bool = True) -> None:
+    def __init__(self, where: str, switch_at: tuple[int, int] | None = None,
+                 about_at: tuple[int, int] | None = None, scripting: bool = True) -> None:
         super().__init__(convert_charrefs=True)
+        self.where = where
         # The elements whose content the text that shows leaves out: INERT_TAGS, or, with scripting off, all but
         # noscript, whose content a browser then renders as page elements, as the parser reads it.
         self.unrendered = INERT_TAGS if scripting else INERT_TAGS - {"noscript"}
@@ -2451,6 +2458,16 @@ class PageScan(HTMLParser):
         self.hero_start: tuple[int, int, int] | None = None
         self.kicker_end: tuple[int, int, int] | None = None
         self.hero_alt: tuple[int | None, int | None, int | None] | None = None
+
+    def feed(self, data: str) -> None:
+        """The 1 entrance of a text to this parser. The parser calls int() on the digits of each decimal character
+        reference, so a text with one of more than MAX_REFERENCE_DIGITS digits is refused here, in 1 line that
+        names it by where, before the parser reads it (the second value of read_references()). It is read with what
+        the parser still holds of an earlier call, so no reference passes in 2 parts."""
+        unread = read_references(self.rawdata + data)[1]
+        if unread is not None:
+            raise BuildError(f"{self.where} holds {unread}")
+        super().feed(data)
 
     def handle_starttag(self, tag: str, attrs_list) -> None:
         # A browser reads the first of 2 attributes with the same name, as tools/check-install-page.py does.
@@ -3061,7 +3078,8 @@ def with_about(content: str, page: dict, base: str, logo_alt: str | None = None)
     bidi = bidi_control(content)
     if bidi is not None:
         raise BuildError(f"{where}: the page source holds {bidi}")
-    scan = PageScan()
+    written = f"{where}: the page source with its tokens and rail written in"
+    scan = PageScan(written)
     scan.feed(content)
     scan.close()
     if scan.document_tags:
@@ -3080,7 +3098,7 @@ def with_about(content: str, page: dict, base: str, logo_alt: str | None = None)
     if scan.about_classes:
         raise BuildError(f"{where}: an element whose classes include about; the generator writes the About block of "
                          "specification 7.24 itself, on the landing page only")
-    if any(scan.labels()) or any(scripting_off(content).labels()):
+    if any(scan.labels()) or any(scripting_off(content, written).labels()):
         raise BuildError(f"{where}: the About block's label in the page source's text; the generator writes it, in "
                          "the About block of specification 7.24, on the landing page only")
     if page["path"] != "":
@@ -3139,22 +3157,22 @@ def class_pin(scan: PageScan, where: str) -> None:
                          "it, such as .scheme .sun, which hides an element")
 
 
-def scripting_off(text: str) -> PageScan:
+def scripting_off(text: str, where: str) -> PageScan:
     """text read by PageScan as a browser with scripting off shows it, for labels(): the text that shows keeps the
     content of each noscript, which such a browser renders as page elements, as the parser reads it, with the hiding
     of each element in it and around it applying (the noscript itself hides only by its attributes, read as on a
-    span); every other element of INERT_TAGS is still read as not rendered."""
-    scan = PageScan(scripting=False)
+    span); every other element of INERT_TAGS is still read as not rendered. where names text (PageScan)."""
+    scan = PageScan(where, scripting=False)
     scan.feed(text)
     scan.close()
     return scan
 
 
-def source_shape(content: str) -> PageScan:
+def source_shape(content: str, where: str) -> PageScan:
     """content read by PageScan, for rail_pin() and rail(), which read a page source before with_about() does: the
     same tokens, self-closing tags and end tags as other rules read from PageScan, such as with_about()'s tree rules
-    (module docstring, "Page source grammar")."""
-    shape = PageScan()
+    (module docstring, "Page source grammar"). where is the name of the source."""
+    shape = PageScan(f"{where}: the page source with its tokens written in")
     shape.feed(content)
     shape.close()
     return shape
@@ -3264,7 +3282,7 @@ def rail_pin(content: str, where: str) -> None:
     rail, written in on the same line, would move a later column only)."""
     if content.count("<!--rail-->") > 1:
         raise BuildError(f"{where}: more than 1 <!--rail-->; the generator writes 1 rail there")
-    for _, classes, _, (line, column), _, _ in source_shape(content).elements:
+    for _, classes, _, (line, column), _, _ in source_shape(content, where).elements:
         for name in classes:
             if name in RAIL_CLASSES:
                 raise BuildError(f"{where}: the class name {name!r} at line {line}, column {column} of the source with "
@@ -3299,7 +3317,7 @@ def validate(page_html: str, page: dict, config: dict, base: str, vendor: Path |
         problems.append("an en or em dash")
     switch = page_html.find(SCHEME_SWITCH)
     about = page_html.find(about_block(base)) if page["path"] == "" else -1
-    scan = PageScan(line_column(page_html, switch) if switch != -1 else None,
+    scan = PageScan(f"{where}: the page", line_column(page_html, switch) if switch != -1 else None,
                     line_column(page_html, about) if about != -1 else None)
     scan.feed(page_html)
     scan.close()
@@ -3425,18 +3443,19 @@ def validate(page_html: str, page: dict, config: dict, base: str, vendor: Path |
         if scan.region_problem() is not None:
             problems.append(f"the value paragraph's region holds {scan.region_problem()}; {VALUE_REGION_PIN}")
         unlabelled_html = page_html.replace(block, block.replace(f">{ABOUT_LABELS[0]}<", "><", 1), 1)
-        unlabelled = PageScan()
+        unlabelled = PageScan(scan.where)
         unlabelled.feed(unlabelled_html)
         unlabelled.close()
-        if (scan.labels() != (1, 1, 1) or any(unlabelled.labels()) or scripting_off(page_html).labels() != (1, 1, 1)
-                or any(scripting_off(unlabelled_html).labels())):
+        if (scan.labels() != (1, 1, 1) or any(unlabelled.labels())
+                or scripting_off(page_html, scan.where).labels() != (1, 1, 1)
+                or any(scripting_off(unlabelled_html, scan.where).labels())):
             problems.append("the About block's label must appear in the page's text exactly once, inside the About "
                             "block (specification 7.24)")
     else:
         if scan.about_classes:
             problems.append("About markup (an element whose classes include about), which only the landing page's "
                             "About block carries (specification 7.24)")
-        if any(scan.labels()) or any(scripting_off(page_html).labels()):
+        if any(scan.labels()) or any(scripting_off(page_html, scan.where).labels()):
             problems.append("the About block's label in the page's text, which only the landing page's About block "
                             "carries (specification 7.24)")
     for tag, value in scan.links:
@@ -3700,8 +3719,10 @@ def build(
         fragment = read_text(root, SRC / "pages" / page["source"])
         # The source is read whole, as text: a reference is found wherever html.unescape() and the parser find one,
         # also where a browser decodes none (read_references() and the UNSEEN_CATEGORIES comment name what that
-        # refuses). A decimal reference that the parser cannot read is refused here, before rail_pin() parses the
-        # source; the characters are judged after the rules of with_about(), as before.
+        # refuses). A decimal reference of more than MAX_REFERENCE_DIGITS digits in the source as committed is
+        # refused here, in a line that names the page source; one that a token completes is refused where
+        # rail_pin() gives the source to the parser (PageScan.feed()). The characters are judged after the rules
+        # of with_about(), as before.
         characters, unread = read_references(fragment)
         if unread is not None:
             raise BuildError(f"{page['source']}: the page source holds {unread}")
@@ -4105,10 +4126,16 @@ def html5_readings(text: str, vendor: Path | None,
     ``vendor``, the tools/vendor folder of the root being built or checked (vendor_folder), is the pinned vendored
     parser (vendor_problems). Raises VendorError when no vendor folder is given, the pin does not hold, the page is not
     text that UTF-8 can encode, or the child cannot start, fails, writes anything to stderr, runs longer than
-    ``timeout`` seconds (PARSER_TIMEOUT by default) or writes output that is not its readings (child_readings)."""
+    ``timeout`` seconds (PARSER_TIMEOUT by default) or writes output that is not its readings (child_readings). This
+    is the 1 entrance of a text to the child, whose parser calls int() on the digits of each decimal character
+    reference: a text with one of more than MAX_REFERENCE_DIGITS digits raises VendorError, with the words of
+    read_references(), before a child starts."""
     import subprocess
     if not isinstance(text, str):
         raise VendorError("the page reached the vendored HTML5 parser as bytes, not as text")
+    unread = read_references(text)[1]
+    if unread is not None:
+        raise VendorError(f"the page holds {unread}")
     if not isinstance(vendor, Path):
         raise VendorError(f"no {VENDOR_DISPLAY} folder of the root being built was given to the HTML5 parser child")
     problems = vendor_problems(vendor)

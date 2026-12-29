@@ -9,8 +9,8 @@ sources. Each new refusal is 1 line on the standard error:
   where the build reads it.
 - exit 1: a page source with a character that unseen_character()
   names, as written or as a character reference, the tab and the line
-  feed apart, or with a decimal reference of over 4,300 digits, which
-  the parser cannot read. exit 3: either in a string of site.json.
+  feed apart, or a decimal reference of over 640 digits in any text
+  that goes to a parser. exit 3: either in a string of site.json.
   read_references() reads each reference, a numeric one by its number,
   with or without the semicolon: one above U+10FFFF or to a character
   outside the set builds, in hexadecimal at any length. Accepted false
@@ -41,10 +41,10 @@ or --out as given: an output that is a link, a folder or a pipe, a
 stale link, and the line of a finished build. file_kb(), file_sha256(),
 file_chars() and install_gate() name an OSError by type and reason.
 
-tools/test-build-site.py gains 50 refusal rows, 15 states that build,
-19 cases on read_references(), 4 on a site.json override, 2 on rel, 2
-on the project name and 13 in check_moved_pages(); 1 row on the
-project name moves to the built pages. No case reaches the lstat
-refusal of file_sha256() or either refusal of file_chars(). In
-tools/test-release-links.py and tools/test-release-checksum-live.py
-the soft hyphen cases and 1 on a nested site.json hold the refusals.
+tools/test-build-site.py gains 58 refusal rows, 17 states that build, 21
+cases on read_references(), 6 on the parser entrances, 4 on a site.json
+override, 2 on rel, 2 on the project name and 13 in check_moved_pages();
+1 row on the project name moves to the built pages. No case reaches the
+lstat refusal of file_sha256() or either refusal of file_chars(). In
+tools/test-release-links.py and tools/test-release-checksum-live.py the
+soft hyphen cases and 1 on a nested site.json hold the refusals.

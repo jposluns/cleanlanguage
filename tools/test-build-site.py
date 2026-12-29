@@ -186,9 +186,10 @@ def unhost(root: Path) -> None:
                             site.read_bytes().decode("utf-8")).encode("utf-8"))
 
 
-def run(root: Path, *args: str) -> subprocess.CompletedProcess:
+def run(root: Path, *args: str, options: tuple[str, ...] = ()) -> subprocess.CompletedProcess:
+    """The generator run on root with args, as a separate process; options go to its interpreter, after -I."""
     return subprocess.run(
-        [sys.executable, "-I", str(GENERATOR), "--root", str(root), *args],
+        [sys.executable, "-I", *options, str(GENERATOR), "--root", str(root), *args],
         capture_output=True,
         text=True,
     )
@@ -3321,7 +3322,7 @@ BASELINE_PATH_WORDS = ("has a path that is assets/baseline/ or lies below it, th
 # set of unseen_character() in site-src/site.json or site-src/examples-commentary.json, a --date that
 # names no day, a member of site-src/site.json that is not of the type the build reads it as (config_type_problem),
 # such a character written as a character reference in a string of site-src/site.json, a decimal character reference
-# there of more digits than the parser of a page reads (read_references), a JSON or TOML input nested
+# there of more than 640 digits (read_references), a JSON or TOML input nested
 # too deeply (read_json, load_pin), a Version: line of SKILL.md that a line feed does not end or start
 # (skill_version), a download whose size the build reads that is a symbolic link or absent (file_kb), and a hosted
 # zip whose bytes cannot be read (file_sha256). Each case changes 1 thing in a copy that builds unchanged
@@ -3330,6 +3331,11 @@ BASELINE_PATH_WORDS = ("has a path that is assets/baseline/ or lies below it, th
 # the copy that check_release_flip() builds, and then takes the permissions from the zip. 2 cases are not so: the
 # first case of the linked download, which 2 rules refuse in the same words, and the second, which first sends the
 # links to that download elsewhere (the comment above them).
+# The whole line of the refusal of a name with a decimal character reference of 4,400 zeros before 65, which is the
+# same under every limit of the interpreter that runs the generator.
+LONG_NAME_WORDS = ("build-site: site-src/site.json holds a decimal character reference of 4402 digits, more than the "
+                   "640 that the build gives a parser of a page, in the value of the member 'name'; a title, label, "
+                   "path or date there is written in characters that show\n")
 INPUT_REFUSALS = (
     ("a modified date that names no day of the calendar", lambda root: set_page(root, "demo", modified="2026-02-31"),
         ("--check",), 3, "modified '2026-02-31' is not YYYY-MM-DD or names no day of the calendar"),
@@ -3529,21 +3535,34 @@ INPUT_REFUSALS = (
         lambda root: set_config(root, name="Clean&#x7FLanguage"),
         ("--check",), 3, "holds the character U+007F (general category Cc), which a reader cannot see, in the value "
                          "of the member 'name'; "),
-    # A decimal reference of more digits than int() converts, 4,300, the zeros at the start counted: 4,400 zeros
-    # before 65, the number of the letter A, and 4,301 digits 1, a number above U+10FFFF (read_references). Python's
-    # parser calls int() on those digits. Without the rule each ends in a traceback with exit 1, in the reading of
-    # the strings of site-src/site.json, before a page is rendered.
+    # A decimal reference of more than 640 digits, the zeros at the start counted (the generator's
+    # MAX_REFERENCE_DIGITS, read_references): 4,400 zeros before 65, the number of the letter A, 4,301 digits 1, a
+    # number above U+10FFFF, and 639 zeros before 65, 1 digit over. Without the rule the first name is written into
+    # each page and the build ends in a traceback with exit 1 while a page is parsed, since Python's parser calls
+    # int() on those digits; the title, which is escaped where it is written, and the name of 641 digits, which
+    # int() converts at its default limit, build.
     ("a decimal character reference of 4,400 zeros and 65 in the name",
         lambda root: set_config(root, name="Clean&#" + "0" * 4400 + "65;Language"),
-        ("--check",), 3, "build-site: site-src/site.json holds a decimal character reference of 4402 digits, more "
-                         "than the 4300 that the parser of a page reads in a number, in the value of the member "
-                         "'name'; a title, label, path or date there is written in characters that show\n"),
+        ("--check",), 3, LONG_NAME_WORDS),
     ("a decimal character reference of 4,301 digits 1 with no semicolon in a page title",
         lambda root: set_page(root, "demo", title="Use" + "&#" + "1" * 4301 + " it"),
         ("--out", "out"), 3, "build-site: site-src/site.json holds a decimal character reference of 4301 digits, more "
-                             "than the 4300 that the parser of a page reads in a number, in the value of the member "
+                             "than the 640 that the build gives a parser of a page, in the value of the member "
                              "'title' of the entry at position 11 of the member 'pages'; a title, label, path or "
                              "date there is written in characters that show\n"),
+    ("a decimal character reference of 641 digits in the name",
+        lambda root: set_config(root, name="Clean&#" + "0" * 639 + "65;Language"),
+        ("--out", "out"), 3, "build-site: site-src/site.json holds a decimal character reference of 641 digits, more "
+                             "than the 640 that the build gives a parser of a page, in the value of the member "
+                             "'name'; a title, label, path or date there is written in characters that show\n"),
+    # The first name again, under 3 limits of the interpreter that runs the generator: none, the least that an
+    # interpreter takes, and one above the default. Each row has a sixth value, the options of that interpreter, and
+    # holds the whole line and the exit status of the first row. With a rule that reads the limit of that
+    # interpreter, the name passes under none and under 5,000 and the 404 page is refused with exit 1, in a line on
+    # the parser child, whose interpreter keeps its default limit.
+    *((f"a decimal character reference of 4,400 zeros and 65 in the name under -X int_max_str_digits={limit}",
+       lambda root: set_config(root, name="Clean&#" + "0" * 4400 + "65;Language"),
+       ("--check",), 3, LONG_NAME_WORDS, ("-X", f"int_max_str_digits={limit}")) for limit in (0, 640, 5000)),
     # An input nested too deeply for its parser (read_json, load_pin). Without the rule each ends in a traceback.
     ("a site-src/site.json of 200,000 opening brackets",
         lambda root: (root / "site-src/site.json").write_text("[" * 200000, encoding="utf-8"),
@@ -3594,7 +3613,8 @@ INPUT_REFUSALS = (
 )
 # Each refusal while the generator renders the pages or after it, in the form of INPUT_REFUSALS: a character of the
 # set of unseen_character() in a page source, as written or as a character reference, a numeric reference by its
-# number, and a decimal reference of more digits than the parser reads (build, read_references); an allowlisted root
+# number, and a decimal reference of more than 640 digits, in the source as committed (build, read_references) or
+# once a token completes it (PageScan.feed); an allowlisted root
 # file that a link names and that is absent, a symbolic link, a folder or in a folder that cannot be searched
 # (resolve_links, through held()); an output file that cannot be opened for writing and a stale file in a folder
 # that cannot be written to (main); and an entry where a
@@ -3625,18 +3645,32 @@ BUILD_REFUSALS = (
     ("a control character written as a hexadecimal character reference with no semicolon in a page source",
         lambda root: edit(root, "site-src/pages/license.html", "</h1>", "&#X1f</h1>"),
         ("--out", "out"), 1, "license.html: the page source holds the character U+001F (general category Cc)"),
-    # A decimal reference of more digits than int() converts, 4,300, the zeros at the start counted (read_references):
-    # the first names the letter A, the second a number above U+10FFFF. Without the rule each ends in a traceback
-    # with exit 1, in Python's parser, which calls int() on those digits; the second is read under --check, which
-    # builds the same pages.
+    # A decimal reference of more than 640 digits, the zeros at the start counted (read_references): the first and
+    # the third name the letter A, the second a number above U+10FFFF. Without the rule each of the first 2 ends in
+    # a traceback with exit 1, in Python's parser, which calls int() on those digits, and the third, of 641 digits,
+    # builds; the second is read under --check, which builds the same pages.
     ("a decimal character reference of 4,400 zeros and 65 in a page source",
         lambda root: edit(root, "site-src/pages/license.html", "</h1>", "&#" + "0" * 4400 + "65;</h1>"),
         ("--out", "out"), 1, "build-site: license.html: the page source holds a decimal character reference of 4402 "
-                             "digits, more than the 4300 that the parser of a page reads in a number\n"),
+                             "digits, more than the 640 that the build gives a parser of a page\n"),
     ("a decimal character reference of 4,301 digits 1 in a page source",
         lambda root: edit(root, "site-src/pages/license.html", "</h1>", "&#" + "1" * 4301 + ";</h1>"),
         ("--check",), 1, "build-site: license.html: the page source holds a decimal character reference of 4301 "
-                         "digits, more than the 4300 that the parser of a page reads in a number\n"),
+                         "digits, more than the 640 that the build gives a parser of a page\n"),
+    ("a decimal character reference of 641 digits in a page source",
+        lambda root: edit(root, "site-src/pages/license.html", "</h1>", "&#" + "0" * 639 + "65;</h1>"),
+        ("--out", "out"), 1, "build-site: license.html: the page source holds a decimal character reference of 641 "
+                             "digits, more than the 640 that the build gives a parser of a page\n"),
+    # A reference that a token completes: the source holds &#, the token count.examples, which writes 1 digit, and
+    # 4,300 digits 1, so that no reference of the source as committed has more than 640 digits and the source with
+    # its tokens written in has one of 4,301. It is refused where the parser gets that text (PageScan.feed).
+    # Without that rule it ends in a traceback with exit 1, in Python's parser.
+    ("a decimal character reference of 4,301 digits that a token completes in a page source",
+        lambda root: edit(root, "site-src/pages/license.html", "</h1>",
+                          "&#{{count.examples}}" + "1" * 4300 + ";</h1>"),
+        ("--out", "out"), 1, "build-site: license.html: the page source with its tokens written in holds a decimal "
+                             "character reference of 4301 digits, more than the 640 that the build gives a parser "
+                             "of a page\n"),
     # This row holds the branch that the lstat reading keeps: nothing at the name is still a link that does not
     # resolve, with exit 1.
     ("an allowlisted root file that is absent", held(lambda folder: None),
@@ -3676,9 +3710,12 @@ BUILD_REFUSALS = (
 # page at another base and a preview page do not get; about_paths is read only for a page that about_linkers leaves
 # out; and the url of this site's own family entry is not read. The next 2 hold what read_references() passes: a
 # number above U+10FFFF, and the references to the tab and to the line feed in a page source. The next 3 hold that
-# a hexadecimal reference of more than 4,300 digits is read by its number, in a page source and in a string of
+# a hexadecimal reference of 4,402 or 4,301 digits, far more than the 640 of a decimal one, is read by its number,
+# in a page source and in a string of
 # site-src/site.json: int() has no limit for hexadecimal digits, so the parser reads each, and the unchanged
-# generator builds these 3 too. Then the member of 63
+# generator builds these 3 too. The next 2 hold the most digits that a decimal reference may have, 640, as 638
+# zeros before 65, in a page source and in the name; the unchanged generator builds both too, and a rule of 639
+# digits refuses both. Then the member of 63
 # nested lists, which with the object is MAX_JSON_DEPTH levels. The next 3 hold that read_text() gives a CRLF and a
 # lone carriage return as a line feed: both build in a page source, and a carriage return before the Version: line
 # of SKILL.md starts that line. The last builds into the copy's site/, and its output names no absolute path.
@@ -3709,6 +3746,11 @@ INPUT_PASSES = (
         ("--out", "out")),
     ("a hexadecimal character reference of 4,400 zeros and 41 in the name",
         lambda root: set_config(root, name="Clean&#x" + "0" * 4400 + "41;Language"), ("--out", "out")),
+    ("a decimal character reference of 640 digits in a page source",
+        lambda root: edit(root, "site-src/pages/license.html", "</h1>", "&#" + "0" * 638 + "65;</h1>"),
+        ("--out", "out")),
+    ("a decimal character reference of 640 digits in the name",
+        lambda root: set_config(root, name="Clean&#" + "0" * 638 + "65;Language"), ("--out", "out")),
     ("a member of 63 nested lists in site-src/site.json", nested("site-src/site.json", "deep", 63), ("--out", "out")),
     ("a page source with CRLF line ends",
         lambda root: (root / "site-src/pages/license.html").write_bytes(
@@ -3725,19 +3767,19 @@ def check_input_refusals(failures: list[str]) -> int:
     """Each input of INPUT_REFUSALS and each fault of BUILD_REFUSALS is refused with its exit status and its own
     words, and the unchanged copy builds, so each refusal is that of its 1 change. Words that are a whole line, from
     build-site: to its line feed, must be all that the standard error holds. No refusal holds a traceback or the
-    absolute path of the copy."""
+    absolute path of the copy. A row with a sixth value runs the generator with those options of its interpreter."""
     with tempfile.TemporaryDirectory() as scratch:
         result = run(make_root(Path(scratch)), "--out", str(Path(scratch) / "out"))
         if result.returncode != 0:
             failures.append(f"input refusals: the unchanged copy gave exit {result.returncode}, expected 0 "
                             f"({result.stderr.strip()[:200]})")
-    for name, fault, arguments, status, words in INPUT_REFUSALS + BUILD_REFUSALS:
+    for name, fault, arguments, status, words, *options in INPUT_REFUSALS + BUILD_REFUSALS:
         with tempfile.TemporaryDirectory() as scratch:
             root = make_root(Path(scratch))
             fault(root)
             try:
                 result = run(root, *(str(Path(scratch) / "out") if argument == "out" else argument
-                                     for argument in arguments))
+                                     for argument in arguments), options=options[0] if options else ())
             finally:
                 # A folder of mode 0, or one that cannot be written to, cannot be emptied when the copy is removed.
                 for folder in (root / "site/held", root / "site/draft/old"):
@@ -3776,10 +3818,12 @@ def check_input_passes(failures: list[str]) -> int:
 
 # What the generator's read_references() gives for a text, as (name, text, its first value, the digits that its
 # refusal names or None where it gives no refusal). The first value is the text with a space where each numeric
-# reference stood and its named references decoded, and then the characters of the numeric references. The first 6
+# reference stood and its named references decoded, and then the characters of the numeric references. The first 8
 # hold that a number of any length is read without a call of int() on its digits, with the zeros at its start and
-# above U+10FFFF, in both forms, and that only a decimal reference of more than 4,300 digits is refused, the 4,300
-# of the fifth being the most that int() converts. The next 3 hold that nothing joins to a new reference where a
+# above U+10FFFF, in both forms, and that only a decimal reference of more than 640 digits is refused: the 4,300
+# of the fifth, the most that int() converts at its default limit, are refused as the 4,301 of the sixth are, the
+# 640 of the seventh pass and the 641 of the eighth are refused. The next 3 hold that nothing joins to a new
+# reference where a
 # numeric reference is taken out: with nothing in its place the first 2 would read as U+200B and the third as a
 # soft hyphen.
 # The next 2 hold the en dash and the em dash that a browser shows for 150 and 151, each after the control character
@@ -3791,8 +3835,10 @@ REFERENCE_READINGS = (
     ("a hexadecimal reference of 4,400 zeros and 41", "&#x" + "0" * 4400 + "41;", " A", None),
     ("a decimal reference of 4,301 digits 1", "&#" + "1" * 4301 + ";", " ", 4301),
     ("a hexadecimal reference of 4,301 digits 1 with no semicolon", "&#X" + "1" * 4301, " ", None),
-    ("a decimal reference of 4,300 digits", "&#" + "0" * 4298 + "65;", " A", None),
+    ("a decimal reference of 4,300 digits", "&#" + "0" * 4298 + "65;", " A", 4300),
     ("a decimal reference of 4,301 digits with no semicolon", "&#" + "0" * 4299 + "65", " A", 4301),
+    ("a decimal reference of 640 digits", "&#" + "0" * 638 + "65;", " A", None),
+    ("a decimal reference of 641 digits with no semicolon", "&#" + "0" * 639 + "65", " A", 641),
     ("a reference inside the reference to a zero width space", "&#&#49;8203;", "&# 8203;1", None),
     ("a reference inside the hexadecimal reference to a zero width space", "&#x&#49;200B;", "&#x 200B;1", None),
     ("a reference inside the reference to a soft hyphen", "&sh&#49;y;", "&sh y;1", None),
@@ -3824,7 +3870,7 @@ def check_reference_reader(failures: list[str]) -> int:
             failures.append(f"reference reader '{name}': the characters are {ascii(found[:60])}, expected "
                             f"{ascii(characters)}")
         wanted = None if digits is None else (f"a decimal character reference of {digits} digits, more than the "
-                                              "4300 that the parser of a page reads in a number")
+                                              "640 that the build gives a parser of a page")
         if refusal != wanted:
             failures.append(f"reference reader '{name}': the refusal is {refusal!r}, expected {wanted!r}")
     shown = {number: html.unescape(f"&#{number};") for number in range(0x80, 0xA0)}
@@ -3834,6 +3880,51 @@ def check_reference_reader(failures: list[str]) -> int:
         failures.append("reference reader: WINDOWS_1252 is not the 27 numbers of U+0080 to U+009F for which "
                         "html.unescape() gives a character of Windows-1252, each with that character")
     return len(REFERENCE_READINGS) + 1
+
+
+def check_parser_entrances(failures: list[str]) -> int:
+    """A text reaches a parser of the generator through 1 of 2 entrances, PageScan.feed() and html5_readings(), and
+    each refuses a text with a decimal character reference of 641 digits, 639 zeros before 65, which int() converts
+    at its default limit, in the words of read_references(): through rail_pin(), with_about(), validate() and
+    scripting_off(), each of which names the text, through a PageScan that gets the reference in 2 calls of feed(),
+    and through html5_readings(), which raises VendorError before a child starts. Without the rule at an entrance
+    the text goes on to the parser, which reads it, and the cases of that entrance fail. 6 cases."""
+    reference = "&#" + "0" * 639 + "65;"
+    words = "a decimal character reference of 641 digits, more than the 640 that the build gives a parser of a page"
+    config = json.loads((REPO_ROOT / "site-src/site.json").read_text(encoding="utf-8"))
+    page = next(entry for entry in config["pages"] if entry["id"] == "license")
+    built = (REPO_ROOT / "site/license/index.html").read_text(encoding="utf-8")
+
+    def in_2_calls() -> None:
+        scan = LOADED.PageScan("case.html: the page")
+        scan.feed("<p>&#0")
+        scan.feed("0" * 638 + "65;</p>")
+
+    cases = (
+        ("rail_pin()", lambda: LOADED.rail_pin(f"<p>{reference}</p>", "case.html"),
+            f"BuildError: case.html: the page source with its tokens written in holds {words}"),
+        ("with_about()",
+            lambda: LOADED.with_about(f"<p>{reference}</p>", {"source": "case.html", "path": "case/"}, "/"),
+            f"BuildError: case.html: the page source with its tokens and rail written in holds {words}"),
+        ("validate()",
+            lambda: LOADED.validate(built.replace("</h1>", reference + "</h1>", 1), page, config, "/", VENDOR),
+            f"BuildError: license.html: the page holds {words}"),
+        ("scripting_off()", lambda: LOADED.scripting_off(f"<p>{reference}</p>", "case.html: the page"),
+            f"BuildError: case.html: the page holds {words}"),
+        ("a PageScan that gets the reference in 2 calls of feed()", in_2_calls,
+            f"BuildError: case.html: the page holds {words}"),
+        ("html5_readings()", lambda: LOADED.html5_readings(f"<p>{reference}</p>", VENDOR),
+            f"VendorError: the page holds {words}"),
+    )
+    for name, call, wanted in cases:
+        try:
+            call()
+            result = "passed"
+        except Exception as error:  # noqa: BLE001 - any failure is named as the result of the case
+            result = f"{type(error).__name__}: {str(error)[:300]}"
+        if result != wanted:
+            failures.append(f"parser entrance '{name}': {result}, expected {wanted}")
+    return len(cases)
 
 
 def check_config_override(failures: list[str]) -> int:
@@ -6820,6 +6911,18 @@ GUARD_REFUSALS = (
     ("a googlebot meta in the body of the noindex page",
      lambda root: edit(root, "site/404.html", "</body>", '<meta name="googlebot" content="index"></body>'),
      "site/404.html, marked noindex: a draft, preview or noindex page may carry only metas named"),
+    # A committed page with a decimal character reference of 641 digits, 639 zeros before 65, on a page that
+    # site.json does not mark noindex and on the one that it does: the guard gives no such text to the parser child
+    # (html5_readings) and names the reference. Without the rule the child reads the letter A, and the guard passes
+    # both copies.
+    ("a decimal character reference of 641 digits on a committed page",
+     lambda root: edit(root, "site/license/index.html", "</h1>", "&#" + "0" * 639 + "65;</h1>"),
+     "site/license/index.html cannot be read by the vendored HTML5 parser (the page holds a decimal character "
+     "reference of 641 digits, more than the 640 that the build gives a parser of a page), so the guard refuses it"),
+    ("a decimal character reference of 641 digits on the noindex page",
+     lambda root: edit(root, "site/404.html", "</h1>", "&#" + "0" * 639 + "65;</h1>"),
+     "site/404.html, marked noindex: the vendored HTML5 parser cannot read the page (the page holds a decimal "
+     "character reference of 641 digits, more than the 640 that the build gives a parser of a page)"),
     # A page that is not UTF-8, or cannot be read, is refused in 1 line (check_main_guard also refuses a stack trace
     # and an absolute path in the output).
     ("a page that is not UTF-8", lambda root: (root / "site/bad.html").write_bytes(b"<p>\xff</p>\n"),
@@ -7663,6 +7766,7 @@ def main() -> int:
     ran += check_input_refusals(failures)
     ran += check_input_passes(failures)
     ran += check_reference_reader(failures)
+    ran += check_parser_entrances(failures)
     ran += check_config_override(failures)
     ran += check_page_path_rules(failures)
     ran += check_refusal_before_write(failures)
