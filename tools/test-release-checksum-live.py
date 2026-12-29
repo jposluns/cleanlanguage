@@ -4007,10 +4007,7 @@ class ConditionalPassTest(unittest.TestCase):
         # whatever the clock says, and each later poll that comes less than
         # 3 seconds after the kill, so under a grace of 1 second it fails,
         # naming the reap, unless a later poll comes 3 seconds or more after
-        # the kill. A sound gate fails this row too, naming the reap, when
-        # the host stalls for the whole reap grace of 30 seconds, so that
-        # no poll comes 3 seconds or more after the kill before the grace
-        # ends. Each kill through kill_and_note starts the hold and the
+        # the kill. Each kill through kill_and_note starts the hold and the
         # list of held polls anew, and a row with the pair fails when none
         # of its polls was held back, as when the gate makes no poll through
         # os.waitid after the kill. How long the grace waits is pinned on a
