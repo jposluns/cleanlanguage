@@ -4920,7 +4920,7 @@ class TraceReaderTests(unittest.TestCase):
     # Fragments of a module that each hold a statement outside the allowed
     # shapes of module_shape_problems, a near miss of an allowed shape or a
     # statement of another kind, each with the problems, 1 or more, that
-    # module_shape_problems must give for it. These rows, the 1940 rows of
+    # module_shape_problems must give for it. These rows, the 1941 rows of
     # shape_grid, the rows of the tables below and the check of the module
     # itself hold each rule of module_shape_problems: dropping it or, for a
     # comparison or a set operation, inverting it fails the pin, and so
@@ -4945,7 +4945,9 @@ class TraceReaderTests(unittest.TestCase):
     # constant or a name, a value that calls a function that ALLOWED_CALLS
     # does not list or subscripts a class, a pass, an annotated, chained or
     # attribute assignment, an async def and a number, and a text as the
-    # second or last; as the first, second or last of 3 statements at
+    # second or last; as the only member of DistBuilds, a def under the
+    # name of a case of DistTests; as the first, second or last of 3
+    # statements at
     # module level, a number, an import that MODULE_IMPORTS does not list,
     # an import alias, a star, a chained assignment, an assignment of a
     # name that the value lists do not hold, a value that calls a function
@@ -4956,7 +4958,7 @@ class TraceReaderTests(unittest.TestCase):
     # assignment, an async def and a for, and a text as the second or last;
     # and execve, staticmethod, classmethod and a call of unittest.skip as
     # the first, second or last of 3 decorators on a def at module level
-    # and on a member of a class; and in each class of the grid,
+    # and on a member of a class; and in each of the classes
     # DistTests and TraceReaderTests, a member def with staticmethod or
     # classmethod twice or called with an argument, and a class nested in
     # the class body as the first, second or last of 3 members. Each row
@@ -5764,7 +5766,9 @@ class TraceReaderTests(unittest.TestCase):
         not list or subscripts a class, a pass, an annotated assignment, an
         async def, a chained assignment, an assignment to an attribute, a
         number and a text, which stands only as the second and last, since
-        as the first it is the docstring. At module level, of 3 statements,
+        as the first it is the docstring. In 1 row a def under the name of
+        a case that CLASS_MEMBERS lists for DistTests stands as the only
+        member of DistBuilds. At module level, of 3 statements,
         the other 2 an allowed import and an allowed def, 17 forms stand as
         the first, second and last statement: a number, an import of a name
         that MODULE_IMPORTS does not list, an import alias, a star, a
@@ -5883,6 +5887,9 @@ class TraceReaderTests(unittest.TestCase):
                 rows.append(("class DistTests(DistBuilds, unittest.TestCase):\n"
                              + "\n".join("    " + each for each in listed),
                              ["line %d: %s" % (2 + place, why)]))
+        rows.append(("class DistBuilds:\n    def test_good_build_without_dist(self): pass",
+                     ["line 2: a member test_good_build_without_dist of the class DistBuilds, which CLASS_MEMBERS "
+                      "does not list"]))
         other_kind = "a statement of kind %s, which no allowed shape takes"
         not_docstring = "an expression statement that is not the docstring of the module"
         statements = (("0", not_docstring, 0), ('"""A second docstring."""', not_docstring, 1),
@@ -6156,7 +6163,7 @@ class TraceReaderTests(unittest.TestCase):
         each row of UNBOUND_NAMES; and that module_value_calls and
         module_names give theirs for each row of VALUE_CALLS and
         BOUND_NAMES, and that module_shape_problems gives its problems for
-        each of the 1940 rows of shape_grid. These rows and the checks of
+        each of the 1941 rows of shape_grid. These rows and the checks of
         the module itself hold each rule of module_shape_problems,
         module_reading, module_value_calls, module_names and
         module_names_unbound: dropping it or, for a comparison or a set
@@ -6182,7 +6189,9 @@ class TraceReaderTests(unittest.TestCase):
         not a constant or a name, a value that calls a function that
         ALLOWED_CALLS does not list or subscripts a class, a pass, an
         annotated, chained or attribute assignment, an async def and a
-        number, and a text as the second or last; as the first, second or
+        number, and a text as the second or last; as the only member of
+        DistBuilds, a def under the name of a case of DistTests; as the
+        first, second or
         last of 3 statements at module level, a number, an import that
         MODULE_IMPORTS does not list, an import alias, a star, a chained
         assignment, an assignment of a name that the value lists do not
@@ -6194,7 +6203,8 @@ class TraceReaderTests(unittest.TestCase):
         an async def and a for, and a text as the second or last; and
         execve, staticmethod, classmethod and a call of unittest.skip as
         the first, second or last of 3 decorators on a def at module level
-        and on a member of a class; and in each class of the grid, a member
+        and on a member of a class; and in each of the classes DistTests
+        and TraceReaderTests, a member
         def with staticmethod or classmethod twice or called with an
         argument, and a class nested in the class body as the first, second
         or last of 3 members. Each row that puts a := in an
