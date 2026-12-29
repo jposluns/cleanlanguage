@@ -519,13 +519,14 @@ class HeadersGateTest(unittest.TestCase):
                 self.expect_fail(lines, f"site/_headers has 2 /* rules (lines 1, {lines.index('/*', 1) + 1}); it must have 1.")
 
     def test_an_instructions_rule_that_names_content_disposition_otherwise_fails(self):
-        # Check 8: another file name, no attachment, a detach or a second line fails; a rule without the line passes.
+        # Check 8: another file name, no attachment, a detach, also before the right line, or a second line fails; a
+        # rule without the line passes.
         for size in ("", "-8k", "-11k", "-29k"):
             name = f"cleanlanguage-instructions{size}.md"
             good = f'  Content-Disposition: attachment; filename="{name}"'
             head = GOOD_LINES[:5] + ["", f"/downloads/{name}"]
             for rule in (['  Content-Disposition: attachment; filename="other.md"'], ["  Content-Disposition: inline"],
-                         ["  ! Content-Disposition"], [good, good.lower()]):
+                         ["  ! Content-Disposition"], ["  ! Content-Disposition", good], [good, good.lower()]):
                 with self.subTest(name=name, rule=rule):
                     self.expect_fail(head + rule, f"rule (lines 8{', 9' * (len(rule) - 1)}) may name Content-Disposition "
                                                   f"only once, as '{good.strip()}'.")
@@ -533,16 +534,19 @@ class HeadersGateTest(unittest.TestCase):
                 self.assertEqual(self.run_gate(head + ["  X-Robots-Tag: noindex"])[0], 0)
 
     def test_the_full_url_of_an_instructions_file_is_held_to_its_name(self):
-        # Check 8 under https://, a host and the path: another file name fails and the file's own name passes.
+        # Check 8 under https://, a host and the path: another file name and a detach before the right line fail, and
+        # the file's own name passes.
         for host in ("cleanlanguage.ai", ":project.pages.dev"):
             for size in ("", "-8k", "-11k", "-29k"):
                 name = f"cleanlanguage-instructions{size}.md"
                 good = f'  Content-Disposition: attachment; filename="{name}"'
                 head = GOOD_LINES[:5] + ["", f"https://{host}/downloads/{name}"]
-                with self.subTest(host=host, name=name):
-                    self.expect_fail(head + ['  Content-Disposition: attachment; filename="other.md"'],
-                                     f"the https://{host}/downloads/{name} rule (lines 8) may name "
-                                     f"Content-Disposition only once, as '{good.strip()}'.")
+                for rule in (['  Content-Disposition: attachment; filename="other.md"'], ["  ! Content-Disposition", good]):
+                    with self.subTest(host=host, name=name, rule=rule):
+                        self.expect_fail(head + rule,
+                                         f"the https://{host}/downloads/{name} rule (lines 8{', 9' * (len(rule) - 1)}) may "
+                                         f"name Content-Disposition only once, as '{good.strip()}'.")
+                with self.subTest(host=host, name=name, rule="own name"):
                     self.assertEqual(self.run_gate(head + [good])[0], 0)
 
 

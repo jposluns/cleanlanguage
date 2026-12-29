@@ -156,11 +156,13 @@ What it verifies
    exactly ``Content-Disposition: attachment; filename="<name>"``, so a
    visitor saves the file under its own name. A pattern of ``https://``, a
    host of any characters but ``/`` and that path is held to the same, each
-   pattern on its own. Residual: every other pattern passes check 8, so a
-   broader rule, such as ``/downloads/*``, a path in other letters, 1 with
-   a doubled slash and 1 with a placeholder do; the path and a full URL of
-   1 file, each with its 1 right line, pass too, though Pages joins the 2
-   values where both match.
+   pattern on its own. A detach of the header under either pattern fails,
+   even beside the right line in a sound file: an accepted false failure,
+   since the site needs no such rule. Residual: every other pattern passes
+   check 8, so a broader rule, such as ``/downloads/*``, a path in other
+   letters, 1 with a doubled slash and 1 with a placeholder do; the path
+   and a full URL of 1 file, each with its 1 right line, pass too, though
+   Pages joins the 2 values where both match.
 
 Header names compare without regard to case, as HTTP defines them. A value
 compares exactly, after the ASCII spaces between the colon and the value are
