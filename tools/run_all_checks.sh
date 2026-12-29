@@ -717,7 +717,10 @@ done
 # control on it was a foreground job in a group of its own, the interrupt
 # character of a terminal reached it alone, and in 11 of 12 such tries the
 # loop was left with no trap message and the replay ran; with this pause
-# 30 of 30 ended through the trap. A wait of a named pid
+# 30 of 30 ended through the trap. Without the trap of the subshell the
+# quit character killed it and bash wrote a Quit line in 10 of 10 tries;
+# the interrupt character ended 10 of 10 as with that trap, so no run
+# shows what ignoring INT adds. A wait of a named pid
 # collects the job from the kernel itself. For a job that ends with no
 # receipt, as a killed one does, the table is all the pool has; by reading
 # bash, not by a run, the wait for the subshell of each pause collects
@@ -741,8 +744,9 @@ done
 # second while no job ends. The loop itself starts no program in the
 # foreground: start_job only forks its job, and the private TMPDIR folders
 # are made before set -m. Cleanup, which a trapped signal or a structural
-# failure runs from inside the loop, starts python3, chmod and rm under
-# job control, but only after it has set INT to be ignored.
+# failure runs from inside the loop, starts python3, chmod and rm only
+# after it has set INT to be ignored: with job control off when a signal
+# is acted on while the set +m of a pause holds, and under it otherwise.
 # What it does not promise: a job that ends
 # just after a look is taken at the next one, so up to about 0.05 seconds
 # later; a job that ends with no receipt and whose exit bash does not show
@@ -823,8 +827,9 @@ while [ "$serial_next" -lt "$serial_total" ] || [ "$free_next" -lt "$free_total"
       # pid-space wraparound in that window could hand the id to an
       # unrelated new process group, which would be signalled. That is
       # accepted as negligible. Cleanup signals no job that was reaped
-      # here: it takes live and the jobs that bash's table lists as
-      # running or as stopped.
+      # here: it takes live, the jobs that bash's table lists as running
+      # or as stopped, and the job forked last when start_job has not
+      # recorded it yet.
       kill -s TERM -- "-$reaped" 2>/dev/null
       kill -s KILL -- "-$reaped" 2>/dev/null
       unset "live[$reaped]"

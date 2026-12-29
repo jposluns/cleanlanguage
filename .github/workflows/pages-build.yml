@@ -21,11 +21,12 @@ name: Pages build
 # 2026-12-07, recorded in the maintainer decision record, the merge
 # condition for the gates is a local run of them, not their GitHub run:
 # tools/run_all_checks.sh, which runs bash
-# tools/pages-build.sh, is to pass before every merge, so gate coverage before
-# merge rests on that local battery, and the Pages build command of
-# cleanlanguage_site is none. The local run is a procedural step that the
-# orchestrator carries out and records; no check in this tree enforces it, a
-# residual that the same decision keeps (CLAUDE.md). This departs from the
+# tools/pages-build.sh, is to pass before every merge unless a recorded run
+# stands in (CLAUDE.md, decision of 2026-12-28), so gate coverage before merge
+# rests on that battery, and the Pages build command of cleanlanguage_site is
+# none. That run, local or recorded, is a procedural step that the orchestrator
+# records; no check in this tree enforces it, a residual that
+# the decision of 2026-12-07 keeps (CLAUDE.md). This departs from the
 # pinned baseline row .baseline/SPECIFICATION.md:66, which asks the Pages build
 # command to run the gates and fail the deploy. An export to cleanlanguage_site
 # goes through an export pull request (CLAUDE.md). The same gates are to run on

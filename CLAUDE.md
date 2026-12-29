@@ -3,8 +3,8 @@
 ## Merging pull requests
 
 Claude may merge a pull request to `main` automatically once its required CI
-checks are green and the local battery below has passed, without waiting for
-further approval. On this repository the
+checks are green and the battery below has passed, or a recorded run stands
+in for it (below), without waiting for further approval. On this repository the
 required checks are the GitHub Actions checks `Plugin manifests`, `Skill
 discovery`, and `Agent Plugins manifest`, each of the 3 pinned to the GitHub
 Actions app. `tools/ci-status.sh` insists on those 3 checks and also on the
@@ -36,22 +36,57 @@ on it. A run of it can still block a green reading: `tools/ci-status.sh` reads
 every run that GitHub reports, so a completed run of it whose conclusion is not
 success, neutral or skipped turns a reading red, and an unfinished run keeps
 the reading from green (pending, or red when another check has failed). A
-missing run of it blocks nothing. By Maintainer Prime's decision of 2026-12-07,
-recorded in the maintainer
+missing run of it blocks nothing.
+
+By Maintainer Prime's decision of 2026-12-07, recorded in the maintainer
 decision record, the merge condition for the gates is a local run of them,
-not their GitHub run: before every merge, run
-`bash tools/run_all_checks.sh`, which runs `bash tools/pages-build.sh`, and do
-not merge unless it passes. Gate coverage before merge rests on that local
-battery. It is a procedural step: the orchestrator runs it on the head to be
-merged and records its result before the merge, and no check in this tree
-enforces it, so neither GitHub nor `tools/ci-status.sh` can tell whether it
-ran or on which revision. Residual: a merge made without that step, or after
-a run on another revision, is not gated by the 6 site gates; by the same
-decision this residual stays, and no GitHub check is added for it. This
-departs from the pinned baseline row `.baseline/SPECIFICATION.md:66`, which
-asks each site's Cloudflare Pages build command to run the gates and fail the
-deploy; by the same decision the Pages
-build command of `cleanlanguage_site` is none. An export of `site/` to
+not their GitHub run: before every merge, unless a recorded run stands in
+(next paragraph), the orchestrator runs the battery,
+`bash tools/run_all_checks.sh`, which runs `bash tools/pages-build.sh`, on the
+head to be merged, records its result, and does not merge unless it passes.
+That step is procedural: no check in this tree enforces it, so neither GitHub
+nor `tools/ci-status.sh` can tell whether it ran or on which revision.
+Residual: a merge made without that step, or after a run on another revision,
+is not gated by the 6 site gates; by the same decision this residual stays,
+no GitHub check is added for it, and the Pages build command of
+`cleanlanguage_site` is none. This departs from the pinned baseline row
+`.baseline/SPECIFICATION.md:66`, which asks each site's Cloudflare Pages
+build command to run the gates and fail the deploy.
+
+By Maintainer Prime's decision of 2026-12-28 a recorded run of the battery
+on the project's test host stands in for the local run under these 5
+conditions, the 5th a duty after the merge. When one of the first 4 fails,
+or that host cannot be used, the local run decides. The residual above
+holds for either run, and the merge record holds 1 line for each condition.
+
+1. The orchestrator's own notes list the run as 1 that it asked for, on the
+   exact head to be merged.
+2. The record, which this project cannot write, names
+   `tools/run_all_checks.sh`, the full id of that commit, the user of the
+   run and its effective user id, which is not 0, and an end at most 24
+   hours before the merge, since the battery reads the clock and the
+   network.
+3. That record, and that of every other run of that commit that those notes
+   or the host's list of runs show, shows exit 0 and a log that ends with
+   `==> every command passed`, or exit 1 and a log that ends with
+   `==> 1 of the commands failed:` and, indented, only
+   `python3 -I tools/check-release-checksum-live.py (exit 2)`; so each
+   command of the script ran and has its result. A run with no finished
+   record fails this condition, and so does that list when it cannot be
+   read.
+4. Directly before the merge, after every other step of it, the
+   orchestrator runs on its own host, on that commit,
+   `python3 -I tools/check-release-checksum-live.py` and
+   `python3 -I tools/check-security-txt.py`, whatever a record shows, and
+   each command whose output in a record says, in any words, that it
+   skipped a test, and sees exit 0 from each. A case name that only holds
+   the word skipped is no such statement. Residual: a repeat that skips
+   again can exit 0, as in a local run.
+5. After the merge, if the tree that landed differs from the tested one, the
+   orchestrator at once runs the battery on the landed commit; if that
+   fails, a revert or a repair lands before any other merge.
+
+An export of `site/` to
 `cleanlanguage_site` goes through an export pull request that records at the
 repository root the commit the site was built from, never a direct push to its
 `main`, as fleet standards 4 and 14 set. The same gates are to run on the exact
