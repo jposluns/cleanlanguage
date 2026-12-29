@@ -168,7 +168,7 @@ exactly once; a tree whose tools/ folder lacks the file of a directly run comman
 makes the script exit 1, naming that command with exit 127, while every other command runs exactly
 once; with the script's standard output on /dev/full the script exits 1, naming the failed write;
 with that output a pipe that this test closes after reading exactly the line of the first replay
-banner, and one it closes after exactly the last, while the matched command's padded output
+banner of a .py stub, and one it closes after exactly the last such, while the matched command's padded output
 overfills any pipe buffer, so the close always lands before the script can pass the matched
 banner, the script exits 1, naming the failed write, with every command run exactly once; the
 padded replay's cat fails on the closed pipe, and exactly 1 write of the runner's own output
@@ -2416,7 +2416,7 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
         failures.append(f"{label}: a pipe reached {piped(log)!r}")
 
     cases += 1
-    line = stubs[len(stubs) // 2]
+    line = stubs[len(stubs) // 2]  # any stubbed line: each stub reads the codes, and no count is held
     name = stub_name(line)[0]
     code, log, output = run_case(lines, pinned, failures, codes=f"{name}=2", jobs=4)
     label = f"{name} exiting 2 at 4 jobs"
@@ -2430,7 +2430,7 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
         failures.append(f"{label}: a pipe reached {piped(log)!r}")
 
     cases += 1
-    line = stubs[0]
+    line = unique_py[0]  # a .py stub, since only PY_STUB kills its group
     name = stub_name(line)[0]
     code, log, output = run_case(lines, pinned, failures, jobs=4, kill=name)
     label = f"{name} killing its process group at 4 jobs"
@@ -2448,7 +2448,7 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
 
     for value in ("junk", "99999999999999999999", "256"):
         cases += 1
-        line = stubs[1]
+        line = unique_py[1]  # a stub that 1 command line runs, so 1 command fails
         name = stub_name(line)[0]
         code, log, output = run_case(lines, pinned, failures, jobs=4, bad_receipt=name, bad_receipt_value=value)
         label = f"{name} recording a malformed exit status of {value} at 4 jobs"
@@ -2471,7 +2471,7 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
                              ("a terminated first line of 0 and an unterminated second line",
                               "0\\njunk", True)):
         cases += 1
-        line = stubs[1]
+        line = unique_py[1]  # a stub that 1 command line runs, so 1 command fails
         name = stub_name(line)[0]
         code, log, output = run_case(lines, pinned, failures, jobs=4, bad_receipt=name, bad_receipt_value=value,
                                      bad_receipt_raw=raw)
@@ -2509,7 +2509,9 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
             failures.append(f"{label}: a pipe reached {piped(log)!r}")
 
     cases += 1
-    direct = [l for l in stubs if l.split()[0].startswith("tools/")]
+    # A line that starts its tools/ script directly, and whose script no other command line runs.
+    direct = [l for l in stubs if l.split()[0].startswith("tools/")
+              and sum(1 for other in stubs if stub_name(other)[0] == stub_name(l)[0]) == 1]
     if direct:
         line = direct[0]
         name = stub_name(line)[0]
@@ -2525,7 +2527,8 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
         if piped(log):
             failures.append(f"{label}: a pipe reached {piped(log)!r}")
     else:
-        failures.append("no command line runs a tools/ script directly, so no deleted-stub case can run")
+        failures.append("no command line runs directly a tools/ script that no other command line runs, so no "
+                        "deleted-stub case can run")
 
     cases += 1
     serial = serial_class_lines()
@@ -2560,9 +2563,11 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
     # The close lands after the test reads exactly the matched banner line, and the matched
     # command's stub is padded, so the script is still blocked writing that command's captured
     # output when its standard output closes: that write fails, and so does the runner's next
-    # write to it, whatever the pipe buffer held, with no timing left in the case.
-    for label, target in (("a write failing after the first replay banner", declared[0]),
-                          ("a write failing after the last replay banner", declared[-1])):
+    # write to it, whatever the pipe buffer held, with no timing left in the case. Only PY_STUB
+    # pads, so the 2 targets are the first and the last declared line that runs a .py stub.
+    padded = [l for l in stubs if stub_name(l)[0].endswith(".py")]
+    for label, target in (("a write failing after the first replay banner of a .py stub", padded[0]),
+                          ("a write failing after the last replay banner of a .py stub", padded[-1])):
         cases += 1
         code, log, output = run_case(lines, pinned, failures, jobs=4, pad=stub_name(target)[0],
                                      close_stdout_after=f"==> {target}\n")
@@ -2624,7 +2629,7 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
         failures.append(f"{label}: a pipe reached {piped(log)!r}")
 
     cases += 1
-    line = stubs[3]
+    line = unique_py[3]  # a .py stub, since only PY_STUB leaves the folder
     name = stub_name(line)[0]
     code, log, output = run_case(lines, pinned, failures, jobs=4, readonly=name)
     label = f"{name} leaving a read-only folder in its TMPDIR at 4 jobs"
@@ -2636,7 +2641,7 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
         failures.append(f"{label}: a pipe reached {piped(log)!r}")
 
     cases += 1
-    line = stubs[6]
+    line = unique_py[4]  # a stub that 1 command line runs, so 1 command fails
     name = stub_name(line)[0]
     code, log, output = run_case(lines, pinned, failures, jobs=4, dir_out=name)
     label = f"the captured output of {name} unreadable at replay at 4 jobs"
@@ -2653,7 +2658,7 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
         failures.append(f"{label}: a pipe reached {piped(log)!r}")
 
     cases += 1
-    line = stubs[8]
+    line = unique_py[5]  # a stub that 1 command line runs, so 1 command fails
     name = stub_name(line)[0]
     code, log, output = run_case(lines, pinned, failures, jobs=4, gone_out=name)
     label = f"the captured output of {name} deleted by its own command at 4 jobs"

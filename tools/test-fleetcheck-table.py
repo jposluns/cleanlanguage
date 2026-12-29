@@ -7,9 +7,12 @@ keeps the table true until one does, and after. It catches an honest test that r
 which its entry does not name. It is no fence against a test that wants to deceive.
 
 With no argument (the parity run and the self-test, on the kind all). It fails when:
+- the table cannot be read as TOML, as when 1 of its tables holds a key 2 times, or a value is
+  not of the type that TYPES names for its key, such as always = "false";
 - the table, a kind or a check holds a key outside KEYS, such as literals, tests or parts_file,
   or lacks a key that KEYS requires, 2 kinds or 2 checks have 1 name, or a check names a kind
-  that the table does not define; the guard then reads no more of the table;
+  that the table does not define; after a problem of this line or of the line above, the guard
+  reads no more of the table;
 - the run lines of the runner and the commands of the table differ as multisets of text;
 - the table lacks the kind all with the 1 glob **, or select_all does not name the runner, this
   guard and the table;
@@ -23,18 +26,21 @@ With no argument (the parity run and the self-test, on the kind all). It fails w
   the same set;
 - alone = true differs from membership in serial_class;
 - an entry of CLOCK_REVIEWED no longer equals a whole line of its file;
-- a self-test case does not end as it must. 35 must fail: an undeclared read of a file, a
+- a self-test case does not end as it must. 48 must fail: an undeclared read of a file, a
   listing of a folder, a path in the words of a child, a read through a folder descriptor, a
   module loaded from cached bytecode, a child program outside CHILD_PROGRAMS, a clock word
-  outside the reviewed list, a test that exits 3, a test that a signal ends, a database that
-  sqlite3 opens, a declared link to an undeclared file, a file renamed out and back, a hard
-  link made outside the tree, a worker of a multiprocessing Pool, a fork, a file named
-  <unknown>, a test that an uncaught exception ends and a test that leaves with a text, each
-  of these 2 with its output before those last words, the child word with a file outside
-  tools/, a reviewed clock line that is gone, a narrowed quick check, a missing entry, an
-  entry too many, a glob that matches no file, a check in a wrong order list, 2 ways, each of
-  the keys alwyas, literals, tests and parts_file, a missing key, 2 checks of 1 name, a kind
-  defined 2 times, an undefined kind, and a word that names no file, without always. 4 sound
+  outside the reviewed list, a test that exits 3, a test that a signal ends, a call of
+  sqlite3.connect for a file of the kind and 1 for a database in memory, a declared link to an
+  undeclared file, a file renamed out and back, a hard link made outside the tree, a worker of
+  a multiprocessing Pool, a fork, a file named <unknown>, a test that an uncaught exception
+  ends and a test that leaves with a text, each of these 2 with its output before those last
+  words, the child word with a file outside tools/, a reviewed clock line that is gone, a
+  narrowed quick check, a missing entry, an entry too many, a glob that matches no file, a
+  check in a wrong order list, 2 ways, each of the keys alwyas, literals, tests and
+  parts_file, a missing key, 2 checks of 1 name, a kind defined 2 times, an undefined kind, a
+  word that names no file, without always, a number for kinds, for globs and for select_all, a
+  command of numbers, kind as a text and as 1 table, a number as an entry and as a name,
+  always and alone as a text, a table with a key 2 times, and a file that is no TOML. 4 sound
   cases must pass beside them: a probe that reads what its kind declares, a probe whose clock
   line is reviewed, a probe that formats a traceback and reads this guard, and a table that
   equals its run lines.
@@ -46,8 +52,8 @@ streams and the same working folder. argv 0 is the absolute path of the test fil
 plain run has the path of the run line. The output of the test is not captured: it goes where
 the output of the guard goes. The hook records each file of the repository that the test opens,
 renames or links, under the name as written and under the name that it resolves to, each
-database file that sqlite3 opens, each folder that it lists, the program name of each child
-process, and each word of a child's command that names an entry of the repository. A fork and a
+folder that it lists, the program name of each child process, each word of a child's command
+that names an entry of the repository, and the audit event sqlite3.connect. A fork and a
 start of multiprocessing count as children outside CHILD_PROGRAMS. A module loaded from
 __pycache__ counts as its source file. The hook stays until the Python of the test ends, so it
 records what an atexit handler reads.
@@ -57,12 +63,23 @@ The audited run ends with the exit status that a plain run of the test has, when
 exception gives 1 also when it is an interrupt, which ends a plain run by its signal. A signal
 that ends the test gives 128 plus its number. A thread that ends by an exception leaves status
 0, as in a plain run. With status 0 the audited run ends with 1 when a record lies outside the
-kinds of the check, a child is not in CHILD_PROGRAMS, a tools/ file that was read, this guard
-apart, holds a clock word outside CLOCK_REVIEWED, or the record is not whole.
+kinds of the check, a child is not in CHILD_PROGRAMS, the hook saw the audit event
+sqlite3.connect, a tools/ file that was read, this guard apart, holds a clock word outside
+CLOCK_REVIEWED, or the record is not whole.
 
 Why this keeps a narrowed entry true: a change that makes a test read a new file is mostly a
 change to the test file or to a file that it already reads. Such a change selects the check,
 and the audited run then fails when the hook sees the new read.
+
+Sound tests that the audited run refuses:
+- A test for which the hook sees the audit event sqlite3.connect, whatever the argument of the
+  call, a database in memory included. The guard cannot follow what sqlite3 opens: ATTACH
+  DATABASE, for 1, raises no audit event. The check of such a test stays on the kind all.
+- A test that forks or starts a process of multiprocessing. Its check stays on the kind all.
+- A test that makes Python open a made-up name below the repository, as Python 3.14.4 opens
+  the relative file name for which compile() raises a SyntaxError. That is a read outside the
+  kinds, unless a FOLDER/** of them holds the name or the open is the one of <unknown> that
+  the list below names: a plain glob must match a file.
 
 What the guard cannot see:
 - Bash programs. A narrowed check must be a Python test file.
@@ -71,6 +88,10 @@ What the guard cannot see:
   what a child reads through its working folder. A test file that starts itself again is such
   a child, so it cannot be audited as a whole.
 - A test of existence or of type (exists, is_dir) and a stat. They raise no audit event.
+- A database that a test opens with no sqlite3.connect event. dbm.gnu.open and dbm.ndbm.open
+  raised no audit event on Python 3.14.4; other such ways may exist.
+- What a subinterpreter of the test does. On Python 3.14.4 the hook saw neither an open nor a
+  sqlite3.connect that an interpreter of concurrent.interpreters made.
 - A clock read. The word scan reads whole files, not classes, and only the words of
   CLOCK_WORDS; a clock read written another way passes.
 - The environment, the network, and a folder descriptor that neither os.open nor
@@ -125,6 +146,13 @@ KEYS = {"table": ({"schema", "project", "select_all", "kind", "check"}, {"kind",
         "kind": ({"name", "globs"}, {"name", "globs"}),
         "check": ({"name", "command", "kinds", "always", "alone"}, {"name", "command", "kinds"})}
 
+# For the table, a kind and a check: the type of the value of each key that the guard reads, where
+# [str] is a list of texts and [dict] a list of tables. It reads neither schema nor project.
+TYPES = {"table": {"select_all": [str], "kind": [dict], "check": [dict]},
+         "kind": {"name": str, "globs": [str]},
+         "check": {"name": str, "command": [str], "kinds": [str], "always": bool, "alone": bool}}
+TYPE_NAMES = {str: "a text", dict: "a table", bool: "true or false"}
+
 # The program names that a child of an audited test may have. python3 stands for the Python that
 # runs the guard, under any name. A name is added only after the checks that start it were read.
 CHILD_PROGRAMS = ("python3",)
@@ -163,9 +191,42 @@ def order_list(text: str, name: str):
     return None if match is None else re.findall(r'  "([^"\n]*)"', match.group(1))
 
 
+def read_table(path: Path) -> tuple:
+    """(table, problems): the table of the file at path, or {} and 1 problem when it is no TOML."""
+    try:
+        return tomllib.loads(path.read_bytes().decode("utf-8")), []
+    except (OSError, ValueError, RecursionError) as error:
+        return {}, [f"{TABLE} cannot be read as TOML: {type(error).__name__}: {' '.join(str(error).split())[:300]}"]
+
+
+def types(table: dict) -> list:
+    """A problem for each value of the table, of a kind or of a check that is not of the type that
+    TYPES names for its key. An entry that is no table is a problem of the list that holds it."""
+    problems = []
+    for what in ("table", "kind", "check"):
+        entries = [table] if what == "table" else table.get(what, [])
+        for number, entry in enumerate(entries if isinstance(entries, list) else [], 1):
+            if not isinstance(entry, dict):
+                continue
+            where = "the table" if what == "table" else f"{what} {entry.get('name', number)!r}"
+            for key in sorted(set(TYPES[what]) & set(entry)):
+                want, value = TYPES[what][key], entry[key]
+                if isinstance(want, list):
+                    good = isinstance(value, list) and all(type(item) is want[0] for item in value)
+                    name = f"a list in which each entry is {TYPE_NAMES[want[0]]}"
+                else:
+                    good, name = type(value) is want, TYPE_NAMES[want]
+                if not good:
+                    problems.append(f"{where} holds the key {key} with a value that is not {name}")
+    return problems
+
+
 def shape(table: dict) -> list:
-    """The problems of the keys, the names and the named kinds of the table."""
-    problems, names = [], {}
+    """The problems of the value types of the table or, when it has none, those of its keys, its
+    names and its named kinds."""
+    problems, names = types(table), {}
+    if problems:
+        return problems
     for what, entries in (("table", [table]), ("kind", table.get("kind", [])), ("check", table.get("check", []))):
         allowed, needed = KEYS[what]
         names[what] = [entry.get("name") for entry in entries]
@@ -359,11 +420,8 @@ def install(report: int, root: str) -> None:
                         note("list", found)
                     else:
                         opened(os.path.join(root, found), None)
-            elif event == "sqlite3.connect":
-                name = os.fsdecode(args[0])
-                name = name[5:].partition("?")[0] if name.startswith("file:") else name
-                if name not in ("", ":memory:"):
-                    opened(name, None)
+            elif event == "sqlite3.connect":  # whatever its argument: the guard reads no database name
+                note("sqlite3", "a call")
             elif event == "subprocess.Popen":
                 child(args[0], list(args[1]), args[2])
             elif event in ("os.exec", "os.posix_spawn"):
@@ -464,6 +522,9 @@ def audit(root: Path, script: str, globs: list, programs: tuple, reviewed: dict,
     for name in sorted(record["child"]):
         if name not in programs:
             problems.append(f"a child program outside the reviewed list: {name}")
+    if record["sqlite3"]:
+        problems.append("the audit event sqlite3.connect: the guard cannot follow what sqlite3 opens, so the "
+                        "check stays on the kind all")
     problems += sorted(record["lost"])
     for path in sorted((set(record["open"]) | {script}) - {GUARD}):
         if not path.startswith("tools/") or not (root / path).is_file():
@@ -512,8 +573,10 @@ FAULTS = (
     ("a test that exits 3", "import sys\nprint('the output of the probe')\nsys.exit(3)\n", 3, None),
     ("a test that a signal ends", "import os, signal\nos.kill(os.getpid(), signal.SIGKILL)\n", 137,
      "the test ended by signal 9"),
-    ("a database that sqlite3 opens", "import sqlite3\nsqlite3.connect('data/secret.txt').close()\n", 1,
-     "a read outside the table: data/secret.txt"),
+    ("a call of sqlite3.connect for a file of the kind", "import sqlite3\nsqlite3.connect('data/a.txt').close()\n", 1,
+     "the audit event sqlite3.connect"),
+    ("a call of sqlite3.connect for a database in memory", "import sqlite3\nsqlite3.connect(':memory:').close()\n",
+     1, "the audit event sqlite3.connect"),
     ("a declared link to an undeclared file", "open('data/link.txt').close()\n", 1,
      "a read outside the table: data/secret.txt"),
     ("a file renamed out and back",
@@ -589,6 +652,22 @@ def planted_faults() -> list:
     table = planted_table()
     del table["check"][3]["always"]
     faults.append(("a word that names no file, without always", table, "the check option holds the word --check"))
+    for label, what, key, value, name in (("a number for kinds", "check", "kinds", 1, "a list"),
+                                          ("a number for globs", "kind", "globs", 1, "a list"),
+                                          ("a command of numbers", "check", "command", [1, 2], "a list"),
+                                          ("a number as a name", "check", "name", 1, "a text"),
+                                          ("always as a text", "check", "always", "false", "true or false"),
+                                          ("alone as a text", "check", "alone", "true", "true or false")):
+        table = planted_table()
+        table[what][0][key] = value
+        where = f"{what} {table[what][0]['name']!r}"
+        faults.append((label, table, f"{where} holds the key {key} with a value that is not {name}"))
+    for label, key, value in (("a number for select_all", "select_all", 1), ("kind as a text", "kind", "all"),
+                              ("kind as 1 table", "kind", {"name": "all", "globs": ["**"]}),
+                              ("a number as an entry", "check", [1])):
+        table = planted_table()
+        table[key] = value
+        faults.append((label, table, f"the table holds the key {key} with a value that is not a list"))
     return faults
 
 
@@ -658,6 +737,14 @@ def self_test(failures: list) -> int:
             found = parity(root, PLANTED_RUNNER, table, {})
             if not any(words in problem for problem in found):
                 failures.append(f"self-test, {label}: parity finds {found!r}, no problem that holds {words!r}")
+        for label, text in (("a table with a key 2 times", '[[kind]]\nname = "all"\nname = "all"\n'),
+                            ("a file that is no TOML", "this is no TOML\n")):
+            cases += 1
+            (Path(tmp) / "table").write_text(text, encoding="utf-8")
+            table, found = read_table(Path(tmp) / "table")
+            if table or len(found) != 1 or "cannot be read as TOML" not in found[0]:
+                failures.append(f"self-test, {label}: read_table gives {table!r} and {found!r}, not no table and "
+                                "1 problem")
         cases += 1
         found = parity(root, PLANTED_RUNNER, planted_table(), {(PROBE, "a line that is gone"): "none"})
         if not any("no longer stands in it" in problem for problem in found):
@@ -671,9 +758,9 @@ def main(argv: list) -> int:
             print(f"FAIL: {CHILD_MARK} takes a record, a folder and 1 tools/test-<name>.py", flush=True)
             return 1
         return child_main(*argv[1:])
-    table = tomllib.loads((ROOT / TABLE).read_bytes().decode("utf-8"))
+    table, problems = read_table(ROOT / TABLE)
     if not argv:
-        failures = parity(ROOT, (ROOT / RUNNER).read_bytes().decode("utf-8"), table, CLOCK_REVIEWED)
+        failures = problems or parity(ROOT, (ROOT / RUNNER).read_bytes().decode("utf-8"), table, CLOCK_REVIEWED)
         cases = self_test(failures)
         for failure in failures:
             print(f"FAIL: {failure}", flush=True)
@@ -684,7 +771,7 @@ def main(argv: list) -> int:
               f"checks, {cases} self-test cases")
         return 0
     words = AUDIT + argv
-    problems = shape(table)
+    problems = problems or shape(table)
     entries = [check for check in ([] if problems else table["check"]) if check["command"] == words]
     if not problems and len(entries) != 1:
         problems = [f"{len(entries)} entries of {TABLE} hold the command {' '.join(words)}, not 1"]

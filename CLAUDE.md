@@ -123,9 +123,10 @@ that no run uses yet. To add a check:
 2. Add a `[[check]]` entry to `.fleetcheck.toml` whose `command` holds the
    words of the run line, with `kinds = ["all"]`.
 3. Mark the entry `always = true`, with the reason behind it, when the check
-   reads the clock or the network, or when its command holds a word that
-   names no file, such as an option or a class name. Mark it `alone = true`
-   when its run line is in `serial_class`.
+   reads the network or reads the clock for more than a limit on waiting,
+   or when its command holds a word that names no file, such as an option
+   or a class name. Mark it `alone = true` when its run line is in
+   `serial_class`.
 4. Run `python3 -I tools/test-fleetcheck-table.py`. It fails when a run line
    has no entry, when an entry has no run line and when an entry breaks a rule
    that its docstring names.
@@ -142,10 +143,11 @@ To narrow a slow check, one whose run line is in `longest_first` or
 2. Add a `[[kind]]` whose `globs` name the test file and each file that it
    reads, each a plain path or `FOLDER/**`, and name that kind in the entry.
 3. Run that line. It runs the test once and fails when the test fails, and
-   when the test opens a file or lists a folder outside the kind, starts a
-   program outside the list of the guard, reads a `tools/` file that holds a
-   clock word outside the reviewed list, or leaves a record that is not
-   whole.
+   when the test opens a file or lists a folder outside the kind, gives a
+   child a word that names a file or a folder outside the kind, starts a
+   program outside the list of the guard, raises the audit event
+   `sqlite3.connect`, reads a `tools/` file that holds a clock word outside
+   the reviewed list, or leaves a record that is not whole.
 
 The guard catches an honest test that reads a file which its entry does not
 name. It is no fence against a test that wants to deceive. Its docstring says

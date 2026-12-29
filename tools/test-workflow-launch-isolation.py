@@ -37,7 +37,8 @@ does not count toward the floor. A second test file on the line, a test file
 outside tools/, another script in place of the guard and the guard without
 -I are findings, as before. `--audit-child`, the word of the guard for the
 child that it starts, is a finding in every run line, also with a quote or a
-backslash inside it.
+backslash inside it. The scan for the word reads text only, so a word that
+bash builds from a variable passes it: it is no fence against a wilful line.
 
 A Python-launched gate that finds a planted file on its module path can import
 that file in place of a standard-library module and turn the gate into a green
