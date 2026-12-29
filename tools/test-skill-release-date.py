@@ -132,8 +132,9 @@ CRASH_RUNNER = (
 # after the extractor's path replace --json, so a CLI mode can be compared
 # with --json. The message names the Python function that made the failing
 # call and carries the positional and keyword arguments of the call, so a
-# test can tell where the exception rose and that the patched call received
-# the real input, not a constant inside the same function. The runner and
+# test can tell where the exception rose and, from rows with 2 different
+# inputs, that the patched call was not made on 1 constant; a call on a
+# constant picked by the input can still pass. The runner and
 # the lines the tests expect live in 1 file, so a runner replaced with a
 # hardcoded line per target could forge them; that residual is inherent to
 # a self-contained test. _strptime is imported
@@ -925,26 +926,33 @@ class JsonModeTest(unittest.TestCase):
         # subclasses ValueError, so a ValueError that is not a Malformed is an
         # internal error too; a Malformed catch that grew to ValueError, or to
         # Exception, would fail here. carried is text the real input puts
-        # into the arguments of the patched call, pinned so the call is fed
-        # the real input, not a constant inside the same function:
+        # into the arguments of the patched call, pinned so a call on 1
+        # constant fails a row:
         # json.loads gets the decoded request, and the first
         # unicodedata.category call gets the first character of the content.
+        # The 2 json.loads rows carry different requests, and the second
+        # pins the whole positional tuple and the empty keyword arguments,
+        # so 1 call that holds both requests fails it.
         # Each extract row leads its content with its own marker character,
         # fixed and distinct per row (a tilde, then a caret), so a decoy
         # call on 1 constant first character cannot satisfy the 2 rows at
         # once. The printed line is the repr of the exception, which escapes
         # a single quote when the message also holds a double quote, and a
         # backslash always. The marker holds no quote and no backslash of
-        # its own; the request fragment holds no single quote and no
+        # its own; each request holds no single quote and no
         # backslash, and its double quotes survive, since a double quote in
         # the message makes the repr delimit with a single quote and leave
-        # every double quote alone. The category calls
+        # every double quote alone; the second json.loads row writes the
+        # single quotes around its request escaped, as that repr prints
+        # them. The category calls
         # run inside a generator expression, so the frame the message names
         # there is <genexpr>, not looks_like_key; a tightening to exact
         # frame names has to allow for that.
         for label, target, kind, data, carried in (
             ("while the request is parsed", "json.loads", "RuntimeError", request("baseline"),
              request("baseline").decode("ascii")),
+            ("while another request is parsed", "json.loads", "RuntimeError", request("parse_date", "2026-11-15"),
+             "from args=(\\'" + request("parse_date", "2026-11-15").decode("ascii") + "\\',) kwargs={}"),
             ("inside extract", "unicodedata.category", "RuntimeError", request("extract", "~" + VALID),
              "from args=('~',)"),
             ("a ValueError inside extract", "unicodedata.category", "ValueError", request("extract", "^" + VALID),
@@ -1140,13 +1148,17 @@ class JsonModeTest(unittest.TestCase):
         # rebuilt here from the fixtures exactly as the runner builds it:
         # the exception type, the frame, every argument of the patched call
         # (the format strings included) and the absence of any other text
-        # on the 1 line. The expected argument tuples: the day parse_date
+        # on the 1 line. Each of the 3 targets has rows with 2 different
+        # inputs, so a call on 1 constant fails a row. The expected
+        # argument tuples: the day parse_date
         # passes to fromisoformat; the instant and the format string
         # parse_instant passes to strptime; and the format string and the
         # struct_time that reach time.strftime when publish_window_problem
-        # formats the instant in a refusal, the struct_time written out
-        # below as literal fields (the now fixture falls on a Sunday, day
-        # 319 of 2026, and an aware instant reports tm_isdst -1), never
+        # formats the instant in a refusal, each struct_time written out
+        # below as literal fields (both instants fall on a Sunday, day
+        # 319 of 2026, and the instant of the extractor has the zone
+        # datetime.timezone.utc, whose dst() is None, so its tm_isdst is
+        # -1), never
         # built with the extractor: an expectation computed by
         # parse_instant would follow a parse_instant whose instant drifts,
         # so the drifted struct_time would pass these rows. When a
@@ -1161,15 +1173,23 @@ class JsonModeTest(unittest.TestCase):
         for label, target, kind, data, where, call_args in (
             ("parse_date", "datetime.date.fromisoformat", "RuntimeError",
              request("parse_date", day), "parse_date", (day,)),
+            ("parse_date, another day", "datetime.date.fromisoformat", "RuntimeError",
+             request("parse_date", "2026-11-16"), "parse_date", ("2026-11-16",)),
             ("publish_window", "time.strftime", "RuntimeError",
              request("publish_window", expected=day, now=now),
              "publish_window_problem", (instant_format, now_fields)),
             ("publish_window, a ValueError", "time.strftime", "ValueError",
              request("publish_window", expected=day, now=now),
              "publish_window_problem", (instant_format, now_fields)),
+            ("publish_window, another instant", "time.strftime", "RuntimeError",
+             request("publish_window", expected=day, now="2026-11-15T23:56:00Z"),
+             "publish_window_problem", (instant_format, time.struct_time((2026, 11, 15, 23, 56, 0, 6, 319, -1)))),
             ("confirm_published", "datetime.datetime.strptime", "RuntimeError",
              request("confirm_published", expected=day, published_at=published_at),
              "parse_instant", (published_at, instant_format)),
+            ("confirm_published, another instant", "datetime.datetime.strptime", "RuntimeError",
+             request("confirm_published", expected=day, published_at=now),
+             "parse_instant", (now, instant_format)),
         ):
             with self.subTest(label):
                 proc = subprocess.run(

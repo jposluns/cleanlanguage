@@ -8,11 +8,12 @@ tools/test-release-checksum-live.py, in ConditionalPassTest:
 1. The case on a failed group kill sets the reap grace to 30 seconds,
    not 1, so the gate waits up to 30 seconds there to see its child
    end. A row that sees the end does not wait the grace out. A 4th row
-   is new: it replaces os.waitid so that the gate sees no end for 1.5
-   seconds after its direct kill. Under a grace of 1 second that row
-   fails and the failure names the reap. With an end that the gate
-   never sees, that row fails only after the 30 seconds of the grace;
-   the bound of 60 seconds on each row stays.
+   is new: it replaces os.waitid so that the gate sees no end for 3
+   seconds after its direct kill, and asserts that a poll was held
+   back. Under a grace of 1 second that row fails and the failure
+   names the reap. With an end that the gate never sees, that row
+   fails only after the 30 seconds of the grace; the bound of 60
+   seconds on each row stays.
 2. The case on an interrupt while the gate waits with a group that
    cannot be killed no longer sets the grace to 1 second, so the 5
    seconds of the gate hold there; its bound of 10 seconds stays.
@@ -38,7 +39,11 @@ and 3 tests read them:
   the content as the only positional argument: a tilde in 1 row, a
   caret in the other.
 
+Each of these 5 targets has rows with 2 different inputs, so a call
+on 1 constant fails a row. A call on a constant picked by the input
+can still pass.
+
 A parse_date that calls fromisoformat on the constant 2000-01-01 and
 checks the real day with datetime.date passed all 89 tests before and
-now fails 1, in the row parse_date. No test method is added or
+now fails 1, in the 2 rows on parse_date. No test method is added or
 removed.
