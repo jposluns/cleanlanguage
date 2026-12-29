@@ -1,14 +1,13 @@
-/* baseline.css 1.18.0: the shared stylesheet of the sites that use this template (the Atrium direction).
+/* baseline.css 1.20.0: the shared stylesheet of the sites that use this template (the Atrium direction).
    Newsreader for text and headings, Public Sans for labels and navigation, JetBrains Mono for code,
    Dancing Script for the signature; the fonts are declared in fonts.css.
    Scale: perfect fourth (1.333) on a 1.1875rem base. From 1.17.0, H2 sections and adjacent bands gain separator
-   hairlines (owner, 2026-12-04).
+   hairlines.
    Colour comes only from the tokens in palettes.css, the family tokens and the component tokens below; the site
    class on <html> is the only per-site switch. From 1.9.1 the family and component tokens are declared inside
    :where(), with no specificity, so that a site's own site-palette.css (loaded before this file) overrides any of
    them; tools/check_palette.py checks every override. From 1.17.3 the gold heading inks (--heading-fg,
-   --banner-ink and --band-dark-heading) are fixed fleet branding, which no site may override (owner ruling
-   2026-12-09 (17:35), panels Q-GOLD2 and Q-GOLD3 (18:08, 18:57), confirmed by the owner 19:14).
+   --banner-ink and --band-dark-heading) are fixed fleet branding, which no site may override.
    Specification: docs/site-template-spec.md. */
 
 /* Family signature tokens (the link-preview cards): gold and silver, checked at 4.5:1 or better on every site background in each mode;
@@ -46,39 +45,33 @@
   --band-dark-bg: var(--text); --band-dark-fg: var(--bg); --band-dark-heading: var(--banner-ink); --band-dark-link: var(--glow); --band-dark-focus: var(--bg);
   /* from 1.11.2: the warm inline ink (span.warm), site-settable; the gate holds it at 4.5:1 as text. */
   --ink-warm: var(--accent);
-  /* from 1.18.0: the statement's emphasis (.statement em), site-settable (owner, 2026-12-12 (09:22): visual
-     separation, accent emphasis by default, each project may choose). The statement's emphasized ending is set apart
-     from the title, in the site's accent by default; a site may set the token to the heading colour,
+  /* from 1.18.0: the statement's emphasis (.statement em), site-settable. The statement's emphasized ending is set
+     apart from the title, in the site's accent by default; a site may set the token to the heading colour,
      var(--heading-fg), in its site-palette.css. The gate holds it at 4.5:1 as text on --bg. */
   --statement-em-fg: var(--accent);
   /* from 1.11.3: the heading ink. Through 1.17.0 it coloured only the h2 and h3 headings of plain and tinted bands,
-     and a site could set it; from 1.17.3 (owner, 2026-12-05) it colours every page title and section heading (h1,
-     h2, h3 and .doc h4), so titles read in their own colour, distinct from body text. Every site block in
-     palettes.css declares it, light and dark, with one gold pair for every site (light #5c4900, dark #d1b55d, owner
-     ruling 2026-12-09 (17:35), panels Q-GOLD2 and Q-GOLD3 (18:08, 18:57), confirmed by the owner 19:14;
-     gen_palettes.py emits it); this file declares no value for it, and each colour declaration that reads it falls
+     and a site could set it; from 1.17.3 it colours every page title and section heading (h1, h2, h3 and .doc h4),
+     so titles read in their own colour, distinct from body text. Every site block in palettes.css declares it,
+     light and dark, with one gold pair for every site (light #5c4900, dark #d1b55d; gen_palettes.py emits it);
+     this file declares no value for it, and each colour declaration that reads it falls
      back to --text (var(--heading-fg, var(--text))). From 1.17.3 it is fixed fleet branding, not site-owned, like
-     --banner-ink and --band-dark-heading: the palette gate fails a site-palette.css that declares any of the three
-     (owner ruling 2026-12-09 (17:35), panels Q-GOLD2 and Q-GOLD3 (18:08, 18:57), confirmed by the owner 19:14).
+     --banner-ink and --band-dark-heading: the palette gate fails a site-palette.css that declares any of the three.
      Every heading of a dark band (h1, h2, h3 and .doc h4) keeps --band-dark-heading; an entry card's headings read
      --heading-fg on the card's own surface, inside a dark band too; the wide banner, in every variant (.banner-fill
      included), sets its title and tagline on the --banner-scrim backing over the picture, in --banner-ink (the pale
-     gold #d8c384, one value for every site, declared in every site block of palettes.css; owner ruling 2026-12-09
-     (17:35), panels Q-GOLD2 and Q-GOLD3 (18:08, 18:57), confirmed by the owner 19:14) and --banner-tagline
+     gold #d8c384, one value for every site, declared in every site block of palettes.css) and --banner-tagline
      (gate-checked, section 7.36), and the banner title reads --heading-fg on the narrow layout's panel. The gate
      holds it at 4.5:1 as text on --bg, --band-tint-bg, --box-bg, --surface-raised and --callout-bg (the source view
      and the banner's narrow panel paint --surface-raised directly, so a --box-bg override cannot stand in for it),
      and requires heading and body ink to be at least 5.0 apart in OKLab (x 100). A dark band's heading must be at
-     least 15.0 from the band's text in both schemes and 4.5:1 on the band; it is gold in both (owner ruling
-     2026-12-09 (17:35), panels Q-GOLD2 and Q-GOLD3 (18:08, 18:57), confirmed by the owner 19:14) and keeps its own
+     least 15.0 from the band's text in both schemes and 4.5:1 on the band; it is gold in both and keeps its own
      ink, independent of --heading-fg: in light mode it reads the pale gold --banner-ink (1.17.0 read the paler
      --glow), so it stands out from the band's pale text, and in dark mode it is the dark gold #d1b55d, declared
      below as the band's own value (1.17.0 read --accent). */
 }
 @media (prefers-color-scheme: dark) { :where(:root:not([data-scheme="light"])) { --chip-unavailable-bg: var(--bg); --chip-unavailable-border: var(--rule-strong); } }
 /* From 1.11.0, the dark band in dark mode: a well below the page in --surface-sunken, with the page's own text colours;
-   from 1.17.3 (owner ruling 2026-12-09 (17:35), panels Q-GOLD2 and Q-GOLD3 (18:08, 18:57), confirmed by the owner
-   19:14) its headings are the dark gold #d1b55d, no longer --accent. The band keeps its own ink,
+   from 1.17.3 its headings are the dark gold #d1b55d, no longer --accent. The band keeps its own ink,
    independent of --heading-fg (the same gold value, never a reference to it), so a heading rule cannot move it. */
 @media (prefers-color-scheme: dark) { :where(:root:not([data-scheme="light"])) { --band-dark-bg: var(--surface-sunken); --band-dark-fg: var(--text); --band-dark-heading: #d1b55d; --band-dark-link: var(--link); --band-dark-focus: var(--focus); } }
 :where(:root[data-scheme="dark"]) { --band-dark-bg: var(--surface-sunken); --band-dark-fg: var(--text); --band-dark-heading: #d1b55d; --band-dark-link: var(--link); --band-dark-focus: var(--focus); }
@@ -104,12 +97,12 @@ body {
 }
 ::selection { background: var(--selection); color: var(--text); }
 
-/* Text wrapping (from 1.17.0, owner D-495): running text reduces single-word last lines (text-wrap: pretty;
+/* Text wrapping (from 1.17.0): running text reduces single-word last lines (text-wrap: pretty;
    the browser's wrapping heuristic decides) and headings balance their lines (text-wrap: balance), as
    progressive enhancements; a browser without text-wrap keeps today's wrapping. The landing index titles
    (.entries .t) balance too, and above 1000 px the short descriptions (.entries .d) do as well (the min-width
    block below): they are display lines of a few words, where a lone last word shows most; at 1000 px and below
-   the descriptions wrap pretty instead, so they fill their narrower column (the round-4 review). :where() adds
+   the descriptions wrap pretty instead, so they fill their wider column. :where() adds
    no specificity, so every existing rule still wins. The hero
    statement is excluded from both: its line break is measured and set per site by --sw (the statement rules below). */
 :where(p:not(.statement), li, dt, dd, blockquote, figcaption, .callout, .lead, .note > div, .entries .d) { text-wrap: pretty; }
@@ -241,7 +234,7 @@ a:hover { color: var(--link-hover); text-decoration-color: currentColor; }
    Used by the site plan, the family footer, the scope paragraph and every stand-alone block. */
 .region { display: grid; grid-template-columns: var(--label-col) minmax(0, 1fr); gap: 0.4rem 2.5rem; padding: 0 0 2.6rem; align-items: start; }
 .region > .lbl { padding-top: 0.5rem; }
-/* From 1.17.3 a region's label is the region's heading (owner, 2026-12-06: the landing page's Start here, What it
+/* From 1.17.3 a region's label is the region's heading (the landing page's Start here, What it
    gives you and About this project): it reads --heading-fg, in a colour apart from the muted tile descriptions
    and links and from the body text, and keeps the region's spacing above it. A dark band's rule below sets it
    in the band's heading ink. */
@@ -263,7 +256,7 @@ a:hover { color: var(--link-hover); text-decoration-color: currentColor; }
 
 /* Document page: label column, text column, contents rail */
 .doc { display: grid; grid-template-columns: var(--label-col) minmax(0, 1fr) var(--railw); gap: 0 clamp(2rem, 3vw, 4rem); padding: 0.6rem 0 2rem; align-items: start; }
-/* Line width (from 1.17.0, owner ruling of 2026-12-04 6:15 pm, reversing the 72ch reading measure of 1.11.0):
+/* Line width (from 1.17.0, reversing the 72ch reading measure of 1.11.0):
    text runs the full width of its column on every page, like tables and cards, with the page gutter as the only
    side margin, so no paragraph stops short of the other blocks. The reading-measure caps of 1.11.0 to 1.16.0 and
    the .measure-wide, .measure-narrow and .measure-read classes are removed; .measure-full stays as a harmless
@@ -290,7 +283,7 @@ a:hover { color: var(--link-hover); text-decoration-color: currentColor; }
    mistaken for the 1.25rem Newsreader body text beside it. */
 .doc h4 { font: 700 1.1rem/1.4 "Public Sans", system-ui, sans-serif; margin: 1.4rem 0 0.4rem; }
 :is(.doc, .doc > section, .doc > article) > .lbl + h1, :is(.doc, .doc > section, .doc > article) > .lbl + h3 { margin-top: 0; }
-/* Section separator (from 1.17.0, owner, 2026-12-04): a hairline rule and spacing before each H2 section. On wide
+/* Section separator (from 1.17.0): a hairline rule and spacing before each H2 section. On wide
    screens the section label and the heading each carry the line at the top of their shared grid row, as two
    aligned segments, one over the label and one over the heading, with the column gutter between them; the
    label's extra 0.6rem keeps its text aligned with the heading as before.
@@ -323,7 +316,7 @@ a:hover { color: var(--link-hover); text-decoration-color: currentColor; }
 .region ol.num { padding-left: 0; list-style: none; counter-reset: c; margin: 0; }
 .region ol.num > li { counter-increment: c; position: relative; padding-left: 2.6rem; margin-bottom: 0.9rem; }
 .region ol.num > li::before { content: counter(c); position: absolute; left: 0; top: 0.12rem; font: 400 0.95rem/1.6 "Newsreader", serif; color: var(--accent); font-variant-numeric: lining-nums; }
-/* --para-gap (from 1.13.0, D-097): the space under a paragraph, list, definition list, quotation or details block in a
+/* --para-gap (from 1.13.0): the space under a paragraph, list, definition list, quotation or details block in a
    document, default 1.1rem. A site may lower it in its site.css; max(0px, min()) keeps every spacing token between 0
    and its default, so a larger value has no effect and a negative one gives 0. Unset, nothing changes. --file-line-gap
    is set by the template only, on the file line of a download block (below), so that a paragraph rule that sets the
@@ -423,8 +416,8 @@ pre code { background: none; padding: 0; font-size: inherit; }
 
 /* Tables: header hairline only, tracked header, 0.6rem row padding. A table wider than its wrapper scrolls inside it;
    from 1.17.3 (prepared as 1.17.2) a long code token may wrap inside its own cell in any table (the td code rule below), and the
-   wrapper shows an edge shadow on each side where columns continue (secureconfig's fleet report of 2026-12-05:
-   the checklist's Command column at 390 px scrolled with no cue). The shadow is the masthead navigation's
+   wrapper shows an edge shadow on each side where columns continue (before this, a checklist's
+   Command column at 390 px scrolled with no cue). The shadow is the masthead navigation's
    device, CSS only: the cover gradients (background-attachment: local) slide with the content and hide the
    scroll-anchored shadow gradients at an end the reader has reached, so a table that fits shows nothing; both
    schemes read the tokens from the palette. The covers read the surface the table sits on through
@@ -636,7 +629,7 @@ dl.record:not(.entry-card) + p:where(:not(.lbl)), dl.record:not(.entry-card) + u
 :where(:is(.doc, .doc > section, .doc > article) > dl.record:not(.entry-card)) + p.lbl.sec,
 :where(:is(.doc, .doc > section, .doc > article) > dl.record:not(.entry-card)) + p.lbl.sec + h2,
 :is(.doc, .doc > section, .doc > article) > :where(dl.record:not(.entry-card)) + h2 { margin-top: max(0px, min(var(--para-gap, 1.1rem), 1.1rem)); }
-/* Entry card (from 1.17.3, prepared as 1.17.1, the aiqt.ai UX revision, item 6): a record list in a card, for disclosure entries,
+/* Entry card (from 1.17.3, prepared as 1.17.1): a record list in a card, for disclosure entries,
    on the card-grid tokens, so each theme reads the colours from its own palette. The card carries its own text
    colour, and inside a dark band its links keep the page's link, hover and focus colours, and its .lbl and .meta
    lines keep the card's muted colour, because the card paints the raised surface, not the band: the band's
@@ -663,7 +656,7 @@ dl.record.entry-card { padding: 1.1rem 1.2rem; margin: 0.4rem 0 1.6rem; color: v
 .band-tint .pair .before { background: var(--pair-before-bg-on-tint); }
 .pair .lbl { margin-bottom: 0.5rem; }
 .pair .after .lbl { color: var(--accent); }
-/* .pair-stack (from 1.11.0, owner, 2026-11-06): the 2 boxes one above the other at every width, each as tall as its own
+/* .pair-stack (from 1.11.0): the 2 boxes one above the other at every width, each as tall as its own
    content, for a short original and a long answer (an inbound message and a reply). A code block in a stacked box
    takes the box's width with no extra margin. Without the class a pair is side by side from 1001 px, as before. */
 @media (min-width: 1001px) { .pair.pair-stack { grid-template-columns: minmax(0, 1fr); gap: 1rem; } }
@@ -677,7 +670,7 @@ dl.record.entry-card { padding: 1.1rem 1.2rem; margin: 0.4rem 0 1.6rem; color: v
 .pair-stack .before:has(> .msg) { background: var(--pair-after-bg); }
 
 /* Download and checksum block */
-/* Spacing (from 1.13.0, D-097). In the document grid the block is a grid item, so until 1.12.4 the margin under its
+/* Spacing (from 1.13.0). In the document grid the block is a grid item, so until 1.12.4 the margin under its
    last line did not collapse into the margin under the block and the 2 added up (43.2 px under a file line). The last
    line now ends flush with the block, so the space under the block is --download-after alone (default 1.6rem, kept
    between 0 and that default); the space under the file line, where more lines follow it, is --download-line-gap (its
@@ -691,6 +684,8 @@ dl.record.entry-card { padding: 1.1rem 1.2rem; margin: 0.4rem 0 1.6rem; color: v
 .download .file a { text-decoration-color: var(--brand); text-decoration-thickness: 2px; }
 .download .size { margin: 0.3rem 0 0.9rem; }
 .download code.sum, .hashcheck code.sum { display: block; background: var(--code-bg); padding: 0.9rem 1rem; border-radius: 0.3rem; font-size: 0.85rem; overflow-wrap: anywhere; white-space: normal; margin: 0 0 0.9rem; }
+/* The one-line checksum (from 1.19.0): any code.sum that is a direct child of a p in a download block or a hash check is drawn inline, whether or not that p holds a label, so a plain p holding a label and the value renders on one line where it fits; on a narrow screen the value wraps rather than overflowing. */
+.download p > code.sum, .hashcheck p > code.sum { display: inline; padding: 0.1rem 0.35rem; margin: 0; overflow-wrap: anywhere; }
 .download pre { margin: 0; font-size: 0.8rem; padding: 0.9rem 1rem; }
 .doc .download > :last-child { margin-bottom: 0; }
 /* The primary download (from 1.18.0, specification 7.11): the file link of an install page's one main download,
@@ -753,8 +748,8 @@ dl.record.entry-card { padding: 1.1rem 1.2rem; margin: 0.4rem 0 1.6rem; color: v
 .srcview pre { margin: 0; }
 .srcview .view { background: var(--surface-raised); border-radius: 0.3rem; padding: 1.3rem 1.4rem; font-size: 0.95rem; }
 .srcview .view .gen { font: 400 0.78rem/1.5 "Public Sans", system-ui, sans-serif; color: var(--text-muted); margin: 0 0 0.8rem; }
-/* The view's h4 is a .doc h4, a section heading, so from 1.17.3 it reads --heading-fg (owner, 2026-12-05;
-   --text through 1.17.0): this rule outweighs the zero-specificity heading rule below, so it names the ink itself.
+/* The view's h4 is a .doc h4, a section heading, so from 1.17.3 it reads --heading-fg
+   (--text through 1.17.0): this rule outweighs the zero-specificity heading rule below, so it names the ink itself.
    The view paints --surface-raised (--box-bg), a surface the gate checks the heading ink on. */
 .srcview .view h4 { font: 500 0.72rem/1.4 "Public Sans", system-ui, sans-serif; letter-spacing: 0.2em; text-transform: uppercase; margin: 0 0 0.6rem; color: var(--heading-fg, var(--text)); }
 .srcview .view ul { margin: 0; padding: 0; list-style: none; }
@@ -779,19 +774,18 @@ dl.record.entry-card { padding: 1.1rem 1.2rem; margin: 0.4rem 0 1.6rem; color: v
    stray metadata; fit-content keeps it as wide as its links and max-width keeps it inside its column. */
 .region .about { width: fit-content; max-width: 100%; padding: 0.6rem 1rem; background: var(--box-bg); border: 1px solid var(--box-border); border-radius: 0.5rem; }
 
-/* Bands (from 1.11.0, owner, 2026-11-06): full-width sections that give a page an alternating rhythm. A band is a
+/* Bands (from 1.11.0): full-width sections that give a page an alternating rhythm. A band is a
    direct child of <main> and holds its own .wrap: <section class="band band-tint"><div class="wrap">...</div></section>.
    .band is plain (the page background), .band-tint sits on --band-tint-bg (by default --surface-sunken), and
    .band-dark inverts the colours: in light mode --text becomes the ground and --bg the text, in dark mode the band
    sits below the page on --surface-sunken in the page's own colours. A dark band holds headings, paragraphs, lists and
    links only; its colours are component tokens the palette gate checks on every site.
-   Colours a site may set in site-palette.css with no template change (from 1.11.0, owner, 2026-11-06), each checked
+   Colours a site may set in site-palette.css with no template change (from 1.11.0), each checked
    by the palette gate: the bands (--band-tint-bg, --band-dark-* except --band-dark-heading, which from 1.17.3 is
-   fixed fleet branding, owner ruling 2026-12-09 (17:35), panels Q-GOLD2 and Q-GOLD3 (18:08, 18:57), confirmed by
-   the owner 19:14), the banner frame (--banner-from, --banner-to), the before-and-after
+   fixed fleet branding), the banner frame (--banner-from, --banner-to), the before-and-after
    boxes (--pair-before-bg, --pair-before-bg-on-tint for a before box on a tinted band, --pair-after-bg,
    --pair-panel-bg for the inner message or code panel) and the card grid (--box-bg, --box-border). */
-/* --band-pad (from 1.11.1, requested by vendorreplies.ai): a site may set the bands' top and bottom spacing in its
+/* --band-pad (from 1.11.1): a site may set the bands' top and bottom spacing in its
    site.css; unset, the 1.11.0 spacing applies. */
 .band { padding: var(--band-pad, clamp(2.2rem, 5vw, 4rem)) 0; }
 /* From 1.17.0 a hairline separates adjacent bands, so each full-width section is bounded, not only spaced. */
@@ -799,7 +793,7 @@ dl.record.entry-card { padding: 1.1rem 1.2rem; margin: 0.4rem 0 1.6rem; color: v
 .band-tint { background: var(--band-tint-bg); }
 .band-dark { background: var(--band-dark-bg); color: var(--band-dark-fg); }
 /* From 1.17.3 every heading level a dark band can carry keeps the band's own heading ink: h1 and .doc h4 join
-   h2 and h3 (owner, 2026-12-05; through 1.17.0 only h2 and h3 were recoloured, the levels section 7.37 allows a
+   h2 and h3 (through 1.17.0 only h2 and h3 were recoloured, the levels section 7.37 allows a
    dark band, so an h1 or .doc h4 there fell back to the band's body colour). The entry-card rule above, with
    higher specificity, keeps a card's h2 and h3 on --heading-fg over the card's own raised surface. */
 .band-dark :is(h1, h2, h3), .doc h4:is(.band-dark *) { color: var(--band-dark-heading, #fff); }
@@ -812,12 +806,11 @@ dl.record.entry-card { padding: 1.1rem 1.2rem; margin: 0.4rem 0 1.6rem; color: v
 .band-dark .lbl, .band-dark .meta { color: var(--band-dark-fg); }
 .band-dark a { color: var(--band-dark-link); }
 .band-dark a:focus-visible { outline-color: var(--band-dark-focus); }
-/* From 1.11.3 (requested by vendorreplies.ai, owner, 2026-11-07) the h2 and h3 headings of plain and tinted bands
-   read --heading-fg. From 1.17.3 (owner, 2026-12-05) every page title and section heading reads it: h1, h2, h3 and
+/* From 1.11.3 the h2 and h3 headings of plain and tinted bands
+   read --heading-fg. From 1.17.3 every page title and section heading reads it: h1, h2, h3 and
    .doc h4, on plain pages, on plain and tinted bands and on the raised card surfaces (.boxes h3, the entry card
    and the source view's h4, each named in its own rule), in the gold every site block of palettes.css declares
-   (one pair for every site, owner ruling 2026-12-09 (17:35), panels Q-GOLD2 and Q-GOLD3 (18:08, 18:57), confirmed
-   by the owner 19:14), distinct from body text. :where() keeps the specificity at
+   (one pair for every site), distinct from body text. :where() keeps the specificity at
    zero, so every deliberate heading colour still wins the cascade. The two guards defer to explicit rules
    elsewhere: the :not(.band-dark *) guard leaves every heading of a dark band (h1, h2, h3 and .doc h4) to the
    .band-dark rules above, which set --band-dark-heading, the band's own gate-checked ink, while the entry-card
@@ -826,9 +819,9 @@ dl.record.entry-card { padding: 1.1rem 1.2rem; margin: 0.4rem 0 1.6rem; color: v
    picture (gate-checked, section 7.36, in every variant, .banner-fill included) and to --heading-fg on the narrow
    layout's --surface-raised panel. */
 :where(h1, h2, h3, .doc h4):where(:not(.band-dark *)):where(:not(.banner-text *)) { color: var(--heading-fg, var(--text)); }
-/* Clear space above section headings (owner, 2026-12-05). The :where() rules give a heading in ordinary flow,
-   outside a document grid, at least a 1.5rem top margin and never less than the browser's own (owner, 2026-12-07:
-   the rule must never reduce a larger margin): max() keeps the default 0.83em of an h2 and 1em of an h3 where
+/* Clear space above section headings. The :where() rules give a heading in ordinary flow,
+   outside a document grid, at least a 1.5rem top margin and never less than the browser's own (the rule must
+   never reduce a larger margin): max() keeps the default 0.83em of an h2 and 1em of an h3 where
    that is larger (a 30 px demo-page h2 keeps its 24.9 px), and at zero specificity they yield to every margin
    set below or elsewhere in the stylesheet. A
    document grid section gains the same 1.5rem above its hairline: beside its label on wide screens (label and
@@ -847,7 +840,7 @@ dl.record.entry-card { padding: 1.1rem 1.2rem; margin: 0.4rem 0 1.6rem; color: v
 :is(.doc.left-rail, .doc.left-rail > section, .doc.left-rail > article) > .lbl.sec:not(.first) { margin-top: 3.2rem; }
 .band > .wrap > :first-child, .band .doc > :first-child { margin-top: 0; }
 
-/* Card grid (from 1.11.0, owner, 2026-11-06): a list of short boxes set side by side, as many as fit at 15rem or wider
+/* Card grid (from 1.11.0): a list of short boxes set side by side, as many as fit at 15rem or wider
    (3 on a desktop column), stacking on phones. <ul class="boxes">, or <ol class="boxes boxes-numbered"> for numbered
    steps; each <li> may open with an <h3>. */
 .boxes { list-style: none; margin: 0.4rem 0 1.6rem; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem; counter-reset: bx; }
@@ -859,16 +852,43 @@ dl.record.entry-card { padding: 1.1rem 1.2rem; margin: 0.4rem 0 1.6rem; color: v
 .boxes-numbered > li { counter-increment: bx; }
 .boxes-numbered > li::before { content: counter(bx); display: inline-block; min-width: 1.9rem; margin-bottom: 0.5rem; padding: 0.15rem 0.5rem; border: 1px solid var(--rule-strong); border-radius: 999px; font: 700 0.95rem/1.4 "Public Sans", system-ui, sans-serif; color: var(--accent); text-align: center; }
 
-/* Banner (from 1.11.0, owner, 2026-11-06): an optional full-width picture at the top of a page, under the masthead,
+/* The install page (from 1.20.0, reference/install.html): the cards that hold a choice, the command lines, the large
+   download button, the text blocks to paste and the table of assistants. Each rule asks for a class of that page
+   (.choices or .where), so no other page changes. Colours come from the palette tokens. */
+.boxes.choices { grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); }
+.choices > li { display: flex; flex-direction: column; container-type: inline-size; }
+.doc .choices :is(h2, h3) { font: 700 1.4rem/1.3 "Public Sans", system-ui, sans-serif; margin: 0 0 0.3rem; }
+.choices p { margin: 0 0 0.9rem; }
+.choices .opt { margin: 0.5rem 0; }
+/* A command and its copy button in one box. The text size follows the width of the card, so that a command of up to
+   40 characters stays on one line; below 0.7rem it wraps instead. The button moves under the command where both do
+   not fit side by side. */
+.choices .oneline { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0 0 0.5rem; padding: 0.55rem 0.9rem; font-size: clamp(0.7rem, calc((100cqw - 1.8rem) / 24.2), 0.84rem); }
+.choices .oneline .copy { position: static; margin-left: auto; }
+/* A text to paste: it scrolls inside its box, and its copy button stands under it. */
+.choices .asktext { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 0.6rem; margin: 0; padding: 0.8rem 0.9rem; font-size: 0.84rem; }
+.choices .asktext code { display: block; max-height: 15rem; overflow-y: auto; }
+.choices .asktext .copy { position: static; align-self: flex-end; }
+.choices .btn.inline { flex: 1 0 auto; display: flex; align-items: center; justify-content: center; min-height: 4.5rem; margin: 0; padding: 1rem 1.2rem; border-color: var(--accent); border-radius: 0.5rem; background: var(--accent); color: var(--on-accent); font-size: 1.15rem; font-weight: 600; line-height: 1.3; letter-spacing: 0; text-transform: none; text-align: center; }
+.choices .btn.inline:hover { background: var(--text); border-color: var(--text); color: var(--bg); }
+.where { max-width: 50rem; }
+.where thead th:first-child { width: 42%; }
+.where thead th:nth-child(2) { width: 24%; }
+.where tbody th { padding-top: 1.5rem; padding-bottom: 0.4rem; color: var(--accent); }
+.where td:first-child { font-weight: 600; }
+@media (max-width: 600px) { .where :is(th, td):not(:last-child) { padding-right: 0.7rem; } .where th { letter-spacing: 0.1em; } }
+/* On paper nothing scrolls, so a text to paste prints whole; the button prints as an outline. */
+@media print { .choices .asktext code { max-height: none; overflow: visible; } .choices .btn.inline { background: none; color: var(--accent); } }
+
+/* Banner (from 1.11.0): an optional full-width picture at the top of a page, under the masthead,
    with the page's title and a tagline set over it. Markup:
      <header class="banner" data-text="start|centre|end"><picture>...<img src="..." alt="..." width="..." height="..."></picture>
        <div class="banner-text"><h1>Title</h1><p class="banner-tagline">Tagline</p></div></header>
    The picture is framed by a band in --banner-from and --banner-to (component tokens, by default the site's --brand
    and --accent; a site may set its own in site-palette.css). The text sits over the picture in the third that
-   data-text names (start by default). From 1.17.3 (owner, 2026-12-05: the heading rule allows no banner exception)
+   data-text names (start by default). From 1.17.3 (the heading rule allows no banner exception)
    the title and the tagline each sit on a solid --banner-scrim backing, the title in --banner-ink (from 1.17.3 the
-   pale gold #d8c384, one value for every site, declared in every site block of palettes.css, owner ruling
-   2026-12-09 (17:35), panels Q-GOLD2 and Q-GOLD3 (18:08, 18:57), confirmed by the owner 19:14; this file declares
+   pale gold #d8c384, one value for every site, declared in every site block of palettes.css; this file declares
    no value for it, and the title's colour declaration falls back
    to #fff, var(--banner-ink, #fff)) and the tagline in --banner-tagline, a softer,
    still readable tint, so the title is visibly distinct from the tagline by colour as well as by scale and weight
@@ -877,10 +897,9 @@ dl.record.entry-card { padding: 1.1rem 1.2rem; margin: 0.4rem 0 1.6rem; color: v
    wide title ink at least 5.0 from --text (through 1.17.0 the text sat directly on the picture in white with a dark
    shadow, and its contrast was left to the site's banner review). --banner-tagline and --banner-scrim are
    site-settable in site-palette.css, gate-checked like the rest; --banner-ink is fixed fleet branding, not
-   site-owned, and the palette gate fails a site-palette.css that declares it (owner ruling 2026-12-09 (17:35),
-   panels Q-GOLD2 and Q-GOLD3 (18:08, 18:57), confirmed by the owner 19:14). Below 52rem
+   site-owned, and the palette gate fails a site-palette.css that declares it. Below 52rem
    of width the text moves under the picture, on a --surface-raised panel inside the frame, in --text, with the title
-   in --heading-fg (from 1.17.3, owner, 2026-12-05; --text through 1.17.0), so the title stays distinct from the
+   in --heading-fg (from 1.17.3; --text through 1.17.0), so the title stays distinct from the
    tagline on the panel too. A page with a banner keeps its <h1> in the banner and has no .hero. */
 :where(:root) { --banner-from: var(--brand); --banner-to: var(--accent); --banner-scrim: #15181c; --banner-tagline: #b8c2cc; }
 .banner { position: relative; margin: 0; padding: clamp(0.6rem, 1.6vw, 1.2rem); background: linear-gradient(135deg, var(--banner-from) 0%, var(--banner-to) 100%); }
@@ -938,7 +957,7 @@ dl.record.entry-card { padding: 1.1rem 1.2rem; margin: 0.4rem 0 1.6rem; color: v
 .family .slice-4:first-child { background: linear-gradient(90deg, var(--rainbow-4) 0%, var(--rainbow-4) 80%, var(--rainbow-join-4) 100%); } .family .slice-4:last-child { background: linear-gradient(90deg, var(--rainbow-join-3) 0%, var(--rainbow-4) 20%, var(--rainbow-4) 100%); }
 .family .slice-5:first-child { background: linear-gradient(90deg, var(--rainbow-5) 0%, var(--rainbow-5) 80%, var(--rainbow-join-5) 100%); } .family .slice-5:last-child { background: linear-gradient(90deg, var(--rainbow-join-4) 0%, var(--rainbow-5) 20%, var(--rainbow-5) 100%); }
 .family .slice-6:first-child { background: linear-gradient(90deg, var(--rainbow-6) 0%, var(--rainbow-6) 80%, var(--rainbow-join-6) 100%); } .family .slice-6:last-child { background: linear-gradient(90deg, var(--rainbow-join-5) 0%, var(--rainbow-6) 20%, var(--rainbow-6) 100%); }
-/* The seventh card (from 1.11.0, owner, 2026-11-06): vendorreplies.ai, <li class="slice slice-vr">, is always the last
+/* The seventh card (from 1.11.0): vendorreplies.ai, <li class="slice slice-vr">, is always the last
    project card, after the 6 rotated rainbow cards, on every site including its own. Its band is CONAN's silver: the
    last rainbow card fades into it, it carries a highlight, and the grey tail starts from it. The :has() rules need
    Chromium 105, Safari 15.4 or Firefox 121; an older browser keeps the 1.10.0 colours, with the seventh card's band in
@@ -956,7 +975,7 @@ dl.record.entry-card { padding: 1.1rem 1.2rem; margin: 0.4rem 0 1.6rem; color: v
 .family .card:hover, .family .sig:hover { box-shadow: inset 0 -3px 0 var(--gold-rule); }
 .family .card img { width: var(--tile-logo); height: var(--tile-logo); display: block; flex: none; }
 .family .card .tld { color: var(--gold); }
-/* The current site's tile carries the gold line under its whole width at every stage (owner, 2026-11-06, from 1.11.1;
+/* The current site's tile carries the gold line under its whole width at every stage (from 1.11.1;
    until 1.11.0 a 2 px line under the name alone while the names showed). */
 .family .card[aria-current="page"] { box-shadow: inset 0 -3px 0 var(--gold-rule); }
 .family .tail .card { width: var(--tile); justify-content: center; padding: 0.3rem; }
@@ -968,7 +987,7 @@ dl.record.entry-card { padding: 1.1rem 1.2rem; margin: 0.4rem 0 1.6rem; color: v
 /* Stage B (1.0.0 to 1.10.0: names kept at scaled sizes from 1040 to 1399 px) is removed in 1.11.0: 7 names clip at
    every scaled size below 1493 px of content width. From 1.11.1 the bar is compact (2.75rem tiles, so every target stays
    44 px tall; 1.9rem logos; 0.85rem names) and stage A starts at 1160 px, which a 1280 px window gives even with a
-   scroll bar (owner, 2026-11-06: names on desktop screens from 1280 px). From 1.15.1 (D-174) the 3 marks are
+   scroll bar (owner, 2026-11-06: names on desktop screens from 1280 px). From 1.15.1 the 3 marks are
    var(--mark) at every stage (measured for 1.15.1: the names fit from a 1125 px footer, 34 px to spare at the
    1159 px threshold). In stage A the 3 marks sit close together
    beside the signature under 1 band that fades from the last project card's colour to grey, and the signature drops
@@ -1058,17 +1077,28 @@ ol.clauses p { margin: 0; }
 .region + .region { padding-top: 0; }
 hr.space { border: 0; margin: 0; height: 2.4rem; }
 
-/* Entry points: 1 row of equal tiles, numeral above title, metadata under the title; the landing page's only navigation list */
-.entries { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1rem 2.2rem; counter-reset: e; }
-.entries li { counter-increment: e; }
-.entries a { display: flex; flex-direction: column; align-items: flex-start; text-decoration: none; color: var(--text); padding: 0.3rem 0; }
-.entries a::before { content: counter(e); font: 300 2.3rem/1 "Newsreader", serif; color: var(--accent); font-variant-numeric: lining-nums; margin-bottom: 0.45rem; }
-.entries .t { font: 600 1.4rem/1.2 "Newsreader", serif; }
+/* Entry points, the cards of the landing page, each a link with a faint border. Above 1000 px: 1 row of equal cards, 1rem
+   apart, all as high as the highest. At 1000 px and below: one above the other, 0.8rem apart, each as high as its own
+   text (the change is in the 1000 px block near the end of this file). In a card: the
+   title, then the metadata where there is some, then 1 line. From 1.20.0 no number stands before a card, and the title is
+   in --gold, the gold of the .ai in the wordmark. On a tinted band it is in --heading-fg, the gold of the headings,
+   because --gold has less than 4.5:1 there in light mode. The list may be
+   an ol or a ul: both look the same, and a screen reader still gives the place of each card in the list. In a narrow
+   card (4 cards in a window just above 1000 px) the title is smaller, so that a long project name stays whole ("CleanLanguage"
+   is 6.9 em wide, hence the 7); a word that is still too long, as with 5 cards there, breaks inside its card. */
+.entries { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1rem; }
+.entries li { display: grid; grid-template-columns: minmax(0, 1fr); container-type: inline-size; }
+.entries a { display: flex; flex-direction: column; align-items: flex-start; text-decoration: none; color: var(--text); overflow-wrap: anywhere; padding: 1rem 1.1rem 1.1rem; border: 1px solid var(--rule); border-radius: 4px; }
+.entries .t { font: 600 1.4rem/1.2 "Newsreader", serif; font-size: clamp(1rem, calc((100cqw - 2.3rem) / 7), 1.4rem); color: var(--gold); }
+:where(.band-tint) .entries .t { color: var(--heading-fg, var(--text)); }
 .entries .n { font: 400 0.8rem/1.6 "JetBrains Mono", ui-monospace, monospace; color: var(--text-muted); margin-top: 0.15rem; }
 .entries .d { font: 400 1.05rem/1.45 "Public Sans", system-ui, sans-serif; color: var(--text-muted); margin-top: 0.4rem; }
-.entries:has(li:nth-child(5)) .t { font-size: 1.2rem; }
+.entries:has(li:nth-child(5)) .t { font-size: 1.2rem; font-size: clamp(1rem, calc((100cqw - 2.3rem) / 7), 1.2rem); }
 .entries:has(li:nth-child(5)) .d { font-size: 0.95rem; }
+.entries a:hover { border-color: var(--rule-strong); }
 .entries a:hover .t { color: var(--link-hover); }
+/* A paragraph straight after the list keeps its distance from the cards, at every width. */
+.entries:has(+ p) { margin-bottom: 1.4rem; }
 
 /* Figures: a row of large numbers, the visual anchor of a reference page */
 .figures { display: flex; flex-wrap: wrap; gap: 1rem 3rem; margin: 0.2rem 0 1.4rem; }
@@ -1128,7 +1158,7 @@ mark.marker { color: inherit; padding: 0 0.08em; background: linear-gradient(tra
   .navmenu { position: static; }
   .navmenu-panel { inset-inline: var(--pad); inline-size: auto; max-inline-size: none; }
   .brand { margin-right: 0; }
-  /* Stacked-masthead navigation (from 1.17.0, owner, 2026-12-04): wherever the links sit on their own full-width
+  /* Stacked-masthead navigation (from 1.17.0): wherever the links sit on their own full-width
      row (1000 px and below), the navigation wraps onto additional rows instead of scrolling, and long links may
      break within words; no cue is needed; the scroll shadows go with the scrolling.
      Above 1000 px the single scrolling row and its edge shadows are unchanged. The links give up their nowrap
@@ -1161,10 +1191,7 @@ mark.marker { color: inherit; padding: 0 0.08em; background: linear-gradient(tra
   .hero { padding-right: 0; }
   .statement { font-size: clamp(2.4rem, 98cqw / var(--sw), 3.2rem); }
   .plan.three { columns: 2; }
-  .entries { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); gap: 0.6rem 0; }
-  .entries a { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr); grid-template-areas: "n t" "n m" "n d"; column-gap: 0.4rem; }
-  .entries a::before { grid-area: n; margin: 0; }
-  .entries .t { grid-area: t; } .entries .n { grid-area: m; } .entries .d { grid-area: d; }
+  .entries { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); gap: 0.8rem 0; }
   :is(.doc, .doc > section, .doc > article) > .next { grid-column: 1; }
 }
 @media (min-width: 1001px) {
@@ -1175,11 +1202,11 @@ mark.marker { color: inherit; padding: 0 0.08em; background: linear-gradient(tra
      line. Beside a paragraph the label takes the paragraph's first-line offset instead. Stacked labels (1000 px
      and below, and left-rail pages) keep their spacing. */
   .doc:not(.left-rail) .lbl.blk:has(+ p) { padding-top: 0.55rem; }
-  /* First heading of a band (from 1.17.0, the round-3 review): the h2 after a .lbl.first draws no hairline of its
+  /* First heading of a band (from 1.17.0): the h2 after a .lbl.first draws no hairline of its
      own (the rule at the end of the file), so it keeps the 1.16.0 offset beside its label here. Scoped off
-     left-rail pages (the round-4 review), whose stacked .lbl + h2 keeps its 1.16.0 zero offset. */
+     left-rail pages, whose stacked .lbl + h2 keeps its 1.16.0 zero offset. */
   :is(.doc:not(.left-rail), .doc:not(.left-rail) > section, .doc:not(.left-rail) > article) > .lbl.first + h2 { margin-top: 1.2rem; }
-  /* Landing descriptions (from 1.17.0, the round-4 review): balanced only here, where each tile gives its
+  /* Landing descriptions (from 1.17.0): balanced only here, where each card gives its
      description a short display line; at 1000 px and below the base pretty rule lets it fill the column. */
   .entries .d { text-wrap: balance; }
 }
@@ -1247,7 +1274,7 @@ mark.marker { color: inherit; padding: 0 0.08em; background: linear-gradient(tra
    every width. */
 :is(.doc, .doc > section, .doc > article) > .control + .lbl.sec, :is(.doc, .doc > section, .doc > article) > .control + .lbl.sec + h2, :is(.doc, .doc > section, .doc > article) > .control + h2 { border-top: 0; }
 
-/* First heading of a band (from 1.17.0, the round-3 review): an h2 directly after a .lbl.first label draws no
+/* First heading of a band (from 1.17.0): an h2 directly after a .lbl.first label draws no
    section hairline and gives its padding up, at every width, so a band page keeps the 1.16.0 band look with no
    markup change; the band hairline (or the band's own edge) is the separator. Placed last, like the control rule
    above, so it wins at every width. */
@@ -1272,6 +1299,11 @@ mark.marker { color: inherit; padding: 0 0.08em; background: linear-gradient(tra
    the heat steps and the group tags; the preset selectors name the contexts whose display rules they must
    outrank. */
 @media print {
+  /* From 1.20.0 the Copy buttons and the light and dark switch stay off the paper. The colours of a page that a reader
+     switched to dark are the light ones there: scheme.js sets the choice aside while the browser prints. */
+  .copy, .scheme { display: none; }
+  /* From 1.20.0 a long prompt prints whole: on paper nothing scrolls. */
+  .prompt-block { max-height: none; overflow: visible; }
   .navmenu-panel { display: none; }
   .navmenu > summary::after { content: none; }
   .tablewrap, .tablewrap.bounded, .tablewrap:has(> table.sticky) { max-height: none; overflow: visible; }

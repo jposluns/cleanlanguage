@@ -370,7 +370,7 @@ longest_first=(
   "python3 -I tools/test-check-flow-mode.py"
   "python3 -I tools/test-page-metadata.py"
   "bash tools/test-version-selectors.sh"
-  "python3 -I tools/test-release-package-dist.py TraceReaderTests"
+  "python3 -I tools/test-release-package-dist.py TraceReaderTests ChecksumFormTests"
   "python3 -I tools/test-run-all-checks.py"
   "bash tools/test-ci-status.sh"
   "python3 -I tools/test-install-page.py"
@@ -461,7 +461,7 @@ run python3 -I tools/test-skill-version-consumers.py
 run python3 -I tools/test-release-skill-workflow.py
 run python3 -I tools/test-release-package-dist.py DistTests
 run python3 -I tools/test-release-package-dist.py DistSignalTests
-run python3 -I tools/test-release-package-dist.py TraceReaderTests
+run python3 -I tools/test-release-package-dist.py TraceReaderTests ChecksumFormTests
 run bash tools/test-version-selectors.sh
 run python3 -I tools/test-release-dry-run-refs.py RefComparisonCases ConfiguredProgramCases
 run python3 -I tools/test-release-dry-run-refs.py FailClosedCases

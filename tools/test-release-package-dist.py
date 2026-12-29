@@ -110,7 +110,7 @@ when the packager does not trap it, dumps no core.
 The dist cases stand in 2 classes, so that a run can name either:
 DistSignalTests holds the 12 whose names start with test_sighup_,
 test_sigint_, test_sigterm_ or test_other_signals_, and DistTests the
-other 81. Each of the 2 classes makes, once, a temporary folder, a clone
+other 82. Each of the 2 classes makes, once, a temporary folder, a clone
 and a reference build of its own, so the clone and the set-up of a case
 are those of its class, and case 1, which stands in DistTests, reads the
 reference build of DistTests. What both classes use stands in DistBuilds,
@@ -647,6 +647,19 @@ the builds that a case runs in a 2nd clone of its own:
 56. In a 2nd clone whose first_flat_version is below the version at HEAD,
     the patch version before it or, when its patch part is 0, 0.0.0, a
     good build writes the 9 outputs.
+57. After a good build, each .sha256 file in dist/, read as bytes, is in
+    the form of checksum_form for its zip: 64 lower-case hex digits, 2
+    blanks, the bare name of the zip and 1 LF, and nothing else. The
+    digits are the SHA-256 of that zip. The install page's command for
+    Windows is written for this form of the file of
+    cleanlanguage-<version>.zip: it looks for a line that ends with a
+    blank and the name, and takes the text before the first blank of
+    that line as the hash. The case reads bytes, since a read as text
+    takes CR LF for LF.
+58. No build runs: checksum_form, which case 57 applies, takes the form
+    of case 57 and refuses 8 faulty texts for the same zip, each as
+    bytes: a star before the name, 1 blank, ./ before the name, CR LF at
+    the end, no final LF, 2 lines, 63 digits, and digits in upper case.
 
 Each case starts with no dist/ in the clone.
 
@@ -1009,6 +1022,13 @@ def git(*args: str) -> bytes:
 
 def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def checksum_form(data: bytes, zip_name: str) -> bool:
+    """Whether data, the bytes of the .sha256 file of the zip named
+    zip_name, is exactly 64 lower-case hex digits, 2 blanks, zip_name and
+    1 LF, with nothing before, between or after them."""
+    return re.fullmatch(rb"[0-9a-f]{64}  " + re.escape(zip_name.encode("ascii")) + rb"\n", data) is not None
 
 
 def flat_due(version: str, latch: str) -> bool:
@@ -1816,6 +1836,22 @@ class DistTests(DistBuilds, unittest.TestCase):
                 self.assertEqual(sha256(self.dist / name), self.reference_digest)
                 self.assertEqual((self.dist / (name + ".sha256")).read_text(encoding="ascii"),
                                  "%s  %s\n" % (self.reference_digest, name))
+
+    def test_checksum_files_have_the_exact_form(self):
+        """Case 57: each .sha256 file of a good build, read as bytes, is in
+        the form of checksum_form for its zip and holds the SHA-256 of
+        that zip."""
+        self.good_build()
+        sums = [name for name in self.names if name.endswith(".sha256")]
+        self.assertIn("cleanlanguage-%s.zip.sha256" % self.version, sums)
+        for name in sums:
+            with self.subTest(name):
+                zip_name = name[:-len(".sha256")]
+                data = (self.dist / name).read_bytes()
+                self.assertTrue(checksum_form(data, zip_name),
+                                "dist/%s is not 64 lower-case hex digits, 2 blanks, %s and 1 LF: %r"
+                                % (name, zip_name, data))
+                self.assertEqual(data[:64].decode("ascii"), sha256(self.dist / zip_name))
 
     @staticmethod
     def plugin_entry(entry: str) -> str:
@@ -3587,6 +3623,32 @@ class DistSignalTests(DistBuilds, unittest.TestCase):
             with self.subTest(signal=signal_label(sig)):
                 self.setUp()
                 self.assert_signal_during_trap(sig)
+
+
+class ChecksumFormTests(unittest.TestCase):
+    """Case 58: checksum_form, the reader of case 57, on texts that the
+    test writes; no build runs."""
+
+    ZIP = "cleanlanguage-1.0.0.zip"
+    DIGEST = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+    def test_the_form_of_a_good_build_is_taken(self):
+        self.assertTrue(checksum_form(("%s  %s\n" % (self.DIGEST, self.ZIP)).encode("ascii"), self.ZIP))
+
+    def test_each_faulty_text_is_refused(self):
+        digest, name = self.DIGEST, self.ZIP
+        self.assertNotEqual(digest.upper(), digest, "the digest of the case holds no letter")
+        for fault, text in (
+                ("a star before the name", "%s *%s\n" % (digest, name)),
+                ("1 blank", "%s %s\n" % (digest, name)),
+                ("./ before the name", "%s  ./%s\n" % (digest, name)),
+                ("CR LF at the end", "%s  %s\r\n" % (digest, name)),
+                ("no final LF", "%s  %s" % (digest, name)),
+                ("2 lines", "%s  %s\n%s  %s\n" % (digest, name, digest, name)),
+                ("63 digits", "%s  %s\n" % (digest[:63], name)),
+                ("digits in upper case", "%s  %s\n" % (digest.upper(), name))):
+            with self.subTest(fault):
+                self.assertFalse(checksum_form(text.encode("ascii"), name), "%s was taken: %r" % (fault, text))
 
 
 class TraceReaderTests(unittest.TestCase):
@@ -5365,7 +5427,8 @@ class TraceReaderTests(unittest.TestCase):
     # module level with the name of each def and each assignment to 1 name
     # in its body, in the order of the source; module_shape_problems gives a
     # problem for each other.
-    MODULE_DEFS = ("git", "sha256", "flat_due", "reference_packager", "edits", "near_misses", "outputs", "snapshot",
+    MODULE_DEFS = ("git", "sha256", "checksum_form", "flat_due", "reference_packager", "edits", "near_misses",
+                   "outputs", "snapshot",
                    "default_signals", "signal_label", "trapped_without", "end_group", "sh_word", "lstat_tree",
                    "trace_bytes", "trace_string", "trace_folder", "trace_arguments", "trace_unread", "trace_call",
                    "trace_records", "traced_path", "traced_removals")
@@ -5378,7 +5441,8 @@ class TraceReaderTests(unittest.TestCase):
                        "assert_plants_kept", "good_build", "plant_stale", "held_signal", "popen_build",
                        "assert_signal_ends_build", "trap_stand_ins", "work_folder"),
         "DistTests": ("assert_refused_leaves_nothing", "stand_in", "calls", "test_good_build_keeps_other_files",
-                      "test_good_build_without_dist", "test_good_build_matches_reference", "plugin_entry",
+                      "test_good_build_without_dist", "test_good_build_matches_reference",
+                      "test_checksum_files_have_the_exact_form", "plugin_entry",
                       "test_plugin_zip_and_sums", "test_plugin_zip_reproducible",
                       "test_plugin_byte_check_refuses_attribute", "test_cross_archive_comparisons",
                       "test_skill_file_limit", "assert_limit_after_revert", "test_skill_md_limit_after_revert",
@@ -5436,6 +5500,8 @@ class TraceReaderTests(unittest.TestCase):
                             "test_other_signals_during_first_removal_leave_nothing", "assert_signal_during_trap",
                             "test_sigterm_during_exit_trap_ignored", "test_sighup_during_exit_trap_ignored",
                             "test_sigint_during_exit_trap_ignored", "test_other_signals_during_exit_trap_ignored"),
+        "ChecksumFormTests": ("ZIP", "DIGEST", "test_the_form_of_a_good_build_is_taken",
+                              "test_each_faulty_text_is_refused"),
         "TraceReaderTests": ("CLONE", "FORK", "SHARED", "MAKERS", "made", "written", "chained", "CUTTERS", "OWNERS",
                              "FIRST_KINDS", "orders", "first_call", "allowance_trace", "hexed", "SIGNATURES", "FLAGS",
                              "PATH_ORDINALS", "PROCESS_KINDS", "UNUSABLE_DESCRIPTORS", "PIN_RESULTS", "removing_paths",

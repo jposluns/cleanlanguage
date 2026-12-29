@@ -100,9 +100,9 @@ jobs:
         shell: bash
         run: python3 -I tools/test-release-package-dist.py DistSignalTests
 
-      - name: Packager trace reader
+      - name: Packager trace reader and checksum form
         shell: bash
-        run: python3 -I tools/test-release-package-dist.py TraceReaderTests
+        run: python3 -I tools/test-release-package-dist.py TraceReaderTests ChecksumFormTests
 
       - name: Version-selector contract
         shell: bash
