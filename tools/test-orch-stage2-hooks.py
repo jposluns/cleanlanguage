@@ -4299,8 +4299,11 @@ LAUNCH_EVENTS = ("subprocess.Popen", "os.system", "os.exec", "os.posix_spawn", "
 # subinterpreter: _interpreters, which concurrent.interpreters imports, and the 2 test modules of
 # CPython. A subinterpreter has audit hooks of its own, so _admit would see neither a process that it
 # starts nor code that it runs, and its creation raises no event in this interpreter; _admit refuses
-# the load of each of these modules (the import event, which every load of an extension module raises),
-# so no subinterpreter can be made through them.
+# the load of each of these modules from a file (the import event, which every such load raises), under
+# each name by which the loader finds its init function: the part after the last dot, with a hyphen or
+# an underscore first (on 2026-12-29 Python 3.14.4 loaded the file of _queue as -queue and as
+# x.-queue). So no subinterpreter can be made through them where each is a file, as on that host; a
+# direct call of _imp.create_builtin, which loads a built-in module, raised no import event there.
 INTERPRETER_MODULES = ("_interpreters", "_testcapi", "_testinternalcapi")
 
 
@@ -4544,10 +4547,14 @@ def _admit(event, args, launch_events=LAUNCH_EVENTS, prefixes=REFUSAL_PREFIXES,
         if frames != ():
             raise RuntimeError("{} outside run_doctor_recorded, the only launcher of this file".format(event))
         return
-    if event == "import" and args and isinstance(args[0], str) \
-            and args[0].rpartition(".")[2] in interpreter_modules:
-        raise RuntimeError("a load of {}, which makes a subinterpreter that the audit hook of this file "
-                           "does not see".format(args[0]))
+    if event == "import" and args and isinstance(args[0], str):
+        # The name as the loader reads it: its characters as a plain str, taken by the method of str
+        # itself, so that no method of a subclass answers for them, then the part after the last dot
+        # with each hyphen as an underscore.
+        loaded = str.__str__(args[0])
+        if loaded.rpartition(".")[2].replace("-", "_") in interpreter_modules:
+            raise RuntimeError("a load of {}, which makes a subinterpreter that the audit hook of this "
+                               "file does not see".format(loaded))
     code = None
     if event in ("object.__setattr__", "object.__delattr__") and len(args) >= 2 \
             and isinstance(args[0], function_type):
@@ -6492,6 +6499,9 @@ class DoctorRefusalCoverage(unittest.TestCase):
         for owner, name in ((subprocess, "run"), (subprocess.Popen, "__init__"),
                             (subprocess.Popen, "_execute_child"), (subprocess.Popen, "_posix_spawn")):
             with self.subTest(launch="an equal copy of " + name):
+                if name == "_posix_spawn" and not (subprocess._USE_POSIX_SPAWN
+                                                   and subprocess._HAVE_POSIX_SPAWN_CLOSEFROM):
+                    self.skipTest("the launch of this build does not call Popen._posix_spawn")
                 real = getattr(owner, name)
                 copy = types.FunctionType(real.__code__.replace(), real.__globals__, real.__name__,
                                           real.__defaults__, real.__closure__)
@@ -6519,6 +6529,34 @@ class DoctorRefusalCoverage(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "makes a subinterpreter"):
                     sys.audit("import", name, None, None, None, None)
         sys.audit("import", "_interpreters.x", None, None, None, None)
+        # A name that only ends with the text of a listed module is no load of it and passes.
+        sys.audit("import", "x_interpreters", None, None, None, None)
+        # The loader takes a hyphen for an underscore, so each module is refused under that name too.
+        for name in ("-interpreters", "-testcapi", "-testinternalcapi", "x.-interpreters"):
+            with self.subTest(subinterpreter=name):
+                with self.assertRaisesRegex(RuntimeError, "makes a subinterpreter"):
+                    sys.audit("import", name, None, None, None, None)
+        # The loader reads the characters of a name, not what its class answers: a name of a str
+        # subclass with its own rpartition, equality or __str__ is refused by its own text, which the
+        # refusal names.
+        class Parted(str):
+            def rpartition(self, sep):
+                return ("", "", "harmless")
+
+        class Unequal(str):
+            __hash__ = str.__hash__
+
+            def __eq__(self, other):
+                return False
+
+        class Worded(str):
+            def __str__(self):
+                return "harmless"
+
+        for kind in (Parted, Unequal, Worded):
+            with self.subTest(subinterpreter="_interpreters", subclass=kind.__name__):
+                with self.assertRaisesRegex(RuntimeError, "a load of _interpreters, which makes"):
+                    sys.audit("import", kind("_interpreters"), None, None, None, None)
         # A launch raises more than 1 of these events (subprocess.run raises subprocess.Popen and then
         # os.posix_spawn, or _posixsubprocess.fork_exec where posix_spawn cannot serve), so each event is
         # also raised alone here, the list written out, so that an event dropped from LAUNCH_EVENTS

@@ -32,8 +32,8 @@ google/gemini-4-carbon --openrouter-seats-only for the second; --brief-verdict 2
 then FAIL or with the done and partial words in capitals, in that order; then exactly 1 stdout
 redirect, a bare redirect sign, into /opt/cleanlanguage/tmp/dispatch-NAME.out and 1 stderr redirect,
 on descriptor 2, into /opt/cleanlanguage/tmp/d-NAME.log. The shape enforces no role: the guard takes
-each of the 2 family words with each of the 2 verdict pairs (cases 368, 470, 471 and 533), and which
-family may run a review or a fix is set by the review rules, not by this guard. The limit of 320
+each of the 2 family words with each of the 2 verdict pairs (cases 368, 470, 471 and 533). The limit
+of 320
 minutes is the dispatcher's own: orch-verify refuses a longer timeout, its hard cap of 330 minutes
 less a margin of 10, and exits before any dispatch, so a change of the limit there needs a change of
 the range here (cases 512 to 514). The environment prefix is optional by choice, not from the
@@ -71,17 +71,16 @@ text does not show what the dispatch run itself reads, which the brief that it n
 left, and the shell does so before the dispatcher checks anything, so a dispatch that the dispatcher
 refuses leaves an empty capture (case 533); and the stderr log is not a capture, so a later command
 can read it (case 463). The guard did not hold that emptying back before the allow list either. The
-shape without the load read was allowed then (case 534), unless its name was a listed reader word:
+shape without the load read was allowed then, unless its name was a listed reader word:
 cases 459 and 474 were denied then and are allowed now. A bare truncation of a capture, the colon
 command with a redirect into it, is allowed as it was, a scope limit that a KNOWN_RESIDUAL case pins
-too (case 535). Beside these, 3 limits hold: NAME has no length limit of its own (case 464);
-orch-verify is a bare word, so the shell decides which program runs; and a dispatch under the name
-of one that still runs empties its capture while it is written. All 3 were possible before the allow
-list, in the shape without the load read. Nor does the text show a link or the origin of a file: the
-shell empties the target of a capture or log path that is a symbolic link, and a file at the log
-path that no dispatch left, and a brief or an export folder that is a link leads the run to what the
-link names. This was possible before the allow list as well, in the shape without the load read
-(case 534), unless the name was a listed reader word.
+too (case 535). Beside these, 4 limits hold: NAME has no length limit of its own (case 464);
+orch-verify is a bare word, so the shell decides which program runs; a dispatch under the name of
+one that still runs empties its capture while it is written; and the text shows neither a link nor
+the origin of a file: the shell empties a file at the capture or log path whoever left it, empties
+the target of either path that is a symbolic link, and can make the target of a link that points to
+nothing. All 4 were possible before the allow list as well, in the shape without the load read,
+unless the name was a listed reader word.
 
 The find list rule pins find spellings in the expansion, name-or-position, option-spelling,
 capture-shaped-word and option-shaped-word classes. The other classes have no find case, each for

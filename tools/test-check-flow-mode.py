@@ -263,7 +263,8 @@ code_form() must not rewrite, a row of a PARAGRAPHS bound together with a second
 an annotated assignment, bound to a tuple or bound inside a function, a row of a list bound to
 an attribute named PARAGRAPHS, to another name or to a longer name that starts with PARAGRAPHS,
 a row that is a list or a row of 4 items, or in a third item of a row of PARAGRAPHS that is a
-name, a number, 63 or 65 hexadecimal digits, or 64 lowercase letters after f. So a code_form() that
+name, a number, 63 or 65 hexadecimal digits, 64 lowercase letters after f, or a g before 63
+hexadecimal digits. So a code_form() that
 fails 1 of those rows fails the case. Each row is evidence for its own edit only: a code_form()
 that hides or keeps only what no row edits passes, such as one that also removes a string first
 in the body of an except clause or of an async for. The same case finds, in the
@@ -1075,6 +1076,9 @@ FORM_PAIRS = [
     ("64 lowercase letters after f as the third item of a row of PARAGRAPHS changed",
      b"PARAGRAPHS = [(\"a\", \"b\", \"" + b"g" * 64 + b"\")]\n",
      b"PARAGRAPHS = [(\"a\", \"b\", \"" + b"h" * 64 + b"\")]\n", False),
+    ("a g before 63 hexadecimal digits as the third item of a row of PARAGRAPHS changed",
+     b"PARAGRAPHS = [(\"a\", \"b\", \"g" + b"1" * 63 + b"\")]\n",
+     b"PARAGRAPHS = [(\"a\", \"b\", \"g" + b"2" * 63 + b"\")]\n", False),
 ]
 # The constants whose values a registry entry may name as the domain that its driver tries.
 # PASS stands for the constant count of pinned paragraphs, which the pass line spells.

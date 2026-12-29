@@ -1,49 +1,50 @@
 Strengthen 3 test suites and correct the texts beside them (#402)
 
 No hook under .claude/hooks or plugin/ and no check-*.py under tools/
-changes what it allows, denies or reports. In 1 test file the audit
-hook and 1 assertion helper get stricter, 3 suites gain cases, and
-prose and comments are corrected.
+changes what it allows, denies or reports.
 
 tools/test-orch-stage2-hooks.py: _admit, the audit hook of the file,
-refuses the import event of a name whose last dotted part is 1 of the
-3 modules that can make a subinterpreter; before, only the bare name.
-assert_refusal fails when stdout holds the prefix of a pre-check
-refusal more than 1 time, so a second refusal beside the checked line
-fails. New cases: 3 dotted names of those modules; an equal copy of
-each of the 4 inner functions of the recorder's launch, put in its
-place; the checked line 2 times, and another refusal before it, after
-it and inside a JSON line; a refusal in the stop and in the step of a
-slice constant. The 3 lists of what the file does not see name a case
-that catches the AssertionError of a run with no running case.
+reads the name of an import event as a plain str, whatever methods its
+class has, and refuses it when its last dotted part, a hyphen taken as
+an underscore, is 1 of the 3 modules that can make a subinterpreter;
+before, only the bare name. A name whose own method gave such a module
+for another text was refused and now passes. assert_refusal fails when
+stdout holds the prefix of a pre-check refusal more than 1 time. New
+cases: 3 dotted and 4 hyphen names of those modules; a name that only
+ends with the text of 1, which passes; a str subclass with its own
+rpartition, equality or __str__; an equal copy of each of the 4 inner
+functions of the recorder's launch, the fourth skipped where the launch
+does not call it; the checked line 2 times, and another refusal before
+it, after it and inside a JSON line; a refusal in the stop and in the
+step of a slice constant. The 3 lists of what the file does not see name
+a case that catches the AssertionError of a run with no running case.
 
-tools/test-check-flow-mode.py: a row with 64 lowercase letters after f
-as the third item of a row of PARAGRAPHS fails a code_form() that
-takes them for a sha256. The docstring of paragraph_digests() names
-the statement that it reads, and says that none or more than 1 raises
-ValueError.
+tools/test-check-flow-mode.py: 2 rows, 64 letters after f and a g before
+63 hexadecimal digits as the third item of a row of PARAGRAPHS, fail a
+code_form() that takes either for a sha256. The docstring of
+paragraph_digests() names the statement that it reads, and says that
+none or more than 1 raises ValueError.
 
-tools/test-helper-conventions-guard.py: cases 563 to 565. A gnuwc
-list read of a capture is allowed, a known residual of the
-unlisted-word class; a wc list read with a tab before its option, or
-between its option and the capture path, is denied. The suite goes
-from 562 to 565 tests, and the generated sections of the guard and of
-.aiqt/config.md gain 3 lines each. The comment of test_case_467
-points to cases 527 to 532 for the name alphabet.
+tools/test-helper-conventions-guard.py: cases 563 to 565. A gnuwc list
+read of a capture is allowed, a known residual of the unlisted-word
+class; a wc list read with a tab before its option, or between its
+option and the capture path, is denied. The suite goes from 562 to 565
+tests, and the generated sections of the guard and of .aiqt/config.md
+gain 3 lines each. The comment of test_case_467 points to cases 527 to
+532 for the name alphabet.
 
-.aiqt/config.md: the audited write into the companion store is one by
-a path that the hooks read as absolute, and absolute_paths denies any
-other path. The dispatch write allow list has 4 stated limits, the
-fourth on links and on files of other origin; case 534 is no longer
-cited for the time before the list, and the clauses on a linked brief
-or export folder and on which family may run a fix are gone. The
-commit author is named as such, not as sole author. 7 lines over 101
-columns are broken. Outside its generated section the docstring of
-the guard is unchanged, so it keeps the earlier wording of the limits.
+.aiqt/config.md: the audited write into the companion store is one by a
+path that the hooks read as absolute; absolute_paths denies any other
+path, and a write to the store's own 2 registry files is denied. The
+dispatch write allow list has 4 stated limits, the fourth on links and
+on files of other origin, all 4 with the exception of a reader word; the
+citation of case 534 and the clauses on a linked brief or export folder
+and on which family may run a fix are gone. The guard's docstring takes
+the same wording; no program line of it changes. The commit author is
+named as such, not as sole author. 7 lines over 101 columns are broken.
 
-tools/check-orchestration-registry.py and its suite, comments only:
-the line of aiqt_hooks.py that resolves a declared record path; what
-a lone surrogate does on a strict and on a surrogateescape stream;
-the lstat of the operand as the 1 that decides presence; the gate
-that would accept a link by its execute bits; and a safe path, not a
-control-free one, as the path printed unquoted.
+tools/check-orchestration-registry.py and its suite, comments only: the
+hook line that resolves a declared record path; a lone surrogate on a
+strict and on a surrogateescape stream; the lstat of the operand as the
+1 that decides presence; the gate that would accept a link by its
+execute bits; a safe path, not a control-free one, as printed unquoted.

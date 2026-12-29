@@ -56,7 +56,8 @@ frozen-floor denial are un-armed, but its structural cross-repository and nested
 write denial stays active. That denial now exempts 1 declared companion store: the
 orchestration registry below names `/opt/cleanlanguage/private`, the durable record store,
 so a guarded-tool write into that store, by a path that the hooks read as absolute, is permitted
-and audited rather than denied (`absolute_paths` denies any other path), while a
+and audited rather than denied (`absolute_paths` denies any other path, and a write to 1 of the
+store's own 2 orchestration registry files is denied), while a
 guarded-tool write to any other outside repository is still denied.
 
 `git_discard` (prsunc) is not registered. By a maintainer decision, made after the hook
