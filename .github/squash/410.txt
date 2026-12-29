@@ -1,0 +1,50 @@
+Lengthen 2 reap graces in tests and pin patched call arguments (#410)
+
+Beside this file, the change touches 2 test files, not what they test.
+
+tools/test-release-checksum-live.py, in ConditionalPassTest:
+
+1. The case on a failed group kill sets the reap grace to 30 seconds,
+   not 1, so the gate waits up to 30 seconds there to see its child
+   end. A row that sees the end does not wait the grace out. A 4th row
+   is new: it replaces os.waitid so that the gate sees no end for 3
+   seconds after its direct kill, nor at its first poll after that
+   kill, and asserts that a poll was held back. Under a grace of 1
+   second that row fails and the failure names the reap, unless a
+   later poll comes 3 seconds or more after the kill. With an end
+   that the gate never sees, that row fails only after the 30 seconds
+   of the grace; the bound of 60 seconds on each row stays.
+2. The case on an interrupt while the gate waits with a group that
+   cannot be killed no longer sets the grace to 1 second, so the 5
+   seconds of the gate hold there; its bound of 10 seconds stays.
+   With the same late end planted in it, that case fails under 1
+   second, naming the reap, and passes under 5.
+
+The other 3 lines that set a grace of 1 second stay, and the comment
+in setUp now says that a test may change the grace. The late end is
+simulated at os.waitid; no run under real load was made.
+
+tools/test-skill-release-date.py: the message of JSON_CRASH_RUNNER
+now carries the positional and keyword arguments of the patched call,
+and 3 tests read them:
+
+- The case on the ops of the shell callers compares the whole stderr
+  line, as before, now with the arguments it builds from its
+  fixtures: the day for fromisoformat, the instant and the format
+  string for strptime, and the format string and a struct_time of
+  literal fields for time.strftime.
+- The case on --requires-date expects empty arguments in its line.
+- The case on exit 6 expects in stderr the decoded request for
+  json.loads and, for unicodedata.category, the first character of
+  the content as the only positional argument: a tilde in 1 row, a
+  caret in the other.
+
+Each of these 5 targets has rows with 2 different inputs. The tests
+read the arguments only from the error that the extractor prints,
+so they check those of no other call of the target. A call on a
+constant picked by the input can pass.
+
+A parse_date that calls fromisoformat on the constant 2000-01-01 and
+checks the real day with datetime.date passed all 89 tests before and
+now fails 1, in the 2 rows on parse_date. No test method is added or
+removed.
