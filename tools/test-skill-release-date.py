@@ -939,8 +939,8 @@ class JsonModeTest(unittest.TestCase):
         # once. The printed line is the repr of the exception, which escapes
         # a single quote when the message also holds a double quote, and a
         # backslash always. The marker holds no quote and no backslash of
-        # its own; each request holds no single quote and no
-        # backslash, and its double quotes survive, since a double quote in
+        # its own; the 2 json.loads requests hold no single quote and no
+        # backslash, and their double quotes survive, since a double quote in
         # the message makes the repr delimit with a single quote and leave
         # every double quote alone; the second json.loads row writes the
         # single quotes around its request escaped, as that repr prints
