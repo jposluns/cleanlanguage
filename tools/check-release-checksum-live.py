@@ -117,9 +117,8 @@ Behaviour:
     source whose groups are joined by dots does, and as a zip file name for
     another version written in place of the current one does.
     ``tools/test-build-site.py`` pins the whole rendered page in each state
-    (VERIFY_PAGE_PIN) and the site's own stylesheet (SITE_CSS_PIN), so a
-    change to the page as rendered for the stand-in release, or to that
-    stylesheet, fails there until the pin is updated on purpose. The pin
+    (VERIFY_PAGE_PIN), so a change to the page as rendered for the stand-in
+    release fails there until the pin is updated on purpose. The pin
     holds the page as rendered for a stand-in release (PIN_VERSION,
     PIN_CHECKSUM) and the stand-in date PIN_DATE, and the same test requires
     the render for ``site-src/release.json`` at the
@@ -134,8 +133,12 @@ Behaviour:
     committed ``release.json`` and verify page ``modified`` date become a set
     it renders differently for; the test runs on every pull request and push
     to ``main`` (``site-draft.yml``), so it fails then.
+    The site has no stylesheet of its own: SITE_CSS_PIN in that test is None,
+    so a file added at ``site-src/assets/site.css`` fails there on that pin
+    and, since the generator then links it on the page, on VERIFY_PAGE_PIN.
     ``tools/check-release-links.py`` names the
-    stylesheet and script files the page loads and the gate that pins each.
+    stylesheet and script files the page loads and the gate that pins each,
+    and what else refuses such a file.
   - If the release ``vX`` for that version is not published yet, the pass is
     conditional. The site is ahead of the release in the 1 state this gate
     passes only when it names the current skill version (``Version:`` in

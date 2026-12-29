@@ -1198,7 +1198,8 @@ def main(argv):
     #     startswith("-") rule above cannot see;
     #   - a RELATIVE operand naming a path that does not exist from the current directory. The
     #     in-tree callers (.github/workflows/orchestration-registry.yml and
-    #     tools/run_all_checks.sh) pass the relative ".aiqt/orchestration.json" from the
+    #     tools/run_all_checks.sh, each in the 1 of its 2 calls of this gate that names an
+    #     operand) pass the relative ".aiqt/orchestration.json" from the
     #     repository root, where the committed registry exists, so a missing relative operand means
     #     the gate was started from the wrong directory, never a deliberately named absent registry;
     #   - an ABSOLUTE operand that ends with "/", "/.", or "/.." and names no existing path: that
