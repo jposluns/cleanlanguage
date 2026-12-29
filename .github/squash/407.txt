@@ -1,0 +1,49 @@
+Hold 2 more near-slug readings in the ci-status suite (#407)
+
+tools/test-ci-status.sh gains 2 cases. In each, the Plugin manifests
+run stands first, with the app id 15368, before the other 4 required
+runs and the Cloudflare Pages run, those 5 completed with success.
+Each reading is pending (exit 2) and names Plugin manifests as not
+registered. tools/ci-status.py does not change.
+
+- The run is completed with success under the slug whose first letter
+  is a full-width g. Until now the suite gave that slug with no app id
+  only.
+- The run concludes skipped under the slug GitHub-Actions. It is not a
+  required run, so that conclusion counts as passed and the reading is
+  not red.
+
+Beside the comment on the 2 cases, the comments of that file change in
+5 points:
+
+- The slug class of the app matrix comment names the number 7, which
+  the loop crosses with 2 ids only.
+- "the limit case" becomes "the limit cases" in 2 places: 2 cases pin
+  the bound on the digits of an id.
+- The sentence on the 6 runs, each completed with success, speaks of
+  the cases of the pos loop, no longer of every case of the matrix: 1
+  of the cases after that loop now holds a run that concludes skipped.
+- "1 of those 7 ids" becomes "1 of those 7": the 7 count an absent id.
+- In the comment of run_final_reap_view_case, "both" replaces the
+  words time.time and time.monotonic: what reads 30 seconds ahead is
+  time() and monotonic() of the name that replaces the gate's time
+  name, not the real clocks.
+
+In tools/test-run-all-checks-term-stress.py, main sets the handler of
+SIGTERM in its first statement; until now it read its arguments first.
+The text of that tool now says that every doubtful attempt, failed or
+not, is counted as doubtful, as its code does; it said so only of an
+attempt that passes the 3 checks.
+
+Checked on this text of the 2 files:
+
+- bash tools/test-ci-status.sh exits 0 and prints 1696 ok lines; on
+  the text before this change it printed 1694.
+- With 2 faults planted in a copy of tools/ci-status.py, the suite
+  exits 1 and prints 2 FAIL lines, those of the 2 new cases: a slug
+  compared in its NFKC form when the run has an app id (got 0, want
+  2), and a run taken for a required one by its name alone when its
+  conclusion is read (got 1, want 2).
+- The stress tool, run with 5 attempts, exits 0. Its pass is
+  probabilistic and 5 attempts are no proof; the run also sent the
+  tool no TERM, so it does not show the moved handler at work.
