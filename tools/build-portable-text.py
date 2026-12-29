@@ -188,6 +188,8 @@ def main():
                                              % (number, held, b))
                             break
         sys.exit(0 if ok else 1)
+    if args.count("--check") > 1:
+        fail("--check is given %d times; the modes are no argument and --check" % args.count("--check"))
     if args:
         fail("unknown arguments %s; the modes are no argument and --check" % " ".join(args))
     write_atomic(OUT, content)

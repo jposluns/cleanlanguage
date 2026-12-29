@@ -1587,8 +1587,10 @@ class BuilderCheckComparesBytesTest(unittest.TestCase):
     ends a line; a long line of the file is shown cut, with the number
     of bytes shown and the number held. A missing file gives exit 1 and
     only the line that names it. The files as built give exit 0 and no
-    output, and exit 1 with the message for unknown arguments when
-    another argument stands beside --check. No case gives a traceback."""
+    output, and exit 1 when another argument stands beside --check:
+    with a message that counts --check when it is given more than
+    once, and with the message for unknown arguments otherwise. No case
+    gives a traceback."""
 
     NAMES = ("cleanlanguage-instructions.md", "cleanlanguage-instructions-29k.md")
 
@@ -1755,6 +1757,16 @@ class BuilderCheckComparesBytesTest(unittest.TestCase):
         proc = subprocess.run([sys.executable, "-I", str(self.builder), "--check", "--bogus"], capture_output=True)
         self.assertEqual((proc.returncode, proc.stdout, proc.stderr), (
             1, b"", b"build-portable-text: unknown arguments --check --bogus; the modes are no argument and --check\n"))
+
+    def test_check_given_more_than_once_is_refused_with_its_count(self):
+        # The files are as built. An unknown argument, before or between, does not change the message.
+        said = "build-portable-text: --check is given %d times; the modes are no argument and --check\n"
+        for args, count in ((("--check", "--check"), 2), (("--check", "--bogus", "--check", "--check"), 3),
+                            (("--bogus", "--check", "--check"), 2)):
+            with self.subTest(args=args):
+                proc = subprocess.run([sys.executable, "-I", str(self.builder), *args], capture_output=True)
+                self.assertEqual((proc.returncode, proc.stdout, proc.stderr),
+                                 (1, b"", (said % count).encode("utf-8")))
 
     def test_the_files_as_built_pass_with_no_output(self):
         # No file is changed after the build in setUp: --check exits 0 and

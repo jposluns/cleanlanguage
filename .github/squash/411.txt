@@ -6,32 +6,37 @@ tools/build-portable-text.py, in --check:
   A line cut so says how many bytes are shown and how many it holds,
   and the cut lies after the first byte that differs. The generated
   line is shown whole, as before.
-- Another argument beside --check exits 1 with the message for
-  unknown arguments. Before, on files as built, --check --bogus gave
-  exit 0 and no output.
-tools/test-skill-release-date.py gains 4 cases, 93 tests from 89: a
+- Another argument beside --check exits 1: with a count of --check
+  when it is given more than once, as in --check --check, and else
+  with the message for unknown arguments. Before, on files as built,
+  --check --bogus gave exit 0 and no output.
+tools/test-skill-release-date.py gains 5 cases, 94 tests from 89: a
 file of 1 line and lines of 1,000 and 1,001 bytes; a generated line
-of 1,201 bytes, which moves the cut; the refused argument; and a NUL
-in a line, as the last byte of a shortened file and after the built
-bytes. The NUL case passes on the builder at main too; the other 3
-fail there.
+of 1,201 bytes, which moves the cut; the refused argument; --check
+given 2 and 3 times; and a NUL in a line, as the last byte of a
+shortened file and after the built bytes. Before this change the
+NUL case passes on the builder and the first 3 fail.
 
 tools/release-dry-run.sh:
 - When the grep that reads a page's entry in site/sitemap.xml exits
-  with a status other than 0 and 1, the run fails with "could not
-  search site/sitemap.xml" and that status. Before, the message said
-  that the lastmod was not stamped; exit 1 keeps that message.
+  with a status other than 0 and 1, the run exits 1, and its message
+  "could not search site/sitemap.xml" names that status. Before, the
+  message said that the lastmod was not stamped; grep's exit 1 keeps
+  that message.
 - The step that stamps the 2 plugin manifests skips a manifest only
   when stat raises FileNotFoundError or NotADirectoryError. Any other
   OSError ends the run with Python's traceback. Before, the step
   skipped a manifest that is a symbolic link to itself, and the run
-  of the new case then passed.
+  of the case for it then passed.
 What stays: when the search for the date in that entry fails with
 any status, the message still says that the lastmod was not stamped.
-tools/test-release-dry-run-refs.py gains 1 case for each, 30
-fail-closed tests from 28; both fail on the script at main. The case
-on texts of another pull request now requires the 2 whole skip
-messages, not their first words.
+tools/test-release-dry-run-refs.py gains 4 cases, 32 fail-closed
+tests from 28: a grep that exits 2 or 5; a linked manifest; one that
+is absent or whose folder is a file, which is skipped; and one in a
+folder that the user cannot search, which ends the run. The first 2
+fail on the script before this change. The case on texts of another
+pull request now requires the 2 whole skip messages, not their first
+words.
 
 tools/check-release-links.py: 3 texts change and no code. The
 docstring says that an HTML page is a file whose ending is .html in
