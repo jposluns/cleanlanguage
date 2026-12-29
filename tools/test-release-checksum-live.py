@@ -440,7 +440,7 @@ class ConditionalPassTest(unittest.TestCase):
             gate.release_published_at, gate.release_immutable, gate.REDIRECTS,
         )
         # A test may point the gate at a fake extractor, shorten
-        # the child timeout or the reap grace, or change the output bounds;
+        # the child timeout, or change the reap grace or the output bounds;
         # each is restored after it.
         self._saved_child = (
             gate.RELEASE_DATE_TOOL, gate.CHILD_TIMEOUT_SECONDS, gate.REAP_GRACE_SECONDS,
@@ -3999,11 +3999,35 @@ class ConditionalPassTest(unittest.TestCase):
         # never after a normal end, even when that kill would fail too; either
         # way it reaps the child it can and exits 3 naming the group kill.
         problem = f"could not kill the process group of its child ({self.DENIED_NAMED})"
-        gate.REAP_GRACE_SECONDS = 1
-        for label, body, op, arg, kill, expected_kills, returncodes in (
-            ("after a normal end", None, "baseline", None, os.kill, [], [0]),
-            ("after a normal end, with a direct kill that would fail", None, "baseline", None, self.denied, [], [0]),
-            ("after a timeout", self.HUNG, "extract", "x", os.kill, [(signal.SIGKILL, True)], [-signal.SIGKILL]),
+        # The reap grace is 30 seconds here: the rows that time out kill a
+        # real child and then must see it end, and how soon after the kill
+        # the gate sees that end is the speed of the host, not the gate
+        # behaviour under test. A row that passes does not wait the grace
+        # out. The last row holds the end back for 1.5 seconds after the
+        # kill, so it fails under a grace of 1 second, naming the reap. How
+        # long the grace waits is pinned on a fake clock in
+        # test_the_reap_waits_only_its_grace_on_a_fake_clock.
+        gate.REAP_GRACE_SECONDS = 30
+        real_kill, real_waitid = os.kill, os.waitid
+        killed = []
+
+        def kill_and_note(pid, sig):
+            real_kill(pid, sig)
+            killed.append(time.monotonic())
+
+        def seen_late(idtype, ident, options):
+            if killed and options & os.WNOHANG and time.monotonic() - killed[0] < 1.5:
+                return None
+            return real_waitid(idtype, ident, options)
+
+        for label, body, op, arg, kill, waitid, expected_kills, returncodes in (
+            ("after a normal end", None, "baseline", None, os.kill, None, [], [0]),
+            ("after a normal end, with a direct kill that would fail", None, "baseline", None, self.denied, None,
+             [], [0]),
+            ("after a timeout", self.HUNG, "extract", "x", os.kill, None, [(signal.SIGKILL, True)],
+             [-signal.SIGKILL]),
+            ("after a timeout, with an end that the gate sees 1.5 seconds after its kill", self.HUNG, "extract", "x",
+             kill_and_note, seen_late, [(signal.SIGKILL, True)], [-signal.SIGKILL]),
         ):
             with self.subTest(label):
                 if body is None:
@@ -4013,7 +4037,7 @@ class ConditionalPassTest(unittest.TestCase):
                 # Only the subtest that times out shortens the timeout, so a
                 # normal end on a busy host never races it.
                 gate.CHILD_TIMEOUT_SECONDS = self._saved_child[1] if body is None else 1
-                result, err, kills, codes, elapsed = self.kill_reports(op, arg, self.denied, kill)
+                result, err, kills, codes, elapsed = self.kill_reports(op, arg, self.denied, kill, waitid)
                 self.assertEqual(result, ("exit", 3), err)
                 self.assertEqual(err.splitlines(), [self.unavailable(problem, op)])
                 self.assertEqual(kills, expected_kills)
@@ -4099,7 +4123,6 @@ class ConditionalPassTest(unittest.TestCase):
         # reaps it, and exits 3 naming the group kill instead of passing the
         # interrupt on.
         self.fake_extractor(extractor_with(self.HUNG))
-        gate.REAP_GRACE_SECONDS = 1
         real_waitid = os.waitid
         calls = []
 
