@@ -20,8 +20,8 @@ count of stylesheet links other than 3.
 Pages:
 - /install/: the lines on plans under ChatGPT and Microsoft 365
   Copilot are gone. The 2 card headings under Keep it on are h3; the
-  gate asks for both and takes no other h3. In the hash fold the Windows
-  command, pre#check-windows, prints OK or FAILED; the Notepad
+  gate takes only 1 card shape and no other h3. In the hash fold the
+  Windows command, pre#check-windows, prints OK or FAILED; the Notepad
   paragraph is gone; the OK sentence stands once, after both commands.
 - /license/: a Home link opens the page. The scope sentence is the
   one of the template's reference page, with the project's name.

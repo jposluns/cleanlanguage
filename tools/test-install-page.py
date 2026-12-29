@@ -615,7 +615,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "d34ab9a373fc6f71de6d47841814adc40ac27b61a5d3d8fc4bc6fa12ee652252"
+GATE_SHA256 = "3bbef27fd91d788ca6c4c9adbc7bfe5939044743fea5d0aeaddec7c987dbff29"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -745,8 +745,8 @@ BODY_TEXT = "text other than whitespace sits directly in the body, main or div.w
 # instruction file, a page that does not hold 1 table, a tr that has none of the 3 forms of a row, rows whose names
 # are equal without regard to letter case, and a further zip under
 # site/downloads/ (its row_kind_problems()); a plugin
-# line and the order of the 2 (its plugin_line_problems()); a Copy button (its copy_problems()); the 2 blocks, a box
-# of 1 without its heading and an h3 that is no such heading (its block_problems()); the size on the button, the hosted zip that gives it, the size or limit beside a link to an
+# line and the order of the 2 (its plugin_line_problems()); a Copy button (its copy_problems()); the 2 blocks, a card
+# of 1 in another shape than the 1 of the rule and an h3 outside such a card (its block_problems()); the size on the button, the hosted zip that gives it, the size or limit beside a link to an
 # instruction file, a file over its limit and a file that gives no size (its size_problems()); a hash command, a
 # .sha256 link in the placeholder state or to another file, and a checksum value or the class sum (its
 # hash_fold_problems()); the folds, a fold outside div.doc and an id on 1 (its fold_problems()); a kept id that is
@@ -775,10 +775,12 @@ BLOCK_SIZE = "say-chat holds 1,501 characters, more than 1,500."
 BLOCK_LINE = ("say-code differs from say-chat on line {}, or has no line 3 that ends with the plugin sentence; only "
               "line 3 may differ")
 BLOCK_SAME = "line 3 of say-code is the same as line 3 of say-chat; it must end with the plugin sentence"
-H3_BOX = ("the h3 that says {!r} is 1 too many: it is not the first element directly in the nearest li around a block "
-          "(say-chat or say-code) that the page holds once; only the heading of the box of a block may be an h3.")
-NO_HEADING = ("the box of {0} has no heading: {0} must stand in an li, and the first element directly in the nearest "
-              "such li must be an h3 whose own text reads as visible.")
+CARD_SHAPE = ("directly in a pre whose direct elements are exactly code, button, that pre directly in an li of the "
+              "block's own whose direct elements are exactly h3, p, pre")
+H3_BOX = ("the h3 that says {!r} is 1 too many: the page may hold an h3 only directly in the li of a block (say-chat "
+          f"or say-code) that it holds once and that stands {CARD_SHAPE}.")
+OTHER_SHAPE = ("the card of {0} has another shape than the 1 that rule e takes: {0} " + CARD_SHAPE
+               + ", that h3 with no element in it and with text that reads as visible.")
 BUTTON_SIZE = "the button says "
 NO_BUTTON = "a elements with the id get, not 1, the download button"
 HOSTED = "the hosted zip of release"
@@ -833,7 +835,7 @@ OUTSIDE_LINK = "the address of a link in ``header.mast`` or in the footer may ch
 # The words of the gate's docstring for 2 more residuals: a part that an edit takes out of div.doc and out of the
 # outline together, where no rule asks for it, and a control character written as a numeric character reference.
 UNASKED_PART = ("a part that an edit takes out of ``div.doc`` and out of the outline together passes where no rule asks "
-                "for it: each Copy button, the help link in the third cell of a row")
+                "for it: each Copy button but those of the 2 blocks (rule e), the help link in the third cell of a row")
 UNSEEN_REFERENCE = "written as ``&#x1F;`` or ``&#1;`` the rule does not see it and the page passes"
 # Anchors of the committed page: the start tag of its lead paragraph and of the h2 with the "where" id, the end of
 # div.doc and div.wrap with the end tag of main, and the address of the skill zip of the committed release record.
@@ -1482,6 +1484,7 @@ HELP_SPAN = 'Claude help<span class="vh"> (opens in a new tab)</span>'
 HELP_LINES = '. 7 "Claude help"\n. 7 span class="vh"\n. 8 " (opens in a new tab)"\n'
 WHERE_HEADING = WHERE_START + "How and where to add it</h2>"
 CHAT_LINE_END = "skill where it is installed."
+CHAT_PRE_END = 'data-copy="say-chat" aria-label="Copy the block for your instructions" hidden>Copy</button></pre>'
 QUOTED_RULE = "- Quoted text keeps its own dashes and spelling."
 PLUGIN_SENTENCE = "Use the CleanLanguage plugin if it is installed; otherwise use the CleanLanguage skill."
 # The command for Windows of the hash fold, with {zip} for the name of the skill zip and each brace of the command
@@ -1539,6 +1542,20 @@ def follow(old: str, new: str, line: str, written: str):
     """Change old to new on the page and line to written in the outline, so that the outline holds the page as the
     case leaves it."""
     return both(edit(PAGE, old, new), edit(OUTLINE, line, written))
+
+
+def respan(relative: str, start: str, end: str, change):
+    """Write change(part) over the part of a file of the copy from the first start to the first end after it, end
+    included (span_of())."""
+    def apply(root: Path) -> None:
+        part = span_of(root, relative, start, end)
+        edit(relative, part, change(part))(root)
+    return apply
+
+
+def deeper(by: int, lines: str = ""):
+    """A change for respan(): lines, then each node line of a part of the outline with by more elements around it."""
+    return lambda part: lines + re.sub(r"(?m)^(.) ([0-9]+)", lambda found: f"{found[1]} {int(found[2]) + by}", part)
 
 
 # A cell that offers the skill zip, with its lines of the outline at the depth of a cell of the table, and the start
@@ -2060,7 +2077,8 @@ CASES = [
                   '. 3 button class="copy" type="button" data-copy="say-code"'),
              edit(OUTLINE, 'AGENTS.md" hidden\n. 5 "Copy"', 'AGENTS.md" hidden\n. 4 "Copy"')),
         (1, ("the Copy button for say-code stands in no pre.", 'data-copy="say-code" aria-label="Copy the block for '
-             'CLAUDE.md or AGENTS.md" hidden' + HIDES))),
+             'CLAUDE.md or AGENTS.md" hidden' + HIDES, OTHER_SHAPE.format("say-code"),
+             H3_BOX.format("In a code project")))),
     # block_problems(): the chat block holds 1,500 characters at most, and the code block differs from it only on
     # line 3, which ends with the plugin sentence. A line 3 that is the same in both and does not end with that
     # sentence has a message of its own.
@@ -2549,10 +2567,11 @@ CASES = [
     # The 10 rules run 2 times, on the whole page and on the div.doc that check 1 pins alone (the gate's doc_view()),
     # so what a rule asks to be on the page stands in that div.doc: a copy in header.mast or after main, which the
     # outline does not read, does not stand in for it. A problem that only the 2nd run gives starts with DOC_ALONE.
-    # 8 pages that hide such a copy outside div.doc, 6 of which the 1st run passes: the 2 plugin lines in
-    # header.mast and after main, the 2 blocks, the 2 hash commands, the chat id with the where and always ids, for
-    # which no rule asks, and the plugin id. On the other 2, a row that offers Gemini the instruction file and the
-    # copilot id on a row, the 1st run of rule b names 2 rows of 1 name, and check 8 the tr, which stands in a span.
+    # 8 pages that hide such a copy outside div.doc, 5 of which the 1st run passes: the 2 plugin lines in
+    # header.mast and after main, the 2 hash commands, the chat id with the where and always ids, for which no rule
+    # asks, and the plugin id. On the 2 blocks after main the 1st run of rule e names the 2 cards that they left. On
+    # the other 2, a row that offers Gemini the instruction file and the copilot id on a row, the 1st run of rule b
+    # names 2 rows of 1 name, and check 8 the tr, which stands in a span.
     ("the 2 plugin lines, without Copy buttons, in spans with the class vh in header.mast, the outline following",
         both(into_mast('<pre class="oneline"><code id="plugin-get">', "</pre>", GET_BOX_LINES, '. 2 li id="skill"\n',
                        hidden_copy()),
@@ -2572,7 +2591,7 @@ CASES = [
                        '. 3 pre class="asktext"\n. 4 code id="say-chat"', ". 2 li\n", hidden_copy("div"), MAIN_END)),
         (1, (DOC_ALONE + "the page holds 0 elements with the id say-chat, not 1.",
              DOC_ALONE + "the page holds 0 elements with the id say-code, not 1.",
-             NO_HEADING.format("say-chat"), NO_HEADING.format("say-code"),
+             OTHER_SHAPE.format("say-chat"), OTHER_SHAPE.format("say-code"),
              H3_BOX.format("In a chat assistant"), H3_BOX.format("In a code project")))),
     *([("the 2 hash commands, without Copy buttons, in spans with the class vh in header.mast, the outline following",
         both(into_mast('<pre id="check-windows" class="hascopy">', "</pre>\n",
@@ -2614,7 +2633,7 @@ CASES = [
     # 1 page for each rule, a to j, whose part stands only outside div.doc. Rule a asks for no link, so the 2nd run
     # adds nothing to it: a zip link of another version in the footer fails by the 1st run, on the whole page. Each
     # other page fails by the 2nd run, and 5 of them by the 1st too: the element that a Copy button names (rule d),
-    # the block in no li and the h3 of the box that it left (e), the download button (f), a fold (h) and the list of
+    # the block outside its card and the h3 of the card that it left (e), the download button (f), a fold (h) and the list of
     # the 3 instruction files (j), each as the 1st run names it.
     # The page of rule b fails by check 8 too, as a tr that stands in a div.
     ("rule a, a link to the zip of another version in a span with the class vh in the footer",
@@ -2644,7 +2663,7 @@ CASES = [
         into_mast('<pre class="asktext"><code id="say-code"', "</pre>",
                   '. 3 pre class="asktext"\n. 4 code id="say-code"', ". 1 details\n", hidden_copy("div"), MAIN_END),
         (1, (DOC_ALONE + "the page holds 0 elements with the id say-code, not 1.",
-             NO_HEADING.format("say-code"), H3_BOX.format("In a code project")))),
+             OTHER_SHAPE.format("say-code"), H3_BOX.format("In a code project")))),
     ("rule f, the download button in a paragraph after main, the outline following",
         into_mast('<a id="get"', "</a>", '. 3 a id="get"', '. 1 h2 id="where"\n', lambda part: f"<p>{part}</p>",
                   MAIN_END),
@@ -2757,45 +2776,46 @@ CASES = [
         (1, "the page holds an ol, " + PAGE_TAG)),
     # The headings of the 2 cards under Keep it on are h3 from baseline 1.20.0, and those of the Plugin and the Skill
     # card stay h2: the outline holds each, PAGE_TAGS holds no h4, and PAGE_ATTRIBUTES gives an h3 no attribute. Rule e
-    # holds what must be there, whatever the outline says: the box of a block is the nearest li around it, the heading
-    # of that box is the first element directly in that li, an h3 whose own text reads as visible, and the page holds
-    # no other h3. NO_HEADING names a box without such a heading, and H3_BOX an h3 that is 1 too many.
+    # holds the 1 shape of a card whole, whatever the outline says: each block that the page holds once stands as
+    # CARD_SHAPE says, no block before it in that li, the h3 of that li holds no element and text that reads as
+    # visible, and the page holds no h3 but those of these li. Any other shape fails. OTHER_SHAPE names a block whose
+    # card has another shape, and H3_BOX an h3 that is 1 too many.
     ("the heading In a chat assistant back as an h2", edit(PAGE, "<h3>In a chat assistant</h3>", "<h2>In a chat assistant</h2>"),
-        (1, ("of tools/install-page-outline.txt expects 3 h3; the page gives 3 h2.", NO_HEADING.format("say-chat")))),
+        (1, ("of tools/install-page-outline.txt expects 3 h3; the page gives 3 h2.", OTHER_SHAPE.format("say-chat")))),
     ("the heading In a code project back as an h2", edit(PAGE, "<h3>In a code project</h3>", "<h2>In a code project</h2>"),
-        (1, ("of tools/install-page-outline.txt expects 3 h3; the page gives 3 h2.", NO_HEADING.format("say-code")))),
+        (1, ("of tools/install-page-outline.txt expects 3 h3; the page gives 3 h2.", OTHER_SHAPE.format("say-code")))),
     ("the heading In a code project back as an h2, the outline following",
         follow("<h3>In a code project</h3>", "<h2>In a code project</h2>",
                '. 3 h3\n. 4 "In a code project"', '. 3 h2\n. 4 "In a code project"'),
-        (1, (NO_HEADING.format("say-code"),))),
+        (1, (OTHER_SHAPE.format("say-code"),))),
     ("a 2nd h3 right after the heading In a chat assistant, the outline following",
         follow("<h3>In a chat assistant</h3>", "<h3>In a chat assistant</h3><h3>Second</h3>",
                '. 4 "In a chat assistant"\n', '. 4 "In a chat assistant"\n. 3 h3\n. 4 "Second"\n'),
-        (1, (H3_BOX.format("Second"),))),
+        (1, (OTHER_SHAPE.format("say-chat"), H3_BOX.format("In a chat assistant"), H3_BOX.format("Second")))),
     ("an h3 after the chat block in its box, the outline following",
         follow('data-copy="say-chat" aria-label="Copy the block for your instructions" hidden>Copy</button></pre>',
                'data-copy="say-chat" aria-label="Copy the block for your instructions" hidden>Copy</button></pre>'
                "<h3>After</h3>", '. 5 "Copy"\n. 2 li\n. 3 h3\n. 4 "In a code project"',
                '. 5 "Copy"\n. 3 h3\n. 4 "After"\n. 2 li\n. 3 h3\n. 4 "In a code project"'),
-        (1, (H3_BOX.format("After"),))),
+        (1, (OTHER_SHAPE.format("say-chat"), H3_BOX.format("In a chat assistant"), H3_BOX.format("After")))),
     ("the heading In a chat assistant with no text, the outline following",
         follow("<h3>In a chat assistant</h3>", "<h3></h3>", '. 3 h3\n. 4 "In a chat assistant"\n', ". 3 h3\n"),
-        (1, (NO_HEADING.format("say-chat"),))),
+        (1, (OTHER_SHAPE.format("say-chat"),))),
     ("the heading In a code project of white space only, the outline following",
         follow("<h3>In a code project</h3>", "<h3> \n</h3>", '. 3 h3\n. 4 "In a code project"\n', ". 3 h3\n"),
-        (1, (NO_HEADING.format("say-code"),))),
+        (1, (OTHER_SHAPE.format("say-code"),))),
     ("the heading In a code project of a no-break space only, the outline following",
         follow("<h3>In a code project</h3>", "<h3>&nbsp;</h3>", '. 4 "In a code project"\n', '. 4 "\\u00a0"\n'),
-        (1, (NO_HEADING.format("say-code"),))),
+        (1, (OTHER_SHAPE.format("say-code"),))),
     ("the heading In a chat assistant with its text in a span, the outline following",
         follow("<h3>In a chat assistant</h3>", "<h3><span>In a chat assistant</span></h3>",
                '. 3 h3\n. 4 "In a chat assistant"\n', '. 3 h3\n. 4 span\n. 5 "In a chat assistant"\n'),
-        (1, (NO_HEADING.format("say-chat"),))),
+        (1, (OTHER_SHAPE.format("say-chat"),))),
     ("the heading In a code project after its paragraph, the outline following",
         both(follow("<li><h3>In a code project</h3><p>", "<li><p>", '. 3 h3\n. 4 "In a code project"\n', ""),
              follow("<code>~/.claude/CLAUDE.md</code>.</p>", "<code>~/.claude/CLAUDE.md</code>.</p><h3>In a code project</h3>",
                     '. 5 "~/.claude/CLAUDE.md"\n. 4 "."\n', '. 5 "~/.claude/CLAUDE.md"\n. 4 "."\n. 3 h3\n. 4 "In a code project"\n')),
-        (1, (NO_HEADING.format("say-code"), H3_BOX.format("In a code project")))),
+        (1, (OTHER_SHAPE.format("say-code"), H3_BOX.format("In a code project")))),
     ("an h3 first in an li that stands around the 2 boxes in place of their ul, the outline following",
         both(follow('<ul class="boxes choices measure-full">\n<li><h3>',
                     '<li class="boxes choices measure-full"><h3>Outer</h3>\n<li><h3>',
@@ -2807,7 +2827,61 @@ CASES = [
         both(follow("<li><h3>In a code project</h3>", "<div><h3>In a code project</h3>",
                     '. 2 li\n. 3 h3\n. 4 "In a code project"', '. 2 div\n. 3 h3\n. 4 "In a code project"'),
              edit(PAGE, "</pre></li>\n</ul>", "</pre></div>\n</ul>")),
-        (1, (NO_HEADING.format("say-code"), H3_BOX.format("In a code project")))),
+        (1, (OTHER_SHAPE.format("say-code"), H3_BOX.format("In a code project")))),
+    # 11 pages in another shape than the 1 of a card, the outline following each. Before the rule compared that shape
+    # whole, the first 2 passed.
+    ("the end tag of the heading In a chat assistant after the pre of its block, the outline following",
+        both(edit(PAGE, "<h3>In a chat assistant</h3>", "<h3>In a chat assistant"),
+             edit(PAGE, CHAT_PRE_END, CHAT_PRE_END + "</h3>"),
+             respan(OUTLINE, '. 3 p\n. 4 strong\n. 5 "For every chat:"', '. 5 "Copy"\n', deeper(1))),
+        (1, (OTHER_SHAPE.format("say-chat"), H3_BOX.format("In a chat assistant")))),
+    ("the 2nd li of the cards taken out with its heading, both blocks in the first, the outline following",
+        follow("</li>\n<li><h3>In a code project</h3>", "", '. 2 li\n. 3 h3\n. 4 "In a code project"\n', ""),
+        (1, (OTHER_SHAPE.format("say-chat"), OTHER_SHAPE.format("say-code"), H3_BOX.format("In a chat assistant")))),
+    ("the code block in a list item of its own inside its card, the outline following",
+        both(edit(PAGE, '<pre class="asktext"><code id="say-code"', '<ul><li><pre class="asktext"><code id="say-code"'),
+             edit(PAGE, "</pre></li>\n</ul>\n<details>", "</pre></li></ul></li>\n</ul>\n<details>"),
+             respan(OUTLINE, '. 3 pre class="asktext"\n. 4 code id="say-code"', '. 5 "Copy"\n',
+                    deeper(2, ". 3 ul\n. 4 li\n"))),
+        (1, (OTHER_SHAPE.format("say-code"), H3_BOX.format("In a code project")))),
+    ("the text of the heading In a chat assistant as a link, the outline following",
+        follow("<h3>In a chat assistant</h3>", '<h3><a href="#always">In a chat assistant</a></h3>',
+               '. 3 h3\n. 4 "In a chat assistant"\n', '. 3 h3\n. 4 a href="#always"\n. 5 "In a chat assistant"\n'),
+        (1, (OTHER_SHAPE.format("say-chat"),))),
+    ("1 word of the heading In a code project in a strong, the outline following",
+        follow("<h3>In a code project</h3>", "<h3>In a <strong>code</strong> project</h3>",
+               '. 4 "In a code project"\n', '. 4 "In a "\n. 4 strong\n. 5 "code"\n. 4 " project"\n'),
+        (1, (OTHER_SHAPE.format("say-code"),))),
+    ("a 2nd pre in the card of the chat block, the outline following",
+        follow(CHAT_PRE_END, CHAT_PRE_END + "<pre>x</pre>", '. 5 "Copy"\n. 2 li\n', '. 5 "Copy"\n. 3 pre\n. 4 "x"\n. 2 li\n'),
+        (1, (OTHER_SHAPE.format("say-chat"), H3_BOX.format("In a chat assistant")))),
+    ("a paragraph between the heading In a code project and its paragraph, the outline following",
+        follow("<h3>In a code project</h3><p>", "<h3>In a code project</h3><p>Note.</p><p>",
+               '. 4 "In a code project"\n', '. 4 "In a code project"\n. 3 p\n. 4 "Note."\n'),
+        (1, (OTHER_SHAPE.format("say-code"), H3_BOX.format("In a code project")))),
+    ("the card of the chat block without its paragraph, the outline following",
+        both(respan(PAGE, "<p><strong>For every chat:", "</p>", lambda part: ""),
+             respan(OUTLINE, '. 3 p\n. 4 strong\n. 5 "For every chat:"', 'instructions."\n', lambda part: "")),
+        (1, (OTHER_SHAPE.format("say-chat"), H3_BOX.format("In a chat assistant")))),
+    ("both blocks in the pre of the chat block, the outline following",
+        both(respan(PAGE, "</pre></li>\n<li><h3>In a code project", '<pre class="asktext">', lambda part: ""),
+             respan(OUTLINE, '. 2 li\n. 3 h3\n. 4 "In a code project"', '. 3 pre class="asktext"\n', lambda part: "")),
+        (1, (OTHER_SHAPE.format("say-chat"), OTHER_SHAPE.format("say-code"), H3_BOX.format("In a chat assistant"),
+             COPY_TEXT))),
+    ("the Copy button of the chat block taken out, the outline following",
+        follow('<button class="copy" type="button" ' + CHAT_PRE_END, "</pre>",
+               '. 4 button class="copy" type="button" data-copy="say-chat" aria-label="Copy the block for your '
+               'instructions" hidden\n. 5 "Copy"\n', ""),
+        (1, (OTHER_SHAPE.format("say-chat"), H3_BOX.format("In a chat assistant")))),
+    # The id of the code block on the Copy button of the chat block: each stands directly in the same pre, and only
+    # the li of its own refuses the 2nd.
+    ("the id say-code on the Copy button of the chat block, the outline following",
+        both(follow('<code id="say-code" ', "<code ", '. 4 code id="say-code" ', ". 4 code "),
+             follow('<button class="copy" type="button" data-copy="say-chat"',
+                    '<button id="say-code" class="copy" type="button" data-copy="say-chat"',
+                    '. 4 button class="copy" type="button" data-copy="say-chat"',
+                    '. 4 button id="say-code" class="copy" type="button" data-copy="say-chat"')),
+        (1, OTHER_SHAPE.format("say-code"))),
     ("the heading Skill as an h3", edit(PAGE, "<h2>Skill</h2>", "<h3>Skill</h3>"),
         (1, ("of tools/install-page-outline.txt expects 3 h2; the page gives 3 h3.", H3_BOX.format("Skill")))),
     ("the heading Skill as an h3, the outline following",
@@ -2820,14 +2894,14 @@ CASES = [
         both(follow("<h2>Skill</h2>", "<h3>Skill</h3>", '. 3 h2\n. 4 "Skill"', '. 3 h3\n. 4 "Skill"'),
              follow("<h3>In a chat assistant</h3>", "<h2>In a chat assistant</h2>",
                     '. 3 h3\n. 4 "In a chat assistant"', '. 3 h2\n. 4 "In a chat assistant"')),
-        (1, (H3_BOX.format("Skill"), NO_HEADING.format("say-chat")))),
+        (1, (H3_BOX.format("Skill"), OTHER_SHAPE.format("say-chat")))),
     ("the heading In a code project as an h4", edit(PAGE, "<h3>In a code project</h3>", "<h4>In a code project</h4>"),
         (1, ("of tools/install-page-outline.txt expects 3 h3; the page gives 3 h4.", "the page holds a h4, " + PAGE_TAG,
-             NO_HEADING.format("say-code")))),
+             OTHER_SHAPE.format("say-code")))),
     ("the heading In a code project as an h4, the outline following",
         follow("<h3>In a code project</h3>", "<h4>In a code project</h4>",
                '. 3 h3\n. 4 "In a code project"', '. 3 h4\n. 4 "In a code project"'),
-        (1, ("the page holds a h4, " + PAGE_TAG, NO_HEADING.format("say-code")))),
+        (1, ("the page holds a h4, " + PAGE_TAG, OTHER_SHAPE.format("say-code")))),
     ("the heading In a chat assistant with an id, the outline following",
         follow("<h3>In a chat assistant</h3>", '<h3 id="chat-box">In a chat assistant</h3>',
                '. 3 h3\n. 4 "In a chat assistant"', '. 3 h3 id="chat-box"\n. 4 "In a chat assistant"'),
@@ -3788,9 +3862,11 @@ RESIDUALS = [
         edit(PAGE, 'href="https://aiqt.ai/"', 'href="https://example.org/"'), OUTSIDE_LINK),
     # A part that an edit takes out of div.doc and out of the outline together, where no rule asks for it, and a
     # control character that the page writes as a numeric character reference.
-    ("each Copy button taken out, the outline following",
-        both(cut_each(PAGE, r'<button class="copy"[^>]*>Copy</button>'),
-             cut_each(OUTLINE, r'(?m)^[.pz] [0-9]+ button class="copy".*\n[.pz] [0-9]+ "Copy"\n')), UNASKED_PART),
+    # The Copy buttons of the 2 blocks stay: rule e holds each in the shape of its card.
+    ("each Copy button but those of the 2 blocks taken out, the outline following",
+        both(cut_each(PAGE, r'<button class="copy" type="button" data-copy="(?!say-)[^>]*>Copy</button>'),
+             cut_each(OUTLINE, r'(?m)^[.pz] [0-9]+ button class="copy" type="button" data-copy="(?!say-).*\n'
+                               r'[.pz] [0-9]+ "Copy"\n')), UNASKED_PART),
     ("the help link of the row Claude taken out of its third cell, the outline following",
         both(cut_each(PAGE, r'<a href="[^"]*" target="_blank" rel="noopener noreferrer">' + re.escape(HELP_SPAN) + "</a>"),
              cut_each(OUTLINE, r'\. 6 a href="[^"]*" target="_blank" rel="noopener noreferrer"\n' + re.escape(HELP_LINES))),

@@ -158,12 +158,17 @@ What it verifies
       exactly 1 element. Read as ``copied_text`` reads them, ``say-chat``
       holds at most 1,500 characters (``BLOCK_LIMIT``), and ``say-code``
       differs from it on no line but line 3, which ends with
-      ``PLUGIN_SENTENCE``. The box of each is the nearest ``li`` that it
-      stands in, and the heading of that box the first element directly in
-      that ``li``: an ``h3`` whose own text (``own_text``) is more than
-      whitespace and characters of ``UNSEEN``. The page holds no other
-      ``h3``. So a block in no ``li``, such a heading as an ``h2`` or with
-      no text of its own, a 2nd ``h3`` in a box and the heading of the
+      ``PLUGIN_SENTENCE``. Each that stands once has the 1 shape of a
+      card, compared whole (``CARD_SHAPE``): it stands directly in a
+      ``pre`` whose direct elements are exactly ``code``, ``button``; that
+      ``pre`` stands directly in an ``li`` whose direct elements are
+      exactly ``h3``, ``p``, ``pre`` and that holds no other block so;
+      and that ``h3`` holds no element and text (``own_text``) that is
+      more than whitespace and characters of ``UNSEEN``. The page holds
+      no ``h3`` but the 1 in the ``li`` of each block that stands so.
+      Any other shape fails, a sound one too, on purpose: the page has
+      this 1 shape, and a change of the shape changes this rule. So a 2nd
+      ``pre`` in a card, a link in its ``h3`` and the heading of the
       Plugin or the Skill box as an ``h3`` fail where the outline follows
       them.
    f. ``size_problems``: the download button, the 1 ``a`` with the id
@@ -826,7 +831,7 @@ groups with a space between them, or 1 in an attribute, pass it. No rule asks fo
 ``h2`` of the committed page, so an emptied ``h2`` passes, and none for what ``div.doc`` says of an
 assistant
 outside the table. So a part that an edit takes out of ``div.doc`` and out of the outline
-together passes where no rule asks for it: each Copy button, the help link in the third cell
+together passes where no rule asks for it: each Copy button but those of the 2 blocks (rule e), the help link in the third cell
 of a row, and the ids ``where`` and ``always``, which the outline does not record as kept.
 Rule j does not see a control character that the
 page writes as a numeric character reference for which ``html.unescape`` gives no character
@@ -1183,6 +1188,9 @@ PLUGIN_LINES = (("plugin-add", "/plugin marketplace add jposluns/plugins"),
 BLOCKS = ("say-chat", "say-code")
 BLOCK_LIMIT = 1500
 PLUGIN_SENTENCE = "Use the CleanLanguage plugin if it is installed; otherwise use the CleanLanguage skill."
+# The 1 shape of the card of a block, in the words of the 2 messages on it; block_problems() compares the tags.
+CARD_SHAPE = ("directly in a pre whose direct elements are exactly code, button, that pre directly in an li of the "
+              "block's own whose direct elements are exactly h3, p, pre")
 # The full instruction file, whose size in KB the page states, and the 2 shorter ones, each with the most characters
 # that it may hold, which the page states too (size_problems).
 FULL_FILE = "cleanlanguage-instructions.md"
@@ -2712,34 +2720,36 @@ def block_problems(where: str, parser: PageParser) -> list[str]:
     (copied_text): the first holding more than BLOCK_LIMIT characters; the first line, other than line 3, on which
     the second differs from the first, a line that only 1 of them has included; or, where no such line differs, a
     line 3 of the second that does not end with PLUGIN_SENTENCE, with a message of its own where both have the same
-    line 3. And the headings. The box of a block whose id is on exactly 1 element is the nearest li that the element
-    stands in, and the heading of that box the first element directly in that li. Each such block that stands in no
-    li, or whose heading is not an h3 whose own text (own_text) is more than whitespace and characters of UNSEEN
-    (has_visible_text); and each h3 of the page that is no such heading."""
+    line 3. And the cards, 1 shape compared whole: each block whose id is on exactly 1 element and that does not stand
+    as CARD_SHAPE says, in an li in which no block before it in BLOCKS stands so, or whose h3 there holds an element or
+    no text that has_visible_text() reads as visible; and each h3 of the page not directly in the li of such a block.
+    Any other shape, a sound one too, fails on purpose: the page has this 1 shape, and a change of it changes this rule."""
     problems: list[str] = []
     texts: list[str] = []
     by_order = {element["order"]: element for element in parser.elements}
-    headings: list[dict | None] = []
+    held: dict = {}
+    for element in parser.elements:
+        held.setdefault(element["parent"], []).append(element)
+    cards: list[int] = []
     for name in BLOCKS:
         found = [element for element in parser.elements if element["id"] == name]
         if len(found) != 1:
             problems.append(f"{where}: the page holds {len(found)} elements with the id {name}, not 1.")
             continue
         texts.append(copied_text(parser, found[0]))
-        box = by_order.get(found[0]["parent"])
-        while box is not None and box["tag"] != "li":
-            box = by_order.get(box["parent"])
-        headings.append(next((element for element in parser.elements
-                              if box is not None and element["parent"] == box["order"]), None))
-        if (headings[-1] is None or headings[-1]["tag"] != "h3"
-                or not has_visible_text(own_text(parser, headings[-1]))):
-            problems.append(f"{where}: the box of {name} has no heading: {name} must stand in an li, and the first "
-                            "element directly in the nearest such li must be an h3 whose own text reads as visible.")
-    problems += [f"{where}: the h3 that says {own_text(parser, element)!r} is 1 too many: it is not the first element "
-                 f"directly in the nearest li around a block ({' or '.join(BLOCKS)}) that the page holds once; only "
-                 "the heading of the box of a block may be an h3."
-                 for element in parser.elements
-                 if element["tag"] == "h3" and not any(element is heading for heading in headings)]
+        pre = by_order.get(found[0]["parent"])
+        card = by_order.get(pre["parent"]) if pre else None
+        if ([(box["tag"], [element["tag"] for element in held[box["order"]]]) for box in (card, pre) if box]
+                == [("li", ["h3", "p", "pre"]), ("pre", ["code", "button"])] and card["order"] not in cards):
+            cards.append(card["order"])
+            heading = held[card["order"]][0]
+            if not held.get(heading["order"]) and has_visible_text(own_text(parser, heading)):
+                continue
+        problems.append(f"{where}: the card of {name} has another shape than the 1 that rule e takes: {name} "
+                        f"{CARD_SHAPE}, that h3 with no element in it and with text that reads as visible.")
+    problems += [f"{where}: the h3 that says {own_text(parser, element)!r} is 1 too many: the page may hold an h3 "
+                 f"only directly in the li of a block ({' or '.join(BLOCKS)}) that it holds once and that stands "
+                 f"{CARD_SHAPE}." for element in parser.elements if element["tag"] == "h3" and element["parent"] not in cards]
     if len(texts) != len(BLOCKS):
         return problems
     if len(texts[0]) > BLOCK_LIMIT:
