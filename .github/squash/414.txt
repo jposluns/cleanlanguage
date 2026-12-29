@@ -44,7 +44,23 @@ Change the words of 8 site pages and 1 README line (#414)
   sentence. The sentence of Patterns on where the patterns appear,
   the claim of Disclosure section 3, and the new steps and the
   description of Use name no tool. The install page keeps its lists.
+- Share card: the small text on the image reads
+  "Free writing rules for most AI assistants." Before, it read "Free
+  writing rules, installed as a skill in any AI assistant or
+  development environment." The 2 lines above it, the colours and
+  the centred layout stay in .baseline/site-card.toml. The new text
+  takes 1 line where the old took 2, so the builder draws the
+  illustration at 250 px where it drew 217 px, and the wordmark, its
+  rule and the 2 lines stand about 35 px lower, at the same size.
+  The builder reports RESULT: pass and nothing cut at the Teams
+  crop. The image is 168949 bytes; before, it was 170109 bytes.
+  scripts/card/TAGS.md carries the new text in its 3 description
+  lines, the new digest and size in both places, and baseline
+  1.20.0, the pinned version, where it named 1.17.0; the head of
+  the data file names 1.20.0 too. scripts/card/card.html carries
+  the new text. The file name and the 1200 x 630 px size stay, and
+  no served page carries this text, so no page tag changes.
 
 6 pages get the modified date 2026-12-29; About and Disclosure had it.
 site/ and the sitemap are rebuilt from the sources: 8 built pages
-change. The share card and its text do not change.
+change.

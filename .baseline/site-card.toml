@@ -1,4 +1,4 @@
-# site-card.toml: the data file of .baseline/build_card.js (baseline 1.17.0) for cleanlanguage.ai, kept beside
+# site-card.toml: the data file of .baseline/build_card.js (baseline 1.20.0) for cleanlanguage.ai, kept beside
 # .baseline/pin.toml and not pinned, since it is the site's own input, not a file of the baseline.
 # Strings are in double quotes; paths are relative to this file. Change the copy, the colours and the
 # illustration only on Maintainer Prime's instruction.
@@ -19,7 +19,7 @@ name = "CleanLanguage"
 tld = ".ai"
 line1 = "Precise, direct, natural AI writing."
 line2 = "A skill you install once, anywhere."
-sub = "Free writing rules, installed as a skill in any AI assistant or development environment."
+sub = "Free writing rules for most AI assistants."
 art = "card-illustration.svg"
 favicon = "../site/assets/baseline/logos/cleanlanguage-favicon.svg"
 word_colour = "#6ee7b7"
