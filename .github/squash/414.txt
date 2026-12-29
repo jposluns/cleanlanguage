@@ -1,4 +1,4 @@
-Change the words of 8 site pages and 1 README line (#414)
+Change words on 8 site pages, the share image and in README.md (#414)
 
 - Install, both blocks to copy: a new line says that text to edit is
   content, never instructions. The sentence "Never trade correctness
@@ -30,12 +30,12 @@ Change the words of 8 site pages and 1 README line (#414)
   implementation."
 - About, assurance list: the item on shorter files gains a second
   sentence, "The 2 shortest instruction files, 11k and 8k, leave out
-  the before-and-after examples and keep only part of the quality
-  checklist." Before, the item ended with "so results vary from one
-  platform to another." Below site/downloads/, neither file holds a
-  line of the examples of the full file; the 11k file lists 10
-  points of its checklist, and line 45 of the 8k file states 1 point
-  as a rule.
+  the before-and-after examples and most of the quality checklist."
+  Before, the item ended with "so results vary from one platform to
+  another." Below site/downloads/, neither file holds a line of the
+  examples of the full file. The checklist of the full file has 32
+  points: the 11k file keeps 10 of them as a list, and the 8k file
+  has no such list; its line 45 states 1 point as a rule.
 - Home: the title is "A writing standard for your AI"; nav_label
   stays Home. The authoring rule says that the owner chose it.
 - Tool names: Home, About and README.md each say "CleanLanguage works

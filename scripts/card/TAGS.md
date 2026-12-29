@@ -1,5 +1,7 @@
 # CleanLanguage.ai link-preview tags
 
+The files card-safe.png, compare.png, platforms.png and sizes.png in this folder are not served: they are review images of the earlier card, with the small text "Free writing rules, installed as a skill in any AI assistant or development environment."
+
 - og:title: CleanLanguage.ai - Precise, direct, natural AI writing
 - og:description: Free writing rules for most AI assistants.
 - og:image:alt: CleanLanguage.ai: Precise, direct, natural AI writing. A skill you install once, anywhere.
