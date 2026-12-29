@@ -85,8 +85,9 @@ decided to remove the Cloudflare Pages check from the required set of main, leav
 manifests, Skill discovery and Agent Plugins manifest; both decisions are recorded in the
 maintainer decision record. Nor does the tool insist on the Pages build workflow of this
 repository, which runs the 6 offline site gates: by the decision of 2026-12-07 those gates
-are to run locally, through tools/run_all_checks.sh before every merge (CLAUDE.md,
-site/README.md), a procedural step that no check in this tree enforces. Any run other than
+are to run locally, through tools/run_all_checks.sh before every merge, or, by the decision of
+2026-12-28, in the recorded run that stands in for the local one (CLAUDE.md, site/README.md), a
+procedural step that no check in this tree enforces. Any run other than
 the 5 Actions jobs, whether of the github-actions app (the Pages build job included) or of
 another app (the Cloudflare Pages build included), is still read for its verdict but is
 never required. Each Actions job is matched by its exact display name (case-sensitive and
@@ -608,7 +609,8 @@ def verdict_of(checks) -> str:
 # required set of main, leaving Plugin manifests, Skill discovery and Agent Plugins
 # manifest (both recorded in the maintainer decision record). The Pages build job of
 # this repository, which runs the 6 offline site gates, is not in this list either:
-# those gates are to run locally before every merge (CLAUDE.md), a procedural step
+# those gates are to run locally before every merge, or in the recorded run that
+# stands in for the local one (CLAUDE.md), a procedural step
 # that no check in this tree enforces. verdict_of reads every run: a run not
 # completed reads as pending, and a completed run whose conclusion is not in
 # PASSING_CONCLUSIONS reads as a failure. The success-only rule covers only the 5

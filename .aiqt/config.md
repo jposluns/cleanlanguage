@@ -47,7 +47,8 @@ nothing: by the hook source, `clock_inject_post` (PostToolUse) and `clock_inject
 (PostToolUseFailure) each add 1 context line holding the host clock read at that hook event,
 after a tool call that ran; a call refused before it runs gets no reading, and the reading goes
 stale as time passes. `gensrc_guard` was armed by authoring `.aiqt/gensrc.json` (PR #156),
-which lists this repository's generated artefacts (the sitemap and the portable text), and
+which lists this repository's 5 generated artefacts (the sitemap, `site/_redirects`, the 2
+portable texts and `tools/portable-text-skill-source.sha256`), and
 since that refresh it also watches Bash commands as well as Write and Edit calls.
 `write_scope_guard` remains partly armed: without its per-slice `write-scope.json`
 declaration, and with no committed `.aiqt/frozen.json` floor, its slice confinement and
