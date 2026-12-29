@@ -148,13 +148,14 @@ a payload is unreadable, with "not JSON", though it is valid JSON.
 
 The exit contract. The gate decides its exit status in this order:
 
-1. A usage error exits 2, with a line that starts "pr-text: " and names the error and the usage.
+1. A usage error exits 2 and prints no count line; its last line starts "pr-text: " and names the
+   error and the usage.
 2. Otherwise, an unreadable input, or any exception the gate catches while it reads and checks,
    exits 2 with a line that starts "unreadable: ", also after defects were reported.
 3. Otherwise, the gate exits 1 when it reported a defect.
 4. Otherwise, it exits 0.
 
-In each case the last line is "pr-text: <n> defect(s)", where <n> counts the defects reported
+In cases 2 to 4 the last line is "pr-text: <n> defect(s)", where <n> counts the defects reported
 before the gate stopped. A defect is counted only once its line is printed, so <n> is the number
 of defect lines in the output: a hit of the lint that cannot be printed, such as one that is not
 text, is not counted, and the gate stops on it as on any other exception it catches, exits 2
@@ -178,8 +179,8 @@ and KeyboardInterrupt among them, such as from a scan of the lint or from a hit 
 cannot be printed, and reports it as unreadable with its type name.
 Each handler that writes a caught error into a report line writes it through describe(), or,
 for an OSError, writes its strerror when that is set, so an error whose message cannot be
-formatted, even one whose formatting raises SystemExit or KeyboardInterrupt, still ends in the
-count line. Formatting that ends the process, as with os._exit, or that writes to its standard
+formatted, even one whose formatting raises SystemExit or KeyboardInterrupt, still ends as its
+case states. Formatting that ends the process, as with os._exit, or that writes to its standard
 output is lint code that changes the state of the process, outside the precondition below.
 
 The precondition of the contract: it holds when all code of the label lint that runs in the
@@ -190,7 +191,7 @@ places: while the lint loads; in each scan call; in the objects that the lint ha
 gate, while the gate reads the hits that a scan returns, slices or writes out a hit, or formats
 an error that the lint raised, and when such an object is freed; and in each hook that lint
 code installs, whenever the process calls it, such as an exit hook that atexit registers,
-which runs after the count line, or a signal handler. Outside it as well are a standard output
+which runs after the last line, or a signal handler. Outside it as well are a standard output
 that cannot be written, an input that never ends, such as a FIFO given as the squash file,
 which the job's time limit ends, and a payload nested so deeply that its parse uses up memory
 on a stack with no limit: the JSON reader recurses once for each level, and under a stack
@@ -567,7 +568,7 @@ def main(argv):
         status = EXIT_DEFECT if report.count else 0
     except Usage as error:
         report.note("pr-text:", " {}; {}".format(describe(error, named=False), USAGE))
-        status = EXIT_USAGE
+        return EXIT_USAGE
     except Unreadable as error:
         report.note("unreadable:", " {}".format(describe(error, named=False)))
         status = EXIT_UNREADABLE

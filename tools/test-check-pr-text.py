@@ -1499,8 +1499,9 @@ class Exemptions(GateCase):
 
 
 class UnreadableInputs(GateCase):
-    """Exit status 2 of the exit contract: a usage error or an unreadable input, as the cases
-    below build them, exits 2, with the count of the defects reported before it as the last line.
+    """Exit status 2 of the exit contract: as the cases below build them, a usage error exits 2
+    with its usage line last and no count line, and an unreadable input with the count of the
+    defects reported before it as the last line.
 
     The deeply nested payload runs the gate under a soft stack limit of DEEP_STACK, 1 MiB, or
     the hard limit when that is lower, set in a child that then replaces itself with the gate,
@@ -1515,7 +1516,7 @@ class UnreadableInputs(GateCase):
                             for line in result[1]), result[1])
 
     def assertUsage(self, result, fragment):
-        self.assertResult(result, 2, 0)
+        self.assertEqual((result[0], len(result[1])), (2, 1), result[1])
         self.assertTrue(result[1][0].startswith("pr-text: " + fragment), result[1])
 
     def test_missing_payload_exits_2(self):
@@ -1718,9 +1719,24 @@ class UnreadableInputs(GateCase):
                         "    def __str__(self):\n        raise SystemExit(7)\n\n\n"
                         "def scan(rel, text):\n    raise E()\n")
                 result = self.run_lint(lint, name="tree-" + kind)
-                self.assertResult(result, 2, 0)
+                if kind == "Usage":
+                    self.assertUsage(result, "E (its message cannot be formatted); usage: ")
+                else:
+                    self.assertResult(result, 2, 0)
                 self.assertEqual(result[1][0][:len(start)], start, result[1])
                 self.assertReports(result, "E (its message cannot be formatted)")
+
+    def test_usage_error_after_a_defect_line_prints_no_count_line(self):
+        # parse() raises its usage errors before the gate prints, so only the lint can raise
+        # one after a defect line: here its scan raises the gate's own Usage, taken from the
+        # gate's module, once the gate has reported a fence that is never closed.
+        gate = self.tree(squash=CLEAN_SQUASH, lint=False)
+        (gate.parent / "test-no-qa-labels.py").write_text(
+            "import __main__\n\n\ndef scan(rel, text):\n    raise __main__.Usage('x')\n")
+        result = self.run_gate("--description", self.write("d.md", "```\nHi.\n"), gate=gate)
+        self.assertEqual((result[0], len(result[1])), (2, 2), result[1])
+        self.assertEqual(result[1][0], "description:1: " + UNCLOSED.format(1))
+        self.assertTrue(result[1][1].startswith("pr-text: x; usage: "), result[1])
 
     def run_lint(self, lint, name="tree"):
         """The result of the gate on a clean description, with lint as the label lint, in the
@@ -1778,9 +1794,7 @@ class UnreadableInputs(GateCase):
         self.assertUnreadable(self.run_lint(lint), "unexpected error: E: x")
 
     def test_no_arguments_is_a_usage_error(self):
-        result = self.run_gate()
-        self.assertResult(result, 2, 0)
-        self.assertTrue(result[1][0].startswith("pr-text: no mode given; usage: "), result[1])
+        self.assertUsage(self.run_gate(), "no mode given; usage: ")
 
     def test_each_mode_on_valid_arguments_passes_a_clean_text(self):
         # Each mode with valid arguments on a clean text: no usage line, exit 0, 0 defects.
@@ -3955,7 +3969,7 @@ SWEEP_ROWS = {
     'in main(), `False` changed to `True` in `report.note("pr-text:", " {}; '
     '{}".format(describe(error, named=False), USAGE))`, at its 1st occurrence':
         (U + 'test_bad_arguments_are_usage_errors',),
-    'in main(), the statement `status = EXIT_USAGE` deleted, at its 1st occurrence':
+    'in main(), the statement `return EXIT_USAGE` deleted, at its 1st occurrence':
         (U + 'test_bad_arguments_are_usage_errors',),
     'in main(), the statement `report.note("unreadable:", " {}".format(describe(error, '
     'named=False)))` deleted, at its 1st occurrence':
@@ -4569,11 +4583,14 @@ STOPPING_SITES = {
          'stops the gate on a TypeError, and the handler that reports it stops on it again.'),
     'in Report.__init__(), the statement `self.count = 0` deleted, at its 1st occurrence':
         (EVERY_PROBE,
-         'Report then has no count, so every run stops on an AttributeError: a run that prints a '
+         'Report then has no count, so every run that reads the count stops on an '
+         'AttributeError: a run that prints a '
          'defect line stops where 1 is added to the count, right after its first defect line, '
          'so it prints no later defect line; a run that prints none stops where the count is '
          'first read, for the exit status or in the count line; and the count line, which '
-         'reads the count outside every handler, raises it on every run.'),
+         'reads the count outside every handler, raises it on every run that reaches it; a run '
+         'that ends on a usage error with no defect line printed reads no count and is '
+         'unchanged.'),
     'in read_utf8(), the statement `try:` deleted, at its 1st occurrence':
         (EVERY_PROBE,
          'the site deletes the only binding of data before it is read, so every run that reaches '
@@ -4926,7 +4943,7 @@ STOPPING_SITES = {
          'the site deletes the binding of status at the end of the try, so every run that '
          'checks its texts to the end with no exception stops on an UnboundLocalError when the '
          'return reads it; a run that ends on a usage error, an unreadable input or an '
-         'unexpected error binds status in its handler and is unchanged.'),
+         'unexpected error returns or binds status in its handler and is unchanged.'),
 }
 # The child of that case: it loads this suite by path, applies each site that generate_sites()
 # yields from the gate source, runs the module level of each mutated gate, with a name other
