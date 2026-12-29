@@ -651,19 +651,21 @@ type (an output folder that is a regular file). A build refuses (exit 3,
 naming the path) to write when the output folder, a folder between it and an
 output, or an output already there is such an entry or another entry of the
 wrong type (a regular file where a folder should be, or a folder at an output
-file's name), and, where it removes
-stale files (an output folder other than ``site/``, with no ``--out``),
-refuses as ``--check`` does. ``--check`` alone refuses (exit 3, naming the
-path) a committed output whose bytes it cannot read.
-Both refuse (exit 3, naming the folder) an input
-read as text, a download whose size a page states, or an allowlisted root
-file that a link names, when a folder of it below the root is a symbolic
-link or not a folder, or cannot be read with lstat (require_input_folders).
-Writing a ``--base /`` override into ``site/`` while
-``site-src/site.json`` names another base needs ``--promote``, so a promotion
-cannot happen by accident before the owner approves; once the configured base
-is ``/``, a plain run writes ``site/``. The build never deletes a stale file at
-``site/``; remove an old page with ``git rm``.
+file's name), and, where it removes stale files (an output folder other than
+``site/``, with no ``--out``), refuses as ``--check`` does. A build does not
+read the bytes of an output already there. ``--check`` refuses (exit 3,
+naming the path) each committed output whose bytes it cannot read, and
+first lists each missing, extra or different file. ``--main-guard`` refuses
+with exit 1 a ``.html`` file under ``site/`` whose bytes it cannot read. A
+build and ``--check`` refuse (exit 3, naming the folder) an input read as
+text, a download whose size a page states, or an allowlisted root file that
+a link names, when a folder of it below the root is a symbolic link or not a
+folder, or cannot be read with lstat (require_input_folders). Writing a
+``--base /`` override into ``site/`` while ``site-src/site.json`` names
+another base needs ``--promote``, so a promotion cannot happen by accident
+before the owner approves; once the configured base is ``/``, a plain run
+writes ``site/``. The build never deletes a stale file at ``site/``; remove
+an old page with ``git rm``.
 
 Exit codes:
   0  written, or the check passed
@@ -673,10 +675,11 @@ Exit codes:
      a symbolic link or not a folder; or the output folder, a folder under
      it or an entry under it that the run reads or writes (outside
      assets/baseline/) could not be read with lstat or listed, is a
-     symbolic link, is neither a regular file nor a folder, or is another
-     entry of the wrong type (such as a regular file where a folder should
-     be, or a folder at an output file's name); or --check could not read
-     the bytes of a committed output
+     symbolic link or is neither a regular file nor a folder; or the output
+     folder is a regular file; or a build met a regular file where a folder
+     should be, or a folder at an output file's name (--check gives exit 1
+     for these 2, as missing or extra files); or --check could not read the
+     bytes of a committed output
 """
 
 from __future__ import annotations
@@ -1032,9 +1035,10 @@ class BuildError(Exception):
 class Unreadable(Exception):
     """An input could not be read or is malformed, or a folder of an input is a symbolic link or not a folder
     (require_input_folders); or the output folder, a folder under it or an entry under it could not be read with
-    lstat or listed, is a symbolic link, is neither a regular file nor a folder, or is another entry of the wrong type,
-    such as a regular file where a folder should be or a folder at an output file's name (require_entry,
-    require_output_path, existing_files); or --check could not read the bytes of a committed output (main): exit 3."""
+    lstat or listed, is a symbolic link or is neither a regular file nor a folder, or the output folder is a regular
+    file (require_entry, existing_files); or a build met a regular file where a folder should be, or a folder at an
+    output file's name (require_output_path): exit 3. When --check could not read the bytes of a committed output,
+    main() gives exit 3 without this exception."""
 
 
 # Reading inputs -------------------------------------------------------------
@@ -4124,6 +4128,7 @@ def main(argv: list[str] | None = None) -> int:
             present = existing_files(target, out.as_posix())
             statics = config["static_files_in_out"]
             problems = [f"{out / name} is listed in static_files but missing" for name in statics if name not in present]
+            unread = []
             for name in sorted(set(present) | set(outputs)):
                 if name in statics:
                     continue
@@ -4132,18 +4137,24 @@ def main(argv: list[str] | None = None) -> int:
                 elif name not in present:
                     problems.append(f"{out / name} is missing; run tools/build-site.py")
                 else:
-                    # An OSError is named by its type and reason alone: its own text holds the absolute path.
+                    # An OSError is named by its type and reason alone: its own text holds the absolute path. The walk
+                    # goes on, so that the other problems are listed before the refusal.
                     try:
                         committed = (target / name).read_bytes()
                     except OSError as error:
-                        raise Unreadable(f"{out / name} could not be read: {type(error).__name__} "
-                                         f"({error.strerror})") from None
+                        unread.append(f"{out / name} could not be read: {type(error).__name__} ({error.strerror})")
+                        continue
                     if committed != outputs[name]:
                         problems.append(f"{out / name} differs from a fresh build; run tools/build-site.py")
             if problems:
                 print("Generated site problems found:")
                 for problem in problems:
                     print(f"  - {problem}")
+            if unread:
+                for line in unread:
+                    print(f"build-site: {line}", file=sys.stderr)
+                return 3
+            if problems:
                 return 1
             print(
                 f"The committed {out}/ matches a fresh build ({len(outputs)} files, beside {len(statics)} listed static files) "

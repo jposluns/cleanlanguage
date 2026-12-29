@@ -147,9 +147,16 @@ What it verifies
    baseline version publishes, so an edit to one fails that gate, and a new
    baseline version changes the tokens, so it fails the pin in
    ``tools/test-build-site.py`` until the pin is updated on purpose. The site
-   has no stylesheet of its own: SITE_CSS_PIN there is None, so a file added
-   at ``site-src/assets/site.css`` fails that test until the pin holds its
-   SHA-256.
+   has no stylesheet of its own: SITE_CSS_PIN there is None. Where a file
+   ``site-src/assets/site.css`` exists, ``tools/build-site.py`` links it on
+   every page as a 4th stylesheet and writes ``site/assets/site.css``. Such a
+   file fails that test on SITE_CSS_PIN and on the verify page pin in both
+   states (VERIFY_PAGE_PINS), and the regenerated licence page is not the
+   one that LICENCE_PAGE_SHA256S pins there. ``tools/check-install-page.py``
+   refuses the regenerated site: the install page names ``assets/site.css``
+   and holds 4 stylesheet links, and ``site/assets/site.css`` exists. Before
+   a stylesheet of the site's own can pass, SITE_CSS_PIN, both page pins and
+   that gate must change.
 9. The hosted zip side, recorded by ``site/downloads/SHA256SUMS``, is in 1
    of 3 states (check_hosted). In every state, a ``site/downloads/`` entry
    whose name starts with ``cleanlanguage`` but is neither a real hosted

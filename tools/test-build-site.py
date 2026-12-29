@@ -5091,7 +5091,22 @@ def check_check_mode(failures: list[str]) -> int:
             failures.append(f"check mode 'an output that cannot be read': the build gave exit {built} and --check "
                             f"exit {result.returncode}, expected 0 and 3 printing {expected!r} alone (running as "
                             f"root?) ({result.stderr.strip()[-300:]})")
-    return ran + 1
+    # Beside an output that cannot be read, a changed output after it in the walk is still listed, and the exit is 3.
+    with tempfile.TemporaryDirectory() as scratch:
+        root = make_root(Path(scratch))
+        built = run(root).returncode
+        (root / "site/use/index.html").chmod(0)
+        with open(root / "site/verify/index.html", "ab") as page:
+            page.write(b" ")
+        result = run(root, "--check")
+        expected = "build-site: site/use/index.html could not be read: PermissionError (Permission denied)\n"
+        listed = "Generated site problems found:\n  - site/verify/index.html differs from a fresh build; run tools/build-site.py\n"
+        if built != 0 or result.returncode != 3 or result.stderr != expected or result.stdout != listed:
+            failures.append(f"check mode 'an output that cannot be read and a changed output': the build gave exit "
+                            f"{built} and --check exit {result.returncode}, expected 0 and 3 printing {expected!r} "
+                            f"alone on stderr and {listed!r} on stdout (running as root?) "
+                            f"({result.stdout.strip()[-300:]} {result.stderr.strip()[-300:]})")
+    return ran + 2
 
 
 def check_output_links(failures: list[str]) -> int:

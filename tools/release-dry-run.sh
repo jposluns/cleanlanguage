@@ -1300,8 +1300,10 @@ assert_contains site-src/release.json "\"checksum\": \"${checksum}\""
 assert_contains site/install/index.html "releases/download/${dry_tag}/cleanlanguage-${dry_version}.zip"
 assert_contains site/install/index.html "Download the skill (zip"
 assert_contains site/install/index.html "shasum -a 256 -c cleanlanguage-${dry_version}.zip.sha256"
-# The command for Windows, whole. grep reads the text as a basic regular
-# expression, so the $ of the command is written [$] and its [0] as \[0\].
+# The command for Windows, from its first character to its last. grep reads
+# the text as a basic regular expression without anchors, so the $ of the
+# command is written [$] and its [0] as \[0\]. Each . of the text matches any
+# character, and the line may hold other text before and after the command.
 dry_zip="cleanlanguage-${dry_version}.zip"
 assert_contains site/install/index.html "if ((Get-FileHash ${dry_zip} -Algorithm SHA256).Hash -eq ((Select-String -Path ${dry_zip}.sha256 -Pattern ' ${dry_zip}[$]').Line -split ' ')\[0\]) { '${dry_zip}: OK' } else { '${dry_zip}: FAILED' }"
 assert_contains site/verify/index.html "<code class=\"sum\" id=\"published-checksum\">${checksum}</code>"

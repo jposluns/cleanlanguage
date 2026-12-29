@@ -123,8 +123,9 @@ What it verifies
       with no element between them read as 1 text, which is printable ASCII
       with no space at either end and no 2 spaces together (``ROW_NAME``),
       and holds nothing after it: no element, so no ``span`` with the class
-      ``sub``, the small line on plans that 2 rows held until baseline
-      1.20.0. Any other ``tr`` fails, with those forms in short
+      ``sub``, the small line on plans that 2 rows held until the owner
+      took it off; the template keeps such lines. Any other ``tr`` fails,
+      with those forms in short
       (``ROW_FORMS``), and so do 2 assistant's rows whose names are equal
       without regard to letter case. The second cell of each assistant's
       row holds exactly 1
@@ -157,7 +158,9 @@ What it verifies
       exactly 1 element. Read as ``copied_text`` reads them, ``say-chat``
       holds at most 1,500 characters (``BLOCK_LIMIT``), and ``say-code``
       differs from it on no line but line 3, which ends with
-      ``PLUGIN_SENTENCE``.
+      ``PLUGIN_SENTENCE``. Each ``h3`` of the page stands directly in an
+      ``li`` that holds 1 of those 2 elements, so the heading of the Plugin
+      or the Skill box as an ``h3`` fails where the outline follows it.
    f. ``size_problems``: the download button, the 1 ``a`` with the id
       ``get``, says "Download the skill (S)" as ``own_text`` reads the text
       directly in it, each run of ASCII whitespace as 1 space. In the
@@ -179,7 +182,17 @@ What it verifies
       stand once with exactly their command of ``HASH_COMMANDS`` for that
       zip, read as ``copied_text`` reads them: ``shasum -a 256 -c`` on the
       checksum file, and for Windows the 1 PowerShell line that prints the
-      zip's name with ``OK`` or ``FAILED``. In the placeholder state only,
+      zip's name with ``OK`` or ``FAILED``. The rule holds the words of the
+      2 commands, which are the template's, and runs neither; they are not
+      1 check in 2 forms. ``shasum -c`` checks each line of the checksum
+      file. The PowerShell line compares the zip's hash with the first
+      field of the first line that its pattern matches, a pattern in which
+      each ``.`` of the zip's name stands for any character, and its
+      ``FAILED`` can also mean, for a good zip, a checksum file that is
+      missing or holds no such line. So on a checksum file of 2 lines the 2
+      commands can disagree; the checksum file that a release build writes
+      holds 1 line (``tools/test-release-package-dist.py``). In the
+      placeholder state only,
       the page links no such address and no ``pre`` carries either of those
       2 ids. In either state, no element carries the
       class ``sum``, and the text of the page, every text of it joined,
@@ -418,7 +431,8 @@ What it verifies
    image that a page loads can make the browser load other content in its
    place, while the reader stays on the page; a blank line, and a
    line whose first field starts with ``#``, is skipped. Its lines end only
-   at a line feed, and a line that holds a control character other than the
+   at a line feed or at the end of the file, and a line that holds a control
+   character other than the
    line feed (a carriage return, a vertical tab and a form feed among them),
    U+2028, U+2029, a byte order mark or whitespace other than the space
    fails, as ``tools/check-headers.py`` holds ``site/_headers`` but with no
@@ -446,7 +460,10 @@ What it verifies
    ``/install/claude/``, ``/install/index.html`` as a 200 rewrite, a full
    URL on a host, another letter case, a double slash, a dot-segment path
    such as ``/about/../install/``, a percent-encoded form and a backslash
-   after the host among them (a rule whose source's first segment is 1 of
+   after the host among them; that reading fails closed on a path with no
+   first segment, so the destination ``/``, the home page, and a bare
+   address on another host, ``https://other.example`` with or without a
+   ``/`` after it, fail too (a rule whose source's first segment is 1 of
    ``REQUESTED_FILES`` or ``LOADED_SEGMENTS`` is judged by the readings
    below of its source and not by this reading of its destination: the
    first is refused whatever its destination, and the second passes only
@@ -772,7 +789,9 @@ element of the page: ``tools/test-install-page.py`` pins each rule of the 3
 stylesheets that it reads as able to match an element with a name and the
 classes that the committed page, or an element line of the outline, gives
 (its rule pin), and what a pinned rule does is what a reviewer accepted when
-it was pinned.
+it was pinned. A changed ``site/assets/baseline/baseline.css`` is for
+``tools/check-baseline-pin.py`` to refuse, which holds the bytes of that file
+to ``.baseline/pin.toml``.
 
 These residuals are accepted. Outside ``div.doc`` the gate holds only what checks 1, 2, 3, 5,
 6, 8 and 9 and the 10 rules of check 4 state, so the address of a link in ``header.mast`` or
@@ -1164,7 +1183,11 @@ PLUGIN_SENTENCE = "Use the CleanLanguage plugin if it is installed; otherwise us
 FULL_FILE = "cleanlanguage-instructions.md"
 SIZE_LIMITS = (("cleanlanguage-instructions-11k.md", 11000), ("cleanlanguage-instructions-8k.md", 8000))
 # The 2 hash commands of the published state, each as the id of its pre and its text, with {zip} for the name of the
-# skill zip of the release record (hash_fold_problems).
+# skill zip of the release record (hash_fold_problems). They are the template's words, held here and not run, and not 1
+# check in 2 forms: shasum -c checks each line of the checksum file, while the PowerShell line reads the first line that
+# its pattern matches, in which each . of the zip's name stands for any character, and its FAILED can also mean, for a
+# good zip, a file that is missing or holds no such line. On a file of 2 lines the 2 can disagree; a release build
+# writes 1 line.
 HASH_COMMANDS = (("check", "shasum -a 256 -c {zip}.sha256"),
                  ("check-windows", "if ((Get-FileHash {zip} -Algorithm SHA256).Hash -eq ((Select-String -Path {zip}.sha256 "
                                    "-Pattern ' {zip}$').Line -split ' ')[0]) {{ '{zip}: OK' }} else {{ '{zip}: FAILED' }}"))
@@ -2045,7 +2068,9 @@ def redirect_problems(redirects: str) -> list[str]:
     indefinitely); each other rule whose destination reaches_install reads, failing closed, as able to reach the
     install page or a path under it, in any spelling (no trailing slash, a fragment or a query, a subpath, a 200
     rewrite of a path under it, a full URL on a host, another letter case and a double slash among them), so no
-    other rule sends any source into /install/; each other rule whose destination dot_segment() reads as holding a
+    other rule sends any source into /install/, and none to "/" or to a bare address on another host, whose path has
+    no first segment, so that reaches_install refuses it; each other rule whose destination dot_segment() reads as
+    holding a
     dot segment, "." or "..", with each placeholder taken out of a segment first, whatever path the destination
     would resolve to; a rule whose source's first segment is 1 of REQUESTED_FILES or
     LOADED_SEGMENTS is judged by the source readings here and never by these 2 destination readings: the first is
@@ -2055,7 +2080,8 @@ def redirect_problems(redirects: str) -> list[str]:
     source's first segment is 1 of LOADED_SEGMENTS, in any letter case, passes only when its source is an exact path
     (exact_path_problem()), nothing under site/ occupies it (occupied()) and target_problem() finds nothing; it fails
     otherwise. A rule whose source's first segment is none of these, and whose destination neither reads as able to
-    reach /install/ nor holds a dot segment, is not judged further. The lines end only at a line feed."""
+    reach /install/ nor holds a dot segment, is not judged further. The lines end only at a line feed or at the end
+    of the file."""
     problems: list[str] = []
     seen: list[tuple[str, str, str]] = []
     reach = ("which this gate reads, failing closed, as able to match the install page or a file the page loads; a "
@@ -2064,8 +2090,8 @@ def redirect_problems(redirects: str) -> list[str]:
         for char in dict.fromkeys(char for char in line if redirect_break(char)):
             problems.append(f"site/_redirects line {number} holds the character U+{ord(char):04X}; a line of "
                             "site/_redirects may hold no control character, line or paragraph separator, byte order "
-                            "mark or whitespace but the space, and ends only at a line feed, so that this gate reads "
-                            "its lines and fields as Cloudflare Pages may read them.")
+                            "mark or whitespace but the space, and ends only at a line feed or at the end of the file, "
+                            "so that this gate reads its lines and fields as Cloudflare Pages may read them.")
         fields = line.split()
         if not fields or fields[0].startswith("#"):
             continue
@@ -2482,8 +2508,8 @@ def page_rows(parser: PageParser) -> tuple[list[tuple[str, dict, list[dict]]], l
     """The tr elements of the page, anywhere on it, by their form, each list in the order of the page. First the
     assistant's rows: each tr that holds 3 td elements directly and no other element, and whose first cell starts
     with text that is, whole, ROW_NAME, its name, texts with no element between them read as 1 text, and holds
-    nothing after it, so that a span with the class sub, the small line on plans that 2 rows held until baseline
-    1.20.0, gives the row none of the 3 forms; given as that name, the row's record, and the record of each a
+    nothing after it, so that a span with the class sub, the small line on plans that 2 rows held until the owner
+    took it off, gives the row none of the 3 forms; given as that name, the row's record, and the record of each a
     element that its second cell holds, at any depth. Then the record of each tr that has none of the 3 forms:
     every other tr but the head row, a tr that holds 3 th directly and no other element and is the only tr of the
     page directly in a thead, and a group row, a tr that holds 1 element directly, a th with colspan="3"; no th of
@@ -2681,7 +2707,8 @@ def block_problems(where: str, parser: PageParser) -> list[str]:
     (copied_text): the first holding more than BLOCK_LIMIT characters; the first line, other than line 3, on which
     the second differs from the first, a line that only 1 of them has included; or, where no such line differs, a
     line 3 of the second that does not end with PLUGIN_SENTENCE, with a message of its own where both have the same
-    line 3."""
+    line 3. And each h3 of the page that does not stand directly in an li that holds an element with an id of
+    BLOCKS, at any depth: the heading of the box of a block is the only h3."""
     problems: list[str] = []
     texts: list[str] = []
     for name in BLOCKS:
@@ -2690,6 +2717,14 @@ def block_problems(where: str, parser: PageParser) -> list[str]:
             problems.append(f"{where}: the page holds {len(found)} elements with the id {name}, not 1.")
         else:
             texts.append(copied_text(parser, found[0]))
+    by_order = {element["order"]: element for element in parser.elements}
+    for element in parser.elements:
+        box = by_order.get(element["parent"])
+        if element["tag"] == "h3" and (box is None or box["tag"] != "li" or not any(
+                isinstance(node, dict) and node["id"] in BLOCKS for _, node in held_nodes(parser, box))):
+            problems.append(f"{where}: the h3 that says {own_text(parser, element)!r} does not stand directly in an "
+                            f"li that holds 1 of the 2 blocks ({' or '.join(BLOCKS)}); only the heading of the box "
+                            "of a block may be an h3.")
     if len(texts) != len(BLOCKS):
         return problems
     if len(texts[0]) > BLOCK_LIMIT:

@@ -10,7 +10,8 @@ the pages do not load, copied and pinned; an .ico file copied and pinned under
 ``logos/``, and 1 with an upper-case suffix under ``marks/``; a logo the
 pages load dropped from the copy and the pin; a font, and a mark, that
 ``SHA256SUMS`` lists dropped from the copy and the pin together; ``select.js``
-listed, copied and pinned, and listed and copied only; and a file of the
+listed, copied and pinned, and listed and copied only; ``matrix.js`` listed
+and copied only; and a file of the
 version outside the copied set, copied and pinned. A further gate case
 runs it on a tree whose root's name holds a newline and without
 ``SHA256SUMS``, and asserts that its error is 1 line with the newline
@@ -166,9 +167,9 @@ FILES = {"baseline.css": b"a { color: red; }\n", "fonts/x.woff2": b"\x00\x01font
 for _name in ("palettes.css", "fonts.css", "copy.js", "search.js", "rail.js", "scheme.js", "LICENSE",
               "NOTICE.md"):
     FILES[_name] = f"/* {_name} */\n".encode()
-# The scripts that the site leaves out, which the gate refuses in the pin and in the copy folder (its LEFT_OUT) and
-# which the copy tool never copies. They are written out here, not read from the gate, so that a change to the gate's
-# list fails a case.
+# The top-level scripts that the site leaves out, which the gate refuses in the pin and at the top level of the copy
+# folder (its LEFT_OUT) and which the copy tool never copies. They are written out here and in the gate cases that
+# plant each in the copy folder, not read from the gate, so that a name taken out of the gate's list fails a case.
 LEFT_OUT_NAMES = ("matrix.js", "select.js")
 # The logos the site's pages load, which the gate requires in the pin (its LOGOS) and which the copy tool alone copies
 # from logos/. They are written out here, not read from the gate, so that a change to the gate's list fails a case.
@@ -323,6 +324,15 @@ def fault_select_js_copied_only(root: Path) -> None:
     (copied(root) / "select.js").write_bytes(SELECT_JS)
     with (root / ".baseline" / "SHA256SUMS").open("a", encoding="utf-8") as stream:
         stream.write(f"{digest(SELECT_JS)}  select.js\n")
+
+
+MATRIX_JS = b"/* matrix.js */\n"
+
+
+def fault_matrix_js_copied_only(root: Path) -> None:
+    (copied(root) / "matrix.js").write_bytes(MATRIX_JS)
+    with (root / ".baseline" / "SHA256SUMS").open("a", encoding="utf-8") as stream:
+        stream.write(f"{digest(MATRIX_JS)}  matrix.js\n")
 
 
 def fault_other_file_pinned(root: Path) -> None:
@@ -761,6 +771,8 @@ CASES = [
         "site/draft/assets/baseline/select.js is copied, but no page of this site loads select.js (LEFT_OUT)"),
     ("select.js listed and copied, not pinned", fault_select_js_copied_only, 1,
         "site/draft/assets/baseline/select.js is copied, but no page of this site loads select.js (LEFT_OUT)"),
+    ("matrix.js listed and copied, not pinned", fault_matrix_js_copied_only, 1,
+        "site/draft/assets/baseline/matrix.js is copied, but no page of this site loads matrix.js (LEFT_OUT)"),
     ("a file of the version outside the copied set, gen_palettes.py, copied and pinned", fault_other_file_pinned, 1,
         "assets/baseline/gen_palettes.py is pinned, but it is not part of the set this site copies from the version"),
     ("the pinned build tool edited", fault_tool_edited, 1),

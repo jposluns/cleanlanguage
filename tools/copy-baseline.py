@@ -227,7 +227,11 @@ README_HEADING = re.compile(r"^# Baseline ([0-9]+\.[0-9]+\.[0-9]+): ")
 GATE = Path(__file__).resolve().parent / "check-baseline-pin.py"
 
 # The top-level files copied are the gate's TOP_FILES, the folders copied whole, apart from any .ico file, its
-# WHOLE_FOLDERS, and the scripts never copied its LEFT_OUT, so that the copy and the gate cannot disagree on them.
+# WHOLE_FOLDERS, and the top-level scripts never copied its LEFT_OUT, so that both tools read the same 3 lists. The
+# gate requires each of TOP_FILES and marks/NOTICE.md in the pin, and this tool does not refuse a version for lacking
+# 1 of them: a version without rail.js is copied and pinned if nothing else refuses it, and the gate's check at the
+# end then refuses the tree (exit 1). LEFT_OUT is matched at the top level only: a file of that name under fonts/ or
+# marks/ is copied and pinned, and the gate passes it.
 # From logos/ only the gate's LOGOS are copied (wanted()).
 LOGO_FOLDER = "logos/"
 ICO = ".ico"
@@ -337,8 +341,9 @@ def load_gate():
 def wanted(name: str, gate) -> bool:
     """Whether the version's file name is copied to the served copy folder: a top-level runtime or licence file in the
     gate's TOP_FILES, a file under 1 of its WHOLE_FOLDERS, fonts/ and marks/, or a logo the site's pages load,
-    logos/<name> with name in the gate's LOGOS; never a script in the gate's LEFT_OUT, and never a file whose name
-    ends in .ico in any letter case, in any folder."""
+    logos/<name> with name in the gate's LOGOS; never a top-level script in the gate's LEFT_OUT, and never a file
+    whose name ends in .ico in any letter case, in any folder. A file of a LEFT_OUT name under fonts/ or marks/ is
+    copied."""
     if name.casefold().endswith(ICO) or name in gate.LEFT_OUT:
         return False
     if name.startswith(LOGO_FOLDER):

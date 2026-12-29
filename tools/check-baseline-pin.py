@@ -64,10 +64,16 @@ What it verifies
    build tool key in ``TOOLS``. So a copy that drops one, such as
    ``rail.js``, ``logos/vendorreplies.png``, ``.baseline/build_card.js`` or
    a font taken out of the pin and the folder together, fails even when the
-   files present match, and so does any other pinned key. This site leaves
+   files present match, and so does any other pinned key. The font fails
+   only while ``.baseline/SHA256SUMS`` lists it: the gate holds no digest
+   of that list (see below), so a font taken out of the pin, the folder and
+   ``SHA256SUMS`` together passes. This site leaves
    out ``matrix.js``, by the owner's decision, and ``select.js``, which no
    page loads (``LEFT_OUT``): each fails when it is pinned, and when an
-   entry of its name stands in the copy folder.
+   entry of its name stands at the top level of the copy folder.
+   ``LEFT_OUT`` names top-level files only: a file of either name that
+   ``SHA256SUMS`` lists under ``fonts/`` or ``marks/`` is in the set like
+   any other file there.
 6. The pin's version is the version that ``SHA256SUMS`` belongs to:
    ``SHA256SUMS`` lines carry no version, so the gate reads it from the
    version's own README, copied unserved to ``.baseline/README.md``, which
@@ -148,7 +154,7 @@ Exit codes:
      file of the runtime and licence set, a logo in LOGOS or a build tool
      is not pinned; a file that SHA256SUMS lists under fonts/ or marks/ is
      not pinned; a pinned key is outside the set of check 5; a script in
-     LEFT_OUT stands in the copy folder; a pinned logo is not in LOGOS; a pinned key or a copied
+     LEFT_OUT stands at the top level of the copy folder; a pinned logo is not in LOGOS; a pinned key or a copied
      file under the copy folder is an .ico file; a
      file or link under site/ has a pinned build tool's file name; a
      checked folder is a link or not a folder, or a link is under site/ or
@@ -243,12 +249,14 @@ CARD_FONTS = Path(".baseline/card-fonts")
 # among them. An absent one is reported later: the pin's folder and site/ as unreadable (exit 3), the font folder as
 # each pinned file in it missing.
 FOLDERS = (PIN.parent, CARD_FONTS, Path("site"))
-# The top-level files of the version that the site copies (check 5); tools/copy-baseline.py copies exactly these from
-# the version's top level.
+# The top-level files of the version that the site copies (check 5); tools/copy-baseline.py copies no other top-level
+# file of the version into the copy folder. It does not refuse a version for lacking 1 of these: this gate refuses the
+# copy.
 TOP_FILES = ("baseline.css", "palettes.css", "fonts.css", "copy.js", "search.js", "rail.js", "scheme.js", "LICENSE",
              "NOTICE.md")
-# The scripts of the version that no page of this site loads: neither pinned nor present in the copy (check 5), and
-# never copied by tools/copy-baseline.py.
+# The top-level scripts of the version that no page of this site loads: neither pinned nor present at the top level of
+# the copy (check 5), and never copied by tools/copy-baseline.py. Each name is matched at the top level only: a file of
+# that name that SHA256SUMS lists under fonts/ or marks/ is copied and pinned like any other file there.
 LEFT_OUT = ("matrix.js", "select.js")
 # The folders of the version that the site copies whole, apart from any .ico file (check 5).
 WHOLE_FOLDERS = ("fonts/", "marks/")

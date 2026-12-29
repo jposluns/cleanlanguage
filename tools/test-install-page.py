@@ -615,7 +615,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "6be081725b95b00574241e9e7e7f06ca7a3580036cf4cd7c150d0200670c4555"
+GATE_SHA256 = "cc8a48d1562219af8412d3331237b501e6338061e7bda91ce6a13ae810420ed4"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -745,8 +745,8 @@ BODY_TEXT = "text other than whitespace sits directly in the body, main or div.w
 # instruction file, a page that does not hold 1 table, a tr that has none of the 3 forms of a row, rows whose names
 # are equal without regard to letter case, and a further zip under
 # site/downloads/ (its row_kind_problems()); a plugin
-# line and the order of the 2 (its plugin_line_problems()); a Copy button (its copy_problems()); the 2 blocks (its
-# block_problems()); the size on the button, the hosted zip that gives it, the size or limit beside a link to an
+# line and the order of the 2 (its plugin_line_problems()); a Copy button (its copy_problems()); the 2 blocks and an
+# h3 that is not the heading of the box of 1 (its block_problems()); the size on the button, the hosted zip that gives it, the size or limit beside a link to an
 # instruction file, a file over its limit and a file that gives no size (its size_problems()); a hash command, a
 # .sha256 link in the placeholder state or to another file, and a checksum value or the class sum (its
 # hash_fold_problems()); the folds, a fold outside div.doc and an id on 1 (its fold_problems()); a kept id that is
@@ -775,6 +775,8 @@ BLOCK_SIZE = "say-chat holds 1,501 characters, more than 1,500."
 BLOCK_LINE = ("say-code differs from say-chat on line {}, or has no line 3 that ends with the plugin sentence; only "
               "line 3 may differ")
 BLOCK_SAME = "line 3 of say-code is the same as line 3 of say-chat; it must end with the plugin sentence"
+H3_BOX = ("the h3 that says {!r} does not stand directly in an li that holds 1 of the 2 blocks (say-chat or say-code); "
+          "only the heading of the box of a block may be an h3.")
 BUTTON_SIZE = "the button says "
 NO_BUTTON = "a elements with the id get, not 1, the download button"
 HOSTED = "the hosted zip of release"
@@ -910,6 +912,32 @@ def unhosted_redirect_lines(lines: list[str], release_zip: str | None = None) ->
             line = " ".join((fields[0], zip_url + ".sha256", fields[2]))
         kept.append(line)
     return kept
+
+
+def unhosted_line_problems() -> list[str]:
+    """A problem unless unhosted_redirect_lines() yields, line for line, the same unhosted lines in 3 cases: given
+    hosted lines and no release zip, without the 2 lines that name cleanlanguage-plugin or the skill latest zip and
+    with /claude/download and /download sent to the GitHub zip that the /download/checksum line names; given the lines
+    of the paired pre-tag window, whose /download/checksum line names a hosted sidecar, with those 2 sent to the release
+    zip given and that line to its .sha256; and given the unhosted lines themselves."""
+    asset = "https://github.com/jposluns/cleanlanguage/releases/download/v9.8.7/cleanlanguage-9.8.7.zip"
+    rest = ["/downloads/cleanlanguage.md /downloads/cleanlanguage-instructions.md 302", "/standard /details/ 301", ""]
+    latest = ["/downloads/cleanlanguage-skill-latest.zip /downloads/cleanlanguage-9.8.7.zip 302",
+              "/downloads/cleanlanguage-plugin-latest.zip /downloads/cleanlanguage-plugin-9.8.7.zip 302"]
+    served = ["/claude/download /downloads/cleanlanguage-9.8.7.zip 302",
+              "/download /downloads/cleanlanguage-9.8.7.zip 302"]
+    unhosted = [f"/claude/download {asset} 302", f"/download {asset} 302", f"/download/checksum {asset}.sha256 302",
+                *rest]
+    problems: list[str] = []
+    for name, lines, release_zip in (
+            ("hosted lines", [*served, f"/download/checksum {asset}.sha256 302", *latest, *rest], None),
+            ("the lines of the paired pre-tag window",
+             [*served, "/download/checksum /downloads/cleanlanguage-9.8.7.zip.sha256 302", *latest, *rest], asset),
+            ("unhosted lines", unhosted, None)):
+        found = unhosted_redirect_lines(lines, release_zip)
+        if found != unhosted:
+            problems.append(f"unhosted_redirect_lines(), given {name}, yields {found!r}, not {unhosted!r}")
+    return problems
 
 
 def release_zip_url(root: Path) -> str | None:
@@ -1278,8 +1306,9 @@ def target(rest: str, source: str = "/assets/baseline/logos/aiqt-zz.svg"):
 
 
 def break_cases() -> list[tuple]:
-    """A case for each character of BREAKS between a source and a destination: the gate reads the lines of
-    site/_redirects only at a line feed and refuses the character, so a destination after it cannot go unjudged."""
+    """A case for each character of BREAKS between a source and a destination: the gate ends a line of
+    site/_redirects only at a line feed or at the end of the file and refuses the character, so a destination after it
+    cannot go unjudged."""
     return [(f"a redirect whose source and destination {name} separates",
              append(REDIRECTS, f"/foo{char}/assets/baseline/logos/aiqt-card.svg 301\n"),
              (1, BREAK.format(ord(char[0])))) for name, char in BREAKS]
@@ -1841,7 +1870,7 @@ CASES = [
     # its name, a 2nd tr in the thead, a 2nd thead, a group row without colspan, a link in a th of the head row or
     # of a group row, and a name with an element after it: a div or a span, with the class sub or without, also
     # with a strong in that span or with text after it. A span with the class sub held the small line on plans of 2
-    # rows until baseline 1.20.0; with a note in it, such a span fails as each other element does.
+    # rows until the owner took it off; with a note in it, such a span fails as each other element does.
     *[(f"a 2nd row for Gemini {what}, offering the skill zip, the outline following",
        row_before_gemini(f"<tr>{cells}</tr>", ". 4 tr\n" + lines), (1, (words,)))
       for what, cells, lines, words in (
@@ -2049,7 +2078,7 @@ CASES = [
         (1, (BLOCK_SAME,))),
     ("the code block without its id, the outline following",
         follow('<code id="say-code" ', "<code ", '. 4 code id="say-code" ', ". 4 code "),
-        (1, ("the page holds 0 elements with the id say-code, not 1.",
+        (1, ("the page holds 0 elements with the id say-code, not 1.", H3_BOX.format("In a code project"),
              COPY_NO_ID.format("say-code", 0)))),
     # size_problems(): the button states the size of the hosted zip of a published release and no size with the
     # placeholder; each instruction file keeps to the limit that the page states beside its link, and the full
@@ -2091,8 +2120,8 @@ CASES = [
     # checksum link is that zip's; with the placeholder the page links no .sha256 file; in either state the page
     # shows no checksum value and no element with the class sum. The cases of each state run in that state, 1 of them
     # with the record set to the other state; the case above with the record so set, the page as built, runs in both.
-    # The command for Windows names the zip 4 times, reads the first field of the line of the checksum file that ends
-    # with a blank and the zip's name, and prints OK or FAILED: a command that names another zip in 1 of the 4 places,
+    # The command for Windows names the zip 5 times, reads the first field of the line of the checksum file that ends
+    # with a blank and the zip's name, and prints OK or FAILED: a command that names another zip in 1 of the 5 places,
     # takes field [1], drops the $ of the pattern, is the bare Get-FileHash line of the page before baseline 1.20.0,
     # or stands under that page's id check-win, fails by rule g alone where the outline follows.
     *([*((f"the Windows hash command {name}, the outline following",
@@ -2104,6 +2133,8 @@ CASES = [
              ("reading the checksum file of another zip", lambda text: text.replace("-Path ", "-Path x", 1)),
              ("matching the line of another zip", lambda text: text.replace("-Pattern ' ", "-Pattern ' x", 1)),
              ("printing OK for another zip", lambda text: text.replace("{ '", "{ 'x", 1)),
+             ("printing FAILED for another zip, after its else",
+              lambda text: re.sub(r"else \{+ '", lambda found: found.group(0) + "x", text, count=1)),
              ("taking field [1] of the line, the empty text between its 2 blanks",
               lambda text: text.replace("[0]", "[1]", 1)),
              ("without the $ that ends its pattern at the zip's name", lambda text: text.replace("$'", "'", 1)))),
@@ -2538,7 +2569,8 @@ CASES = [
              into_mast('<pre class="asktext"><code id="say-chat"', "</pre>",
                        '. 3 pre class="asktext"\n. 4 code id="say-chat"', ". 2 li\n", hidden_copy("div"), MAIN_END)),
         (1, (DOC_ALONE + "the page holds 0 elements with the id say-chat, not 1.",
-             DOC_ALONE + "the page holds 0 elements with the id say-code, not 1."))),
+             DOC_ALONE + "the page holds 0 elements with the id say-code, not 1.",
+             H3_BOX.format("In a chat assistant"), H3_BOX.format("In a code project")))),
     *([("the 2 hash commands, without Copy buttons, in spans with the class vh in header.mast, the outline following",
         both(into_mast('<pre id="check-windows" class="hascopy">', "</pre>\n",
                        'p 2 pre id="check-windows" class="hascopy"\n', "p 2 p\n", hidden_copy()),
@@ -2578,8 +2610,9 @@ CASES = [
         (1, (DOC_ALONE + "the link #plugin" + NO_ID,))),
     # 1 page for each rule, a to j, whose part stands only outside div.doc. Rule a asks for no link, so the 2nd run
     # adds nothing to it: a zip link of another version in the footer fails by the 1st run, on the whole page. Each
-    # other page fails by the 2nd run, and 4 of them by the 1st too: the element that a Copy button names (rule d),
-    # the download button (f), a fold (h) and the list of the 3 instruction files (j), each as the 1st run names it.
+    # other page fails by the 2nd run, and 5 of them by the 1st too: the element that a Copy button names (rule d),
+    # the h3 of the box that the block left (e), the download button (f), a fold (h) and the list of the 3 instruction
+    # files (j), each as the 1st run names it.
     # The page of rule b fails by check 8 too, as a tr that stands in a div.
     ("rule a, a link to the zip of another version in a span with the class vh in the footer",
         edit(PAGE, '<ul class="tail"', f'<span class="vh"><a href="{OTHER_URL}">x</a></span><ul class="tail"'),
@@ -2607,7 +2640,8 @@ CASES = [
     ("rule e, the code block, without its Copy button, in a div with the class vh after main, the outline following",
         into_mast('<pre class="asktext"><code id="say-code"', "</pre>",
                   '. 3 pre class="asktext"\n. 4 code id="say-code"', ". 1 details\n", hidden_copy("div"), MAIN_END),
-        (1, (DOC_ALONE + "the page holds 0 elements with the id say-code, not 1.",))),
+        (1, (DOC_ALONE + "the page holds 0 elements with the id say-code, not 1.",
+             H3_BOX.format("In a code project")))),
     ("rule f, the download button in a paragraph after main, the outline following",
         into_mast('<a id="get"', "</a>", '. 3 a id="get"', '. 1 h2 id="where"\n', lambda part: f"<p>{part}</p>",
                   MAIN_END),
@@ -2719,13 +2753,26 @@ CASES = [
     ("an ol before the where heading", edit(PAGE, WHERE_START, "<ol><li>a</li></ol>" + WHERE_START),
         (1, "the page holds an ol, " + PAGE_TAG)),
     # The headings of the 2 cards under Keep it on are h3 from baseline 1.20.0, and those of the Plugin and the Skill
-    # card stay h2: the outline holds each, PAGE_TAGS holds no h4, and PAGE_ATTRIBUTES gives an h3 no attribute.
+    # card stay h2: the outline holds each, PAGE_TAGS holds no h4, and PAGE_ATTRIBUTES gives an h3 no attribute. Rule e
+    # refuses an h3 that is not the heading of the box of a block, so the heading Plugin or Skill as an h3 fails where
+    # the outline follows it too, also with a heading under Keep it on back as an h2, which leaves the page 2 h3.
     ("the heading In a chat assistant back as an h2", edit(PAGE, "<h3>In a chat assistant</h3>", "<h2>In a chat assistant</h2>"),
         (1, ("of tools/install-page-outline.txt expects 3 h3; the page gives 3 h2.",))),
     ("the heading In a code project back as an h2", edit(PAGE, "<h3>In a code project</h3>", "<h2>In a code project</h2>"),
         (1, ("of tools/install-page-outline.txt expects 3 h3; the page gives 3 h2.",))),
     ("the heading Skill as an h3", edit(PAGE, "<h2>Skill</h2>", "<h3>Skill</h3>"),
-        (1, ("of tools/install-page-outline.txt expects 3 h2; the page gives 3 h3.",))),
+        (1, ("of tools/install-page-outline.txt expects 3 h2; the page gives 3 h3.", H3_BOX.format("Skill")))),
+    ("the heading Skill as an h3, the outline following",
+        follow("<h2>Skill</h2>", "<h3>Skill</h3>", '. 3 h2\n. 4 "Skill"', '. 3 h3\n. 4 "Skill"'),
+        (1, (H3_BOX.format("Skill"),))),
+    ("the heading Plugin as an h3, the outline following",
+        follow("<h2>Plugin</h2>", "<h3>Plugin</h3>", '. 3 h2\n. 4 "Plugin"', '. 3 h3\n. 4 "Plugin"'),
+        (1, (H3_BOX.format("Plugin"),))),
+    ("the heading Skill as an h3 and the heading In a chat assistant as an h2, the outline following",
+        both(follow("<h2>Skill</h2>", "<h3>Skill</h3>", '. 3 h2\n. 4 "Skill"', '. 3 h3\n. 4 "Skill"'),
+             follow("<h3>In a chat assistant</h3>", "<h2>In a chat assistant</h2>",
+                    '. 3 h3\n. 4 "In a chat assistant"', '. 3 h2\n. 4 "In a chat assistant"')),
+        (1, (H3_BOX.format("Skill"),))),
     ("the heading In a code project as an h4", edit(PAGE, "<h3>In a code project</h3>", "<h4>In a code project</h4>"),
         (1, ("of tools/install-page-outline.txt expects 3 h3; the page gives 3 h4.", "the page holds a h4, " + PAGE_TAG))),
     ("the heading In a code project as an h4, the outline following",
@@ -2736,8 +2783,8 @@ CASES = [
         follow("<h3>In a chat assistant</h3>", '<h3 id="chat-box">In a chat assistant</h3>',
                '. 3 h3\n. 4 "In a chat assistant"', '. 3 h3 id="chat-box"\n. 4 "In a chat assistant"'),
         (1, "a h3 carries the attribute 'id', " + NONE_GIVEN)),
-    # The small line on plans that the rows ChatGPT and Microsoft 365 Copilot held until baseline 1.20.0: back on the
-    # page, it fails by the outline and by rule b, which gives such a row none of the 3 forms.
+    # The small line on plans that the rows ChatGPT and Microsoft 365 Copilot held until the owner took it off: back on
+    # the page, it fails by the outline and by rule b, which gives such a row none of the 3 forms.
     ("the line on plans back in the row ChatGPT",
         edit(PAGE, "<td>ChatGPT</td>", '<td>ChatGPT<span class="sub">Business, Enterprise, Healthcare and Edu plans</span></td>'),
         (1, ('of tools/install-page-outline.txt expects 5 td; the page gives 6 span class="sub".',
@@ -2974,7 +3021,9 @@ CASES = [
         (1, OUTLINED)),
     ("a later html start tag with a dir attribute", edit(PAGE, "</main>", '</main><html dir="rtl">'),
         (1, "carries the attribute 'dir', " + NONE_GIVEN)),
-    ("the content inside an inert div.doc", edit(PAGE, '<div class="doc">', '<div class="doc" inert>'), 1),
+    # PAGE_ATTRIBUTES and the outline refuse this page too, so the case asks for the words of rule j.
+    ("the content inside an inert div.doc", edit(PAGE, '<div class="doc">', '<div class="doc" inert>'),
+        (1, '<div class="doc" inert' + HIDES)),
     ("the first fold taken away, its content shown", unfold_first,
         (1, OUTLINED)),
     ("the first fold hidden", edit(PAGE, FOLD_START, '<details class="vh"><summary>'),
@@ -3000,9 +3049,14 @@ CASES = [
         change_line('<pre id="check-windows"', lambda line: line.replace(
             f"cleanlanguage-{SITE_VERSION}.zip", f"cleanlanguage-<br>{SITE_VERSION}.zip")),
         (1, OUTLINED))] if PUBLISHED else []),
-    ("the install page with a later hidden body start tag", edit(PAGE, "</main>", "</main><body hidden>"), 1),
-    ("a later html start tag with the class vh", edit(PAGE, "</main>", '</main><html class="vh">'), 1),
-    ("the install page with a frameset start tag", edit(PAGE, "</head>", "</head><frameset></frameset>"), 1),
+    # Other checks refuse each of these 3 pages too (a later tag with attributes, PAGE_ATTRIBUTES, PAGE_TAGS), so each
+    # case asks for the words by which rule j reads the h1 as hidden, which only the parser's page_hidden gives here.
+    ("the install page with a later hidden body start tag", edit(PAGE, "</main>", "</main><body hidden>"),
+        (1, "the h1" + NOT_SEEN)),
+    ("a later html start tag with the class vh", edit(PAGE, "</main>", '</main><html class="vh">'),
+        (1, "the h1" + NOT_SEEN)),
+    ("the install page with a frameset start tag", edit(PAGE, "</head>", "</head><frameset></frameset>"),
+        (1, "the h1" + NOT_SEEN)),
     # The 3 readings of html.parser that the gate's READING_PROBES test: on Python 3.14.4 a
     # "</ script>" does not close a script and a title holds its markup as text, so neither h1 counts, while "--!>"
     # ends a comment, so an h1 after it counts and fails as a second h1. The 2 cases that pass stand here; the case
@@ -3451,8 +3505,9 @@ CASES = [
         (1, NOT_EXACT)),
     ("a header rule for the source of a committed logo redirect",
         append(HEADERS, "\n/assets/baseline/logos/aiqt-card.svg\n  X-Robots-Tag: noindex\n"), (1, INSTALL_HEADER)),
-    # site/_redirects ends a line only at a line feed, and a line that holds another character at which a reading may
-    # end a line or a field fails, so a destination after such a character cannot go unjudged.
+    # The gate ends a line of site/_redirects only at a line feed or at the end of the file, and a line that holds
+    # another character at which a reading may end a line or a field fails, so a destination after such a character
+    # cannot go unjudged.
     *break_cases(),
     # U+0080 and U+009F, of the control range U+007F to U+009F, each in a comment line, where no rule is read, so that
     # only the refusal of the character can fail the file.
@@ -4587,7 +4642,7 @@ READER_SHA256 = {
     "pinned_files": "3bd69b5a098bac275f719dff08f9a3dcc7794db1372361a76e072a653c09517f",
     "reaches_install": "be81c8b70d07bb5d0ac4db0b1d54f641558aae970eba6ab1a6d1e2f92c9cb8e7",
     "redirect_break": "775340540fd3db064acb684840f4eb493f12474e564b8e70ab788f809d1d8cac",
-    "redirect_problems": "bce36437e414cbc5d6b91165aed5502c9843d8a39201b814e6ade22ce5460ebd",
+    "redirect_problems": "cae136ab69f3f03ae0cfde9d95aad139551b949f3dc0d9de74d9818ae32dc384",
     "target_problem": "9ab8d4bcd7a3c5ca07cc7aa9ec13f69d4e24e6fb087e6f5a27015101ae5a22cd",
     "EXACT_SEGMENT": "8c6c96af990441a69281d416c0b374cdf4bc9351ab4cac03c0370b9b325e619d",
     "INSTALL_REDIRECTS": "50740661e318be5b14f2369fc7e5e2336e81547ff723d193f65c659bfdca0c05",
@@ -8441,7 +8496,7 @@ PASS_END = " passed."
 # that it formats written as {expression}, with each call of a check that main() makes for it, as ast.unparse() writes
 # the call, or the statement by which main() adds the problems of the case loop to its failures. check_call_problems()
 # reads the phrases from the pass line itself, so a phrase that the pass line names and this table does not fails.
-MAIN_CHECKS = (("all {cases_run} cases", ("failures += looped", "wrap_problems()")),
+MAIN_CHECKS = (("all {cases_run} cases", ("failures += looped", "wrap_problems()", "unhosted_line_problems()")),
                ("the {len(RESIDUALS)} named residuals", ("failures += looped", "cut_each_problems()")),
                ("the docstring check of ALLOWED_SCRIPTS", ("statement_problems()",)),
                ("the scan of this file for literal versions", ("version_literal_problems()",)),
@@ -8499,7 +8554,7 @@ MAIN_CALL_PIN = frozenset((
     "each_name_control_problems()", "letter_case_problems()", "case_loop_problems()", "problem_set_problems()",
     "second_look_problems()", "main_call_problems()", "check_call_problems()", "workflow_path_problems()",
     "workflow_case_problems()", "version_problems()", "sheet_case_problems()", "pin_case_problems()",
-    "stylesheet_problems()", "cut_each_problems()", "wrap_problems()"))
+    "stylesheet_problems()", "cut_each_problems()", "wrap_problems()", "unhosted_line_problems()"))
 
 
 def check_call_problems(source: str | None = None) -> list[str]:
@@ -8633,6 +8688,7 @@ def main() -> int:
             failures.append(f"{name}: the docstring of tools/{GATE.name} does not name it ({words!r}).")
     failures += [f"the cuts of the residuals: {problem}" for problem in cut_each_problems()]
     failures += [f"the wrap of a case: {problem}" for problem in wrap_problems()]
+    failures += [f"the unhosted redirect lines: {problem}" for problem in unhosted_line_problems()]
     failures += [f"the letter-case guard: {problem}" for problem in letter_case_problems()]
     failures += [f"the case loop: {problem}" for problem in case_loop_problems()]
     failures += [f"the problem sets: {problem}" for problem in problem_set_problems()]
