@@ -1,6 +1,6 @@
 Close small gaps in the header gate and the release tools (#403)
 
-tools/check-headers.py gains 3 rules; the 47 files that the 4 new
+tools/check-headers.py gains 3 rules; the 59 files that the 4 new
 cases of tools/test-headers.py refuse gave exit 0 before.
 - Check 5 takes each first-column line that reads /draft/* in any
   letter case as a line that opens the draft rule. Such a line with
