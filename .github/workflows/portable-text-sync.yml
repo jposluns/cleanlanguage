@@ -7,10 +7,8 @@ name: Portable text sync
 # run fails when the hash of the skill source is not the recorded one.
 # That is the moment at which a maintainer reconciles the hand-maintained
 # renderings and the short skill of the plugin with the skill, and records
-# the hash again with --update. The run does not read the short skill;
-# --update, when the recorded hash differs, asks git whether each of those
-# renderings and the short skill differs from HEAD, and refuses when 1 of
-# them does not.
+# the hash again with --update. The run does not read the short skill; the
+# script says what --update asks git about those files, and when.
 # Last, it runs the release notes checker on release-notes/<version>.md
 # for the version in SKILL.md, so a version bump without its notes fails
 # here rather than at release time. For all else that it checks, and for
