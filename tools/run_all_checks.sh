@@ -38,7 +38,11 @@
 # command substitution would truncate cannot stand in for another entry; a
 # TMPDIR of - names the folder ./-, never OLDPWD; and the script
 # refuses one that is set but empty, one that cannot be entered and one that
-# lies inside the repository, so its work folder cannot land in the tree. At
+# lies inside the repository, so its work folder cannot land in the tree. The
+# pool pauses on a FIFO that the script makes in its work folder, which
+# mktemp makes below TMPDIR or, with no TMPDIR, where mktemp does by default;
+# where no FIFO can be made there, the script names that and exits 1 before
+# it starts a declared command. At
 # 1 job the commands run 1 at a time in the order of their run lines,
 # exactly as the serial form of this script ran them. At 2 jobs or more the
 # jobs start longest first, from the
@@ -50,7 +54,7 @@
 # ref moved, so the 2 may not overlap, while every other command may run
 # beside them. A command that only clones this repository or reads it through
 # git is no member; the comment at the serial_class array says on what that
-# rests. 2 test files run in parts, each part a run line that names test
+# rests. 3 test files run in parts, each part a run line that names test
 # classes of the file, and tools/test-run-all-checks.py fails unless every
 # class with test cases that unittest loads from such a file is named
 # exactly once in its run lines. Both
@@ -165,7 +169,8 @@
 # untracked, git-ignored __pycache__ folders during, rather than between,
 # other commands; those writes are atomic, and no in-tree walker that the
 # battery runs fails on such an entry. The longest_first order is a reviewed
-# estimate from the reference serial run, so a wrong estimate costs time, not
+# estimate, from the reference serial run and, among its first 5 entries,
+# from seconds measured on 1 host, so a wrong place costs time, not
 # correctness, and the serial class rests on the verified absence of other
 # commands that mutate this repository's git state.
 set -uo pipefail
@@ -322,8 +327,9 @@ plugin_manifests() {
 # never overlap; each entry must equal the text of exactly 1 run line below.
 #
 # No member: a command that only clones this repository or reads it through
-# git. Read in the 2 test files that run in parts below, not run beside a
-# writer on a repository with history: DistTests, HostedStateCases and
+# git. Read in the 2 test files of release-dry-run.yml that run in parts
+# below, not run beside a writer on a repository with history: DistTests,
+# DistSignalTests, HostedStateCases and
 # FlatHostedCases clone it with git clone --no-local, which reads it through
 # git upload-pack and gives the clone an object store of its own, and beside
 # that run only git show of 1 commit, git ls-files -s, and reads of tracked
@@ -339,16 +345,22 @@ serial_class=(
   "python3 -I tools/test-skill-version-consumers.py"
 )
 
-# The reviewed static start order at 2 jobs or more, longest first, estimated
-# from the reference serial run; the serial chain starts before these, and
-# every command not named here starts after them, in the order of the run
-# lines. A wrong estimate costs time, not correctness. Each entry must equal
-# the text of exactly 1 run line below and name no member of the serial class.
-# The 5 parts of the 2 test files that left the serial class stand where an
-# estimate puts them, with no time measured for any of them on their own.
+# The reviewed static start order at 2 jobs or more, longest first; the
+# serial chain starts before these, and every command not named here starts
+# after them, in the order of the run lines. A wrong place costs time, not
+# correctness. Each entry must equal the text of exactly 1 run line below
+# and name no member of the serial class. The first 5 entries, the 2 parts
+# with the dist cases and the 3 parts of tools/test-release-links.py, stand
+# among themselves in the order of the seconds that their cases took on 1
+# host. That the 5 stand before the others, and the order of the others, is
+# the estimate from the reference serial run; of the others only
+# TraceReaderTests was timed on its own, and it stays where it stood.
 longest_first=(
-  "python3 -I tools/test-release-links.py"
+  "python3 -I tools/test-release-package-dist.py DistSignalTests"
   "python3 -I tools/test-release-package-dist.py DistTests"
+  "python3 -I tools/test-release-links.py ReleaseSourceTest PluginSentenceTest VersionParseTest OwnedPathPatternTest RedirectHopTest OldNameTest WholePageTest WorkflowPathsTest DroppedLogoRedirectTest GeneratorLoadTest HostedPluginTest HostedPairTest HostedFlatStatesTest EveryFileTest LatchTest WriterLatchTest SiteEntryTypeTest FlipAdviceTest SharedTextTest PreTagBoundTest FlatWriterTest"
+  "python3 -I tools/test-release-links.py WriterTest PairedWriterTest"
+  "python3 -I tools/test-release-links.py WriterGuardTest StrayEntryTest"
   "python3 -I tools/test-build-site.py"
   "python3 -I tools/test-release-dry-run-refs.py RefComparisonCases ConfiguredProgramCases"
   "python3 -I tools/test-release-dry-run-refs.py FailClosedCases"
@@ -386,9 +398,12 @@ run python3 -I tools/test-gensrc-regenerate.py
 # install-page.yml, after tools/check-python-version.py above
 run python3 -I tools/test-install-page.py
 run python3 -I tools/check-install-page.py
-# link-check.yml
+# link-check.yml. Its test file runs in 3 parts, as the comment at
+# release-dry-run.yml below says of such parts.
 run python3 -I tools/check-links.py
-run python3 -I tools/test-release-links.py
+run python3 -I tools/test-release-links.py WriterGuardTest StrayEntryTest
+run python3 -I tools/test-release-links.py WriterTest PairedWriterTest
+run python3 -I tools/test-release-links.py ReleaseSourceTest PluginSentenceTest VersionParseTest OwnedPathPatternTest RedirectHopTest OldNameTest WholePageTest WorkflowPathsTest DroppedLogoRedirectTest GeneratorLoadTest HostedPluginTest HostedPairTest HostedFlatStatesTest EveryFileTest LatchTest WriterLatchTest SiteEntryTypeTest FlipAdviceTest SharedTextTest PreTagBoundTest FlatWriterTest
 run python3 -I tools/check-release-links.py
 # manifest-icon.yml
 run python3 -I tools/test-manifest-icon.py
@@ -446,6 +461,7 @@ run python3 -I tools/check-release-checksum-live.py
 run python3 -I tools/test-skill-version-consumers.py
 run python3 -I tools/test-release-skill-workflow.py
 run python3 -I tools/test-release-package-dist.py DistTests
+run python3 -I tools/test-release-package-dist.py DistSignalTests
 run python3 -I tools/test-release-package-dist.py TraceReaderTests
 run bash tools/test-version-selectors.sh
 run python3 -I tools/test-release-dry-run-refs.py RefComparisonCases ConfiguredProgramCases
@@ -740,7 +756,10 @@ done
 # 30 of 30 ended through the trap. Without the trap of the subshell the
 # quit character killed it and bash wrote a Quit line in 10 of 10 tries;
 # the interrupt character ended 10 of 10 as with that trap, so no run
-# shows what ignoring INT adds. A wait of a named pid
+# shows what ignoring INT adds. The 10 of 10 for the quit character and
+# the 12 of 12 that the docstring of pool_tty_case in
+# tools/test-run-all-checks.py gives for such a copy are 2 series: tries
+# here, runs of its quit case there. A wait of a named pid
 # collects the job from the kernel itself. For a job that ends with no
 # receipt, as a killed one does, the table is all the pool has; by reading
 # bash, not by a run, the wait for the subshell of each pause collects

@@ -84,16 +84,20 @@ jobs:
         shell: bash
         run: python3 -I tools/test-release-skill-workflow.py
 
-      # The 2 steps below run tools/test-release-package-dist.py in parts, and
+      # The 3 steps below run tools/test-release-package-dist.py in parts, and
       # the 3 steps after the version-selector step run
       # tools/test-release-dry-run-refs.py in parts, each part naming test
       # classes of the file. tools/run_all_checks.sh runs the same run texts
       # beside each other, and tools/test-run-all-checks.py fails unless every
       # test class of each file is named exactly once in its parts. Here the
       # steps run 1 after another, as the steps of 1 job do.
-      - name: Packager output in dist/
+      - name: Packager output in dist/, the cases not named after a signal
         shell: bash
         run: python3 -I tools/test-release-package-dist.py DistTests
+
+      - name: Packager output in dist/, the cases named after a signal
+        shell: bash
+        run: python3 -I tools/test-release-package-dist.py DistSignalTests
 
       - name: Packager trace reader
         shell: bash
