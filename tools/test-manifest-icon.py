@@ -578,9 +578,10 @@ class ManifestIconTest(unittest.TestCase):
 
     def test_codex_directory_without_a_manifest_name_is_not_seen(self):
         # The residual the gate states: the tree walk looks only for symlinks to a
-        # directory and for files named plugin.json or marketplace.json, so a real
-        # .codex-plugin directory that holds neither file passes unseen, and so do a
-        # file that only has that name and a symlink of that name to an absent target.
+        # directory and for files whose name in lower case is plugin.json or
+        # marketplace.json, so a real .codex-plugin directory that holds no such
+        # file passes unseen, and so do a file that is only named .codex-plugin and
+        # a symlink of that name to an absent target.
         (self.root / "cleanlanguage" / ".codex-plugin").mkdir()
         (self.root / "cleanlanguage" / ".codex-plugin" / "settings.json").write_text("{}", encoding="utf-8")
         (self.root / "plugin" / ".codex-plugin").write_text("a file", encoding="utf-8")
@@ -620,11 +621,77 @@ class ManifestIconTest(unittest.TestCase):
 
     def test_symlinks_to_directories_are_refused_in_sorted_order(self):
         # Of 2 links the gate names the one that sorts first, whatever order the
-        # directory listing gives them in.
-        os.symlink("plugin", self.root / "zz")
-        os.symlink("plugin", self.root / "aa")
+        # directory listing gives them in. The order of a set of str changes with
+        # the hash seed, so the 2 names are chosen in this process: a set gives
+        # back the one that sorts last first, whichever of the 2 it is given first.
+        def held(*names):
+            links = set()
+            for name in names:
+                links.add(name)
+            return list(links)
+
+        names = [letter * 2 for letter in "abcdefghijklmnopqrstuvwxyz"]
+        first, last = next(
+            (first, last)
+            for first in names
+            for last in names
+            if first < last and held(first, last) == held(last, first) == [last, first]
+        )
+        os.symlink("plugin", self.root / last)
+        os.symlink("plugin", self.root / first)
         err = self.expect_exit(1, "is a symlink")
-        self.assertEqual(err, "check-manifest-icon: directory " + repr("aa") + LINK_REFUSAL)
+        self.assertEqual(err, "check-manifest-icon: directory " + repr(first) + LINK_REFUSAL)
+
+    def test_symlink_to_a_directory_is_escaped_in_the_message(self):
+        # The name of a link is read from disk and printed with repr, so a line
+        # feed or an ESC byte in it cannot start a new log line (such as ::error)
+        # or a terminal escape sequence.
+        name = "evil\n::error::spoof\x1b[31m"
+        os.symlink("plugin", self.root / name)
+        err = self.expect_exit(1, "is a symlink")
+        self.assertNotIn("\x1b", err)
+        self.assertEqual(err.count("\n"), 1, err)
+        self.assertEqual(err, "check-manifest-icon: directory " + repr(name) + LINK_REFUSAL)
+
+    def test_symlink_named_as_the_pruned_directory_below_the_top_is_refused(self):
+        # Only the top-level .git entry is pruned: a .git below the top that is a
+        # symlink to a directory is refused as any other link is.
+        with tempfile.TemporaryDirectory() as outside:
+            Path(outside, "plugin.json").write_text("not JSON", encoding="utf-8")
+            (self.root / "vendor").mkdir()
+            os.symlink(outside, self.root / "vendor" / ".git")
+            err = self.expect_exit(1, "is a symlink")
+            self.assertEqual(
+                err, "check-manifest-icon: directory " + repr("vendor/.git") + LINK_REFUSAL
+            )
+
+    def test_manifest_name_in_another_letter_case_is_refused_as_undeclared(self):
+        # A manifest name is compared in lower case, so Plugin.json beside the
+        # declared cleanlanguage/plugin.json counts as found. Only the exact name
+        # is declared, so it is refused as on disk and not declared.
+        rel = "cleanlanguage/Plugin.json"
+        (self.root / rel).write_text("{}", encoding="utf-8")
+        err = self.expect_exit(1, "is on disk but not declared in MANIFESTS")
+        self.assertEqual(
+            err,
+            "check-manifest-icon: manifest " + repr(rel) + " is on disk but not "
+            "declared in MANIFESTS; add it and review its icon fields\n",
+        )
+        # With the file gone the fixture passes again, so the refusal came from
+        # that file alone.
+        (self.root / rel).unlink()
+        self.expect_pass()
+
+    def test_manifest_name_in_another_letter_case_in_a_codex_directory_is_refused(self):
+        # In a .codex-plugin directory such a name is refused by the rule of that
+        # directory, which is applied first.
+        rel = "cleanlanguage/.codex-plugin/MARKETPLACE.JSON"
+        (self.root / rel).parent.mkdir()
+        (self.root / rel).write_text("{}", encoding="utf-8")
+        err = self.expect_exit(1, "lies in a .codex-plugin directory")
+        self.assertEqual(err, "check-manifest-icon: manifest " + repr(rel) + COMPATIBILITY_REFUSAL)
+        shutil.rmtree((self.root / rel).parent)
+        self.expect_pass()
 
     def test_symlink_named_as_the_pruned_directory_is_pruned(self):
         # The top-level .git entry is pruned before the walk looks for links, so a

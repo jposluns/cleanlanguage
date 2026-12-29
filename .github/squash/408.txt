@@ -3,39 +3,45 @@ Refuse a symlink to a directory in the manifest icon gate (#408)
 tools/check-manifest-icon.py finds manifests with os.walk, which does
 not follow a symlink to a directory, so the walk never listed a
 manifest behind such a link. The gate now collects each such link
-that the walk lists and does not follow it. When the manifest and
-icon checks pass, it exits 1 and names the link that sorts first.
-The top-level .git entry is pruned before the links are collected,
-so a link of that name there is not refused.
+that the walk lists as a directory and does not follow it. When the
+manifest and icon checks pass, it exits 1 and names the link that
+sorts first. The top-level .git entry is pruned before the links are
+collected, so a link of that name there is not refused.
 
-The refusal of a manifest in a .codex-plugin directory keeps its rule
-and loses 2 claims from its message: that each such file is a Codex
-compatibility manifest, and how an object in the root plugin.json
-replaces one. The gate reads no such file.
+The walk now compares a file name in lower case with plugin.json and
+marketplace.json. Only the exact names are declared, so a manifest
+that it finds under another letter case, such as Plugin.json, is
+refused: as not declared or, in a .codex-plugin directory, by the
+rule of that directory. The message of that rule loses 2 claims: that
+each such file is a Codex compatibility manifest, and how an object
+in the root plugin.json replaces one. The gate reads no such file.
 
 The gate's own text follows. It now says that the place of the
 interface icon keys is joined from 2 vendor pages, where it said that
 the pages give it. The scope residual names the other members of the
 com.openai object as unseen, and drops the sentence on what the
 vendor pages name. The residuals state what the walk still does not
-see: a link whose target is absent or is no directory is read by its
-own name only, a link that os.path.islink cannot inspect is not
-refused, and a real .codex-plugin directory that holds neither
-plugin.json nor marketplace.json is not seen.
+see. os.walk lists a link among the files when its target is absent
+or is no directory, and when it cannot stat the target, as in a
+directory that it can list but not search; such a link is read by its
+own name only. A real .codex-plugin directory that holds no file
+under those 2 names in any letter case is not seen.
 
 The push trigger of .github/workflows/manifest-icon.yml loses its
 paths filter, because such a link can lie at any path, so no path
 decides whether a push to main starts the workflow.
 
-tools/test-manifest-icon.py runs 177 tests, 6 more than before: the
-refusal of 7 links, the sorted order of 2 links, the pruned .git
-link, a directory named .codex-plugin.bak, the sorted order of
-refused manifests, and an interface icon of the hooks plugin resolved
-against its own root. Existing cases gain Infinity and -Infinity
-beside NaN, null at 2 more levels of the interface path, 4 more
-values that are no icon path, and a link named .codex-plugin to an
-absent target. 1 assertion that followed a comparison of the whole
-message goes. The pinned copy of the workflow changes with it.
+tools/test-manifest-icon.py runs 181 tests, 10 more than before: the
+refusal of 7 links, the sorted order of 2 links, a link name that
+holds a line feed and ESC, the pruned .git link, a .git link below
+the top, 2 manifest names in another letter case, a directory named
+.codex-plugin.bak, the sorted order of refused manifests, and an
+interface icon of the hooks plugin resolved against its own root.
+Existing cases gain Infinity and -Infinity beside NaN, null at 2 more
+levels of the interface path, 4 more values that are no icon path,
+and a link named .codex-plugin to an absent target. 1 assertion that
+followed a comparison of the whole message goes. The pinned copy of
+the workflow changes with it.
 
 In tools/test-page-metadata.py 3 cases now compare the whole list of
 problems: the stamp in the future, og:image in its name form, and

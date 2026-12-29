@@ -11,13 +11,17 @@ extensions["com.openai"].interface, the place V1 below joins from 2 OpenAI pages
 for the image keys of a plugin, and the gate holds that mapping to the same floor.
 
 What it checks:
-  M1  every file named plugin.json or marketplace.json in the repository tree (the
-      top-level .git directory is pruned) is declared in MANIFESTS, so a new
-      manifest cannot carry an icon past the gate unseen; a manifest that lies in
-      a directory named .codex-plugin, in any letter case, on disk or declared,
-      is refused and never read (the compatibility manifest of vendor rule V7
-      below); a symlink to a directory in that tree is refused, because the walk
-      does not follow one; a tree that cannot be listed fails closed;
+  M1  every file whose name in lower case is plugin.json or marketplace.json in
+      the repository tree (the top-level .git directory is pruned) is declared
+      in MANIFESTS, so a new manifest cannot carry an icon past the gate unseen;
+      MANIFESTS declares only those 2 exact names, so a name in another letter
+      case is refused, as not declared or by the next rule; a manifest that
+      lies in a directory named .codex-plugin, in any letter case, on disk or
+      declared, is refused and never read (the compatibility manifest of vendor
+      rule V7 below); a symlink that the walk lists as a directory is refused,
+      because the walk does not follow one, except a top-level .git, which is
+      pruned (residual 4 names the links that the walk lists as files); a tree
+      that cannot be listed fails closed;
   M2  every declared manifest is reached from the repository root with os.lstat on
       each path component: no component is a symlink, every component before the
       manifest is a directory, and the manifest is a regular file; it is opened
@@ -288,10 +292,13 @@ Residuals this gate does not cover:
      record a hard link, so CI cannot see one.
   4. Local versus CI: the tree walk sees untracked manifests and icons that CI will
      not, so a local pass can rest on an uncommitted file; CI on the checkout is the
-     authoritative run. A symlink whose target is missing or is no directory is
-     read by its own name only, so nothing at its target is seen. The test for a
-     symlink to a directory is os.path.islink, which reads a path it cannot
-     inspect as no symlink, so such a link is not refused.
+     authoritative run. os.walk lists a symlink among the files, not the
+     directories, when its target is missing or is no directory, and when it
+     cannot stat the target, as in a directory that it may list but not search
+     (a link to a directory in one of mode 444, observed on Python 3.14.4).
+     Such a link is read by its own name only: it is not refused as a link and
+     nothing at its target is seen. A top-level .git that is a symlink to a
+     directory is pruned, so it is neither refused nor followed.
   5. A case-insensitive filesystem can resolve a differently cased icon path
      locally while the Linux CI runner refuses it; CI is authoritative.
   6. The floor (PNG or JPEG, square, 512 to 2048, under 2 MB read as 2,000,000
@@ -321,8 +328,8 @@ Residuals this gate does not cover:
      the 2 required keys is not known here.
  11. A .codex-plugin compatibility manifest is refused, never read or checked, so
      nothing in one is validated. M1 looks only for symlinks to a directory and
-     for files named plugin.json or marketplace.json, so a real .codex-plugin
-     directory that holds neither file is not seen.
+     for files whose name in lower case is plugin.json or marketplace.json, so a
+     real .codex-plugin directory that holds no such file is not seen.
 
 Exit codes:
   0  every icon field was checked and conforms
@@ -571,7 +578,7 @@ def discover_manifests(root: Path) -> tuple[set[str], set[str]]:
                 if os.path.islink(os.path.join(dirpath, name)):
                     links.add((Path(dirpath) / name).relative_to(root).as_posix())
             for name in filenames:
-                if name in MANIFEST_NAMES:
+                if name.lower() in MANIFEST_NAMES:
                     found.add((Path(dirpath) / name).relative_to(root).as_posix())
     except OSError as error:
         die(f"the repository tree could not be listed: {error}", 3)
