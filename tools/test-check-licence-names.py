@@ -7,7 +7,7 @@ work tree) in the folder that the sentence below on GIT_CEILING_DIRECTORIES stat
 holds the gate's 3 files: a copy of the gate and of this test from this test's own folder, and an
 allowlist with 1 row, README.md, 1, keep, CC BY-SA 4.0, for README.md, whose 1 matching line holds
 that marker. Wherever a case runs the gate, it runs as a separate process, python3 -I, directly and
-with --root, but in the case of the list of controls of their own, below, that runs it without --root,
+with --root, but in the case that runs it without --root, in the list of controls of their own, below,
 and in the launcher cases that follow the stand-in cases, below. The gate, git and the probe process of
 the 10 cases below that call the gate's file reader each run in the working folder that the sentence
 below on GIT_CEILING_DIRECTORIES states and get an environment built from fixed values alone, so no
@@ -310,7 +310,7 @@ HERE = Path(__file__).resolve().parent
 # rule of PATH in the docstring above says.
 FOUND_GIT = shutil.which("git")
 # Made absolute, since a relative entry of the caller's PATH would be read again from the working folder
-# of each process, which is the temporary folder.
+# of each process.
 FOUND_GIT = FOUND_GIT and os.path.abspath(FOUND_GIT)
 GATE = HERE / "check-licence-names.py"
 SELF = HERE / "test-check-licence-names.py"
