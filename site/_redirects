@@ -1,6 +1,6 @@
 /claude/download /downloads/cleanlanguage-1.0.19.zip 302
 /download /downloads/cleanlanguage-1.0.19.zip 302
-/download/checksum /downloads/cleanlanguage-1.0.19.zip.sha256 302
+/download/checksum https://github.com/jposluns/cleanlanguage/releases/download/v1.0.19/cleanlanguage-1.0.19.zip.sha256 302
 /downloads/cleanlanguage-instructions.txt /downloads/cleanlanguage-instructions-11k.md 301
 /downloads/clean-language-instructions.txt /downloads/cleanlanguage-instructions-11k.md 301
 /downloads/cleanlanguage-short.md /downloads/cleanlanguage-instructions-11k.md 301
