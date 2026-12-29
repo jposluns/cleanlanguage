@@ -1,7 +1,6 @@
 Lengthen 2 reap graces in tests and pin patched call arguments (#410)
 
-Beside this file, the change touches 2 test files and nothing that
-they test.
+Beside this file, the change touches 2 test files, not what they test.
 
 tools/test-release-checksum-live.py, in ConditionalPassTest:
 
@@ -40,9 +39,10 @@ and 3 tests read them:
   the content as the only positional argument: a tilde in 1 row, a
   caret in the other.
 
-Each of these 5 targets has rows with 2 different inputs, so a call
-on 1 constant fails a row. A call on a constant picked by the input
-can still pass.
+Each of these 5 targets has rows with 2 different inputs, so a first
+call on 1 constant fails a row. The runner raises at the first call
+of its target, so a call on a constant after the real call is never
+reached and passes. A call on a constant picked by the input can too.
 
 A parse_date that calls fromisoformat on the constant 2000-01-01 and
 checks the real day with datetime.date passed all 89 tests before and

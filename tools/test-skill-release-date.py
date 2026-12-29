@@ -133,8 +133,11 @@ CRASH_RUNNER = (
 # with --json. The message names the Python function that made the failing
 # call and carries the positional and keyword arguments of the call, so a
 # test can tell where the exception rose and, from rows with 2 different
-# inputs, that the patched call was not made on 1 constant; a call on a
-# constant picked by the input can still pass. The runner and
+# inputs, that the first call of the patched target was not made on 1
+# constant; a call on a constant picked by the input can still pass. The
+# patched target raises at its first call and that error ends the run, so
+# only that first call is seen: a call on a constant that comes after the
+# real call is never reached and passes. The runner and
 # the lines the tests expect live in 1 file, so a runner replaced with a
 # hardcoded line per target could forge them; that residual is inherent to
 # a self-contained test. _strptime is imported
@@ -926,17 +929,18 @@ class JsonModeTest(unittest.TestCase):
         # subclasses ValueError, so a ValueError that is not a Malformed is an
         # internal error too; a Malformed catch that grew to ValueError, or to
         # Exception, would fail here. carried is text the real input puts
-        # into the arguments of the patched call, pinned so a call on 1
-        # constant fails a row:
+        # into the arguments of the patched call, pinned so a first call on
+        # 1 constant fails a row (a call after the real call is not seen):
         # json.loads gets the decoded request, and the first
         # unicodedata.category call gets the first character of the content.
         # The 2 json.loads rows carry different requests, and the second
         # pins the whole positional tuple and the empty keyword arguments,
-        # so 1 call that holds both requests fails it.
+        # so 1 first call that holds both requests fails it.
         # Each extract row leads its content with its own marker character,
         # fixed and distinct per row (a tilde, then a caret), so a decoy
-        # call on 1 constant first character cannot satisfy the 2 rows at
-        # once. The printed line is the repr of the exception, which escapes
+        # call on 1 constant first character, made before the real call,
+        # cannot satisfy the 2 rows at once. The printed line is the repr
+        # of the exception, which escapes
         # a single quote when the message also holds a double quote, and a
         # backslash always. The marker holds no quote and no backslash of
         # its own; the 2 json.loads requests hold no single quote and no
@@ -1149,7 +1153,8 @@ class JsonModeTest(unittest.TestCase):
         # the exception type, the frame, every argument of the patched call
         # (the format strings included) and the absence of any other text
         # on the 1 line. Each of the 3 targets has rows with 2 different
-        # inputs, so a call on 1 constant fails a row. The expected
+        # inputs, so a first call on 1 constant fails a row; a call on a
+        # constant after the real call is never reached. The expected
         # argument tuples: the day parse_date
         # passes to fromisoformat; the instant and the format string
         # parse_instant passes to strptime; and the format string and the
