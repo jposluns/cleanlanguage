@@ -95,8 +95,9 @@ unique line, a padding line longer than any pipe buffer; a stub named in RUN_ALL
 forks a child inside its job's process group, before recording its call, that sleeps, then writes a
 marker file under RUN_ALL_CHECKS_LINGER_DIR, so a marker that appears proves a child outlived its
 job's reap or the cleanup of a signalled run; in the
-serial case a probe stub stands in for each serial_class command and holds a nonblocking flock on
-1 shared lock file for its whole run, so of 2 overlapping probes the kernel refuses the second
+serial case a probe stub stands in for the script of each serial_class command and, when its
+arguments are those of a serial_class command of that script, holds a nonblocking flock on
+1 shared lock file for its whole run, so of 2 such runs that overlap the kernel refuses the second
 acquire, which that probe records as an overlap; the lock is atomic in the kernel, so no listing
 window remains. The script puts the output of
 each command on a regular file of its own and replays it when every command has finished, and its
@@ -1760,15 +1761,19 @@ if [ "${1:-}" = plugin ] && [ -n "${CLAUDE_STUB_FAIL:-}" ]; then
 fi
 exit 0
 '''
-# The stub of a serial_class command in the serial case, run either through python3 -I or directly
-# through its shebang: it takes a nonblocking exclusive flock on the 1 shared lock file of
-# RUN_ALL_CHECKS_SERIAL_DIR and holds it until it exits, sleeping so that its run has width. The
-# kernel grants the lock to at most 1 holder, so of 2 serial stubs whose runs overlap the later
+# The stub of the script of a serial_class command in the serial case, run either through python3
+# -I or directly through its shebang. SERIAL holds the arguments of each serial_class command of
+# that script: run with such arguments, it takes a nonblocking exclusive flock on the 1 shared lock
+# file of RUN_ALL_CHECKS_SERIAL_DIR and holds it until it exits; every run sleeps so that it has
+# width. The kernel grants the lock to at most 1 holder, so of 2 such runs that overlap the later
 # acquire always fails at once, and that stub records the overlap; no window remains between a
-# listing and a marker removal, as the lock is released only when the process exits.
+# listing and a marker removal, as the lock is released only when the process exits. A run with
+# other arguments takes no lock: a narrowed serial_class command shares its script, the guard
+# tools/test-fleetcheck-table.py, with run lines outside serial_class, which may overlap it.
 SERIAL_STUB = '''#!/usr/bin/env python3
 import fcntl, os, stat, sys, time
 NAME = {name!r}
+SERIAL = {serial!r}
 def pipe(fd):
     try:
         return stat.S_ISFIFO(os.fstat(fd).st_mode)
@@ -1777,7 +1782,8 @@ def pipe(fd):
 lock = open(os.path.join(os.environ["RUN_ALL_CHECKS_SERIAL_DIR"], "lock"), "a")
 held = True
 try:
-    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    if sys.argv[1:] in SERIAL:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
 except OSError:
     held = False
 with open(os.environ["RUN_ALL_CHECKS_LOG"], "a") as log:
@@ -2099,8 +2105,9 @@ def run_case(lines: list, pinned: tuple, failures: list, codes: str = "", versio
     and then writes a marker file; after the run this case waits past that sleep and fails when
     the marker appeared, since the reap of that job, or cleanup on a run this test signals, must
     have killed the child. serial
-    lists command lines whose stubs become serial probe stubs that hold a shared nonblocking flock
-    and record an acquire that the kernel refuses as an overlapping run. With
+    lists command lines whose stubs become serial probe stubs: run with the arguments of a listed
+    line of that stub, a probe holds a shared nonblocking flock and records an acquire that the
+    kernel refuses as an overlapping run. With
     full_stdout, the script's standard output is /dev/full, so its every write to it fails. With
     close_stdout_after, the script's standard output is a pipe that this test stops reading, and
     closes, as soon as the read line is exactly that text, with SIGPIPE ignored at the script's
@@ -2160,7 +2167,8 @@ def run_case(lines: list, pinned: tuple, failures: list, codes: str = "", versio
             env["RUN_ALL_CHECKS_SERIAL_DIR"] = str(serial_dir)
             for line in serial:
                 stub = tmp / stub_name(line)[0]
-                stub.write_text(SERIAL_STUB.format(name=stub_name(line)[0]), encoding="utf-8")
+                held = [stub_name(l)[1] for l in serial if stub_name(l)[0] == stub_name(line)[0]]
+                stub.write_text(SERIAL_STUB.format(name=stub_name(line)[0], serial=held), encoding="utf-8")
                 stub.chmod(0o755)
         env["RUN_ALL_CHECKS_CODES"] = codes
         if jobs is not None:
