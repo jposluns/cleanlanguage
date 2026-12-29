@@ -4490,7 +4490,7 @@ class HostedFlatStatesTest(unittest.TestCase):
 
         def alone(name, version):
             line = (f"site/downloads/{name} is hosted, but no zip or .zip.sha256 sidecar of the pair of version "
-                    f"{version} is; host that pair or remove the file")
+                    f"{version} is; remove the file")
             return 1, line, 1, line + "."
 
         def stray(name):
@@ -5809,7 +5809,7 @@ class FlipAdviceTest(unittest.TestCase):
 
     ROOT = Path(__file__).resolve().parent.parent
     # A site is advice when its text matches this: a field that calls flip_steps(), flip, flips or flipped, the
-    # imperative publish, --checksum, --plugin-checksum or --flat-checksum, pin with checksum later in the same
+    # word publish, --checksum, --plugin-checksum or --flat-checksum, pin with checksum later in the same
     # clause, or commit or committed with zip in the same clause, either way round.
     ADVICE = re.compile(r"\{flip_steps\(\)\}|\bflip(?:s|ped)?\b|\bpublish\b|--checksum|--plugin-checksum|"
                         r"--flat-checksum|"

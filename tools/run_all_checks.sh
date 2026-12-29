@@ -169,9 +169,8 @@
 # untracked, git-ignored __pycache__ folders during, rather than between,
 # other commands; those writes are atomic, and no in-tree walker that the
 # battery runs fails on such an entry. The longest_first order is a reviewed
-# estimate, from the seconds that unittest printed in 1 full run on 1 host
-# and, for the 7 entries with no such seconds, from the reference serial
-# run, so a wrong place costs time, not
+# estimate, for all but 7 entries from the seconds that unittest printed in 1
+# full run on 1 host, so a wrong place costs time, not
 # correctness, and the serial class rests on the verified absence of other
 # commands that mutate this repository's git state.
 set -uo pipefail
@@ -352,10 +351,8 @@ serial_class=(
 # correctness. Each entry must equal the text of exactly 1 run line below
 # and name no member of the serial class. The entries whose seconds
 # unittest prints stand in the order of those seconds in 1 full run at 32
-# jobs on 1 host. For the 7 others it prints none: each stands after the
-# entry that it followed in the earlier order, from the reference serial
-# run. Those 7 places are an estimate, as is the order at another job
-# count or on another host.
+# jobs on 1 host. For the 7 others it prints none. Those 7 places are an
+# estimate, as is the order at another job count or on another host.
 longest_first=(
   "python3 -I tools/test-release-package-dist.py DistTests"
   "python3 -I tools/test-release-package-dist.py DistSignalTests"

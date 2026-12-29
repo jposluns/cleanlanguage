@@ -50,6 +50,9 @@ What it verifies
    - ``Content-Security-Policy:`` the shared policy of the template
      specification (baseline 1.6.0, section 9, unchanged), ``DRAFT_CSP`` below, the same
      value a ``/draft/*`` rule sets while a draft is staged.
+
+   A second first-column ``/*`` line fails, 1 with no header line under it
+   included.
 3. No other rule sets or detaches any of those 4 headers, so each appears once
    on every response class: pages, files and the 404 response. The 1 exception
    is the staged draft's rule (check 5): its own detach and policy replace the
@@ -63,6 +66,9 @@ What it verifies
    lines under another pattern fails. The owner decided this policy for /draft/
    on 2026-11-03; at promotion the rule is removed and the site-wide rule
    carries the policy. A file with no ``/draft/*`` rule passes check 5.
+   Each first-column line that reads ``/draft/*`` in any letter case opens
+   that rule, so 1 with no header line under it, a second one and 1 in
+   another case fail.
 6. No rule detaches ``X-Robots-Tag``, and no rule other than ``/draft/*`` sets it
    where its pattern can match a path under ``/draft/``: a pattern whose path
    is ``/`` or starts with ``/draft``, or whose first path segment holds a ``*`` or a ``:``
@@ -145,6 +151,18 @@ What it verifies
    message says that no file of its pair is hosted or that its version is
    below ``FIRST_FLAT_VERSION``; otherwise it is the message of any other
    stray.
+8. Under the exact path ``/downloads/<name>`` of an instructions file name
+   (INSTRUCTIONS), ``Content-Disposition`` appears in no line or in 1,
+   exactly ``Content-Disposition: attachment; filename="<name>"``, so a
+   visitor saves the file under its own name. A pattern of ``https://``, a
+   host of any characters but ``/`` and that path is held to the same, each
+   pattern on its own. A detach of the header under either pattern fails,
+   even beside the right line in a sound file: an accepted false failure,
+   since the site needs no such rule. Residual: every other pattern passes
+   check 8, so a broader rule, such as ``/downloads/*``, a path in other
+   letters, 1 with a doubled slash and 1 with a placeholder do; the path
+   and a full URL of 1 file, each with its 1 right line, pass too, though
+   Pages joins the 2 values where both match.
 
 Header names compare without regard to case, as HTTP defines them. A value
 compares exactly, after the ASCII spaces between the colon and the value are
@@ -203,7 +221,6 @@ DECIDED = {
     ),
     "Cross-Origin-Opener-Policy": "same-origin",
 }
-ONCE_ANY_VALUE: tuple[str, ...] = ()
 FORBIDDEN = ("X-Content-Type-Options", "Referrer-Policy", "Strict-Transport-Security")
 
 DRAFT_PATTERN = "/draft/*"
@@ -392,7 +409,10 @@ def split_lines(text: str) -> list[tuple[int, str]]:
 
 class Entries(list):
     """The list parse returns, with rules: (line number, pattern) of each first-column URL pattern line, a pattern
-    line with no header line under it included, which check 7 reads."""
+    line with no header line under it included, which checks 2, 5 and 7 read. A list without rules gives those 3
+    checks no pattern line, so what each refuses by its pattern lines alone passes: a second /* line, a /draft/* or
+    owned pattern line with no header line, a rule split over 2 such lines, and /draft/* in another case. main() and
+    tools/set-release-links.py pass the list of parse."""
 
     rules: list[tuple[int, str]]
 
@@ -457,14 +477,17 @@ def parse(text: str) -> list[tuple[int, str, str, str, str | None]]:
 
 
 def draft_rule(entries: list[tuple[int, str, str, str, str | None]]) -> tuple[set[int], list[str]]:
-    """Check 5: the line numbers of an exact /draft/* rule, which check 3 then allows, or a problem."""
+    """Check 5: the line numbers of an exact /draft/* rule, which check 3 then allows, or a problem. Each pattern
+    line that reads /draft/* in any letter case opens that rule (Entries.rules)."""
+    opened = [rule for rule in getattr(entries, "rules", []) if rule[1].lower() == DRAFT_PATTERN]
     mine = [entry for entry in entries if entry[1] == DRAFT_PATTERN]
-    if not mine:
+    if not opened and not mine:
         return set(), []
     shape = [(kind, name.lower(), value) for _, _, kind, name, value in mine]
-    if shape != DRAFT_RULE:
+    if shape != DRAFT_RULE or len(opened) > 1:
+        lines = sorted({rule[0] for rule in opened} | {entry[0] for entry in mine})
         return set(), [
-            f"the {DRAFT_PATTERN} rule (lines {', '.join(str(entry[0]) for entry in mine)}) must be exactly "
+            f"the {DRAFT_PATTERN} rule (lines {', '.join(map(str, lines))}) must be 1 rule, spelled as here, exactly "
             f"'! Content-Security-Policy', 'Content-Security-Policy: {DRAFT_CSP}' and "
             "'X-Robots-Tag: noindex', in that order, and nothing else."
         ]
@@ -560,9 +583,9 @@ def stray_problems(hosted: set[str]) -> list[str]:
     entry, so a hosted near-miss name, such as cleanlanguage.zip, cleanlanguage-skill-latest.zip or
     cleanlanguage-plugin-latest.zip, which could shadow a redirect or be served without its owned headers, never
     passes this gate alone. The writer lists a near-miss name outside the cleanlanguage-plugin prefix with
-    stray_entries, which refuse_other_plugin_entries refuses; it lists a cleanlanguage-plugin* near-miss name with
+    stray_entries, which refuse_other_entries refuses; it lists a cleanlanguage-plugin* near-miss name with
     family_entries instead, and refuses it with validate_pairs on a run that holds the hosted pairs to that function
-    and with refuse_other_plugin_entries on every other run. A hosted flat name (FLAT_SIDE) is such a stray unless
+    and with refuse_other_entries on every other run. A hosted flat name (FLAT_SIDE) is such a stray unless
     flat_owned accepts it. While FIRST_FLAT_VERSION reads as a version (version_key), its message says that no file
     of its pair is hosted, when its version is due (flat_due), or that its version is below FIRST_FLAT_VERSION;
     otherwise it is the message of any other stray."""
@@ -571,7 +594,7 @@ def stray_problems(hosted: set[str]) -> list[str]:
         found = FLAT_SIDE.fullmatch(name)
         if found is not None and flat_due(found.group(1)):
             problems.append(f"site/downloads/{name} is hosted, but no zip or .zip.sha256 sidecar of the pair of "
-                            f"version {found.group(1)} is; host that pair or remove the file.")
+                            f"version {found.group(1)} is; remove the file.")
         elif found is not None and version_key(FIRST_FLAT_VERSION) is not None:
             problems.append(f"site/downloads/{name} is hosted, but version {found.group(1)} is below "
                             f"{FIRST_FLAT_VERSION}, the first version hosted with a flat zip; remove the file.")
@@ -668,8 +691,27 @@ def pair_problems(hosted: set[str]) -> list[str]:
     return problems
 
 
+def instructions_rules(entries: list[tuple[int, str, str, str, str | None]]) -> list[str]:
+    """Check 8: under the exact path of an instructions file name (INSTRUCTIONS), alone or after https:// and a
+    host, as reaches_draft reads a full URL, Content-Disposition appears in no line or in 1, as an attachment under
+    that file name. Each pattern is judged on its own."""
+    problems = []
+    for pattern in dict.fromkeys(entry[1] for entry in entries):
+        found = re.fullmatch(f"(?:https://[^/]*)?/downloads/({INSTRUCTIONS.pattern})", pattern)
+        mine = [entry for entry in entries if entry[1] == pattern and entry[3].lower() == "content-disposition"]
+        wanted = f'attachment; filename="{found.group(1)}"' if found else None
+        if found and mine and [entry[4] for entry in mine] != [wanted]:
+            problems.append(f"the {pattern} rule (lines {', '.join(str(entry[0]) for entry in mine)}) may name "
+                            f"Content-Disposition only once, as 'Content-Disposition: {wanted}'.")
+    return problems
+
+
 def check(entries: list[tuple[int, str, str, str, str | None]], hosted: set[str] | None = None) -> list[str]:
     allowed, problems = draft_rule(entries)
+    problems += instructions_rules(entries)
+    opened = [str(number) for number, pattern in getattr(entries, "rules", []) if pattern == ALL_PATHS]
+    if len(opened) > 1:
+        problems.append(f"site/_headers has {len(opened)} {ALL_PATHS} rules (lines {', '.join(opened)}); it must have 1.")
     problems += owned_rules(entries, hosted if hosted is not None else set())
     problems += stray_problems(hosted if hosted is not None else set())
     problems += pair_problems(hosted if hosted is not None else set())
@@ -681,14 +723,14 @@ def check(entries: list[tuple[int, str, str, str, str | None]], hosted: set[str]
                     f"line {number}: {pattern} {'sets' if kind == 'set' else 'detaches'} "
                     f"{found}, which must not appear in site/_headers."
                 )
-    for name in list(DECIDED) + list(ONCE_ANY_VALUE):
+    for name in DECIDED:
         matching = [e for e in entries if e[3].lower() == name.lower()]
         in_all = [e for e in matching if e[1] == ALL_PATHS and e[2] == "set"]
         if len(in_all) != 1:
             problems.append(
                 f"the {ALL_PATHS} rule sets {name} {len(in_all)} times; it must set it exactly once."
             )
-        elif name in DECIDED and in_all[0][4] != DECIDED[name]:
+        elif in_all[0][4] != DECIDED[name]:
             problems.append(
                 f"line {in_all[0][0]}: {name} is {in_all[0][4]!r}; the decided value is "
                 f"{DECIDED[name]!r}."
