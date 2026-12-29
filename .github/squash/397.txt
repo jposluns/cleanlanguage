@@ -1,0 +1,30 @@
+Remember the answers of uppercase_here() in the site builder (#397)
+
+tools/build-site.py asked uppercase_here() 11,204 times in 1 build of
+the committed sources, for 430 distinct chains of open elements.
+The function now keeps each answer in UPPERCASE_SEEN, under a key of
+the 2 selector lists and the name and classes of each open element;
+its old body is uppercase_matched(). A call that finds no answer
+while the memory holds 4096 entries empties it first. The key does
+not hold specificity() or selector_matches(), and it reads classes as
+a list of names, as the annotation has them.
+
+build-site.py --check, 3 runs each on 1 host: 4.18 to 4.51 s before,
+1.58 to 1.88 s after. The committed site/ equals a fresh build on
+both trees, so no output changes.
+
+tools/test-build-site.py gains check_uppercase_memory(), 11 cases. It
+fails for a key without the lists, a key without the classes, a
+memory that is never filled and a memory with no limit.
+
+Small repairs in the same 2 files:
+- --check reports a committed output that it cannot read in 1 line
+  with exit 3; before, it ended in a traceback with exit 1.
+- The refusal of a character that a reader cannot see in
+  site-src/site.json names the member or the value that holds it.
+- The refusal of a nav_hidden no longer speaks of the bar link of a
+  page that may have none.
+- edit() of the suite asks for an anchor that stands exactly once; 2
+  callers whose anchor stood 2 and 4 times name 1 place now.
+- 1 docstring says the sitemap exclusion in words, and the test pages
+  of the Disclosure check call Section 4 a section.
