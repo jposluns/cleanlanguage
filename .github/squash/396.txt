@@ -36,6 +36,7 @@ be named exactly once and the file to define no load_tests. It pins the
 new digest of the script, and its stopped-pool case now also fails when
 the replay runs. tools/test-run-all-checks-term-stress.py says how its
 signal is timed and that the hang it reproduced was on the earlier pool.
+A comment in tools/check-orchestration-registry.py drops 2 line numbers.
 
 Measured on bash 5.3.9 at niceness 19: 500 very short jobs beside 1 long
 one hung in 18 of 40 tries with wait -n -p, 5 of 40 with every process
