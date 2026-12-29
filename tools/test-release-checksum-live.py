@@ -3789,6 +3789,15 @@ class ConditionalPassTest(unittest.TestCase):
                  f"check-release-checksum-live: could not verify: the published_at of release v{AHEAD} is "
                  f"unusable: published_at is not a YYYY-MM-DDTHH:MM:SSZ instant: 'null'"
              ])),
+            ("release_day_from_published_at absent: a reply outside the contract exits 3",
+             forging({"release_day_from_published_at":
+                      b'{"op": "release_day_from_published_at", "outcome": "absent"}\n'}),
+             ZIP_SUM, AHEAD, "Released: 2026-11-15", "2026-11-15T09:30:00Z",
+             (3, [matches], [
+                 "check-release-checksum-live: skill-release-date.py printed a result that does not match the "
+                 "contract (absent is not a result of release_day_from_published_at) in "
+                 "release_day_from_published_at, so the extractor is unavailable"
+             ])),
             ("extract absent above the baseline: the missing line and the baseline are reported", None, ZIP_SUM,
              AHEAD, None, "2026-11-15T09:30:00Z",
              (1, missing + [matches], [])),
@@ -4875,7 +4884,7 @@ class ConditionalPassTest(unittest.TestCase):
         name = f"cleanlanguage-{CURRENT}.zip.sha256"
         line = f"{ZIP_SUM}  cleanlanguage-{CURRENT}.zip".encode()
         for label, data, expected in (("1 LF", line + b"\n", 0), ("no final LF", line, 2), ("CR LF", line + b"\r\n", 2),
-                                      ("2 LFs", line + b"\n\n", 2)):
+                                      ("2 LFs", line + b"\n\n", 2), ("lone CR", line + b"\r", 2)):
             with self.subTest(label):
                 self.published_state_page()
 

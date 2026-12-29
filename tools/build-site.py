@@ -278,7 +278,7 @@ another grid column (the rail beside the text column above 1000 px, a label
 column beside its content) counts only in source order, the hero's
 narrow-width order apart; no rule reads a ``transform`` or a negative margin
 that moves an element without reordering it (``.start:hover .arrow``,
-``.code-note``, ``.verified``); and no rule reads a hiding selector with a
+``.code-note``); and no rule reads a hiding selector with a
 sibling combinator or of an element name alone (the label rule reads ``th``,
 an element name alone, only as a selector that sets upper case), and none of
 either kind sets ``display: none`` in ``baseline.css`` of baseline 1.20.0.
@@ -789,8 +789,8 @@ SOURCE_CLASSES = {"accent", "after", "arrow", "asktext", "before", "blk", "boxes
                   "clause", "clauses", "code-note", "copy", "d", "described", "doc", "download", "entries", "file",
                   "first", "gold", "hascopy", "hero", "hero-art", "hero-text", "inline", "intro", "lbl", "lead",
                   "measure-full", "meta", "n", "next", "num", "oneline", "pair", "plan", "prompt-flow", "rail",
-                  "rail-logo", "region", "sec", "size", "start", "statement", "steps", "sub", "sum", "t", "tablewrap",
-                  "up", "value", "verified", "vh", "where", "wide"}
+                  "rail-logo", "region", "sec", "size", "start", "statement", "steps", "sum", "t", "tablewrap",
+                  "up", "value", "vh", "where", "wide"}
 # The only class names that the landing page source's value region (the div.region nearest its p.value) and the
 # elements inside it may carry: those the committed landing page uses there. No rule of baseline.css of baseline 1.20.0
 # whose class parts are these, wrap and site.json's site_class hides an element or positions one absolutely, other than

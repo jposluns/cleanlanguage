@@ -15,13 +15,13 @@ site-src/assets/site.css and site/assets/site.css are deleted:
 baseline.css 1.20.0 holds the rules of the install page. Each page
 links 3 stylesheets. tools/check-install-page.py refuses a page that
 names assets/site.css, a tree that holds site/assets/site.css, and a
-count of stylesheet links other than 3.
+count of stylesheet links other than 3. SITE_CSS_PIN is None.
 
 Pages:
 - /install/: the lines on plans under ChatGPT and Microsoft 365
   Copilot are gone. The 2 card headings under Keep it on are h3; the
-  gate asks for both and takes no other h3. In the hash fold the Windows
-  command, pre#check-windows, prints OK or FAILED; the Notepad
+  gate takes only 1 card shape and no other h3. In the hash fold the
+  Windows command, pre#check-windows, prints OK or FAILED; the Notepad
   paragraph is gone; the OK sentence stands once, after both commands.
 - /license/: a Home link opens the page. The scope sentence is the
   one of the template's reference page, with the project's name.
@@ -38,13 +38,13 @@ that button back to position: static only there. Its --check lists
 each other problem before it refuses an unreadable output, exit 3.
 
 Pins renewed: VERIFY_PAGE_PINS in both states, LICENCE_PAGE_SHA256S,
-GATE_SHA256 and tools/install-page-rules.txt. SITE_CSS_PIN is None.
-
+GATE_SHA256, SCRIPT_SHA256 and tools/install-page-rules.txt.
 Tests: test-baseline-pin.py gains 7 cases for the exact set.
-test-install-page.py gains unhosted_line_problems() and cases for
-the Windows command, an own stylesheet, the h3 headings and a line
-on plans. test-build-site.py gains check_not_found_page(), 2 licence
-flips and a --check case of 2 faulty outputs. The release tools search
-for the Windows command, and test-release-package-dist.py holds each
-.sha256 file to 64 hex digits, 2 spaces, the bare name and 1 line
-feed. test-no-private-references.py no longer exempts baseline.css.
+test-install-page.py gains unhosted_line_problems() and cases for the
+Windows command, an own stylesheet, the 2 cards and a line on plans.
+test-build-site.py gains check_not_found_page(), 2 licence flips and a
+--check case of 2 faulty outputs. The release tools search for the
+Windows command, and test-release-package-dist.py holds each .sha256
+file to 64 hex digits, 2 spaces, the bare name and 1 line feed;
+run_all_checks.sh and release-dry-run.yml run its ChecksumFormTests.
+test-no-private-references.py no longer exempts baseline.css.
