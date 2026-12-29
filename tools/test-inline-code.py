@@ -7,26 +7,24 @@ there as a separate process and asserts its exit code. A case that expects exit
 1 also requires the gate's refusal heading on stdout, because an uncaught
 exception also ends the gate with exit 1, and some cases also require a text
 that the refusal must hold (for the switch rules in ``SWITCH_RULES``, the
-switch's place). The cases named I1 to I7, I2 and I2B are the inline-code
-mutants of the PR 206 review, and the cases named N1, N2 and N4 are the probes
-of its first verification round. Exit 0 when every case passes; 1 otherwise,
-naming each failing case. Two further cases run the gate under a faked Python
-version tuple, 1 below and 1 above its supported set, with the 17 entry points
-that the comment above ``VERSION_PROBE`` names replaced by a function that
-exits 97, and assert exit 3, no stdout and 1 stderr line naming the supported
-version and the faked one, so a guard placed after a result is printed fails
-them. The probe replaces these 17 attributes (14 of modules, 3 of the class
-pathlib.Path) with a function that writes 1 line to stderr if it can and then
-exits 97, so a version guard placed after the point where the gate, directly or
-inside another function, looks up one of these attributes and calls it, fails
-both cases. The probe installs the trap by rebinding these attributes in the
-gate's own process, to catch a version guard placed too late by mistake. It
-makes no claim about a call made in any other process, about a gate written to
-stop the trap (for example by rebinding os._exit or changing the trap), or
-about any other file access. Two more cases each put 1 read, through
-``os.open`` or through ``io.FileIO``, before the version check in the gate's
-main() and assert that the probe stops it with exit 97. SUPPORTED_PYTHONS in
-the gate must equal the one here exactly.
+switch's place). Exit 0 when every case passes; 1 otherwise, naming each
+failing case. Two further cases run the gate under a faked Python version
+tuple, 1 below and 1 above its supported set, with the 17 entry points that the
+comment above ``VERSION_PROBE`` names replaced by a function that exits 97, and
+assert exit 3, no stdout and 1 stderr line naming the supported version and the
+faked one, so a guard placed after a result is printed fails them. The probe
+replaces these 17 attributes (14 of modules, 3 of the class pathlib.Path) with
+a function that writes 1 line to stderr if it can and then exits 97, so a
+version guard placed after the point where the gate, directly or inside another
+function, looks up one of these attributes and calls it, fails both cases. The
+probe installs the trap by rebinding these attributes in the gate's own
+process, to catch a version guard placed too late by mistake. It makes no claim
+about a call made in any other process, about a gate written to stop the trap
+(for example by rebinding os._exit or changing the trap), or about any other
+file access. Two more cases each put 1 read, through ``os.open`` or through
+``io.FileIO``, before the version check in the gate's main() and assert that
+the probe stops it with exit 97. SUPPORTED_PYTHONS in the gate must equal the
+one here exactly.
 """
 
 from __future__ import annotations
@@ -179,18 +177,18 @@ REFUSED = "Inline code found ("
 
 CASES = [
     ("the committed tree", None, 0),
-    ("I1: an application/x-javascript script on the install page",
+    ("an application/x-javascript script on the install page",
         before_main_end(INSTALL, '<script type="application/x-javascript">alert(1)</script>'), 1),
-    ("I2: a script with src that also holds code",
+    ("a script with src that also holds code",
         before_main_end(INSTALL, '<script src="x">alert(1)</script>'), 1),
-    ("I2B: src= inside another attribute's quoted value",
+    ("src= inside another attribute's quoted value",
         before_main_end(INSTALL, "<script title='src=\"/install/\"'>alert(1)</script>"), 1),
-    ("I3: an event handler after a slash", before_main_end(INSTALL, '<span/onclick="alert(1)">x</span>'), 1),
-    ("I4: a javascript: link", before_main_end(INSTALL, '<a href="javascript:alert(1)">x</a>'), 1),
-    ("I5: an application/x-javascript script on the instructions page",
+    ("an event handler after a slash", before_main_end(INSTALL, '<span/onclick="alert(1)">x</span>'), 1),
+    ("a javascript: link", before_main_end(INSTALL, '<a href="javascript:alert(1)">x</a>'), 1),
+    ("an application/x-javascript script on the instructions page",
         before_main_end(INSTRUCTIONS, '<script type="application/x-javascript">alert(1)</script>'), 1),
-    ("I6: an inline script on the home page", before_main_end(HOME, "<script>alert(1)</script>"), 1),
-    ("I7: an event handler on the licence page", edit(LICENSE, "<h1>", '<h1 onclick="alert(1)">'), 1),
+    ("an inline script on the home page", before_main_end(HOME, "<script>alert(1)</script>"), 1),
+    ("an event handler on the licence page", edit(LICENSE, "<h1>", '<h1 onclick="alert(1)">'), 1),
     ("an inline script on the 404 page", before_main_end(NOT_FOUND, "<script>alert(1)</script>"), 1),
     ("an upper-case SCRIPT tag", before_main_end(INSTALL, "<SCRIPT>alert(1)</SCRIPT>"), 1),
     ("a module script", before_main_end(INSTALL, '<script type="module">alert(1)</script>'), 1),
@@ -215,13 +213,13 @@ CASES = [
     ("a structured-data block on the 404 page", before_main_end(NOT_FOUND, JSON_LD), 0),
     ("an external script with no text", before_main_end(INSTALL, '<script src="/js/x.js" defer></script>'), 0),
     ("the word javascript in a text link", before_main_end(INSTALL, '<a href="/javascript-notes/">javascript:</a>'), 0),
-    ("N1: an img in an svg title", before_main_end(HOME, f"<svg><title>{IMG}</title></svg>"), 1),
-    ("N1: an img in an svg iframe", before_main_end(HOME, f"<svg><iframe>{IMG}</iframe></svg>"), 1),
-    ("N1: an img in an svg textarea on the install page", before_main_end(INSTALL, f"<svg><textarea>{IMG}</textarea></svg>"), 1),
-    ("N1: an img in a math xmp on the instructions page", before_main_end(INSTRUCTIONS, f"<math><xmp>{IMG}</xmp></math>"), 1),
-    ("N1: an img after a CDATA opening", before_main_end(HOME, f"<![CDATA[>{IMG}]]>"), 1),
-    ("N1: an img after a <!--> comment", before_main_end(HOME, f"<!-->{IMG}<!-- y -->"), 1),
-    ("N1: an img after a <!---> comment", before_main_end(HOME, f"<!--->{IMG}<!-- y -->"), 1),
+    ("an img in an svg title", before_main_end(HOME, f"<svg><title>{IMG}</title></svg>"), 1),
+    ("an img in an svg iframe", before_main_end(HOME, f"<svg><iframe>{IMG}</iframe></svg>"), 1),
+    ("an img in an svg textarea on the install page", before_main_end(INSTALL, f"<svg><textarea>{IMG}</textarea></svg>"), 1),
+    ("an img in a math xmp on the instructions page", before_main_end(INSTRUCTIONS, f"<math><xmp>{IMG}</xmp></math>"), 1),
+    ("an img after a CDATA opening", before_main_end(HOME, f"<![CDATA[>{IMG}]]>"), 1),
+    ("an img after a <!--> comment", before_main_end(HOME, f"<!-->{IMG}<!-- y -->"), 1),
+    ("an img after a <!---> comment", before_main_end(HOME, f"<!--->{IMG}<!-- y -->"), 1),
     ("a CDATA section with no handler", before_main_end(HOME, "<![CDATA[x]]>"), 1),
     ("a <!--> comment with no handler", before_main_end(HOME, "<!-->x<!-- y -->"), 1),
     ("a <!---> comment with no handler", before_main_end(HOME, "<!--->x<!-- y -->"), 1),
@@ -240,34 +238,34 @@ CASES = [
     ("an on* attribute the parser reads as script text",
         before_main_end(HOME, '<script type="application/ld+json">{"x": "<b onclick=1>"}</script>'), 1),
     ("an on* attribute in a title the parser may read as text", edit(LICENSE, "</title>", '<b onclick="alert(1)"></b></title>'), 1),
-    ("N2: a script in an SVG file", svg_with("<script>alert(1)</script>"), 1),
-    ("N2: a script with src in an SVG file", svg_with('<script src="/js/x.js"></script>'), 1),
-    ("N2: a script with href in an SVG file", svg_with('<script href="/js/x.js"></script>'), 1),
-    ("N2: an onload attribute in an SVG file", edit(FAVICON, "<svg ", '<svg onload="alert(1)" '), 1),
-    ("N2: a style element in an SVG file", svg_with("<style>rect{fill:red}</style>"), 1),
-    ("N2: a style attribute in an SVG file", edit(FAVICON, "<rect ", '<rect style="fill:red" '), 1),
-    ("N2: a javascript: href in an SVG file", svg_with('<a href="javascript:alert(1)"><text>x</text></a>'), 1),
-    ("N2: a javascript: xlink:href in an SVG file", svg_with('<a xlink:href="javascript:alert(1)"><text>x</text></a>'), 1),
-    ("N2: a javascript: URL under another xlink prefix in an SVG file",
+    ("a script in an SVG file", svg_with("<script>alert(1)</script>"), 1),
+    ("a script with src in an SVG file", svg_with('<script src="/js/x.js"></script>'), 1),
+    ("a script with href in an SVG file", svg_with('<script href="/js/x.js"></script>'), 1),
+    ("an onload attribute in an SVG file", edit(FAVICON, "<svg ", '<svg onload="alert(1)" '), 1),
+    ("a style element in an SVG file", svg_with("<style>rect{fill:red}</style>"), 1),
+    ("a style attribute in an SVG file", edit(FAVICON, "<rect ", '<rect style="fill:red" '), 1),
+    ("a javascript: href in an SVG file", svg_with('<a href="javascript:alert(1)"><text>x</text></a>'), 1),
+    ("a javascript: xlink:href in an SVG file", svg_with('<a xlink:href="javascript:alert(1)"><text>x</text></a>'), 1),
+    ("a javascript: URL under another xlink prefix in an SVG file",
         svg_with('<a xmlns:x="http://www.w3.org/1999/xlink" x:href="javascript:alert(1)"><text>x</text></a>'), 1),
-    ("N2: an animate element targeting href in an SVG file",
+    ("an animate element targeting href in an SVG file",
         svg_with('<a><animate attributeName="href" values="javascript:alert(1)"/><text>x</text></a>'), 1),
-    ("N2: a set element targeting xlink:href in an SVG file",
+    ("a set element targeting xlink:href in an SVG file",
         svg_with('<a><set attributeName="xlink:href" to="javascript:alert(1)"/><text>x</text></a>'), 1),
-    ("N2: an animate element targeting fill in an SVG file", svg_with('<animate attributeName="fill" values="red"/>'), 0),
-    ("N2: a new SVG file with a script", write_text("site/images/x.svg", "<svg><script>alert(1)</script></svg>"), 1),
-    ("N2: a srcdoc attribute on a page", before_main_end(LICENSE, '<div srcdoc="&lt;img src=x onerror=alert(1)&gt;"></div>'), 1),
-    ("N2: a srcdoc attribute in an SVG file", svg_with('<g srcdoc="x"></g>'), 1),
-    ("P1: a handler after a </noscript> inside an attribute on the demo page", before_main_end(DEMO,
+    ("an animate element targeting fill in an SVG file", svg_with('<animate attributeName="fill" values="red"/>'), 0),
+    ("a new SVG file with a script", write_text("site/images/x.svg", "<svg><script>alert(1)</script></svg>"), 1),
+    ("a srcdoc attribute on a page", before_main_end(LICENSE, '<div srcdoc="&lt;img src=x onerror=alert(1)&gt;"></div>'), 1),
+    ("a srcdoc attribute in an SVG file", svg_with('<g srcdoc="x"></g>'), 1),
+    ("a handler after a </noscript> inside an attribute on the demo page", before_main_end(DEMO,
         "<noscript><p title=\"</noscript><img src=x title='>' onerror=alert(1)>\"></p></noscript>"), 1),
-    ("P2: a handler after a </noscript> inside an attribute on the install page", before_main_end(INSTALL,
+    ("a handler after a </noscript> inside an attribute on the install page", before_main_end(INSTALL,
         "<noscript><p title=\"</noscript><img src=x title='>' onerror=alert(1)>\"></p></noscript>"), 1),
-    ("P3: a javascript: link after a </noscript> inside an attribute on the instructions page",
+    ("a javascript: link after a </noscript> inside an attribute on the instructions page",
         before_main_end(INSTRUCTIONS,
         "<noscript><p title=\"</noscript><a href='javascript:alert(1)' title='>'>x</a>\"></p></noscript>"), 1),
     ("a handler after a </noscript x> inside an attribute", before_main_end(DEMO,
         "<noscript><p title=\"</noscript x><img src=x title='>' onerror=alert(1)>\"></p></noscript>"), 1),
-    ("LOW-4: a style attribute after a </noscript> inside an attribute", before_main_end(DEMO,
+    ("a style attribute after a </noscript> inside an attribute", before_main_end(DEMO,
         "<noscript><p title=\"</noscript><b style=color:red>x</b>\"></p></noscript>"), 1),
     ("a style attribute inside noscript", before_main_end(DEMO, '<noscript><b style="color:red">x</b></noscript>'), 1),
     ("a handler inside noscript", before_main_end(DEMO, '<noscript><img src="x" onerror="alert(1)"></noscript>'), 1),
@@ -279,39 +277,39 @@ CASES = [
     ("a handler after a quoted > in a title", edit(LICENSE, "</title>", "<b title='>' onclick=alert(1)></b></title>"), 1),
     ("a javascript: link inside an SVG title", svg_with('<title><a href="javascript:alert(1)">x</a></title>'), 1),
     ("an ordinary noscript notice", before_main_end(DEMO, '<noscript><p class="notice">x</p></noscript>'), 0),
-    ("LOW-2: a handler after a quoted > in a tag", before_main_end(INSTALL, "<img src=x title='>' onerror=alert(1)>"), 1),
-    ("LOW-3: an internal entity in an SVG file", both(
+    ("a handler after a quoted > in a tag", before_main_end(INSTALL, "<img src=x title='>' onerror=alert(1)>"), 1),
+    ("an internal entity in an SVG file", both(
         edit(FAVICON, "<svg ", '<!DOCTYPE svg [<!ENTITY x "&#60;script&#62;alert(1)&#60;/script&#62;">]><svg '),
         edit(FAVICON, "</svg>", "&x;</svg>")), 1),
     ("a DOCTYPE in an SVG file", edit(FAVICON, "<svg ", "<!DOCTYPE svg><svg "), 1),
     ("an ENTITY declaration in an SVG file", edit(FAVICON, "<svg ", '<!entity x "y"><svg '), 1),
-    ("R3 HIGH (S1): an SVG-namespace script with a prefix",
+    ("an SVG-namespace script with a prefix",
         svg_with('<s:script xmlns:s="http://www.w3.org/2000/svg">alert(1)</s:script>'), 1),
-    ("R3 HIGH (S2): an XHTML-namespace script with a prefix",
+    ("an XHTML-namespace script with a prefix",
         svg_with('<h:script xmlns:h="http://www.w3.org/1999/xhtml">alert(1)</h:script>'), 1),
-    ("R3 HIGH (IM3): a prefixed set element changing href",
+    ("a prefixed set element changing href",
         svg_with('<a><s:set xmlns:s="http://www.w3.org/2000/svg" attributeName="href" to="javascript:alert(1)"/><text>x</text></a>'), 1),
-    ("R3 HIGH: a prefixed animate element changing xlink:href", svg_with(
+    ("a prefixed animate element changing xlink:href", svg_with(
         '<a xmlns:xlink="http://www.w3.org/1999/xlink"><s:animate xmlns:s="http://www.w3.org/2000/svg" '
         'attributeName="xlink:href" values="javascript:alert(1)"/><text>x</text></a>'), 1),
-    ("R3 HIGH: a new SVG file whose root and script carry a prefix", write_text("site/images/x.svg",
+    ("a new SVG file whose root and script carry a prefix", write_text("site/images/x.svg",
         '<svg:svg xmlns:svg="http://www.w3.org/2000/svg"><svg:script>alert(1)</svg:script></svg:svg>'), 1),
-    ("R3 HIGH: a prefixed SVG file with no code", write_text("site/images/ok.svg",
+    ("a prefixed SVG file with no code", write_text("site/images/ok.svg",
         '<s:svg xmlns:s="http://www.w3.org/2000/svg"><s:rect width="1" height="1"/></s:svg>'), 0),
-    ("R3 HIGH: an event handler in another namespace in an SVG file",
+    ("an event handler in another namespace in an SVG file",
         edit(FAVICON, "<rect ", '<rect xmlns:e="urn:example" e:onclick="alert(1)" '), 1),
-    ("R3 HIGH: a foreignObject in an SVG file", svg_with("<foreignObject><p>x</p></foreignObject>"), 1),
-    ("R3 HIGH: an element in another namespace in an SVG file", svg_with('<m:meta xmlns:m="urn:example"/>'), 1),
-    ("R3 HIGH: an SVG file with no namespace", write_text("site/images/plain.svg", '<svg><rect width="1" height="1"/></svg>'), 1),
-    ("R3 HIGH: an SVG file the XML parser refuses", edit(FAVICON, "</svg>", ""), 1),
-    ("R3 HIGH: a processing instruction in an SVG file", edit(FAVICON, "<svg ", '<?xml-stylesheet href="/x.css"?><svg '), 1),
-    ("R3 HIGH: an XML declaration and a comment in an SVG file",
+    ("a foreignObject in an SVG file", svg_with("<foreignObject><p>x</p></foreignObject>"), 1),
+    ("an element in another namespace in an SVG file", svg_with('<m:meta xmlns:m="urn:example"/>'), 1),
+    ("an SVG file with no namespace", write_text("site/images/plain.svg", '<svg><rect width="1" height="1"/></svg>'), 1),
+    ("an SVG file the XML parser refuses", edit(FAVICON, "</svg>", ""), 1),
+    ("a processing instruction in an SVG file", edit(FAVICON, "<svg ", '<?xml-stylesheet href="/x.css"?><svg '), 1),
+    ("an XML declaration and a comment in an SVG file",
         both(edit(FAVICON, "<svg ", '<?xml version="1.0" encoding="UTF-8"?>\n<svg '), svg_with("<!-- x -->")), 0),
-    ("R3 L1 (S4): a javascript: link after a plaintext tag in an SVG file",
+    ("a javascript: link after a plaintext tag in an SVG file",
         svg_with('<plaintext><a href="javascript:alert(1)"><text>x</text></a></plaintext>'), 1),
-    ("R3 MEDIUM: the report's handler tag with an unpaired quote",
+    ("a handler tag with an unpaired quote",
         edit(HOME, "</body>", "<img src=x onerror=alert(1) title=a'b></body>"), 1),
-    ("R3 MEDIUM: a handler with an unpaired quote that the parser reads as script text",
+    ("a handler with an unpaired quote that the parser reads as script text",
         write_text("site/extra/quote.html",
                    '<p>x</p><script type="application/ld+json">{"x": "<b onclick=1 title=a\'b>"}</script>'), 1),
     ("prose with an on*= sequence", before_main_end(LICENSE, "<p>Set onclick=go in the form.</p>"), 1),
@@ -322,7 +320,7 @@ CASES = [
     ("a srcdoc attribute with no handler on a page", before_main_end(LICENSE, '<div srcdoc="&lt;p&gt;x&lt;/p&gt;"></div>'), 1),
     ("a set element changing an href under another xlink prefix in an SVG file", svg_with(
         '<a xmlns:x="http://www.w3.org/1999/xlink"><set attributeName="x:href" to="javascript:alert(1)"/><text>x</text></a>'), 1),
-    ("R3 L (IM4): a beacon script from another origin on a page", before_main_end(HOME,
+    ("a beacon script from another origin on a page", before_main_end(HOME,
         '<script defer src="https://static.cloudflareinsights.com/beacon.min.js" '
         'data-cf-beacon=\'{"token": "0000"}\'></script>'), 1),
     ("a protocol-relative script on a page", before_main_end(LICENSE, '<script src="//example.com/x.js"></script>'), 1),
@@ -343,7 +341,7 @@ CASES = [
         before_main_end(DEMO, '<noscript><script src="https://example.com/x.js"></script></noscript>'), 1),
     ("a script from another origin on the 404 page",
         before_main_end(NOT_FOUND, '<script src="https://example.com/x.js"></script>'), 1),
-    ("N4: an inline script in a .htm page", write_text("site/extra/index.htm", "<p>x</p><script>alert(1)</script>"), 1),
+    ("an inline script in a .htm page", write_text("site/extra/index.htm", "<p>x</p><script>alert(1)</script>"), 1),
     ("a page that is not UTF-8", write_bytes(LICENSE, b"<p>\xff</p>"), 3),
     ("no HTML page under site/", remove_pages, 3),
     ("the switch with an onload on its first svg",

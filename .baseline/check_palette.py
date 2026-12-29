@@ -9,8 +9,7 @@ contrast-report.txt checks, with the same thresholds: text pairs 4.5:1, the focu
 rainbow ink on its slice 3:1; from 1.7.0 also the matrix tints (text on the row tints and heat steps 4.5:1, the
 focus ring on the row tints 3:1) and the column-group accents as text on every surface and tint (4.5:1), so a
 palette from before 1.7.0, which lacks these tokens, fails. From 1.17.3 the heading ink --heading-fg, declared in
-every site block of palettes.css (one gold for every site, owner ruling 2026-12-09 (17:35), panels Q-GOLD2 and
-Q-GOLD3 (18:08, 18:57), confirmed by the owner 19:14), is checked as text (4.5:1) on every surface a heading sits on
+every site block of palettes.css (one gold for every site), is checked as text (4.5:1) on every surface a heading sits on
 (--bg, --band-tint-bg, --box-bg, --surface-raised and --callout-bg; --surface-raised is checked in its own right
 because the source view and the banner's narrow panel paint it directly, so a site's --box-bg override cannot stand
 in for it) and must be at least 5.0 apart from --text in OKLab (x 100) on those surfaces. On dark bands
@@ -27,8 +26,7 @@ title and tagline must be at least 5.0 apart in OKLab (x 100) in both layouts: -
 the wide banner, --heading-fg and --text on the narrow panel. The 3 gold inks, --heading-fg, --banner-ink and
 --band-dark-heading (FIXED_INKS below), are fixed fleet branding, not site-owned: from 1.17.3 the gate fails a
 site-palette.css that declares any of them, whatever the value, valid or not, under any spelling of the name,
-escaped or in another case (FIXED_INK_RULING below: owner ruling 2026-12-09 (17:35), panels Q-GOLD2 and Q-GOLD3
-(18:08, 18:57), confirmed by the owner 19:14), and goes on checking the rest of the site palette: when the reader
+escaped or in another case (FIXED_INK_RULING below), and goes on checking the rest of the site palette: when the reader
 cannot take the file, every gold-ink declaration is left out of the other checks, which the result line says, and
 anything else the reader cannot take still fails closed. From 1.8.0 the focus ring inside a heat cell is drawn in
 --text (baseline.css), so --focus is not checked on the heat steps; instead neighbouring heat steps must lie at
@@ -91,8 +89,7 @@ COMPONENT = ["chip-fg", "chip-border", "chip-hover-fg", "chip-hover-border", "ch
              "statement-em-fg",
              # from 1.11.3 the heading ink of plain and tinted bands; from 1.17.3 the ink of every page title and
              # section heading (h1, h2, h3 and .doc h4), declared in every site block of palettes.css (one gold for
-             # every site, owner ruling 2026-12-09 (17:35), panels Q-GOLD2 and Q-GOLD3 (18:08, 18:57), confirmed by
-             # the owner 19:14)
+             # every site)
              "heading-fg",
              # from 1.17.3: the wide banner's title ink, tagline ink and the solid backing both sit on
              "banner-ink", "banner-tagline", "banner-scrim"]
@@ -164,11 +161,9 @@ DARK_BAND_MIN_DISTANCE = 0.15  # 15.0: a dark band's heading must be obviously n
 # Inks whose bundled values must come from the generator's per-site blocks.
 SITE_INKS = ("heading-fg", "banner-ink")
 # The gold inks (from 1.17.3): fixed fleet branding, not site-owned, so a site-palette.css that declares any of them
-# fails, whatever the value (owner ruling 2026-12-09 (17:35), panels Q-GOLD2 and Q-GOLD3 (18:08, 18:57), confirmed
-# by the owner 19:14).
+# fails, whatever the value.
 FIXED_INKS = ("heading-fg", "banner-ink", "band-dark-heading")
-FIXED_INK_RULING = ("owner ruling 2026-12-09 (17:35), panels Q-GOLD2 and Q-GOLD3 (18:08, 18:57), confirmed by the "
-                    "owner 19:14: every heading ink is gold on every site, and no site may override it")
+FIXED_INK_RULING = "every heading ink is gold on every site, and no site may override it"
 # The 6 states: (device prefers dark, data-scheme attribute or None) and the scheme each shows.
 STATES = [(False, None, "light"), (False, "light", "light"), (True, "light", "light"),
           (True, None, "dark"), (False, "dark", "dark"), (True, "dark", "dark")]

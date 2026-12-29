@@ -13,7 +13,8 @@ a first-column line that is not a URL pattern, such as a header written without
 its indent; a header name that is not an HTTP token; a header line after a
 blank line inside a rule, which a blank line ends; invalid UTF-8; and an
 unreadable file. HeadersGateTest also runs the gate on the repository's own
-``site/_headers`` (test_repository_headers_pass). DraftRuleTest pins checks 5
+``site/_headers`` (test_repository_headers_pass) and pins that a second
+``/*`` rule fails, and check 8. DraftRuleTest pins checks 5
 and 6: the exact ``/draft/*`` rule passes and a changed one fails, and a rule
 that detaches ``X-Robots-Tag``, or sets it where the draft is served, fails.
 OwnedRulesTest pins check 7 in both directions, each owned rule required
@@ -511,6 +512,50 @@ class HeadersGateTest(unittest.TestCase):
             "check-headers: site/_headers line 13: a line that starts with '!' must be a detach, "
             "'! Name' alone, not a header to set: '!: x'\n")
 
+    def test_a_second_all_paths_rule_fails(self):
+        # With no header line, after or before the full rule, and the 4 headers split 2 + 2.
+        for lines in (GOOD_LINES + ["", "/*"], ["/*", ""] + GOOD_LINES, GOOD_LINES[:3] + ["", "/*"] + GOOD_LINES[3:]):
+            with self.subTest(lines=lines):
+                self.expect_fail(lines, f"site/_headers has 2 /* rules (lines 1, {lines.index('/*', 1) + 1}); it must have 1.")
+
+    def test_an_instructions_rule_that_names_content_disposition_otherwise_fails(self):
+        # Check 8: another file name, no attachment, a detach, also before or after the right line, or a second line
+        # fails; a rule without the line passes.
+        for size in ("", "-8k", "-11k", "-29k"):
+            name = f"cleanlanguage-instructions{size}.md"
+            good = f'  Content-Disposition: attachment; filename="{name}"'
+            head = GOOD_LINES[:5] + ["", f"/downloads/{name}"]
+            for rule in (['  Content-Disposition: attachment; filename="other.md"'], ["  Content-Disposition: inline"],
+                         ["  ! Content-Disposition"], ["  ! Content-Disposition", good],
+                         [good, "  ! Content-Disposition"], [good, good.lower()]):
+                with self.subTest(name=name, rule=rule):
+                    self.expect_fail(head + rule, f"rule (lines 8{', 9' * (len(rule) - 1)}) may name Content-Disposition "
+                                                  f"only once, as '{good.strip()}'.")
+            with self.subTest(name=name, rule="none"):
+                self.assertEqual(self.run_gate(head + ["  X-Robots-Tag: noindex"])[0], 0)
+
+    def test_the_full_url_of_an_instructions_file_is_held_to_its_name(self):
+        # Check 8 under https://, a host and the path: another file name and a detach before or after the right line
+        # fail, and the file's own name passes, alone and beside the path with its right line.
+        for host in ("cleanlanguage.ai", ":project.pages.dev"):
+            for size in ("", "-8k", "-11k", "-29k"):
+                name = f"cleanlanguage-instructions{size}.md"
+                good = f'  Content-Disposition: attachment; filename="{name}"'
+                head = GOOD_LINES[:5] + ["", f"https://{host}/downloads/{name}"]
+                for rule in (['  Content-Disposition: attachment; filename="other.md"'], ["  ! Content-Disposition", good],
+                             [good, "  ! Content-Disposition"]):
+                    with self.subTest(host=host, name=name, rule=rule):
+                        self.expect_fail(head + rule,
+                                         f"the https://{host}/downloads/{name} rule (lines 8{', 9' * (len(rule) - 1)}) may "
+                                         f"name Content-Disposition only once, as '{good.strip()}'.")
+                with self.subTest(host=host, name=name, rule="own name"):
+                    self.assertEqual(self.run_gate(head + [good])[0], 0)
+        name = "cleanlanguage-instructions.md"
+        good = f'  Content-Disposition: attachment; filename="{name}"'
+        with self.subTest(rule="path and full URL"):
+            self.assertEqual(self.run_gate(GOOD_LINES[:5] + ["", f"/downloads/{name}", good, "",
+                                                             f"https://cleanlanguage.ai/downloads/{name}", good])[0], 0)
+
 
 class DraftRuleTest(unittest.TestCase):
     """Check 5: exactly the staged draft's /draft/* rule is accepted, and nothing wider."""
@@ -564,6 +609,18 @@ class DraftRuleTest(unittest.TestCase):
 
     def test_detach_alone_fails(self):
         self.expect_fail(self.with_draft(DRAFT_LINES[:3]), "the /draft/* rule")
+
+    def test_a_headerless_split_or_respelled_draft_rule_fails(self):
+        # 1 with no header line, alone or after the exact rule; the 3 lines split 1+2, 2+1 and 1+1+1; another case.
+        bare, top = ["", "/draft/*"], DRAFT_LINES[:3]
+        for draft, lines in ((bare, "14"), (DRAFT_LINES + bare, "14, 15, 16, 17, 19"),
+                             (top + bare + DRAFT_LINES[3:], "14, 15, 17, 18, 19"),
+                             (DRAFT_LINES[:4] + bare + DRAFT_LINES[4:], "14, 15, 16, 18, 19"),
+                             (top + bare + DRAFT_LINES[3:4] + bare + DRAFT_LINES[4:], "14, 15, 17, 18, 20, 21"),
+                             (["", "/Draft/*"], "14"), (["", "/DRAFT/*", "  Cache-Control: no-store"], "14"),
+                             (DRAFT_LINES + ["", "/Draft/*"], "14, 15, 16, 17, 19")):
+            with self.subTest(draft=draft):
+                self.expect_fail(self.with_draft(draft), f"the /draft/* rule (lines {lines}) must be 1 rule, spelled as here,")
 
     def test_same_lines_under_another_pattern_fail(self):
         for pattern in ("/draft/", "/draft/assets/*", "/preview/*"):
@@ -1305,7 +1362,7 @@ class FlatLatchTest(unittest.TestCase):
                 self.host(*kept, *flats, "SHA256SUMS")
                 self.expect_problems(GOOD_LINES + hosted_rule_lines(kept + flats * ruled) + SUMS_LINES,
                                      [f"site/downloads/{flat} is hosted, but no zip or .zip.sha256 sidecar of the "
-                                      "pair of version 1.0.20 is; host that pair or remove the file."
+                                      "pair of version 1.0.20 is; remove the file."
                                       for flat in flats])
         skill = "cleanlanguage-1.0.20.zip"
         self.tearDown()

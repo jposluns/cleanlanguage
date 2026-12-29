@@ -68,8 +68,6 @@
 . 4 tr id="chatgpt"
 . 5 td
 . 6 "ChatGPT"
-. 6 span class="sub"
-. 7 "Business, Enterprise, Healthcare and Edu plans"
 . 5 td
 . 6 a href="{zip_url}" target="_blank" rel="noopener noreferrer"
 . 7 "Skill zip"
@@ -107,8 +105,6 @@
 . 4 tr id="copilot"
 . 5 td
 . 6 "Microsoft 365 Copilot"
-. 6 span class="sub"
-. 7 "Premium"
 . 5 td
 . 6 a href="#instruction-file"
 . 7 "Instruction file"
@@ -344,7 +340,7 @@
 . 2 "Do this once, and CleanLanguage applies to all work going forward."
 . 1 ul class="boxes choices measure-full"
 . 2 li
-. 3 h2
+. 3 h3
 . 4 "In a chat assistant"
 . 3 p
 . 4 strong
@@ -371,7 +367,7 @@
 . 4 button class="copy" type="button" data-copy="say-chat" aria-label="Copy the block for your instructions" hidden
 . 5 "Copy"
 . 2 li
-. 3 h2
+. 3 h3
 . 4 "In a code project"
 . 3 p
 . 4 strong
@@ -434,24 +430,19 @@ p 3 button class="copy" type="button" data-copy="check" aria-label="Copy the com
 p 4 "Copy"
 p 3 "shasum -a 256 -c {zip_name}.sha256"
 p 2 p
+p 3 "On Windows, in PowerShell:"
+p 2 pre id="check-windows" class="hascopy"
+p 3 button class="copy" type="button" data-copy="check-windows" aria-label="Copy the command for Windows" hidden
+p 4 "Copy"
+p 3 "if ((Get-FileHash {zip_name} -Algorithm SHA256).Hash -eq ((Select-String -Path {zip_name}.sha256 -Pattern ' {zip_name}$').Line -split ' ')[0]) {{ '{zip_name}: OK' }} else {{ '{zip_name}: FAILED' }}"
+p 2 p
 p 3 strong
 p 4 "OK"
 p 3 " after the file name: the download is good."
 p 2 p
-p 3 "On Windows, in PowerShell, run:"
-p 2 pre id="check-win" class="hascopy"
-p 3 button class="copy" type="button" data-copy="check-win" aria-label="Copy the command for Windows" hidden
-p 4 "Copy"
-p 3 "Get-FileHash {zip_name} -Algorithm SHA256"
-p 2 p
-p 3 "Open the checksum file in Notepad. Compare the hash that PowerShell prints with the one in the file; letter case does not matter. "
-p 3 strong
-p 4 "The same"
-p 3 ": the download is good."
-p 2 p
 p 3 strong
 p 4 "FAILED"
-p 3 ", a different hash, or an error: do not use the file. Delete the zip and the checksum file, download both again, and repeat the check. If it fails again, "
+p 3 ", or an error: do not use the file. Delete the zip and the checksum file, download both again, and repeat the check. If it fails again, "
 p 3 a href="https://posluns.ca/security/" target="_blank" rel="noopener noreferrer"
 p 4 "report it"
 p 4 span class="vh"
