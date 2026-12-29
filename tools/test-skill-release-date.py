@@ -1564,9 +1564,11 @@ class BuilderCheckComparesBytesTest(unittest.TestCase):
     remove 1, or leave both as built, and run --check there. A changed
     file gives exit 1 and a message that names it and shows the first
     line that differs as bytes, with its number, where only a line feed
-    ends a line. A missing file gives exit 1 and only the line that
-    names it. The files as built give exit 0 and no output. No case
-    gives a traceback."""
+    ends a line; a long line of the file is shown cut, with the number
+    of bytes shown and the number held. A missing file gives exit 1 and
+    only the line that names it. The files as built give exit 0 and no
+    output, and exit 1 with the message for unknown arguments when
+    another argument stands beside --check. No case gives a traceback."""
 
     NAMES = ("cleanlanguage-instructions.md", "cleanlanguage-instructions-29k.md")
 
@@ -1601,12 +1603,14 @@ class BuilderCheckComparesBytesTest(unittest.TestCase):
         proc = subprocess.run([sys.executable, "-I", str(self.builder), "--check"], capture_output=True)
         return proc.returncode, proc.stdout.decode("utf-8", "replace"), proc.stderr.decode("utf-8", "replace")
 
-    def assertDrift(self, changed: dict, number: int, shown: bytes):
+    def assertDrift(self, changed: dict, number: int, shown: bytes, cut: int = 0):
         """Write each file of ``changed`` (name to bytes), run --check, and
         expect exit 1 and, for each changed file in the order the builder
         checks them, the line that names it and line ``number`` as bytes:
         ``shown`` as the file holds it, then the line as generated. A line
-        that a side lacks is b''."""
+        that a side lacks is b''. With ``cut``, the file's line is expected
+        cut after that many bytes."""
+        held = f"{shown[:cut]!r} (the first {cut} of {len(shown)} bytes)" if cut else f"{shown!r}"
         expected = ""
         built = b"".join(self.lines[number - 1:number])
         for name in self.NAMES:
@@ -1615,7 +1619,7 @@ class BuilderCheckComparesBytesTest(unittest.TestCase):
                 (self.downloads / name).write_bytes(changed[name])
                 expected += (
                     f"build-portable-text: {self.downloads / name} is out of date; regenerate it.\n"
-                    f"  first diff, line {number}, as bytes:\n  - {shown!r}\n  + {built!r}\n"
+                    f"  first diff, line {number}, as bytes:\n  - {held}\n  + {built!r}\n"
                 )
         code, out, err = self.check()
         self.assertNotIn("Traceback", err)
@@ -1697,6 +1701,40 @@ class BuilderCheckComparesBytesTest(unittest.TestCase):
                 (self.NAMES[1], len(self.lines) + 1, b"x\n", b""),
             )
         )))
+
+    def test_a_nul_ends_neither_a_line_nor_the_file(self):
+        # A NUL in a line, a NUL as the last byte, and a NUL after the build.
+        before, line = b"".join(self.lines[:self.late - 1]), self.lines[self.late - 1]
+        inside = line[:1] + b"\x00" + line[1:]
+        self.assertDrift({self.NAMES[0]: before + inside + b"".join(self.lines[self.late:])}, self.late, inside)
+        self.assertDrift({self.NAMES[0]: before + line[:1] + b"\x00"}, self.late, line[:1] + b"\x00")
+        self.assertDrift({self.NAMES[0]: self.clean + b"\x00"}, len(self.lines) + 1, b"\x00")
+
+    def test_a_long_line_of_the_file_is_cut_after_1000_bytes(self):
+        # Lone carriage returns make the file 1 line; then lines of 1,000 and 1,001 bytes.
+        joined = self.clean.replace(b"\n", b"\r")
+        self.assertDrift({self.NAMES[0]: joined}, 1, joined, 1000)
+        self.assertDrift({self.NAMES[0]: b"y" * 999 + b"\n" + self.clean}, 1, b"y" * 999 + b"\n")
+        self.assertDrift({self.NAMES[0]: b"y" * 1000 + b"\n" + self.clean}, 1, b"y" * 1000 + b"\n", 1000)
+
+    def test_a_longer_generated_line_moves_the_cut_to_its_length(self):
+        # A generated line of 1,201 bytes: the file's longer line is cut after 1,201.
+        skill = self.root / "cleanlanguage" / "skills" / "cleanlanguage" / "SKILL.md"
+        skill.write_text(skill.read_text(encoding="utf-8") + "\n" + "z" * 1200 + "\n", encoding="utf-8")
+        proc = subprocess.run([sys.executable, "-I", str(self.builder)], capture_output=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.clean = (self.downloads / self.NAMES[0]).read_bytes()
+        self.lines = [line + b"\n" for line in self.clean.split(b"\n")[:-1]]
+        number = self.lines.index(b"z" * 1200 + b"\n") + 1
+        before, after = b"".join(self.lines[:number - 1]), b"".join(self.lines[number:])
+        self.assertDrift({self.NAMES[0]: before + b"z" * 1200 + b"\r" + after}, number,
+                         b"z" * 1200 + b"\r" + self.lines[number], 1201)
+
+    def test_check_with_another_argument_beside_it_is_refused(self):
+        # The files are as built, so only the argument fails the run.
+        proc = subprocess.run([sys.executable, "-I", str(self.builder), "--check", "--bogus"], capture_output=True)
+        self.assertEqual((proc.returncode, proc.stdout, proc.stderr), (
+            1, b"", b"build-portable-text: unknown arguments --check --bogus; the modes are no argument and --check\n"))
 
     def test_the_files_as_built_pass_with_no_output(self):
         # No file is changed after the build in setUp: --check exits 0 and

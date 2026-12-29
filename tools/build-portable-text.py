@@ -46,8 +46,11 @@ REFS = [
 ]
 
 # One line of a file read as bytes, with the line feed that ends it; the last
-# line may have none. --check shows the first line that differs in this form.
+# line may have none. --check shows the first line that differs in this form:
+# the generated line whole, and the file's line cut after SHOWN_BYTES bytes, or
+# after as many as the generated line has when that is more.
 BYTE_LINE = re.compile(rb"[^\n]*\n|[^\n]+")
+SHOWN_BYTES = 1000
 
 
 def read(path):
@@ -151,7 +154,7 @@ def write_atomic(path, text):
 def main():
     args = sys.argv[1:]
     content = generate()
-    if "--check" in args:
+    if args == ["--check"]:
         # The bytes write_atomic() writes for this text: UTF-8, a line feed at
         # the end of every line, no byte order mark. Each file is read as bytes
         # and never decoded, so a carriage return, a byte order mark, a byte
@@ -170,13 +173,19 @@ def main():
                 if on_disk is not None:
                     # Only a line feed ends a line, and each line is shown with
                     # the line feed that ends it, so a difference in a line
-                    # ending is visible. A line that one side lacks is b''.
+                    # ending is visible. A line that one side lacks is b''. A
+                    # cut line is shown without its end and says so; the cut
+                    # lies after the first byte that differs.
                     pairs = itertools.zip_longest(
                         BYTE_LINE.findall(on_disk), BYTE_LINE.findall(expected), fillvalue=b"")
                     for number, (a, b) in enumerate(pairs, start=1):
                         if a != b:
-                            sys.stderr.write("  first diff, line %d, as bytes:\n  - %r\n  + %r\n"
-                                             % (number, a, b))
+                            limit = max(SHOWN_BYTES, len(b))
+                            held = "%r" % a
+                            if len(a) > limit:
+                                held = "%r (the first %d of %d bytes)" % (a[:limit], limit, len(a))
+                            sys.stderr.write("  first diff, line %d, as bytes:\n  - %s\n  + %r\n"
+                                             % (number, held, b))
                             break
         sys.exit(0 if ok else 1)
     if args:

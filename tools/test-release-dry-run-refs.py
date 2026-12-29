@@ -353,6 +353,18 @@ run must fail with exit 1 at the search that the change defeats, the read of the
 for its lastmod, after the version line, with exactly the script's message for that page, and record
 nothing after it other than the exit cleanup's git worktree remove.
 
+1 more case, the sitemap grep case, runs the dry run with a grep stand-in, first on PATH, that records
+each of its runs among the git calls, exits 2 at the grep -A1 that reads the entry of the page that the
+run names and otherwise runs grep. The 3 runs name, in turn, each page. Each run must fail in the same
+way as in the sitemap case, at that search, with exactly the script's message that it could not search
+site/sitemap.xml for the lastmod of that page.
+
+1 more case, the manifest case, runs the dry run with a python3 stand-in, first on PATH, that records
+each of its runs and, when it is given exactly -I, - and the dry-run version, first makes the Claude
+Code manifest a symbolic link to itself, which stat cannot follow, and then runs python3. The run must
+fail in the same way at that run of python3, with Python's OSError that names the manifest as its last
+line.
+
 1 more case, the placeholder-state case, runs the dry run with a grep stand-in, first on PATH, that
 records each of its runs among the git calls and exits 1 when it is given exactly -q, the record
 line that holds the zero placeholder and site-src/release.json: the read with which the pre-tag
@@ -2803,6 +2815,50 @@ class FailClosedCases(unittest.TestCase):
                         read[0] = event == f"grep -A1 {loc} site/sitemap.xml"
                         return read[0] and part == "entry"
                     self.assert_ends_at(wrapper, failing)
+
+    def test_a_grep_that_cannot_read_the_sitemap_fails(self):
+        # The docstring describes this case: the grep stand-in and what each run must do.
+        real = shutil.which("grep", path=os.environ.get("PATH", os.defpath))
+        self.assertIsNotNone(real, "no grep on PATH")
+        for page in ("install", "verify", "for-ai"):
+            with self.subTest(page=page), tempfile.TemporaryDirectory() as name:
+                fixture = Fixture(Path(name))
+                wrapper = refusing_git(fixture.tmp / "wrapper", fixture.env)
+                read = f"-A1 <loc>https://cleanlanguage.ai/{page}/</loc> site/sitemap.xml"
+                recording_stand_in(wrapper, "grep", f"if [ \"$*\" = {shlex.quote(read)} ]; then\n  exit 2\nfi\n"
+                                                    f"exec {shlex.quote(real)} \"$@\"\n")
+                code, out, err = run_script(fixture.script, fixture.env, wrapper)
+                message = (f"release-dry-run: could not search site/sitemap.xml for the lastmod of /{page}/ "
+                           "(grep exit 2)")
+                self.assert_stops(code, out, err, message, True)
+                self.assertEqual(last_line(err), message,
+                                 f"the run did not end with exactly the message of that page\n{err}")
+                self.assert_ends_at(wrapper, lambda event: event == f"grep {read}")
+
+    def test_a_manifest_whose_stat_fails_fails(self):
+        # The docstring describes this case: the python3 stand-in and what the run must do.
+        manifest = "cleanlanguage/.claude-plugin/plugin.json"
+        stamp = f"-I - {SCRIPT_VALUES['dry_version']}"
+        with tempfile.TemporaryDirectory() as name:
+            fixture = Fixture(Path(name))
+            wrapper = refusing_git(fixture.tmp / "wrapper", fixture.env)
+            real = shutil.which("python3", path=fixture.env["PATH"])
+            self.assertIsNotNone(real, "no python3 on PATH")
+            linked_in = wrapper / "linked-in"
+            recording_stand_in(
+                wrapper, "python3",
+                f"if [ \"$*\" = {shlex.quote(stamp)} ]; then\n"
+                f"  ln -sf plugin.json {manifest} || exit 3\n"
+                f"  pwd >> {shlex.quote(str(linked_in))}\n"
+                "fi\n"
+                f"exec {shlex.quote(real)} \"$@\"\n")
+            code, out, err = run_script(fixture.script, fixture.env, wrapper)
+            self.assertEqual(len(lines_of(linked_in)) if linked_in.exists() else 0, 1,
+                             "the stand-in did not make the manifest a symbolic link to itself once")
+            self.assert_stops(code, out, err, "OSError: [Errno ", True)
+            self.assertTrue(last_line(err).endswith(f": {manifest!r}"),
+                            f"the run did not end with Python's message that names the manifest\n{err}")
+            self.assert_ends_at(wrapper, lambda event: event == f"python3 {stamp}")
 
     def test_a_pre_tag_placeholder_state_that_fails_its_gate_fails(self):
         # The docstring describes this case: the grep stand-in fails the placeholder-state step's
@@ -5265,10 +5321,15 @@ class RepeatedTextCases(unittest.TestCase):
                 stderr = result.stderr.decode("utf-8")
                 if passes:
                     self.assertEqual(result.returncode, 0, stderr)
-                    for place in EXPORTED:
-                        self.assertIn(f"{place} at the top of the repository is not a text of PR 290, since "
-                                      f"SQUASH-MSG there does not end its subject with {OWN_SUBJECT_END}",
-                                      stderr)
+                    for place, checks in (
+                            ("PR-BODY.md", "the repeated blocks, the repeated sentences and the check for changed "
+                                           "copies"),
+                            ("SQUASH-MSG", "the repeated blocks, the repeated sentences, the check for changed "
+                                           "copies and the byte comparison of the 2 squash messages")):
+                        expected = (f"{place} at the top of the repository is not a text of PR 290, since "
+                                    f"SQUASH-MSG there does not end its subject with {OWN_SUBJECT_END}, so it is "
+                                    f"left out of {checks}; every text that this case does not skip is compared")
+                        self.assertIn(f"(text={place!r}) ... skipped {expected!r}", stderr)
                 else:
                     self.assertEqual(result.returncode, 1, stderr)
                     self.assertIn("PR-BODY.md holds no paragraph that starts with", stderr)
