@@ -1799,6 +1799,9 @@ class InputAndMachineryTest(unittest.TestCase):
             pair.close()
 
     def test_a_machinery_error_is_unavailable(self):
+        # A RuntimeError inside the run is no kind that run_extractor
+        # catches, so only the catch at the end of the script gives it
+        # exit 16, and its line names no op.
         source = CLIENT.read_text(encoding="utf-8")
         hook = (
             "import tempfile as _t\n"
@@ -1811,10 +1814,33 @@ class InputAndMachineryTest(unittest.TestCase):
             self.assertEqual(
                 pair.run("baseline"),
                 (16, "", "skill-release-date-client: skill-release-date.py could not be run, waited for, or read "
-                         "(RuntimeError: injected machinery error) in baseline, so the extractor is unavailable\n"),
+                         "(RuntimeError: injected machinery error), so the extractor is unavailable\n"),
             )
         finally:
             pair.close()
+
+    def test_each_kind_of_error_that_the_run_catches_names_the_op(self):
+        # The 3 kinds that run_extractor catches, each planted at a call
+        # that raises that kind: OSError at tempfile.TemporaryFile, as with
+        # no folder for temporary files; ValueError at subprocess.Popen, as
+        # for a NUL in the path of the tool; and subprocess.SubprocessError
+        # at Popen, as when the file size limit cannot be set in the child.
+        # Each exits 16 with the line that names the kind and the op.
+        for target, name, error in (
+            (client.tempfile, "TemporaryFile", OSError(28, "injected")),
+            (client.subprocess, "Popen", ValueError("injected")),
+            (client.subprocess, "Popen", subprocess.SubprocessError("injected")),
+        ):
+            with self.subTest(type(error).__name__):
+                stderr = io.StringIO()
+                with mock.patch.object(target, name, side_effect=error), \
+                        contextlib.redirect_stderr(stderr), contextlib.redirect_stdout(io.StringIO()) as stdout:
+                    code = client.main(["skill-release-date-client", "baseline"])
+                self.assertEqual(
+                    (code, stdout.getvalue(), stderr.getvalue()),
+                    (16, "", "skill-release-date-client: skill-release-date.py could not be run, waited for, or read "
+                             f"({type(error).__name__}: {error}) in baseline, so the extractor is unavailable\n"),
+                )
 
     def test_an_error_outside_the_run_is_unavailable(self):
         source = CLIENT.read_text(encoding="utf-8")

@@ -1,0 +1,34 @@
+Narrow the date client's catch to 3 kinds; add 1 --check row (#413)
+
+tools/skill-release-date-client.py: the last catch of the try block
+of run_extractor takes OSError, ValueError and
+subprocess.SubprocessError, not every Exception.
+- An error of those 3 kinds that reaches that catch still exits 16
+  with "could not be run, waited for, or read (<type>: <error>) in
+  <op>" in its line.
+- Any other Exception there, the client's own Unavailable apart, now
+  passes run_extractor and main. The catch at the end of the script
+  gives it exit 16 and the same line without " in <op>"; before, the
+  line named the op.
+- The catch at the end of the script stays broad, and a comment of 2
+  lines says why. The module docstring and the docstring of
+  run_extractor name the 3 kinds.
+tools/test-skill-release-date-client.py, 46 tests from 45:
+- The case that plants a RuntimeError at tempfile.TemporaryFile
+  expects the line without the op. It fails on the client before
+  this change, and on a client whose last catch of the script takes
+  only the 3 kinds or sets exit 0 in place of 16.
+- 1 new case of 3 rows plants an OSError at tempfile.TemporaryFile,
+  and a ValueError and a subprocess.SubprocessError at
+  subprocess.Popen, and expects exit 16 and the line that names the
+  kind and the op. A row ends in its planted error on a client whose
+  catch lacks that kind. The 3 rows pass before this change too.
+tools/test-skill-version-consumers.py: the docstring that cites the
+client's line with start_new_session=True says 413, where it said 408.
+
+tools/test-skill-release-date.py: the case on --check given more
+than once gains the row --check --check --bogus, with the count 2.
+The row fails on a builder that counts --check only when it is the
+last argument, where the 3 rows before it pass. It passes on
+tools/build-portable-text.py, which does not change, and the file
+keeps its 94 tests.

@@ -46,7 +46,10 @@ and exits with that mode's documented code plus 10, so 0 stays 0:
       when the extractor wrote anything to stderr (at most STDERR_LIMIT
       bytes of it, its lines joined with `` | `` so the message stays one
       line). When the client machinery itself fails outside the run of the
-      extractor, the line is ``skill-release-date-client:
+      extractor, or inside it with an Exception of a kind that
+      run_extractor neither raises nor catches (it catches OSError,
+      ValueError and subprocess.SubprocessError), the line is
+      ``skill-release-date-client:
       skill-release-date.py could not be run, waited for, or read (<type>:
       <error>), so the extractor is unavailable``, with no ``in <op>``
   2   a usage error of the client
@@ -377,8 +380,10 @@ def wait_child(proc: subprocess.Popen, timeout: float) -> bool:
 
 def run_extractor(op: str, fields: dict, timeout: float = CHILD_TIMEOUT_SECONDS, tool: Path | None = None) -> dict:
     """Run the extractor once for ``op`` with ``fields`` (see the module
-    docstring) and return its reply once it meets the contract; raise
-    Unavailable otherwise."""
+    docstring) and return its reply once it meets the contract. An OSError,
+    a ValueError or a subprocess.SubprocessError that would leave the try
+    block is raised as Unavailable, as is every end of the child without
+    such a reply; an error of another kind leaves the try block unchanged."""
     tool = RELEASE_DATE_TOOL if tool is None else tool
     executable = sys.executable
     if not executable or not os.path.isabs(executable):
@@ -432,7 +437,7 @@ def run_extractor(op: str, fields: dict, timeout: float = CHILD_TIMEOUT_SECONDS,
                       if os.fstat(handle.fileno()).st_size >= cap]
     except Unavailable:
         raise
-    except Exception as error:
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
         raise Unavailable(f"could not be run, waited for, or read ({type(error).__name__}: {error})") from None
     if capped:
         raise Unavailable(f"wrote {' and '.join(capped)} up to the output cap of {cap} bytes", printed)
@@ -536,7 +541,9 @@ if __name__ == "__main__":
         code = main(sys.argv)
     except SystemExit:
         raise
-    except Exception as error:  # a failure of the client machinery is never a verdict
+    except Exception as error:
+        # Kept broad: run_extractor lets an Exception of a kind it does not
+        # catch through, and this catch is what gives it exit 16, never a verdict.
         print(
             f"{PROG}: {RELEASE_DATE_TOOL.name} could not be run, waited for, or read "
             f"({type(error).__name__}: {error}), so the extractor is unavailable",
