@@ -356,7 +356,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "tools" / "run_all_checks.sh"
 # The sha256 of the committed bytes of SCRIPT; a reviewer records a new digest only after reading
 # the change to SCRIPT.
-SCRIPT_SHA256 = "7cbdf3bf5e897c10da11162c12d2c6fcd1081fd77928f0e0330748b45c59311c"
+SCRIPT_SHA256 = "a0a2f05c4f897f6f2def0b3a87f07b45a41e29f8e91f51642ec7296c0d0d8729"
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 PIN_WORKFLOW = WORKFLOWS / "plugin-validate.yml"
 STAGED_RUN = "\n".join((
@@ -1365,7 +1365,9 @@ def part_failures(lines: list, root: Path = REPO_ROOT, whole_and_part: dict = WH
     binds only as the main module is not seen, as case_classes says of such a class.
     unittest runs every test of a class named on its command line, those
     that it inherits from another class of the file included, as it does for the whole file;
-    a class that the file binds to 2 names runs once so, and twice in the whole file."""
+    a class that the file binds to 2 names runs once so, and twice in the whole file. A test
+    that 2 named classes inherit from 1 class that is no test class runs in each, and this
+    rule gives no failure for it."""
     failures = []
     for name, runs in sorted(part_runs(lines).items()):
         if all(not words for _, _, words in runs):

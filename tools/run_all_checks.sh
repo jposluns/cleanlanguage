@@ -169,8 +169,9 @@
 # untracked, git-ignored __pycache__ folders during, rather than between,
 # other commands; those writes are atomic, and no in-tree walker that the
 # battery runs fails on such an entry. The longest_first order is a reviewed
-# estimate, from the reference serial run and, among its first 5 entries,
-# from seconds measured on 1 host, so a wrong place costs time, not
+# estimate, from the seconds that unittest printed in 1 full run on 1 host
+# and, for the 7 entries with no such seconds, from the reference serial
+# run, so a wrong place costs time, not
 # correctness, and the serial class rests on the verified absence of other
 # commands that mutate this repository's git state.
 set -uo pipefail
@@ -349,36 +350,37 @@ serial_class=(
 # serial chain starts before these, and every command not named here starts
 # after them, in the order of the run lines. A wrong place costs time, not
 # correctness. Each entry must equal the text of exactly 1 run line below
-# and name no member of the serial class. The first 5 entries, the 2 parts
-# with the dist cases and the 3 parts of tools/test-release-links.py, stand
-# among themselves in the order of the seconds that their cases took on 1
-# host. That the 5 stand before the others, and the order of the others, is
-# the estimate from the reference serial run; of the others only
-# TraceReaderTests was timed on its own, and it stays where it stood.
+# and name no member of the serial class. The entries whose seconds
+# unittest prints stand in the order of those seconds in 1 full run at 32
+# jobs on 1 host. For the 7 others it prints none: each stands after the
+# entry that it followed in the earlier order, from the reference serial
+# run. Those 7 places are an estimate, as is the order at another job
+# count or on another host.
 longest_first=(
-  "python3 -I tools/test-release-package-dist.py DistSignalTests"
   "python3 -I tools/test-release-package-dist.py DistTests"
+  "python3 -I tools/test-release-package-dist.py DistSignalTests"
+  "python3 -I tools/test-release-checksum-live.py"
+  "python3 -I tools/test-release-dry-run-refs.py CallCases SignalCases ExactFileCases ByteCaptureCases PageCheckCases SuccessTextCases LastLineCases LogReaderCases SkippedRefCases HeldCommitCases SigningCases HookCases HostedStateCases KeptVersionCases FlatCases FlatHostedCases RepeatedTextCases"
+  "python3 -I tools/test-release-dry-run-refs.py FailClosedCases"
+  "python3 -I tools/test-release-skill-workflow.py"
   "python3 -I tools/test-release-links.py ReleaseSourceTest PluginSentenceTest VersionParseTest OwnedPathPatternTest RedirectHopTest OldNameTest WholePageTest WorkflowPathsTest DroppedLogoRedirectTest GeneratorLoadTest HostedPluginTest HostedPairTest HostedFlatStatesTest EveryFileTest LatchTest WriterLatchTest SiteEntryTypeTest FlipAdviceTest SharedTextTest PreTagBoundTest FlatWriterTest"
   "python3 -I tools/test-release-links.py WriterTest PairedWriterTest"
   "python3 -I tools/test-release-links.py WriterGuardTest StrayEntryTest"
   "python3 -I tools/test-build-site.py"
+  "python3 -I tools/test-check-pr-text.py"
+  "python3 -I tools/test-orch-stage2-hooks.py"
   "python3 -I tools/test-release-dry-run-refs.py RefComparisonCases ConfiguredProgramCases"
-  "python3 -I tools/test-release-dry-run-refs.py FailClosedCases"
-  "python3 -I tools/test-release-dry-run-refs.py CallCases SignalCases ExactFileCases ByteCaptureCases PageCheckCases SuccessTextCases LastLineCases LogReaderCases SkippedRefCases HeldCommitCases SigningCases HookCases HostedStateCases KeptVersionCases FlatCases FlatHostedCases RepeatedTextCases"
+  "python3 -I tools/test-check-flow-mode.py"
+  "python3 -I tools/test-page-metadata.py"
+  "bash tools/test-version-selectors.sh"
   "python3 -I tools/test-release-package-dist.py TraceReaderTests"
   "python3 -I tools/test-run-all-checks.py"
   "bash tools/test-ci-status.sh"
   "python3 -I tools/test-install-page.py"
-  "python3 -I tools/test-release-checksum-live.py"
-  "python3 -I tools/test-release-skill-workflow.py"
-  "python3 -I tools/test-check-pr-text.py"
-  "python3 -I tools/test-check-flow-mode.py"
-  "python3 -I tools/test-orch-stage2-hooks.py"
-  "python3 -I tools/test-page-metadata.py"
-  "bash tools/test-version-selectors.sh"
   "python3 -I tools/test-orch-enumerate-backlog.py"
   "python3 -I tools/test-skill-release-date-client.py"
   "bash tools/test-portable-text-release-date.sh"
+  "python3 -I tools/test-check-standalone-skill.py"
   "python3 -I tools/test-check-licence-names.py"
   "bash tools/pages-build.sh"
 )

@@ -468,9 +468,10 @@ the builds that a case runs in a 2nd clone of its own:
     NON_READER_VALUES, the values that decide nothing, each with a
     reason; a def with no decorator, whose name MODULE_DEFS lists, whose
     defaults are constants or names and whose annotations and type
-    parameters hold no call, lambda, comprehension or :=; a class
-    NAME(unittest.TestCase) or NAME(DistBuilds, unittest.TestCase), or
-    the class DistBuilds with no base, each with no decorator, keyword
+    parameters hold no call, lambda, comprehension or :=; the class
+    DistBuilds with no base, DistTests and DistSignalTests each as
+    NAME(DistBuilds, unittest.TestCase) and a class of another name as
+    NAME(unittest.TestCase), each with no decorator, keyword
     or type parameter, whose name CLASS_MEMBERS lists and whose body
     holds only
     its docstring, such defs, which staticmethod or classmethod may
@@ -1396,7 +1397,10 @@ class DistBuilds:
     classes uses, itself or through another member. setUpClass gives the
     class that it is called for a temporary folder, a clone and a reference
     build of its own, so each of the 2 classes builds in its own clone. This
-    class is no unittest.TestCase, so unittest loads no case from it."""
+    class is no unittest.TestCase, so unittest loads no case from it. A
+    case defined here would run in each of the 2 classes: CLASS_MEMBERS
+    refuses it, and the parts rule of tools/test-run-all-checks.py, which
+    finds each of the 2 named once, does not."""
 
     @classmethod
     def setUpClass(cls):
@@ -4971,7 +4975,9 @@ class TraceReaderTests(unittest.TestCase):
     # or classmethod, a class with a base besides unittest.TestCase, the
     # class DistBuilds with a base, another class with no base, with
     # DistBuilds as its only, its last or a repeated base or with another
-    # class before unittest.TestCase, and a
+    # class before unittest.TestCase, TraceReaderTests with DistBuilds as
+    # its first base, DistSignalTests without it, a setUp, which
+    # CLASS_MEMBERS lists for DistBuilds, as a member of DistTests, and a
     # call of sorted, set, globals or globals().setdefault.
     SHAPE_MUTANTS = (
         ('"""A docstring."""\n"""A second docstring."""',
@@ -5033,13 +5039,14 @@ class TraceReaderTests(unittest.TestCase):
         ('class DistTests[T](unittest.TestCase):\n    """A docstring."""',
          ["line 1: a class that is not class NAME(unittest.TestCase), class NAME(DistBuilds, unittest.TestCase) or "
           "class DistBuilds, with no decorator, keyword or type parameter"]),
-        ('class DistTests(unittest.TestCase):\n    globals()["EXEC_CALLS"] = {"execve"}',
+        ('class DistTests(DistBuilds, unittest.TestCase):\n    globals()["EXEC_CALLS"] = {"execve"}',
          ["line 2: a statement in a class body that is not its docstring, a def or an assignment to 1 name"]),
-        ('class DistTests(unittest.TestCase):\n    """A docstring."""\n    """A second docstring."""',
+        ('class DistTests(DistBuilds, unittest.TestCase):\n    """A docstring."""\n    """A second docstring."""',
          ["line 3: a statement in a class body that is not its docstring, a def or an assignment to 1 name"]),
-        ('class DistTests(unittest.TestCase):\n    @property\n    def real_path(self):\n        pass',
+        ('class DistTests(DistBuilds, unittest.TestCase):\n    @property\n    def real_path(self):\n        pass',
          ["line 3: a def with a decorator that it may not have"]),
-        ('class DistTests(unittest.TestCase):\n    def real_path(self, calls=frozenset()):\n        return calls',
+        ('class DistTests(DistBuilds, unittest.TestCase):\n    def real_path(self, calls=frozenset()):\n'
+         '        return calls',
          ["line 2: a default that is not a constant or a name"]),
         ('class TraceReaderTests(unittest.TestCase):\n    CLONE = frozenset(("execve",))',
          ["line 2: a call of frozenset, which ALLOWED_CALLS does not list"]),
@@ -5064,7 +5071,7 @@ class TraceReaderTests(unittest.TestCase):
          ["line 1: a class Unused, which CLASS_MEMBERS does not list"]),
         ('class TraceReaderTests(unittest.TestCase):\n    EXEC_CALLS = ("execve",)',
          ["line 2: a member EXEC_CALLS of the class TraceReaderTests, which CLASS_MEMBERS does not list"]),
-        ('class DistTests(unittest.TestCase):\n    def __class_getitem__(cls, item):\n        pass',
+        ('class DistTests(DistBuilds, unittest.TestCase):\n    def __class_getitem__(cls, item):\n        pass',
          ["line 2: a member __class_getitem__ of the class DistTests, which CLASS_MEMBERS does not list"]),
         ('class TraceReaderTests(unittest.TestCase):\n    CLONE = DistTests[0]',
          ["line 2: a call or a subscript of the class DistTests"]),
@@ -5125,11 +5132,11 @@ class TraceReaderTests(unittest.TestCase):
          ["line 1: an annotation or type parameter that holds a call, lambda, comprehension or :="]),
         ('def git(**calls: len()):\n    return calls',
          ["line 1: an annotation or type parameter that holds a call, lambda, comprehension or :="]),
-        ('class DistTests(unittest.TestCase):\n    real_path = KEEP = None',
+        ('class DistTests(DistBuilds, unittest.TestCase):\n    real_path = KEEP = None',
          ["line 2: a statement in a class body that is not its docstring, a def or an assignment to 1 name"]),
-        ('class DistTests(unittest.TestCase):\n    os.SEEK_SET = None',
+        ('class DistTests(DistBuilds, unittest.TestCase):\n    os.SEEK_SET = None',
          ["line 2: a statement in a class body that is not its docstring, a def or an assignment to 1 name"]),
-        ('class DistTests(unittest.TestCase):\n    real_path = KEEP = "A docstring."',
+        ('class DistTests(DistBuilds, unittest.TestCase):\n    real_path = KEEP = "A docstring."',
          ["line 2: a statement in a class body that is not its docstring, a def or an assignment to 1 name"]),
         ('from .pathlib import Path', ["line 1: from .pathlib import Path, which MODULE_IMPORTS does not list"]),
         ('import builtins as re', ["line 1: an import with an alias or a star"]),
@@ -5142,7 +5149,8 @@ class TraceReaderTests(unittest.TestCase):
          ["line 2: a class Unused, which CLASS_MEMBERS does not list",
           "line 4: a call or a subscript of the class Unused"]),
         ('KEEP = (None, lambda: 1)', ["line 1: a value that holds := or lambda"]),
-        ('class DistTests(unittest.TestCase):\n    @staticmethod\n    @property\n    def real_path():\n        pass',
+        ('class DistTests(DistBuilds, unittest.TestCase):\n    @staticmethod\n    @property\n'
+         '    def real_path():\n        pass',
          ["line 4: a def with a decorator that it may not have"]),
         ('def git(*, keep=None, calls=frozenset()):\n    return calls',
          ["line 1: a default that is not a constant or a name"]),
@@ -5156,10 +5164,11 @@ class TraceReaderTests(unittest.TestCase):
         ('def DistTests():\n    pass', ["line 1: a def DistTests, which MODULE_DEFS does not list"]),
         ('class git(unittest.TestCase):\n    """A docstring."""',
          ["line 1: a class git, which CLASS_MEMBERS does not list"]),
-        ('class DistTests(unittest.TestCase):\n    def test_trace_reader_values_are_pinned(self):\n        pass',
+        ('class DistTests(DistBuilds, unittest.TestCase):\n    def test_trace_reader_values_are_pinned(self):\n'
+         '        pass',
          ["line 2: a member test_trace_reader_values_are_pinned of the class DistTests, which CLASS_MEMBERS does not "
           "list"]),
-        ('class DistTests(unittest.TestCase):\n    async def real_path(self):\n        pass',
+        ('class DistTests(DistBuilds, unittest.TestCase):\n    async def real_path(self):\n        pass',
          ["line 2: a statement in a class body that is not its docstring, a def or an assignment to 1 name"]),
         ('class DistBuilds(unittest.TestCase):\n    """A docstring."""',
          ["line 1: a class that is not class NAME(unittest.TestCase), class NAME(DistBuilds, unittest.TestCase) or "
@@ -5182,6 +5191,14 @@ class TraceReaderTests(unittest.TestCase):
         ('class DistTests(TraceReaderTests, unittest.TestCase):\n    """A docstring."""',
          ["line 1: a class that is not class NAME(unittest.TestCase), class NAME(DistBuilds, unittest.TestCase) or "
           "class DistBuilds, with no decorator, keyword or type parameter"]),
+        ('class TraceReaderTests(DistBuilds, unittest.TestCase):\n    """A docstring."""',
+         ["line 1: the class TraceReaderTests with the base DistBuilds, which DistTests and DistSignalTests "
+          "have and no other class"]),
+        ('class DistSignalTests(unittest.TestCase):\n    """A docstring."""',
+         ["line 1: the class DistSignalTests without the base DistBuilds, which DistTests and DistSignalTests "
+          "have and no other class"]),
+        ('class DistTests(DistBuilds, unittest.TestCase):\n    def setUp(self):\n        pass',
+         ["line 2: a member setUp of the class DistTests, which CLASS_MEMBERS does not list"]),
     )
     # Fragments of a module that each make a name as a side effect when
     # they run, each with the names that module_names_unbound must give for
@@ -5498,9 +5515,10 @@ class TraceReaderTests(unittest.TestCase):
         NAME import NAME, with no alias and no star, each spelt with 1 name
         as MODULE_IMPORTS lists it; an assignment of a value to exactly 1
         name, which READER_VALUES or NON_READER_VALUES lists; a def with no
-        decorator, whose name MODULE_DEFS lists; a class
-        NAME(unittest.TestCase) or NAME(DistBuilds, unittest.TestCase),
-        or the class DistBuilds with no base, each with no decorator,
+        decorator, whose name MODULE_DEFS lists; the class DistBuilds
+        with no base, DistTests and DistSignalTests each as
+        NAME(DistBuilds, unittest.TestCase) and a class of another name
+        as NAME(unittest.TestCase), each with no decorator,
         keyword or type parameter, whose name CLASS_MEMBERS lists, and
         whose body holds
         only its docstring, as its first statement, defs that staticmethod
@@ -5581,13 +5599,16 @@ class TraceReaderTests(unittest.TestCase):
                 if node.name not in cls.MODULE_DEFS:
                     problem(node, "a def %s, which MODULE_DEFS does not list" % node.name)
             elif isinstance(node, ast.ClassDef):
+                bases = [ast.unparse(base) for base in node.bases]
                 shapes = ([[]] if node.name == "DistBuilds"
                           else [["unittest.TestCase"], ["DistBuilds", "unittest.TestCase"]])
-                if (node.decorator_list or node.keywords or node.type_params
-                        or [ast.unparse(base) for base in node.bases] not in shapes):
+                if node.decorator_list or node.keywords or node.type_params or bases not in shapes:
                     problem(node, "a class that is not class NAME(unittest.TestCase), class NAME(DistBuilds, "
                                   "unittest.TestCase) or class DistBuilds, with no decorator, keyword or type "
                                   "parameter")
+                elif ("DistBuilds" in bases) != (node.name in ("DistTests", "DistSignalTests")):
+                    problem(node, "the class %s %s the base DistBuilds, which DistTests and DistSignalTests have "
+                                  "and no other class" % (node.name, "with" if "DistBuilds" in bases else "without"))
                 if node.name not in cls.CLASS_MEMBERS:
                     problem(node, "a class %s, which CLASS_MEMBERS does not list" % node.name)
                 members = cls.CLASS_MEMBERS.get(node.name, ())
@@ -5782,7 +5803,7 @@ class TraceReaderTests(unittest.TestCase):
         type_kinds = (("T%d: %s", "T%d"), ("T%d = %s", "T%d = int"), ("*T%d = %s", "T%d = int"),
                       ("**T%d = %s", "T%d = int"))
         heads = (("def git", 1, "\n    pass"),
-                 ("class DistTests(unittest.TestCase):\n    def real_path", 2, "\n        pass"))
+                 ("class DistTests(DistBuilds, unittest.TestCase):\n    def real_path", 2, "\n        pass"))
         depths = range(4)
         rows = []
 
@@ -5859,7 +5880,8 @@ class TraceReaderTests(unittest.TestCase):
             for place in range(first, 3):
                 listed = ["def real_path(self): pass", "def last_cmp(self): pass"]
                 listed.insert(place, form)
-                rows.append(("class DistTests(unittest.TestCase):\n" + "\n".join("    " + each for each in listed),
+                rows.append(("class DistTests(DistBuilds, unittest.TestCase):\n"
+                             + "\n".join("    " + each for each in listed),
                              ["line %d: %s" % (2 + place, why)]))
         other_kind = "a statement of kind %s, which no allowed shape takes"
         not_docstring = "an expression statement that is not the docstring of the module"
@@ -5886,7 +5908,8 @@ class TraceReaderTests(unittest.TestCase):
                 listed.insert(place, form)
                 rows.append(("\n".join(listed), ["line %d: %s" % (1 + place, why)]))
         for head, indent, name, line in (("", "", "git", 4),
-                                         ("class DistTests(unittest.TestCase):\n", "    ", "real_path", 5)):
+                                         ("class DistTests(DistBuilds, unittest.TestCase):\n", "    ",
+                                          "real_path", 5)):
             for form, others in (("execve", ["staticmethod", "classmethod"]), ("staticmethod", ["classmethod"] * 2),
                                  ("classmethod", ["staticmethod"] * 2),
                                  ('unittest.skip("unused")', ["staticmethod", "classmethod"])):
@@ -5896,8 +5919,9 @@ class TraceReaderTests(unittest.TestCase):
                     rows.append((head + "".join("%s@%s\n" % (indent, each) for each in listed)
                                  + "%sdef %s(): pass" % (indent, name),
                                  ["line %d: a def with a decorator that it may not have" % line]))
-        for name, listed in (("DistTests", ["real_path", "last_cmp"]), ("TraceReaderTests", ["module_reading", "shape_grid"])):
-            head = "class %s(unittest.TestCase):\n" % name
+        for name, listed in (("DistTests(DistBuilds, unittest.TestCase)", ["real_path", "last_cmp"]),
+                             ("TraceReaderTests(unittest.TestCase)", ["module_reading", "shape_grid"])):
+            head = "class %s:\n" % name
             for allowed in ("staticmethod", "classmethod"):
                 for decorators in ([allowed, allowed], [allowed + "(execve)"]):
                     rows.append((head + "".join("    @%s\n" % each for each in decorators)
