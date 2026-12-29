@@ -33,22 +33,22 @@ name: Orchestration registry
 # statement, fails; a line that names a review pass or a finding by number in a phrasing, or
 # with a separator before its number, that no history pattern matches passes, such as
 # finding-3 or VERIFY3 (tools/test-no-qa-labels.py). A further step runs a literal regression
-# check of the /flow command's mode text and of 7 of its rule paragraphs, since a session
+# check of the /flow command's mode text and of 8 of its rule paragraphs, since a session
 # follows /flow when it reads the host's mode record and when it runs its QA cycle
 # (tools/check-flow-mode.py). It fails when the file does not hold exactly 1 line starting
 # "- MODE (", when that line is not closed on the same line or does not name exactly the 2
 # values that the host's mode writer writes, each 1 time and in lower case, when any line
 # holds a bare "attended" outside the text between straight double quotes that the check
 # pairs left to right on that line, when the sentence that an absent mode record is read as
-# unattended is missing, or when any of the 7 pinned paragraphs (the header, the cycle steps,
-# the seeding paragraph, FAILED LEG, the OPENAI ROLE LIMIT, the tiers paragraph and VERIFIER
-# DIVERSITY) is not found once or differs from the sha256 that the check holds for it in
-# anything but the white space between its words or after its last word, inside its opening
+# unattended is missing, or when any of the 8 pinned paragraphs (the header, the cycle steps, the
+# seeding paragraph, the GEMINI ROLE LIMIT, FAILED LEG, the OPENAI ROLE LIMIT, the tiers paragraph
+# and VERIFIER DIVERSITY) is not found once or differs from the sha256 that the check holds for it
+# in anything but the white space between its words or after its last word, inside its opening
 # text too; a blank line put inside 1 of them fails too, though it changes only white space.
-# So every edit of those 7 paragraphs that changes more than that white space fails this
+# So every edit of those 8 paragraphs that changes more than that white space fails this
 # step. When the paragraph is still found once, the report gives the 1-line update of its
 # sha256 in the check, which clears only that report; an edit of its opening text needs the
-# row's opening text and sha256 rewritten. It reads words, not meaning: outside the 7 pinned
+# row's opening text and sha256 rewritten. It reads words, not meaning: outside the 8 pinned
 # paragraphs an edit fails only when a mode test fails, as on a line that starts "- MODE ("
 # or holds a bare "attended", when a paragraph there starts with the opening text of a pinned
 # paragraph, when a pinned paragraph joins the text beside it, or when the text is not UTF-8,
@@ -58,7 +58,7 @@ name: Orchestration registry
 # closing quote with the next opening quote, so a bare "attended" between them passes; a
 # sentence that contradicts the absent rule passes, so does that sentence negated or inside a
 # quotation that rejects it; and the absent rule stated in other words fails. Any other edit
-# outside the 7 paragraphs passes. The step after it, tools/test-check-flow-mode.py, runs a
+# outside the 8 paragraphs passes. The step after it, tools/test-check-flow-mode.py, runs a
 # case for each of those verdicts, and it alone also pins the 5 paragraphs of
 # .claude/rules/external/verifier-panel.md, which the check does not read.
 #
@@ -98,8 +98,8 @@ name: Orchestration registry
 #
 # This workflow carries no paths filter on purpose. A path-filtered required check never
 # reports on a pull request outside its paths and blocks the merge as forever-pending;
-# running on every pull request keeps this gate promotable to a required check later. The
-# run needs no git history, so the checkout stays shallow.
+# a trigger that asks for a run on every pull request keeps this gate promotable to a required
+# check later. The run needs no git history, so the checkout stays shallow.
 
 on:
   pull_request:
@@ -165,7 +165,7 @@ jobs:
         shell: bash
         run: python3 -I tools/test-helper-conventions-guard.py
 
-      - name: Check /flow's mode text and its 7 pinned rule paragraphs for a literal regression
+      - name: Check /flow's mode text and its 8 pinned rule paragraphs for a literal regression
         shell: bash
         run: python3 -I tools/check-flow-mode.py
 
