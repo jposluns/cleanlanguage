@@ -12,7 +12,7 @@
      <site>-touch.png       the 180 by 180 Apple touch icon (the logo at 144 px, centred on the site's light --bg,
                             opaque), when the data file names a logo; from 1.12.2 a PNG logo of at most 180 by 180
                             px is placed unscaled at the centre instead, its transparent pixels showing the --bg
-     <site>-favicon.ico     from 1.12.2 (owner, 2026-11-09, D-080), when the data file names a favicon: 3 frames, 16,
+     <site>-favicon.ico     from 1.12.2, when the data file names a favicon: 3 frames, 16,
                             32 and 48 px, 32-bit RGBA stored as PNG, served by the site as /favicon.ico. From the
                             site's <site>-favicon.svg each frame is rendered at its own size in the same headless
                             Chromium, so no frame is a downscale; from a PNG (a site whose logo is photographic
@@ -26,8 +26,8 @@
      card-report.txt        every measured size, clearance and contrast ratio, the checks, and the SHA-256 of
                             every input and every file written
 
-   2 layouts, chosen by the data file's layout field (owner, 2026-11-05: an option, with the Teams crop reported).
-   layout = "side" (the default) is the round-2 family layout the owner approved on 2026-10-31: the illustration 430 px high,
+   2 layouts, chosen by the data file's layout field.
+   layout = "side" (the default) is the family layout: the illustration 430 px high,
    right-aligned in a 340 px box, a 28 px gap, so the text column is 592 px wide; the wordmark fitted to the
    column in whole pixels (cap 112, floor 60), weight 800, the name in the site colour and the TLD in gold
    #fbbf24 over a 6 px gold rule; both statement lines at 1 shared size (each fitted to the column, cap 48, floor
@@ -42,24 +42,26 @@
    shared size (cap 34, floor 20), the subline at 27 px balanced and centred (or with sub_nowrap fitted to 704 px,
    cap 30, floor 18), and the optional formula row fitted to 704 px (cap 40, floor 20). Colours, weights and
    letter-spacing are those of the side layout.
-   From 1.11.5 (owner, 2026-11-07, D-054), 1 optional field, off by default, which leaves the page and every output
+   From 1.11.5, 1 optional field, off by default, which leaves the page and every output
    as in 1.11.4: word_style = "metal" (centred layout only) sets the wordmark's name in a platinum gradient and its
    TLD and rule in a gold gradient (the posluns.ca series v6 gradients).
 
    Checks (any failure exits 1 and writes no card): every required field present and well formed; the
    illustration and logo SVGs hold no script, event attribute, javascript: URL, external reference, style,
-   foreignObject or DOCTYPE; every character is in the cmap of each bundled Inter file; every text fits at or above its floor
+   foreignObject or DOCTYPE; from 1.20.0 the browser can draw both and something of each can be seen, the illustration
+   at its place on the card without its shadow, the logo on the touch icon's ground, or nothing at all is written; every character is in the cmap of each bundled Inter file; every text fits at or above its floor
    and inside the layout's safe area (clearance from the glyph boxes: side 120 px left and right, centre 248 px; top and
    bottom side 75 px, centre 50 px); side: at least 28 px between the text column and the illustration; centre: the illustration at
    least 140 px high and at least 18 px above the text; contrast against the brightest background pixel
    under each text box, the text hidden (statement lines and subline 4.5:1, wordmark and formula row 3:1 as
    large text); the output exactly 1200 by 630; 2 renders of the same inputs give the same pixels; and, from 1.9.2,
    outside the safe area no pixel of the 256-colour card differs from the full-colour render by more than
-   MARGIN_MAX levels in any channel (the background check, after auditthis.ai's report of stray pixels in 1.9.0).
+   MARGIN_MAX levels in any channel (the background check, which finds stray pixels as 1.9.0 left them).
    With the metal wordmark (from 1.11.5) each gradient fill is measured at its worst stop. From 1.12.2 the favicon
-   SVG is checked as the logo is, and a PNG logo or favicon must be a well-formed 8-bit RGBA or RGB PNG, not
+   SVG is checked as the logo is (from 1.20.0 also that something of it can be seen, on white or on black, as a browser
+   tab can be light or dark), and a PNG logo or favicon must be a well-formed 8-bit RGBA or RGB PNG, not
    interlaced and without a tRNS chunk (a transparent colour, which the builder would not apply), of the sizes given under the data-file keys below; each favicon frame is exactly its size and holds
-   at least 1 visible pixel.
+   at least 1 pixel that can be seen in the same way.
    The Teams crop is measured for both layouts and reported (the clearance of the content inside x 208 to 992, and
    what lies outside it); with the centre layout the safe area keeps the content inside it, and with the side layout
    it is a finding for the owner's review, never a failure.
@@ -67,6 +69,11 @@
    Usage:
      node build_card.js --data <site-card.toml> --out <folder> [--before <png>] [--palettes <palettes.css>]
      node build_card.js --data <site-card.toml> --out <folder> --icons-only [--palettes <palettes.css>]
+   --out      the folder the files are written to. From 1.20.0 the builder names each file it replaces there and
+              refuses to replace a file it did not make, and then writes nothing: its own files are those the
+              folder's card-report.txt (of any version) lists, unchanged, and those that already hold the same bytes.
+              Its own card-report.txt is replaced even when somebody edited it. When a write fails, the message
+              names the files already written and card-report.txt lists them, so that the next run knows them
    --icons-only  from 1.12.2: writes only the icons (<site>-touch.png, <site>-favicon.ico and, from a PNG favicon,
               its 2 PNG frames) and card-report.txt, and no card; the data file then needs only site and a logo or a
               favicon (the card fields may stay in it and are not read), so a site without a card, or one that keeps
@@ -95,8 +102,8 @@
    exactly that executable, and refuses a headless-shell build, whose text edges differ, before rendering.
    Nothing is fetched: every request the page makes is refused, and the fonts, illustration, logo and favicon are
    read from disk. With --icons-only and no SVG input no browser is launched.
-   Exit status: 0 when every check passes and every file is written; 1 when any check fails or an input cannot
-   be read; 2 for a usage error. Repeatable on 1 machine: the same inputs and the same Chromium build give the
+   Exit status: 0 when every check passes and every file is written; 1 when any check fails, an input cannot
+   be read, a file in the --out folder is refused or a write fails; 2 for a usage error. Repeatable on 1 machine: the same inputs and the same Chromium build give the
    same SHA-256; another Chromium build may draw text edges differently, so the report records the build (the
    launched executable's name: chrome on Linux, chrome.exe on Windows, Google Chrome for Testing on macOS)
    next to the version. */
@@ -108,7 +115,7 @@ const crypto = require("crypto");
 
 // The package version this builder belongs to; the report and the tags name it. The release checks fail when it
 // differs from the package's version.
-const VERSION = "1.18.0";
+const VERSION = "1.20.0";
 const W = 1200, H = 630, SAFE = { l: 120, t: 75, w: 960, h: 480 };
 const ART = 430, ART_BOX = 340, GAP = 28, COL = SAFE.w - ART_BOX - GAP;
 // The centred layout (from 1.10.0) and the Microsoft Teams crop it keeps clear of.
@@ -116,7 +123,7 @@ const TEAMS = { l: 208, r: 992 }, CSAFE = { l: 248, t: 50, w: 704, h: 530 };
 const C_ART_MAX = 250, C_ART_MIN = 140, C_GAP = 18;
 const GOLD = "#fbbf24", BLUE = "#5eb0ef";
 const FONT_FILES = [["Inter-Regular.otf", 400], ["Inter-Bold.otf", 700], ["Inter-ExtraBold.otf", 800]];
-// From 1.11.5 (owner, 2026-11-07, D-054): the optional metal wordmark, off by default. The gradients of the
+// From 1.11.5: the optional metal wordmark, off by default. The gradients of the
 // posluns.ca series v6 cards (scripts/drafts/cards/build_cards.py: GOLD_GRAD, PLAT_GRAD), with their stops for the
 // contrast check. In each gradient every channel moves in 1 direction between 2 stops, so the darkest and the
 // lightest colours are stops; the check takes the worst stop.
@@ -186,7 +193,7 @@ function readIconFields(d, file, dir) {
     if (k in d && (typeof d[k] !== "string" || !d[k].trim())) { throw new Fail(`${file}: ${k} must be a non-empty string (${FIELDS[k]})`); }
   }
   for (const k of ["logo", "favicon"]) {
-    if (k in d && !/\.(svg|png)$/i.test(d[k])) { throw new Fail(`${file}: ${k} must name an .svg or a .png file (${FIELDS[k]})`); }
+    if (k in d && !(/\.(svg|png)$/i).test(d[k])) { throw new Fail(`${file}: ${k} must name an .svg or a .png file (${FIELDS[k]})`); }
   }
   if (d.touch_bg && !/^#[0-9a-fA-F]{6}$/.test(d.touch_bg)) { throw new Fail(`${file}: touch_bg must be #rrggbb`); }
   d.logoPath = d.logo ? path.resolve(dir, d.logo) : null;
@@ -216,7 +223,7 @@ function readData(file, iconsOnly = false) {
   if (d.word_style === "metal" && d.layout !== "centre") { throw new Fail(`${file}: word_style = "metal" needs layout = "centre"`); }
   if (!/^[a-z0-9-]+$/.test(d.site)) { throw new Fail(`${file}: site: ${FIELDS.site}`); }
   if (!/^#[0-9a-fA-F]{6}$/.test(d.word_colour)) { throw new Fail(`${file}: word_colour must be #rrggbb`); }
-  if (!/^[a-zA-Z0-9#(),.%\s-]+$/.test(d.background) || /url\s*\(|expression|var\s*\(/i.test(d.background)) {
+  if (!/^[a-zA-Z0-9#(),.%\s-]+$/.test(d.background) || (/url\s*\(|expression|var\s*\(/i).test(d.background)) {
     throw new Fail(`${file}: background may hold only CSS gradients, colours, lengths and percentages`);
   }
   const dir = path.dirname(path.resolve(file));
@@ -237,16 +244,16 @@ function checkSvg(file, label) {
   let s;
   try { s = fs.readFileSync(file, "utf8"); } catch (e) { throw new Fail(`cannot read the ${label} ${file}: ${e.message}`); }
   const bad = [];
-  if (!/<svg[\s>]/i.test(s)) { bad.push("no <svg> element"); }
-  if (/<script/i.test(s)) { bad.push("a <script> element"); }
-  if (/\son[a-z]+\s*=/i.test(s)) { bad.push("an event attribute (on...=)"); }
-  if (/javascript:/i.test(s)) { bad.push("a javascript: URL"); }
-  if (/<foreignObject/i.test(s)) { bad.push("a <foreignObject> element"); }
-  if (/<!DOCTYPE|<!ENTITY/i.test(s)) { bad.push("a DOCTYPE or ENTITY declaration"); }
-  if (/<style[\s>]/i.test(s) || /\sstyle\s*=/i.test(s)) { bad.push("inline style"); }
+  if (!(/<svg[\s>]/i).test(s)) { bad.push("no <svg> element"); }
+  if ((/<script/i).test(s)) { bad.push("a <script> element"); }
+  if ((/\son[a-z]+\s*=/i).test(s)) { bad.push("an event attribute (on...=)"); }
+  if ((/javascript:/i).test(s)) { bad.push("a javascript: URL"); }
+  if ((/<foreignObject/i).test(s)) { bad.push("a <foreignObject> element"); }
+  if ((/<!DOCTYPE|<!ENTITY/i).test(s)) { bad.push("a DOCTYPE or ENTITY declaration"); }
+  if ((/<style[\s>]/i).test(s) || (/\sstyle\s*=/i).test(s)) { bad.push("inline style"); }
   for (const m of s.matchAll(/(?:\s(?:xlink:)?href|\ssrc)\s*=\s*["']([^"']*)["']/gi)) { if (!m[1].startsWith("#")) { bad.push(`an external reference (${m[1].slice(0, 40)})`); } }
   for (const m of s.matchAll(/url\(\s*["']?([^)"']*)/gi)) { if (!m[1].startsWith("#")) { bad.push(`an external url() (${m[1].slice(0, 40)})`); } }
-  if (/<image[\s>]/i.test(s)) { bad.push("an <image> element"); }
+  if ((/<image[\s>]/i).test(s)) { bad.push("an <image> element"); }
   if (bad.length) { throw new Fail(`the ${label} ${file} holds ${[...new Set(bad)].join(", ")}`); }
   return Buffer.from(s, "utf8");
 }
@@ -304,7 +311,7 @@ function rgbPng(img) {
   return encodePng(img.w, img.h, rows, 2, null);
 }
 
-// ---------------------------------------------------------------- icons (from 1.12.2; owner, 2026-11-09, D-080)
+// ---------------------------------------------------------------- icons (from 1.12.2)
 // The site's favicon.ico and, from a PNG logo, its touch icon. The PNGs inside are encoded as Pillow 12.1.1 encodes
 // them, the encoder of 1.12.1's tools/build_icons.py, so that the builder reproduces the files 1.12.1 shipped in
 // logos/: per row the filter (none, up, sub, then average when optimizing, then Paeth; a later one only when its sum
@@ -421,6 +428,11 @@ function pngFaviconFrames(img, file) {
   pasteRgba(square, sq, crop, cw, ch, (sq - cw) >> 1, (sq - ch) >> 1);
   return ICO_SIZES.map((n) => ({ n, px: lanczosSquare(square, sq, n) }));
 }
+// From 1.20.0: whether a picture shows on its ground: at least 1 pixel differs from it by SEEN levels in a channel. A
+// weaker trace is nothing that a person sees.
+const SEEN = 16, shows = (px, ground) => px.some((v, i) => Math.abs(v - ground[i % ground.length]) >= SEEN);
+// The same for a picture (RGBA) that has no ground of its own, such as a favicon: whether it shows on white or on black.
+const showsOnAny = (px) => px.some((v, i) => i % 4 < 3 && Math.max(v, 255 - v) * px[i | 3] >= SEEN * 255);
 // The touch icon from a PNG logo of at most 180 by 180 px: unscaled, centred on the background, opaque RGB.
 function pngTouch(img, bg, file) {
   if (img.w > TOUCH || img.h > TOUCH) { throw new Fail(`the logo ${file} is ${img.w} by ${img.h} px; a PNG logo is placed unscaled, so it must be at most ${TOUCH} by ${TOUCH} px`); }
@@ -428,6 +440,7 @@ function pngTouch(img, bg, file) {
   for (let i = 0; i < TOUCH * TOUCH; i++) { t[i * 4] = r; t[i * 4 + 1] = g; t[i * 4 + 2] = b; t[i * 4 + 3] = 255; }
   pasteRgba(t, TOUCH, img.px, img.w, img.h, (TOUCH - img.w) >> 1, (TOUCH - img.h) >> 1);
   const rgb = new Uint8Array(TOUCH * TOUCH * 3);
+  if (!shows(t, [r, g, b, 255])) { throw new Fail(`the logo ${file} shows nothing that can be seen on ${bg}`); }
   for (let i = 0; i < TOUCH * TOUCH; i++) { rgb[i * 3] = t[i * 4]; rgb[i * 3 + 1] = t[i * 4 + 1]; rgb[i * 3 + 2] = t[i * 4 + 2]; }
   return pillowPng(TOUCH, TOUCH, rgb, 3, true);
 }
@@ -599,7 +612,7 @@ ${extraCss(d)}</style></head><body><div class="card"><div class="safe">
 function extraCss(d) {
   return d.word_style === "metal" ? `  .brand{text-shadow:none;filter:drop-shadow(0 4px 14px rgba(0,0,0,.4))}.brand .word{background:${PLAT_GRAD};-webkit-background-clip:text;background-clip:text;color:transparent}.brand b{background:${GOLD_GRAD};-webkit-background-clip:text;background-clip:text;color:transparent}.rule{background:${GOLD_GRAD}}\n` : "";
 }
-const FIT = ({ COL, nowrap, centre, C }) => { // runs in the page; the round-2 fitting (side) or the centred fitting, in whole pixels
+const FIT = ({ COL, nowrap, centre, C }) => { // runs in the page; the side fitting or the centred fitting, in whole pixels
   if (centre) {
     const width = (el) => el.getBoundingClientRect().width;
     const fit = (el, target, cap, floor) => { let s = cap; el.style.fontSize = s + "px"; while (width(el) > target && s > floor) { s -= 1; el.style.fontSize = s + "px"; } return { size: s, fits: width(el) <= target + 0.01 }; };
@@ -729,7 +742,7 @@ function parseArgs(argv) {
 
 // The Teams crop (from 1.10.0): the centre of the width at the image's full height, round(h * 784 / 630) px wide,
 // copied pixel for pixel; it scales nothing, so it is the Teams view (x 208 to 992 of the 1200 by 630 card) at the
-// image's own size. From 1.11.3 (owner, 2026-11-07): the card, always 1200 by 630, is cropped with before = null
+// image's own size. From 1.11.3: the card, always 1200 by 630, is cropped with before = null
 // and any other size is a failure; a --before image, cropped with before = its path, may have any size in the
 // exact proportion 1200:630, tested in integers as w and h greater than 0 and w * 630 === h * 1200 (600 by 315
 // and 2400 by 1260 pass, 1200 by 628 and 0 by 0 fail). main tests that rule on the IHDR width and height before
@@ -764,7 +777,7 @@ function readIcons(d, o, inputs) {
   let touchBg = d.touch_bg || null;
   if (d.logoPath) {
     let logoPng = null;
-    if (/\.png$/i.test(d.logoPath)) { logoPng = readPngInput(d.logoPath, "logo"); inputs.push([d.logoPath, logoPng.buf]); }
+    if ((/\.png$/i).test(d.logoPath)) { logoPng = readPngInput(d.logoPath, "logo"); inputs.push([d.logoPath, logoPng.buf]); }
     else { ic.logoSvg = checkSvg(d.logoPath, "logo"); inputs.push([d.logoPath, ic.logoSvg]); }
     if (!touchBg) {
       const pal = o.palettes || path.join(__dirname, "..", "palettes.css");
@@ -783,9 +796,10 @@ function readIcons(d, o, inputs) {
     }
   }
   if (d.faviconPath) {
-    if (/\.png$/i.test(d.faviconPath)) {
+    if ((/\.png$/i).test(d.faviconPath)) {
       const fav = readPngInput(d.faviconPath, "favicon"); inputs.push([d.faviconPath, fav.buf]);
       ic.frames = pngFaviconFrames(fav.img, d.faviconPath);
+      const bad = checkFrames(ic.frames); if (bad.length) { throw new Fail(`the favicon ${d.faviconPath} shows nothing that can be seen: ${bad.join(", ")}`); }
       ic.notes.push(`${d.site}-favicon.ico: frames ${ICO_SIZES.join(", ")} px, each downscaled (Lanczos) from the PNG favicon's visible pixels on a transparent square; the 32 and 16 px frames also as ${d.site}-favicon-32.png and ${d.site}-favicon-16.png`);
     } else {
       ic.favSvg = checkSvg(d.faviconPath, "favicon"); inputs.push([d.faviconPath, ic.favSvg]);
@@ -808,13 +822,12 @@ async function renderFavicon(browser, svg, onRequest) {
   await page.close();
   return frames;
 }
-// Each favicon frame exactly its size with at least 1 visible pixel; failures as messages.
+// Each favicon frame exactly its size with at least 1 pixel that can be seen; failures as messages.
 function checkFrames(frames) {
   const bad = [];
   for (const f of frames) {
     if (f.px.length !== f.n * f.n * 4) { bad.push(`the ${f.n} px favicon frame is not ${f.n} by ${f.n} px`); continue; }
-    let vis = 0; for (let i = 3; i < f.px.length; i += 4) { if (f.px[i]) { vis++; } }
-    if (!vis) { bad.push(`the ${f.n} px favicon frame is empty`); }
+    if (!showsOnAny(f.px)) { bad.push(`the ${f.n} px favicon frame is empty`); }
   }
   return bad;
 }
@@ -823,10 +836,41 @@ function checkFrames(frames) {
 function writeFavicon(d, frames, write) {
   const { ico, pngs } = icoFile(frames);
   write(`${d.site}-favicon.ico`, ico);
-  if (!d.faviconPath || !/\.png$/i.test(d.faviconPath)) { return; }
+  if (!d.faviconPath || !(/\.png$/i).test(d.faviconPath)) { return; }
   write(`${d.site}-favicon-32.png`, pngs[ICO_SIZES.indexOf(32)]);
   write(`${d.site}-favicon-16.png`, pngs[ICO_SIZES.indexOf(16)]);
 }
+// From 1.20.0: the illustration, an SVG logo and an SVG favicon, each drawn in the browser: the logo on the touch icon's
+// background (bg), the favicon on no ground (bg null), the illustration on its card (card: the page and the values of
+// its fitting), at its place there, without its shadow and without the texts. The card is drawn with and without the
+// illustration, and the two must differ, so a background of any kind is judged as it is. One that the browser cannot
+// read has no size of its own; without this check its place on the card stays empty and the touch icon shows the
+// browser's sign for a broken picture. Fails before anything is written.
+async function checkDrawn(browser, svg, file, label, bg, onRequest, card = null) {
+  const page = await browser.newPage({ viewport: card ? { width: W, height: H } : { width: ART, height: ART }, deviceScaleFactor: 1 });
+  await page.route("**/*", (r) => { onRequest(); r.abort(); });
+  await page.setContent(card ? card.html : `<!doctype html><html><body style="margin:0;background:${bg || "transparent"}"><img src="data:image/svg+xml;base64,${svg.toString("base64")}" alt="" style="display:block;width:${ART}px;height:${ART}px;object-fit:contain"></body></html>`, { waitUntil: "load" });
+  const readable = await page.evaluate(() => { const i = document.querySelector("img"); return i.naturalWidth > 0 && i.naturalHeight > 0; });
+  const shot = async () => decodePng(await page.screenshot({ type: "png", omitBackground: true }), 4).px;
+  let seen = true;
+  if (card) {
+    await page.evaluate(() => document.fonts.ready);
+    const fit = await page.evaluate(FIT, card.fit);
+    if (!fit.art || fit.art.fits) { // else the texts leave the illustration no room, which has a message of its own
+      await page.addStyleTag({ content: ".text,.formula{visibility:hidden}.art{filter:none}" });
+      const drawn = await shot();
+      await page.addStyleTag({ content: ".art{visibility:hidden}" });
+      seen = shows(drawn, await shot());
+    }
+  } else { const px = await shot(); seen = bg ? shows(px, [...hexRgb(bg), 255]) : showsOnAny(px); }
+  await page.close();
+  if (!readable) { throw new Fail(`the browser cannot draw the ${label} ${file}: the file is cut off or not well formed, or its <svg> has no xmlns="http://www.w3.org/2000/svg"`); }
+  if (!seen) { throw new Fail(`the ${label} ${file} shows nothing that can be seen${card ? " on the background of the card" : bg ? ` on ${bg}` : ""}`); }
+}
+async function checkPictures(browser, pictures, onRequest) { // pictures: [[svg, file, label, bg, card]]
+  try { for (const [svg, file, label, bg, card] of pictures) { await checkDrawn(browser, svg, file, label, bg, onRequest, card); } } catch (e) { await browser.close(); throw e; }
+}
+const iconPictures = (d, ic) => [...(ic.logoSvg ? [[ic.logoSvg, d.logoPath, "logo", ic.touchBg]] : []), ...(ic.favSvg ? [[ic.favSvg, d.faviconPath, "favicon", null]] : [])];
 // The touch icon of an SVG logo: the logo at 144 px centred on the background, opaque, as from 1.9.0.
 async function svgTouch(browser, svg, bg, onRequest) {
   const page = await browser.newPage({ viewport: { width: 180, height: 180 }, deviceScaleFactor: 1 });
@@ -835,6 +879,61 @@ async function svgTouch(browser, svg, bg, onRequest) {
   const tp = decodePng(await page.screenshot({ type: "png" }));
   await page.close();
   return rgbPng(tp);
+}
+
+// From 1.20.0: the only place that writes into the folder a person names with --out. A file that stands there already
+// is replaced, and named on the screen, only when it is known as the builder's own: the card-report.txt of that folder
+// lists it with the SHA-256 it still has (every report since 1.9.0 lists the files written), or it already holds the
+// very bytes to be written. A report is known by its first line. Any other file is refused, and then nothing is
+// written. The report also carries on the entries of earlier runs whose files still stand unchanged, so that a failed
+// run, an --icons-only run or a second site in the same folder does not make the builder's own files unknown.
+// When a write fails (a full disk, a read-only file), the message names the files that this run has already written,
+// and the report lists them, so the next run replaces them.
+const REPORT = "card-report.txt", WRITTEN = "Files written (SHA-256):", EARLIER = "Files of earlier runs in this folder (SHA-256):";
+function standing(p) { // null: nothing there; false: something that cannot be read as a file; else its bytes
+  try { fs.lstatSync(p); } catch (e) { if (e.code === "ENOENT") { return null; } return false; }
+  try { return fs.readFileSync(p); } catch (e) { return false; }
+}
+function save(out, files, report) { // files: [[name, bytes]]; report: the lines of card-report.txt
+  const old = standing(path.join(out, REPORT)), lines = old ? old.toString("utf8").split(/\r?\n/) : [], known = new Map();
+  const ownReport = lines.length > 0 && lines[0].startsWith("build_card.js report for ");
+  const from = ownReport ? lines.findIndex((l) => l === WRITTEN || l === EARLIER) : -1;
+  for (const l of from < 0 ? [] : lines.slice(from)) { const m = l.match(/^ {2}([0-9a-f]{64}) {2}([^/\\]+)$/); if (m) { known.set(m[2], m[1]); } }
+  const isOwn = (name, b) => b && known.get(name) === sha(b);
+  const there = files.map(([name, buf]) => [name, buf, standing(path.join(out, name))]);
+  const foreign = there.filter(([name, buf, b]) => b !== null && !(b && b.equals(buf)) && !isOwn(name, b)).map(([name]) => name);
+  if (old !== null && !ownReport) { foreign.push(REPORT); }
+  if (foreign.length) {
+    throw new Fail(`nothing was written: the output folder holds ${foreign.length} file(s) that build_card.js does not know as its own\n`
+      + foreign.map((name) => `    ${path.join(out, name)}\n`).join("")
+      + `  To go on, name an empty folder with --out, or move the file(s) away. (Its own files are those that ${REPORT} in the same folder lists, unchanged, and those that already hold the bytes it would write now.)`);
+  }
+  const now = new Set(files.map(([name]) => name));
+  const kept = [...known].filter(([name]) => !now.has(name) && isOwn(name, standing(path.join(out, name))));
+  const block = (title, entries) => (entries.length ? ["", title, ...entries.map(([name, digest]) => `  ${digest}  ${name}`)] : []);
+  const pass = report.indexOf("RESULT: pass"), head = pass < 0 ? [...report] : report.slice(0, pass);
+  report.push(...block(EARLIER, kept));
+  fs.mkdirSync(out, { recursive: true });
+  const done = []; // this run's files so far: [[name, digest]]
+  // A write failed: the report is written again, with what stands in the folder now, and the message says the same.
+  const stopped = (failed, was, e) => {
+    const b = failed === REPORT ? null : standing(path.join(out, failed)), part = b && !(was && b.equals(was));
+    if (part) { done.push([failed, sha(b)]); }
+    const seen = new Set([failed, ...done.map(([name]) => name)]);
+    const untouched = [...there.filter(([name, , x]) => x && (name === failed ? !part : !seen.has(name))).map(([name, , x]) => [name, sha(x)]), ...kept];
+    const result = pass < 0 ? [`  FAIL cannot write ${failed}`] : ["RESULT: fail", `  FAIL cannot write ${failed}`];
+    let listed = true;
+    try { fs.writeFileSync(path.join(out, REPORT), [...head, ...result, ...block(WRITTEN, done), ...block(EARLIER, untouched)].join("\n") + "\n"); } catch (x) { listed = false; }
+    return new Fail(`cannot write ${path.join(out, failed)}: ${e.message}\n`
+      + (done.length ? `  Files already written by this run:\n${done.map(([name]) => `    ${path.join(out, name)}${part && name === failed ? " (not complete)" : ""}\n`).join("")}` : "  No other file was written by this run.\n")
+      + (listed ? `  ${REPORT} lists the builder's files in this folder, so the next run knows them.`
+        : `  ${REPORT} could not be written, so the next run may not know the files in this folder: move them and ${REPORT} away first.`));
+  };
+  for (const [name, buf, b] of [...there, [REPORT, report.join("\n") + "\n", old]]) {
+    try { fs.writeFileSync(path.join(out, name), buf); } catch (e) { throw stopped(name, b, e); }
+    if (name !== REPORT) { done.push([name, sha(buf)]); }
+    if (b !== null) { console.log(`replaced ${path.join(out, name)}`); }
+  }
 }
 
 async function main() {
@@ -881,12 +980,14 @@ async function main() {
   const browser = await chromium.launch({ executablePath: exe }); // exactly the resolved binary the report records
   let refused = 0;
   const failures = [];
+  const fitting = { COL, nowrap: !!d.sub_nowrap, centre, C: { w: CSAFE.w, h: CSAFE.h, artMax: C_ART_MAX, artMin: C_ART_MIN, gap: C_GAP } };
+  await checkPictures(browser, [[artSvg, d.artPath, "illustration", null, { html, fit: fitting }], ...iconPictures(d, ic)], () => { refused++; });
   const render = async (variant) => { // a fresh page per render: variant "card", "safe" or "bg"
     const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
     await page.route("**/*", (r) => { refused++; r.abort(); });
     await page.setContent(html, { waitUntil: "load" });
     await page.evaluate(() => document.fonts.ready);
-    const fit = await page.evaluate(FIT, { COL, nowrap: !!d.sub_nowrap, centre, C: { w: CSAFE.w, h: CSAFE.h, artMax: C_ART_MAX, artMin: C_ART_MIN, gap: C_GAP } });
+    const fit = await page.evaluate(FIT, fitting);
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     const m = await page.evaluate(MEASURE);
     if (variant === "safe") {
@@ -971,16 +1072,14 @@ async function main() {
   if (q.marginDev > MARGIN_MAX) { failures.push(`the background check: a pixel outside the safe area differs from the full-colour render by ${q.marginDev} levels (at most ${MARGIN_MAX})`); }
   if (failures.length) {
     report.push("RESULT: fail", ...failures.map((x) => "  FAIL " + x));
-    fs.mkdirSync(o.out, { recursive: true });
-    fs.writeFileSync(path.join(o.out, "card-report.txt"), report.join("\n") + "\n");
     console.log(report.join("\n"));
+    save(o.out, [], report);
     process.exit(1);
   }
 
-  // Outputs
-  fs.mkdirSync(o.out, { recursive: true });
+  // Outputs, gathered here and written together by save()
   const written = [];
-  const write = (name, buf) => { fs.writeFileSync(path.join(o.out, name), buf); written.push([name, buf]); return buf; };
+  const write = (name, buf) => { written.push([name, buf]); return buf; };
   const cardPng = write(`${d.site}-card.png`, q);
   write(`${d.site}-card-safe.png`, quantize(safe.img, safeArea));
   // The Teams crops (from 1.10.0): teamsCrop, above main; the --before image's crop was made as it was read.
@@ -1002,14 +1101,14 @@ async function main() {
   }
   const after = { name: `${d.site}-card.png`, w: W, h: H, size: cardPng.length, sha: sha(cardPng) };
   write("cardpreview.html", Buffer.from(previewHtml(d, after, before, rows, teams)));
-  report.push("RESULT: pass", "", "Files written (SHA-256):", ...written.map(([n, buf]) => `  ${sha(buf)}  ${n}`));
-  fs.writeFileSync(path.join(o.out, "card-report.txt"), report.join("\n") + "\n");
+  report.push("RESULT: pass", "", WRITTEN, ...written.map(([n, buf]) => `  ${sha(buf)}  ${n}`));
+  save(o.out, written, report);
   console.log(report.join("\n"));
   process.exit(0);
 }
 
 // --icons-only (from 1.12.2): the icons and the report, no card. Placed after main, so that in the source the
-// --before crop still comes before the first browser launch (release check t_v1113).
+// --before crop still comes before the first browser launch.
 async function iconsOnly(o) {
   const d = readData(o.data, true);
   const inputs = [[o.data, fs.readFileSync(o.data)]];
@@ -1018,6 +1117,7 @@ async function iconsOnly(o) {
   if (ic.logoSvg || ic.favSvg) {
     const { chromium, exe, build } = resolveChromium();
     const browser = await chromium.launch({ executablePath: exe }); // exactly the resolved binary the report records
+    await checkPictures(browser, iconPictures(d, ic), () => { refused++; });
     if (ic.logoSvg) {
       touch = await svgTouch(browser, ic.logoSvg, ic.touchBg, () => { refused++; });
       ic.notes.unshift(`${d.site}-touch.png: 180 by 180 px, the SVG logo at 144 px centred on ${ic.touchBg}`);
@@ -1030,19 +1130,18 @@ async function iconsOnly(o) {
   if (ic.notes.length) { report.push(...iconsBlock(ic.notes)); }
   report.push("Inputs (SHA-256):", ...inputs.map(([p, buf]) => `  ${sha(buf)}  ${path.relative(process.cwd(), p) || p}`), "");
   const failures = frames ? checkFrames(frames) : [];
-  fs.mkdirSync(o.out, { recursive: true });
   if (failures.length) {
     report.push("RESULT: fail", ...failures.map((x) => "  FAIL " + x));
-    fs.writeFileSync(path.join(o.out, "card-report.txt"), report.join("\n") + "\n");
     console.log(report.join("\n"));
+    save(o.out, [], report);
     process.exit(1);
   }
   const written = [];
-  const write = (name, buf) => { fs.writeFileSync(path.join(o.out, name), buf); written.push([name, buf]); return buf; };
+  const write = (name, buf) => { written.push([name, buf]); return buf; };
   if (touch) { write(`${d.site}-touch.png`, touch); }
   if (frames) { writeFavicon(d, frames, write); }
-  report.push("RESULT: pass", "", "Files written (SHA-256):", ...written.map(([n, buf]) => `  ${sha(buf)}  ${n}`));
-  fs.writeFileSync(path.join(o.out, "card-report.txt"), report.join("\n") + "\n");
+  report.push("RESULT: pass", "", WRITTEN, ...written.map(([n, buf]) => `  ${sha(buf)}  ${n}`));
+  save(o.out, written, report);
   console.log(report.join("\n"));
   process.exit(0);
 }
@@ -1053,5 +1152,5 @@ if (require.main === module) {
     console.error("ERROR: " + (e && e.stack ? e.stack : e)); console.log("RESULT: fail (the builder could not run)"); process.exit(1);
   });
 } else {
-  module.exports = { decodePng, parseToml, VERSION, teamsCrop }; // for the template owner's release checks
+  module.exports = { decodePng, parseToml, VERSION, teamsCrop, checkDrawn }; // for the template owner's release checks
 }
