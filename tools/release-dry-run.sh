@@ -543,7 +543,9 @@ fi
 # never skipped to a later matching line. 1 shared strict extractor,
 # tools/skill-version.py, does the reading and validation for every site, so the
 # shell, the workflow, and the Python gates agree byte for byte (including on a
-# NUL, which the old capture-then-sed form silently stripped). The raw blob is
+# NUL, which the old capture-then-sed form silently stripped), but for an X.Y.Z
+# that is not in canonical form, such as 01.0.14: tools/check-release-links.py
+# refuses it (exit 3), tools/skill-version.py reads it. The raw blob is
 # piped straight in: skill-version.py reads ALL of stdin, so git show completes
 # and can take no SIGPIPE, and the ~64KB-pipe exit-141 regression cannot recur.
 if ! version="$(git "${git_off[@]}" show HEAD:cleanlanguage/skills/cleanlanguage/SKILL.md | python3 -I tools/skill-version.py)"; then
