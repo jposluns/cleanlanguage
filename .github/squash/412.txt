@@ -22,3 +22,8 @@ sha256 of the header and of FAILED LEG, and
 tools/test-check-flow-mode.py that of the panel rules and of the whole
 panel file; the paragraph on the tiers keeps its value, since the gate
 collapses white space.
+
+In tools/test-check-flow-mode.py the 4 old texts of its rule changes in
+the paragraph on the tiers get the new line breaks, so each stands in
+flow.md once as written. 1 new case holds that for each old text of a
+rule change, so the suite goes from 96 tests to 97.
