@@ -30,11 +30,11 @@ sources. Each new refusal is 1 line on the standard error:
   file; an output file that a build cannot write or whose folder it
   cannot make; a stale file that it cannot remove.
 
-skill_version() parts SKILL.md at line feeds as read_text() gives
-them: a CRLF or a lone carriage return reads as a line feed, in
-SKILL.md as in a page source, which builds with either; only the
-reference to U+000D is refused. A form feed at the end of the
-Version: line is refused, and U+2028 before Version: starts no line.
+skill_version() parts SKILL.md at line feeds as read_text() gives them:
+a CRLF or a lone carriage return reads as a line feed, in SKILL.md as in
+a page source, which builds with either; only the reference to U+000D is
+refused. A form feed at the end of the Version: line is refused, and
+U+2028 before Version: starts no line. PageScan refuses a second feed().
 
 Lines that held the absolute path of the root name the path below it,
 or --out as given: an output that is a link, a folder or a pipe, a

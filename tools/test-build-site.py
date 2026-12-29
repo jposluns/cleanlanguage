@@ -3539,8 +3539,10 @@ INPUT_REFUSALS = (
     # MAX_REFERENCE_DIGITS, read_references): 4,400 zeros before 65, the number of the letter A, 4,301 digits 1, a
     # number above U+10FFFF, and 639 zeros before 65, 1 digit over. Without the rule the first name is written into
     # each page and the build ends in a traceback with exit 1 while a page is parsed, since Python's parser calls
-    # int() on those digits; the title, which is escaped where it is written, and the name of 641 digits, which
-    # int() converts at its default limit, build.
+    # int() on those digits. Without it the title builds: its page holds it escaped in 3 places, the title element
+    # and the og:title and twitter:title metas, and as written only in the JSON-LD script, where neither parser of
+    # the build reads a reference. Without it the name of 641 digits, which int() converts at its default limit,
+    # builds too.
     ("a decimal character reference of 4,400 zeros and 65 in the name",
         lambda root: set_config(root, name="Clean&#" + "0" * 4400 + "65;Language"),
         ("--check",), 3, LONG_NAME_WORDS),
@@ -3886,9 +3888,12 @@ def check_parser_entrances(failures: list[str]) -> int:
     """A text reaches a parser of the generator through 1 of 2 entrances, PageScan.feed() and html5_readings(), and
     each refuses a text with a decimal character reference of 641 digits, 639 zeros before 65, which int() converts
     at its default limit, in the words of read_references(): through rail_pin(), with_about(), validate() and
-    scripting_off(), each of which names the text, through a PageScan that gets the reference in 2 calls of feed(),
-    and through html5_readings(), which raises VendorError before a child starts. Without the rule at an entrance
-    the text goes on to the parser, which reads it, and the cases of that entrance fail. 6 cases."""
+    scripting_off(), each of which names the text, and through html5_readings(), which raises VendorError before a
+    child starts. Without the rule at an entrance the text goes on to the parser, which reads it, and the cases of
+    that entrance fail. A PageScan takes its text in 1 call of feed(): a second call on the same object is refused
+    in its own words, here with a text in each call that holds no reference and that the parser reads without a
+    fault, so that the refusal is that of the second call alone. Without that rule the case passes both calls on
+    to the parser and fails. 6 cases."""
     reference = "&#" + "0" * 639 + "65;"
     words = "a decimal character reference of 641 digits, more than the 640 that the build gives a parser of a page"
     config = json.loads((REPO_ROOT / "site-src/site.json").read_text(encoding="utf-8"))
@@ -3897,8 +3902,8 @@ def check_parser_entrances(failures: list[str]) -> int:
 
     def in_2_calls() -> None:
         scan = LOADED.PageScan("case.html: the page")
-        scan.feed("<p>&#0")
-        scan.feed("0" * 638 + "65;</p>")
+        scan.feed("<p>a</p>")
+        scan.feed("<p>b</p>")
 
     cases = (
         ("rail_pin()", lambda: LOADED.rail_pin(f"<p>{reference}</p>", "case.html"),
@@ -3911,8 +3916,9 @@ def check_parser_entrances(failures: list[str]) -> int:
             f"BuildError: license.html: the page holds {words}"),
         ("scripting_off()", lambda: LOADED.scripting_off(f"<p>{reference}</p>", "case.html: the page"),
             f"BuildError: case.html: the page holds {words}"),
-        ("a PageScan that gets the reference in 2 calls of feed()", in_2_calls,
-            f"BuildError: case.html: the page holds {words}"),
+        ("a PageScan that gets a text in each of 2 calls of feed()", in_2_calls,
+            "BuildError: case.html: the page is given to its PageScan in a second call of feed(); a PageScan takes "
+            "its text in 1 call"),
         ("html5_readings()", lambda: LOADED.html5_readings(f"<p>{reference}</p>", VENDOR),
             f"VendorError: the page holds {words}"),
     )

@@ -2316,12 +2316,15 @@ class PageScan(HTMLParser):
     page's About block; --check compares the committed pages with a build that passed it. With scripting False
     (scripting_off()), the text that shows is read as a browser with scripting off shows it: the content of each
     noscript as rendered, its hiding rules all applying, and that of every other element of INERT_TAGS as not.
-    where names the text for the refusal of feed(): the page source or the page, by the name of its source."""
+    where names the text for the refusals of feed(): the page source or the page, by the name of its source. A
+    PageScan takes its text in 1 call of feed(), as each caller here gives it, and refuses a second call."""
 
     def __init__(self, where: str, switch_at: tuple[int, int] | None = None,
                  about_at: tuple[int, int] | None = None, scripting: bool = True) -> None:
         super().__init__(convert_charrefs=True)
         self.where = where
+        # Whether feed() was called: a PageScan takes its text in 1 call and refuses a second.
+        self.fed = False
         # The elements whose content the text that shows leaves out: INERT_TAGS, or, with scripting off, all but
         # noscript, whose content a browser then renders as page elements, as the parser reads it.
         self.unrendered = INERT_TAGS if scripting else INERT_TAGS - {"noscript"}
@@ -2460,11 +2463,16 @@ class PageScan(HTMLParser):
         self.hero_alt: tuple[int | None, int | None, int | None] | None = None
 
     def feed(self, data: str) -> None:
-        """The 1 entrance of a text to this parser. The parser calls int() on the digits of each decimal character
-        reference, so a text with one of more than MAX_REFERENCE_DIGITS digits is refused here, in 1 line that
-        names it by where, before the parser reads it (the second value of read_references()). It is read with what
-        the parser still holds of an earlier call, so no reference passes in 2 parts."""
-        unread = read_references(self.rawdata + data)[1]
+        """The 1 entrance of a text to this parser, which takes a text in 1 call: a second call on the same object is
+        refused in 1 line that names the text by where, before the parser reads anything of that call. The parser
+        calls int() on the digits of each decimal character reference, so a text with one of more than
+        MAX_REFERENCE_DIGITS digits is refused here, in 1 line that names it by where, before the parser reads it
+        (the second value of read_references(), which reads the text of the call)."""
+        if self.fed:
+            raise BuildError(f"{self.where} is given to its PageScan in a second call of feed(); a PageScan takes "
+                             "its text in 1 call")
+        self.fed = True
+        unread = read_references(data)[1]
         if unread is not None:
             raise BuildError(f"{self.where} holds {unread}")
         super().feed(data)
