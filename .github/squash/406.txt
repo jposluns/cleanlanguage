@@ -9,13 +9,15 @@ sources. Each new refusal is 1 line on the standard error:
   where the build reads it.
 - exit 1: a page source with a character that unseen_character()
   names, as written or as a character reference, the tab and the line
-  feed apart. exit 3: such a reference in a string of site.json. A
-  numeric reference is judged by its number, with or without the
-  semicolon; one above U+10FFFF or to a character outside the set
-  builds. Accepted false refusals, where a browser shows none: such a
-  named reference with no semicolon before = or an ASCII letter or
-  digit in an attribute value, any such reference in a comment, and a
-  numeric one to U+0000, a surrogate or 27 of U+0080 to U+009F.
+  feed apart, or with a decimal reference of over 4,300 digits, which
+  the parser cannot read. exit 3: either in a string of site.json.
+  read_references() reads each reference, a numeric one by its number,
+  with or without the semicolon: one above U+10FFFF or to a character
+  outside the set builds, in hexadecimal at any length. Accepted false
+  refusals, where a browser shows none: such a decimal one, such a
+  named one with no semicolon before = or an ASCII letter or digit in
+  an attribute value, any such one in a comment, and a numeric one to
+  U+0000, a surrogate or 27 of U+0080 to U+009F.
 - exit 1: a link whose rel holds white space that str.split() parts
   it at and that is not ASCII whitespace; rel is now parted at ASCII
   whitespace only.
@@ -24,10 +26,9 @@ sources. Each new refusal is 1 line on the standard error:
 - exit 3: an allowlisted root file that a link names and that is not
   a regular file, or whose lstat fails other than as absent. An absent
   one stays an unresolved link with exit 1.
-- exit 3: a download whose size the build reads that is a symbolic
-  link or any entry other than a regular file.
-- exit 3: an output file that a build cannot write, or whose folder
-  it cannot make.
+- exit 3: a download whose size the build reads that is not a regular
+  file; an output file that a build cannot write or whose folder it
+  cannot make; a stale file that it cannot remove.
 
 skill_version() parts SKILL.md at line feeds as read_text() gives
 them: a CRLF or a lone carriage return reads as a line feed, in
@@ -40,11 +41,10 @@ or --out as given: an output that is a link, a folder or a pipe, a
 stale link, and the line of a finished build. file_kb(), file_sha256(),
 file_chars() and install_gate() name an OSError by type and reason.
 
-tools/test-build-site.py gains 45 refusal rows, 12 states that build,
-2 cases on rel, 2 on the project name and check_moved_pages() with 13
-cases on the 6 lines of site/_redirects for the 3 moved pages; 1 row
-on the project name moves to the built pages. No case reaches the
-lstat refusal of file_sha256() or either refusal of file_chars(). In
+tools/test-build-site.py gains 50 refusal rows, 15 states that build,
+19 cases on read_references(), 4 on a site.json override, 2 on rel, 2
+on the project name and 13 in check_moved_pages(); 1 row on the
+project name moves to the built pages. No case reaches the lstat
+refusal of file_sha256() or either refusal of file_chars(). In
 tools/test-release-links.py and tools/test-release-checksum-live.py
-the soft hyphen case holds the refusal and builds a hair space; in
-the former the nested site.json case holds the words of the builder.
+the soft hyphen cases and 1 on a nested site.json hold the refusals.

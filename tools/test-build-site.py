@@ -3281,6 +3281,17 @@ def read_only_output(root: Path) -> None:
     page.chmod(0o444)
 
 
+def unwritable_stale(root: Path) -> None:
+    """Stage the copy at /draft/ and put a file that no page list names at site/draft/old/stale.html, in a folder
+    that may be listed and searched and not written to, so that a build there finds the stale file and cannot remove
+    it. check_input_refusals() gives the folder its mode back before the copy is removed."""
+    staged(root)
+    folder = root / "site/draft/old"
+    folder.mkdir(parents=True)
+    (folder / "stale.html").write_bytes(b"")
+    folder.chmod(0o555)
+
+
 # The words of the refusal of a path outside the form of a page path (page_path_problem), before the path it found.
 PATH_FORM_WORDS = ("has a path that is neither empty, nor 1 segment of lower-case ASCII letters, digits and hyphens "
                    "that ends in a slash, nor 1 such segment that ends in .html")
@@ -3309,7 +3320,8 @@ BASELINE_PATH_WORDS = ("has a path that is assets/baseline/ or lies below it, th
 # JSON input (unique_members), a character of the
 # set of unseen_character() in site-src/site.json or site-src/examples-commentary.json, a --date that
 # names no day, a member of site-src/site.json that is not of the type the build reads it as (config_type_problem),
-# such a character written as a character reference in a string of site-src/site.json, a JSON or TOML input nested
+# such a character written as a character reference in a string of site-src/site.json, a decimal character reference
+# there of more digits than the parser of a page reads (read_references), a JSON or TOML input nested
 # too deeply (read_json, load_pin), a Version: line of SKILL.md that a line feed does not end or start
 # (skill_version), a download whose size the build reads that is a symbolic link or absent (file_kb), and a hosted
 # zip whose bytes cannot be read (file_sha256). Each case changes 1 thing in a copy that builds unchanged
@@ -3506,7 +3518,7 @@ INPUT_REFUSALS = (
         lambda root: set_config(root, name="Clean&#8203;Language"),
         ("--check",), 3, "holds the character U+200B (general category Cf), which a reader cannot see, in the value "
                          "of the member 'name'; "),
-    # A numeric reference is judged by its number (unseen_reference): html.unescape() gives nothing for U+0001 and
+    # A numeric reference is judged by its number (read_references): html.unescape() gives nothing for U+0001 and
     # for U+007F. Without that the name is written into each page, and the 404 page is refused in other words, for
     # an HTML5 parse error, with exit 1.
     ("a control character written as a decimal character reference in the name",
@@ -3517,6 +3529,21 @@ INPUT_REFUSALS = (
         lambda root: set_config(root, name="Clean&#x7FLanguage"),
         ("--check",), 3, "holds the character U+007F (general category Cc), which a reader cannot see, in the value "
                          "of the member 'name'; "),
+    # A decimal reference of more digits than int() converts, 4,300, the zeros at the start counted: 4,400 zeros
+    # before 65, the number of the letter A, and 4,301 digits 1, a number above U+10FFFF (read_references). Python's
+    # parser calls int() on those digits. Without the rule each ends in a traceback with exit 1, in the reading of
+    # the strings of site-src/site.json, before a page is rendered.
+    ("a decimal character reference of 4,400 zeros and 65 in the name",
+        lambda root: set_config(root, name="Clean&#" + "0" * 4400 + "65;Language"),
+        ("--check",), 3, "build-site: site-src/site.json holds a decimal character reference of 4402 digits, more "
+                         "than the 4300 that the parser of a page reads in a number, in the value of the member "
+                         "'name'; a title, label, path or date there is written in characters that show\n"),
+    ("a decimal character reference of 4,301 digits 1 with no semicolon in a page title",
+        lambda root: set_page(root, "demo", title="Use" + "&#" + "1" * 4301 + " it"),
+        ("--out", "out"), 3, "build-site: site-src/site.json holds a decimal character reference of 4301 digits, more "
+                             "than the 4300 that the parser of a page reads in a number, in the value of the member "
+                             "'title' of the entry at position 11 of the member 'pages'; a title, label, path or "
+                             "date there is written in characters that show\n"),
     # An input nested too deeply for its parser (read_json, load_pin). Without the rule each ends in a traceback.
     ("a site-src/site.json of 200,000 opening brackets",
         lambda root: (root / "site-src/site.json").write_text("[" * 200000, encoding="utf-8"),
@@ -3567,12 +3594,13 @@ INPUT_REFUSALS = (
 )
 # Each refusal while the generator renders the pages or after it, in the form of INPUT_REFUSALS: a character of the
 # set of unseen_character() in a page source, as written or as a character reference, a numeric reference by its
-# number (build, unseen_reference); an allowlisted root
+# number, and a decimal reference of more digits than the parser reads (build, read_references); an allowlisted root
 # file that a link names and that is absent, a symbolic link, a folder or in a folder that cannot be searched
-# (resolve_links, through held()); an output file that cannot be opened for writing (main); and an entry where a
+# (resolve_links, through held()); an output file that cannot be opened for writing and a stale file in a folder
+# that cannot be written to (main); and an entry where a
 # build writes an output, or in a folder that it lists for stale files, that is a symbolic link, a folder or a
-# named pipe, named below the root (require_output_path, existing_files). As root that
-# folder can be searched and that file can be written, so those 2 cases fail.
+# named pipe, named below the root (require_output_path, existing_files). As root the first
+# folder can be searched, that file can be written and the stale file can be removed, so those 3 cases fail.
 BUILD_REFUSALS = (
     ("a zero width space in a page source", lambda root: edit(root, "site-src/pages/license.html", "</h1>", "\u200b</h1>"),
         ("--out", "out"), 1, "build-site: license.html: the page source holds the character U+200B (general category "
@@ -3583,7 +3611,7 @@ BUILD_REFUSALS = (
     ("a NUL in a page source", lambda root: edit(root, "site-src/pages/license.html", "</h1>", "\x00</h1>"),
         ("--out", "out"), 1, "license.html: the page source holds the character U+0000 (general category Cc)"),
     # A numeric reference is judged by its number, decimal or hexadecimal, with its semicolon or without one
-    # (unseen_reference). Without that each of the 4 builds: html.unescape() gives nothing for these numbers.
+    # (read_references). Without that each of the 4 builds: html.unescape() gives nothing for these numbers.
     ("a control character written as a decimal character reference in a page source",
         lambda root: edit(root, "site-src/pages/license.html", "</h1>", "&#1;</h1>"),
         ("--out", "out"), 1, "build-site: license.html: the page source holds the character U+0001 (general category "
@@ -3597,6 +3625,18 @@ BUILD_REFUSALS = (
     ("a control character written as a hexadecimal character reference with no semicolon in a page source",
         lambda root: edit(root, "site-src/pages/license.html", "</h1>", "&#X1f</h1>"),
         ("--out", "out"), 1, "license.html: the page source holds the character U+001F (general category Cc)"),
+    # A decimal reference of more digits than int() converts, 4,300, the zeros at the start counted (read_references):
+    # the first names the letter A, the second a number above U+10FFFF. Without the rule each ends in a traceback
+    # with exit 1, in Python's parser, which calls int() on those digits; the second is read under --check, which
+    # builds the same pages.
+    ("a decimal character reference of 4,400 zeros and 65 in a page source",
+        lambda root: edit(root, "site-src/pages/license.html", "</h1>", "&#" + "0" * 4400 + "65;</h1>"),
+        ("--out", "out"), 1, "build-site: license.html: the page source holds a decimal character reference of 4402 "
+                             "digits, more than the 4300 that the parser of a page reads in a number\n"),
+    ("a decimal character reference of 4,301 digits 1 in a page source",
+        lambda root: edit(root, "site-src/pages/license.html", "</h1>", "&#" + "1" * 4301 + ";</h1>"),
+        ("--check",), 1, "build-site: license.html: the page source holds a decimal character reference of 4301 "
+                         "digits, more than the 4300 that the parser of a page reads in a number\n"),
     # This row holds the branch that the lstat reading keeps: nothing at the name is still a link that does not
     # resolve, with exit 1.
     ("an allowlisted root file that is absent", held(lambda folder: None),
@@ -3614,6 +3654,10 @@ BUILD_REFUSALS = (
     # path of the copy, with exit 1.
     ("an output file that cannot be opened for writing", read_only_output,
         (), 3, "build-site: site/about/index.html could not be written: PermissionError (Permission denied)\n"),
+    # A build of the copy staged at /draft/, which removes stale files under site/draft/ once it has written its
+    # outputs. Without the rule it ends in a traceback that names the absolute path of the copy, with exit 1.
+    ("a stale file in a folder that cannot be written to", unwritable_stale,
+        (), 3, "build-site: site/draft/old/stale.html could not be removed: PermissionError (Permission denied)\n"),
     # An entry where a build writes an output that is not a regular file, and a symbolic link in a staged output
     # folder, which a build there lists for stale files. Without the change each is refused with exit 3 in a line
     # that names the absolute path of the copy.
@@ -3630,8 +3674,11 @@ BUILD_REFUSALS = (
 # own. The first 5 hold that config_type_problem() judges a member only where the build reads it; without that each
 # is refused with exit 3: a description is read only for the promotion metadata of a page, which a noindex page, a
 # page at another base and a preview page do not get; about_paths is read only for a page that about_linkers leaves
-# out; and the url of this site's own family entry is not read. The next 2 hold what unseen_reference() passes: a
-# number above U+10FFFF, and the references to the tab and to the line feed in a page source. Then the member of 63
+# out; and the url of this site's own family entry is not read. The next 2 hold what read_references() passes: a
+# number above U+10FFFF, and the references to the tab and to the line feed in a page source. The next 3 hold that
+# a hexadecimal reference of more than 4,300 digits is read by its number, in a page source and in a string of
+# site-src/site.json: int() has no limit for hexadecimal digits, so the parser reads each, and the unchanged
+# generator builds these 3 too. Then the member of 63
 # nested lists, which with the object is MAX_JSON_DEPTH levels. The next 3 hold that read_text() gives a CRLF and a
 # lone carriage return as a line feed: both build in a page source, and a carriage return before the Version: line
 # of SKILL.md starts that line. The last builds into the copy's site/, and its output names no absolute path.
@@ -3654,6 +3701,14 @@ INPUT_PASSES = (
         lambda root: edit(root, "site-src/pages/license.html", "</h1>", "&#x110000;</h1>"), ("--out", "out")),
     ("the tab and the line feed written as character references in a page source",
         lambda root: edit(root, "site-src/pages/license.html", "</h1>", "&#9;&#10;&#x9;&#xA</h1>"), ("--out", "out")),
+    ("a hexadecimal character reference of 4,400 zeros and 41 in a page source",
+        lambda root: edit(root, "site-src/pages/license.html", "</h1>", "&#x" + "0" * 4400 + "41;</h1>"),
+        ("--out", "out")),
+    ("a hexadecimal character reference of 4,301 digits 1 in a page source",
+        lambda root: edit(root, "site-src/pages/license.html", "</h1>", "&#x" + "1" * 4301 + ";</h1>"),
+        ("--out", "out")),
+    ("a hexadecimal character reference of 4,400 zeros and 41 in the name",
+        lambda root: set_config(root, name="Clean&#x" + "0" * 4400 + "41;Language"), ("--out", "out")),
     ("a member of 63 nested lists in site-src/site.json", nested("site-src/site.json", "deep", 63), ("--out", "out")),
     ("a page source with CRLF line ends",
         lambda root: (root / "site-src/pages/license.html").write_bytes(
@@ -3684,9 +3739,10 @@ def check_input_refusals(failures: list[str]) -> int:
                 result = run(root, *(str(Path(scratch) / "out") if argument == "out" else argument
                                      for argument in arguments))
             finally:
-                # A folder of mode 0 cannot be emptied when the copy is removed.
-                if (root / "site/held").is_dir():
-                    (root / "site/held").chmod(0o755)
+                # A folder of mode 0, or one that cannot be written to, cannot be emptied when the copy is removed.
+                for folder in (root / "site/held", root / "site/draft/old"):
+                    if folder.is_dir() and not folder.is_symlink():
+                        folder.chmod(0o755)
             whole = words.startswith("build-site: ") and words.endswith("\n")
             if result.returncode != status or words not in result.stderr or (whole and result.stderr != words):
                 failures.append(f"input refusal '{name}': exit {result.returncode}, expected {status} with {words!r} "
@@ -3716,6 +3772,108 @@ def check_input_passes(failures: list[str]) -> int:
                 failures.append(f"input pass '{name}': the output holds a traceback or the absolute path of the "
                                 f"copy ({output.strip()[:300]})")
     return len(INPUT_PASSES)
+
+
+# What the generator's read_references() gives for a text, as (name, text, its first value, the digits that its
+# refusal names or None where it gives no refusal). The first value is the text with a space where each numeric
+# reference stood and its named references decoded, and then the characters of the numeric references. The first 6
+# hold that a number of any length is read without a call of int() on its digits, with the zeros at its start and
+# above U+10FFFF, in both forms, and that only a decimal reference of more than 4,300 digits is refused, the 4,300
+# of the fifth being the most that int() converts. The next 3 hold that nothing joins to a new reference where a
+# numeric reference is taken out: with nothing in its place the first 2 would read as U+200B and the third as a
+# soft hyphen.
+# The next 2 hold the en dash and the em dash that a browser shows for 150 and 151, each after the control character
+# of that number. The last 7 hold 3 numbers for which html.unescape() gives nothing or U+FFFD, a number above
+# U+10FFFF in 6 digits, 2 named references in 1 text, a bidi control by its number, and a text with no reference,
+# which is given as it is.
+REFERENCE_READINGS = (
+    ("a decimal reference of 4,400 zeros and 65", "&#" + "0" * 4400 + "65;", " A", 4402),
+    ("a hexadecimal reference of 4,400 zeros and 41", "&#x" + "0" * 4400 + "41;", " A", None),
+    ("a decimal reference of 4,301 digits 1", "&#" + "1" * 4301 + ";", " ", 4301),
+    ("a hexadecimal reference of 4,301 digits 1 with no semicolon", "&#X" + "1" * 4301, " ", None),
+    ("a decimal reference of 4,300 digits", "&#" + "0" * 4298 + "65;", " A", None),
+    ("a decimal reference of 4,301 digits with no semicolon", "&#" + "0" * 4299 + "65", " A", 4301),
+    ("a reference inside the reference to a zero width space", "&#&#49;8203;", "&# 8203;1", None),
+    ("a reference inside the hexadecimal reference to a zero width space", "&#x&#49;200B;", "&#x 200B;1", None),
+    ("a reference inside the reference to a soft hyphen", "&sh&#49;y;", "&sh y;1", None),
+    ("the number that a browser shows as an en dash", "&#150;", " \u0096\u2013", None),
+    ("the number that a browser shows as an em dash, in hexadecimal with no semicolon", "&#x97", " \u0097\u2014",
+        None),
+    ("a control character for which html.unescape() gives nothing", "a&#1;b", "a b\x01", None),
+    ("a surrogate", "&#xD800;", " \ud800", None),
+    ("the number 0", "&#0;", " \x00", None),
+    ("a number above U+10FFFF", "&#x110000;", " ", None),
+    ("2 named references", "&shy;&mdash;", "\u00ad\u2014", None),
+    ("a bidi control by its number", "a&#x202E;", "a \u202e", None),
+    ("a text with no reference", "Tom & Jerry; 5 < 6", "Tom & Jerry; 5 < 6", None),
+)
+
+
+def check_reference_reader(failures: list[str]) -> int:
+    """The generator's read_references(), the 1 reader of character references there, gives for each text of
+    REFERENCE_READINGS its first value exactly and a refusal that names the digits of the row, or none, and raises
+    nothing. 1 case more: its WINDOWS_1252 holds exactly the numbers of U+0080 to U+009F for which html.unescape()
+    gives another character than that of the number, each with that character."""
+    for name, text, characters, digits in REFERENCE_READINGS:
+        try:
+            found, refusal = LOADED.read_references(text)
+        except Exception as error:  # noqa: BLE001 - any failure of the reader is the failure of the case
+            failures.append(f"reference reader '{name}': {type(error).__name__} ({str(error)[:120]})")
+            continue
+        if found != characters:
+            failures.append(f"reference reader '{name}': the characters are {ascii(found[:60])}, expected "
+                            f"{ascii(characters)}")
+        wanted = None if digits is None else (f"a decimal character reference of {digits} digits, more than the "
+                                              "4300 that the parser of a page reads in a number")
+        if refusal != wanted:
+            failures.append(f"reference reader '{name}': the refusal is {refusal!r}, expected {wanted!r}")
+    shown = {number: html.unescape(f"&#{number};") for number in range(0x80, 0xA0)}
+    table = getattr(LOADED, "WINDOWS_1252", None)
+    if table != {number: character for number, character in shown.items() if character != chr(number)} \
+            or len(table) != 27:
+        failures.append("reference reader: WINDOWS_1252 is not the 27 numbers of U+0080 to U+009F for which "
+                        "html.unescape() gives a character of Windows-1252, each with that character")
+    return len(REFERENCE_READINGS) + 1
+
+
+def check_config_override(failures: list[str]) -> int:
+    """build() given a site.json override, as the release writer gives one (config), refuses in its own words, with
+    Unreadable (exit 3), an override that is not a JSON object and one nested deeper than MAX_JSON_DEPTH, the rule
+    that read_json() holds a file to: the committed site-src/site.json with a member of 64 lists, each inside the
+    last, which with the object is 1 level over. The same override as committed, and with a member of 63 lists,
+    builds, so each refusal is that of its 1 change. Without the rule on depth the third case builds, and without
+    the rule on the type the first ends in an AttributeError. 4 cases."""
+    def given(root: Path, config) -> str:
+        try:
+            LOADED.build(root, config=config)
+        except LOADED.Unreadable as error:
+            return f"Unreadable: {error}"
+        except Exception as error:  # noqa: BLE001 - any other failure is named as the result of the case
+            return f"{type(error).__name__}: {str(error)[:120]}"
+        return "built"
+
+    def nested_lists(depth: int) -> list:
+        value: list = []
+        for _ in range(depth - 1):
+            value = [value]
+        return value
+
+    with tempfile.TemporaryDirectory() as scratch:
+        root = make_root(Path(scratch))
+        committed = (root / "site-src/site.json").read_text(encoding="utf-8")
+        for name, config, wanted in (
+            ("an override that is a list", [json.loads(committed)],
+                "Unreadable: the site.json override is not a JSON object"),
+            ("the committed site.json as an override", json.loads(committed), "built"),
+            ("an override with a member of 64 nested lists", dict(json.loads(committed), deep=nested_lists(64)),
+                "Unreadable: the site.json override is nested too deeply to be read"),
+            ("an override with a member of 63 nested lists", dict(json.loads(committed), deep=nested_lists(63)),
+                "built"),
+        ):
+            result = given(root, config)
+            if result != wanted:
+                failures.append(f"site.json override '{name}': {result}, expected {wanted}")
+    return 4
 
 
 def page_entries(*paths: str) -> list[dict]:
@@ -7504,6 +7662,8 @@ def main() -> int:
     ran += check_unreadable(failures)
     ran += check_input_refusals(failures)
     ran += check_input_passes(failures)
+    ran += check_reference_reader(failures)
+    ran += check_config_override(failures)
     ran += check_page_path_rules(failures)
     ran += check_refusal_before_write(failures)
     ran += check_unreadable_reader(failures)
