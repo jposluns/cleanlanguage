@@ -402,7 +402,10 @@ LABEL_PATTERNS = (
     # in the files outside the history pass.
     ("a numbered review pass", re.compile(r"\b(?:DISCOVERY|VERIFY)(?: rounds?)?[- ]#?[0-9]")),
     ("a severity-numbered finding", re.compile(r"(?i)\b(?:CRITICAL|HIGH|MEDIUM|LOW)-[0-9]+\b")),
-    ("a bare finding id", re.compile(r"\b(?:AA|BB|[FGHIMNRSTUWX])[0-9]{1,2}\b")),
+    # P and L are not among the starts: P numbers the open points of the plan, as in "open point
+    # P5", which pass on every line, and L starts a line command of SVG path data and the id, L5,
+    # that the cases below use for one that a code line does not report.
+    ("a bare finding id", re.compile(r"\b(?:AA|BB|IM|[FGHIMNRSTUWX])[0-9]{1,2}\b")),
 )
 
 # Matched against prose only: comments and docstrings in a Python file, every line elsewhere.
@@ -929,8 +932,10 @@ class NoReviewLabels(unittest.TestCase):
                  "tools/test-orchestration-registry.py", "tools/test-release-checksum-live.py",
                  "tools/test-shell-launch-isolation.py", "tools/test-skill-release-date.py",
                  "tools/test-workflow-launch-isolation.py"]
-        message = "not in SCANNED: {}; not named here: {}".format(
-            sorted(set(workflows + named) - set(SCANNED)), sorted(set(SCANNED) - set(workflows + named)))
+        message = "not in SCANNED: {}; not named here: {}; repeated in SCANNED: {}; repeated here: {}".format(
+            sorted(set(workflows + named) - set(SCANNED)), sorted(set(SCANNED) - set(workflows + named)),
+            sorted(rel for rel in set(SCANNED) if SCANNED.count(rel) > 1),
+            sorted(rel for rel in set(named) if (workflows + named).count(rel) > 1))
         self.assertEqual(sorted(SCANNED), sorted(workflows + named), message)
         # The 2 lists are equal here, so a file that stands twice in both is all that is left to fail.
         self.assertEqual(sorted(SCANNED), sorted(set(SCANNED)), message)
@@ -1893,7 +1898,7 @@ class PatternSelfCheck(unittest.TestCase):
                 self.assertEqual(scan("x.py", "value = f({})\n".format(text)), [], text)
 
     def test_a_bare_id_of_each_code_line_letter_is_caught_in_a_string(self):
-        for letters in ("AA", "BB") + tuple("FGHIMNRSTUWX"):
+        for letters in ("AA", "BB", "IM") + tuple("FGHIMNRSTUWX"):
             source = "names = [(\"{}1: x\", 1)]\n".format(letters)
             with self.subTest(letters=letters):
                 self.assertEqual(scan("x.py", source), ["x.py:1: a bare finding id: " + source.strip()], source)

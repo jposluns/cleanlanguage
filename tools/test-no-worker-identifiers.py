@@ -424,9 +424,9 @@ def stored_blobs(root, names, git=GIT):
     object and every later object give unexpected reply: a reply that is empty or that ends
     before the object is answered; a header that names another object, or that has too many or
     too few fields, an empty field or a stray separator among them; a type that is empty, that
-    holds a byte outside ASCII, or that is no type of object that git names; a size that is no
-    number, digits outside ASCII among them, or that has more digits than Python will convert to
-    an integer, 4300 by default; or a body that is cut short or that no line feed ends. A git
+    holds a byte outside ASCII, or that is no type of object that git names; a size that holds a
+    byte other than an ASCII digit, or that has more digits than Python will convert to an
+    integer, 4300 by default; or a body that is cut short or that no line feed ends. A git
     cat-file that fails raises subprocess.CalledProcessError, and a git that cannot be started
     raises OSError.
     """
@@ -1395,8 +1395,8 @@ class FixtureRepository(unittest.TestCase):
         that names another object, a header with too many fields, an empty field or a stray
         separator among them, or too few fields, a header of 2 fields other than missing, a
         header whose type is empty, holds a byte outside ASCII, or is no type of object that git
-        names, a size that is no number, digits outside ASCII among them, a size with more digits
-        than Python will convert to an integer, and a body that is cut short or that no line feed
+        names, a size that holds a byte other than an ASCII digit, a size with more digits than
+        Python will convert to an integer, and a body that is cut short or that no line feed
         ends. Each fails when its path gives bytes, an empty clean blob among them, not a blob,
         or raises an error, in place of unexpected reply. A reply that does not answer stops the
         read, so every later object gives unexpected reply too; a header of 2 fields does not.

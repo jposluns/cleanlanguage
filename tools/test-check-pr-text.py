@@ -1500,8 +1500,8 @@ class Exemptions(GateCase):
 
 class UnreadableInputs(GateCase):
     """Exit status 2 of the exit contract: as the cases below build them, a usage error exits 2
-    with its usage line alone, and an unreadable input with the count of the defects reported
-    before it as the last line.
+    with its usage line last and no count line, and an unreadable input with the count of the
+    defects reported before it as the last line.
 
     The deeply nested payload runs the gate under a soft stack limit of DEEP_STACK, 1 MiB, or
     the hard limit when that is lower, set in a child that then replaces itself with the gate,
@@ -1725,6 +1725,18 @@ class UnreadableInputs(GateCase):
                     self.assertResult(result, 2, 0)
                 self.assertEqual(result[1][0][:len(start)], start, result[1])
                 self.assertReports(result, "E (its message cannot be formatted)")
+
+    def test_usage_error_after_a_defect_line_prints_no_count_line(self):
+        # parse() raises its usage errors before the gate prints, so only the lint can raise
+        # one after a defect line: here its scan raises the gate's own Usage, taken from the
+        # gate's module, once the gate has reported a fence that is never closed.
+        gate = self.tree(squash=CLEAN_SQUASH, lint=False)
+        (gate.parent / "test-no-qa-labels.py").write_text(
+            "import __main__\n\n\ndef scan(rel, text):\n    raise __main__.Usage('x')\n")
+        result = self.run_gate("--description", self.write("d.md", "```\nHi.\n"), gate=gate)
+        self.assertEqual((result[0], len(result[1])), (2, 2), result[1])
+        self.assertEqual(result[1][0], "description:1: " + UNCLOSED.format(1))
+        self.assertTrue(result[1][1].startswith("pr-text: x; usage: "), result[1])
 
     def run_lint(self, lint, name="tree"):
         """The result of the gate on a clean description, with lint as the label lint, in the
