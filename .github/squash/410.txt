@@ -9,11 +9,12 @@ tools/test-release-checksum-live.py, in ConditionalPassTest:
    not 1, so the gate waits up to 30 seconds there to see its child
    end. A row that sees the end does not wait the grace out. A 4th row
    is new: it replaces os.waitid so that the gate sees no end for 3
-   seconds after its direct kill, and asserts that a poll was held
-   back. Under a grace of 1 second that row fails and the failure
-   names the reap. With an end that the gate never sees, that row
-   fails only after the 30 seconds of the grace; the bound of 60
-   seconds on each row stays.
+   seconds after its direct kill, nor at its first poll after that
+   kill, and asserts that a poll was held back. Under a grace of 1
+   second that row fails and the failure names the reap, unless a
+   later poll comes 3 seconds or more after the kill. With an end
+   that the gate never sees, that row fails only after the 30 seconds
+   of the grace; the bound of 60 seconds on each row stays.
 2. The case on an interrupt while the gate waits with a group that
    cannot be killed no longer sets the grace to 1 second, so the 5
    seconds of the gate hold there; its bound of 10 seconds stays.
