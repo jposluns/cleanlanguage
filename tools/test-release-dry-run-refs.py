@@ -324,12 +324,14 @@ the run.
 1 more case, the missing-text case, runs the dry run with a grep stand-in, first on PATH, that records
 each of its runs among the git calls and, when it is given exactly -q, the text and the file that the
 run names, first removes from that file every line that the search matches, which it requires grep to
-have found before and to find no longer, and then runs grep, which exits 1. Step 4 makes 26 searches
-for a text that must be present through assert_contains, at its 20 lines that call it, 3 of them in
+have found before and to find no longer, and then runs grep, which exits 1. Step 4 makes 27 searches
+for a text that must be present through assert_contains, at its 21 lines that call it, 3 of them in
 loops that run 3 times (2 over the 2 release pages and the instructions page, 1 over those 3 page
-ids): 5 in site/_redirects, 6 in the install page, 7 in the verify page, 3 in the
+ids): 5 in site/_redirects, 7 in the install page, 7 in the verify page, 3 in the
 instructions page, 2 in site-src/release.json and 3 in
-site-src/site.json. The 26 runs name, in turn, each of those 26 searches.
+site-src/site.json. 1 of the 7 in the install page is the whole command for Windows of the hash
+check, so a page without that command fails its run. The 27 runs name, in turn, each of those 27
+searches.
 Each run must fail with exit 1 at that search, after the version line, with exactly the script's
 message for that search, which names the file and the text, and record nothing after it other than
 the exit cleanup's git worktree remove.
@@ -337,7 +339,7 @@ the exit cleanup's git worktree remove.
 1 more case, the present-text grep case, runs the dry run with a grep stand-in, first on PATH, that
 records each of its runs among the git calls and exits 2, as that of the grep case does, when it is
 given exactly -q, the text and the file that the run names, and otherwise runs grep. The
-26 runs name, in turn, each of the 26 searches of the missing-text case. Since assert_contains reads
+27 runs name, in turn, each of the 27 searches of the missing-text case. Since assert_contains reads
 any exit status of grep other than 0 as a failure, each run must fail in the same way as in the
 missing-text case, with the same message.
 
@@ -478,9 +480,9 @@ script's header to be, word for word, the paragraph of exit codes that the case 
 a status other than 0 and 1 as a failure too, so a header that names only 0 and 1 fails it.
 
 1 more case, the call case, reads the calls of assert_contains and assert_lacks in the script's text
-and requires them to match the 26 searches of the missing-text case and the 9 searches of the grep
+and requires them to match the 27 searches of the missing-text case and the 9 searches of the grep
 case, in number and in order, each call in a loop written out once for each word of its loop: each
-call of assert_contains must give the file and the text of the search at its place among the 26, and
+call of assert_contains must give the file and the text of the search at its place among the 27, and
 each call of assert_lacks the file, the message and, as its last grep argument, the text of the
 search at its place among the 9. It fails with a line that names each call missing from a list and
 each entry of a list with no call. It does not read the script with a regular expression alone:
@@ -1006,6 +1008,9 @@ PRESENT_SEARCHES = (
     ("releases/download/v1.0.1/cleanlanguage-1.0.1.zip", "site/install/index.html"),
     ("Download the skill (zip", "site/install/index.html"),
     ("shasum -a 256 -c cleanlanguage-1.0.1.zip.sha256", "site/install/index.html"),
+    ("if ((Get-FileHash cleanlanguage-1.0.1.zip -Algorithm SHA256).Hash -eq ((Select-String -Path "
+     "cleanlanguage-1.0.1.zip.sha256 -Pattern ' cleanlanguage-1.0.1.zip[$]').Line -split ' ')\\[0\\]) "
+     "{ 'cleanlanguage-1.0.1.zip: OK' } else { 'cleanlanguage-1.0.1.zip: FAILED' }", "site/install/index.html"),
     (f'<code class="sum" id="published-checksum">{DRY_CHECKSUM}</code>', "site/verify/index.html"),
     ("sha256sum cleanlanguage-1.0.1.zip", "site/verify/index.html"),
     (f'article:modified_time" content="{DRY_DATE}"', "site/install/index.html"),
@@ -1060,8 +1065,8 @@ PRETAG_GATES = ("tools/check-release-links.py", "tools/check-links.py", "tools/c
                 "tools/build-site.py --check", "tools/check-instructions-page.py", "tools/check-headers.py")
 # The values, by variable name, with which the call case writes out the calls it reads, as its docstring
 # paragraph states.
-SCRIPT_VALUES = {"dry_tag": "v1.0.1", "dry_version": "1.0.1", "version": "1.0.0", "checksum": DRY_CHECKSUM,
-                 "dry_date": DRY_DATE, "seed_date": "2020-01-01"}
+SCRIPT_VALUES = {"dry_tag": "v1.0.1", "dry_version": "1.0.1", "dry_zip": "cleanlanguage-1.0.1.zip",
+                 "version": "1.0.0", "checksum": DRY_CHECKSUM, "dry_date": DRY_DATE, "seed_date": "2020-01-01"}
 
 # The stand-in that the docstring paragraph on how a ref case runs the real script describes, which
 # Fixture writes for every case that builds a repository.
@@ -1164,7 +1169,12 @@ def pages(found):
                            "/install/other-ai /install/ 301\n"
                            "/install/other-ai/ /install/ 301\n",
         "site/install/index.html": stamps + f'<a href="{url}">Download the skill (zip)</a>\n'
-                                   f"shasum -a 256 -c cleanlanguage-{version}.zip.sha256\n",
+                                   f"shasum -a 256 -c cleanlanguage-{version}.zip.sha256\n"
+                                   f"if ((Get-FileHash cleanlanguage-{version}.zip -Algorithm SHA256).Hash -eq "
+                                   f"((Select-String -Path cleanlanguage-{version}.zip.sha256 -Pattern "
+                                   f"' cleanlanguage-{version}.zip$').Line -split ' ')[0]) "
+                                   f"{{ 'cleanlanguage-{version}.zip: OK' }} else "
+                                   f"{{ 'cleanlanguage-{version}.zip: FAILED' }}\n",
         "site/verify/index.html": stamps + f"cleanlanguage-{version}.zip.sha256\n"
                                   f"published checksum for version {version} is "
                                   f'<code class="sum" id="published-checksum">{checksum}</code>\n'
