@@ -33,6 +33,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -130,7 +131,15 @@ CRASH_RUNNER = (
 # observe the exit code and the empty stdout of an internal error. Arguments
 # after the extractor's path replace --json, so a CLI mode can be compared
 # with --json. The message names the Python function that made the failing
-# call, so a test can tell where the exception rose. _strptime is imported
+# call and carries the positional and keyword arguments of the call, so a
+# test can tell where the exception rose and with which arguments. A test
+# reads them only from the error that the extractor prints, so it checks
+# the arguments of no other call of the patched target, such as a call
+# whose error the extractor catches and drops; and a call on a constant
+# picked by the input can still pass. The runner and
+# the lines the tests expect live in 1 file, so a runner replaced with a
+# hardcoded line per target could forge them; that residual is inherent to
+# a self-contained test. _strptime is imported
 # before the patch because its import calls time.strftime, so a patched
 # time.strftime is not reached by that import; the publish_window cases
 # check that it fails inside publish_window_problem. A target is
@@ -144,7 +153,8 @@ JSON_CRASH_RUNNER = (
     "import _strptime, builtins, importlib, runpy, sys\n"
     "kind = getattr(builtins, sys.argv[2])\n"
     "def crash(*args, **kwargs):\n"
-    "    raise kind(f\"injected internal error in {sys._getframe(1).f_code.co_name}\")\n"
+    "    raise kind(f\"injected internal error in {sys._getframe(1).f_code.co_name}"
+    " from args={args!r} kwargs={kwargs!r}\")\n"
     "module, *owner, name = sys.argv[1].split(\".\")\n"
     "home = importlib.import_module(module)\n"
     "if owner:\n"
@@ -917,11 +927,39 @@ class JsonModeTest(unittest.TestCase):
         # itself, is never a reply: exit 6 and an empty stdout. Malformed
         # subclasses ValueError, so a ValueError that is not a Malformed is an
         # internal error too; a Malformed catch that grew to ValueError, or to
-        # Exception, would fail here.
-        for label, target, kind, data in (
-            ("while the request is parsed", "json.loads", "RuntimeError", request("baseline")),
-            ("inside extract", "unicodedata.category", "RuntimeError", request("extract", VALID)),
-            ("a ValueError inside extract", "unicodedata.category", "ValueError", request("extract", VALID)),
+        # Exception, would fail here. carried is text the real input puts
+        # into the arguments of the patched call:
+        # json.loads gets the decoded request, and the first
+        # unicodedata.category call gets the first character of the content.
+        # Each row looks for it in stderr, so the arguments of a call whose
+        # error the extractor does not print there are not checked.
+        # The 2 json.loads rows carry different requests, and the second
+        # pins the whole positional tuple and the empty keyword arguments,
+        # where the first looks for its request anywhere in stderr.
+        # Each extract row leads its content with its own marker character,
+        # fixed and distinct per row (a tilde, then a caret), so the 2 rows
+        # look for different arguments. The printed line is the repr
+        # of the exception, which escapes
+        # a single quote when the message also holds a double quote, and a
+        # backslash always. The marker holds no quote and no backslash of
+        # its own; the 2 json.loads requests hold no single quote and no
+        # backslash, and their double quotes survive, since a double quote in
+        # the message makes the repr delimit with a single quote and leave
+        # every double quote alone; the second json.loads row writes the
+        # single quotes around its request escaped, as that repr prints
+        # them. The category calls
+        # run inside a generator expression, so the frame the message names
+        # there is <genexpr>, not looks_like_key; a tightening to exact
+        # frame names has to allow for that.
+        for label, target, kind, data, carried in (
+            ("while the request is parsed", "json.loads", "RuntimeError", request("baseline"),
+             request("baseline").decode("ascii")),
+            ("while another request is parsed", "json.loads", "RuntimeError", request("parse_date", "2026-11-15"),
+             "from args=(\\'" + request("parse_date", "2026-11-15").decode("ascii") + "\\',) kwargs={}"),
+            ("inside extract", "unicodedata.category", "RuntimeError", request("extract", "~" + VALID),
+             "from args=('~',)"),
+            ("a ValueError inside extract", "unicodedata.category", "ValueError", request("extract", "^" + VALID),
+             "from args=('^',)"),
         ):
             with self.subTest(label):
                 proc = subprocess.run(
@@ -930,8 +968,11 @@ class JsonModeTest(unittest.TestCase):
                 )
                 self.assertEqual(proc.returncode, 6, proc.stderr)
                 self.assertEqual(proc.stdout, b"")
-                self.assertIn(f"internal error: {kind}(".encode("ascii"), proc.stderr)
-                self.assertIn(b"injected internal error", proc.stderr)
+                err = proc.stderr.decode("utf-8")
+                self.assertIn(f"internal error: {kind}(", err)
+                self.assertIn("injected internal error", err)
+                self.assertIn("from args=(", err)
+                self.assertIn(carried, err)
 
     def test_an_internal_error_in_requires_date_matches_json_mode(self):
         # sys.get_int_max_str_digits, which the extractor calls only
@@ -955,7 +996,8 @@ class JsonModeTest(unittest.TestCase):
                         input=data, capture_output=True,
                     )
                     results.append((proc.returncode, proc.stdout, proc.stderr))
-                line = f"skill-release-date: internal error: {kind}('injected internal error in version_key')\n"
+                line = (f"skill-release-date: internal error: "
+                        f"{kind}('injected internal error in version_key from args=() kwargs={{}}')\n")
                 self.assertEqual(results[0], (6, b"", line.encode("ascii")))
                 self.assertEqual(results[1], results[0])
 
@@ -1102,19 +1144,57 @@ class JsonModeTest(unittest.TestCase):
         # parse_date and confirm_published cases rely on those 2 calls: a
         # parse_date or parse_instant rewritten to check its input without
         # its call, even correctly, never meets the injected error, so the
-        # extractor exits 0 with a reply and the case fails here. When the
+        # extractor exits 0 with a reply and the case fails here. A rewrite
+        # that validates the real input itself but keeps a call to the
+        # patched target on a constant in the same function still meets the
+        # error, so each case pins the whole stderr line by equality,
+        # rebuilt here from the fixtures exactly as the runner builds it:
+        # the exception type, the frame, every argument of the patched call
+        # (the format strings included) and the absence of any other text
+        # on the 1 line. Each of the 3 targets has rows with 2 different
+        # inputs, whose expected lines differ, so an extractor that prints
+        # the same line for both fails a row. The arguments of a call whose
+        # error is not the one printed are not checked. The expected
+        # argument tuples: the day parse_date
+        # passes to fromisoformat; the instant and the format string
+        # parse_instant passes to strptime; and the format string and the
+        # struct_time that reach time.strftime when publish_window_problem
+        # formats the instant in a refusal, each struct_time written out
+        # below as literal fields (both instants fall on a Sunday, day
+        # 319 of 2026, and the instant of the extractor has the zone
+        # datetime.timezone.utc, whose dst() is None, so its tm_isdst is
+        # -1), never
+        # built with the extractor: an expectation computed by
+        # parse_instant would follow a parse_instant whose instant drifts,
+        # so the drifted struct_time would pass these rows. When a
         # rewrite makes no call that this runner can fail, as when
         # parse_date checks the date with only int() and str.split, keeping
         # the case needs a runner change or a different design.
-        for label, target, kind, data, where in (
+        day = "2026-11-15"
+        now = "2026-11-15T23:55:00Z"
+        published_at = "2026-11-15T12:00:00Z"
+        instant_format = "%Y-%m-%dT%H:%M:%SZ"
+        now_fields = time.struct_time((2026, 11, 15, 23, 55, 0, 6, 319, -1))
+        for label, target, kind, data, where, call_args in (
             ("parse_date", "datetime.date.fromisoformat", "RuntimeError",
-             request("parse_date", "2026-11-15"), "parse_date"),
+             request("parse_date", day), "parse_date", (day,)),
+            ("parse_date, another day", "datetime.date.fromisoformat", "RuntimeError",
+             request("parse_date", "2026-11-16"), "parse_date", ("2026-11-16",)),
             ("publish_window", "time.strftime", "RuntimeError",
-             request("publish_window", expected="2026-11-15", now="2026-11-15T23:55:00Z"), "publish_window_problem"),
+             request("publish_window", expected=day, now=now),
+             "publish_window_problem", (instant_format, now_fields)),
             ("publish_window, a ValueError", "time.strftime", "ValueError",
-             request("publish_window", expected="2026-11-15", now="2026-11-15T23:55:00Z"), "publish_window_problem"),
+             request("publish_window", expected=day, now=now),
+             "publish_window_problem", (instant_format, now_fields)),
+            ("publish_window, another instant", "time.strftime", "RuntimeError",
+             request("publish_window", expected=day, now="2026-11-15T23:56:00Z"),
+             "publish_window_problem", (instant_format, time.struct_time((2026, 11, 15, 23, 56, 0, 6, 319, -1)))),
             ("confirm_published", "datetime.datetime.strptime", "RuntimeError",
-             request("confirm_published", expected="2026-11-15", published_at="2026-11-15T12:00:00Z"), "parse_instant"),
+             request("confirm_published", expected=day, published_at=published_at),
+             "parse_instant", (published_at, instant_format)),
+            ("confirm_published, another instant", "datetime.datetime.strptime", "RuntimeError",
+             request("confirm_published", expected=day, published_at=now),
+             "parse_instant", (now, instant_format)),
         ):
             with self.subTest(label):
                 proc = subprocess.run(
@@ -1123,8 +1203,9 @@ class JsonModeTest(unittest.TestCase):
                 )
                 self.assertEqual(proc.returncode, 6, proc.stderr)
                 self.assertEqual(proc.stdout, b"")
-                line = f"skill-release-date: internal error: {kind}('injected internal error in {where}')\n"
-                self.assertEqual(proc.stderr, line.encode("ascii"))
+                err = proc.stderr.decode("utf-8")
+                message = f"injected internal error in {where} from args={call_args!r} kwargs={{}}"
+                self.assertEqual(err, f"skill-release-date: internal error: {kind}({message!r})\n")
 
 
 class PatternPinTest(unittest.TestCase):
