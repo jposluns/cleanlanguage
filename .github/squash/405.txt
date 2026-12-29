@@ -7,7 +7,8 @@ Correct 6 public texts of the site (#405)
   page covers.
 - Disclosure, section 4: the exit-code list is in the daily check,
   not at the top of it, and states the full condition of a pass, not
-  of each other outcome; the examples that followed join that sentence.
+  of each other outcome; the examples that followed join that sentence,
+  3 of them limited to what the check reads.
 - Disclosure, section 4: a run that cannot verify the release names
   no forgotten update, so the sentence ends after "states".
 - Disclosure, evidence lines: section 1 gains a link to How the rules
