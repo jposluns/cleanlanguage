@@ -2106,7 +2106,7 @@ def run_case(lines: list, pinned: tuple, failures: list, codes: str = "", versio
     the marker appeared, since the reap of that job, or cleanup on a run this test signals, must
     have killed the child. serial
     lists command lines whose stubs become serial probe stubs: run with the arguments of a listed
-    line of that stub, a probe holds a shared nonblocking flock and records an acquire that the
+    line of that stub, a probe holds an exclusive nonblocking flock and records an acquire that the
     kernel refuses as an overlapping run. With
     full_stdout, the script's standard output is /dev/full, so its every write to it fails. With
     close_stdout_after, the script's standard output is a pipe that this test stops reading, and
