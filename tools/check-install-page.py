@@ -160,7 +160,11 @@ What it verifies
       differs from it on no line but line 3, which ends with
       ``PLUGIN_SENTENCE``. Each that stands once has the 1 shape of a
       card, compared whole (``CARD_SHAPE``): it stands directly in a
-      ``pre`` whose direct elements are exactly ``code``, ``button``; that
+      ``pre`` whose direct elements are exactly ``code``, ``button``; the
+      start tag of that ``button`` carries each attribute that
+      ``BLOCK_BUTTONS`` gives the block once and no other, in any order:
+      the class ``copy``, the type ``button``, ``data-copy`` with the id of
+      the block, its own ``aria-label``, and ``hidden`` with no value; that
       ``pre`` stands directly in an ``li`` whose direct elements are
       exactly ``h3``, ``p``, ``pre`` and that holds no other block so;
       and that ``h3`` holds no element and text (``own_text``) that is
@@ -168,9 +172,13 @@ What it verifies
       no ``h3`` but the 1 in the ``li`` of each block that stands so.
       Any other shape fails, a sound one too, on purpose: the page has
       this 1 shape, and a change of the shape changes this rule. So a 2nd
-      ``pre`` in a card, a link in its ``h3`` and the heading of the
+      ``pre`` in a card, a link in its ``h3``, its ``button`` with no
+      attribute and the heading of the
       Plugin or the Skill box as an ``h3`` fail where the outline follows
-      them.
+      them. The rule holds no more of a card than this, read as
+      ``html.parser`` gives it: not text directly in the ``li``, an emptied
+      ``p``, the 2 headings exchanged, a list in the ``p`` or the 2 cards
+      inside a ``button``.
    f. ``size_problems``: the download button, the 1 ``a`` with the id
       ``get``, says "Download the skill (S)" as ``own_text`` reads the text
       directly in it, each run of ASCII whitespace as 1 space. In the
@@ -1188,9 +1196,20 @@ PLUGIN_LINES = (("plugin-add", "/plugin marketplace add jposluns/plugins"),
 BLOCKS = ("say-chat", "say-code")
 BLOCK_LIMIT = 1500
 PLUGIN_SENTENCE = "Use the CleanLanguage plugin if it is installed; otherwise use the CleanLanguage skill."
-# The 1 shape of the card of a block, in the words of the 2 messages on it; block_problems() compares the tags.
-CARD_SHAPE = ("directly in a pre whose direct elements are exactly code, button, that pre directly in an li of the "
-              "block's own whose direct elements are exactly h3, p, pre")
+# The attributes of the Copy button of each block, as the built page writes them and html.parser reads them, None
+# for 1 without a value (block_problems).
+BLOCK_BUTTONS = {
+    "say-chat": (("class", "copy"), ("type", "button"), ("data-copy", "say-chat"),
+                 ("aria-label", "Copy the block for your instructions"), ("hidden", None)),
+    "say-code": (("class", "copy"), ("type", "button"), ("data-copy", "say-code"),
+                 ("aria-label", "Copy the block for CLAUDE.md or AGENTS.md"), ("hidden", None)),
+}
+# The 1 shape of the card of a block, in the words of the 2 messages on it; block_problems() compares the tags and
+# the attributes of the button.
+CARD_SHAPE = ("directly in a pre whose direct elements are exactly code, button, that button with exactly the "
+              "attributes that BLOCK_BUTTONS gives the block, each once (class copy, type button, data-copy with the "
+              "block's id, its aria-label, and hidden with no value), that pre directly in an li of the block's own "
+              "whose direct elements are exactly h3, p, pre")
 # The full instruction file, whose size in KB the page states, and the 2 shorter ones, each with the most characters
 # that it may hold, which the page states too (size_problems).
 FULL_FILE = "cleanlanguage-instructions.md"
@@ -2721,8 +2740,10 @@ def block_problems(where: str, parser: PageParser) -> list[str]:
     the second differs from the first, a line that only 1 of them has included; or, where no such line differs, a
     line 3 of the second that does not end with PLUGIN_SENTENCE, with a message of its own where both have the same
     line 3. And the cards, 1 shape compared whole: each block whose id is on exactly 1 element and that does not stand
-    as CARD_SHAPE says, in an li in which no block before it in BLOCKS stands so, or whose h3 there holds an element or
-    no text that has_visible_text() reads as visible; and each h3 of the page not directly in the li of such a block.
+    as CARD_SHAPE says, the start tag of that button with each attribute that BLOCK_BUTTONS gives the block once and
+    no other, in any order, in an li in which no block before it in BLOCKS stands so, or whose h3 there holds an
+    element or, directly in it (own_text), no text but whitespace and characters of UNSEEN; and each h3 of the page
+    not directly in an li in which a block stands so.
     Any other shape, a sound one too, fails on purpose: the page has this 1 shape, and a change of it changes this rule."""
     problems: list[str] = []
     texts: list[str] = []
@@ -2740,13 +2761,15 @@ def block_problems(where: str, parser: PageParser) -> list[str]:
         pre = by_order.get(found[0]["parent"])
         card = by_order.get(pre["parent"]) if pre else None
         if ([(box["tag"], [element["tag"] for element in held[box["order"]]]) for box in (card, pre) if box]
-                == [("li", ["h3", "p", "pre"]), ("pre", ["code", "button"])] and card["order"] not in cards):
+                == [("li", ["h3", "p", "pre"]), ("pre", ["code", "button"])] and card["order"] not in cards
+                and Counter(held[pre["order"]][1]["written"]) == Counter(BLOCK_BUTTONS[name])):
             cards.append(card["order"])
             heading = held[card["order"]][0]
             if not held.get(heading["order"]) and has_visible_text(own_text(parser, heading)):
                 continue
         problems.append(f"{where}: the card of {name} has another shape than the 1 that rule e takes: {name} "
-                        f"{CARD_SHAPE}, that h3 with no element in it and with text that reads as visible.")
+                        f"{CARD_SHAPE}, that h3 with no element in it and with text directly in it that is more "
+                        "than whitespace and characters of UNSEEN.")
     problems += [f"{where}: the h3 that says {own_text(parser, element)!r} is 1 too many: the page may hold an h3 "
                  f"only directly in the li of a block ({' or '.join(BLOCKS)}) that it holds once and that stands "
                  f"{CARD_SHAPE}." for element in parser.elements if element["tag"] == "h3" and element["parent"] not in cards]

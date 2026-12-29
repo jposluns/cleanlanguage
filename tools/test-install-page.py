@@ -615,7 +615,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "3bbef27fd91d788ca6c4c9adbc7bfe5939044743fea5d0aeaddec7c987dbff29"
+GATE_SHA256 = "af44b2cf7f4fed73797b6b04f7ff1a27a4b1968cba65f40f80390cdf83a92984"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -775,12 +775,15 @@ BLOCK_SIZE = "say-chat holds 1,501 characters, more than 1,500."
 BLOCK_LINE = ("say-code differs from say-chat on line {}, or has no line 3 that ends with the plugin sentence; only "
               "line 3 may differ")
 BLOCK_SAME = "line 3 of say-code is the same as line 3 of say-chat; it must end with the plugin sentence"
-CARD_SHAPE = ("directly in a pre whose direct elements are exactly code, button, that pre directly in an li of the "
-              "block's own whose direct elements are exactly h3, p, pre")
+CARD_SHAPE = ("directly in a pre whose direct elements are exactly code, button, that button with exactly the "
+              "attributes that BLOCK_BUTTONS gives the block, each once (class copy, type button, data-copy with the "
+              "block's id, its aria-label, and hidden with no value), that pre directly in an li of the block's own "
+              "whose direct elements are exactly h3, p, pre")
 H3_BOX = ("the h3 that says {!r} is 1 too many: the page may hold an h3 only directly in the li of a block (say-chat "
           f"or say-code) that it holds once and that stands {CARD_SHAPE}.")
 OTHER_SHAPE = ("the card of {0} has another shape than the 1 that rule e takes: {0} " + CARD_SHAPE
-               + ", that h3 with no element in it and with text that reads as visible.")
+               + ", that h3 with no element in it and with text directly in it that is more than whitespace and "
+               "characters of UNSEEN.")
 BUTTON_SIZE = "the button says "
 NO_BUTTON = "a elements with the id get, not 1, the download button"
 HOSTED = "the hosted zip of release"
@@ -1544,6 +1547,32 @@ def follow(old: str, new: str, line: str, written: str):
     return both(edit(PAGE, old, new), edit(OUTLINE, line, written))
 
 
+def button_cases() -> list[tuple]:
+    """5 cases for each of the 2 blocks, the outline following each: the start tag of its Copy button with no
+    attribute, with the data-copy of the other block, without its type, without its class, and with aria-pressed, 1
+    attribute more, which the page gives another button. Each states its whole set of problems: the 2 of rule e, on
+    the card and on its h3; with the data-copy of the other block the 2 of rule d too; and in the last 3, where the
+    button hides and is not the button of the gate's MAY_HIDE, that of rule j too. The attributes are written out
+    here, not read from the gate, so that a change to the gate's BLOCK_BUTTONS fails a case."""
+    cases: list[tuple] = []
+    for name, other, block, heading, label in (
+            ("say-chat", "say-code", "chat", "In a chat assistant", "Copy the block for your instructions"),
+            ("say-code", "say-chat", "code", "In a code project", "Copy the block for CLAUDE.md or AGENTS.md")):
+        tag = f'button class="copy" type="button" data-copy="{name}" aria-label="{label}" hidden'
+        for words, written, more in (
+                ("with no attribute", "button", ()),
+                ("with the data-copy of the other block", tag.replace(f'"{name}"', f'"{other}"'),
+                 (COPY_TWICE, COPY_TEXT)),
+                *((words, written, (f"<{written}" + HIDES,)) for words, written in (
+                    ("without its type", tag.replace(' type="button"', "")),
+                    ("without its class", tag.replace(' class="copy"', "")),
+                    ("with 1 attribute more, aria-pressed", tag + ' aria-pressed="false"')))):
+            cases.append((f"the Copy button of the {block} block {words}, the outline following",
+                          follow(f"<{tag}>", f"<{written}>", f". 4 {tag}\n", f". 4 {written}\n"),
+                          (1, (OTHER_SHAPE.format(name), H3_BOX.format(heading), *more))))
+    return cases
+
+
 def respan(relative: str, start: str, end: str, change):
     """Write change(part) over the part of a file of the copy from the first start to the first end after it, end
     included (span_of())."""
@@ -2055,7 +2084,7 @@ CASES = [
              f"the Copy button for plugin-add would copy {PLUGIN_ADD!r}; it must copy {PLUGIN_GET!r}, " + COPY_TEXT))),
     ("a Copy button naming an id that no element carries, the outline following",
         follow('data-copy="say-code"', 'data-copy="say-gone"', 'data-copy="say-code"', 'data-copy="say-gone"'),
-        (1, (COPY_NO_ID.format("say-gone", 0),))),
+        (1, (COPY_NO_ID.format("say-gone", 0), OTHER_SHAPE.format("say-code"), H3_BOX.format("In a code project")))),
     # The id that a Copy button names stands on exactly 1 element, and that 1 outside every element of INERT_ELEMENTS:
     # here 1 element carries plugin-add, in a noscript, and then 2 do, the page's own and a copy in a noscript.
     ("the first plugin line in a noscript",
@@ -2567,9 +2596,10 @@ CASES = [
     # The 10 rules run 2 times, on the whole page and on the div.doc that check 1 pins alone (the gate's doc_view()),
     # so what a rule asks to be on the page stands in that div.doc: a copy in header.mast or after main, which the
     # outline does not read, does not stand in for it. A problem that only the 2nd run gives starts with DOC_ALONE.
-    # 8 pages that hide such a copy outside div.doc, 5 of which the 1st run passes: the 2 plugin lines in
-    # header.mast and after main, the 2 hash commands, the chat id with the where and always ids, for which no rule
-    # asks, and the plugin id. On the 2 blocks after main the 1st run of rule e names the 2 cards that they left. On
+    # Pages that hide such a copy outside div.doc. The 1st run passes these: the 2 plugin lines in header.mast and
+    # after main, the 2 hash commands, a page of the published state only, the chat id with the where and always
+    # ids, for which no rule asks, and the plugin id. On the 2 blocks after main the 1st run of rule e names the 2
+    # cards that they left. On
     # the other 2, a row that offers Gemini the instruction file and the copilot id on a row, the 1st run of rule b
     # names 2 rows of 1 name, and check 8 the tr, which stands in a span.
     ("the 2 plugin lines, without Copy buttons, in spans with the class vh in header.mast, the outline following",
@@ -2630,7 +2660,8 @@ CASES = [
         both(follow('<li id="plugin">', "<li>", '. 2 li id="plugin"\n', ". 2 li\n"),
              edit(PAGE, MAST, MAST + '<p class="vh" id="plugin"></p>')),
         (1, (DOC_ALONE + "the link #plugin" + NO_ID,))),
-    # 1 page for each rule, a to j, whose part stands only outside div.doc. Rule a asks for no link, so the 2nd run
+    # 1 page for each rule, a to j, that of rule g in the published state only, whose part stands only outside
+    # div.doc. Rule a asks for no link, so the 2nd run
     # adds nothing to it: a zip link of another version in the footer fails by the 1st run, on the whole page. Each
     # other page fails by the 2nd run, and 5 of them by the 1st too: the element that a Copy button names (rule d),
     # the block outside its card and the h3 of the card that it left (e), the download button (f), a fold (h) and the list of
@@ -2777,8 +2808,9 @@ CASES = [
     # The headings of the 2 cards under Keep it on are h3 from baseline 1.20.0, and those of the Plugin and the Skill
     # card stay h2: the outline holds each, PAGE_TAGS holds no h4, and PAGE_ATTRIBUTES gives an h3 no attribute. Rule e
     # holds the 1 shape of a card whole, whatever the outline says: each block that the page holds once stands as
-    # CARD_SHAPE says, no block before it in that li, the h3 of that li holds no element and text that reads as
-    # visible, and the page holds no h3 but those of these li. Any other shape fails. OTHER_SHAPE names a block whose
+    # CARD_SHAPE says, no block before it in that li, the h3 of that li holds no element and, directly in it, text
+    # that is more than whitespace and characters of UNSEEN, and the page holds no h3 but those of these li. Any other
+    # shape fails. OTHER_SHAPE names a block whose
     # card has another shape, and H3_BOX an h3 that is 1 too many.
     ("the heading In a chat assistant back as an h2", edit(PAGE, "<h3>In a chat assistant</h3>", "<h2>In a chat assistant</h2>"),
         (1, ("of tools/install-page-outline.txt expects 3 h3; the page gives 3 h2.", OTHER_SHAPE.format("say-chat")))),
@@ -2873,8 +2905,9 @@ CASES = [
                '. 4 button class="copy" type="button" data-copy="say-chat" aria-label="Copy the block for your '
                'instructions" hidden\n. 5 "Copy"\n', ""),
         (1, (OTHER_SHAPE.format("say-chat"), H3_BOX.format("In a chat assistant")))),
-    # The id of the code block on the Copy button of the chat block: each stands directly in the same pre, and only
-    # the li of its own refuses the 2nd.
+    # The id of the code block on the Copy button of the chat block: each stands directly in the same pre. Before rule
+    # e compared the attributes of that button, only the li of its own refused the 2nd; that id is 1 attribute more,
+    # which refuses both.
     ("the id say-code on the Copy button of the chat block, the outline following",
         both(follow('<code id="say-code" ', "<code ", '. 4 code id="say-code" ', ". 4 code "),
              follow('<button class="copy" type="button" data-copy="say-chat"',
@@ -2882,6 +2915,9 @@ CASES = [
                     '. 4 button class="copy" type="button" data-copy="say-chat"',
                     '. 4 button id="say-code" class="copy" type="button" data-copy="say-chat"')),
         (1, OTHER_SHAPE.format("say-code"))),
+    # The attributes of the Copy button of each block, which rule e compares as a whole: 10 pages, the outline
+    # following each (button_cases()). Before the rule compared them, such a button with no attribute passed the gate.
+    *button_cases(),
     ("the heading Skill as an h3", edit(PAGE, "<h2>Skill</h2>", "<h3>Skill</h3>"),
         (1, ("of tools/install-page-outline.txt expects 3 h2; the page gives 3 h3.", H3_BOX.format("Skill")))),
     ("the heading Skill as an h3, the outline following",
