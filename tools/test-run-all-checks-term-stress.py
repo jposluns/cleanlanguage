@@ -57,7 +57,7 @@ TERM reached can end before the first look after it, so this test cannot
 know which of the 2 it sees. It then checks what holds for both: the
 repeated message above, a scratch TMPDIR that still holds something, and an
 exit status other than 0 and 1, the only 2 with which the script ends by
-itself, each fail the attempt. An attempt that passes those 3 checks is
+itself, each fail the attempt. Every such attempt, failed or not, is
 counted apart as doubtful, never as a pass, so a signal path that fails
 fast with status 0 or 1 is neither counted as good nor dropped. The summary
 names the skipped and the doubtful attempts with their exit statuses, and a
@@ -368,6 +368,7 @@ def one_attempt(tree: Path, scratch: Path, failures: list, skipped: list,
 
 
 def main() -> int:
+    signal.signal(signal.SIGTERM, note_term)
     script = Path(sys.argv[1]) if len(sys.argv) > 1 else (
         Path(__file__).resolve().parent / "run_all_checks.sh")
     attempts = int(sys.argv[2]) if len(sys.argv) > 2 else 40
@@ -375,7 +376,6 @@ def main() -> int:
     failures: list = []
     skipped: list = []
     doubtful: list = []
-    signal.signal(signal.SIGTERM, note_term)
     stop_at = time.monotonic() + budget
     done = 0
     ended = f"the attempt cap of {attempts}"

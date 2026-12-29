@@ -13,23 +13,22 @@ name: Orchestration registry
 # script, then drive the real hook with each stage-2 arming key against a contrast without
 # that key, together with the project orch_doctor tool, and feed the vendored gate_weakening hook
 # write-then-run commit probes held as JSON payload data (tools/test-gate-weakening-probes.py),
-# which it must deny. Each is its own named step, so a run
-# that omits one is visible in the step list, not only in the overall colour. A lint step
-# fails when a comment or docstring in these sources, the workflows, the 2 launch scans,
-# tools/check-release-checksum-live.py, tools/test-release-checksum-live.py,
-# tools/test-skill-release-date.py, tools/build-changelog.py, tools/test-build-changelog.py or
-# tools/test-no-private-references.py, or any line of CHANGELOG.md, names a
-# review round or a finding id instead of stating its reason, and when a line of a tracked file
-# under tools/, site-src/ or .github/ matches
-# one of the history patterns that the lint lists, such as the word round or rounds, in any
-# case, then any run of hyphens or white space, or none, an optional number sign and a
-# number, exempt where a letter or a decimal continuation follows as the lint states, the
-# word finding or findings, in any case, 1 space, an optional number sign and a digit, or
-# DISCOVERY or VERIFY in capitals, then optionally 1 space and the word round or rounds in
-# lower case, then a hyphen or 1 space, an optional number sign and a digit, or one of the 2
-# backlog probes, read case-insensitively with their words separated by 1 space, apart from
-# the fixture lines of the lint itself, the lines of its marked fixture assignments that hold
-# no comment; a line of such an assignment that holds a comment is read, comment included,
+# which it must deny. Each is its own named step, so a run that omits one is visible in the step
+# list, not only in the overall colour. A lint step fails when a comment or docstring in these
+# sources, the workflows, the 2 launch scans, tools/check-release-checksum-live.py,
+# tools/test-release-checksum-live.py, tools/test-skill-release-date.py,
+# tools/build-changelog.py, tools/test-build-changelog.py or
+# tools/test-no-private-references.py, or any line of CHANGELOG.md, names a review round or a
+# finding id instead of stating its reason, and when a line of a tracked file under tools/,
+# site-src/ or .github/ matches one of the history patterns that the lint lists, such as the
+# word round or rounds, in any case, then any run of hyphens or white space, or none, an
+# optional number sign and a number, exempt where a letter or a decimal continuation follows as
+# the lint states, the word finding or findings, in any case, 1 space, an optional number sign
+# and a digit, or DISCOVERY or VERIFY in capitals, then optionally 1 space and the word round or
+# rounds in lower case, then a hyphen or 1 space, an optional number sign and a digit, or one of
+# the 2 backlog probes, read case-insensitively with their words separated by 1 space, apart
+# from the fixture lines of the lint itself, the lines of its marked fixture assignments that
+# hold no comment; a line of such an assignment that holds a comment is read, comment included,
 # and one that holds any other token of a statement, such as a semicolon or a second
 # statement, fails; a line that names a review pass or a finding by number in a phrasing, or
 # with a separator before its number, that no history pattern matches passes, such as
@@ -64,28 +63,28 @@ name: Orchestration registry
 # .claude/rules/external/verifier-panel.md, which the check does not read.
 #
 # A further step (tools/test-no-worker-identifiers.py) reads every candidate address around
-# every at sign of the stored blob of each tracked entry, which the index names and git cat-file
-# gives, never the working copy, and of each tracked path name. 2 exemptions, each tested on
-# a candidate folded to lower case: (1) the candidate is exactly the maintainer's address; (2)
-# the domain of the candidate is reserved for documentation: its last label is invalid, test, or
-# example, or it is, or ends with a dot and then, example.com, example.org, or example.net. An
-# at sign passes only when every candidate that the scan reads at it is exempt, under either
-# exemption, or when it lies in a file on a line that the reviewed exact-line allowlist holds
-# for that file; a path name has no allowlist. So an address at mail.corp.example.com fails,
-# since mail.corp is not reserved. Only a hit in the content of a file, or in the stored target
-# text of a tracked symbolic link, names a line: the file or link, the line number, and a digest
-# of the match. A hit in a path name names no line, only a digest
+# every at sign of the stored blob of each tracked entry (a submodule has none), which the index
+# names and git cat-file gives, never the working copy, and of each tracked path name. 2
+# exemptions, each tested on a candidate folded to lower case: (1) the candidate is exactly the
+# maintainer's address; (2) the domain of the candidate is reserved for documentation: its last
+# label is invalid, test, or example, or it is, or ends with a dot and then, example.com,
+# example.org, or example.net. An at sign passes only when every candidate that the scan reads
+# at it is exempt, under either exemption, or when it lies in a file on a line that the reviewed
+# exact-line allowlist holds for that file; a path name has no allowlist. So an address at
+# mail.corp.example.com fails, since mail.corp is not reserved. Only a hit in the content of a
+# file, or in the stored target text of a tracked symbolic link, names a line: the file or link,
+# the line number, and a digest of the match. A hit in a path name names no line, only a digest
 # of the path name and of the match; a stale allowlist entry names its file, its position, and a
 # digest of its text; and a fail-closed failure names no line and no digest of a match. No
 # failure holds the text of a match, and a path whose name holds a match is named only by a
 # digest of the path name.
 #
 # A further step (tools/test-no-private-references.py) reads the stored blob of each tracked
-# entry, as the index names it and git cat-file gives it, never the working copy, and the name of
-# each tracked path, and fails on each line and each path name that holds a form of the refused
-# set that PRIVATE_REFERENCE of tools/release-notes-text.py reads, a reference to the private
-# records of the work, and on each such form split across a line break. It names the path, the
-# number of the form and, for a form in a blob, the line,
+# entry (a submodule has none), as the index names it and git cat-file gives it, never the
+# working copy, and the name of each tracked path, and fails on each line and each path name
+# that holds a form of the refused set that PRIVATE_REFERENCE of tools/release-notes-text.py
+# reads, a reference to the private records of the work, and on each such form split across a
+# line break. It names the path, the number of the form and, for a form in a blob, the line,
 # never the text it matched, and a path whose name holds a form is named only by a digest of the
 # path name. Its own exemption list names each exempt file, 1 exact path that holds a form
 # today, and its reason; it reads the stored blob of each exempt file only to fail on an
