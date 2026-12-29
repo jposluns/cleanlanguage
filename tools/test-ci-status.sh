@@ -1892,7 +1892,8 @@ for app_id in '"85455"' true false 85455.0 85455e0 '[]' '{}' '[85455]'; do
 done
 # The app part of a required run, crossed as a matrix rather than case by case:
 # container class (absent, null, other type, object), slug class (absent, null,
-# the exact github-actions slug, near forms with a case or whitespace change),
+# the exact github-actions slug, near forms with a case or whitespace change,
+# and, with 2 ids only, the number 7),
 # id class (absent, null, the github-actions app id 15368, another integer,
 # zero, an integer above 2 to the 63, a negative integer, a numeric string,
 # either boolean, a float), and the position of the run in the reading (first,
@@ -1925,16 +1926,16 @@ done
 # digits is accepted, and a longer one fails the parse of the whole
 # response, which read_checks reports as an unparseable check-runs payload
 # (exit 3): a fail-closed result that neither header states, pinned on both
-# sides by the limit case after the matrix. Last, the fail-closed reading in
+# sides by the limit cases after the matrix. Last, the fail-closed reading in
 # read_checks rejects an app that is neither an object nor null (it must
 # not coerce to a null slug), a rule the ci-status.py header carries only
 # in its general phrase "any field of the wrong type", whose parenthetical
-# list does not name the app member. In every case of the matrix each of the 6
+# list does not name the app member. In every case of the pos loop each of the 6
 # runs is completed with success, only the app part of the Plugin manifests run
-# varies and the base is main. At every position: the exact slug with an absent
+# varies at each position and the base is main. There, the exact slug with an absent
 # or null id or 1 of the 5 integer ids below, none over 19 digits, reads green
 # (exit 0); no app, a null app, or an absent, null or near slug with 1 of those
-# 7 ids, reads pending (exit 2) and names Plugin manifests as not registered;
+# 7, reads pending (exit 2) and names Plugin manifests as not registered;
 # and an app of another type, 1 of the 4 other ids under any slug of the slug
 # loop, or the slug 7 with either of its 2 ids, is unreadable (exit 3).
 # app_matrix_runs APP POS: the 5 required checks and CF, green, with the Plugin
@@ -2010,6 +2011,16 @@ for pos in first mid last; do
     "$(app_matrix_runs "$(app_part 7 '"15368"')" "$pos")" 3 \
     "$read_failed: check run app.id is not an integer"
 done
+# 2 near-slug cases outside that loop. The full-width form, which near_pm
+# serves with no id, carries the id 15368 here. And a run under a near slug is
+# not a required run, so its conclusion skipped passes like that of any run
+# that is not required: the reading is pending and names the check, not red.
+CASE_NEEDLE="required check(s) Plugin manifests not registered" \
+  run_case "app matrix: full-width near slug with the id [15368] on the first required run -> not green" \
+  "$(app_matrix_runs "$(app_part '"\uff47ithub-actions"' 15368)" first)" "" "" 2
+CASE_NEEDLE="required check(s) Plugin manifests not registered" \
+  run_case "app matrix: near slug [GitHub-Actions] with the id [15368] on a run concluding skipped -> not green, not red" \
+  "$(runs '{"status":"completed","conclusion":"skipped","name":"Plugin manifests","app":{"slug":"GitHub-Actions","id":15368}}' "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF")" "" "" 2
 # The exact-slug rule covers every required check, not only Plugin manifests:
 # each of the other 4 required runs, once with a near slug and the integer id
 # 15368, does not count, so the reading is pending and names that check.
@@ -2040,7 +2051,7 @@ CASE_NEEDLE="required check(s) Plugin manifests not registered" \
   run_case "app matrix: near slug [GitHub-Actions] with the id [15368] on page 2 of 2 -> not green" \
   "$(runs "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF")
 $(runs "$PM_PAGE2_NEAR")" "" "" 2
-# The limit case: the size bound on an accepted integer id, pinned on both
+# The limit cases: the size bound on an accepted integer id, pinned on both
 # sides, at 1 position, by 2 runs of the gate, since a run gives 1 verdict.
 # The bound is not a rule of ci-status.py: it is the limit of the Python
 # that runs the gate on converting a decimal string to an integer, 4300
@@ -4606,7 +4617,7 @@ run_final_reap_case "gh exiting 0 with a red reading just before the kill at the
 # repo view starts, including the clock read in infer_repo, have 30 seconds
 # before the deadline. The gate's time name is replaced by one whose time() and
 # monotonic() are the real clocks plus a shift: once that wait has seen gh repo
-# view end, time.time and time.monotonic read 30 seconds ahead, so the gate, at
+# view end, both read 30 seconds ahead, so the gate, at
 # its next clock read, finds the deadline passed and kills and reaps gh at once
 # through its own code, and the case does not wait out the window. Because gh
 # repo view has ended on its own before the kill, it is not a call the deadline

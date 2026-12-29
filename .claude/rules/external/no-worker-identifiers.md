@@ -44,16 +44,17 @@ decision before it may appear. Read `ALLOWLIST` and the comments on it in
 `tools/test-no-worker-identifiers.py` before you add, change, or remove an entry.
 
 Mechanical coverage: `tools/test-no-worker-identifiers.py` enforces the email class of this
-rule on the stored blob of every tracked file, the vendored trees included, and on the whole
-name of every tracked path, its folder names included, with no allowlist for path names. It
-fails the Orchestration registry workflow and `tools/run_all_checks.sh` on a hit, and fails
-closed, never with a skip. No failure holds the matched text or the line. The module
-docstring of the suite holds the detail of the scan: what it reads, the closed set of
-spellings that it catches and examples of spellings that pass, what each failure names, the
-fail-closed failures, the full residual, and the accepted false failures with their examples.
-Read that docstring in full before you change the scan, its tests, `ALLOWLIST`, or this rule;
-before you judge whether the scan reads some content or catches a spelling of an address;
-before you rely on a green run; and before you act on a failure of the scan.
+rule on the stored blob of every tracked file (a submodule has none), the vendored trees
+included, and on the whole name of every tracked path, its folder names included, with no
+allowlist for path names. It fails the Orchestration registry workflow and
+`tools/run_all_checks.sh` on a hit, and fails closed, never with a skip. No failure holds the
+matched text or the line. The module docstring of the suite holds the detail of the scan:
+what it reads, the closed set of spellings that it catches and examples of spellings that
+pass, what each failure names, the fail-closed failures, the full residual, and the accepted
+false failures with their examples. Read that docstring in full before you change the scan,
+its tests, `ALLOWLIST`, or this rule; before you judge whether the scan reads some content or
+catches a spelling of an address; before you rely on a green run; and before you act on a
+failure of the scan.
 
 Residual: the scan catches the email class only, and within it only the closed set of
 spellings that the module docstring of the suite lists. A seat label, a bare account handle,
