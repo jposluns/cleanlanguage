@@ -54,14 +54,26 @@ What it verifies
    there is not read today; the folder is checked so that it holds no file
    the pin does not list. A subfolder there is not refused as such: an empty
    one passes, and a file in one is reported as unpinned.
-5. The pin holds these files of the README's runtime and licence set
-   (``REQUIRED``): the 3 stylesheets, 5 of the README's 6 scripts (this site
-   leaves out ``matrix.js``, by the owner's decision), ``LICENSE``,
-   ``NOTICE.md`` and
+5. The keys of the pin are exactly the set that this site copies from the
+   version. That set is ``REQUIRED`` and every file that the version's
+   ``SHA256SUMS`` lists under ``fonts/`` or ``marks/``
+   (``WHOLE_FOLDERS``), apart from a name that ends in ``.ico`` in any
+   letter case. ``REQUIRED`` holds the 3 stylesheets, 4 of the README's 6
+   scripts, ``LICENSE`` and ``NOTICE.md`` (``TOP_FILES``),
    ``marks/NOTICE.md``, the 9 logos in ``LOGOS`` under ``logos/``, and every
-   build tool key in ``TOOLS``, so a copy that drops one, such as ``rail.js``,
-   ``logos/vendorreplies.png`` or ``.baseline/build_card.js``, fails even
-   when the files present match.
+   build tool key in ``TOOLS``. So a copy that drops one, such as
+   ``rail.js``, ``logos/vendorreplies.png``, ``.baseline/build_card.js`` or
+   a font taken out of the pin and the folder together, fails even when the
+   files present match, and so does any other pinned key. The font fails
+   only while ``.baseline/SHA256SUMS`` lists it: the gate holds no digest
+   of that list (see below), so a font taken out of the pin, the folder and
+   ``SHA256SUMS`` together passes. This site leaves
+   out ``matrix.js``, by the owner's decision, and ``select.js``, which no
+   page loads (``LEFT_OUT``): each fails when it is pinned, and when an
+   entry of its name stands at the top level of the copy folder.
+   ``LEFT_OUT`` names top-level files only: a file of either name that
+   ``SHA256SUMS`` lists under ``fonts/`` or ``marks/`` is in the set like
+   any other file there.
 6. The pin's version is the version that ``SHA256SUMS`` belongs to:
    ``SHA256SUMS`` lines carry no version, so the gate reads it from the
    version's own README, copied unserved to ``.baseline/README.md``, which
@@ -140,7 +152,9 @@ Exit codes:
   0  every copied file matches the pin
   1  a file drifted, is missing, is extra, or disagrees with SHA256SUMS; a
      file of the runtime and licence set, a logo in LOGOS or a build tool
-     is not pinned; a pinned logo is not in LOGOS; a pinned key or a copied
+     is not pinned; a file that SHA256SUMS lists under fonts/ or marks/ is
+     not pinned; a pinned key is outside the set of check 5; a script in
+     LEFT_OUT stands at the top level of the copy folder; a pinned logo is not in LOGOS; a pinned key or a copied
      file under the copy folder is an .ico file; a
      file or link under site/ has a pinned build tool's file name; a
      checked folder is a link or not a folder, or a link is under site/ or
@@ -235,11 +249,19 @@ CARD_FONTS = Path(".baseline/card-fonts")
 # among them. An absent one is reported later: the pin's folder and site/ as unreadable (exit 3), the font folder as
 # each pinned file in it missing.
 FOLDERS = (PIN.parent, CARD_FONTS, Path("site"))
-REQUIRED = [
-    PREFIX + name
-    for name in ("baseline.css", "palettes.css", "fonts.css", "copy.js", "select.js", "search.js", "rail.js",
-                 "scheme.js", "LICENSE", "NOTICE.md", "marks/NOTICE.md")
-] + [LOGO_PREFIX + name for name in LOGOS] + list(TOOLS)
+# The top-level files of the version that the site copies (check 5); tools/copy-baseline.py copies no other top-level
+# file of the version into the copy folder. It does not refuse a version for lacking 1 of these: this gate refuses the
+# copy.
+TOP_FILES = ("baseline.css", "palettes.css", "fonts.css", "copy.js", "search.js", "rail.js", "scheme.js", "LICENSE",
+             "NOTICE.md")
+# The top-level scripts of the version that no page of this site loads: neither pinned nor present at the top level of
+# the copy (check 5), and never copied by tools/copy-baseline.py. Each name is matched at the top level only: a file of
+# that name that SHA256SUMS lists under fonts/ or marks/ is copied and pinned like any other file there.
+LEFT_OUT = ("matrix.js", "select.js")
+# The folders of the version that the site copies whole, apart from any .ico file (check 5).
+WHOLE_FOLDERS = ("fonts/", "marks/")
+REQUIRED = ([PREFIX + name for name in (*TOP_FILES, "marks/NOTICE.md")]
+            + [LOGO_PREFIX + name for name in LOGOS] + list(TOOLS))
 
 # Each value these validate is matched whole with fullmatch(): "$" also matches before a final newline, so match()
 # would accept a value that ends in one.
@@ -439,6 +461,14 @@ def document_problems(root: Path, version: str, published: dict[str, str]) -> li
     return problems
 
 
+def expected_keys(published: dict[str, str]) -> set[str]:
+    """The keys that the pin holds for a version whose SHA256SUMS lists the names in published (check 5): REQUIRED
+    and every listed file under fonts/ or marks/ whose name does not end in .ico in any letter case."""
+    whole = {PREFIX + name for name in published
+             if name.startswith(WHOLE_FOLDERS) and not name.casefold().endswith(ICO)}
+    return set(REQUIRED) | whole
+
+
 def check(root: Path) -> list[str]:
     problems = folder_problems(root)
     if problems:
@@ -477,9 +507,16 @@ def check(root: Path) -> list[str]:
         if hashlib.sha256(read_bytes(target)).hexdigest() != digest:
             problems.append(f"{label} differs from its pinned digest; never edit a copied file.")
 
-    for path in REQUIRED:
-        if path not in files:
-            problems.append(f"{path} is part of the baseline's runtime and licence set but is not pinned.")
+    expected = expected_keys(published)
+    for path in sorted(expected - set(files), key=lambda key: (key not in REQUIRED, key)):
+        problems.append(f"{path} is part of the baseline's runtime and licence set but is not pinned.")
+    for path in sorted(set(files) - expected):
+        problems.append(f"{path} is pinned, but it is not part of the set this site copies from the version "
+                        "(check 5); the pin holds exactly that set.")
+    for name in LEFT_OUT:
+        if os.path.lexists(out / PREFIX / name):
+            problems.append(f"{shown}/{PREFIX}{name} is copied, but no page of this site loads {name} (LEFT_OUT); "
+                            "the copy never holds it.")
     for path in sorted(files):
         if path.startswith(LOGO_PREFIX) and path[len(LOGO_PREFIX):] not in LOGOS:
             problems.append(f"{path} is pinned, but it is not 1 of the logos the site's pages load (LOGOS); copy "

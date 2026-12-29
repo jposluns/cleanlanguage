@@ -230,7 +230,6 @@ f7ba1a0e47be5e63 baseline.css: table.sticky-col thead th:first-child
 460847c4fc015ae8 baseline.css: table.matrix td
 508afff4b2a43b5a baseline.css: table.matrix td code
 251159b8a0f8a86b baseline.css: table.matrix td a
-a4995154feeddc01 baseline.css: td .sub
 561ff85b50f11cfd baseline.css: col.r6
 fb65f28c2c35aba9 baseline.css: col.r8
 3a6ea7e5494a8a36 baseline.css: col.r10
@@ -339,6 +338,26 @@ dad003411f32d472 baseline.css: .boxes
 4a1171e28dbfd0c3 baseline.css: .boxes h3
 db1688c503cd993f baseline.css: .boxes-numbered > li
 3dc18c16a24fca32 baseline.css: .boxes-numbered > li::before
+38c3e1e629f8fe00 baseline.css: .boxes.choices
+985f79de9a7a8cc9 baseline.css: .choices > li
+48e34330f75ec344 baseline.css: .doc .choices :is(h2, h3)
+c0564b32d7fc4a37 baseline.css: .choices p
+8821af126e8a9e26 baseline.css: .choices .oneline
+728ebfc6fcd99c6e baseline.css: .choices .oneline .copy
+be7d10cd6bb2baa6 baseline.css: .choices .asktext
+8929b8c98ccf34a3 baseline.css: .choices .asktext code
+c1b16b645eec5c9b baseline.css: .choices .asktext .copy
+80de4eac3b95ea0b baseline.css: .choices .btn.inline
+8540de1892ac92b0 baseline.css: .choices .btn.inline:hover
+75f7f16f2269d1d0 baseline.css: .where
+4863b537613ff35e baseline.css: .where thead th:first-child
+9ef028595a0a5af9 baseline.css: .where thead th:nth-child(2)
+9fdf424129e8d868 baseline.css: .where tbody th
+7536fc94a81d933c baseline.css: .where td:first-child
+b2571bf0a8eed205 baseline.css: @media (max-width: 600px) { .where :is(th, td):not(:last-child)
+e899466f29fdc179 baseline.css: @media (max-width: 600px) { .where th
+a92e69ee4c8a4d6a baseline.css: @media print { .choices .asktext code
+a16e5ce0d6b38e34 baseline.css: @media print { .choices .btn.inline
 e539215ba71a42cf baseline.css: :where(:root)
 20f40459b8797e12 baseline.css: .banner picture, .banner img
 3844404fe10e17d0 baseline.css: .banner img
@@ -445,9 +464,9 @@ a5503b617dfd95a8 baseline.css: .note > div
 1f5a0bc56559c28e baseline.css: .note p:last-child
 7e9f26fcfe2990a9 baseline.css: .reg-cap b
 89b9830dac64562d baseline.css: .register .tablewrap
-74fa3f0dccb2c6b0 baseline.css: .entries li
-e5a50f0ee2d64096 baseline.css: .entries a
-e3a811b651e9587b baseline.css: .entries a::before
+acb82e54967c8410 baseline.css: .entries li
+5f79f9fd3342a0b8 baseline.css: .entries a
+b703daff0e8a037d baseline.css: .entries a:hover
 d793fc5fa4823202 baseline.css: .fig-aside > p
 50e8c12b4618e9a5 baseline.css: .steps li
 faeb47a376f2c4a5 baseline.css: .steps li::before
@@ -470,8 +489,6 @@ b9977b4185ec1ec1 baseline.css: @media (max-width: 1000px) { .rail li
 05e7bd3e4a446e98 baseline.css: @media (max-width: 1000px) { .doc
 b86bd17a7b53ca68 baseline.css: @media (max-width: 1000px) { .rail-logo
 458577940bce1be4 baseline.css: @media (max-width: 1000px) { .rail > .lbl, .rail > ol, .rail > ul
-031cebfd9ebdb4f5 baseline.css: @media (max-width: 1000px) { .entries a
-35f519f99351b250 baseline.css: @media (max-width: 1000px) { .entries a::before
 327648dcb3e2732c baseline.css: @media (min-width: 1001px) { :is(.doc:not(.left-rail), .doc:not(.left-rail) > section, .doc:not(.left-rail) > article) > .lbl.first + h2
 3a2dd99499f32e5e baseline.css: @media (max-width: 600px) { .plan li
 0d05b5705d42e99b baseline.css: @media (max-width: 600px) { .rail ol
@@ -495,6 +512,7 @@ b85af9276aec9824 baseline.css: :is(.doc, .doc > section, .doc > article) > .cont
 89b5cb4bb03717bd baseline.css: :is(.doc, .doc > section, .doc > article) > .lbl.first + h2
 0a579c1030533573 baseline.css: @supports not (container-type: inline-size) { .family .bar
 5d9c991064b91fc5 baseline.css: @supports not (container-type: inline-size) { .family .cards
+c2316773305d8def baseline.css: @media print { .copy, .scheme
 f6ad4cee7ddb5bc7 baseline.css: @media print { .navmenu > summary::after
 710d044df0697e09 baseline.css: @media print { .tablewrap, .tablewrap.bounded, .tablewrap:has(> table.sticky)
 461856b0c7bde074 baseline.css: @media print { table.sticky thead th, table.sticky-col :is(th, td):first-child
@@ -506,24 +524,3 @@ e27eafdf5a79075e baseline.css: @media print { table tr
 51146d4062c24c61 baseline.css: @media print { [data-col-toggles], .lrail li [data-preset], .chips [data-preset], [data-preset]
 0ee58b39433764a4 baseline.css: @media print { table.matrix.matrix :is(thead, tbody) tr > :is(th, td)
 ce51d5acde2a08a3 baseline.css: @media print { table.matrix.matrix :is(thead, tbody) tr > :is(th, td) :is(a, code, .org, .grp, .sub, .n)
-d1aa0677aca8073b site.css: pre.oneline
-ddd811cf724f33d1 site.css: pre.oneline .copy, pre.asktext .copy
-23d407dae9c9a1cb site.css: pre.oneline .copy
-413fec1b179f10d4 site.css: .boxes.choices
-2052c767b5492d63 site.css: .choices > li
-ec58ce842cc8fe22 site.css: .doc .choices h2
-97880484e140bdeb site.css: .choices p
-3264bfda43ddf4f1 site.css: .choices pre.oneline
-b39145e6084c2c5e site.css: .choices pre.oneline:last-child
-81abe6ab3a128762 site.css: .choices pre.asktext
-4c045b79a82d1173 site.css: .choices pre.asktext code
-061b7eeb263e34a3 site.css: .choices pre.asktext .copy
-61972f99fcd0537d site.css: .choices .btn.inline
-eca4e80a0e2a854c site.css: .choices .btn.inline:hover
-abf384f7e5152cd5 site.css: .where
-b3e80a809f7a3695 site.css: .where thead th:first-child
-18e9e1c351ce7ada site.css: .where thead th:nth-child(2)
-5b6adbb12a074c47 site.css: .where tbody th
-18e8204bdc071052 site.css: .where td:first-child
-388c6f03800b49f9 site.css: @media (max-width: 600px) { .where :is(th, td):not(:last-child)
-a4dded31b7c5cf1b site.css: @media (max-width: 600px) { .where th

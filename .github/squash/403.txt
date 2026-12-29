@@ -1,0 +1,50 @@
+Close small gaps in the header gate and the release tools (#403)
+
+tools/check-headers.py gains 3 rules; the 59 files that the 4 new
+cases of tools/test-headers.py refuse gave exit 0 before.
+- Check 5 takes each first-column line that reads /draft/* in any
+  letter case as a line that opens the draft rule. Such a line with
+  no header line under it, a second one and 1 in another case fail.
+  The message lists the pattern lines too and asks for 1 rule.
+- A second first-column /* line fails, with or without header lines.
+- Check 8, new: under the exact path /downloads/<name> of each of the
+  4 instructions files, alone or after https:// and a host,
+  Content-Disposition stands in no line or in 1, exactly attachment;
+  filename="<name>". Its detach there fails, even in a sound file: an
+  accepted false failure, since the site needs no such rule. Residual:
+  every other pattern passes check 8: a broader rule, such as
+  /downloads/*, a path in other letters, 1 with a doubled slash, 1 with
+  a placeholder; so do the path and a full address of 1 file, each with
+  its 1 right line, though Pages joins the 2 values where both match.
+The empty tuple ONCE_ANY_VALUE and the test "name in DECIDED", which
+was always true, go. The committed site/_headers passes; so does the
+file that tools/set-release-links.py leaves for 1.0.19 and, in a copy
+with 3 stand-in zips, for 1.0.20. That writer runs check() of the gate
+on the file it leaves and names check 7 for every problem, as before.
+
+For a hosted flat zip or sidecar of a due version with no file of its
+pair, check 7 of the gate and check 9 of tools/check-release-links.py
+say "remove the file", without "host that pair or"; the 2 pins follow.
+
+Tests of tools that do not change:
+- tools/test-release-checksum-live.py: a published skill manifest
+  that ends in a lone CR exits 2, and the reply "absent" to
+  release_day_from_published_at exits 3 through main().
+- tools/test-skill-release-date.py, on build-portable-text.py
+  --check: a file that only extends the built bytes, a file cut at a
+  line end, an empty file, and 2 files wrong in different ways in 1
+  run. The missing-file case restores its file before it asserts. 4
+  assertions that restate how a case builds its bytes go.
+- tools/test-skill-release-date-client.py: the capped-child case
+  kills, in a finally clause, each child that the client waited on
+  and left unreaped, and reaps it within 5 seconds or fails.
+
+Texts: the docstring of the writer names the redirects of the old
+page addresses, and that of stray_entries says that check 7 refuses
+a stray too. refuse_other_plugin_entries is now refuse_other_entries
+in the writer and in 1 docstring of the header gate, since it refuses
+stray and flat entries as well. The docstring of
+tools/check-release-links.py says that SKILL.md is read with
+universal newlines, that no link in it is checked, and which entries
+of site/downloads check 9 lists. 1 comment of
+tools/test-release-links.py says "word" for "imperative".

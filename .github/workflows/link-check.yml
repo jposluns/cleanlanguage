@@ -81,9 +81,22 @@ jobs:
         shell: bash
         run: python3 -I tools/check-links.py
 
-      - name: Run the release-links gate tests
+      # The 3 steps below run tools/test-release-links.py in parts, each part
+      # naming test classes of the file. tools/run_all_checks.sh runs the same
+      # run texts beside each other, and tools/test-run-all-checks.py fails
+      # unless every test class of the file is named exactly once in its
+      # parts. Here the steps run 1 after another, as the steps of 1 job do.
+      - name: Run the release-links gate tests, the writer guard and stray entry cases
         shell: bash
-        run: python3 -I tools/test-release-links.py
+        run: python3 -I tools/test-release-links.py WriterGuardTest StrayEntryTest
+
+      - name: Run the release-links gate tests, the writer and paired writer cases
+        shell: bash
+        run: python3 -I tools/test-release-links.py WriterTest PairedWriterTest
+
+      - name: Run the release-links gate tests, the other cases
+        shell: bash
+        run: python3 -I tools/test-release-links.py ReleaseSourceTest PluginSentenceTest VersionParseTest OwnedPathPatternTest RedirectHopTest OldNameTest WholePageTest WorkflowPathsTest DroppedLogoRedirectTest GeneratorLoadTest HostedPluginTest HostedPairTest HostedFlatStatesTest EveryFileTest LatchTest WriterLatchTest SiteEntryTypeTest FlipAdviceTest SharedTextTest PreTagBoundTest FlatWriterTest
 
       - name: Check release links name the current version
         shell: bash

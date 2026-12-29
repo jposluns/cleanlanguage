@@ -1343,14 +1343,38 @@ class WriterTest(unittest.TestCase):
         for text in (install, verify):
             self.assertNotIn(f"cleanlanguage-{self.current}.zip", text)
             self.assertNotIn(f"version {self.current}", text)
-        # The install page names the release file in its 2 hash commands, each at the end of its pre.
+        # The install page names the release file in its 2 hash commands, each at the end of its pre. The command
+        # for Windows is held whole: it names the zip 5 times.
         self.assertIn(f"shasum -a 256 -c cleanlanguage-{self.next}.zip.sha256</pre>", install)
-        self.assertIn(f"Get-FileHash cleanlanguage-{self.next}.zip -Algorithm SHA256</pre>", install)
+        self.assertIn(self.windows_command(), install)
         self.assertIn(f"sha256sum cleanlanguage-{self.next}.zip", verify)
         self.assertIn('<code class="sum" id="published-checksum">' + "a" * 64 + "</code>", verify)
         self.assertIn(f"published checksum for version {self.next} is", verify)
         self.assertEqual(json.loads(planned["site-src/release.json"]),
                          {"version": self.next, "tag": "v" + self.next, "checksum": "a" * 64})
+
+    def windows_command(self) -> str:
+        """The command for Windows of the install page's hash check for the release under test, as the page must
+        hold it, with the end tag of its pre."""
+        zip_name = f"cleanlanguage-{self.next}.zip"
+        return (f"if ((Get-FileHash {zip_name} -Algorithm SHA256).Hash -eq ((Select-String -Path {zip_name}.sha256 "
+                f"-Pattern ' {zip_name}$').Line -split ' ')[0]) {{ '{zip_name}: OK' }} else {{ '{zip_name}: FAILED' }}</pre>")
+
+    def test_a_page_with_the_old_bare_windows_command_lacks_the_new_one(self):
+        # A planted fault: the generator of the copy writes the bare Get-FileHash line again, which printed a hash
+        # for the reader to compare by eye. The page that the writer then plans ends its pre with that line and
+        # does not hold the command that compares, so the assertion of the case above fails on it.
+        tool = self.root / "tools/build-site.py"
+        source = tool.read_text(encoding="utf-8")
+        new = ("""        f"if ((Get-FileHash {zip_name} -Algorithm SHA256).Hash -eq ((Select-String -Path {zip_name}.sha256 "\n"""
+               """        f"-Pattern ' {zip_name}$').Line -split ' ')[0]) {{ '{zip_name}: OK' }} else """
+               """{{ '{zip_name}: FAILED' }}</pre>",\n""")
+        old = """        f"Get-FileHash {zip_name} -Algorithm SHA256</pre>",\n"""
+        self.assertEqual(source.count(new), 1, "the generator no longer writes the command for Windows in this form")
+        tool.write_text(source.replace(new, old), encoding="utf-8")
+        install = self.plan()["site/install/index.html"]
+        self.assertIn(f"Get-FileHash cleanlanguage-{self.next}.zip -Algorithm SHA256</pre>", install)
+        self.assertNotIn(self.windows_command(), install)
 
     def test_a_staged_draft_gets_the_redirects_and_no_live_page(self):
         # While a draft is staged, the writer writes what the offline gate's draft advice says: site/_redirects,
@@ -4466,7 +4490,7 @@ class HostedFlatStatesTest(unittest.TestCase):
 
         def alone(name, version):
             line = (f"site/downloads/{name} is hosted, but no zip or .zip.sha256 sidecar of the pair of version "
-                    f"{version} is; host that pair or remove the file")
+                    f"{version} is; remove the file")
             return 1, line, 1, line + "."
 
         def stray(name):
@@ -5785,7 +5809,7 @@ class FlipAdviceTest(unittest.TestCase):
 
     ROOT = Path(__file__).resolve().parent.parent
     # A site is advice when its text matches this: a field that calls flip_steps(), flip, flips or flipped, the
-    # imperative publish, --checksum, --plugin-checksum or --flat-checksum, pin with checksum later in the same
+    # word publish, --checksum, --plugin-checksum or --flat-checksum, pin with checksum later in the same
     # clause, or commit or committed with zip in the same clause, either way round.
     ADVICE = re.compile(r"\{flip_steps\(\)\}|\bflip(?:s|ped)?\b|\bpublish\b|--checksum|--plugin-checksum|"
                         r"--flat-checksum|"
