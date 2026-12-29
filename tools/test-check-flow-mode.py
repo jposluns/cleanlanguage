@@ -2,9 +2,10 @@
 """Tests for tools/check-flow-mode.py: its verdict on the flow.md texts it must pass or fail.
 
 Each case runs the check as a separate process, isolated (-I), and asserts its exit status, 0 for
-a pass and 1 for a failure, and for a failure the report line that names the reason, except 5
+a pass and 1 for a failure, and for a failure the report line that names the reason, except 6
 cases that start no check process: 1 compares the check's table with the test's own list and
-with flow.md, 2 call the check's findings in this process with the check's table changed, for
+with flow.md, 1 counts the old text of each rule change in flow.md, 2 call the check's findings
+in this process with the check's table changed, for
 each edit of an opening text and for each character of WHITE in it, 1 loads a copy of the check
 whose bytecode cache is stale, and 1 parses the check's source to find its sites; the panel cases
 below start no check process either, and call the check's paragraph, sha256 and opening text
@@ -127,6 +128,8 @@ removed from the header, from cycle step 4 and from the tiers paragraph, which s
 Each rule change is found with any run of white space where its text holds one, and a second
 case makes the same changes in a flow.md whose pinned paragraphs are wrapped anew, 7 words to a
 line, which the check passes, so a rewrap of the committed file does not fail these cases.
+A third case finds the old text of each rule change once in the committed flow.md as written,
+with its spaces and line breaks, so a rewrap that changes the white space inside one fails it.
 The panel and round text in the pinned paragraphs has no rule-change rows of its own: its guard
 is the sha256 of each pinned paragraph, and test_each_word_of_each_pinned_paragraph_changed_fails
 below shows, for each word of each pinned paragraph of flow.md and of verifier-panel.md, that the
@@ -534,9 +537,9 @@ RULE_CHANGES = [
      "HOLD; the OPENAI ROLE LIMIT below states"),
     ("the cycle steps", "which never grades a critical", "which may grade a critical"),
     ("the tiers paragraph",
-     "escalation is immediate and de-escalation needs a maintainer decision and a",
+     "escalation is immediate and de-escalation needs a maintainer decision\nand a",
      "escalation is immediate and de-escalation needs a"),
-    ("the tiers paragraph", "The OPENAI ROLE LIMIT and that section both state the",
+    ("the tiers paragraph", "The OPENAI ROLE LIMIT and that section both\nstate the",
      "The OPENAI ROLE LIMIT states the"),
 ]
 
@@ -551,8 +554,8 @@ FLOOR_REMOVALS = [
                           " ROLE LIMIT below further grades a critical change sensitive, and\n   the"
                           " heavier rule governs. Record", "section. Record")]),
     ("the tiers paragraph", [
-        (" bars a light grade for it\n(and further grades it sensitive),", ""),
-        (" The OPENAI ROLE LIMIT and that section both state the\nfloor that a critical change is"
+        (" bars a light grade for it (and further grades\nit sensitive),", ""),
+        (" The OPENAI ROLE LIMIT and that section both\nstate the floor that a critical change is"
          " never graded light.", "")]),
 ]
 
@@ -575,7 +578,7 @@ PANEL_PARAGRAPHS = [
     ("the critical tier", "A critical change is a change to",
      "f4ee7ada1ff72fa65ec21d2cbf6341713ce2b621bf1f72a67a323e447891b2b0"),
     ("the panel rules", "- The panel is the pair of fleet standard 18,",
-     "3eaf91937cbe0331654b6a604c7bc9eeb5a64ed50e71e0fc29853c8e809260c7"),
+     "e80cba8039be0c6af38271e2fb6dd72df2953cf12bb93f56d0926dd858ad2336"),
     ("the flow pointer", "`.claude/commands/flow.md` (FAILED LEG,",
      "d4d0ee851b78e62c64f6383496f7d4ac90b69e70d7baa584b91928fdc569c5c9"),
 ]
@@ -587,7 +590,7 @@ PANEL_PARAGRAPHS = [
 # alone on its line in the form of PANEL_FILE_LINE, so the update that clears its report is the
 # 1-line update that the report gives.
 PANEL_FILE_LINE = "PANEL_FILE_SHA256 = \"{}\""
-PANEL_FILE_SHA256 = "135f8cbbd77a28d7b3b227754add51de21844d0336978b641f603a04fed76e81"
+PANEL_FILE_SHA256 = "e2255865bb1ca2d47561cb3511dc83f6ec5863249b9b21770a023f47a98a3811"
 FILE_CHANGED = "the whole file has changed: its sha256 is now "
 
 
@@ -1969,6 +1972,14 @@ class Verdicts(unittest.TestCase):
         self.assert_passes_with_pins(rewrapped)
         self.assertEqual([old for _, changes in FLOOR_REMOVALS for old, _ in changes if old in rewrapped], [])
         self.assert_each_rule_change_fails(rewrapped)
+
+    def test_each_old_text_of_a_rule_change_stands_once_in_the_committed_flow(self):
+        # str.count() reads each old text as written, with its spaces and line breaks.
+        olds = [old for _, old, _ in RULE_CHANGES]
+        olds += [old for _, changes in FLOOR_REMOVALS for old, _ in changes]
+        for old in olds:
+            with self.subTest(old=old):
+                self.assertEqual(committed().count(old), 1)
 
     def test_the_committed_flow_passes_by_path_and_by_default(self):
         for args in ([str(FLOW)], []):

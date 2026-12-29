@@ -187,7 +187,7 @@ WHITE_SPACE = re.compile(r"\s+")
 # an edit that leaves a paragraph found once is the 1-line update that the report gives.
 PARAGRAPHS = [
     ("the header", "INTERIM. This command's own inlined text",
-     "b9808e355be735a714a88b691c34f31dffde39231421f95200b049387b5fa93f"),
+     "03530403c9d582149c9fe90b75c1c77f3d7d238f37b461859f6e352df9803a18"),
     ("the cycle steps", "1. REFRESH: ",
      "3b4cece11253187064af8fd318e2fc241bfdaf1e3cc45df8670336ca697feff6"),
     ("the seeding paragraph", "Per item (the machine-local",
@@ -195,7 +195,7 @@ PARAGRAPHS = [
     ("the GEMINI ROLE LIMIT", "GEMINI ROLE LIMIT: ",
      "6738c23b4e23b2961472184671dcf4c008e367acac57e846ee49da8935963517"),
     ("FAILED LEG", "FAILED LEG (every family, every tier):",
-     "50ed686e7642e305401eb54d3e1829a2023cdf8cfe033c732ec8552ad60029a9"),
+     "4c336be3b231211c22ae4d2465d1d59be1630d93ca99faccad53312241d69e2d"),
     ("the OPENAI ROLE LIMIT", "OPENAI ROLE LIMIT: ",
      "f0bb9ead9a3516f52a8b212bf6f0d59cfa089f5cbaac657984670e1a54202aec"),
     ("the tiers paragraph", "The tiers (light, substantive, and sensitive)",

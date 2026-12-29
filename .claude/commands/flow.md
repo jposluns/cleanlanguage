@@ -19,8 +19,9 @@ exists, and is a cross-check, not an unreviewed override of this file. lab_infra
 that the deployed copy is stale and will be redeployed, so the cross-check of this file's mode
 section against it waits for the redeployed copy. When lab_infra renders a shared `/flow` command
 (an item of their backlog, the on-ramp to the future Orch plugin), adopt it THROUGH this repository's normal
-review, then delete this file; do not switch to it sight-unseen. `/flow` is a REMINDER; the mode is
-always on.
+review, then delete this file once the rules that stay local, the cost-cap rule of FAILED LEG
+among them, stand in another reviewed file of this repository; do not switch to it
+sight-unseen. `/flow` is a REMINDER; the mode is always on.
 
 ## The loop (invariant)
 
@@ -175,7 +176,9 @@ below, a project rule: a stop at a cost cap is none of these
 ways, whatever its exit status or its delivery, and that rule governs it;
 (2) a quote in it is absent from its source;
 (3) a quote in it breaches the whole-line rule that the same maintainer decision states, the rule
-of 4 earlier maintainer decisions (a coordinator's correction gives the rule's decisions as
+of 4 earlier maintainer decisions, 3 of 2026-11-14, on a single line within 1 line of its cited
+line, on the joined text of a range and on missing leading spaces, and 1 of 2026-11-15, on
+missing Markdown marks (a coordinator's correction gives the rule's decisions as
 these 4): a single-line quote must be a whole line, from the line's first character to its last,
 and a range quote must be whole lines; a quote counts as found when its exact text
 is the whole of its cited line or of a line within 1 line of it, a range quote when its joined
@@ -197,7 +200,8 @@ the 1 re-issue, what follows a second failure, a refused codex-route leg, and th
 until the missing leg delivers a counted verdict; this file does not restate them. This
 project additionally records each failed leg, waits between the attempts that fleet standard
 18 sets, and holds an item for which no claude login seat is available, as the project
-verifier-panel rule states. As a project reading, not fleet standard text, a failed
+verifier-panel rule states: the item does not land, and its other steps go on. As a project
+reading, not fleet standard text, a failed
 `orch-verify --pick` for the leg's route is 1 way that the leg's model is unreachable, unless
 the family is at its cost cap, which the cost-cap rule below governs; the Qwen route has no
 such test short of a run, and a run that it refuses because no Spark seat is up is likewise
@@ -210,8 +214,17 @@ for the per-request cap, trim or split the brief and re-send on the same model; 
 the retry or the backup; if a brief cannot be cut under the per-request cap without dropping
 required content, hold that step and surface it, with no vendor substitution. A cost-cap stop
 is a run that a spend-window cap or the per-request cap ended; a run that ends `EXHAUSTED`
-with neither cap reached is a failed leg under (1). As a project reading, a run whose
-output does not show that a cap ended it counts as ended by neither cap.
+with neither cap reached is a failed leg under (1). The per-request cap is the token cap that
+the local proxy of the OpenRouter seats sets on each request, and a spend-window cap is the
+spend limit for a window of time on those seats, a day at present. As a project reading, a run
+whose output does not show that a cap ended it counts as ended by neither cap. The signs known
+on 2026-12-28, read in the source of `orch-verify` and not run: the day's spend limit gives exit
+82 for a launch, which then starts no worker, with `reason=or-day-limit` and `retry_after`, or
+with `reason=or-day-unreadable` when the sum cannot be read; a cap that refuses a request during
+a run gives `reason=or-cap-exceeded`, terminal, with the cap in `cause=`, of which `token-cap`
+is the per-request cap; how a stop with any other cause counts, such as `spend-cap`, the cap of
+the whole job, is not settled here; a reply of a codex seat cut at the token bound is a short
+answer with no sign of its own.
 
 OPENAI ROLE LIMIT: an OpenAI model may review ONLY; it NEVER seeds, plan-combines, drafts the
 implementation, or fixes, and it NEVER reviews security, guard, hook, gate, check, gate-runner
@@ -263,26 +276,22 @@ AIQT HOLD: plan-production throughput NEVER shortens a change's per-tier QA.
 
 ## Tiers and the QA cycle (per the machine-local /opt/cleanlanguage/.claude/CLAUDE.md)
 
-The tiers (light, substantive, and sensitive) and the project rules of the per-change QA
-cycle are defined in that file's "Working method" section,
-under fleet standards 13 and 18 and the project verifier-panel rule; do not restate them
-here, except that FAILED LEG above defines a failed leg of every family and states the
-cost-cap rule, the OPENAI ROLE LIMIT above defines a security-control review and a
-critical change, bars a light grade for it
-(and further grades it sensitive), and binds every leg of an OpenAI model, and VERIFIER
-DIVERSITY below sets the panel and the rounds by pointer to fleet standards 13 and 18 and to
-the project verifier-panel rule, and what the run does while a QA STEP waits for a leg;
-FAILED LEG and VERIFIER DIVERSITY both point to fleet standard 18 for what follows a failed
-leg. Pool workers
-cannot read it, so a brief that depends on it EMBEDS the parts a leg needs (see the pipeline
-section above). The GEMINI ROLE LIMIT, FAILED LEG, OPENAI ROLE LIMIT, and
-VERIFIER DIVERSITY stay here and bind every tier; so do the 2 tier rules
-kept here, which the "Working method" section names: in cycle step 4 (GRADE),
-escalation is immediate and de-escalation needs a maintainer decision and a
-recorded basis; and the AIQT HOLD above. The OPENAI ROLE LIMIT and that section both state the
-floor that a critical change is never graded light.
-That section also sets when a light item is regraded and how a regraded item
-enters the QA cycle.
+The tiers (light, substantive, and sensitive) and the project rules of the per-change QA cycle
+are defined in that file's "Working method" section, under fleet standards 13 and 18 and the
+project verifier-panel rule; do not restate them here, except that FAILED LEG above defines a
+failed leg of every family and states the cost-cap rule, the OPENAI ROLE LIMIT above defines a
+security-control review and a critical change, bars a light grade for it (and further grades
+it sensitive), and binds every leg of an OpenAI model, and VERIFIER DIVERSITY below sets the
+panel and the rounds by pointer to fleet standards 13 and 18 and to the project verifier-panel
+rule, and what the run does while a QA STEP waits for a leg; FAILED LEG and VERIFIER DIVERSITY
+both point to fleet standard 18 for what follows a failed leg. Pool workers cannot read it, so
+a brief that depends on it EMBEDS the parts a leg needs (see the pipeline section above). The
+GEMINI ROLE LIMIT, FAILED LEG, OPENAI ROLE LIMIT, and VERIFIER DIVERSITY stay here and bind
+every tier; so do the 2 tier rules kept here, which the "Working method" section names: in
+cycle step 4 (GRADE), escalation is immediate and de-escalation needs a maintainer decision
+and a recorded basis; and the AIQT HOLD above. The OPENAI ROLE LIMIT and that section both
+state the floor that a critical change is never graded light. That section also sets when a
+light item is regraded and how a regraded item enters the QA cycle.
 
 VERIFIER DIVERSITY (QA, every tier): fleet standards 13 and 18 govern every change's QA, and
 this file copies neither. Every review and every repair round has the pair, Claude and Qwen
