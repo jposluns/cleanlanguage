@@ -158,9 +158,14 @@ What it verifies
       exactly 1 element. Read as ``copied_text`` reads them, ``say-chat``
       holds at most 1,500 characters (``BLOCK_LIMIT``), and ``say-code``
       differs from it on no line but line 3, which ends with
-      ``PLUGIN_SENTENCE``. Each ``h3`` of the page stands directly in an
-      ``li`` that holds 1 of those 2 elements, so the heading of the Plugin
-      or the Skill box as an ``h3`` fails where the outline follows it.
+      ``PLUGIN_SENTENCE``. The box of each is the nearest ``li`` that it
+      stands in, and the heading of that box the first element directly in
+      that ``li``: an ``h3`` whose own text (``own_text``) is more than
+      whitespace and characters of ``UNSEEN``. The page holds no other
+      ``h3``. So a block in no ``li``, such a heading as an ``h2`` or with
+      no text of its own, a 2nd ``h3`` in a box and the heading of the
+      Plugin or the Skill box as an ``h3`` fail where the outline follows
+      them.
    f. ``size_problems``: the download button, the 1 ``a`` with the id
       ``get``, says "Download the skill (S)" as ``own_text`` reads the text
       directly in it, each run of ASCII whitespace as 1 space. In the
@@ -2707,24 +2712,34 @@ def block_problems(where: str, parser: PageParser) -> list[str]:
     (copied_text): the first holding more than BLOCK_LIMIT characters; the first line, other than line 3, on which
     the second differs from the first, a line that only 1 of them has included; or, where no such line differs, a
     line 3 of the second that does not end with PLUGIN_SENTENCE, with a message of its own where both have the same
-    line 3. And each h3 of the page that does not stand directly in an li that holds an element with an id of
-    BLOCKS, at any depth: the heading of the box of a block is the only h3."""
+    line 3. And the headings. The box of a block whose id is on exactly 1 element is the nearest li that the element
+    stands in, and the heading of that box the first element directly in that li. Each such block that stands in no
+    li, or whose heading is not an h3 whose own text (own_text) is more than whitespace and characters of UNSEEN
+    (has_visible_text); and each h3 of the page that is no such heading."""
     problems: list[str] = []
     texts: list[str] = []
+    by_order = {element["order"]: element for element in parser.elements}
+    headings: list[dict | None] = []
     for name in BLOCKS:
         found = [element for element in parser.elements if element["id"] == name]
         if len(found) != 1:
             problems.append(f"{where}: the page holds {len(found)} elements with the id {name}, not 1.")
-        else:
-            texts.append(copied_text(parser, found[0]))
-    by_order = {element["order"]: element for element in parser.elements}
-    for element in parser.elements:
-        box = by_order.get(element["parent"])
-        if element["tag"] == "h3" and (box is None or box["tag"] != "li" or not any(
-                isinstance(node, dict) and node["id"] in BLOCKS for _, node in held_nodes(parser, box))):
-            problems.append(f"{where}: the h3 that says {own_text(parser, element)!r} does not stand directly in an "
-                            f"li that holds 1 of the 2 blocks ({' or '.join(BLOCKS)}); only the heading of the box "
-                            "of a block may be an h3.")
+            continue
+        texts.append(copied_text(parser, found[0]))
+        box = by_order.get(found[0]["parent"])
+        while box is not None and box["tag"] != "li":
+            box = by_order.get(box["parent"])
+        headings.append(next((element for element in parser.elements
+                              if box is not None and element["parent"] == box["order"]), None))
+        if (headings[-1] is None or headings[-1]["tag"] != "h3"
+                or not has_visible_text(own_text(parser, headings[-1]))):
+            problems.append(f"{where}: the box of {name} has no heading: {name} must stand in an li, and the first "
+                            "element directly in the nearest such li must be an h3 whose own text reads as visible.")
+    problems += [f"{where}: the h3 that says {own_text(parser, element)!r} is 1 too many: it is not the first element "
+                 f"directly in the nearest li around a block ({' or '.join(BLOCKS)}) that the page holds once; only "
+                 "the heading of the box of a block may be an h3."
+                 for element in parser.elements
+                 if element["tag"] == "h3" and not any(element is heading for heading in headings)]
     if len(texts) != len(BLOCKS):
         return problems
     if len(texts[0]) > BLOCK_LIMIT:
