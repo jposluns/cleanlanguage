@@ -126,8 +126,11 @@ that no run uses yet. To add a check:
    reads the network or reads the clock for more than a limit on waiting,
    or when its command is not `python3 -I` or `bash`, 1 tracked script of
    `tools/` and then tracked files of its kinds: one that names no
-   interpreter, or that holds an option or a class name. Mark it
-   `alone = true` when its run line is in `serial_class`.
+   interpreter, or that holds an option of the script or a class name. The
+   guard refuses the key `script_options`, so each command with such an
+   option needs `always = true` here, though fleetcheck version 1 could
+   narrow one that this key lists. Mark the entry `alone = true` when its
+   run line is in `serial_class`.
 4. Stage a new script with `git add`, then run
    `python3 -I tools/test-fleetcheck-table.py`. It fails when a run line
    has no entry, when an entry has no run line and when an entry breaks a rule

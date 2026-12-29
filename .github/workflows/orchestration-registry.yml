@@ -58,7 +58,8 @@ name: Orchestration registry
 # closing quote with the next opening quote, so a bare "attended" between them passes; a
 # sentence that contradicts the absent rule passes, so does that sentence negated or inside a
 # quotation that rejects it; and the absent rule stated in other words fails. Any other edit
-# outside the 8 paragraphs passes. The step after it, tools/test-check-flow-mode.py, runs a
+# outside the 8 paragraphs passes. The step after it runs tools/test-check-flow-mode.py
+# through tools/test-fleetcheck-table.py. That test file holds a
 # case for each of those verdicts, and it alone also pins the 5 paragraphs of
 # .claude/rules/external/verifier-panel.md, which the check does not read.
 #

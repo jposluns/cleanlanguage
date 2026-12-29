@@ -102,10 +102,12 @@ acquire, which that probe records as an overlap, as each such run records the lo
 the lock is atomic in the kernel, so no listing
 window remains. The script puts the output of
 each command on a regular file of its own and replays it when every command has finished, and its
-own output goes to regular files, so a stub sees a pipe only when the script makes one. PATH holds
+own output goes to regular files, so a stub sees a pipe only when the script or
+tools/plugin-manifests.sh makes one. PATH holds
 only links to the commands the script and the stubs use, and to cat and tee, so a claude installed
 on this machine never takes part. In every case no stub's standard output or standard error is a pipe, apart from those of
-claude --version, whose output the script reads. The cases at 1 job, where the script runs the
+claude --version, whose output tools/plugin-manifests.sh reads, not the script. The cases at 1 job,
+where the script runs the
 commands 1 at a time in the order of their run lines: the command lines each run once, in order, and
 the script exits 0, with each stubbed command's unique output line replayed under its own banner,
 in the order of the run lines; the same holds, the replay content check included, when the script
@@ -627,14 +629,15 @@ MANIFESTS_WORDS = "the 5 run texts of the Plugin manifests job"
 # words with which the header of the script names the step, which header_failures requires of it.
 EXCEPTIONS = {
     ("plugin-validate.yml", INSTALL_RUN):
-        (MANIFESTS_RUN, "the script installs nothing and runs no install.cjs; it checks the pinned "
-         "version instead, the shape check of tools/test-ci-status.sh reads the 3 pins, and "
+        (MANIFESTS_RUN, "the script installs nothing and runs no install.cjs; tools/plugin-manifests.sh checks "
+         "the pinned version instead, the shape check of tools/test-ci-status.sh reads the 3 pins, and "
          "install_cases reads the checks of this step", MANIFESTS_WORDS),
     ("plugin-validate.yml", "claude --version"):
-        (MANIFESTS_RUN, "the script reads claude --version and compares it with the pin", MANIFESTS_WORDS),
-    ("plugin-validate.yml", STAGED_RUN):
-        ('claude plugin validate "${staged}/skills" --strict', "the script stages every skill the same way",
+        (MANIFESTS_RUN, "tools/plugin-manifests.sh reads claude --version and compares it with the pin",
          MANIFESTS_WORDS),
+    ("plugin-validate.yml", STAGED_RUN):
+        ('claude plugin validate "${staged}/skills" --strict',
+         "tools/plugin-manifests.sh stages every skill the same way", MANIFESTS_WORDS),
     ("pr-text.yml", 'python3 -I tools/check-pr-text.py --event "$GITHUB_EVENT_PATH"'):
         ("python3 -I tools/test-check-pr-text.py",
          "the suite runs the gate's --event mode on payload fixtures, not on the pull request's own payload",
@@ -2312,7 +2315,7 @@ def calls(log: list) -> list:
 
 def piped(log: list) -> list:
     """The calls whose standard output or standard error was a pipe, apart from claude --version,
-    whose output the script reads."""
+    whose output tools/plugin-manifests.sh reads."""
     return [e.rsplit("|", 1)[0] for e in log if e.rsplit("|", 1)[1] != "00" and not e.startswith("claude|--version|")]
 
 

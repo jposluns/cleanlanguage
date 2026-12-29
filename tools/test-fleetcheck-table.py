@@ -13,7 +13,15 @@ With no argument (the parity run and the self-test, on the kind all). It fails w
   or lacks a key that KEYS requires, 2 kinds or 2 checks have 1 name, or a check names a kind
   that the table does not define; after a problem of this line or of the line above, the guard
   reads no more of the table;
-- the run lines of the runner and the commands of the table differ as multisets of text;
+- the run lines of the runner and the commands of the table differ as multisets of text, where
+  the text of a run line is what follows "run " on its line and the text of a command is its
+  words with 1 blank between them;
+- a command word is empty or holds white space, in every check, always = true or not, so that
+  2 words written as 1 text, or the whole run line as 1 text, do not pass as the words of that
+  line. White space is what the class [[:space:]] of the runner, which refuses such a run
+  argument, holds in the C locale: a blank, a TAB, a line feed, a vertical tab, a form feed
+  and a carriage return. In another locale that class may hold more, which this guard does
+  not refuse;
 - the table lacks the kind all with the 1 glob **, or select_all does not name the runner, this
   guard and the table;
 - a command holds a word beside python3 -I or bash, 1 script of tools/ and files that the kinds
@@ -39,7 +47,7 @@ With no argument (the parity run and the self-test, on the kind all). It fails w
   the same set;
 - alone = true differs from membership in serial_class;
 - an entry of CLOCK_REVIEWED no longer equals a whole line of its file;
-- a self-test case does not end as it must. 74 must fail: an undeclared read of a file, a
+- a self-test case does not end as it must. 87 must fail: an undeclared read of a file, a
   listing of a folder, a path in the words of a child, a read through a folder descriptor, a
   module loaded from cached bytecode, a child program outside CHILD_PROGRAMS, a clock word
   outside the reviewed list, a test that exits 3, a test that a signal ends, a call of
@@ -55,11 +63,16 @@ With no argument (the parity run and the self-test, on the kind all). It fails w
   command of numbers, kind as a text and as 1 table, a number as an entry and as a name,
   always and alone as a text, a table with a key 2 times, a file that is no TOML, a script
   that its command starts with no interpreter, a script that is not tracked, 1 that is a link,
-  1 that is tracked and gone, and 1 each spelled through .., with a backslash, with a TAB, with
-  another control character and with an empty part, a word that names a file which is not
+  1 that is tracked and gone, and 1 each spelled through .., with a backslash, with a character
+  of the C0 range, with DEL, with a character of the C1 range, with U+2028, with U+2029 and
+  with an empty part, a word that UTF-8 cannot hold, a word that names a file which is not
   tracked, 1 that names a link, 1 that names a file behind a folder that is a link, 1 that
   names a file outside the kinds of its check, and 1 each spelled with
-  ./, with - in front and with + in front, a wrapper in front of the interpreter, an
+  ./, with - in front and with + in front, 2 command words written as 1 text, the whole run
+  line written as 1 text and an empty command word, each in a check that is always = true, a
+  word that names a tracked file of the kinds with a blank in its name, a command word with a
+  TAB, with a line feed, with a vertical tab, with a form feed and with a carriage return, a
+  wrapper in front of the interpreter, an
   interpreter by its absolute path, the words {files}, {base} and {merge_base}, tracked files
   that git did not list, a folder that is absent, for which git lists none, git that cannot
   start, and a script that is tracked only in the index that GIT_INDEX_FILE names and 1 only
@@ -95,13 +108,16 @@ __pycache__ counts as its source file. The hook stays until the Python of the te
 records what an atexit handler reads.
 
 The audited run ends with the exit status that a plain run of the test has, when that is not
-0: sys.exit(300) gives 44 and sys.exit(256) gives 0 in both. 2 ends differ. An uncaught
+0: sys.exit(300) gives 44 and sys.exit(256) gives 0 in both. 3 ends differ. An uncaught
 exception gives 1 also when it is an interrupt, which ends a plain run by its signal. A signal
-that ends the test gives 128 plus its number. A thread that ends by an exception leaves status
-0, as in a plain run. With status 0 the audited run ends with 1 when a record lies outside the
-kinds of the check, a child is not in CHILD_PROGRAMS, the hook saw the audit event
-sqlite3.connect, a tools/ file that was read, this guard apart, holds a clock word outside
-CLOCK_REVIEWED, or the record is not whole.
+that ends the test gives 128 plus its number. TERM or HUP sent only to the process of the
+guard ends the guard, leaves the test running and the folder of its record in TMPDIR, where a
+plain run ends. The limit of that third: the runner signals the whole process group of a job,
+the test included, and removes the TMPDIR of the job with its work folder. A thread that ends
+by an exception leaves status 0, as in a plain run. With status 0 the audited run ends with 1
+when a record lies outside the kinds of the check, a child is not in CHILD_PROGRAMS, the hook
+saw the audit event sqlite3.connect, a tools/ file that was read, this guard apart, holds a
+clock word outside CLOCK_REVIEWED, or the record is not whole.
 
 Why this keeps a narrowed entry true: a change that makes a test read a new file is mostly a
 change to the test file or to a file that it already reads. Such a change selects the check,
@@ -199,6 +215,10 @@ STARTS = (["python3", "-I"], ["bash"])
 PLACEHOLDERS = ("{files}", "{base}", "{merge_base}")
 UNSAFE = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]")
 GIT_LIMIT = 120
+
+# The white space that no command word may hold: what the class [[:space:]], with which the
+# function run of the runner refuses a run argument, holds in the C locale.
+WHITE = re.compile(r"[ \t\n\v\f\r]")
 
 # The program names that a child of an audited test may have. python3 stands for the Python that
 # runs the guard, under any name. A name is added only after the checks that start it were read.
@@ -399,6 +419,10 @@ def parity(root: Path, runner: str, table: dict, reviewed: dict, tracked) -> lis
         name, named, words = check["name"], list(check["kinds"]), list(check["command"])
         globs = [glob for kind in named for glob in kinds[kind]]
         audited = words[:3] == AUDIT and len(words) > 3
+        for word in words:
+            if not word or WHITE.search(word):
+                problems.append(f"the check {name} holds the command word {word!r}, which is empty or holds white "
+                                "space, so its words are not those of a run line")
         if bool(check.get("alone", False)) != (text in serial):
             problems.append(f"the check {name} is in a wrong order list: alone = true and membership in "
                             "serial_class differ")
@@ -790,8 +814,8 @@ def planted_faults() -> list:
 # The files of the self-test tree that count as tracked. data/secret.txt and tools/test-new.py
 # stand in the tree and are not among them; tools/test-gone.py is among them and not in the tree.
 PLANTED_TRACKED = frozenset({GUARD, PROBE, "tools/test-quick.py", "tools/test-serial.py", "tools/test-link.py",
-                             "tools/test-gone.py", "data/a.txt", "data/link.txt", "linked/a.txt", "-a.txt",
-                             "+a.txt"})
+                             "tools/test-gone.py", "data/a.txt", "data/a b.txt", "data/link.txt", "linked/a.txt",
+                             "-a.txt", "+a.txt"})
 QUICK = ["python3", "-I", "tools/test-quick.py"]
 GRAMMAR_FAULTS = (
     ("a script that its command starts with no interpreter", ["tools/test-quick.py"], False,
@@ -806,10 +830,16 @@ GRAMMAR_FAULTS = (
      "the script tools/../tools/test-quick.py is not spelled as a plain path"),
     ("a script spelled with a backslash", ["python3", "-I", "tools/test\\quick.py"], False,
      "the script tools/test\\quick.py is not spelled as a plain path"),
-    ("a script spelled with a TAB", ["python3", "-I", "tools/test\tquick.py"], False,
-     "the script tools/test\tquick.py is not spelled as a plain path"),
-    ("a script spelled with another control character", ["python3", "-I", "tools/test\x7fquick.py"], False,
+    ("a script spelled with a character of the C0 range", ["python3", "-I", "tools/test\x1fquick.py"], False,
+     "the script tools/test\x1fquick.py is not spelled as a plain path"),
+    ("a script spelled with DEL", ["python3", "-I", "tools/test\x7fquick.py"], False,
      "the script tools/test\x7fquick.py is not spelled as a plain path"),
+    ("a script spelled with a character of the C1 range", ["python3", "-I", "tools/test\x9fquick.py"], False,
+     "the script tools/test\x9fquick.py is not spelled as a plain path"),
+    ("a script spelled with U+2028", ["python3", "-I", "tools/test\u2028quick.py"], False,
+     "the script tools/test\u2028quick.py is not spelled as a plain path"),
+    ("a script spelled with U+2029", ["python3", "-I", "tools/test\u2029quick.py"], False,
+     "the script tools/test\u2029quick.py is not spelled as a plain path"),
     ("a script spelled with an empty part", ["python3", "-I", "tools//test-quick.py"], False,
      "the script tools//test-quick.py is not spelled as a plain path"),
     ("a word that names a file which is not tracked", QUICK + ["data/secret.txt"], False,
@@ -821,6 +851,15 @@ GRAMMAR_FAULTS = (
      "the word ./data/a.txt is not spelled as a plain path"),
     ("a word with - in front", QUICK + ["-a.txt"], False, "the word -a.txt is not spelled as a plain path"),
     ("a word with + in front", QUICK + ["+a.txt"], False, "the word +a.txt is not spelled as a plain path"),
+    ("2 command words written as 1 text", ["python3", "-I", "tools/test-quick.py --main"], True,
+     "the check quick holds the command word 'tools/test-quick.py --main', which is empty or holds white space"),
+    ("the whole run line written as 1 text", ["python3 -I tools/test-quick.py --main"], True,
+     "the check quick holds the command word 'python3 -I tools/test-quick.py --main', which is empty or holds "
+     "white space"),
+    ("an empty command word", QUICK + ["", "--main"], True,
+     "the check quick holds the command word '', which is empty or holds white space"),
+    ("a word that names a tracked file of the kinds with a blank in its name", QUICK + ["data/a b.txt"], False,
+     "the check quick holds the command word 'data/a b.txt', which is empty or holds white space"),
     ("a wrapper in front of the interpreter", ["env"] + QUICK, True, "starts with 'env'"),
     ("an interpreter by its absolute path", ["/usr/bin/python3", "-I", "tools/test-quick.py"], True,
      "starts with '/usr/bin/python3'"),
@@ -901,7 +940,7 @@ def self_test(failures: list) -> int:
             (root / "tools" / f"test-{name}.py").write_text("", encoding="utf-8")
         (root / "tools" / "test-link.py").symlink_to("test-quick.py")
         (root / "linked").symlink_to("data")
-        for name in ("-a.txt", "+a.txt"):
+        for name in ("-a.txt", "+a.txt", "data/a b.txt"):
             (root / name).write_text("a\n", encoding="utf-8")
         tracked = set(PLANTED_TRACKED)
         cases += 1
@@ -922,6 +961,20 @@ def self_test(failures: list) -> int:
             found = parity(root, *grammar_case(command, always), {}, tracked)
             if len(found) != 1 or words not in found[0]:
                 failures.append(f"self-test, {label}: parity finds {found!r}, not 1 problem that holds {words!r}")
+        # A line feed ends a run line, so its case holds 2 problems of the multisets beside its own.
+        for label, mark in (("a TAB", "\t"), ("a line feed", "\n"), ("a vertical tab", "\v"), ("a form feed", "\f"),
+                            ("a carriage return", "\r")):
+            cases += 1
+            word = f"--ma{mark}in"
+            words = f"the check quick holds the command word {word!r}, which is empty or holds white space"
+            found = parity(root, *grammar_case(QUICK + [word], True), {}, tracked)
+            if not any(words in problem for problem in found):
+                failures.append(f"self-test, a command word with {label}: parity finds {found!r}, no problem that "
+                                f"holds {words!r}")
+        cases += 1
+        if plain("tools/test-\udc80quick.py") or not plain("tools/test-quick.py"):
+            failures.append("self-test, a word that UTF-8 cannot hold: plain takes it, or refuses "
+                            "tools/test-quick.py")
         cases += 1
         why = outside(root, QUICK + ["tools/test-serial.py"], [PROBE], tracked)
         if why != "the word tools/test-serial.py is no file of the kinds of the check":

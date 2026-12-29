@@ -17,13 +17,13 @@ refuses it without that, and the keys literals, tests and parts_file.
 tools/test-fleetcheck-table.py is new and has 2 uses:
 - With no argument it fails, among others, when the table and the run
   lines differ, when a check outside longest_first and serial_class is
-  narrowed, and when 1 of 79 self-test cases does not end as it must.
+  narrowed, and when 1 of 92 self-test cases does not end as it must.
 - With a test file it runs that file once under an audit hook. The run
   line and the workflow step of each narrowed check now go through it,
   in place of the plain line. It ends with the exit status of the test
-  when that is not 0, and with 1 when the test passed but opened a file
-  or listed a folder outside its kinds, started a program outside the
-  list of the guard or raised the audit event sqlite3.connect.
+  when that is not 0, and with 1 when the test passed but, among others,
+  opened a file or listed a folder outside its kinds, started a program
+  outside the guard's list or raised the audit event sqlite3.connect.
 It catches an honest test that reads a file which its entry does not
 name. It is no fence against a test that wants to deceive. Its
 docstring says what it cannot see, among others:
@@ -39,12 +39,12 @@ not follow, and 1 timing case of the test failed in that run.
 The function plugin_manifests moves from the runner into a script of
 its own, tools/plugin-manifests.sh, which the run line
 bash tools/plugin-manifests.sh starts. Its 3 messages now begin with
-plugin-manifests. tools/test-run-all-checks.py copies that script into
-the tree of each behaviour case, records its sha256 beside that of the
-runner, and reads a run line through the guard as 1 of its test file.
-tools/test-workflow-launch-isolation.py passes 1 further form, the
-audited run of a test file through the guard, refuses the child word
-of the guard in every run line, and fails unless the guard holds the
-text of its python3 -I start; 15 new self-test cases. A new step of
-workflow-isolation.yml runs the guard with no argument. CLAUDE.md says
-how to add a run line and its entry.
+plugin-manifests. tools/test-run-all-checks.py, among others, copies
+that script into the tree of each behaviour case, records its sha256
+beside that of the runner, and reads a run line through the guard as 1
+of its test file. tools/test-workflow-launch-isolation.py passes 1
+further form, the audited run of a test file through the guard, refuses
+the child word of the guard in every run line, and fails unless the
+guard holds the text of its python3 -I start; 15 new self-test cases. A
+new step of workflow-isolation.yml runs the guard with no argument.
+CLAUDE.md says how to add a run line and its entry.
