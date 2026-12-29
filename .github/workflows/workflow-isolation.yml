@@ -54,12 +54,8 @@ name: Workflow launch isolation
 # jobs. It does not check the steps before this one, which can change what
 # GateTest reads; see the test's residuals.
 #
-# The ninth step runs tools/test-fleetcheck-table.py, which fails when the
-# commands of .fleetcheck.toml and the run lines of tools/run_all_checks.sh
-# differ, when a check outside the 2 start-order arrays of that script names
-# another kind than all, or when a case of its self-test does not end as it
-# must. No selector reads the table yet, so no check is left out of any run.
-# See that guard for what it cannot see.
+# The ninth step runs tools/test-fleetcheck-table.py, the guard of
+# .fleetcheck.toml. Its docstring says when it fails and what it cannot see.
 #
 # The third step runs tools/test-portable-text-sync-workflow.py, which fails
 # if the triggers of portable-text-sync.yml or of this workflow are anything
