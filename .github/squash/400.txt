@@ -1,4 +1,4 @@
-Declare what each check reads in .fleetcheck.toml, with a guard (#399)
+Declare what each check reads in .fleetcheck.toml, with a guard (#400)
 
 .fleetcheck.toml is new. It holds 1 entry for each of the 86 run lines
 of tools/run_all_checks.sh and names the kinds of file that each reads.
