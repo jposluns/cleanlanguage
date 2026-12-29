@@ -3868,7 +3868,7 @@ def check_install_routes(failures: list[str]) -> int:
         ("a copy whose first card heading under Keep it on is an h2 again",
          (("<li><h3>In a chat assistant</h3>", "<li><h2>In a chat assistant</h2>"),), "h3"),
         ("a copy whose ChatGPT row holds its line on plans again",
-         (("<td>ChatGPT</td>", '<td>ChatGPT<span class="sub">Business, Enterprise, Healthcare and Edu plans</span></td>'),),
+         (("<td>ChatGPT</td>", '<td>ChatGPT<span class="accent">Business, Enterprise, Healthcare and Edu plans</span></td>'),),
          "the id chatgpt"),
         ("a copy whose copilot id sits on the row of Microsoft Copilot Studio", (
             ('<tr id="copilot">', "<tr>"),
