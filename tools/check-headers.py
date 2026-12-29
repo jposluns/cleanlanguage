@@ -154,8 +154,13 @@ What it verifies
 8. Under the exact path ``/downloads/<name>`` of an instructions file name
    (INSTRUCTIONS), ``Content-Disposition`` appears in no line or in 1,
    exactly ``Content-Disposition: attachment; filename="<name>"``, so a
-   visitor saves the file under its own name. Residual: a broader rule,
-   such as ``/downloads/*``, passes check 8.
+   visitor saves the file under its own name. A pattern of ``https://``, a
+   host of any characters but ``/`` and that path is held to the same, each
+   pattern on its own. Residual: every other pattern passes check 8, so a
+   broader rule, such as ``/downloads/*``, a path in other letters, 1 with
+   a doubled slash and 1 with a placeholder do; the path and a full URL of
+   1 file, each with its 1 right line, pass too, though Pages joins the 2
+   values where both match.
 
 Header names compare without regard to case, as HTTP defines them. A value
 compares exactly, after the ASCII spaces between the colon and the value are
@@ -402,7 +407,10 @@ def split_lines(text: str) -> list[tuple[int, str]]:
 
 class Entries(list):
     """The list parse returns, with rules: (line number, pattern) of each first-column URL pattern line, a pattern
-    line with no header line under it included, which check 7 reads."""
+    line with no header line under it included, which checks 2, 5 and 7 read. A list without rules gives those 3
+    checks no pattern line, so what each refuses by its pattern lines alone passes: a second /* line, a /draft/* or
+    owned pattern line with no header line, a rule split over 2 such lines, and /draft/* in another case. main() and
+    tools/set-release-links.py pass the list of parse."""
 
     rules: list[tuple[int, str]]
 
@@ -682,11 +690,12 @@ def pair_problems(hosted: set[str]) -> list[str]:
 
 
 def instructions_rules(entries: list[tuple[int, str, str, str, str | None]]) -> list[str]:
-    """Check 8: under the exact path of an instructions file name (INSTRUCTIONS), Content-Disposition appears in no
-    line or in 1, as an attachment under that file name."""
+    """Check 8: under the exact path of an instructions file name (INSTRUCTIONS), alone or after https:// and a
+    host, as reaches_draft reads a full URL, Content-Disposition appears in no line or in 1, as an attachment under
+    that file name. Each pattern is judged on its own."""
     problems = []
     for pattern in dict.fromkeys(entry[1] for entry in entries):
-        found = re.fullmatch(f"/downloads/({INSTRUCTIONS.pattern})", pattern)
+        found = re.fullmatch(f"(?:https://[^/]*)?/downloads/({INSTRUCTIONS.pattern})", pattern)
         mine = [entry for entry in entries if entry[1] == pattern and entry[3].lower() == "content-disposition"]
         wanted = f'attachment; filename="{found.group(1)}"' if found else None
         if found and mine and [entry[4] for entry in mine] != [wanted]:

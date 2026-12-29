@@ -532,6 +532,19 @@ class HeadersGateTest(unittest.TestCase):
             with self.subTest(name=name, rule="none"):
                 self.assertEqual(self.run_gate(head + ["  X-Robots-Tag: noindex"])[0], 0)
 
+    def test_the_full_url_of_an_instructions_file_is_held_to_its_name(self):
+        # Check 8 under https://, a host and the path: another file name fails and the file's own name passes.
+        for host in ("cleanlanguage.ai", ":project.pages.dev"):
+            for size in ("", "-8k", "-11k", "-29k"):
+                name = f"cleanlanguage-instructions{size}.md"
+                good = f'  Content-Disposition: attachment; filename="{name}"'
+                head = GOOD_LINES[:5] + ["", f"https://{host}/downloads/{name}"]
+                with self.subTest(host=host, name=name):
+                    self.expect_fail(head + ['  Content-Disposition: attachment; filename="other.md"'],
+                                     f"the https://{host}/downloads/{name} rule (lines 8) may name "
+                                     f"Content-Disposition only once, as '{good.strip()}'.")
+                    self.assertEqual(self.run_gate(head + [good])[0], 0)
+
 
 class DraftRuleTest(unittest.TestCase):
     """Check 5: exactly the staged draft's /draft/* rule is accepted, and nothing wider."""

@@ -613,11 +613,16 @@ class BoundsTest(unittest.TestCase):
             finally:
                 # A child that the client left unreaped still holds its
                 # process id, so the kill reaches its group and no other.
+                # The wait for its end has the client's bound.
                 for proc in seen.values():
                     if proc.returncode is None:
                         with contextlib.suppress(ProcessLookupError):
                             os.killpg(proc.pid, signal.SIGKILL)
-                        proc.wait()
+                        try:
+                            proc.wait(timeout=client.REAP_GRACE_SECONDS)
+                        except subprocess.TimeoutExpired:
+                            self.fail(f"the child {proc.pid} could not be reaped (the case saw no end of it "
+                                      f"within {client.REAP_GRACE_SECONDS} seconds after its kill)")
             self.assertTrue(ready.exists(), "the child did not get ready")
         self.assertEqual(caught.exception.reason, f"wrote stdout up to the output cap of {cap} bytes")
 
