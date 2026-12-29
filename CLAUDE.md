@@ -110,6 +110,62 @@ trigger, so a merge queue would never see these checks; on 2026-10-31
 Maintainer Prime decided not to add one now, and one must be added before any merge
 queue is turned on.
 
+## Adding a check to the local battery
+
+`tools/run_all_checks.sh` runs every run line on every change.
+`.fleetcheck.toml` declares which files each run line reads, for a selector
+that no run uses yet. To add a check:
+
+1. Add its step to a workflow under `.github/workflows` that a pull request
+   or a push to `main` triggers, and the same run text as a `run` line of
+   `tools/run_all_checks.sh`. `tools/test-run-all-checks.py` fails when the 2
+   differ, and until `SCRIPT_SHA256` in it holds the new sha256 of the script.
+2. Add a `[[check]]` entry to `.fleetcheck.toml` whose `command` holds the
+   words of the run line, with `kinds = ["all"]`.
+3. Mark the entry `always = true`, with the reason behind it, when the check
+   reads the network or reads the clock for more than a limit on waiting,
+   or when its command is not `python3 -I` or `bash`, 1 tracked script of
+   `tools/` and then tracked files of its kinds: one that names no
+   interpreter, or that holds an option of the script or a class name. The
+   guard refuses the key `script_options`, so each command with such an
+   option needs `always = true` here, though fleetcheck version 1 could
+   narrow one that this key lists. Mark the entry `alone = true` when its
+   run line is in `serial_class`.
+4. Stage a new script with `git add`, then run
+   `python3 -I tools/test-fleetcheck-table.py`. It fails when a run line
+   has no entry, when an entry has no run line and when an entry breaks a rule
+   that its docstring names, as when its script is not tracked and the entry
+   is not `always = true`.
+
+To narrow a slow check, one whose run line is in `longest_first` or
+`serial_class`, to the files that it reads:
+
+1. The check must be a Python test file that runs whole, and its entry may
+   not be `always = true`. Change its run line, its entry in that array and
+   its workflow step to
+   `python3 -I tools/test-fleetcheck-table.py tools/test-<name>.py`, give the
+   entry that command, and record the new sha256 of the script in
+   `SCRIPT_SHA256` of `tools/test-run-all-checks.py`.
+2. Add a `[[kind]]` whose `globs` name the test file and each file that it
+   reads, each a plain path or `FOLDER/**`, and name that kind in the entry.
+3. Run that line. It runs the test once and fails when the test fails, and
+   when the test opens a file or lists a folder outside the kind, gives a
+   child a word that names a file or a folder outside the kind, starts a
+   program outside the list of the guard, raises the audit event
+   `sqlite3.connect`, reads a `tools/` file that holds a clock word outside
+   the reviewed list, or leaves a record that is not whole.
+
+The guard catches an honest test that reads a file which its entry does not
+name. It is no fence against a test that wants to deceive. Its docstring says
+what it cannot see; read it before relying on a narrowed entry. Among others:
+
+- what a child process opens; a test file that starts itself again is such a
+  child, so it cannot be audited as a whole;
+- a test that writes its own record, or that writes the end line and leaves
+  by `os._exit(0)`;
+- a run line that bash does not run, in a false condition or a
+  here-document, and a run line that stands 2 times with 2 entries.
+
 ## Commit attribution
 
 Do not credit Claude in commit metadata. Omit the `Co-authored-by` trailer

@@ -23,7 +23,8 @@ name: Plugin manifests
 # install with current versions. That risk is covered by plugin-drift.yml, which runs
 # the same checks against the current release on a schedule.
 # The pin and the Claude Code CLI that the battery, tools/run_all_checks.sh, finds on
-# PATH move together, as the maintainer decided on 2026-12-11. That script refuses to
+# PATH move together, as the maintainer decided on 2026-12-11. tools/plugin-manifests.sh,
+# which that script runs, refuses to
 # validate when claude --version reports a version other than the pin, so CI and every
 # run of the battery validate the manifests with the same CLI version. The command of a
 # recorded run on the project's test host puts a folder named for a CLI version first
