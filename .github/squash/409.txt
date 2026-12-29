@@ -24,10 +24,10 @@ The other edits change comments and 1 docstring line:
   the docstring of tools/test-portable-text-sync-workflow.py say that
   a trigger asks for a run on every pull request, not that a run takes
   place on each.
-- The header comment of portable-text-sync.yml says what --update asks
-  git when the recorded hash differs, and points to
-  tools/check-instructions-page.py for what the second check does and
-  does not prove.
+- The header comment of portable-text-sync.yml points to
+  tools/check-portable-text-sync.sh for what --update asks git, and
+  when, and to tools/check-instructions-page.py for what the second
+  check does and does not prove.
 - The comment on DRY_RUN_TIMEOUT in that test says that the limit is a
   choice above the longest measured time of a whole successful run.
 
