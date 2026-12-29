@@ -167,7 +167,11 @@ can put it); a page source with a bidi
 formatting character (``BIDI_CONTROLS``: U+061C, U+200E, U+200F, U+202A to
 U+202E and U+2066 to U+2069), as written or as a character reference, and a
 page with one, since a browser reorders the text it shows around one, where
-the label rule reads text in its stored order; a landing page whose output
+the label rule reads text in its stored order; a page source with a
+character that ``unseen_character()`` names, the tab and the line feed
+apart, as written or as a character reference; a page with a ``link`` whose
+``rel`` holds white space that ``str.split()`` parts it at and that is not
+ASCII whitespace, such as U+00A0; a landing page whose output
 lacks exactly 1 such ``p.value`` and, once and byte for byte, the whole About
 block (``about_block()``: ``ABOUT_BLOCK``, the ``div.region`` with its label
 and its ``div`` around the row ``about_line()`` gives, 1 ordinary space after
@@ -679,7 +683,8 @@ Exit codes:
      folder is a regular file; or a build met a regular file where a folder
      should be, or a folder at an output file's name (--check gives exit 1
      for these 2, as missing or extra files); or --check could not read the
-     bytes of a committed output
+     bytes of a committed output; or a build could not make the folder of
+     an output file or write the file
 """
 
 from __future__ import annotations
@@ -979,8 +984,9 @@ DEFAULT_IGNORABLE = (
 # characters (Cc: the tab, the line feed and the C1 range among them), the line and paragraph separators (Zl and Zp)
 # and surrogates (Cs). A browser shows none of them as a mark, so a value split by one can read whole to a reader
 # while a scan of the stored text reads 2 parts. Neither site-src/site.json nor site-src/examples-commentary.json may
-# hold one in a member name or a string value (build()). A page source is not scanned for them as a whole: only the
-# rules of this file that read them apply there (the label rule deletes them, the value paragraph rule refuses them).
+# hold one in a member name or a string value (build()), site.json also not as a character reference in a string
+# value. Nor may a page source, as written or as a character reference, the tab and the line feed apart (build()).
+# The text that a token brings into a page from a reference file or from the instructions download is not scanned.
 UNSEEN_CATEGORIES = ("Cf", "Cc", "Zl", "Zp", "Cs")
 # The 2 characters that unseen_character() names beside UNSEEN_CATEGORIES and DEFAULT_IGNORABLE: U+2800 (the Braille
 # pattern blank, general category So) and U+16FE4 (the Khitan small script filler, general category Mn). Neither is a
@@ -1037,8 +1043,9 @@ class Unreadable(Exception):
     (require_input_folders); or the output folder, a folder under it or an entry under it could not be read with
     lstat or listed, is a symbolic link or is neither a regular file nor a folder, or the output folder is a regular
     file (require_entry, existing_files); or a build met a regular file where a folder should be, or a folder at an
-    output file's name (require_output_path): exit 3. When --check could not read the bytes of a committed output,
-    main() gives exit 3 without this exception."""
+    output file's name (require_output_path); or a build could not make the folder of an output file or write the file
+    (main()): exit 3. When --check could not read the bytes of a committed output, main() gives exit 3 without this
+    exception."""
 
 
 # Reading inputs -------------------------------------------------------------
@@ -1096,6 +1103,8 @@ def read_json(root: Path, relative: Path) -> dict:
         value = json.loads(read_text(root, relative), object_pairs_hook=unique_members)
     except ValueError as error:
         raise Unreadable(f"{relative} is not valid JSON: {error}") from error
+    except RecursionError:
+        raise Unreadable(f"{relative} is nested too deeply to be read") from None
     if not isinstance(value, dict):
         raise Unreadable(f"{relative} is not a JSON object")
     return value
@@ -1144,9 +1153,10 @@ def unseen_place(value: object, place: str = "") -> str | None:
     """The refusal of unseen_character() for the first string of a parsed JSON value that has one, in the order of
     config_strings(), with where that string stands: a member name, shown by ascii(), which writes the character as
     an escape, or the value of a member or of an entry of a list, positions counted from 1, and then the members and
-    entries that hold it, innermost first. None if no string has one."""
+    entries that hold it, innermost first. None if no string has one. A string value is read with its character
+    references decoded (html.unescape()): mast() and footer() write name, tld and the family names as markup."""
     if isinstance(value, str):
-        found = unseen_character(value)
+        found = unseen_character(html.unescape(value))
         return f"{found}, in the value of {place or 'the text'}" if found else None
     named = isinstance(value, dict)
     for name, inner in value.items() if named else enumerate(value, start=1) if isinstance(value, list) else ():
@@ -1337,8 +1347,44 @@ def page_entry_problems(pages: list) -> None:
                          f"differ only in letter case, {paths[first - 1]!r} and {paths[second - 1]!r}")
 
 
+# The members of site-src/site.json that config_type_problem() reads.
+CONFIG_STRINGS = ("site_class", "name", "tld", "site_key", "logo_alt", "github")
+CONFIG_LISTS = ("root_allowlist", "nav", "about_paths", "about_linkers")
+PROMOTION_STRINGS = ("origin", "author", "author_url", "article_author", "card_image", "card_image_alt")
+
+
+def config_type_problem(config: dict, pages: list, promotion: bool) -> str | None:
+    """What keeps a member of site-src/site.json with no rule of its own from the type the build reads it as, or
+    None; an absent member is found as None. With promotion, as when the build writes the promotion metadata of a
+    page, PROMOTION_STRINGS and author_same_as are read too. Not read: schema, a nav_label on a page that nav does
+    not name, rail and noindex."""
+    def strings(value: object) -> bool:
+        return isinstance(value, list) and all(isinstance(item, str) for item in value)
+
+    for name in CONFIG_STRINGS + (PROMOTION_STRINGS if promotion else ()):
+        if not isinstance(config.get(name), str):
+            return f"{name} is not a string (found {config.get(name)!r})"
+    for name in CONFIG_LISTS + (("author_same_as",) if promotion else ()):
+        if not strings(config.get(name)):
+            return f"{name} is not a list of strings (found {config.get(name)!r})"
+    family = config.get("family")
+    if not isinstance(family, list) or not all(
+            isinstance(site, dict) and all(isinstance(site.get(member), str) for member in ("key", "name", "url"))
+            for site in family):
+        return "family is not a list of objects, each with a string key, name and url"
+    for number, page in enumerate(pages, start=1):
+        for member, sound in (("title", isinstance(page.get("title"), str)),
+                              ("scripts", strings(page.get("scripts"))),
+                              ("description", isinstance(page.get("description", ""), str)),
+                              ("nav_label", page["id"] not in config["nav"] or isinstance(page.get("nav_label"), str))):
+            if not sound:
+                return (f"pages: the entry at position {number} has a {member} that is not a "
+                        f"{'list of strings' if member == 'scripts' else 'string'} (found {page.get(member)!r})")
+    return None
+
+
 def skill_version(root: Path) -> str:
-    for line in read_text(root, SKILL).splitlines():
+    for line in read_text(root, SKILL).split("\n"):
         if line.startswith("Version:"):
             match = SKILL_VERSION.match(line)
             if match is None:
@@ -1714,6 +1760,8 @@ def load_pin(root: Path) -> tuple[str, set[str]]:
         pin = tomllib.loads(read_text(root, Path(".baseline/pin.toml")))
     except tomllib.TOMLDecodeError as error:
         raise Unreadable(f".baseline/pin.toml is not valid TOML: {error}") from error
+    except RecursionError:
+        raise Unreadable(".baseline/pin.toml is nested too deeply to be read") from None
     version, files = pin.get("version"), pin.get("files")
     if not isinstance(version, str) or not re.match(r"^[0-9]+\.[0-9]+\.[0-9]+$", version):
         raise Unreadable(".baseline/pin.toml version is not X.Y.Z")
@@ -2438,10 +2486,15 @@ class PageScan(HTMLParser):
             self.scripts.append(attrs)
             if "src" in attrs:
                 self.loads.append((self.getpos(), attrs["src"]))
-        if tag == "link" and "stylesheet" in attrs.get("rel", "").lower().split():
+        # HTML parts the words of rel at ASCII whitespace only. A link whose rel str.split() parts otherwise, as at
+        # U+00A0, is refused, so no page passes that the earlier reading by str.split() refused.
+        rel = ASCII_WHITESPACE.split(attrs.get("rel", "").lower())
+        if tag == "link" and [word for word in rel if word] != attrs.get("rel", "").lower().split():
+            self.problems.append("a link whose rel holds white space other than ASCII whitespace")
+        if tag == "link" and "stylesheet" in rel:
             self.sheets.append(self.getpos())
         canonical = tag == "link" and attrs.get("rel") == "canonical"
-        if tag == "link" and "canonical" in attrs.get("rel", "").lower().split():
+        if tag == "link" and "canonical" in rel:
             self.canonicals += 1
         for name in ("href", "src"):
             if name in attrs and not canonical:
@@ -3290,7 +3343,7 @@ def check_sitemap_exclusion(root: Path, base: str, pages: list) -> None:
     """The page-metadata and sitemap gates read */index.html, so each noindex page there must be excluded.
 
     While a draft is staged on the draft branch, tools/sitemap-config.json must exclude the
-    draft's home page (recorded exclusion E1). At base /, it must exclude exactly the noindex
+    draft's home page. At base /, it must exclude exactly the noindex
     pages whose output is a */index.html (none since the /draft/ holding page was removed
     under template 1.11.0), so every indexable page is checked and no noindex page is.
     A noindex page is read by its output file (output_file()), so a path written as
@@ -3342,10 +3395,12 @@ def file_kb(root: Path, name: str) -> str:
     path = root / DOWNLOADS / name
     require_input_folders(root, DOWNLOADS / name)
     try:
-        size = os.stat(path).st_size
+        info = os.lstat(path)
     except OSError as error:
-        raise Unreadable(f"{DOWNLOADS / name} could not be read: {error}") from error
-    return f"{round(size / 1000)} KB"
+        raise Unreadable(f"{DOWNLOADS / name} could not be read: {type(error).__name__} ({error.strerror})") from None
+    if not stat.S_ISREG(info.st_mode):
+        raise Unreadable(f"{DOWNLOADS / name} is not a regular file")
+    return f"{round(info.st_size / 1000)} KB"
 
 
 def file_sha256(root: Path, name: str) -> str:
@@ -3356,13 +3411,13 @@ def file_sha256(root: Path, name: str) -> str:
     try:
         info = os.lstat(path)
     except OSError as error:
-        raise Unreadable(f"{DOWNLOADS / name} could not be read: {error}") from error
+        raise Unreadable(f"{DOWNLOADS / name} could not be read: {type(error).__name__} ({error.strerror})") from None
     if not stat.S_ISREG(info.st_mode):
         raise Unreadable(f"{DOWNLOADS / name} is not a regular file")
     try:
         data = path.read_bytes()
     except OSError as error:
-        raise Unreadable(f"{DOWNLOADS / name} could not be read: {error}") from error
+        raise Unreadable(f"{DOWNLOADS / name} could not be read: {type(error).__name__} ({error.strerror})") from None
     return hashlib.sha256(data).hexdigest()
 
 
@@ -3391,13 +3446,15 @@ def file_chars(root: Path, name: str) -> str:
     try:
         info = os.lstat(path)
     except OSError as error:
-        raise Unreadable(f"{DOWNLOADS / name} could not be read: {error}") from error
+        raise Unreadable(f"{DOWNLOADS / name} could not be read: {type(error).__name__} ({error.strerror})") from None
     if not stat.S_ISREG(info.st_mode):
         raise Unreadable(f"{DOWNLOADS / name} is not a regular file")
     try:
         return str(len(path.read_bytes().decode("utf-8")))
-    except (OSError, UnicodeError) as error:
-        raise Unreadable(f"{DOWNLOADS / name} could not be read: {error}") from error
+    except OSError as error:
+        raise Unreadable(f"{DOWNLOADS / name} could not be read: {type(error).__name__} ({error.strerror})") from None
+    except UnicodeError as error:
+        raise Unreadable(f"{DOWNLOADS / name} could not be read: {error}") from None
 
 
 def build(
@@ -3433,6 +3490,10 @@ def build(
         raise Unreadable(f"site-src/site.json holds {unseen}; a title, label, "
                          "path or date there is written in characters that show")
     page_entry_problems(pages)
+    problem = config_type_problem(config, pages, base == "/" and not preview_on(config)
+                                  and not all(page.get("noindex") for page in pages))
+    if problem is not None:
+        raise Unreadable(f"site-src/site.json {problem}")
     if date is not None and calendar_date(date) is None:
         raise BuildError(f"--date {date!r} is not YYYY-MM-DD or names no day of the calendar")
     if "preview" in config and not isinstance(config["preview"], bool):
@@ -3507,6 +3568,10 @@ def build(
         rail_pin(content, page["source"])
         content = content.replace("<!--rail-->", rail(config, page, base, content))
         content = with_about(content, page, base, config.get("logo_alt"))
+        unseen = unseen_character(html.unescape(fragment).replace("\n", "").replace("\t", ""))
+        if unseen is not None:
+            raise BuildError(f"{page['source']}: the page source holds {unseen}, as written or as a character "
+                             "reference")
         document = "\n".join(
             [
                 head(config, page, base, asset_tokens, date),
@@ -3547,8 +3612,16 @@ def resolve_links(root: Path, out: Path, base: str, config: dict, outputs: dict,
             target = target.split("?", 1)[0]
             if target in config["root_allowlist"]:
                 require_input_folders(root, Path("site") / target.lstrip("/"))
-                if not (root / "site" / target.lstrip("/")).is_file():
+                try:
+                    mode = os.lstat(root / "site" / target.lstrip("/")).st_mode
+                except FileNotFoundError:
                     problems.append(f"{path or 'index'}: allowlisted root file {target} does not exist")
+                    continue
+                except OSError as error:
+                    raise Unreadable(f"site{target} could not be read: {type(error).__name__} "
+                                     f"({error.strerror})") from None
+                if not stat.S_ISREG(mode):
+                    raise Unreadable(f"site{target} is not a regular file")
                 continue
             relative = target[len(base):]
             name = relative + "index.html" if relative == "" or relative.endswith("/") else relative
@@ -4168,8 +4241,14 @@ def main(argv: list[str] | None = None) -> int:
         for name, data in outputs.items():
             path = target / name
             require_output_path(target, name)
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(data)
+            # An OSError is named by its type and reason alone: its own text holds the absolute path. The path shown
+            # is the one below the root, or below --out as given.
+            try:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(data)
+            except OSError as error:
+                raise Unreadable(f"{(Path(args.out) if args.out else out) / name} could not be written: "
+                                 f"{type(error).__name__} ({error.strerror})") from None
         removed = [name for name in existing_files(target) if name not in outputs] if not args.out and out != Path("site") else []
         for name in removed:
             (target / name).unlink()

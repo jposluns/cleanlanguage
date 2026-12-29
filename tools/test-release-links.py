@@ -3317,14 +3317,15 @@ class WholePageTest(unittest.TestCase):
         source.write_text(original, encoding="utf-8")
 
     def test_the_earlier_note_in_regenerated_text_fails(self):
-        # The earlier note in the text before the download block, written in the page source with a soft hyphen in a
+        # The earlier note in the text before the download block, written in the page source with a hair space in a
         # word and then split between 2 paragraphs with no white space between them, and regenerated: the page is the
-        # render, and only the rule's reading of the letters of the text refuses it, in either state.
+        # render, and only the rule's reading of the letters of the text refuses it, in either state. With a soft
+        # hyphen in the word, the generator refuses the page source, so no regenerated page holds that form.
         source = self.root / "site-src/pages/verify.html"
         original = source.read_text(encoding="utf-8")
         anchor = '<p class="lbl sec">How</p>'
         self.assertEqual(original.count(anchor), 1)
-        for text in ("<p>It appears h&shy;ere once that version is published.</p>",
+        for text in ("<p>It appears h&hairsp;ere once that version is published.</p>",
                      "<p>It appears here once that</p><p>version is published.</p>"):
             source.write_text(original.replace(anchor, text + "\n" + anchor), encoding="utf-8")
             for checksum, state in ((ZEROS, "holds the zero placeholder"), (SUM, "holds a published checksum")):
@@ -3337,6 +3338,13 @@ class WholePageTest(unittest.TestCase):
                     self.assertIn("site/verify/index.html carries the not-yet-published note outside the download "
                                   f"block, but site-src/release.json {state}", output)
                     self.assertNotIn("is not the page tools/build-site.py renders", output)
+        text = "<p>It appears h&shy;ere once that version is published.</p>"
+        source.write_text(original.replace(anchor, text + "\n" + anchor), encoding="utf-8")
+        refused = io.StringIO()
+        with self.subTest(text), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(refused):
+            self.assertEqual(self.generator.main(["--root", str(self.root)]), 1)
+            self.assertIn("verify.html: the page source holds the character U+00AD (general category Cf)",
+                          refused.getvalue())
         source.write_text(original, encoding="utf-8")
 
     def test_a_staged_draft_names_promotion_as_the_remedy(self):

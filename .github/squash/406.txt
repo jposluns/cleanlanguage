@@ -1,0 +1,48 @@
+Site builder: refuse more faulty inputs and outputs in 1 line (#406)
+
+tools/build-site.py changes in what it refuses and in the words of a
+refusal. No file under site/ changes, and --check still passes on the
+committed sources.
+
+New refusals, each 1 line on the standard error:
+
+- exit 3: a member of site-src/site.json that config_type_problem()
+  reads and that is absent or not of the type the build reads it as.
+- exit 1: a page source with a character that unseen_character()
+  names, the tab and the line feed apart, as written or as a
+  character reference. exit 3: such a character as a character
+  reference in a string value of site-src/site.json.
+- exit 1: a link whose rel holds white space that str.split() parts
+  it at and that is not ASCII whitespace. The words of rel are now
+  parted at ASCII whitespace only.
+- exit 3: a site-src/site.json or a .baseline/pin.toml on which the
+  parser raises RecursionError.
+- exit 3: an allowlisted root file that a link names and that is a
+  symbolic link, a folder or any entry other than a regular file, or
+  whose lstat fails other than as absent. An absent file stays an
+  unresolved link with exit 1.
+- exit 3: a download whose size a page states that is a symbolic
+  link or any entry other than a regular file.
+- exit 3: an output file that a build cannot write, or whose folder
+  it cannot make. The line names the path below the root, or below
+  --out as given.
+
+skill_version() parts SKILL.md at line feeds only, so a form feed at
+the end of the Version: line is refused, and a line that holds U+2028
+before Version: is not read as a Version: line.
+
+file_kb(), file_sha256() and file_chars() name an OSError by its type
+and reason, without its text, which holds the absolute path.
+
+tools/test-build-site.py gains 29 refusal rows, 2 cases on rel, 2 on
+the project name and the group check_moved_pages() with 6 cases,
+which holds the 6 lines of site/_redirects for /standard, /demo and
+/instructions; 1 row on the project name moves from the page sources
+to the built pages. No case reaches the lstat refusal of
+file_sha256() or either refusal of file_chars(): the build reads the
+same entry earlier, and that read decides first.
+
+tools/test-release-links.py and tools/test-release-checksum-live.py
+each built a page source with a soft hyphen in a word. That case now
+holds that the build refuses it, and builds a hair space in its place.
+Comments and docstrings follow the change.

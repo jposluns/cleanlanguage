@@ -156,12 +156,12 @@ def release_zip_url(root: Path) -> str | None:
 
 def unhost(root: Path) -> None:
     """Put the copy under ``root`` into the unhosted state, so a case that needs that state builds it: no
-    site/downloads/SHA256SUMS, no hosted zip and no .zip.sha256 sidecar under site/downloads/, site/_redirects as
-    unhosted_redirect_lines() derives it, and no static_files entry of any hosted file in site-src/site.json.
-    site/_headers loses only a block whose first line that is neither blank nor a comment is exactly /downloads/ and
-    SHA256SUMS or cleanlanguage-<x>.zip, with or without .sha256, and only where the file ends with a line feed.
-    site-src/release.json names no hosted file, so it is kept. tools/test-release-links.py carries the same helper
-    for its fixtures."""
+    site/downloads/SHA256SUMS, no hosted zip and no .zip.sha256 sidecar directly in site/downloads/, site/_redirects
+    as unhosted_redirect_lines() derives it, and no static_files entry of a hosted file that site-src/site.json
+    lists after another entry, on a line of its own that 4 spaces indent. site/_headers, only where it ends with a
+    line feed, loses each block, as 2 line feeds in a row part the file, whose first line that is neither blank nor
+    a comment is exactly /downloads/SHA256SUMS, or /downloads/cleanlanguage-<x>.zip with or without .sha256 after
+    it, <x> holding no slash and no white space. site-src/release.json names no hosted file, so it is kept."""
     downloads = root / "site/downloads"
     if downloads.is_dir():
         for entry in downloads.iterdir():
@@ -379,7 +379,8 @@ def scheme_problems(page: str, text: str, base: str, config: dict) -> list[str]:
     load, before the stylesheets, it and every stylesheet in html > head; and the switch, the only element with
     data-scheme-toggle (scheme.js wires and shows each), once, the last child of header.mast after nav.nav, with no
     INERT ancestor; and the page's body opening with the skip link and the header.mast block, once and byte for byte
-    as MAST_BLOCK pins it."""
+    as MAST_BLOCK pins it. The words of a link's rel are parted at ASCII whitespace only, as HTML parts them, and a
+    link whose rel str.split() parts otherwise is a problem, as the generator refuses it."""
     problems = []
     parsed = Placement()
     parsed.feed(text)
@@ -390,7 +391,10 @@ def scheme_problems(page: str, text: str, base: str, config: dict) -> list[str]:
     loads = [at for at, (tag, attrs, *_) in parsed.starts.items() if tag == "script"
              and attrs.get("src", "").split("#", 1)[0].split("?", 1)[0] == base + "assets/baseline/scheme.js"]
     sheets = [at for at, (tag, attrs, *_) in parsed.starts.items()
-              if tag == "link" and "stylesheet" in attrs.get("rel", "").lower().split()]
+              if tag == "link" and "stylesheet" in class_names(attrs.get("rel", "").lower())]
+    if any(tag == "link" and class_names(attrs.get("rel", "").lower()) != attrs.get("rel", "").lower().split()
+           for tag, attrs, *_ in parsed.starts.values()):
+        problems.append(f"{page} holds a link whose rel holds white space other than ASCII whitespace")
     if len(found) != 1 or loads != [position(text, found[0].start())] or text.count("scheme.js") != 1:
         problems.append(f"{page} does not load scheme.js exactly once, with data-cfasync and no defer")
     elif not sheets or loads[0] > sheets[0]:
@@ -2018,11 +2022,16 @@ def check_scheme_validation(failures: list[str]) -> int:
         if (not scheme_problems("license/index.html", page_html, "/", config)) != passes:
             failures.append(f"scheme helper '{name}': {'refused' if passes else 'passed'}, expected the opposite")
     # Each case below must be refused by the rule it names, whatever else refuses it: the switch's place (class names
-    # split on ASCII whitespace only, no INERT ancestor), or the pinned header block at the start of the body.
+    # split on ASCII whitespace only, no INERT ancestor), or the pinned header block at the start of the body, or the
+    # words of a link's rel.
     mast, end = '<header class="mast">', SWITCH + "</header>"
     placed = ("as the last child of header.mast", "does not end header.mast")
     pinned = ("the header block", "the header block")
+    parted = ("a link whose rel holds white space other than ASCII whitespace",) * 2
     ruled = [
+        # HTML reads this rel as 1 word, so the link is no stylesheet; str.split() parts it at the no-break space.
+        ("a link before the scheme.js line whose rel holds a no-break space before stylesheet", text.replace(
+            tag, f'<link rel="x\u00a0stylesheet" href="/assets/baseline/fonts.css?v={BASELINE}">\n' + tag, 1), parted),
         ("a no-break space in the mast class", text.replace(mast, '<header class="mast\u00a0x">', 1), placed),
         ("a no-break space in the nav class", text.replace('<nav class="nav"', '<nav class="nav\u00a0x"', 1), placed),
         ("header.mast inside noscript", text.replace(mast, "<noscript>" + mast, 1).replace(end, end + "</noscript>", 1), placed),
@@ -2817,8 +2826,8 @@ NAME_FAULTS = (
     ("a page source with the 2 words far apart, a comment that holds an = and a quote and other text between them",
      "site-src/pages/about.html", ABOUT_H1,
      ABOUT_H1 + '<p>Keep it Clean <!-- x=" --> and tidy. <a href="{{base}}">Language</a></p>', None),
-    ("a page source with a zero-width space after the first word", "site-src/pages/about.html", ABOUT_H1,
-     "<h1>About Clean\u200b Language</h1>", "site-src/pages/about.html names"),
+    ("a page source with a tag inside the second word", "site-src/pages/about.html", ABOUT_H1,
+     "<h1>About Clean Lang<span>uage</span></h1>", "site-src/pages/about.html names"),
     ("a page source with the 2 words in an alt text", "site-src/pages/about.html", ABOUT_H1,
      ABOUT_H1 + '<img src="{{base}}assets/baseline/logos/cleanlanguage.svg" alt="Clean Language">',
      "site-src/pages/about.html names"),
@@ -2855,6 +2864,13 @@ BUILT_FAULTS = (
      "the built page about/index.html names"),
     ("a built page with a div between the 2 words", "about/index.html", ABOUT_H1,
      "<h1>About Clean<div>Language</div></h1>", "the built page about/index.html names"),
+    # The generator refuses a zero-width space in a page source, so this stands in a built page only.
+    ("a built page with a zero-width space after the first word", "about/index.html", ABOUT_H1,
+     "<h1>About Clean\u200b Language</h1>", "the built page about/index.html names"),
+    # A tag of NAME_MARKUP holds no opening bracket: the <a that is not closed is no tag, so the 2 words stand with
+    # other text between them and are not counted.
+    ("a built page with an opening bracket and a tag between the 2 words", "about/index.html", ABOUT_H1,
+     "<h1>About Clean<a <b>Language</h1>", None),
     ("the h1 of /use/ in a comment", "use/index.html", "<h1>Use CleanLanguage</h1>",
      "<!-- <h1>Use CleanLanguage</h1> -->", "use/index.html holds the label, the h1, 1 line and the lead line 0 times"),
     ("a second h1 of /use/ in upper case", "use/index.html", "<h1>Use CleanLanguage</h1>",
@@ -3161,6 +3177,61 @@ def set_commentary(text: str):
     return apply
 
 
+def version_line(before: str, end: str):
+    """Rewrite the first line of the copy's SKILL.md that starts with Version:, the file read and written as bytes so
+    that no line end is translated: ``before`` goes before the line and ``end`` in place of the spaces and tabs at
+    its end. AssertionError if that changes nothing."""
+    def apply(root: Path) -> None:
+        path = root / "cleanlanguage/skills/cleanlanguage/SKILL.md"
+        data = path.read_bytes()
+        changed = re.sub(rb"^(Version:[^\n]*?)[ \t]*$",
+                         lambda match: before.encode("utf-8") + match.group(1) + end.encode("utf-8"),
+                         data, count=1, flags=re.M)
+        if changed == data:
+            raise AssertionError("the Version: line of SKILL.md did not change")
+        path.write_bytes(changed)
+    return apply
+
+
+def linked_download(root: Path) -> None:
+    """Put a symbolic link to the 8k download in place of the copy's 11k download."""
+    path = root / "site/downloads/cleanlanguage-instructions-11k.md"
+    path.unlink()
+    path.symlink_to("cleanlanguage-instructions-8k.md")
+
+
+def held(make):
+    """Add /held/x.md to root_allowlist in the copy's site-src/site.json and a link to it after the h1 of the licence
+    page's source, then call ``make`` with the copy's site/held, a folder that the copy does not hold."""
+    def apply(root: Path) -> None:
+        config = json.loads((root / "site-src/site.json").read_text(encoding="utf-8"))
+        set_config(root, root_allowlist=config["root_allowlist"] + ["/held/x.md"])
+        edit(root, "site-src/pages/license.html", "</h1>", '</h1>\n<p><a href="{{base}}held/x.md">Held</a></p>')
+        make(root / "site/held")
+    return apply
+
+
+def unreadable_zip(root: Path) -> None:
+    """Host STAND_IN_ZIP in the copy under the name of a release 9.8.7 whose release.json holds that file's SHA-256,
+    as check_release_flip() does, and then take every permission from the hosted file, so that the build reads its
+    entry and cannot read its bytes."""
+    skill = root / "cleanlanguage/skills/cleanlanguage/SKILL.md"
+    text = skill.read_text(encoding="utf-8")
+    skill.write_text(re.sub(r"^Version: [0-9.]+", "Version: 9.8.7", text, count=1, flags=re.M), encoding="utf-8")
+    hosted = root / "site/downloads/cleanlanguage-9.8.7.zip"
+    hosted.write_bytes(STAND_IN_ZIP)
+    set_release(root, version="9.8.7", tag="v9.8.7", checksum=hashlib.sha256(STAND_IN_ZIP).hexdigest())
+    hosted.chmod(0)
+
+
+def read_only_output(root: Path) -> None:
+    """Put an empty file that no one may write at site/about/index.html in the copy, where a build writes a page."""
+    page = root / "site/about/index.html"
+    page.parent.mkdir()
+    page.write_bytes(b"")
+    page.chmod(0o444)
+
+
 # The words of the refusal of a path outside the form of a page path (page_path_problem), before the path it found.
 PATH_FORM_WORDS = ("has a path that is neither empty, nor 1 segment of lower-case ASCII letters, digits and hyphens "
                    "that ends in a slash, nor 1 such segment that ends in .html")
@@ -3187,10 +3258,15 @@ BASELINE_PATH_WORDS = ("has a path that is assets/baseline/ or lies below it, th
 # files by baseline_path_problem and a nav_hidden member by nav_hidden_problem), a nav_hidden member on a page that
 # nav does not name (build), a member name written twice in a
 # JSON input (unique_members), a character of the
-# set of unseen_character() in site-src/site.json or site-src/examples-commentary.json, and a --date that
-# names no day. Each case changes 1 thing in a copy that builds unchanged (check_input_refusals builds it first) and
-# names the words of its own refusal, so with its rule removed the case fails: the changed copy builds, or another
-# rule refuses it in other words.
+# set of unseen_character() in site-src/site.json or site-src/examples-commentary.json, a --date that
+# names no day, a member of site-src/site.json that is not of the type the build reads it as (config_type_problem),
+# such a character written as a character reference in a string of site-src/site.json, a JSON or TOML input nested
+# too deeply (read_json, load_pin), a Version: line of SKILL.md that a line feed does not end or start
+# (skill_version), a download whose size a page states that is a symbolic link or absent (file_kb), and a hosted
+# zip whose bytes cannot be read (file_sha256). Each case changes 1 thing in a copy that builds unchanged
+# (check_input_refusals builds it first) and names the words of its own refusal, so with its rule removed the case
+# fails: the changed copy builds, or another rule refuses it in other words. The case of the hosted zip first makes
+# the copy that check_release_flip() builds, and then takes the permissions from the zip.
 INPUT_REFUSALS = (
     ("a modified date that names no day of the calendar", lambda root: set_page(root, "demo", modified="2026-02-31"),
         ("--check",), 3, "modified '2026-02-31' is not YYYY-MM-DD or names no day of the calendar"),
@@ -3341,27 +3417,135 @@ INPUT_REFUSALS = (
         ("--check",), 3, "site-src/examples-commentary.json holds the character U+2800 (general category So)"),
     ("a --date that names no day of the calendar", lambda root: None,
         ("--out", "out", "--date", "2026-02-31"), 1, "--date '2026-02-31' is not YYYY-MM-DD or names no day"),
+    # A member of site-src/site.json that is not of the type the build reads it as (config_type_problem). Without
+    # the rule each of the first 10 ends the generator with a traceback and exit 1.
+    ("a name that is a number", lambda root: set_config(root, name=7),
+        ("--check",), 3, "site-src/site.json name is not a string (found 7)"),
+    ("no github", lambda root: set_config(root, drop=("github",)),
+        ("--check",), 3, "site-src/site.json github is not a string (found None)"),
+    ("an author that is a number", lambda root: set_config(root, author=7),
+        ("--check",), 3, "site-src/site.json author is not a string (found 7)"),
+    ("a nav whose entry is a list", lambda root: set_config(root, nav=[["about"]]),
+        ("--check",), 3, "site-src/site.json nav is not a list of strings (found [['about']])"),
+    ("about_paths that is a number", lambda root: set_config(root, about_paths=5),
+        ("--check",), 3, "site-src/site.json about_paths is not a list of strings (found 5)"),
+    ("no author_same_as", lambda root: set_config(root, drop=("author_same_as",)),
+        ("--check",), 3, "site-src/site.json author_same_as is not a list of strings (found None)"),
+    ("a family that is a number", lambda root: set_config(root, family=5),
+        ("--check",), 3, "site-src/site.json family is not a list of objects, each with a string key, name and url"),
+    ("a page entry with no title", lambda root: set_page(root, "about", title=None),
+        ("--check",), 3, "site-src/site.json pages: the entry at position 2 has a title that is not a string (found "
+                         "None)"),
+    ("a nav_label that is a number on a page of the bar", lambda root: set_page(root, "about", nav_label=7),
+        ("--check",), 3, "has a nav_label that is not a string (found 7)"),
+    ("a description that is a number", lambda root: set_page(root, "about", description=7),
+        ("--check",), 3, "has a description that is not a string (found 7)"),
+    # Without the rule each of these 3 is read in another way with no traceback: the string as 7 scripts of 1 letter,
+    # which a link rule refuses, the nav as 5 pages of 1 letter, refused as an unknown page 'a', and the title as
+    # text, which builds, so that --check exits 1.
+    ("scripts that is a string", lambda root: set_page(root, "about", scripts="copy.js"),
+        ("--check",), 3, "has a scripts that is not a list of strings (found 'copy.js')"),
+    ("a nav that is a string", lambda root: set_config(root, nav="about"),
+        ("--check",), 3, "site-src/site.json nav is not a list of strings (found 'about')"),
+    ("a title that is a number", lambda root: set_page(root, "about", title=7),
+        ("--check",), 3, "has a title that is not a string (found 7)"),
+    # A string value is read with its character references decoded, since mast() writes the name as markup. Without
+    # that the copy builds, and --check exits 1.
+    ("a zero width space written as a character reference in the name",
+        lambda root: set_config(root, name="Clean&#8203;Language"),
+        ("--check",), 3, "holds the character U+200B (general category Cf), which a reader cannot see, in the value "
+                         "of the member 'name'; "),
+    # An input nested too deeply for its parser (read_json, load_pin). Without the rule each ends in a traceback.
+    ("a site-src/site.json of 200,000 opening brackets",
+        lambda root: (root / "site-src/site.json").write_text("[" * 200000, encoding="utf-8"),
+        ("--check",), 3, "build-site: site-src/site.json is nested too deeply to be read\n"),
+    ("a .baseline/pin.toml with a value of 200,000 opening brackets",
+        lambda root: (root / ".baseline/pin.toml").write_text("a = " + "[" * 200000, encoding="utf-8"),
+        ("--check",), 3, "build-site: .baseline/pin.toml is nested too deeply to be read\n"),
+    # The Version: line of SKILL.md is read as a line that a line feed ends (skill_version). Without the rule both
+    # copies build: str.splitlines() also parts the text at a form feed and at U+2028.
+    ("a Version: line of SKILL.md that ends in a form feed", version_line("", "\x0c"),
+        ("--out", "out"), 3, "the first Version: line of SKILL.md is not a bare X.Y.Z version"),
+    ("a Version: line of SKILL.md after a line separator on its line", version_line("notes\u2028", ""),
+        ("--out", "out"), 3, "SKILL.md has no Version: line"),
+    # A download whose size a page states (file_kb). Without the rule the linked file builds, read through the link,
+    # and the refusal of the absent file ends with the absolute path of the copy. The first builds with --out: under
+    # --check the walk of site/ refuses the link in other words, which hold these.
+    ("an 11k download that is a symbolic link", linked_download,
+        ("--out", "out"), 3, "build-site: site/downloads/cleanlanguage-instructions-11k.md is not a regular file\n"),
+    ("no 11k download", lambda root: (root / "site/downloads/cleanlanguage-instructions-11k.md").unlink(),
+        ("--check",), 3, "build-site: site/downloads/cleanlanguage-instructions-11k.md could not be read: "
+                         "FileNotFoundError (No such file or directory)\n"),
+    # The hosted zip of a published release, whose bytes the build reads for its SHA-256 (file_sha256). Without the
+    # rule the refusal ends with the absolute path of the copy. As root the zip stays readable and the case fails.
+    ("a hosted zip that cannot be read", unreadable_zip,
+        ("--out", "out"), 3, "build-site: site/downloads/cleanlanguage-9.8.7.zip could not be read: PermissionError "
+                             "(Permission denied)\n"),
+)
+# Each refusal while the generator renders the pages or after it, in the form of INPUT_REFUSALS: a character of the
+# set of unseen_character() in a page source, as written or as a character reference (build); an allowlisted root
+# file that a link names and that is absent, a symbolic link, a folder or in a folder that cannot be searched
+# (resolve_links, through held()); and an output file that cannot be opened for writing (main). As root that
+# folder can be searched and that file can be written, so those 2 cases fail.
+BUILD_REFUSALS = (
+    ("a zero width space in a page source", lambda root: edit(root, "site-src/pages/license.html", "</h1>", "\u200b</h1>"),
+        ("--out", "out"), 1, "build-site: license.html: the page source holds the character U+200B (general category "
+                             "Cf), which a reader cannot see, as written or as a character reference\n"),
+    ("a soft hyphen written as a character reference in a page source",
+        lambda root: edit(root, "site-src/pages/license.html", "</h1>", "&shy;</h1>"),
+        ("--out", "out"), 1, "license.html: the page source holds the character U+00AD (general category Cf)"),
+    ("a NUL in a page source", lambda root: edit(root, "site-src/pages/license.html", "</h1>", "\x00</h1>"),
+        ("--out", "out"), 1, "license.html: the page source holds the character U+0000 (general category Cc)"),
+    # This row holds the branch that the lstat reading keeps: nothing at the name is still a link that does not
+    # resolve, with exit 1.
+    ("an allowlisted root file that is absent", held(lambda folder: None),
+        ("--out", "out"), 1, "license/: allowlisted root file /held/x.md does not exist"),
+    # Without the lstat reading the linked file builds, and the 2 others are reported as a file that does not exist.
+    ("an allowlisted root file that is a symbolic link to a file outside site/",
+        held(lambda folder: (folder.mkdir(), (folder / "x.md").symlink_to(folder.parent.parent / "tools/sitemap-config.json"))),
+        ("--out", "out"), 3, "build-site: site/held/x.md is not a regular file\n"),
+    ("a folder at the name of an allowlisted root file", held(lambda folder: (folder / "x.md").mkdir(parents=True)),
+        ("--out", "out"), 3, "build-site: site/held/x.md is not a regular file\n"),
+    ("an allowlisted root file in a folder that cannot be searched",
+        held(lambda folder: (folder.mkdir(), (folder / "x.md").write_text("x\n", encoding="utf-8"), folder.chmod(0))),
+        ("--out", "out"), 3, "build-site: site/held/x.md could not be read: PermissionError (Permission denied)\n"),
+    # A build into the copy's site/, with no --out. Without the rule it ends in a traceback that names the absolute
+    # path of the copy, with exit 1.
+    ("an output file that cannot be opened for writing", read_only_output,
+        (), 3, "build-site: site/about/index.html could not be written: PermissionError (Permission denied)\n"),
 )
 
 
 def check_input_refusals(failures: list[str]) -> int:
-    """Each input of INPUT_REFUSALS is refused with its exit status and its own words, and the unchanged copy
-    builds, so each refusal is that of its 1 change."""
+    """Each input of INPUT_REFUSALS and each fault of BUILD_REFUSALS is refused with its exit status and its own
+    words, and the unchanged copy builds, so each refusal is that of its 1 change. Words that are a whole line, from
+    build-site: to its line feed, must be all that the standard error holds. No refusal holds a traceback or the
+    absolute path of the copy."""
     with tempfile.TemporaryDirectory() as scratch:
         result = run(make_root(Path(scratch)), "--out", str(Path(scratch) / "out"))
         if result.returncode != 0:
             failures.append(f"input refusals: the unchanged copy gave exit {result.returncode}, expected 0 "
                             f"({result.stderr.strip()[:200]})")
-    for name, fault, arguments, status, words in INPUT_REFUSALS:
+    for name, fault, arguments, status, words in INPUT_REFUSALS + BUILD_REFUSALS:
         with tempfile.TemporaryDirectory() as scratch:
             root = make_root(Path(scratch))
             fault(root)
-            result = run(root, *(str(Path(scratch) / "out") if argument == "out" else argument
-                                 for argument in arguments))
-            if result.returncode != status or words not in result.stderr:
+            try:
+                result = run(root, *(str(Path(scratch) / "out") if argument == "out" else argument
+                                     for argument in arguments))
+            finally:
+                # A folder of mode 0 cannot be emptied when the copy is removed.
+                if (root / "site/held").is_dir():
+                    (root / "site/held").chmod(0o755)
+            whole = words.startswith("build-site: ") and words.endswith("\n")
+            if result.returncode != status or words not in result.stderr or (whole and result.stderr != words):
                 failures.append(f"input refusal '{name}': exit {result.returncode}, expected {status} with {words!r} "
                                 f"({result.stderr.strip()[:200]})")
-    return 1 + len(INPUT_REFUSALS)
+            output = result.stdout + result.stderr
+            if "Traceback" in output or scratch in output:
+                failures.append(f"input refusal '{name}': the output holds a traceback or the absolute path of the "
+                                f"copy ({output.strip()[:300]})")
+    return 1 + len(INPUT_REFUSALS) + len(BUILD_REFUSALS)
 
 
 def page_entries(*paths: str) -> list[dict]:
@@ -3895,6 +4079,61 @@ def check_install_routes(failures: list[str]) -> int:
             if word is not None and not any(word in problem for problem in problems):
                 failures.append(f"install routes, {name}: no problem that holds {word!r} ({problems})")
     return 1 + len(faults)
+
+
+# The 3 pages that moved, as (earlier path, page path of site-src/site.json): site/_redirects sends each earlier
+# path, without and with a final slash, to its page with status 301.
+MOVED_PAGES = (("/standard", "details/"), ("/demo", "use/"), ("/instructions", "for-ai/"))
+
+
+def moved_page_problems(lines: list[str], paths: list[str]) -> list[str]:
+    """What keeps ``lines``, the lines of site/_redirects, from sending each earlier path of MOVED_PAGES, without and
+    with a final slash, to its page: a problem for each such path unless exactly 1 line has it as its first field,
+    as str.split() parts the line, and that line is the path, a space, a slash and the page path, a space and 301.
+    Also a problem for each page path of MOVED_PAGES that ``paths``, the page paths of site-src/site.json, does not
+    hold. It reads the lines, not a host that serves them."""
+    problems = []
+    for earlier, page in MOVED_PAGES:
+        if page not in paths:
+            problems.append(f"site-src/site.json holds no page with the path {page!r}, to which {earlier} moved")
+        for path in (earlier, earlier + "/"):
+            found = [line for line in lines if line.split()[:1] == [path]]
+            if found != [f"{path} /{page} 301"]:
+                problems.append(f"site/_redirects does not send {path} to /{page} with 301 in exactly 1 line (found "
+                                f"{found})")
+    return problems
+
+
+def check_moved_pages(failures: list[str]) -> int:
+    """The committed site/_redirects and the page paths of the committed site-src/site.json give
+    moved_page_problems() no problem; and it gives a problem that names /demo for the lines without the line of
+    /demo, with that line as 302, with that line sent to /demo itself and with a line put first that sends /demo to
+    /install/ with 302, and a problem that names use/ for the page paths without use/. It counts as 1 case for the
+    committed files and 1 for each of the 5 copies."""
+    lines = (REPO_ROOT / "site/_redirects").read_bytes().decode("utf-8").split("\n")
+    config = json.loads((REPO_ROOT / "site-src/site.json").read_text(encoding="utf-8"))
+    paths = [page["path"] for page in config["pages"]]
+    problems = moved_page_problems(lines, paths)
+    if problems:
+        failures.append(f"moved pages, the committed files: {'; '.join(problems)}")
+    line, words = "/demo /use/ 301", "site/_redirects does not send /demo to /use/ with 301"
+    if lines.count(line) != 1:
+        failures.append(f"moved pages: site/_redirects holds {line!r} {lines.count(line)} times, so the copies below "
+                        "cannot be made")
+    copies = (
+        ("without the line of /demo", [kept for kept in lines if kept != line], paths, words),
+        ("the line of /demo as 302", [kept.replace(" 301", " 302") if kept == line else kept for kept in lines],
+         paths, words),
+        ("the line of /demo sent to /demo", ["/demo /demo 301" if kept == line else kept for kept in lines], paths,
+         words),
+        ("a line put first that sends /demo to /install/ with 302", ["/demo /install/ 302", *lines], paths, words),
+        ("the page paths without use/", lines, [path for path in paths if path != "use/"],
+         "site-src/site.json holds no page with the path 'use/'"),
+    )
+    for name, copy, listed, start in copies:
+        if not any(problem.startswith(start) for problem in moved_page_problems(copy, listed)):
+            failures.append(f"moved pages, {name}: no problem that starts with {start!r}")
+    return 1 + len(copies)
 
 
 # The end of the built 404 page (specification 7.17 of baseline 1.20.0): a plain Home link, then the end tags of the
@@ -5292,7 +5531,7 @@ def check_hosted_static_missing(failures: list[str]) -> int:
     for entry in (f"downloads/cleanlanguage-plugin-{version}.zip", "downloads/SHA256SUMS"):
         with tempfile.TemporaryDirectory() as scratch:
             root = make_root(Path(scratch))
-            # The case builds the unhosted state, so it holds whether or not the committed tree hosts a plugin zip.
+            # The case calls unhost(), so it holds whether or not the committed tree hosts a plugin zip.
             unhost(root)
             if (root / "site/downloads/SHA256SUMS").exists() or (root / "site" / entry).exists():
                 failures.append(f"hosted static '{entry}': the copy is not in the unhosted state")
@@ -7100,6 +7339,7 @@ def main() -> int:
     ran += check_clean_build(failures)
     ran += check_staged_build(failures)
     ran += check_install_routes(failures)
+    ran += check_moved_pages(failures)
     ran += check_not_found_page(failures)
     ran += check_home_tiles(failures)
     ran += check_stated_count(failures)
