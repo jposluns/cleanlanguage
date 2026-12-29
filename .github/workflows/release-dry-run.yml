@@ -84,17 +84,36 @@ jobs:
         shell: bash
         run: python3 -I tools/test-release-skill-workflow.py
 
+      # The 2 steps below run tools/test-release-package-dist.py in parts, and
+      # the 3 steps after the version-selector step run
+      # tools/test-release-dry-run-refs.py in parts, each part naming test
+      # classes of the file. tools/run_all_checks.sh runs the same run texts
+      # beside each other, and tools/test-run-all-checks.py fails unless every
+      # test class of each file is named exactly once in its parts. Here the
+      # steps run 1 after another, as the steps of 1 job do.
       - name: Packager output in dist/
         shell: bash
-        run: python3 -I tools/test-release-package-dist.py
+        run: python3 -I tools/test-release-package-dist.py DistTests
+
+      - name: Packager trace reader
+        shell: bash
+        run: python3 -I tools/test-release-package-dist.py TraceReaderTests
 
       - name: Version-selector contract
         shell: bash
         run: bash tools/test-version-selectors.sh
 
-      - name: Dry-run ref comparison contract
+      - name: Dry-run ref comparison contract, the ref comparison and configured program cases
         shell: bash
-        run: python3 -I tools/test-release-dry-run-refs.py
+        run: python3 -I tools/test-release-dry-run-refs.py RefComparisonCases ConfiguredProgramCases
+
+      - name: Dry-run ref comparison contract, the fail-closed cases
+        shell: bash
+        run: python3 -I tools/test-release-dry-run-refs.py FailClosedCases
+
+      - name: Dry-run ref comparison contract, the other cases
+        shell: bash
+        run: python3 -I tools/test-release-dry-run-refs.py CallCases SignalCases ExactFileCases ByteCaptureCases PageCheckCases SuccessTextCases LastLineCases LogReaderCases SkippedRefCases HeldCommitCases SigningCases HookCases HostedStateCases KeptVersionCases FlatCases FlatHostedCases RepeatedTextCases
 
       - name: Run the release dry run
         shell: bash
