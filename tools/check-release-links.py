@@ -16,7 +16,10 @@ What it verifies
 
 1. Every release-asset URL under ``site/`` names one and the same version.
 2. That version matches ``Version:`` in ``cleanlanguage/skills/cleanlanguage/SKILL.md``, which is the
-   source of truth the release workflow validates the tag against.
+   source of truth the release workflow validates the tag against. The file
+   is read as text with universal newlines, as ``tools/skill-version.py``
+   reads it, so a CR LF or a lone CR ends that line as an LF does; no link in
+   the file is checked here.
 3. The tag in each URL is that version prefixed with ``v``.
 4. The published checksum displayed on the verify page is a well-formed SHA-256,
    and the version named in the sentence above it agrees with the links; or,
@@ -167,11 +170,17 @@ What it verifies
    ``tools/check-baseline-pin.py`` holds each to the digest that the pinned
    baseline version publishes, so an edit to one fails that gate, and a new
    baseline version changes the tokens, so it fails the pin in
-   ``tools/test-build-site.py`` until the pin is updated on purpose. The page
-   loads a 4th stylesheet, the site-owned ``assets/site.css``, which the
-   generator copies from ``site-src/assets/site.css``, with the first 12
-   digits of its SHA-256 as its ``?v=`` token, and SITE_CSS_PIN there pins
-   its content.
+   ``tools/test-build-site.py`` until the pin is updated on purpose. The site
+   has no stylesheet of its own: SITE_CSS_PIN there is None. Where a file
+   ``site-src/assets/site.css`` exists, ``tools/build-site.py`` links it on
+   every page as a 4th stylesheet and writes ``site/assets/site.css``. Such a
+   file fails that test on SITE_CSS_PIN and on the verify page pin in both
+   states (VERIFY_PAGE_PINS), and the regenerated licence page is not the
+   one that LICENCE_PAGE_SHA256S pins there. ``tools/check-install-page.py``
+   refuses the regenerated site: the install page names ``assets/site.css``
+   and holds 4 stylesheet links, and ``site/assets/site.css`` exists. Before
+   a stylesheet of the site's own can pass, SITE_CSS_PIN, both page pins and
+   that gate must change.
 9. The hosted zip side, recorded by ``site/downloads/SHA256SUMS``, is in 1
    of 3 states (check_hosted). In every state, a ``site/downloads/`` entry
    whose name starts with ``cleanlanguage`` but is neither a real hosted
@@ -279,7 +288,11 @@ What it verifies
    name that is not written out, such as one with a placeholder for the
    version (``:version``) or a percent-encoded character; RedirectHopTest
    of ``tools/test-release-links.py`` refuses a rule of the committed file
-   that holds either.
+   that holds either. Beside ``SHA256SUMS``, check 9 lists an entry of
+   ``site/downloads/`` only when its name starts with ``cleanlanguage`` in
+   lower case, and no file in a folder below it; ``tools/build-site.py
+   --check`` fails every regular file under ``site/downloads/`` that it
+   does not generate and ``static_files`` does not list.
 10. The sentence on what the plugin install command installs names that
    version, in ``INSTALL.md`` and on the built verify page
    (plugin_sentence_problems). Each of the 2 files carries the sentence
@@ -1152,7 +1165,7 @@ def check_hosted(expected: str, redirects: str, placeholder: bool) -> tuple[list
         found = FLAT_SIDE.fullmatch(name)
         if found is not None and flat_due(found.group(1)):
             problems.append(f"site/downloads/{name} is hosted, but no zip or .zip.sha256 sidecar of the pair of "
-                            f"version {found.group(1)} is; host that pair or remove the file")
+                            f"version {found.group(1)} is; remove the file")
         elif found is not None and version_key(FIRST_FLAT_VERSION) is not None:
             problems.append(f"site/downloads/{name} is hosted, but version {found.group(1)} is below "
                             f"{FIRST_FLAT_VERSION}, the first version hosted with a flat zip; remove the file")

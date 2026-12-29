@@ -119,13 +119,13 @@ What it verifies
       the page directly in a ``thead``. A group row holds 1 element
       directly, a ``th`` with ``colspan="3"``. No ``th`` of those 2 forms
       holds an element. An assistant's row holds 3 ``td`` directly and no
-      other element; its first cell starts with its name as text, texts
+      other element; its first cell holds its name as text, texts
       with no element between them read as 1 text, which is printable ASCII
       with no space at either end and no 2 spaces together (``ROW_NAME``),
-      and holds after it nothing, or 1 ``span`` whose only attribute is
-      ``class="sub"``, in which and after which the cell holds no element
-      and after which it holds no text; what that ``span`` says is no part
-      of the name. Any other ``tr`` fails, with those forms in short
+      and holds nothing after it: no element, so no ``span`` with the class
+      ``sub``, the small line on plans that 2 rows held until the owner
+      took it off; the template keeps such lines. Any other ``tr`` fails,
+      with those forms in short
       (``ROW_FORMS``), and so do 2 assistant's rows whose names are equal
       without regard to letter case. The second cell of each assistant's
       row holds exactly 1
@@ -158,7 +158,27 @@ What it verifies
       exactly 1 element. Read as ``copied_text`` reads them, ``say-chat``
       holds at most 1,500 characters (``BLOCK_LIMIT``), and ``say-code``
       differs from it on no line but line 3, which ends with
-      ``PLUGIN_SENTENCE``.
+      ``PLUGIN_SENTENCE``. Each that stands once has the 1 shape of a
+      card, compared whole (``CARD_SHAPE``): it stands directly in a
+      ``pre`` whose direct elements are exactly ``code``, ``button``; the
+      start tag of that ``button`` carries each attribute that
+      ``BLOCK_BUTTONS`` gives the block once and no other, in any order:
+      the class ``copy``, the type ``button``, ``data-copy`` with the id of
+      the block, its own ``aria-label``, and ``hidden`` with no value; that
+      ``pre`` stands directly in an ``li`` whose direct elements are
+      exactly ``h3``, ``p``, ``pre``;
+      and that ``h3`` holds no element and text (``own_text``) that is
+      more than whitespace and characters of ``UNSEEN``. The page holds
+      no ``h3`` but the 1 in the ``li`` of each block that stands so.
+      Any other shape fails, a sound one too, on purpose: the page has
+      this 1 shape, and a change of the shape changes this rule. So a 2nd
+      ``pre`` in a card, a link in its ``h3``, its ``button`` with no
+      attribute and the heading of the
+      Plugin or the Skill box as an ``h3`` fail where the outline follows
+      them. The rule holds no more of a card than this, read as
+      ``html.parser`` gives it: not text directly in the ``li``, an emptied
+      ``p``, the 2 headings exchanged, a list in the ``p`` or the 2 cards
+      inside a ``button``.
    f. ``size_problems``: the download button, the 1 ``a`` with the id
       ``get``, says "Download the skill (S)" as ``own_text`` reads the text
       directly in it, each run of ASCII whitespace as 1 space. In the
@@ -176,10 +196,23 @@ What it verifies
    g. ``hash_fold_problems``: in the published state only, each link whose
       address, its query and fragment set aside, ends in ``.sha256`` in any
       letter case is exactly the address of the checksum file of the
-      record's skill zip, and ``pre#check`` and ``pre#check-win`` each stand
-      once with exactly their command of ``HASH_COMMANDS`` for that zip,
-      read as ``copied_text`` reads them. In the placeholder state only, the
-      page links no such address. In either state, no element carries the
+      record's skill zip, and ``pre#check`` and ``pre#check-windows`` each
+      stand once with exactly their command of ``HASH_COMMANDS`` for that
+      zip, read as ``copied_text`` reads them: ``shasum -a 256 -c`` on the
+      checksum file, and for Windows the 1 PowerShell line that prints the
+      zip's name with ``OK`` or ``FAILED``. The rule holds the words of the
+      2 commands, which are the template's, and runs neither; they are not
+      1 check in 2 forms. ``shasum -c`` checks each line of the checksum
+      file. The PowerShell line compares the zip's hash with the first
+      field of the first line that its pattern matches, a pattern in which
+      each ``.`` of the zip's name stands for any character, and its
+      ``FAILED`` can also mean, for a good zip, a checksum file that is
+      missing or holds no such line. So on a checksum file of 2 lines the 2
+      commands can disagree; the checksum file that a release build writes
+      holds 1 line (``tools/test-release-package-dist.py``). In the
+      placeholder state only,
+      the page links no such address and no ``pre`` carries either of those
+      2 ids. In either state, no element carries the
       class ``sum``, and the text of the page, every text of it joined,
       holds no run of 64 hexadecimal digits.
    h. ``fold_problems``: the page holds exactly 2 ``details``
@@ -255,8 +288,7 @@ What it verifies
 6. Versioned asset tokens and the script and stylesheet tags on the
    page: the page must hold a stylesheet link to each of ``fonts.css``,
    ``palettes.css`` and ``baseline.css`` from ``/assets/baseline/`` with
-   ``?v=X.Y.Z``, a stylesheet link to the site's own stylesheet,
-   ``/assets/site.css`` with a token of 12 lower-case hex digits (``SITE_SHEET``), and
+   ``?v=X.Y.Z``, and
    a script tag for ``copy.js`` with ``defer`` outside every element of
    ``INERT_ELEMENTS``, from ``/assets/baseline/`` with ``?v=X.Y.Z``, and no
    other stylesheet link: every ``<link>`` element whose ``rel`` names
@@ -264,11 +296,18 @@ What it verifies
    tag naming ``stylesheet`` that a text match finds, a tag in a comment
    included, must be written in exactly the form
    ``<link rel="stylesheet" href="/assets/baseline/NAME?v=X.Y.Z">`` for 1
-   of those 3, or as ``<link rel="stylesheet" href="/assets/site.css?v=``,
-   12 lower-case hex digits and ``">`` (``SHEET_TAG``), the only forms in which the
-   gate reads a stylesheet as loaded; and the page holds exactly 4
-   stylesheet links, read as parsed elements, so a 2nd link to 1 of the 4
-   stylesheets, with the same token or another, fails. So, with check 7's
+   of those 3 (``SHEET_TAG``), the only form in which the
+   gate reads a stylesheet as loaded; and the page holds exactly 3
+   stylesheet links, read as parsed elements, so a 2nd link to 1 of the 3
+   stylesheets, with the same token or another, fails. The site has no
+   stylesheet of its own, since ``baseline.css`` holds the rules of the
+   install page from baseline 1.20.0: the page fails where its text holds
+   ``assets/site.css`` in any letter case (``OWN_SHEET``), in a link, a
+   comment or anywhere else, and where a file, folder or link
+   ``site/assets/site.css`` exists, which ``tools/build-site.py`` writes
+   and links on every page where ``site-src/assets/site.css`` exists. A
+   later stylesheet of the site's own needs a change of this check and of
+   the rule pin. So, with check 7's
    refusal of a ``Link`` header, the rule pin of
    ``tools/test-install-page.py`` reads every stylesheet that a link in the
    page's markup or a ``Link`` header in ``site/_headers`` names; a header
@@ -308,8 +347,7 @@ What it verifies
    link, is also 1 of the files under ``assets/baseline/`` that
    ``tools/check-baseline-pin.py`` pins in ``.baseline/pin.toml``, read with
    that gate's own ``load_pin()``, as a path from the site's root
-   (``load_path``), but the ``src`` or ``href`` of a ``link`` that is, whole, the
-   site's own stylesheet (``SITE_SHEET``), which that pin does not hold: its query and fragment set aside, it starts with ``/``,
+   (``load_path``): its query and fragment set aside, it starts with ``/``,
    and each of its segments is made only of ASCII letters and digits, ``.``,
    ``_``, ``~`` and ``-`` and is neither ``.`` nor ``..``. So a new
    ``/assets/install-illustration.svg``, whose bytes no pin holds,
@@ -318,9 +356,9 @@ What it verifies
    fails until this check changes with it. ``tools/test-install-page.py``
    fails unless ``LOADED_SEGMENTS`` holds
    exactly the first segments of every ``src``, every ``href`` of a ``link``
-   other than the canonical link, and every ``url()`` of the 4 stylesheets,
+   other than the canonical link, and every ``url()`` of the 3 stylesheets,
    read from the stylesheet's address, and unless ``load_path`` reads each of
-   them, but a load that is, whole, ``SITE_SHEET``, as a pinned file; the gate
+   them as a pinned file; the gate
    itself does not read the stylesheets'
    ``url()``. Each ``<script>`` and stylesheet link is read as the parsed
    element, so the gate reads no tag inside a comment as a load, and a
@@ -411,7 +449,8 @@ What it verifies
    image that a page loads can make the browser load other content in its
    place, while the reader stays on the page; a blank line, and a
    line whose first field starts with ``#``, is skipped. Its lines end only
-   at a line feed, and a line that holds a control character other than the
+   at a line feed or at the end of the file, and a line that holds a control
+   character other than the
    line feed (a carriage return, a vertical tab and a form feed among them),
    U+2028, U+2029, a byte order mark or whitespace other than the space
    fails, as ``tools/check-headers.py`` holds ``site/_headers`` but with no
@@ -439,7 +478,10 @@ What it verifies
    ``/install/claude/``, ``/install/index.html`` as a 200 rewrite, a full
    URL on a host, another letter case, a double slash, a dot-segment path
    such as ``/about/../install/``, a percent-encoded form and a backslash
-   after the host among them (a rule whose source's first segment is 1 of
+   after the host among them; that reading fails closed on a path with no
+   first segment, so the destination ``/``, the home page, and a bare
+   address on another host, ``https://other.example`` with or without a
+   ``/`` after it, fail too (a rule whose source's first segment is 1 of
    ``REQUESTED_FILES`` or ``LOADED_SEGMENTS`` is judged by the readings
    below of its source and not by this reading of its destination: the
    first is refused whatever its destination, and the second passes only
@@ -761,11 +803,13 @@ What it does NOT verify (the reviewer's and cross-family QA's job)
 
 It does not apply any stylesheet or run any script, and it does NOT judge
 whether a stylesheet rule hides, clips, zeroes the opacity of or moves an
-element of the page: ``tools/test-install-page.py`` pins each rule of the 4
+element of the page: ``tools/test-install-page.py`` pins each rule of the 3
 stylesheets that it reads as able to match an element with a name and the
 classes that the committed page, or an element line of the outline, gives
 (its rule pin), and what a pinned rule does is what a reviewer accepted when
-it was pinned.
+it was pinned. A changed ``site/assets/baseline/baseline.css`` is for
+``tools/check-baseline-pin.py`` to refuse, which holds the bytes of that file
+to ``.baseline/pin.toml``.
 
 These residuals are accepted. Outside ``div.doc`` the gate holds only what checks 1, 2, 3, 5,
 6, 8 and 9 and the 10 rules of check 4 state, so the address of a link in ``header.mast`` or
@@ -795,7 +839,7 @@ groups with a space between them, or 1 in an attribute, pass it. No rule asks fo
 ``h2`` of the committed page, so an emptied ``h2`` passes, and none for what ``div.doc`` says of an
 assistant
 outside the table. So a part that an edit takes out of ``div.doc`` and out of the outline
-together passes where no rule asks for it: each Copy button, the help link in the third cell
+together passes where no rule asks for it: each Copy button but those of the 2 blocks (rule e), the help link in the third cell
 of a row, and the ids ``where`` and ``always``, which the outline does not record as kept.
 Rule j does not see a control character that the
 page writes as a numeric character reference for which ``html.unescape`` gives no character
@@ -967,13 +1011,15 @@ ALLOWED_SCRIPTS = ("copy.js", "search.js", "rail.js")
 SCHEME_TAG = re.compile(r'<script data-cfasync="false" src="/assets/baseline/scheme\.js\?v=[0-9]+\.[0-9]+\.[0-9]+"></script>')
 # Every other script tag with a src must be written in exactly this form.
 DEFERRED_TAG = re.compile(r'<script src="/assets/baseline/([a-z]+\.js)\?v=[0-9]+\.[0-9]+\.[0-9]+" defer></script>')
-# Every stylesheet link must be written in exactly 1 of these 2 forms: 1 of the 3 baseline stylesheets with a
-# ?v=X.Y.Z token, or the site's own stylesheet, /assets/site.css, with a token of 12 lower-case hex digits, as
-# tools/build-site.py writes it (SITE_SHEET). They are the 4 stylesheets that the rule pin of
-# tools/test-install-page.py reads.
-SITE_SHEET = r"/assets/site\.css\?v=[0-9a-f]{12}"
-SHEET_TAG = re.compile(r'<link rel="stylesheet" href="(?:/assets/baseline/(fonts|palettes|baseline)\.css'
-                       r'\?v=[0-9]+\.[0-9]+\.[0-9]+|' + SITE_SHEET + r')">')
+# Every stylesheet link must be written in exactly this form: 1 of the 3 baseline stylesheets with a ?v=X.Y.Z token.
+# They are the 3 stylesheets that the rule pin of tools/test-install-page.py reads.
+SHEET_TAG = re.compile(r'<link rel="stylesheet" href="/assets/baseline/(fonts|palettes|baseline)\.css'
+                       r'\?v=[0-9]+\.[0-9]+\.[0-9]+">')
+# The site has no stylesheet of its own: from baseline 1.20.0 baseline.css holds the rules of the install page. The
+# address under which tools/build-site.py would serve and link one, as a text match finds it anywhere in the text of
+# the page, in any letter case (check 6); common_checks() also refuses the file site/assets/site.css that it would
+# write.
+OWN_SHEET = re.compile(r"assets/site\.css", re.I)
 # Each page begins with exactly this, as tools/build-site.py writes it: the doctype that can keep a browser in
 # standards mode, where class selectors match class names with regard to case, as the outline and the rule pin compare
 # them (check 8).
@@ -1129,9 +1175,9 @@ ROW_NAME = re.compile(r"[!-~]+(?: [!-~]+)*")
 # The 3 forms of a tr of the page, in short, as row_kind_problems() gives them for a tr that has none of them
 # (page_rows).
 ROW_FORMS = ('the head row, the only tr in a thead, with 3 th; a group row, 1 th with colspan="3"; an assistant\'s '
-             "row, 3 td, the first of which starts with the name as text (printable ASCII, no space at either end, no "
-             '2 spaces together) and holds after it at most 1 span whose only attribute is class="sub". Each of '
-             "those th and that span hold text only, and a cell without its end tag holds the cell after it")
+             "row, 3 td, the first of which holds the name as text (printable ASCII, no space at either end, no "
+             "2 spaces together) and nothing else, so no span with the class sub. Each of "
+             "those th holds text only, and a cell without its end tag holds the cell after it")
 # The rows that offer the instruction file while the outline records no flat zip, by their names and in the order of
 # the page (row_kind_problems).
 FILE_ROWS = ("Gemini", "Microsoft 365 Copilot", "Perplexity")
@@ -1150,13 +1196,33 @@ PLUGIN_LINES = (("plugin-add", "/plugin marketplace add jposluns/plugins"),
 BLOCKS = ("say-chat", "say-code")
 BLOCK_LIMIT = 1500
 PLUGIN_SENTENCE = "Use the CleanLanguage plugin if it is installed; otherwise use the CleanLanguage skill."
+# The attributes of the Copy button of each block, as the built page writes them and html.parser reads them, None
+# for 1 without a value (block_problems).
+BLOCK_BUTTONS = {
+    "say-chat": (("class", "copy"), ("type", "button"), ("data-copy", "say-chat"),
+                 ("aria-label", "Copy the block for your instructions"), ("hidden", None)),
+    "say-code": (("class", "copy"), ("type", "button"), ("data-copy", "say-code"),
+                 ("aria-label", "Copy the block for CLAUDE.md or AGENTS.md"), ("hidden", None)),
+}
+# The 1 shape of the card of a block, in the words of the 2 messages on it; block_problems() compares the tags and
+# the attributes of the button.
+CARD_SHAPE = ("directly in a pre whose direct elements are exactly code, button, that button with exactly the "
+              "attributes that BLOCK_BUTTONS gives the block, each once (class copy, type button, data-copy with the "
+              "block's id, its aria-label, and hidden with no value), that pre directly in an li "
+              "whose direct elements are exactly h3, p, pre")
 # The full instruction file, whose size in KB the page states, and the 2 shorter ones, each with the most characters
 # that it may hold, which the page states too (size_problems).
 FULL_FILE = "cleanlanguage-instructions.md"
 SIZE_LIMITS = (("cleanlanguage-instructions-11k.md", 11000), ("cleanlanguage-instructions-8k.md", 8000))
 # The 2 hash commands of the published state, each as the id of its pre and its text, with {zip} for the name of the
-# skill zip of the release record (hash_fold_problems).
-HASH_COMMANDS = (("check", "shasum -a 256 -c {zip}.sha256"), ("check-win", "Get-FileHash {zip} -Algorithm SHA256"))
+# skill zip of the release record (hash_fold_problems). They are the template's words, held here and not run, and not 1
+# check in 2 forms: shasum -c checks each line of the checksum file, while the PowerShell line reads the first line that
+# its pattern matches, in which each . of the zip's name stands for any character, and its FAILED can also mean, for a
+# good zip, a file that is missing or holds no such line. On a file of 2 lines the 2 can disagree; a release build
+# writes 1 line.
+HASH_COMMANDS = (("check", "shasum -a 256 -c {zip}.sha256"),
+                 ("check-windows", "if ((Get-FileHash {zip} -Algorithm SHA256).Hash -eq ((Select-String -Path {zip}.sha256 "
+                                   "-Pattern ' {zip}$').Line -split ' ')[0]) {{ '{zip}: OK' }} else {{ '{zip}: FAILED' }}"))
 # A run of 64 hexadecimal digits, the form of a SHA-256 value (hash_fold_problems).
 SUM_VALUE = re.compile(r"[0-9A-Fa-f]{64}")
 # The whitespace that String.prototype.trim() of JavaScript takes from both ends of a text: the white space and the
@@ -1311,12 +1377,12 @@ PAGE_ATTRIBUTES = {
 # there fails, shown or hidden, so a marquee, a bdo or a bdi anywhere on it fails. tools/test-install-page.py fails
 # unless this is exactly the tags of the elements of the committed page.
 PAGE_TAGS = (
-    "a", "body", "button", "caption", "circle", "code", "details", "div", "footer", "h1", "h2", "head", "header",
-    "html", "img", "li", "link", "main", "meta", "nav", "p", "path", "pre", "script", "span", "strong", "summary",
-    "svg", "table", "tbody", "td", "th", "thead", "title", "tr", "ul",
+    "a", "body", "button", "caption", "circle", "code", "details", "div", "footer", "h1", "h2", "h3", "head",
+    "header", "html", "img", "li", "link", "main", "meta", "nav", "p", "path", "pre", "script", "span", "strong",
+    "summary", "svg", "table", "tbody", "td", "th", "thead", "title", "tr", "ul",
 )
 # Checks 6 and 7: the first path segment of every file the committed page loads (each src, each href of a link other
-# than the canonical link, and each url() of the 4 stylesheets, read from the stylesheet's address). Every src on the
+# than the canonical link, and each url() of the 3 stylesheets, read from the stylesheet's address). Every src on the
 # page must be a path under 1 of them (check 6). Under a pattern of site/_headers that reaches_page() reads as able to
 # match the install page or a path under 1 of them, only the headers and values that INSTALL_HEADERS gives that pattern
 # may appear, and a rule of site/_redirects whose source lies under 1 of them passes only as redirect_problems()
@@ -1726,11 +1792,16 @@ def common_checks(where: str, text: str, parser: PageParser) -> list[str]:
         if not any(sheet.match(text, at) for at, _, _ in loads.sheets):
             problems.append(f'{where}: no stylesheet link starts <link rel="stylesheet" href="/assets/baseline/{name}'
                             '?v=X.Y.Z", the only form in which this gate reads that file as loaded.')
-    site_sheet = re.compile(r'<link rel="stylesheet" href="' + SITE_SHEET + r'">')
-    if not any(site_sheet.match(text, at) for at, _, _ in loads.sheets):
-        problems.append(f'{where}: no stylesheet link is written as <link rel="stylesheet" href="/assets/site.css?v= '
-                        'then 12 lower-case hex digits and ">, the only form in which this gate reads the site\'s own '
-                        "stylesheet as loaded.")
+    # The site has no stylesheet of its own, whose rules the rule pin would not read: the text match also finds its
+    # address in a comment, in text or in another attribute, and the file is refused wherever the page stands.
+    if OWN_SHEET.search(text):
+        problems.append(f"{where}: the text of the page holds assets/site.css, the address of a stylesheet of the "
+                        "site's own (OWN_SHEET); the site has none, and the rule pin reads only the 3 baseline "
+                        "stylesheets.")
+    if os.path.lexists(REPO_ROOT / "site" / "assets" / "site.css"):
+        problems.append("site/assets/site.css exists; the site has no stylesheet of its own, and "
+                        "tools/build-site.py writes that file and links it on every page where "
+                        "site-src/assets/site.css exists.")
     scheme_tags = [at for at, _, _ in loads.scripts if SCHEME_TAG.match(text, at)]
     deferred = []
     for at, attrs, tag in loads.scripts:
@@ -1772,7 +1843,7 @@ def common_checks(where: str, text: str, parser: PageParser) -> list[str]:
                         "none.")
     elif scheme_tags[0] in loads.outside_head or any(at in loads.outside_head for at, _, _ in loads.sheets):
         problems.append(f"{where}: the scheme.js tag or a stylesheet link starts outside <head>.")
-    # Every stylesheet is 1 of the 4 the rule pin reads; the text match also finds a tag in a comment or in text.
+    # Every stylesheet is 1 of the 3 the rule pin reads; the text match also finds a tag in a comment or in text.
     sheet_tags = [tag for _, _, tag in loads.sheets]
     sheet_tags += [match.group(0) for match in re.finditer(r"<link\b[^>]*>", text, re.I)
                    if "stylesheet" in match.group(0).lower()]
@@ -1780,10 +1851,9 @@ def common_checks(where: str, text: str, parser: PageParser) -> list[str]:
         if not SHEET_TAG.fullmatch(tag):
             problems.append(f'{where}: {tag} is not written as <link rel="stylesheet" href="ADDRESS"> with the address '
                             "of 1 of the only stylesheets that the rule pin reads: fonts.css, palettes.css or "
-                            "baseline.css from /assets/baseline/ with a ?v=X.Y.Z token, or /assets/site.css with a "
-                            "token of 12 lower-case hex digits.")
-    if len(loads.sheets) != 4:
-        problems.append(f"{where}: the page holds {len(loads.sheets)} stylesheet links, not 4, 1 for each stylesheet "
+                            "baseline.css from /assets/baseline/ with a ?v=X.Y.Z token.")
+    if len(loads.sheets) != 3:
+        problems.append(f"{where}: the page holds {len(loads.sheets)} stylesheet links, not 3, 1 for each stylesheet "
                         "that the rule pin reads.")
     # Each ?v= token of an address under /assets/baseline/ is the pinned baseline version, so a further 0 at its end fails.
     for name, token in dict.fromkeys(BASELINE_TOKEN.findall(text)):
@@ -1837,8 +1907,7 @@ def load_path(target: str) -> str | None:
 def page_attribute_problems(where: str, parser: PageParser) -> list[str]:
     """Check 8: each element of the page, checked or not, of a tag outside PAGE_TAGS, and each attribute that 1 carries
     outside PAGE_ATTRIBUTES; and check 6: each src that is not a path under 1 of LOADED_SEGMENTS, and each src and each
-    href of a link other than the canonical link whose load_path is not 1 of pinned_files, but the src or href of a link
-    that is, whole, SITE_SHEET, the site's own stylesheet, which the baseline pin does not hold."""
+    href of a link other than the canonical link whose load_path is not 1 of pinned_files."""
     problems: dict[str, None] = {}
     for element in parser.elements:
         tag = ("an " if element["tag"][:1] in "aeiou" else "a ") + element["tag"]
@@ -1849,8 +1918,7 @@ def page_attribute_problems(where: str, parser: PageParser) -> list[str]:
         if element["tag"] == "link" and element["values"].get("rel") != "canonical":
             targets.append(element["values"].get("href"))
         for target in targets:
-            if target is not None and load_path(target) not in pinned_files() and not (
-                    element["tag"] == "link" and re.fullmatch(SITE_SHEET, target)):
+            if target is not None and load_path(target) not in pinned_files():
                 problems[f"{where}: {tag} may load {target!r}, which is not 1 of the files tools/check-baseline-pin.py "
                          "pins, read as a path from the site's root with no . or .. segment (load_path); no check here "
                          "reads what another file holds."] = None
@@ -2032,7 +2100,9 @@ def redirect_problems(redirects: str) -> list[str]:
     indefinitely); each other rule whose destination reaches_install reads, failing closed, as able to reach the
     install page or a path under it, in any spelling (no trailing slash, a fragment or a query, a subpath, a 200
     rewrite of a path under it, a full URL on a host, another letter case and a double slash among them), so no
-    other rule sends any source into /install/; each other rule whose destination dot_segment() reads as holding a
+    other rule sends any source into /install/, and none to "/" or to a bare address on another host, whose path has
+    no first segment, so that reaches_install refuses it; each other rule whose destination dot_segment() reads as
+    holding a
     dot segment, "." or "..", with each placeholder taken out of a segment first, whatever path the destination
     would resolve to; a rule whose source's first segment is 1 of REQUESTED_FILES or
     LOADED_SEGMENTS is judged by the source readings here and never by these 2 destination readings: the first is
@@ -2042,7 +2112,8 @@ def redirect_problems(redirects: str) -> list[str]:
     source's first segment is 1 of LOADED_SEGMENTS, in any letter case, passes only when its source is an exact path
     (exact_path_problem()), nothing under site/ occupies it (occupied()) and target_problem() finds nothing; it fails
     otherwise. A rule whose source's first segment is none of these, and whose destination neither reads as able to
-    reach /install/ nor holds a dot segment, is not judged further. The lines end only at a line feed."""
+    reach /install/ nor holds a dot segment, is not judged further. The lines end only at a line feed or at the end
+    of the file."""
     problems: list[str] = []
     seen: list[tuple[str, str, str]] = []
     reach = ("which this gate reads, failing closed, as able to match the install page or a file the page loads; a "
@@ -2051,8 +2122,8 @@ def redirect_problems(redirects: str) -> list[str]:
         for char in dict.fromkeys(char for char in line if redirect_break(char)):
             problems.append(f"site/_redirects line {number} holds the character U+{ord(char):04X}; a line of "
                             "site/_redirects may hold no control character, line or paragraph separator, byte order "
-                            "mark or whitespace but the space, and ends only at a line feed, so that this gate reads "
-                            "its lines and fields as Cloudflare Pages may read them.")
+                            "mark or whitespace but the space, and ends only at a line feed or at the end of the file, "
+                            "so that this gate reads its lines and fields as Cloudflare Pages may read them.")
         fields = line.split()
         if not fields or fields[0].startswith("#"):
             continue
@@ -2469,8 +2540,8 @@ def page_rows(parser: PageParser) -> tuple[list[tuple[str, dict, list[dict]]], l
     """The tr elements of the page, anywhere on it, by their form, each list in the order of the page. First the
     assistant's rows: each tr that holds 3 td elements directly and no other element, and whose first cell starts
     with text that is, whole, ROW_NAME, its name, texts with no element between them read as 1 text, and holds
-    after it nothing, or 1 span whose only attribute is class="sub" and in which and after which the cell holds no
-    element and after which it holds no text; given as that name, the row's record, and the record of each a
+    nothing after it, so that a span with the class sub, the small line on plans that 2 rows held until the owner
+    took it off, gives the row none of the 3 forms; given as that name, the row's record, and the record of each a
     element that its second cell holds, at any depth. Then the record of each tr that has none of the 3 forms:
     every other tr but the head row, a tr that holds 3 th directly and no other element and is the only tr of the
     page directly in a thead, and a group row, a tr that holds 1 element directly, a th with colspan="3"; no th of
@@ -2498,9 +2569,7 @@ def page_rows(parser: PageParser) -> tuple[list[tuple[str, dict, list[dict]]], l
             texts += 1
         name = "".join(node for _, node in held[:texts])
         rest = held[texts:]
-        if ROW_NAME.fullmatch(name) and (not rest or (
-                rest[0][1]["tag"] == "span" and rest[0][1]["values"] == {"class": "sub"}
-                and all(isinstance(node, str) and depth > rest[0][0] for depth, node in rest[1:]))):
+        if ROW_NAME.fullmatch(name) and not rest:
             links = [node for _, node in held_nodes(parser, cells[1]) if isinstance(node, dict) and node["tag"] == "a"]
             rows.append((name, row, links))
         else:
@@ -2670,15 +2739,40 @@ def block_problems(where: str, parser: PageParser) -> list[str]:
     (copied_text): the first holding more than BLOCK_LIMIT characters; the first line, other than line 3, on which
     the second differs from the first, a line that only 1 of them has included; or, where no such line differs, a
     line 3 of the second that does not end with PLUGIN_SENTENCE, with a message of its own where both have the same
-    line 3."""
+    line 3. And the cards, 1 shape compared whole: each block whose id is on exactly 1 element and that does not stand
+    as CARD_SHAPE says, the start tag of that button with each attribute that BLOCK_BUTTONS gives the block once and
+    no other, in any order, or whose h3 in that li holds an element or, directly in it (own_text), no text but
+    whitespace and characters of UNSEEN; and each h3 of the page
+    not directly in an li in which a block stands so.
+    Any other shape, a sound one too, fails on purpose: the page has this 1 shape, and a change of it changes this rule."""
     problems: list[str] = []
     texts: list[str] = []
+    by_order = {element["order"]: element for element in parser.elements}
+    held: dict = {}
+    for element in parser.elements:
+        held.setdefault(element["parent"], []).append(element)
+    cards: list[int] = []
     for name in BLOCKS:
         found = [element for element in parser.elements if element["id"] == name]
         if len(found) != 1:
             problems.append(f"{where}: the page holds {len(found)} elements with the id {name}, not 1.")
-        else:
-            texts.append(copied_text(parser, found[0]))
+            continue
+        texts.append(copied_text(parser, found[0]))
+        pre = by_order.get(found[0]["parent"])
+        card = by_order.get(pre["parent"]) if pre else None
+        if ([(box["tag"], [element["tag"] for element in held[box["order"]]]) for box in (card, pre) if box]
+                == [("li", ["h3", "p", "pre"]), ("pre", ["code", "button"])]
+                and Counter(held[pre["order"]][1]["written"]) == Counter(BLOCK_BUTTONS[name])):
+            cards.append(card["order"])
+            heading = held[card["order"]][0]
+            if not held.get(heading["order"]) and has_visible_text(own_text(parser, heading)):
+                continue
+        problems.append(f"{where}: the card of {name} has another shape than the 1 that rule e takes: {name} "
+                        f"{CARD_SHAPE}, that h3 with no element in it and with text directly in it that is more "
+                        "than whitespace and characters of UNSEEN.")
+    problems += [f"{where}: the h3 that says {own_text(parser, element)!r} is 1 too many: the page may hold an h3 "
+                 f"only directly in the li of a block ({' or '.join(BLOCKS)}) that it holds once and that stands "
+                 f"{CARD_SHAPE}." for element in parser.elements if element["tag"] == "h3" and element["parent"] not in cards]
     if len(texts) != len(BLOCKS):
         return problems
     if len(texts[0]) > BLOCK_LIMIT:
@@ -2757,7 +2851,7 @@ def hash_fold_problems(where: str, parser: PageParser) -> list[str]:
     letter case and is not exactly the address of the checksum file of the record's zip (release_addresses), and
     each id of HASH_COMMANDS that is not on exactly 1 pre whose text, as its Copy button would copy it
     (copied_text), is exactly its command for that zip. In the placeholder state only: any link whose address ends
-    so. In either state: an element with the class sum, or a run of 64 hexadecimal digits (SUM_VALUE) in the text
+    so, and each id of HASH_COMMANDS that a pre carries. In either state: an element with the class sum, or a run of 64 hexadecimal digits (SUM_VALUE) in the text
     of the page, every text of it joined in the order of the page, shown or hidden."""
     version = release_record()[0]
     zip_name, _, sum_url = release_addresses()
@@ -2768,6 +2862,10 @@ def hash_fold_problems(where: str, parser: PageParser) -> list[str]:
         if sums:
             problems.append(f"{where}: the page links a .sha256 file ({', '.join(sums)}) while "
                             "site-src/release.json holds the placeholder.")
+        for name, _ in HASH_COMMANDS:
+            if any(element["id"] == name and element["tag"] == "pre" for element in parser.elements):
+                problems.append(f"{where}: the page holds pre#{name}, the block of a hash command, while "
+                                "site-src/release.json holds the placeholder.")
     else:
         problems += [f"{where}: the page links {href}, not the checksum file of the skill zip of release "
                      f"v{version} (site-src/release.json)." for href in sums if href != sum_url]
