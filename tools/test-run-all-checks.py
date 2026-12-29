@@ -96,7 +96,7 @@ forks a child inside its job's process group, before recording its call, that sl
 marker file under RUN_ALL_CHECKS_LINGER_DIR, so a marker that appears proves a child outlived its
 job's reap or the cleanup of a signalled run; in the
 serial case a probe stub stands in for the script of each serial_class command and, when its
-arguments are those of a serial_class command of that script, holds a nonblocking flock on
+arguments are those of a serial_class command of that script, holds an exclusive nonblocking flock on
 1 shared lock file for its whole run, so of 2 such runs that overlap the kernel refuses the second
 acquire, which that probe records as an overlap; the lock is atomic in the kernel, so no listing
 window remains. The script puts the output of
@@ -2107,7 +2107,8 @@ def run_case(lines: list, pinned: tuple, failures: list, codes: str = "", versio
     have killed the child. serial
     lists command lines whose stubs become serial probe stubs: run with the arguments of a listed
     line of that stub, a probe holds an exclusive nonblocking flock and records an acquire that the
-    kernel refuses as an overlapping run. With
+    kernel refuses as an overlapping run. A probe is a Python file, which a listed line that starts
+    through bash cannot run. With
     full_stdout, the script's standard output is /dev/full, so its every write to it fails. With
     close_stdout_after, the script's standard output is a pipe that this test stops reading, and
     closes, as soon as the read line is exactly that text, with SIGPIPE ignored at the script's

@@ -18,6 +18,15 @@ With no argument (the parity run and the self-test, on the kind all). It fails w
   guard and the table;
 - a command holds a word beside python3 -I or bash, 1 script of tools/ and files that the kinds
   of its check hold, such as an option or a class name, and the check is not always = true;
+- a command lies outside the narrowing grammar of fleetcheck version 1, as far as this table can
+  hold it, and the check is not always = true. Inside it lies python3 -I or bash, then 1 script,
+  then files that the kinds of the check hold, where the script and each file is spelled as a
+  plain path, is tracked, and is a regular file behind no symlink. A plain path is relative, has
+  no empty part and no part . or .., holds no backslash and no control character, and has no -
+  or + in front;
+- git ls-files does not list the tracked files of the tree, as outside a repository;
+- a command starts with a word that is neither python3, bash nor a relative path that holds a /,
+  or holds a word with {files}, {base} or {merge_base} in it;
 - a check outside the arrays longest_first and serial_class names another kind than all;
 - a narrowed check (one that does not name all) is always = true, is not python3 -I, this
   guard and 1 tools/test-<name>.py, has kinds that do not name that test file, or has a
@@ -26,7 +35,7 @@ With no argument (the parity run and the self-test, on the kind all). It fails w
   the same set;
 - alone = true differs from membership in serial_class;
 - an entry of CLOCK_REVIEWED no longer equals a whole line of its file;
-- a self-test case does not end as it must. 48 must fail: an undeclared read of a file, a
+- a self-test case does not end as it must. 61 must fail: an undeclared read of a file, a
   listing of a folder, a path in the words of a child, a read through a folder descriptor, a
   module loaded from cached bytecode, a child program outside CHILD_PROGRAMS, a clock word
   outside the reviewed list, a test that exits 3, a test that a signal ends, a call of
@@ -40,10 +49,27 @@ With no argument (the parity run and the self-test, on the kind all). It fails w
   parts_file, a missing key, 2 checks of 1 name, a kind defined 2 times, an undefined kind, a
   word that names no file, without always, a number for kinds, for globs and for select_all, a
   command of numbers, kind as a text and as 1 table, a number as an entry and as a name,
-  always and alone as a text, a table with a key 2 times, and a file that is no TOML. 4 sound
-  cases must pass beside them: a probe that reads what its kind declares, a probe whose clock
-  line is reviewed, a probe that formats a traceback and reads this guard, and a table that
-  equals its run lines.
+  always and alone as a text, a table with a key 2 times, a file that is no TOML, a script
+  that its command starts with no interpreter, a script that is not tracked, 1 that is a link
+  and 1 spelled through .., a word that names a file which is not tracked, 1 that names a link
+  and 1 spelled with ./, a wrapper in front of the interpreter, an interpreter by its absolute
+  path, the words {files} and {base}, tracked files that git did not list, and a folder that
+  is absent, for which git lists none. 5 sound cases must pass beside them: a probe that reads
+  what its kind declares, a probe whose clock line is reviewed, a probe that formats a
+  traceback and reads this guard, a table that equals its run lines, and a command with a
+  tracked file of its kinds as a word.
+
+The selector: fleetcheck version 1 is the first program that is to read the table. It is not in
+this repository, and this guard does not run it. The rules on commands above are written from
+its manual and are narrower than it: the program also narrows a command of python, sh or dash,
+with other flags, with options that a key script_options lists and with the word {files}, and
+takes git, true and false as the first word of a check that is always = true; this guard
+refuses each of those or asks for always = true. Tables that the program refuses and this
+guard takes are left open: a schema
+other than 1, the name of a check with a space in it, a kind that no check names, a glob of
+select_all that matches no tracked file, a glob of a kind that matches a file of the tree which
+is not tracked, and a NUL in a command word of a check that is always = true. Other such
+tables may exist.
 
 With 1 test file (an audited run). It is the run line of a narrowed check, in place of the
 plain line, so the test runs once. The guard starts itself as a child with python3 -I, which
@@ -153,6 +179,14 @@ TYPES = {"table": {"select_all": [str], "kind": [dict], "check": [dict]},
          "check": {"name": str, "command": [str], "kinds": [str], "always": bool, "alone": bool}}
 TYPE_NAMES = {str: "a text", dict: "a table", bool: "true or false"}
 
+# The narrowing grammar of fleetcheck version 1, as far as this table can hold it: the starts of a
+# command inside it, the words that a selector replaces and the runner does not, the characters
+# that no plain path holds, and the seconds that git has to list the tracked files.
+STARTS = (["python3", "-I"], ["bash"])
+PLACEHOLDERS = ("{files}", "{base}", "{merge_base}")
+UNSAFE = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]")
+GIT_LIMIT = 120
+
 # The program names that a child of an audited test may have. python3 stands for the Python that
 # runs the guard, under any name. A name is added only after the checks that start it were read.
 CHILD_PROGRAMS = ("python3",)
@@ -252,6 +286,54 @@ def loose(root: Path, words: list, globs: list) -> list:
     return list(words)
 
 
+def tracked_files(root: Path):
+    """The paths that git ls-files lists from root, the index, as texts relative to root; None
+    when git does not list them."""
+    try:
+        done = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "--cached"], capture_output=True,
+                              timeout=GIT_LIMIT)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return None if done.returncode != 0 else {os.fsdecode(path) for path in done.stdout.split(b"\0") if path}
+
+
+def plain(word: str) -> bool:
+    """True when word is spelled as a plain path of the grammar: relative, with no empty part and
+    no part . or .., no backslash, no control character and no - or + in front, and not a word of
+    PLACEHOLDERS."""
+    try:
+        word.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return (bool(word) and word[0] not in "/-+" and "\\" not in word and UNSAFE.search(word) is None
+            and word not in PLACEHOLDERS and all(part not in ("", ".", "..") for part in word.split("/")))
+
+
+def outside(root: Path, words: list, globs: list, tracked: set) -> str:
+    """Why the command words lies outside the narrowing grammar, or "" when it lies inside: a start
+    of STARTS, 1 script, then files that globs hold, where the script and each file is spelled as
+    a plain path, is in tracked, and is a regular file below root behind no symlink."""
+    for start in STARTS:
+        if words[:len(start)] == start and len(words) > len(start):
+            break
+    else:
+        return "it does not start with python3 -I or bash and then 1 script"
+    for place, word in enumerate(words[len(start):]):
+        what = "word" if place else "script"
+        parts = word.split("/")
+        if not plain(word):
+            return f"the {what} {word} is not spelled as a plain path"
+        if word not in tracked:
+            return f"the {what} {word} is no tracked file"
+        if any((root / "/".join(parts[:count])).is_symlink() for count in range(1, len(parts) + 1)):
+            return f"the {what} {word} lies behind a symlink"
+        if not (root / word).is_file():
+            return f"the {what} {word} is no regular file"
+        if place and not covers(globs, word):
+            return f"the word {word} is no file of the kinds of the check"
+    return ""
+
+
 def clock_stale(root: Path, reviewed: dict) -> list:
     """A problem for each entry of reviewed whose line is no whole line of its file."""
     problems = []
@@ -266,11 +348,15 @@ def clock_stale(root: Path, reviewed: dict) -> list:
     return problems
 
 
-def parity(root: Path, runner: str, table: dict, reviewed: dict) -> list:
-    """The problems of the table against the text of the runner and the tree at root."""
+def parity(root: Path, runner: str, table: dict, reviewed: dict, tracked) -> list:
+    """The problems of the table against the text of the runner, the tree at root and its tracked
+    files, which are None when git did not list them."""
     problems = shape(table)
     if problems:
         return problems
+    if tracked is None:
+        problems.append("git does not list the tracked files of the tree, so no command is held against the "
+                        "narrowing grammar")
     lines = run_lines(runner)
     serial, longest = order_list(runner, "serial_class"), order_list(runner, "longest_first")
     if serial is None or longest is None:
@@ -300,6 +386,17 @@ def parity(root: Path, runner: str, table: dict, reviewed: dict) -> list:
         if loose(root, words, globs) and not check.get("always", False):
             problems.append(f"the check {name} holds the word {loose(root, words, globs)[0]}, which names no file "
                             "of its kinds, and is not always = true")
+        why = "" if tracked is None else outside(root, words, globs, tracked)
+        if why and not check.get("always", False):
+            problems.append(f"the check {name} lies outside the narrowing grammar, since {why}, and is not "
+                            "always = true")
+        if words[:1] not in (["python3"], ["bash"]) and ("/" not in "".join(words[:1]) or words[0].startswith("/")):
+            problems.append(f"the check {name} starts with {''.join(words[:1])!r}, which is neither python3, bash "
+                            "nor a relative path that holds a /")
+        held = [word for word in words if any(mark in word for mark in PLACEHOLDERS)]
+        if held:
+            problems.append(f"the check {name} holds the word {held[0]}, which a selector replaces and the runner "
+                            "does not")
         if named == ["all"]:
             if audited:
                 problems.append(f"the check {name} names the kind all but runs through the guard")
@@ -671,6 +768,43 @@ def planted_faults() -> list:
     return faults
 
 
+# The files of the self-test tree that count as tracked. data/secret.txt and tools/test-new.py
+# stand in the tree and are not among them.
+PLANTED_TRACKED = frozenset({GUARD, PROBE, "tools/test-quick.py", "tools/test-serial.py", "tools/test-link.py",
+                             "data/a.txt", "data/link.txt"})
+QUICK = ["python3", "-I", "tools/test-quick.py"]
+GRAMMAR_FAULTS = (
+    ("a script that its command starts with no interpreter", ["tools/test-quick.py"], False,
+     "it does not start with python3 -I or bash"),
+    ("a script that is not tracked", ["python3", "-I", "tools/test-new.py"], False,
+     "the script tools/test-new.py is no tracked file"),
+    ("a script that is a link", ["python3", "-I", "tools/test-link.py"], False,
+     "the script tools/test-link.py lies behind a symlink"),
+    ("a script spelled through ..", ["python3", "-I", "tools/../tools/test-quick.py"], False,
+     "the script tools/../tools/test-quick.py is not spelled as a plain path"),
+    ("a word that names a file which is not tracked", QUICK + ["data/secret.txt"], False,
+     "the word data/secret.txt is no tracked file"),
+    ("a word that names a link", QUICK + ["data/link.txt"], False, "the word data/link.txt lies behind a symlink"),
+    ("a word spelled with ./", QUICK + ["./data/a.txt"], False,
+     "the word ./data/a.txt is not spelled as a plain path"),
+    ("a wrapper in front of the interpreter", ["env"] + QUICK, True, "starts with 'env'"),
+    ("an interpreter by its absolute path", ["/usr/bin/python3", "-I", "tools/test-quick.py"], True,
+     "starts with '/usr/bin/python3'"),
+    ("the word {files}", QUICK + ["{files}"], True, "holds the word {files}"),
+    ("the word {base}", QUICK + ["{base}"], True, "holds the word {base}"),
+)
+
+
+def grammar_case(command: list, always: bool) -> tuple:
+    """(runner, table): the planted runner and its table with command as the first run line and
+    as the first check, so that the table equals its run lines."""
+    table = planted_table()
+    table["check"][0]["command"] = list(command)
+    if always:
+        table["check"][0]["always"] = True
+    return PLANTED_RUNNER.replace("run python3 -I tools/test-quick.py\n", f"run {' '.join(command)}\n"), table
+
+
 def self_test(failures: list) -> int:
     """The self-test cases; each failure is added to failures. The count of the cases."""
     cases = 0
@@ -728,15 +862,35 @@ def self_test(failures: list) -> int:
             failures.append(f"self-test, the child word with a file outside tools/: status {done.returncode} and "
                             f"output {done.stdout!r}, not status 1 and a file that did not run")
         (root / PROBE).write_text(SOUND, encoding="utf-8")
+        for name in ("quick", "serial", "new"):
+            (root / "tools" / f"test-{name}.py").write_text("", encoding="utf-8")
+        (root / "tools" / "test-link.py").symlink_to("test-quick.py")
+        tracked = set(PLANTED_TRACKED)
         cases += 1
-        found = parity(root, PLANTED_RUNNER, planted_table(), {})
+        found = parity(root, PLANTED_RUNNER, planted_table(), {}, tracked)
         if found:
             failures.append(f"self-test, a sound table: parity finds {found!r}")
+        cases += 1
+        found = parity(root, *grammar_case(QUICK + ["data/a.txt"], False), {}, tracked)
+        if found:
+            failures.append(f"self-test, a word that names a tracked file of the kinds: parity finds {found!r}")
         for label, table, words in planted_faults():
             cases += 1
-            found = parity(root, PLANTED_RUNNER, table, {})
+            found = parity(root, PLANTED_RUNNER, table, {}, tracked)
             if not any(words in problem for problem in found):
                 failures.append(f"self-test, {label}: parity finds {found!r}, no problem that holds {words!r}")
+        for label, command, always, words in GRAMMAR_FAULTS:
+            cases += 1
+            found = parity(root, *grammar_case(command, always), {}, tracked)
+            if len(found) != 1 or words not in found[0]:
+                failures.append(f"self-test, {label}: parity finds {found!r}, not 1 problem that holds {words!r}")
+        cases += 1
+        found = parity(root, PLANTED_RUNNER, planted_table(), {}, None)
+        if len(found) != 1 or "git does not list the tracked files" not in found[0]:
+            failures.append(f"self-test, tracked files that git did not list: parity finds {found!r}")
+        cases += 1
+        if tracked_files(root / "absent") is not None:
+            failures.append("self-test, a folder that is absent: tracked_files gives a list")
         for label, text in (("a table with a key 2 times", '[[kind]]\nname = "all"\nname = "all"\n'),
                             ("a file that is no TOML", "this is no TOML\n")):
             cases += 1
@@ -746,7 +900,7 @@ def self_test(failures: list) -> int:
                 failures.append(f"self-test, {label}: read_table gives {table!r} and {found!r}, not no table and "
                                 "1 problem")
         cases += 1
-        found = parity(root, PLANTED_RUNNER, planted_table(), {(PROBE, "a line that is gone"): "none"})
+        found = parity(root, PLANTED_RUNNER, planted_table(), {(PROBE, "a line that is gone"): "none"}, tracked)
         if not any("no longer stands in it" in problem for problem in found):
             failures.append(f"self-test, a reviewed clock line that is gone: parity finds {found!r}")
     return cases
@@ -760,7 +914,8 @@ def main(argv: list) -> int:
         return child_main(*argv[1:])
     table, problems = read_table(ROOT / TABLE)
     if not argv:
-        failures = problems or parity(ROOT, (ROOT / RUNNER).read_bytes().decode("utf-8"), table, CLOCK_REVIEWED)
+        failures = problems or parity(ROOT, (ROOT / RUNNER).read_bytes().decode("utf-8"), table, CLOCK_REVIEWED,
+                                      tracked_files(ROOT))
         cases = self_test(failures)
         for failure in failures:
             print(f"FAIL: {failure}", flush=True)

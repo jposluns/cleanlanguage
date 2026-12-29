@@ -4,9 +4,15 @@
 # Only a slow check (longest_first and serial_class of that script) may be narrowed, and a narrowed
 # check runs through that guard, which fails when the test reads a file outside its kinds.
 # Every other check names the kind all, which holds every file, so it is selected on every change.
-# A check whose command holds a word that names no file, such as an option or a class name, is
-# always = true: the first selector runs such a check on every change, and refuses the keys
-# literals, tests and parts_file.
+# The first selector, fleetcheck version 1, refuses a table that holds the key literals, tests or
+# parts_file, and a command whose first word is a bare name or an absolute path that is neither
+# python3, python, bash, sh, git, true or false nor an entry of the key allow_programs.
+# It narrows a check only when its command is python3, python, bash, sh or dash, flags from the
+# list for that program, 1 script, options that the key script_options lists, and then {files} or
+# files of the kinds of the check; the script and each file is a tracked regular file behind no
+# symlink, spelled as a plain path. A check with any other command, such as one that names no
+# interpreter or holds an option or a class name, must be always = true: version 1 then selects
+# it on every change, and refuses the table without it.
 # CLAUDE.md says how to add a run line and its entry.
 schema = 1
 project = "cleanlanguage"
@@ -203,6 +209,7 @@ kinds = ["all"]
 name = "check-portable-text-sync"
 command = ["tools/check-portable-text-sync.sh"]
 kinds = ["all"]
+always = true  # its command names no interpreter
 [[check]]
 name = "test-build-changelog"
 command = ["python3", "-I", "tools/test-build-changelog.py"]
@@ -283,7 +290,7 @@ always = true  # wall clock: 2 of its classes take the date of today; a word of 
 name = "release-dry-run"
 command = ["tools/release-dry-run.sh"]
 kinds = ["all"]
-always = true  # wall clock: date -u
+always = true  # wall clock: date -u; its command names no interpreter
 alone = true
 [[check]]
 name = "test-baseline-pin"

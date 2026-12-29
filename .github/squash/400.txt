@@ -10,14 +10,14 @@ the change alone saves no time.
 are narrowed to the files that an audited run of each opened:
 - tools/test-check-flow-mode.py, 4 files;
 - tools/test-skill-release-date-client.py, 4 files.
-An entry whose command holds a word that names no file, such as an
-option or a class name, is always = true; the guard refuses such an
-entry without it, and the keys literals, tests and parts_file.
+An entry whose command is not python3 -I or bash, 1 tracked script and
+then tracked files of its kinds is always = true; the guard refuses
+such an entry without it, and the keys literals, tests and parts_file.
 
 tools/test-fleetcheck-table.py is new and has 2 uses:
 - With no argument it fails when the table and the run lines differ,
   when a check outside longest_first and serial_class is narrowed, and
-  when 1 of the 52 cases of its self-test does not end as it must.
+  when 1 of the 66 cases of its self-test does not end as it must.
 - With a test file it runs that file once under an audit hook. The run
   line and the workflow step of each narrowed check now go through it,
   in place of the plain line. It ends with the exit status of the test

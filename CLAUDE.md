@@ -124,12 +124,15 @@ that no run uses yet. To add a check:
    words of the run line, with `kinds = ["all"]`.
 3. Mark the entry `always = true`, with the reason behind it, when the check
    reads the network or reads the clock for more than a limit on waiting,
-   or when its command holds a word that names no file, such as an option
-   or a class name. Mark it `alone = true` when its run line is in
-   `serial_class`.
-4. Run `python3 -I tools/test-fleetcheck-table.py`. It fails when a run line
+   or when its command is not `python3 -I` or `bash`, 1 tracked script and
+   then tracked files of its kinds: one that names no interpreter, or that
+   holds an option or a class name. Mark it `alone = true` when its run
+   line is in `serial_class`.
+4. Stage a new script with `git add`, then run
+   `python3 -I tools/test-fleetcheck-table.py`. It fails when a run line
    has no entry, when an entry has no run line and when an entry breaks a rule
-   that its docstring names.
+   that its docstring names, as when its script is not tracked and the entry
+   is not `always = true`.
 
 To narrow a slow check, one whose run line is in `longest_first` or
 `serial_class`, to the files that it reads:
