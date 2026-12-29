@@ -14,7 +14,9 @@
    Escape closes an open menu and moves focus to its summary, a pointer press outside it closes it without moving
    focus, and focus leaving it closes it. It runs on DOMContentLoaded on its own, so a page without the switch
    still gets it, and it returns at once on a page with no menu. It closes a menu by removing the open attribute
-   only. */
+   only.
+   From 1.20.0 a page that shows dark prints in its light colours: while the browser prints, data-scheme is
+   "light"; afterwards it is as before. The stored choice does not change. */
 (function () {
   "use strict";
   var KEY = "scheme";
@@ -39,6 +41,16 @@
     if (forced === "dark" || forced === "light") { return forced === "dark"; }
     return !!(media && media.matches);
   }
+
+  var printing = false, before = null;
+  window.addEventListener("beforeprint", function () {
+    if (isDark()) { printing = true; before = root.getAttribute("data-scheme"); root.setAttribute("data-scheme", "light"); }
+  });
+  window.addEventListener("afterprint", function () {
+    if (!printing) { return; }
+    printing = false;
+    if (before) { root.setAttribute("data-scheme", before); } else { root.removeAttribute("data-scheme"); }
+  });
 
   function wire() {
     var buttons = document.querySelectorAll("[data-scheme-toggle]");

@@ -98,7 +98,8 @@ job's reap or the cleanup of a signalled run; in the
 serial case a probe stub stands in for the script of each serial_class command and, when its
 arguments are those of a serial_class command of that script, holds an exclusive nonblocking flock on
 1 shared lock file for its whole run, so of 2 such runs that overlap the kernel refuses the second
-acquire, which that probe records as an overlap; the lock is atomic in the kernel, so no listing
+acquire, which that probe records as an overlap, as each such run records the lock that it took;
+the lock is atomic in the kernel, so no listing
 window remains. The script puts the output of
 each command on a regular file of its own and replays it when every command has finished, and its
 own output goes to regular files, so a stub sees a pipe only when the script makes one. PATH holds
@@ -164,8 +165,12 @@ removed, so that removal's failure path is exercised; with the post-replay check
 to report failure, an otherwise passing run exits 1 naming the work folder that could not be
 removed, with no success line, a case that fails without that checked removal, which alone turns
 a would-be pass into a failure; the
-serial_class commands run without overlap, in the order of serial_class, while every command runs
-exactly once; a tree whose tools/ folder lacks the file of a directly run command
+serial_class commands run without overlap, in the order of serial_class, each taking the lock of
+the probe, while every command runs
+exactly once; of 3 probes that this test starts itself, the second, started with the arguments
+of its serial_class line while the first holds the lock, records an overlap, and the third,
+started with another argument, records neither a lock nor an overlap; a tree whose tools/ folder
+lacks the file of a directly run command
 makes the script exit 1, naming that command with exit 127, while every other command runs exactly
 once; with the script's standard output on /dev/full the script exits 1, naming the failed write;
 with that output a pipe that this test closes after reading exactly the line of the first replay
@@ -298,8 +303,8 @@ Parts. 24 parts cases hold the rule for a test file that the script runs in part
 that name test classes of the file. The test loads such a file with python3 -I -B in a process of
 its own, as a module that is not the main module, and takes every class of which unittest's
 loader loads at least 1 test case from it, whatever its base and under every name that the module
-binds to it. The file may define no load_tests, each such class must be named exactly once over
-the run lines of the file, each of
+binds to it. The file may bind load_tests to nothing but None, each such class must be named
+exactly once over the run lines of the file, each of
 those lines must be python3 -I, the file and such names with 1 blank between them, and no run
 line may run the file whole beside them; tools/test-gensrc-regenerate.py, which runs whole and
 once more for GateTest, is the 1 listed exception. A run line through
@@ -369,7 +374,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "tools" / "run_all_checks.sh"
 # The sha256 of the committed bytes of SCRIPT; a reviewer records a new digest only after reading
 # the change to SCRIPT.
-SCRIPT_SHA256 = "011f4860d5d7628415cc0fbe5bb41ddb9a18778bf539e091c63ff0ad61da347d"
+SCRIPT_SHA256 = "e10de82d9905036bb55cbb571b704a6ac32f5d59e65d71ad1d8f71af3a740802"
 # The script of the Plugin manifests job, which the run line MANIFESTS_RUN of SCRIPT runs, and the
 # sha256 of its committed bytes, which a reviewer records as for SCRIPT.
 MANIFESTS = REPO_ROOT / "tools" / "plugin-manifests.sh"
@@ -1289,7 +1294,8 @@ def pool_tty_case(failures: list, script: Path = SCRIPT, start: bool = False, qu
                 ("it prints a replay banner", "==> " in shown),
                 ("bash names a killed subshell with Quit", quit_key and "Quit" in shown)) if bad]
             if wrong:
-                failures.append(f"{label}: the script ends with {status}: {'; '.join(wrong)}\n{shown[-1000:]}")
+                ended = "was killed at the time limit" if status is None else f"ends with {status}"
+                failures.append(f"{label}: the script {ended}: {'; '.join(wrong)}\n{shown[-1000:]}")
         leftover = sorted(entry.name for entry in scratch.iterdir())
         if leftover:
             failures.append(f"{label}: the run left {leftover!r} in the folder that served as the script's TMPDIR")
@@ -1318,7 +1324,8 @@ module = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = module
 spec.loader.exec_module(module)
 if getattr(module, "load_tests", None) is not None:
-    sys.exit("the file defines load_tests, which unittest calls for the whole file, not for named classes")
+    sys.exit("the file binds load_tests to something other than None, which unittest calls for the whole file, "
+             "not for named classes")
 loader = unittest.TestLoader()
 pending, numbers = [loader.loadTestsFromModule(module)], {}
 while pending:
@@ -1381,11 +1388,16 @@ def part_failures(lines: list, root: Path = REPO_ROOT, whole_and_part: dict = WH
     whole_and_part must have exactly the 2 command lines that its entry gives, the whole file
     and its named classes. Any other such file runs in parts: no command line may run it whole,
     and every class of case_classes must be named exactly once over all of its command lines,
-    under any of its names. A file that defines load_tests is refused as one whose classes
-    cannot be read, since unittest calls load_tests for the whole file alone, where it can
-    leave a class out. unittest runs every test of a class named on its command line, those
+    under any of its names. A file that binds load_tests to anything but None, by a def, an
+    assignment or an import, is refused as one whose classes cannot be read, since unittest
+    calls load_tests for the whole file alone, where it can leave a class out; a file that
+    binds it to None, which unittest does not call, passes, and a load_tests that the file
+    binds only as the main module is not seen, as case_classes says of such a class.
+    unittest runs every test of a class named on its command line, those
     that it inherits from another class of the file included, as it does for the whole file;
-    a class that the file binds to 2 names runs once so, and twice in the whole file."""
+    a class that the file binds to 2 names runs once so, and twice in the whole file. A test
+    that 2 named classes inherit from 1 class that is no test class runs in each, and this
+    rule gives no failure for it."""
     failures = []
     for name, runs in sorted(part_runs(lines).items()):
         if all(not words for _, _, words in runs):
@@ -1480,7 +1492,7 @@ PARTS_FAULTS = (
     ("a class named under 2 of its names", (BASES_RUN + " ViaAlias ViaImport ViaAssigned Async Bound",),
      ("the class Bound or ViaAlias is named 2 times",)),
     ("a file that defines load_tests, every class once", (LOADS_RUN + " First Second Third",),
-     ("its test classes cannot be read: ValueError: loading it exits 1: the file defines load_tests",)),
+     ("its test classes cannot be read: ValueError: loading it exits 1: the file binds load_tests",)),
 )
 # The same for a file that runs whole and in part, with PARTS_WHOLE in place of WHOLE_AND_PART.
 PARTS_WHOLE = {"tools/test-parts.py": ("First",)}
@@ -1765,11 +1777,13 @@ exit 0
 # -I or directly through its shebang. SERIAL holds the arguments of each serial_class command of
 # that script: run with such arguments, it takes a nonblocking exclusive flock on the 1 shared lock
 # file of RUN_ALL_CHECKS_SERIAL_DIR and holds it until it exits; every run sleeps so that it has
-# width. The kernel grants the lock to at most 1 holder, so of 2 such runs that overlap the later
+# width, 0.3 seconds or the seconds of RUN_ALL_CHECKS_SERIAL_HOLD. The kernel grants the lock to
+# at most 1 holder, so of 2 such runs that overlap the later
 # acquire always fails at once, and that stub records the overlap; no window remains between a
-# listing and a marker removal, as the lock is released only when the process exits. A run with
-# other arguments takes no lock: a narrowed serial_class command shares its script, the guard
-# tools/test-fleetcheck-table.py, with run lines outside serial_class, which may overlap it.
+# listing and a marker removal, as the lock is released only when the process exits. After its
+# call the stub records the lock that it took, only once flock has returned, or the overlap. A
+# run with other arguments takes no lock and records neither: a run line outside serial_class
+# that starts the script of a serial_class command may overlap that command.
 SERIAL_STUB = '''#!/usr/bin/env python3
 import fcntl, os, stat, sys, time
 NAME = {name!r}
@@ -1780,17 +1794,18 @@ def pipe(fd):
     except OSError:
         return False
 lock = open(os.path.join(os.environ["RUN_ALL_CHECKS_SERIAL_DIR"], "lock"), "a")
-held = True
-try:
-    if sys.argv[1:] in SERIAL:
+state = ""
+if sys.argv[1:] in SERIAL:
+    try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-except OSError:
-    held = False
+        state = "serial-lock|%s took the serial lock|00\\n"
+    except OSError:
+        state = "serial-overlap|%s found the serial lock held|00\\n"
 with open(os.environ["RUN_ALL_CHECKS_LOG"], "a") as log:
     log.write("%s|%s|%d%d\\n" % (NAME, " ".join(sys.argv[1:]), pipe(1), pipe(2)))
-    if not held:
-        log.write("serial-overlap|%s found the serial lock held|00\\n" % NAME)
-time.sleep(0.3)
+    if state:
+        log.write(state % NAME)
+time.sleep(float(os.environ.get("RUN_ALL_CHECKS_SERIAL_HOLD", "0.3")))
 sys.exit(0)
 '''
 # The validations of plugin_manifests, each a label and the pattern of its folder argument that
@@ -2106,8 +2121,9 @@ def run_case(lines: list, pinned: tuple, failures: list, codes: str = "", versio
     the marker appeared, since the reap of that job, or cleanup on a run this test signals, must
     have killed the child. serial
     lists command lines whose stubs become serial probe stubs: run with the arguments of a listed
-    line of that stub, a probe holds an exclusive nonblocking flock and records an acquire that the
-    kernel refuses as an overlapping run. A probe is a Python file, which a listed line that starts
+    line of that stub, a probe holds an exclusive nonblocking flock and records it after its call, or
+    records an acquire that the kernel refuses as an overlapping run. A probe is a Python file,
+    which a listed line that starts
     through bash cannot run. With
     full_stdout, the script's standard output is /dev/full, so its every write to it fails. With
     close_stdout_after, the script's standard output is a pipe that this test stops reading, and
@@ -2298,6 +2314,64 @@ def piped(log: list) -> list:
     """The calls whose standard output or standard error was a pipe, apart from claude --version,
     whose output the script reads."""
     return [e.rsplit("|", 1)[0] for e in log if e.rsplit("|", 1)[1] != "00" and not e.startswith("claude|--version|")]
+
+
+def probe_pair_case(serial: list, failures: list) -> None:
+    """The pair of serial probes that must be seen as an overlap, started by this test with no
+    script between. The probe of the first line of serial starts with the arguments of that line
+    and stays until this case kills it. Once its call is recorded, the probe of the second line
+    runs with the arguments of that line, and then the first probe runs once more with 1 argument
+    that is none of its line. The log must then hold, in this order, the first call and its lock,
+    the second call and its overlap, and the third call alone. A probe that takes no lock, 1 that
+    records a lock that it did not take and 1 that locks whatever its arguments each fail here.
+    With fewer than 2 stubbed lines the case starts nothing; the serial case names that."""
+    label, limit = "a pair of serial probes that overlap", 60
+    if len(serial) < 2 or any(stub_name(line) is None for line in serial[:2]):
+        return
+    (first, first_args), (second, second_args) = stub_name(serial[0]), stub_name(serial[1])
+    other = "an-argument-of-no-serial-line"
+    want = [f"{first}|{' '.join(first_args)}", f"serial-lock|{first} took the serial lock",
+            f"{second}|{' '.join(second_args)}", f"serial-overlap|{second} found the serial lock held",
+            f"{first}|{other}"]
+    with tempfile.TemporaryDirectory() as name:
+        base = Path(name)
+        (base / "serial").mkdir()
+        (base / "log").write_text("", encoding="utf-8")
+        probes = []
+        for number, (script, args) in enumerate(((first, first_args), (second, second_args))):
+            probes.append(base / f"probe-{number}.py")
+            probes[-1].write_text(SERIAL_STUB.format(name=script, serial=[args]), encoding="utf-8")
+
+        def start(number: int, args: list, hold: str):
+            env = {"RUN_ALL_CHECKS_LOG": str(base / "log"), "RUN_ALL_CHECKS_SERIAL_DIR": str(base / "serial"),
+                   "RUN_ALL_CHECKS_SERIAL_HOLD": hold}
+            return subprocess.Popen([sys.executable, "-I", str(probes[number]), *args], cwd=base, env=env,
+                                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+        holder = start(0, first_args, str(10 * limit))
+        try:
+            deadline = time.time() + limit
+            while not (base / "log").read_text(encoding="utf-8") and holder.poll() is None and time.time() < deadline:
+                time.sleep(0.05)
+            if holder.poll() is not None:
+                failures.append(f"{label}: the first probe ended with {holder.returncode} before this case killed it")
+            for number, args in ((1, second_args), (0, [other])):
+                later = start(number, args, "0")
+                try:
+                    code = later.wait(timeout=limit)
+                except subprocess.TimeoutExpired:
+                    later.kill()
+                    later.wait()
+                    failures.append(f"{label}: a probe started while the first holds did not end in {limit} seconds")
+                    continue
+                if code != 0:
+                    failures.append(f"{label}: a probe started while the first holds exits {code}, not 0")
+        finally:
+            holder.kill()
+            holder.wait()
+        got = calls((base / "log").read_text(encoding="utf-8").splitlines())
+    if got != want:
+        failures.append(f"{label}: the probes record {got!r}, not {want!r}")
 
 
 def behaviour(lines: list, failures: list, pinned: tuple) -> int:
@@ -2550,16 +2624,24 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
         want_serial = [f"{stub_name(l)[0]}|{' '.join(stub_name(l)[1])}" for l in serial]
         got_serial = [c for c in calls(log) if c in want_serial]
         overlaps = [c for c in calls(log) if c.startswith("serial-overlap|")]
+        want_locks = [f"serial-lock|{stub_name(l)[0]} took the serial lock" for l in serial]
+        locks = [c for c in calls(log) if c.startswith("serial-lock|")]
         if code != 0:
             failures.append(f"{label}: the script exits {code}, not 0\n{output[-2000:]}")
         if overlaps:
             failures.append(f"{label}: serial commands overlapped: {overlaps!r}")
         if got_serial != want_serial:
             failures.append(f"{label}: the serial calls are {got_serial!r}, not {want_serial!r} in that order")
-        if sorted(calls(log)) != sorted(want):
+        if locks != want_locks:
+            failures.append(f"{label}: the locks taken are {locks!r}, not {want_locks!r} in that order, 1 for "
+                            "each serial start")
+        if sorted(c for c in calls(log) if c not in locks) != sorted(want):
             failures.append(f"{label}: the calls are {calls(log)!r}, not every command exactly once")
         if piped(log):
             failures.append(f"{label}: a pipe reached {piped(log)!r}")
+
+    cases += 1
+    probe_pair_case(serial, failures)
 
     cases += 1
     code, log, output = run_case(lines, pinned, failures, jobs=4, full_stdout=True)

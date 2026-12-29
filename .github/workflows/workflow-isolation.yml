@@ -118,7 +118,7 @@ jobs:
         shell: bash
         run: python3 -I tools/test-run-all-checks.py
 
-      - name: Check that .fleetcheck.toml equals the run lines of tools/run_all_checks.sh and that the guard's self-test cases end as they must
+      - name: Run the parity run and the self-test of the guard of .fleetcheck.toml
         shell: bash
         run: python3 -I tools/test-fleetcheck-table.py
 

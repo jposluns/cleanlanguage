@@ -708,6 +708,9 @@ COMMAND_CASES = [
     (560, swap("cat /proc/loadavg", "head /proc/loadavg"), V1),
     (561, swap("/opt/cleanlanguage/tmp/w7-brief.txt", "/opt/cleanlanguage/tmp/briefs/w7-brief.txt"), V1),
     (562, swap("orch-verify claude", "/usr/local/bin/orch-verify claude"), V1),
+    (563, "gnuwc --files0-from=/opt/cleanlanguage/tmp/dispatch-x.out", ALLOW),
+    (564, "wc\t--files0-from=/opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (565, "wc --files0-from\t/opt/cleanlanguage/tmp/dispatch-x.out", V1),
 ]
 
 # (number, Bash command text, expected stdout) of the timed cases.
@@ -1386,6 +1389,9 @@ LABELS = {
     560: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write after a load read by head and not by cat"),
     561: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write whose brief lies in a subfolder"),
     562: (DENIED, "1", False, "capture-shaped-word over-deny: a dispatch write with an absolute path of its dispatcher"),
+    563: (ALLOWED, None, True, "unlisted-word under-deny: a gnuwc that reads its file list from a capture file"),
+    564: (DENIED, "1", False, "a wc list read with a tab before its option"),
+    565: (DENIED, "1", False, "a wc list read with a tab between its option and a capture path"),
 }
 # The form titles of the generated section, in its order.
 FORMS = [("1", "Form 1, dispatch capture read"), ("2", "Form 2, pristine execution"),
@@ -1809,7 +1815,8 @@ class Design(unittest.TestCase):
         # Every name stands in 4 places, so no single edit inside a name keeps the shape. Of the
         # characters of a name this case holds only those of the name w7, which its 2 texts bear:
         # it fails when the guard's pattern takes no w as the first character of a name or no 7 as
-        # a later character. The edits that keep the shape are edits of the timeout.
+        # a later character. Cases 527 to 532 hold the name alphabet. The edits that keep the shape
+        # are edits of the timeout.
         guard = self.guard
         texts = {n: c for n, c, _ in COMMAND_CASES}
         for number in (368, 470):

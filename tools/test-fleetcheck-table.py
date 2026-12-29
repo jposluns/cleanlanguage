@@ -26,7 +26,9 @@ With no argument (the parity run and the self-test, on the kind all). It fails w
   or + in front;
 - git ls-files does not list the tracked files of the tree, as outside a repository or when git
   cannot start. Git starts without the variables of the caller whose names start with GIT_, so
-  neither GIT_INDEX_FILE nor GIT_DIR names another index or repository to it;
+  neither GIT_INDEX_FILE nor GIT_DIR names another index or repository to it, and a sound tree
+  that git lists only with such a variable, as one that only the environment makes safe to git
+  or joins to its repository, fails here;
 - a command starts with a word that is neither python3, bash nor a relative path that holds a /,
   or holds a word with {files}, {base} or {merge_base} in it;
 - a check outside the arrays longest_first and serial_class names another kind than all;
@@ -37,7 +39,7 @@ With no argument (the parity run and the self-test, on the kind all). It fails w
   the same set;
 - alone = true differs from membership in serial_class;
 - an entry of CLOCK_REVIEWED no longer equals a whole line of its file;
-- a self-test case does not end as it must. 72 must fail: an undeclared read of a file, a
+- a self-test case does not end as it must. 74 must fail: an undeclared read of a file, a
   listing of a folder, a path in the words of a child, a read through a folder descriptor, a
   module loaded from cached bytecode, a child program outside CHILD_PROGRAMS, a clock word
   outside the reviewed list, a test that exits 3, a test that a signal ends, a call of
@@ -53,9 +55,10 @@ With no argument (the parity run and the self-test, on the kind all). It fails w
   command of numbers, kind as a text and as 1 table, a number as an entry and as a name,
   always and alone as a text, a table with a key 2 times, a file that is no TOML, a script
   that its command starts with no interpreter, a script that is not tracked, 1 that is a link,
-  1 that is tracked and gone, and 1 each spelled through .., with a backslash, with a control
-  character and with an empty part, a word that names a file which is not tracked, 1 that
-  names a link, 1 that names a file outside the kinds of its check, and 1 each spelled with
+  1 that is tracked and gone, and 1 each spelled through .., with a backslash, with a TAB, with
+  another control character and with an empty part, a word that names a file which is not
+  tracked, 1 that names a link, 1 that names a file behind a folder that is a link, 1 that
+  names a file outside the kinds of its check, and 1 each spelled with
   ./, with - in front and with + in front, a wrapper in front of the interpreter, an
   interpreter by its absolute path, the words {files}, {base} and {merge_base}, tracked files
   that git did not list, a folder that is absent, for which git lists none, git that cannot
@@ -73,8 +76,9 @@ takes git, true and false as the first word of a check that is always = true; th
 refuses each of those or asks for always = true. Of the rules of the program, this guard holds
 the grammar of the commands only. The other rules of the program on the form of the table are
 not held here, though a rule above may refuse what one of them refuses. The program refuses,
-for example, a schema other than 1, a kind that no check names and a glob of select_all that
-matches no tracked file, and this guard takes each. Whether the program takes a table, its
+for example, a schema other than 1, a kind that no check names, a glob of select_all that
+matches no tracked file and, in a check that is always = true, a command word that holds a
+NUL, and this guard has no rule against any of them. Whether the program takes a table, its
 lint decides.
 
 With 1 test file (an audited run). It is the run line of a narrowed check, in place of the
@@ -133,6 +137,9 @@ What the guard cannot see:
   that stands 2 times with 2 entries.
 - The open of the name <unknown> in binary mode with no flags, as Python 3.14 makes it when it
   formats a traceback.
+- A program that stands first in PATH under the name git and is not git: the parity run takes
+  the files that it lists. An index that GIT_INDEX_FILE names and that lacks a script of the
+  table: the parity run reads the index of the tree.
 
 3 cases that, once a selector skips checks by this table, only a full run of the battery each
 day finds:
@@ -310,9 +317,9 @@ def tracked_files(root: Path, environ=None):
 
 
 def plain(word: str) -> bool:
-    """True when word is spelled as a plain path of the grammar: relative, with no empty part and
-    no part . or .., no backslash, no control character and no - or + in front, and not a word of
-    PLACEHOLDERS."""
+    """True when word is spelled as a plain path of the grammar: a text that UTF-8 can hold,
+    relative, with no empty part and no part . or .., no backslash, no control character and no -
+    or + in front, and not a word of PLACEHOLDERS."""
     try:
         word.encode("utf-8")
     except UnicodeEncodeError:
@@ -783,7 +790,8 @@ def planted_faults() -> list:
 # The files of the self-test tree that count as tracked. data/secret.txt and tools/test-new.py
 # stand in the tree and are not among them; tools/test-gone.py is among them and not in the tree.
 PLANTED_TRACKED = frozenset({GUARD, PROBE, "tools/test-quick.py", "tools/test-serial.py", "tools/test-link.py",
-                             "tools/test-gone.py", "data/a.txt", "data/link.txt", "-a.txt", "+a.txt"})
+                             "tools/test-gone.py", "data/a.txt", "data/link.txt", "linked/a.txt", "-a.txt",
+                             "+a.txt"})
 QUICK = ["python3", "-I", "tools/test-quick.py"]
 GRAMMAR_FAULTS = (
     ("a script that its command starts with no interpreter", ["tools/test-quick.py"], False,
@@ -798,13 +806,17 @@ GRAMMAR_FAULTS = (
      "the script tools/../tools/test-quick.py is not spelled as a plain path"),
     ("a script spelled with a backslash", ["python3", "-I", "tools/test\\quick.py"], False,
      "the script tools/test\\quick.py is not spelled as a plain path"),
-    ("a script spelled with a control character", ["python3", "-I", "tools/test\tquick.py"], False,
+    ("a script spelled with a TAB", ["python3", "-I", "tools/test\tquick.py"], False,
      "the script tools/test\tquick.py is not spelled as a plain path"),
+    ("a script spelled with another control character", ["python3", "-I", "tools/test\x7fquick.py"], False,
+     "the script tools/test\x7fquick.py is not spelled as a plain path"),
     ("a script spelled with an empty part", ["python3", "-I", "tools//test-quick.py"], False,
      "the script tools//test-quick.py is not spelled as a plain path"),
     ("a word that names a file which is not tracked", QUICK + ["data/secret.txt"], False,
      "the word data/secret.txt is no tracked file"),
     ("a word that names a link", QUICK + ["data/link.txt"], False, "the word data/link.txt lies behind a symlink"),
+    ("a word that names a file behind a folder that is a link", QUICK + ["linked/a.txt"], False,
+     "the word linked/a.txt lies behind a symlink"),
     ("a word spelled with ./", QUICK + ["./data/a.txt"], False,
      "the word ./data/a.txt is not spelled as a plain path"),
     ("a word with - in front", QUICK + ["-a.txt"], False, "the word -a.txt is not spelled as a plain path"),
@@ -888,6 +900,7 @@ def self_test(failures: list) -> int:
         for name in ("quick", "serial", "new"):
             (root / "tools" / f"test-{name}.py").write_text("", encoding="utf-8")
         (root / "tools" / "test-link.py").symlink_to("test-quick.py")
+        (root / "linked").symlink_to("data")
         for name in ("-a.txt", "+a.txt"):
             (root / name).write_text("a\n", encoding="utf-8")
         tracked = set(PLANTED_TRACKED)
@@ -921,9 +934,6 @@ def self_test(failures: list) -> int:
         cases += 1
         if tracked_files(root / "absent") is not None:
             failures.append("self-test, a folder that is absent: tracked_files gives a list")
-        cases += 1
-        if tracked_files(root, {"PATH": str(root / "absent")}) is not None:
-            failures.append("self-test, git that cannot start: tracked_files gives a list")
         for label, text in (("a table with a key 2 times", '[[kind]]\nname = "all"\nname = "all"\n'),
                             ("a file that is no TOML", "this is no TOML\n")):
             cases += 1
@@ -948,7 +958,12 @@ def self_test(failures: list) -> int:
                 subprocess.run(["git", "-C", str(root), *words], check=True, capture_output=True, timeout=GIT_LIMIT,
                                env={**quiet, **more})
         except (OSError, subprocess.SubprocessError) as error:
-            failures.append(f"self-test, git did not make the repositories of the last 2 cases: {type(error).__name__}")
+            failures.append(f"self-test, git did not make the repositories of the last 3 cases: {type(error).__name__}")
+        # Git that cannot start, in a tree that is now a repository, where a git that starts gives a list.
+        cases += 1
+        if tracked_files(root) is None or tracked_files(root, {"PATH": str(root / "absent")}) is not None:
+            failures.append("self-test, git that cannot start: tracked_files gives no list with the PATH of the "
+                            "caller, or a list with a PATH that holds no git")
         for name, value in elsewhere.items():
             cases += 1
             found = parity(root, *grammar_case(["python3", "-I", "tools/test-new.py"], False), {},

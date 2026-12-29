@@ -11,8 +11,8 @@
 # list for that program, 1 script, options that the key script_options lists, and then {files} or
 # files of the kinds of the check; the script and each file is a tracked regular file behind no
 # symlink, spelled as a plain path. A check with any other command, such as one that names no
-# interpreter or holds an option or a class name, must be always = true: version 1 then selects
-# it on every change, and refuses the table without it.
+# interpreter or holds a class name or an option that script_options does not list, must be
+# always = true: version 1 then selects it on every change, and refuses the table without it.
 # CLAUDE.md says how to add a run line and its entry.
 schema = 1
 project = "cleanlanguage"
@@ -76,9 +76,20 @@ name = "check-links"
 command = ["python3", "-I", "tools/check-links.py"]
 kinds = ["all"]
 [[check]]
-name = "test-release-links"
-command = ["python3", "-I", "tools/test-release-links.py"]
+name = "test-release-links-part1"
+command = ["python3", "-I", "tools/test-release-links.py", "WriterGuardTest", "StrayEntryTest"]
 kinds = ["all"]
+always = true  # a word of its command names no file
+[[check]]
+name = "test-release-links-part2"
+command = ["python3", "-I", "tools/test-release-links.py", "WriterTest", "PairedWriterTest"]
+kinds = ["all"]
+always = true  # a word of its command names no file
+[[check]]
+name = "test-release-links-part3"
+command = ["python3", "-I", "tools/test-release-links.py", "ReleaseSourceTest", "PluginSentenceTest", "VersionParseTest", "OwnedPathPatternTest", "RedirectHopTest", "OldNameTest", "WholePageTest", "WorkflowPathsTest", "DroppedLogoRedirectTest", "GeneratorLoadTest", "HostedPluginTest", "HostedPairTest", "HostedFlatStatesTest", "EveryFileTest", "LatchTest", "WriterLatchTest", "SiteEntryTypeTest", "FlipAdviceTest", "SharedTextTest", "PreTagBoundTest", "FlatWriterTest"]
+kinds = ["all"]
+always = true  # a word of its command names no file
 [[check]]
 name = "check-release-links"
 command = ["python3", "-I", "tools/check-release-links.py"]
@@ -263,8 +274,13 @@ command = ["python3", "-I", "tools/test-release-package-dist.py", "DistTests"]
 kinds = ["all"]
 always = true  # a word of its command names no file
 [[check]]
-name = "test-release-package-dist-TraceReaderTests"
-command = ["python3", "-I", "tools/test-release-package-dist.py", "TraceReaderTests"]
+name = "test-release-package-dist-DistSignalTests"
+command = ["python3", "-I", "tools/test-release-package-dist.py", "DistSignalTests"]
+kinds = ["all"]
+always = true  # a word of its command names no file
+[[check]]
+name = "test-release-package-dist-TraceReaderTests-ChecksumFormTests"
+command = ["python3", "-I", "tools/test-release-package-dist.py", "TraceReaderTests", "ChecksumFormTests"]
 kinds = ["all"]
 always = true  # a word of its command names no file
 [[check]]

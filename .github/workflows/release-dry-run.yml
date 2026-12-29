@@ -56,10 +56,11 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          # Full history, for 2 steps: the dry run runs check-page-metadata.py,
-          # which reads when each page was added and last changed, and
-          # test-release-package-dist.py reads the packager at an earlier
-          # commit for its reference build.
+          # Full history, for 3 steps: the dry run runs check-page-metadata.py,
+          # which reads when each page was added and last changed, and the 2
+          # steps that run DistTests and DistSignalTests of
+          # test-release-package-dist.py each read the packager at an earlier
+          # commit for a reference build.
           fetch-depth: 0
           # The dry run needs no credentials after checkout, so none are kept.
           persist-credentials: false
@@ -88,20 +89,24 @@ jobs:
         shell: bash
         run: python3 -I tools/test-release-skill-workflow.py
 
-      # The 2 steps below run tools/test-release-package-dist.py in parts, and
+      # The 3 steps below run tools/test-release-package-dist.py in parts, and
       # the 3 steps after the version-selector step run
       # tools/test-release-dry-run-refs.py in parts, each part naming test
       # classes of the file. tools/run_all_checks.sh runs the same run texts
       # beside each other, and tools/test-run-all-checks.py fails unless every
       # test class of each file is named exactly once in its parts. Here the
       # steps run 1 after another, as the steps of 1 job do.
-      - name: Packager output in dist/
+      - name: Packager output in dist/, the cases not named after a signal
         shell: bash
         run: python3 -I tools/test-release-package-dist.py DistTests
 
-      - name: Packager trace reader
+      - name: Packager output in dist/, the cases named after a signal
         shell: bash
-        run: python3 -I tools/test-release-package-dist.py TraceReaderTests
+        run: python3 -I tools/test-release-package-dist.py DistSignalTests
+
+      - name: Packager trace reader and checksum form
+        shell: bash
+        run: python3 -I tools/test-release-package-dist.py TraceReaderTests ChecksumFormTests
 
       - name: Version-selector contract
         shell: bash
