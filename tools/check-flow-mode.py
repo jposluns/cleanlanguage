@@ -195,7 +195,7 @@ PARAGRAPHS = [
     ("the GEMINI ROLE LIMIT", "GEMINI ROLE LIMIT: ",
      "6738c23b4e23b2961472184671dcf4c008e367acac57e846ee49da8935963517"),
     ("FAILED LEG", "FAILED LEG (every family, every tier):",
-     "2e3c114cfdd6425ddee70ac63dccc47947adb1aa6708468374b13adb832ed626"),
+     "4c336be3b231211c22ae4d2465d1d59be1630d93ca99faccad53312241d69e2d"),
     ("the OPENAI ROLE LIMIT", "OPENAI ROLE LIMIT: ",
      "f0bb9ead9a3516f52a8b212bf6f0d59cfa089f5cbaac657984670e1a54202aec"),
     ("the tiers paragraph", "The tiers (light, substantive, and sensitive)",

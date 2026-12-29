@@ -6,14 +6,14 @@ Make 5 rule texts of /flow and the panel rule plainer (#412)
   file.
 - FAILED LEG gives the dates and subjects of the 4 earlier decisions
   that its whole-line rule rests on.
-- FAILED LEG says what a hold means: the item does not land, and its
-  other steps go on.
+- FAILED LEG says what the hold for a missing claude login seat means:
+  the item does not land, and its other steps go on.
 - FAILED LEG says what the 2 cost caps are and gives the signs of each
   that were known on 2026-12-28, read in the source of orch-verify and
-  not run.
+  not run. It leaves open how a stop at any other cap counts.
 - The paragraph on the tiers is wrapped anew, with the same words.
 
-.claude/rules/external/verifier-panel.md says the same of a hold, and
+.claude/rules/external/verifier-panel.md says the same of that hold, and
 that the record of a landing is the entry in the private notes written
 directly before it.
 

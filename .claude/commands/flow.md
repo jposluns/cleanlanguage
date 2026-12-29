@@ -219,11 +219,12 @@ the local proxy of the OpenRouter seats sets on each request, and a spend-window
 spend limit for a window of time on those seats, a day at present. As a project reading, a run
 whose output does not show that a cap ended it counts as ended by neither cap. The signs known
 on 2026-12-28, read in the source of `orch-verify` and not run: the day's spend limit gives exit
-82 and starts no worker, with `reason=or-day-limit` and `retry_after`, or with
-`reason=or-day-unreadable` when the sum cannot be read; a cap that refuses a request during a
-run gives `reason=or-cap-exceeded`, terminal, with the cap in `cause=`: `spend-cap` is that of
-the whole job, any other, such as `token-cap`, that of the attempt; a reply of a
-codex seat cut at the token bound is a short answer with no sign of its own.
+82 for a launch, which then starts no worker, with `reason=or-day-limit` and `retry_after`, or
+with `reason=or-day-unreadable` when the sum cannot be read; a cap that refuses a request during
+a run gives `reason=or-cap-exceeded`, terminal, with the cap in `cause=`, of which `token-cap`
+is the per-request cap; how a stop with any other cause counts, such as `spend-cap`, the cap of
+the whole job, is not settled here; a reply of a codex seat cut at the token bound is a short
+answer with no sign of its own.
 
 OPENAI ROLE LIMIT: an OpenAI model may review ONLY; it NEVER seeds, plan-combines, drafts the
 implementation, or fixes, and it NEVER reviews security, guard, hook, gate, check, gate-runner
