@@ -1,0 +1,40 @@
+Pin the GEMINI ROLE LIMIT of /flow and reword workflow comments (#409)
+
+tools/check-flow-mode.py pins an 8th paragraph of
+.claude/commands/flow.md by sha256: the GEMINI ROLE LIMIT, in a row
+after that of the seeding paragraph. An edit of that paragraph that
+changes more than the white space between its words or after its last
+word now fails the gate; before, the gate held no sha256 for it. The
+paragraph's text and the 7 other rows do not change.
+
+tools/test-check-flow-mode.py gains the same row in NAMED, so each
+case over NAMED also tries the new paragraph. The counts that follow
+from 8 rows move by 1 in the gate's docstring and comment and in the
+test's docstring, comments and expected outputs; 2 test names take the
+new count; CODE_SHA256 holds the digest of the gate's changed code.
+The suite stays at 96 tests.
+
+.github/workflows/orchestration-registry.yml: the header comment gives
+the count 8 and names the GEMINI ROLE LIMIT among the pinned
+paragraphs, and the name of the step that runs the gate gives the new
+count.
+
+The other edits change comments and 1 docstring line:
+- sitemap.yml, orchestration-registry.yml, portable-text-sync.yml and
+  the docstring of tools/test-portable-text-sync-workflow.py say that
+  a trigger asks for a run on every pull request, not that a run takes
+  place on each.
+- The header comment of portable-text-sync.yml says what --update asks
+  git when the recorded hash differs, and points to
+  tools/check-instructions-page.py for what the second check does and
+  does not prove.
+- The comment on DRY_RUN_TIMEOUT in that test says that the limit is a
+  choice above the longest measured time of a whole successful run.
+
+No trigger and no command of a workflow changes, and no case of a test
+is removed. .claude/commands/flow.md and
+.claude/rules/external/verifier-panel.md do not change.
+
+The older rule that a round starts only when every family can be picked
+and is under its cap is not restored: the cost-cap rule of 2026-12-24
+replaced it, so a round may start and then wait.

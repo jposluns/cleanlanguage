@@ -19,8 +19,8 @@ check without launch(), since Python itself stops before the check runs and writ
 error there, as the check's docstring states. A case that loads the check or calls its findings
 in this process does not read standard error.
 
-The check pins the 7 paragraphs of .claude/commands/flow.md that NAMED below lists, by name and
-opening text; every edit of those 7 paragraphs that changes more than the white space between
+The check pins the 8 paragraphs of .claude/commands/flow.md that NAMED below lists, by name and
+opening text; every edit of those 8 paragraphs that changes more than the white space between
 their words or after their last word fails the check, and so does a blank line put inside 1 of
 them. The report that a paragraph still found once has changed stays until the paragraph's
 sha256 in the check's PARAGRAPHS is updated. The test holds its own list, so a check whose table
@@ -30,13 +30,13 @@ The verdict cases are these. The committed flow.md passes on standard input, as 
 and as the default path. Each pass in a verdict case must print only the whole pass line, which
 names the text read, "-" on standard input and the file through a path or the default path, and
 gives the count of pinned paragraphs. The check's table
-names the 7 paragraphs of NAMED, in that order and with the same opening texts; each of its
+names the 8 paragraphs of NAMED, in that order and with the same opening texts; each of its
 sha256 values is the one this test computes from flow.md, and each stands alone on 1 line of the
 check in the form that the report gives. The count of the decisions of the whole-line rule
 lies inside the pinned FAILED LEG paragraph. The mode text of main's flow.md at ee6be48
-fails with 16 findings, 9 from the mode tests and 1 for each pinned paragraph, which the copied
+fails with 17 findings, 9 from the mode tests and 1 for each pinned paragraph, which the copied
 lines do not hold; the case copies the lines of that flow.md that the mode tests report, so it
-needs no git history and runs in a shallow checkout. For each of the 7 pinned paragraphs, the
+needs no git history and runs in a shallow checkout. For each of the 8 pinned paragraphs, the
 committed flow.md with 1 change each fails with the report that the paragraph has changed when a
 word is appended to it, its last character is removed, a character is joined just after its
 opening text, a letter changes case, a comma becomes a semicolon, 2 words are joined, a blank
@@ -79,22 +79,22 @@ appended to each pinned paragraph, a third value on the MODE line that holds eve
 white space that ends no line between 2 of its letters, with every kind of white space that ends
 no line at either end of each value, which the report leaves out while it keeps the white space
 inside the third value, a bare "attended" added on a line that holds every such kind between 2
-of its words, which its report keeps, and the absent-record sentence removed, gives 10 reports;
+of its words, which its report keeps, and the absent-record sentence removed, gives 11 reports;
 with the opening text of each pinned paragraph changed, its MODE line left unclosed and a
 second, unclosed MODE line with every kind of white space that ends no line between 2 of its
-words and at its end added, it gives 10, 1 for each paragraph found 0 times, 1 for 2 MODE lines
+words and at its end added, it gives 11, 1 for each paragraph found 0 times, 1 for 2 MODE lines
 and 2 for a MODE line with no closing parenthesis, each giving the line without the white space
 at its ends and with the white space between its words kept; and with each pinned paragraph
-repeated and its MODE line renamed, it gives 8, 1 for each paragraph found 2 times and 1 for no
+repeated and its MODE line renamed, it gives 9, 1 for each paragraph found 2 times and 1 for no
 MODE line. Each report of a number found gives that number
 on each of the 3 reads, which print the whole expected output: with the MODE line written each
 number of times from 2 to 11, and 99, 100, 101 and 1000 times, the opening text of each pinned
-paragraph starting a different number of paragraphs from that number up, so from 2 to 17, 99 to
-107 and 1000 to 1006, and as many lines that hold a bare "attended", each with every kind of
+paragraph starting a different number of paragraphs from that number up, so from 2 to 18, 99 to
+108 and 1000 to 1007, and as many lines that hold a bare "attended", each with every kind of
 white space that ends no line at either end, as MODE lines put at the end, the check prints the
 report of each number found, the
 report of each bare "attended" with its line number and the line without that white space, and a
-count of findings from 10 to 19, 107 to 109 or 1008. For each pinned paragraph, the report of a
+count of findings from 11 to 20, 108 to 110 or 1009. For each pinned paragraph, the report of a
 change names the paragraph and its line
 range, gives its new sha256 and gives the 1-line update to PARAGRAPHS as the way to clear that
 report alone, and a copy of the check with that 1 line updated passes the changed text. For each
@@ -187,7 +187,7 @@ stops Python before the check runs, with exit status 1, nothing on standard outp
 fatal error on standard error, a folder as standard error does the same with nothing on
 standard output, and the check's docstring states that exception.
 
-The residual cases hold the limits that the check's docstring states: outside the 7 pinned
+The residual cases hold the limits that the check's docstring states: outside the 8 pinned
 paragraphs, the line '- A third mode, supervised, is also read.' passes, and the line
 '- A third mode, attended-only, is also read.', which holds a bare "attended", fails; a paragraph
 there that starts with the opening text of a pinned paragraph fails with that paragraph found 2
@@ -198,13 +198,13 @@ absent rule passes, the matched absent-rule sentence negated passes, the absent-
 inside a quotation that rejects it passes, the absent rule in other words fails, an ordinary
 English use of "attended" fails, a quoted "attended" whose quotes wrap across a line break
 fails, and a bare "attended" passes on a line that closes a quotation wrapped from the line above
-when it stands between that closing quote and the next opening quote. Text outside the 7 pinned
+when it stands between that closing quote and the next opening quote. Text outside the 8 pinned
 paragraphs is not pinned: an edit of the keep-ahead buffer paragraph passes, and so does a
 paragraph elsewhere that adds a fifth decision to the decisions of the whole-line rule. The other ways in
 which an edit there fails, a MODE line added or changed, the absent-record sentence removed, a
 pinned paragraph joined to the text beside it and text that is not UTF-8, each have a verdict
-case above. No case writes more than 1000 MODE lines, 1006 paragraphs that start with an opening
-text or 1008 findings, or a line number of more than 6 digits, so no verdict case fails on a
+case above. No case writes more than 1000 MODE lines, 1007 paragraphs that start with an opening
+text or 1009 findings, or a line number of more than 6 digits, so no verdict case fails on a
 check that bounded a count or a line number above those numbers; the code digest of the registry
 case below fails on that change of code until CODE_SHA256 is updated, and the check's docstring
 states this limit.
@@ -241,7 +241,7 @@ added, the quotes of a string changed, a number written in hexadecimal and paren
 change no grouping added, must keep it; a row of either that edits a sha256 of PARAGRAPHS is
 tried on each sha256 that the check's PARAGRAPHS holds, and on no other value. MUTATIONS holds,
 among its rows, a comparison operator changed, the name __name__ changed and the upper bound of
-a slice changed, and, for each of the 7 rows of PARAGRAPHS that NAMED lists, 1 row that puts a
+a slice changed, and, for each of the 8 rows of PARAGRAPHS that NAMED lists, 1 row that puts a
 full stop at the end of its name, 1 that changes the case of the first letter of its name, 1
 that puts a full stop at the end of its opening text, 1 that puts a space at the end of its
 opening text, 1 that doubles the first space inside its opening text and 1 that deletes that
@@ -308,7 +308,7 @@ and which the check does not read; the scans of every tracked file read it.
 PANEL_PARAGRAPHS names its 5 paragraphs that carry the panel rules, the
 front matter, the local clause, the critical tier, the panel rules and the flow pointer, each by
 name, opening text and sha256, and the cases read them by the check's own paragraph, sha256 and
-opening text rules, as the check reads the 7 paragraphs of flow.md. The committed file holds each
+opening text rules, as the check reads the 8 paragraphs of flow.md. The committed file holds each
 once and unchanged, and each sha256 stands alone on 1 line of this test in the form that the
 report gives. Each pinned paragraph fails with the report that it has changed when a word is
 appended to it, its last character is removed or a blank line is put inside it, and with the
@@ -370,7 +370,7 @@ DECISIONS = "- DECISIONS: "
 # The lines of .claude/commands/flow.md at main ee6be48 that the check reports, copied with the
 # lines that open their items: cycle step 5, the first 2 lines of cycle step 8, the MODE bullet and
 # the first line of the DECISIONS bullet. That file has no absent-record sentence either, so the
-# mode tests report here what they report on the whole file; the copied lines hold none of the 7
+# mode tests report here what they report on the whole file; the copied lines hold none of the 8
 # pinned paragraphs, so the check also reports each of those.
 MAIN_MODE_TEXT = """\
 5. AUTHORIZE within the standing grant. Not covered: attended -> surface a work-naming go, hold THIS
@@ -392,11 +392,11 @@ UNCLOSED = "the MODE line has no closing parenthesis"
 NO_ABSENT = "no statement that an absent mode record is read as unattended"
 CHANGED = "{}, a pinned paragraph, has changed: its sha256 is now "
 NOT_ONCE = "expected 1 pinned paragraph, {}, starting {!r}, found {}"
-PINS_PRESENT = "the 7 pinned paragraphs are unchanged"
+PINS_PRESENT = "the 8 pinned paragraphs are unchanged"
 # The whole output of a pass, written out here with the name of the text read, so that a check
 # whose pass line names another file or another count fails.
 PASS = ("OK: {}: the MODE line names the writer's 2 modes, no line holds an unquoted bare"
-        " \"attended\", the absent-record sentence is present, and the 7 pinned paragraphs are"
+        " \"attended\", the absent-record sentence is present, and the 8 pinned paragraphs are"
         " unchanged\n")
 MODE_COUNT = "expected 1 MODE line starting \"- MODE (\", found {}"
 SECOND_MODE = MODE_COUNT.format(2)
@@ -420,11 +420,12 @@ REPORT = ("FAIL: {}:{}-{}: {}, a pinned paragraph, has changed: its sha256 is no
 DIGEST_LINE = "     \"{}\"),"
 DECISION_COUNT = "of 4 earlier maintainer decisions"
 
-# The 7 pinned paragraphs, by the name the check's report gives each and the text it starts with.
+# The 8 pinned paragraphs, by the name the check's report gives each and the text it starts with.
 NAMED = [
     ("the header", "INTERIM. This command's own inlined text"),
     ("the cycle steps", "1. REFRESH: "),
     ("the seeding paragraph", "Per item (the machine-local"),
+    ("the GEMINI ROLE LIMIT", "GEMINI ROLE LIMIT: "),
     ("FAILED LEG", "FAILED LEG (every family, every tier):"),
     ("the OPENAI ROLE LIMIT", "OPENAI ROLE LIMIT: "),
     ("the tiers paragraph", "The tiers (light, substantive, and sensitive)"),
@@ -691,7 +692,7 @@ def with_paragraph(opening, change):
 
 
 def with_paragraphs(change):
-    """The committed flow.md with each of the 7 pinned paragraphs replaced by change of it and its
+    """The committed flow.md with each of the 8 pinned paragraphs replaced by change of it and its
     opening text."""
     text = committed()
     spans = sorted((span(text, opening), opening) for _, opening in NAMED)
@@ -811,7 +812,7 @@ def counted_text(times):
     after them, with a function that gives, for the name of the text read, the whole output that
     the check must print: the report of the number of MODE lines, the report of each bare
     "attended" with its line number and the line without that white space, the report of the
-    number of paragraphs found for each pinned paragraph, and the count of times + 8 findings."""
+    number of paragraphs found for each pinned paragraph, and the count of times + 9 findings."""
     counts = {opening: times + row for row, (_, opening) in enumerate(NAMED)}
     text = replaced(committed(), DECISIONS,
                     (MODE_LINE + " is repeated.\n") * (times - 1) + DECISIONS)
@@ -898,7 +899,7 @@ def space_at(paragraph, opening):
 # as it is, and each of those kinds of edit can also change it; the edits that change it form a
 # class, and the docstring of code_form() names examples of it, not a complete list. The value
 # depends on how the Python that runs the test unparses a syntax tree.
-CODE_SHA256 = "953517620ea91079567c88716af3bf5172a36f435c113bd251b24aa3910f75f1"
+CODE_SHA256 = "bc4d22765b217d1424108b8e513e9f1519449938b9f44123b43fee819f6f4c41"
 # The value that code_form() puts in place of each sha256 of PARAGRAPHS that it leaves out. It is
 # 64 lowercase hexadecimal digits, as each value that it replaces is. A constant that code_form()
 # keeps can equal it, such as the third item of a row of a PARAGRAPHS that code_form() does not
@@ -915,7 +916,7 @@ DIGEST = "<a sha256 of PARAGRAPHS>"
 # or changes it for 1 of those edits, fails. Each row is evidence for its own edit only. 1 fixed
 # row changes the name of the first row of PARAGRAPHS, the header, to the heading, an edit of
 # letters after its first. The other rows that edit the name or the opening text of a row of
-# PARAGRAPHS are built from NAMED, 6 for each of its 7 rows: a full stop put at the end of its
+# PARAGRAPHS are built from NAMED, 6 for each of its 8 rows: a full stop put at the end of its
 # name, the case of the first letter of its name changed, a full stop put at the end of its
 # opening text, a space put at the end of its opening text, the first space inside its opening
 # text doubled and that space deleted; and 1 more for each opening text that ends with a space:
@@ -1519,10 +1520,10 @@ class Verdicts(unittest.TestCase):
     def test_the_committed_flow_passes(self):
         self.assert_passes(committed())
 
-    def test_the_committed_flow_passes_with_the_7_paragraphs(self):
+    def test_the_committed_flow_passes_with_the_8_paragraphs(self):
         self.assert_passes_with_pins(committed())
 
-    def test_the_check_pins_the_7_paragraphs(self):
+    def test_the_check_pins_the_8_paragraphs(self):
         table = check_module().PARAGRAPHS
         self.assertEqual([(name, opening) for name, opening, _ in table], NAMED)
         text = committed()
@@ -1759,7 +1760,7 @@ class Verdicts(unittest.TestCase):
         # found, on each read. Here the MODE line is written each number of times in TIMES, and
         # in each text the opening text of every pinned paragraph starts a different number of
         # paragraphs, from that number up; the lines that hold a bare "attended", as many as the
-        # MODE lines, make the count of findings that number and 8, and come after the copies, so
+        # MODE lines, make the count of findings that number and 9, and come after the copies, so
         # that their line numbers run to 5 digits.
         for times in TIMES:
             text, expected = counted_text(times)
@@ -1980,7 +1981,7 @@ class Verdicts(unittest.TestCase):
         status, output = verdict(MAIN_MODE_TEXT)
         self.assertEqual(status, 1, output)
         lines = output.splitlines()
-        self.assertEqual(lines[-1], "FAIL: 16 finding(s)", output)
+        self.assertEqual(lines[-1], "FAIL: 17 finding(s)", output)
         self.assertEqual(sum(WRONG_MODES in line for line in lines), 1, output)
         self.assertEqual(sum(BARE in line for line in lines), 7, output)
         self.assertEqual(sum(NO_ABSENT in line for line in lines), 1, output)
