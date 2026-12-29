@@ -5,23 +5,32 @@ stub line, 1 slow stub that records its call and then sleeps beside 10
 quick stubs whose exits keep SIGCHLD traffic high, and the serial_class and
 longest_first arrays become empty, so no real check ever runs. The test then
 repeatedly starts the stub battery at 4 jobs with a private scratch TMPDIR,
-sends it SIGTERM at a random moment within 0.2 seconds after the slow stub
-records its call, or after 10 seconds with no such record, and requires,
+looks every 0.002 seconds for the record of the slow stub's call, sleeps a
+random time of 0 to 0.2 seconds once it sees that record, or once 10 seconds
+have passed with no such record, then sends the battery SIGTERM, so the
+signal comes later after the record than that sleep by up to 1 look and by
+what the machine adds, and requires,
 within a 20 second bound, exit through the script's own signal path (status
 1 and the trap's stopped-by message), no "is not a child of this shell" on
 stderr, and a scratch TMPDIR holding nothing afterward. The quick stubs run
 for 0.03 to 0.3 seconds each, so some signals arrive before the first of
 them exits and the others while they exit.
 
-What it guards: when the TERM trap interrupts the pool's wait -n -p while
-bash is reaping a job, a later bare wait (no operands) in the EXIT trap's
-cleanup can loop forever printing
+What it guards: when the TERM trap interrupted the wait -n -p of the
+script's earlier pool while bash was reaping a job, a later bare wait (no
+operands) in the EXIT trap's cleanup could loop forever printing
     wait: pid N is not a child of this shell
-and never reach the removal of the work folder, so the script neither exits
-nor cleans up; seen on bash 5.3.9 with no added load. Cleanup therefore
+and never reach the removal of the work folder, so the script neither exited
+nor cleaned up; seen on bash 5.3.9 with no added load. Cleanup therefore
 reaps each recorded job leader with a wait of its own, which returns at once
-for a pid that bash already reaped. The collision depends on timing, so this
-test is probabilistic: on a script with a bare wait and no added load, 1 run
+for a pid that bash already reaped. The pool now holds no wait -n: it looks
+at bash's job table, pauses about 0.05 seconds and takes each ended job with
+a wait of its own pid, so the TERM of this test lands in a look, a pause or
+such a wait, and this test was not run on a copy of that script with a bare
+wait, so whether a bare wait can still hang there is not known. The
+collision depends on timing, so this
+test is probabilistic: on the earlier script with a bare wait and no added
+load, 1 run
 of an earlier version of this test passed 200 attempts and the next failed
 at attempt 383, so a pass, above all at the default cap, does not show the
 defect absent. A failure quotes what it saw; the repeated message above is
@@ -270,7 +279,8 @@ def one_attempt(tree: Path, scratch: Path, failures: list, skipped: list,
             time.sleep(0.002)
         # The skew spreads the TERM from before the first quick stub exits
         # across the window in which the quick stubs exit, so some signals
-        # land exactly while wait -n -p is reaping one.
+        # land while the pool looks at the job table or reaps an ended job,
+        # and the others in its pause.
         time.sleep(random.uniform(0.0, 0.2))
         stop_if_term()
         if child.poll() is not None:

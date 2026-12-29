@@ -19,9 +19,16 @@
 # The script reads each run line through its function run, which refuses an
 # empty argument and an argument holding white space, and appends the command
 # to the declared array, and then runs the declared commands from the
-# repository root in a pool of at most RUN_ALL_CHECKS_JOBS background jobs,
-# reaped with wait -n -p, which needs bash 5.1 or later; on an older bash the
-# script names that floor and exits 1 before running anything.
+# repository root in a pool of at most RUN_ALL_CHECKS_JOBS background jobs.
+# The pool holds no wait -n, which on bash 5.3.9 can miss the exit of a job
+# that ends as that wait begins and then block: it looks at bash's job table
+# and at the status receipts of its jobs, pauses about 0.05 seconds after a
+# look that finds no ended job, and takes each ended job with a wait of its
+# own process id; the comment at the pool says what that loop promises and
+# what it does not. The floor stays bash 5.1,
+# which the wait -n -p of the earlier pool needed, since no run on an older
+# bash has shown this script there; on an older bash the script names that
+# floor and exits 1 before running anything.
 # RUN_ALL_CHECKS_JOBS, when set, must be an integer from 1 to 64, or the script
 # exits 1 before running anything; when unset, the job count is the smaller of
 # the processor count, read through python3, and 8, and the script exits 1
@@ -35,17 +42,25 @@
 # 1 job the commands run 1 at a time in the order of their run lines,
 # exactly as the serial form of this script ran them. At 2 jobs or more the
 # jobs start longest first, from the
-# reviewed static order of the longest_first array below, and the 4 commands
+# reviewed static order of the longest_first array below, and the 2 commands
 # of the serial_class array each run as a job of their own, started 1 at a
 # time by the parent, which starts the next member only after the job of the
 # member before it was reaped: they are the commands that add or remove git
-# worktrees on this repository, make porcelain commits, prove that no ref
-# moved, or clone the repository, so no 2 of them may overlap, while every
-# other command may run beside them. Both arrays are validated against the
+# worktrees on this repository, commit in those worktrees, or prove that no
+# ref moved, so the 2 may not overlap, while every other command may run
+# beside them. A command that only clones this repository or reads it through
+# git is no member; the comment at the serial_class array says on what that
+# rests. 2 test files run in parts, each part a run line that names test
+# classes of the file, and tools/test-run-all-checks.py fails unless every
+# class with test cases that unittest loads from such a file is named
+# exactly once in its run lines. Both
+# arrays are validated against the
 # run lines at every job count. The script turns on job control (set -m), so
-# each job runs in a process group of its own, with its standard input from
-# /dev/null, its standard output and standard error on a private regular
-# file, never a pipe or a FIFO, and a private new folder exported as TMPDIR;
+# each job runs in a process group of its own, and turns it off for each
+# pause of the pool, which so stays in the group of the script. Each job
+# has its standard input from /dev/null, its standard output and standard
+# error on a private regular file, never a pipe or a FIFO, and a private
+# new folder exported as TMPDIR;
 # each job is also detached from the standard output and standard error that
 # the script inherited, so a stopped or orphaned child of a job cannot hold a
 # caller's pipe open. Each job writes the command it runs and, as its last
@@ -91,22 +106,23 @@
 # and prunes its pid, so a background child that a command leaves in the
 # job's process group does not outlive the run (one that starts a session of
 # its own, as a detached daemon does, is out of the script's reach); the
-# residual at the pool names the pid-reuse window that stays. A wait -n that reaps
-# nothing, as when every remaining job is stopped, is a structural failure,
-# not an unbound variable; that treatment of a fully stopped pool is
-# verified on bash 5.3 only, and on bash 5.1 or 5.2, which the floor above
-# admits but which were not available to test, wait -n may instead report
-# the stopped job, named then as recording no exit status, or block until
-# the caller kills the script, so an all-stopped pool never passes, though
-# its named failure can differ. Cleanup first takes the pids of bash's own job
-# table, so a job forked before its pid was recorded is covered, then sends
+# residual at the pool names the pid-reuse window that stays. A look that
+# finds no job of the pool running and none ended, as when every remaining
+# job is stopped, is a structural failure, so a fully stopped pool ends the
+# run with exit 1 and its named cause and never loops; a job that is stopped
+# while another still runs is left alone until then. The looks were run on
+# bash 5.3 only; bash 5.1 and 5.2, which the floor above admits, were not
+# available to test. Cleanup first adds the jobs that bash's job table
+# lists as running or as stopped and a job forked but not yet recorded,
+# and no job that the pool has reaped, then sends
 # each job's process group TERM and CONT, so a stopped group receives the
 # TERM, waits about 1 second through python3 as a bounded grace for TERM
 # handlers, then sends KILL and CONT again, so the closing waits can reap a
 # group that was stopped, reaps each recorded job leader with a wait of its
-# own, since after a trapped signal interrupts the pool's wait -n a bare
-# wait can loop forever and never return, and only then removes the work
-# folder. Cleanup runs
+# own, since a bare wait was seen to loop forever and never return after a
+# trapped signal interrupted the wait -n of the earlier pool, and no run has
+# shown that it cannot after a signal that interrupts this pool, and only
+# then removes the work folder. Cleanup runs
 # from a trap on EXIT, installed, with the signal traps, before the work
 # folder is made, with work empty and live declared, so no window stands
 # between the making of the work folder and the trap that removes it,
@@ -154,8 +170,11 @@
 # commands that mutate this repository's git state.
 set -uo pipefail
 
+# The floor. The wait -n -p of the earlier pool set it at bash 5.1; the pool
+# below holds no wait -n, but no run on an older bash has shown this script
+# there, so the floor is unchanged.
 if [ "${BASH_VERSINFO[0]:-0}" -lt 5 ] || { [ "${BASH_VERSINFO[0]:-0}" -eq 5 ] && [ "${BASH_VERSINFO[1]:-0}" -lt 1 ]; }; then
-  echo "run_all_checks: bash ${BASH_VERSION:-unknown} has no wait -n -p; bash 5.1 or later is required" >&2
+  echo "run_all_checks: bash ${BASH_VERSION:-unknown} is below the floor of this script; bash 5.1 or later is required" >&2
   exit 1
 fi
 
@@ -295,15 +314,27 @@ plugin_manifests() {
   return "$status"
 }
 
-# The serial class: the commands that add or remove git worktrees on this
-# repository, make porcelain commits, prove that no ref moved, or clone the
-# repository. At 2 jobs or more each member runs as a job of its own, started
-# only after the job of the member before it was reaped, longest first, so no
-# 2 of them overlap; each entry must equal the text of exactly 1 run line
-# below.
+# The serial class: the commands that write to this repository's git state.
+# Each of the 2 adds and removes git worktrees on it and commits in them,
+# which writes objects to its object store, and the dry run also proves that
+# no ref moved. At 2 jobs or more each member runs as a job of its own,
+# started only after the job of the member before it was reaped, so the 2
+# never overlap; each entry must equal the text of exactly 1 run line below.
+#
+# No member: a command that only clones this repository or reads it through
+# git. Read in the 2 test files that run in parts below, not run beside a
+# writer on a repository with history: DistTests, HostedStateCases and
+# FlatHostedCases clone it with git clone --no-local, which reads it through
+# git upload-pack and gives the clone an object store of its own, and beside
+# that run only git show of 1 commit, git ls-files -s, and reads of tracked
+# files; RepeatedTextCases runs at most git rev-parse --show-toplevel; the
+# other classes of the 2 files run no git command on this repository.
+# None of these writes to this repository, and what the 2 members
+# write, a worktree folder under .git/worktrees with its own HEAD and index
+# and new objects, moves no ref that a clone copies and removes no object.
+# A class that comes to write here, or to clone with hard links or by copy,
+# belongs in this array as a run line of its own.
 serial_class=(
-  "python3 -I tools/test-release-package-dist.py"
-  "python3 -I tools/test-release-dry-run-refs.py"
   "tools/release-dry-run.sh"
   "python3 -I tools/test-skill-version-consumers.py"
 )
@@ -313,9 +344,16 @@ serial_class=(
 # every command not named here starts after them, in the order of the run
 # lines. A wrong estimate costs time, not correctness. Each entry must equal
 # the text of exactly 1 run line below and name no member of the serial class.
+# The 5 parts of the 2 test files that left the serial class stand where an
+# estimate puts them, with no time measured for any of them on their own.
 longest_first=(
   "python3 -I tools/test-release-links.py"
+  "python3 -I tools/test-release-package-dist.py DistTests"
   "python3 -I tools/test-build-site.py"
+  "python3 -I tools/test-release-dry-run-refs.py RefComparisonCases ConfiguredProgramCases"
+  "python3 -I tools/test-release-dry-run-refs.py FailClosedCases"
+  "python3 -I tools/test-release-dry-run-refs.py CallCases SignalCases ExactFileCases ByteCaptureCases PageCheckCases SuccessTextCases LastLineCases LogReaderCases SkippedRefCases HeldCommitCases SigningCases HookCases HostedStateCases KeptVersionCases FlatCases FlatHostedCases RepeatedTextCases"
+  "python3 -I tools/test-release-package-dist.py TraceReaderTests"
   "python3 -I tools/test-run-all-checks.py"
   "bash tools/test-ci-status.sh"
   "python3 -I tools/test-install-page.py"
@@ -400,12 +438,19 @@ run python3 -I tools/test-check-pr-text.py
 # release-checksum-live.yml
 run python3 -I tools/test-release-checksum-live.py
 run python3 -I tools/check-release-checksum-live.py
-# release-dry-run.yml, after the 3 of its steps above
+# release-dry-run.yml, after the 3 of its steps above. 2 of its test files
+# run in parts, each part naming test classes of the file as unittest reads
+# them from its arguments; tools/test-run-all-checks.py fails unless every
+# class with test cases that unittest loads from such a file is named
+# exactly once in its parts.
 run python3 -I tools/test-skill-version-consumers.py
 run python3 -I tools/test-release-skill-workflow.py
-run python3 -I tools/test-release-package-dist.py
+run python3 -I tools/test-release-package-dist.py DistTests
+run python3 -I tools/test-release-package-dist.py TraceReaderTests
 run bash tools/test-version-selectors.sh
-run python3 -I tools/test-release-dry-run-refs.py
+run python3 -I tools/test-release-dry-run-refs.py RefComparisonCases ConfiguredProgramCases
+run python3 -I tools/test-release-dry-run-refs.py FailClosedCases
+run python3 -I tools/test-release-dry-run-refs.py CallCases SignalCases ExactFileCases ByteCaptureCases PageCheckCases SuccessTextCases LastLineCases LogReaderCases SkippedRefCases HeldCommitCases SigningCases HookCases HostedStateCases KeptVersionCases FlatCases FlatHostedCases RepeatedTextCases
 run tools/release-dry-run.sh
 # site-draft.yml
 run python3 -I tools/test-baseline-pin.py
@@ -447,18 +492,24 @@ fi
 # only a work folder that exists.
 work=""
 declare -A live=()
+declare -A job_index=()
 prev_bg=""
 
-# cleanup: take the pids of bash's own job table too, so a job forked before
-# its pid was recorded is covered, send the process group of every live job
+# cleanup: add to live the jobs that bash's job table lists as running or
+# as stopped and, when start_job has not recorded it yet, the job forked
+# last; a job that the pool has reaped is none of these, so its freed pid
+# is not signalled. Then send the process group of every live job
 # TERM and then CONT, so a stopped group receives the TERM, give TERM
 # handlers a bounded grace of about 1 second, then send KILL and CONT again,
 # so the closing waits can reap a group that was stopped, reap each
 # recorded job leader with a wait of its own, make the work folder
 # writable and remove it. The reap names each leader: after a trapped
-# signal interrupts the pool's wait -n, a bare wait can loop forever in
-# bash printing wait: pid N is not a child of this shell and never
-# return (seen on bash 5.3.9 while jobs were exiting), while a wait with an
+# signal interrupted the wait -n of the earlier pool, a bare wait could
+# loop forever in bash printing wait: pid N is not a child of this shell
+# and never return (seen on bash 5.3.9 while jobs were exiting); the pool
+# now holds no wait -n, and no run has shown a bare wait safe after a
+# signal that interrupts its pause or its look, so the reap still names
+# each leader, while a wait with an
 # explicit pid returns at once for a leader that bash already reaped, with
 # the status bash kept or, when bash no longer knows the pid, with 1
 # suppressed error line. That removal is
@@ -470,14 +521,18 @@ prev_bg=""
 # EXIT trap, so every exit path passes through it, up to that removal.
 # tools/test-run-all-checks.py fails on a bare wait in this function and on
 # a missing per-leader wait, and tools/test-run-all-checks-term-stress.py is
-# a manual tool, run by no suite, that can reproduce the hang on a copy of
-# this script whose cleanup ends in a bare wait.
+# a manual tool, run by no suite, that reproduced the hang on a copy of the
+# earlier script, with its wait -n pool, whose cleanup ended in a bare wait;
+# on a copy of this script with a bare wait it was not run.
 cleanup() {
   trap '' HUP INT TERM QUIT PIPE
   local pid
-  for pid in $(jobs -p); do
+  for pid in $(jobs -r -p) $(jobs -s -p); do
     live[$pid]=1
   done
+  if [ "${!:-}" != "$prev_bg" ]; then
+    live[$!]=1
+  fi
   for pid in "${!live[@]}"; do
     kill -s TERM -- "-$pid" 2>/dev/null
     kill -s CONT -- "-$pid" 2>/dev/null
@@ -520,6 +575,11 @@ trap 'structural "stopped by HUP, INT, TERM, QUIT or PIPE"' HUP INT TERM QUIT PI
 # arrives from here on runs cleanup, which removes it; before the traps
 # there was nothing to leak, since work was empty.
 work="$(mktemp -d)" || structural "no work folder could be made"
+
+# The FIFO on which the pool pauses: a read with a time limit, on a FIFO that
+# is opened for reading and writing and to which this script never writes,
+# returns only at its time limit. The pool runs that read in a subshell.
+mkfifo "$work/tick" || structural "no FIFO could be made for the pause of the pool"
 
 # find_declared COMMAND: set found_index to the index of the 1 run line whose
 # command is COMMAND and mark it queued, refusing a command that no run line
@@ -582,7 +642,8 @@ fi
 # in a process group of its own, detached from the standard output and
 # standard error this script inherited, with its standard input from
 # /dev/null, its standard output and standard error on its own regular file,
-# and its own new folder as TMPDIR. The job writes the command it runs and,
+# and its own new folder, made before the pool, as TMPDIR; start_job itself
+# runs no program in the foreground. The job writes the command it runs and,
 # as its last act, its numeric exit status to the receipt files of the index,
 # each through a temporary file and a rename, so a receipt is whole or
 # absent, and a write that fails leaves no status record, which the replay
@@ -593,7 +654,6 @@ fi
 # already reaped.
 start_job() {
   local i=$1
-  mkdir "$work/tmp.$i" || structural "no private TMPDIR could be made for ${declared[$i]}"
   (
     exec < /dev/null > /dev/null 2>&1
     export TMPDIR="$work/tmp.$i"
@@ -611,9 +671,45 @@ start_job() {
   if [ -z "$last_pid" ] || [ "$last_pid" = "$prev_bg" ] || [ -n "${live[$last_pid]:-}" ]; then
     structural "bash started no new background job for ${declared[$i]}"
   fi
-  prev_bg=$last_pid
   live[$last_pid]=1
+  job_index[$last_pid]=$i
+  prev_bg=$last_pid
 }
+
+# job_table FLAG: set table to the process ids that the builtin jobs FLAG -p
+# prints, the leaders of bash's running jobs for -r and of its stopped jobs
+# for -s. The list goes to a file of the work folder, the line end after
+# it, and is read back, so the look starts no process. The builtin returns
+# 0 when its write fails, as on a full device, so a list that does not
+# close with that line is a structural failure, as is one that cannot be
+# read back or a line of it that is no process id.
+declare -A table=()
+job_table() {
+  local line last
+  table=()
+  { jobs "$1" -p && printf 'end\n'; } > "$work/look" || structural "the job table could not be written to the work folder"
+  mapfile -t table_lines < "$work/look" || structural "the job table could not be read back from the work folder"
+  last=$((${#table_lines[@]} - 1))
+  if [ "$last" -lt 0 ] || [ "${table_lines[$last]}" != end ]; then
+    structural "the job table read back from the work folder does not close with its end line"
+  fi
+  unset "table_lines[$last]"
+  for line in "${table_lines[@]}"; do
+    case $line in
+      '' | *[!0123456789]*) structural "the job table holds the line $line, not a process id" ;;
+    esac
+    table[$line]=1
+  done
+}
+
+# The private TMPDIR folder of every command, made here, before the pool
+# turns job control on. A mkdir in start_job was, under set -m, a foreground
+# job in a group of its own, and an INT from the interrupt character of a
+# terminal that ended it alone made bash leave the loop of the pool for the
+# replay; here mkdir runs in the group of this script.
+for i in "${!declared[@]}"; do
+  mkdir "$work/tmp.$i" || structural "no private TMPDIR could be made for ${declared[$i]}"
+done
 
 # The pool: start the next serial-class member only when none is in flight,
 # then fill the free slots from the free queue. Each reaped job's process
@@ -622,6 +718,72 @@ start_job() {
 # pruned, so a background child a command leaves behind does not outlive the
 # run; the residual below names the pid-reuse window that stays; the bounded
 # grace belongs to cleanup, where the commands themselves are still running.
+#
+# How a job is reaped. When no job can be started, the pool looks. A job of
+# live has ended when bash's job table lists it neither as running nor as
+# stopped, or when its status receipt stands, which a job writes as its last
+# act. The pool takes each such job with a wait of its own process id,
+# prunes it and counts it. After a look that finds no ended job the pool
+# pauses about 0.05 seconds and looks again. The pause is 1 subshell that
+# the pool waits for, holding 1 read with that time limit, and not that
+# read in this shell: on bash 5.3.9 a pool that paused with the read in
+# this shell and read only the job table looped in 2 of 24 runs of 152 jobs
+# whose exits were timed to the look, and in the 1 loop that was looked
+# into the job had written its receipt, the table still listed it as
+# running and its process id still stood after 30 seconds; with the
+# receipt read too, 46 such runs ended, but in 1 run of the suite a TERM
+# during that pause ended bash itself with SIGSEGV. Job control is off
+# (set +m) while that subshell runs, and it ignores INT and QUIT: with job
+# control on it was a foreground job in a group of its own, the interrupt
+# character of a terminal reached it alone, and in 11 of 12 such tries the
+# loop was left with no trap message and the replay ran; with this pause
+# 30 of 30 ended through the trap. Without the trap of the subshell the
+# quit character killed it and bash wrote a Quit line in 10 of 10 tries;
+# the interrupt character ended 10 of 10 as with that trap, so no run
+# shows what ignoring INT adds. A wait of a named pid
+# collects the job from the kernel itself. For a job that ends with no
+# receipt, as a killed one does, the table is all the pool has; by reading
+# bash, not by a run, the wait for the subshell of each pause collects
+# every child that has exited and brings the table up to date. That wait
+# runs with job control off, and on a copy that so made no wait under job
+# control, a pool left with 1 stopped job did not see the stop and looped
+# in 15 of 18 tries. So after each pause, with job control on again, the
+# pool sends this shell a CHLD, on which bash looks at its children,
+# stopped ones included: with it 18 of 18 such tries ended.
+# What this promises: a job is counted only after a wait of its own pid has
+# returned, and once, since that wait is followed by the pruning of its pid
+# from live, which alone is looked at; no wait -n is left, so the exit that
+# a wait -n missed on bash 5.3.9, when a job ended as that wait began,
+# cannot block the pool; a look that finds no job of live running and none
+# ended, as when every job still in the pool is stopped, ends the run as a
+# structural failure, and so does a pause that ends in any way but at its
+# time limit, so the loop cannot spin; and a look itself starts no process:
+# at most 2 lists of at most 64 process ids, each with its end line, are
+# written to a file and read back and 1 entry is tested for each running
+# job, while each pause is 1 fork of this shell with no exec, about 20 a
+# second while no job ends. The loop itself starts no program in the
+# foreground: start_job only forks its job, and the private TMPDIR folders
+# are made before set -m. Cleanup, which a trapped signal or a structural
+# failure runs from inside the loop, starts python3, chmod and rm only
+# after it has set INT to be ignored: with job control off when a signal
+# is acted on while the set +m of a pause holds, and under it otherwise.
+# What it does not promise: a job that ends
+# just after a look is taken at the next one, so up to about 0.05 seconds
+# later; a job that ends with no receipt and whose exit bash does not show
+# is taken only after the wait of a pause, and no run has shown that it
+# is; a subshell that a signal ends counts as a pause that ended at its
+# time limit, since both give a status above 128; a
+# command that writes the status receipt of its own job and runs on is
+# taken at once, and its wait lasts until it ends, with no other job reaped
+# or started meanwhile; a job that is stopped
+# at the first list of a look and that an outside process continues before
+# the second is taken as ended while it runs, and its wait then lasts until
+# it ends or stops again, with no other job reaped or started meanwhile; a
+# job taken after such a stop is killed with its group, which the replay
+# names with no exit status was recorded; and the looks were run on bash
+# 5.3 only. A trapped signal that arrives during a pause is acted on when
+# the subshell of that pause has ended, so up to about 0.05 seconds later,
+# and then exits through cleanup.
 set -m
 serial_total=${#serial_queue[@]}
 free_total=${#free_queue[@]}
@@ -642,31 +804,63 @@ while [ "$serial_next" -lt "$serial_total" ] || [ "$free_next" -lt "$free_total"
     free_next=$((free_next + 1))
     running=$((running + 1))
   else
-    reaped=""
-    wait -n -p reaped
-    if [ -z "${reaped:-}" ] || [ -z "${live[$reaped]:-}" ]; then
-      structural "wait -n reaped no started job, so a job was lost or stopped"
+    job_table -r
+    idle=()
+    ended=()
+    for pid in "${!live[@]}"; do
+      if [ -z "${table[$pid]:-}" ]; then
+        idle+=("$pid")
+      elif [ -L "$work/status.${job_index[$pid]:-}" ] || [ -e "$work/status.${job_index[$pid]:-}" ]; then
+        ended+=("$pid")
+      fi
+    done
+    if [ "${#idle[@]}" -gt 0 ]; then
+      job_table -s
+      for pid in "${idle[@]}"; do
+        if [ -z "${table[$pid]:-}" ]; then
+          ended+=("$pid")
+        fi
+      done
     fi
-    # Residual: the reaped leader's pid is free from the moment wait -n
-    # returned it, so in the instant before these 2 kills a full pid-space
-    # wraparound could hand the same id to an unrelated new process group,
-    # which would then be signalled once; that window is accepted as
-    # negligible. Cleanup shares it: bash reaps an exited job leader in
-    # the kernel as soon as it exits, so a pid cleanup signals can already
-    # be free, though a group id stands while any member of its group
-    # lives; live is kept across cleanup's grace so a surviving member
-    # still receives the KILL, and once the last member of a group has
-    # exited, the same wraparound window stands there and is accepted as
-    # negligible too.
-    kill -s TERM -- "-$reaped" 2>/dev/null
-    kill -s KILL -- "-$reaped" 2>/dev/null
-    unset "live[$reaped]"
-    if [ "$reaped" = "$serial_running" ]; then
-      serial_running=""
+    if [ "${#ended[@]}" -eq 0 ]; then
+      if [ "${#idle[@]}" -ge "${#live[@]}" ]; then
+        structural "no job of the pool is running and none has ended, so a job was lost or stopped"
+      fi
+      pause_status=0
+      set +m
+      ( trap '' INT QUIT; read -r -t 0.05 pause_line <> "$work/tick" ) || pause_status=$?
+      set -m
+      kill -s CHLD "$$"
+      if [ "$pause_status" -le 128 ]; then
+        structural "the pause of the pool ended with status $pause_status, not at its time limit"
+      fi
+      continue
     fi
-    running=$((running - 1))
-    finished=$((finished + 1))
-    emit 'run_all_checks: %s of %s jobs have finished\n' "$finished" "$total_jobs"
+    for reaped in "${ended[@]}"; do
+      wait -- "$reaped" 2>/dev/null
+      # Residual: bash reaps an exited job leader in the kernel when it
+      # exits, so its pid is free from then until these 2 kills. Cleanup
+      # has that window for a job of live whose leader has exited, and
+      # its KILL follows its TERM by a grace of about 1 second, so that a
+      # surviving member of the group still receives it. A group id
+      # stands while a member of its group lives; once none does, a full
+      # pid-space wraparound in that window could hand the id to an
+      # unrelated new process group, which would be signalled. That is
+      # accepted as negligible. Cleanup signals no job that was reaped
+      # here: it takes live, the jobs that bash's table lists as running
+      # or as stopped, and the job forked last when start_job has not
+      # recorded it yet.
+      kill -s TERM -- "-$reaped" 2>/dev/null
+      kill -s KILL -- "-$reaped" 2>/dev/null
+      unset "live[$reaped]"
+      unset "job_index[$reaped]"
+      if [ "$reaped" = "$serial_running" ]; then
+        serial_running=""
+      fi
+      running=$((running - 1))
+      finished=$((finished + 1))
+      emit 'run_all_checks: %s of %s jobs have finished\n' "$finished" "$total_jobs"
+    done
   fi
 done
 set +m

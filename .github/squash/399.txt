@@ -1,0 +1,45 @@
+Let a recorded test-host run stand in for the local battery (#399)
+
+By Maintainer Prime's decision of 2026-12-28, a recorded run of
+tools/run_all_checks.sh on the project's test host can stand in for
+the local run of the battery before a merge. CLAUDE.md holds the rule
+and its 5 conditions, the 5th a duty after the merge; the merge record
+holds 1 line for each:
+
+1. The orchestrator's own notes list the run as 1 that it asked for,
+   on the exact head to be merged.
+2. The record, which this project cannot write, names the script, the
+   full id of that commit, the user of the run and its effective user
+   id, which is not 0, and an end at most 24 hours before the merge,
+   since the battery reads the clock and the network.
+3. That record, and that of every other run of that commit that those
+   notes or the host's list of runs show, shows exit 0 and a log that
+   ends with "==> every command passed", or exit 1 and a log that
+   ends with "==> 1 of the commands failed:" and, indented, only the
+   live release checksum check with exit 2; so each command of the
+   script ran and has its result. A run with no finished record fails
+   this condition, and so does that list when it cannot be read.
+4. Directly before the merge, after every other step of it, the
+   orchestrator runs on its own host, on that commit, the live release
+   checksum check and tools/check-security-txt.py, whatever a record
+   shows, and each command whose output in a record says, in any
+   words, that it skipped a test, and sees exit 0 from each. A case
+   name that only holds the word skipped is no such statement.
+   Residual: a repeat that skips again can exit 0, as in a local run.
+5. After the merge, if the tree that landed differs from the tested
+   one, the orchestrator at once runs the battery on the landed
+   commit; if that fails, a revert or a repair lands before any other
+   merge.
+
+What stays: when one of the first 4 conditions fails, or that host
+cannot be used, the local run decides. The decision of 2026-12-07 and
+its residual stay for either run: no check in this tree enforces the
+step. The edits change prose and comments, and the digest of
+tools/pages-build.sh that tools/test-pages-build.py records.
+
+.claude/commands/flow.md, site/README.md, the header comments of
+.github/workflows/pages-build.yml and tools/pages-build.sh and 2
+places in tools/ci-status.py point to the rule. The pin comments of
+plugin-validate.yml and plugin-drift.yml name the CLI that the battery
+finds on PATH. .aiqt/config.md now names the 5 generated artefacts that
+.aiqt/gensrc.json lists.

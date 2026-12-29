@@ -166,8 +166,10 @@ overfills any pipe buffer, so the close always lands before the script can pass 
 banner, the script exits 1, naming the failed write, with every command run exactly once; the
 padded replay's cat fails on the closed pipe, and exactly 1 write of the runner's own output
 fails, after which the run stops at once; a stub that stops its own process
-group makes the script exit 1, naming a wait -n that reaped no started job, while every command
-runs exactly once and cleanup still reaps the stopped group and removes the work folder; a stub
+group makes the script exit 1, naming a pool in which no job is running and none has ended, while
+every command runs exactly once and cleanup still reaps the stopped group and removes the work
+folder, and the case runs with a time bound of 120 seconds, so a pool that looped on its stopped
+job would fail it by that bound; a stub
 that leaves a read-only folder holding a file in its private TMPDIR still ends in exit 0, since the
 script makes the work folder writable before removing it; a stub whose captured output is a folder
 at replay is named with its output could not be replayed, while the replay continues, the failure
@@ -197,12 +199,17 @@ with an argument holding white space, a start-order entry that no run line decla
 lines declare and that is named twice, python3 failing on the default job count and printing 9
 for it, both with RUN_ALL_CHECKS_JOBS unset, and the bash floor raised to 99, a case that holds
 the message and the exit of the floor and not its comparison with 5.1, since BASH_VERSINFO
-cannot be set;
+cannot be set; 2 copies of the script, 1 that writes the list of each look of the pool to
+/dev/full, and 1 whose look leaves out its end line, exit 1
+with no replay, naming a job table that could not be written and one that does not close with
+its end line;
 with RUN_ALL_CHECKS_JOBS unset, the default job count runs every command exactly once and the script
 exits 0. No case trips these guards of the script: the bash floor on a bash older than 5.1, a
 failed read of the script's own file for the count of run lines, a failed dirname, cd or pwd on
-the way to the repository root, a work folder or a private TMPDIR that cannot be made, a fork
-that starts no new background job, a wait -n that reaps a pid the script did not start, a
+the way to the repository root, a work folder, a pause FIFO or a private TMPDIR that cannot be
+made, a fork that starts no new background job, a job table that cannot be read back
+or that holds a line that is no process id, a pause of the pool that ends otherwise than at its
+time limit, a
 receipt write that fails inside a job, and, in plugin_manifests, a plugin-validate.yml that pins
 no CLAUDE_CODE_VERSION, a claude --version that fails and a staging folder that cannot be made.
 A case whose script does not exit within a wait's time bound has the process group the
@@ -263,6 +270,41 @@ in each of 3 spellings, no cleanup function, a script cut off inside cleanup, th
 after false && on its first line, no line trap cleanup EXIT, that line twice, and that line
 before the function alone.
 
+Pool waits. The summary counts 12 pool wait cases. 8 read the script for a wait with the option n,
+which on bash 5.3.9 can miss the exit of a job that ends as the wait begins and then block: the
+committed script must hold none on a line that is no comment line, and 7 altered copies must each
+fail, naming the line: 6 in which such a wait stands in place of the pool's first look, as 3 plain
+forms, the option p with a name before the option n, the option in quotes, and a wait that a
+backslash splits over 2 lines, and 1 that ends in such a wait and a backslash with no line feed;
+pool_wait_failures says what still passes. The ninth, the race
+case, runs a copy of the script in which a delay makes a job end about when the pool begins to
+reap, beside 1 long command, 6 times at 2 jobs, each within 90 seconds; pool_race_case says what
+it requires, how often it failed on the earlier pool and that a pass is no proof. The tenth, the
+terminal case, runs a copy on a pty and writes the interrupt character to it during a pause of the
+pool, the eleventh, the start case, while a mkdir on the stub PATH that writes a marker and waits
+makes the private TMPDIR folder of the command, and the twelfth, the quit case, writes the quit
+character during a pause; pool_tty_case says what they require.
+
+Parts. 24 parts cases hold the rule for a test file that the script runs in parts, on run lines
+that name test classes of the file. The test loads such a file with python3 -I -B in a process of
+its own, as a module that is not the main module, and takes every class of which unittest's
+loader loads at least 1 test case from it, whatever its base and under every name that the module
+binds to it. The file may define no load_tests, each such class must be named exactly once over
+the run lines of the file, each of
+those lines must be python3 -I, the file and such names with 1 blank between them, and no run
+line may run the file whole beside them; tools/test-gensrc-regenerate.py, which runs whole and
+once more for GateTest, is the 1 listed exception. The committed script and test files must pass,
+with at least 1 file in parts, and each of 23 planted sets of run lines for 3 temporary files must
+give exactly the failures that its entry names, none for the 3 sound sets: for the first file a
+class named twice on 1 line, a class in 2 parts, a class in no part, a word that is no class, a
+class that is no test class, the whole file beside its parts, a file that is missing, a test
+method in place of its class, a run line without -I, with an option before the file, with an
+option after it and with 2 blanks; for the second a class in no part whose base is an aliased
+module, an imported name, an assigned name or IsolatedAsyncioTestCase, and a class named under 2
+of its names; for the third, which defines load_tests, every class named once; and, with the
+first file listed as running whole and for 1 class, the whole file
+beside another class and that class without the whole file.
+
 The cases pin the commands, not the script's other shell text, so the test also fails unless the
 sha256 of the committed script is SCRIPT_SHA256. To change the script, read the whole change,
 confirm that it still runs every command line unpiped and exactly once, keeps going after a failure,
@@ -314,7 +356,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "tools" / "run_all_checks.sh"
 # The sha256 of the committed bytes of SCRIPT; a reviewer records a new digest only after reading
 # the change to SCRIPT.
-SCRIPT_SHA256 = "af74e9b6005751ed1038733444c1b522305f68326d06b12039061a21f7ffe0bb"
+SCRIPT_SHA256 = "da630d72e4d96ee38c89ee91dfb501d6350ffc50aa324570ba6e531150d3b9b2"
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 PIN_WORKFLOW = WORKFLOWS / "plugin-validate.yml"
 STAGED_RUN = "\n".join((
@@ -588,7 +630,8 @@ CLAUDE_LINE = re.compile(r"  (claude .+) \|\| status=1")
 PIN_LINE = re.compile(r'  CLAUDE_CODE_VERSION: "([0-9][0-9.]*)"')
 # The commands the script and the stubs need on PATH, and cat and tee, so a script that pipes a
 # command through either still runs and the pipe check, not a missing command, is what refuses it.
-NEEDED = ("bash", "python3", "sed", "mktemp", "mkdir", "mv", "cp", "rm", "chmod", "dirname", "env", "cat", "tee")
+NEEDED = ("bash", "python3", "sed", "mktemp", "mkdir", "mkfifo", "mv", "cp", "rm", "chmod", "dirname", "env", "cat",
+          "tee")
 
 
 # The characters of GitHub's branch filter patterns; a branches entry holding any of them counts as
@@ -728,14 +771,18 @@ def serial_class_lines(path: Path = SCRIPT) -> list:
 # The whole text of the cleanup function of the script, every byte from the line cleanup() { to
 # its closing brace, a comment in it included, as cleanup_wait_failures requires the script to
 # hold it. This text reaps each recorded job leader with a wait that names its pid, since a bare
-# wait can loop forever after a trapped signal interrupts the pool's wait -n -p. A change to
+# wait was seen to loop forever after a trapped signal interrupted the wait -n -p of the earlier
+# pool, and no run has shown it safe with the pool that looks at the job table. A change to
 # cleanup in the script needs a reviewed change of this text in the same pull request.
 CLEANUP_TEXT = """cleanup() {
   trap '' HUP INT TERM QUIT PIPE
   local pid
-  for pid in $(jobs -p); do
+  for pid in $(jobs -r -p) $(jobs -s -p); do
     live[$pid]=1
   done
+  if [ "${!:-}" != "$prev_bg" ]; then
+    live[$!]=1
+  fi
   for pid in "${!live[@]}"; do
     kill -s TERM -- "-$pid" 2>/dev/null
     kill -s CONT -- "-$pid" 2>/dev/null
@@ -828,10 +875,12 @@ CLEANUP_WAIT_EDITS = (
 def cleanup_wait_failures(path: Path = SCRIPT) -> list:
     """The ways in which the script at path fails the comparison of its cleanup function with
     CLEANUP_TEXT, as a list of failure texts, empty when it passes. A bare wait, which names no
-    pid, can loop forever after a trapped signal interrupts the pool's wait -n -p, printing that
-    a pid is not a child of this shell and never returning, so the recorded text reaps each
-    recorded job leader with a wait of its own. tools/test-run-all-checks-term-stress.py is the
-    manual tool that can reproduce that hang; this check is the deterministic guard that the
+    pid, was seen to loop forever after a trapped signal interrupted the wait -n -p of the
+    earlier pool, printing that a pid is not a child of this shell and never returning, and no
+    run has shown it safe with the pool that looks at the job table, so the recorded text
+    reaps each recorded job leader with a wait of its own.
+    tools/test-run-all-checks-term-stress.py is the manual tool that reproduced that hang on
+    the earlier pool; this check is the deterministic guard that the
     battery runs. It compares text and parses nothing inside the function. The script passes
     only when all 3 of these hold:
 
@@ -908,6 +957,543 @@ def cleanup_wait_cases(failures: list) -> int:
                 failures.append(f"cleanup wait, {label}: the altered copy gave the failures "
                                 f"{found!r}, none of which holds {want!r}")
     return 1 + len(CLEANUP_WAIT_EDITS)
+
+
+# A wait with the option n: the word wait and, later on the line, a word that starts with 1 dash
+# and holds the letter n after letters only.
+POOL_WAIT = re.compile(r"\bwait\b.*\s-[A-Za-z]*n")
+# The altered copies of the script that pool_wait_cases requires to fail: a label and the text
+# that replaces POOL_LOOK in the copy.
+POOL_LOOK = "    job_table -r\n"
+POOL_WAIT_EDITS = (
+    ("the wait -n -p of the earlier pool", "    wait -n -p reaped\n"),
+    ("a bare wait -n", "    wait -n\n"),
+    ("a wait with the letters p and n in 1 option", "    wait -pn reaped\n"),
+    ("the option p with a name before the option n", "    wait -p reaped -n\n"),
+    ("the option n in quotes", '    wait "-n"\n'),
+    ("a wait that a backslash splits over 2 lines", "    wait \\\n      -n\n"),
+)
+# What 1 more altered copy holds after the last line feed of the script.
+POOL_WAIT_LAST = "wait -n \\"
+
+
+def pool_wait_failures(path: Path = SCRIPT) -> list:
+    """A failure for each line of the script at path that is no comment line, a line whose first
+    character after its leading white space is a number sign, and that holds a wait with the
+    option n, as POOL_WAIT reads it. A line that ends in an odd count of backslashes, is no
+    comment line and has a line feed after it is read as 1 line with the next, and quotes, a
+    dollar sign before a quote and
+    backslashes are taken out before the match. On bash 5.3.9 such a wait can miss the exit of
+    a job that ends as the wait begins and then block, which pool_race_case shows on the
+    earlier pool. The check reads text: a wait -n inside a quoted text or after a comment sign
+    later on a code line, and a wait before another command's such option on its line, fail
+    it too, safe failures. It still passes a wait whose option an expansion writes, as wait
+    $option or wait -{n,p}, and one whose words do not stand on 1 line of this file, as one
+    that eval puts together or that a sourced file holds."""
+    found, held, first = [], "", 0
+    lines = path.read_bytes().decode("utf-8").split("\n")
+    for number, line in enumerate(lines, 1):
+        if not held:
+            first = number
+        if ((len(line) - len(line.rstrip("\\"))) % 2 and number < len(lines)
+                and not (held + line).lstrip().startswith("#")):
+            held += line[:-1]
+            continue
+        whole, held = held + line, ""
+        if not whole.lstrip().startswith("#") and POOL_WAIT.search(re.sub(r"\$?['\"]|\\", "", whole)):
+            found.append(f"line {first} of {path.name} holds a wait with the option n, which can miss the "
+                         f"exit of a job that ends as the wait begins: {whole.strip()!r}")
+    return found
+
+
+def pool_wait_cases(failures: list) -> int:
+    """The pool wait cases. The committed script must pass pool_wait_failures, and each altered
+    copy of POOL_WAIT_EDITS, in which the pool's first look is replaced by a wait with the option
+    n, must fail it once, with the number of the line of that look, and so must a copy with
+    POOL_WAIT_LAST after its last line feed, with the number of that last line; the count of
+    the cases."""
+    failures.extend(pool_wait_failures())
+    text = SCRIPT.read_bytes().decode("utf-8")
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = Path(tmp) / SCRIPT.name
+        copy.write_bytes((text + POOL_WAIT_LAST).encode("utf-8"))
+        found = pool_wait_failures(copy)
+        want = f"line {text.count(chr(10)) + 1} of "
+        if len(found) != 1 or not found[0].startswith(want):
+            failures.append(f"pool wait, a wait and a backslash after the last line feed: the altered copy gave "
+                            f"the failures {found!r}, not 1 that starts with {want!r}")
+        for label, new in POOL_WAIT_EDITS:
+            if text.count(POOL_LOOK) != 1:
+                failures.append(f"pool wait, {label}: tools/run_all_checks.sh holds the text {POOL_LOOK!r} "
+                                f"{text.count(POOL_LOOK)} times, not once, so no altered copy was made")
+                continue
+            copy.write_bytes(text.replace(POOL_LOOK, new).encode("utf-8"))
+            found = pool_wait_failures(copy)
+            want = f"line {text[:text.index(POOL_LOOK)].count(chr(10)) + 1} of "
+            if len(found) != 1 or not found[0].startswith(want):
+                failures.append(f"pool wait, {label}: the altered copy gave the failures {found!r}, not 1 "
+                                f"that starts with {want!r}")
+    return 2 + len(POOL_WAIT_EDITS)
+
+
+# The race case: RACE_TRIES runs, at 2 jobs and each within RACE_LIMIT seconds, of a copy of the
+# script whose run lines are 1 long command, RACE_JOBS lines of the builtin true and 1 last
+# command. The long command ends only when the last one has written a marker file, or at its own
+# bound of RACE_LONG_BOUND seconds, so a pool that misses the exit of a job while the long
+# command runs starts no further job and can end only by that bound or by the time limit.
+RACE_JOBS = 150
+RACE_TRIES = 6
+RACE_LIMIT = 90
+RACE_LONG_BOUND = 300
+RACE_LONG = ("import os, sys, time\n"
+             "limit = time.monotonic() + {bound}\n"
+             "while not os.path.exists(os.environ['RUN_ALL_CHECKS_RACE_MARKER']) and time.monotonic() < limit:\n"
+             "    time.sleep(0.02)\n"
+             "sys.exit(0 if os.path.exists(os.environ['RUN_ALL_CHECKS_RACE_MARKER']) else 1)\n")
+RACE_LAST = "import os\nopen(os.environ['RUN_ALL_CHECKS_RACE_MARKER'], 'w').close()\n"
+# Where the delay goes into the copy: straight before what the pool does when it can start no job.
+RACE_ANCHOR = "    running=$((running + 1))\n  else\n"
+# The delay: until the status receipt of the job that the pool started last stands, which that job
+# writes as its last act, and then for 0 to 399 turns of an empty loop, so that job ends about
+# when the pool begins to reap.
+RACE_DELAY = ('    while [ ! -e "$work/status.${free_queue[$((free_next - 1))]}" ]; do :; done\n'
+              "    for ((race_turn = RANDOM % 400; race_turn > 0; race_turn--)); do :; done\n")
+
+
+def plain_script(text: str, runs: list) -> str:
+    """The text of the script with its 2 start-order arrays emptied, so that the commands start
+    in the order of their run lines, and its run lines, from the first to the last, replaced by
+    the lines of runs. A ValueError when the text holds no such array or no run line."""
+    lines = text.split("\n")
+    for name in ("serial_class", "longest_first"):
+        start = lines.index(name + "=(")
+        end = lines.index(")", start)
+        lines[start:end + 1] = [name + "=()"]
+    held = [index for index, line in enumerate(lines) if line.startswith("run ")]
+    if not held:
+        raise ValueError("the script holds no run line")
+    lines[held[0]:held[-1] + 1] = runs
+    return "\n".join(lines)
+
+
+def race_script(text: str) -> str:
+    """plain_script of the text with the long command, RACE_JOBS run lines of the builtin true
+    and the last command as its run lines, and RACE_DELAY put after RACE_ANCHOR. A ValueError
+    when plain_script raises one or the text holds the anchor otherwise than exactly once."""
+    text = plain_script(text, ["run python3 -I tools/race-long.py"] + ["run true"] * RACE_JOBS
+                        + ["run python3 -I tools/race-last.py"])
+    if text.count(RACE_ANCHOR) != 1:
+        raise ValueError(f"the script holds the text {RACE_ANCHOR!r} {text.count(RACE_ANCHOR)} times, not once")
+    return text.replace(RACE_ANCHOR, RACE_ANCHOR + RACE_DELAY)
+
+
+def pool_race_case(failures: list, script: Path = SCRIPT) -> int:
+    """The race case: a job that ends as the pool begins to reap, while another job still runs,
+    must still be reaped. It runs a copy of the script at path script, made by race_script,
+    RACE_TRIES times at 2 jobs, in a session of its own with only the commands of NEEDED on
+    PATH, and each run must exit 0 within RACE_LIMIT seconds, name every command as passed and
+    print 1 progress line for each of its RACE_JOBS + 2 jobs. The long command holds 1 of the 2
+    slots until the last command has run, so the other jobs run 1 at a time beside it, and a
+    pool that misses the exit of 1 of them and waits for another job to end waits for the long
+    command, which waits for a job that the pool never starts; the time limit names that. The
+    delay of RACE_DELAY changes when the pool begins to reap, not what it does. This is a
+    race, so the figures are counts, not bounds, all on bash 5.3.9 at niceness 19. On a copy
+    of the earlier script, whose pool reaps with wait -n -p, 22 tries hung 6 times, each
+    until the time limit, and of 3 runs of this case 2 failed, at their tries 1 and 4, and 1
+    passed. A pool that paused with a read in its own shell and read only bash's job table
+    hung in 2 of 24 tries; with the status receipts read too, 46 tries hung 0 times. On the
+    script as first committed with this case, whose pool paused in a subshell under job
+    control, 18 tries with a time limit of 30 seconds each hung 0 times, and with job
+    control off for that pause the 6 tries of this case passed in each of 4 runs of this
+    test. So a pass does not show the miss absent, here or on another bash or under
+    another load, and since the delay waits for the status receipt, this case reaches the
+    pool through that receipt and not through the job table alone. After each run this case
+    writes the marker file itself and sleeps 0.5 seconds, in which a long command that
+    outlived a killed script, and looks for the marker every 0.02 seconds, can end; the case
+    does not check that it did. The case stops at its first failing try. Returns 1."""
+    try:
+        text = race_script(script.read_bytes().decode("utf-8"))
+    except ValueError as error:
+        failures.append(f"the race case: no copy of the script could be made: {error}")
+        return 1
+    total = RACE_JOBS + 2
+    for attempt in range(1, RACE_TRIES + 1):
+        with tempfile.TemporaryDirectory() as name:
+            base = Path(name)
+            tree, scratch, marker = base / "tree", base / "tmp", base / "marker"
+            tree.mkdir()
+            scratch.mkdir()
+            env = make_tree(tree, [], False, b"")
+            env["TMPDIR"] = str(scratch)
+            env["RUN_ALL_CHECKS_JOBS"] = "2"
+            env["RUN_ALL_CHECKS_RACE_MARKER"] = str(marker)
+            copy = tree / "tools" / "run_all_checks.sh"
+            copy.write_bytes(text.encode("utf-8"))
+            (tree / "tools" / "race-long.py").write_text(RACE_LONG.format(bound=RACE_LONG_BOUND), encoding="utf-8")
+            (tree / "tools" / "race-last.py").write_text(RACE_LAST, encoding="utf-8")
+            before = len(failures)
+            try:
+                with open(base / "out", "wb") as out, open(base / "err", "wb") as err:
+                    child = subprocess.Popen(["bash", str(copy)], cwd="/", env=env, stdin=subprocess.DEVNULL,
+                                             stdout=out, stderr=err, start_new_session=True)
+                    code = wait_bounded(child, RACE_LIMIT, failures,
+                                        f"the race case, try {attempt} of {RACE_TRIES}, {total} jobs at 2 jobs")
+            finally:
+                # The long command of a killed script runs in a process group of its own, which
+                # the kill does not reach; the marker ends it within about 0.02 seconds.
+                marker.write_bytes(b"")
+                time.sleep(0.5)
+            output = ((base / "out").read_bytes() + (base / "err").read_bytes()).decode("utf-8", "replace")
+            last = f"run_all_checks: {total} of {total} jobs have finished\n"
+            if code is not None and (code != 0 or "==> every command passed\n" not in output
+                                     or output.count(" jobs have finished\n") != total or last not in output):
+                failures.append(f"the race case, try {attempt} of {RACE_TRIES}: the script exits {code}, not 0 "
+                                f"with {total} progress lines and every command passed\n{output[-1000:]}")
+            leftover = sorted(entry.name for entry in scratch.iterdir())
+            if leftover:
+                failures.append(f"the race case, try {attempt} of {RACE_TRIES}: the run left {leftover!r} in "
+                                "the folder that served as the script's TMPDIR")
+            if len(failures) != before:
+                break
+    return 1
+
+
+# The terminal case: the 1 command of its copy of the script writes a first marker, sleeps
+# TTY_SLEEP seconds and writes a second, which a job that cleanup killed never does.
+TTY_SLEEP = 3
+TTY_LIMIT = 60
+TTY_COMMAND = ("import os, time\n"
+               "open(os.environ['RUN_ALL_CHECKS_TTY_MARKER'], 'w').close()\n"
+               f"time.sleep({TTY_SLEEP})\n"
+               "open(os.environ['RUN_ALL_CHECKS_TTY_MARKER'] + '.late', 'w').close()\n")
+# The start case: the mkdir on its PATH writes the first marker, waits TTY_SLEEP seconds with INT
+# at its default, as a mkdir has it, and then runs the mkdir that RUN_ALL_CHECKS_TTY_MKDIR names.
+TTY_MKDIR = ("#!/usr/bin/env bash\n"
+             "exec python3 -I -c 'import os, signal, sys, time\n"
+             "signal.signal(signal.SIGINT, signal.SIG_DFL)\n"
+             'open(os.environ["RUN_ALL_CHECKS_TTY_MARKER"], "w").close()\n'
+             f"time.sleep({TTY_SLEEP})\n"
+             'os.execv(os.environ["RUN_ALL_CHECKS_TTY_MKDIR"], ["mkdir"] + sys.argv[1:])\' "$@"\n')
+
+
+def pool_tty_case(failures: list, script: Path = SCRIPT, start: bool = False, quit_key: bool = False) -> int:
+    """The terminal case: the interrupt character of a terminal during a pause of the pool must
+    end the run through the trap. A copy of the script at path script, made by plain_script with
+    TTY_COMMAND as its 1 command, runs at 2 jobs as the leader of a session whose terminal is a
+    new pty, so with its job started the pool only looks and pauses. 0.3 seconds after the
+    first marker stands this case writes the byte 3 to the pty, which the terminal turns into
+    an INT for its foreground process group. The script must exit 1 within TTY_LIMIT seconds
+    of its start, name the trapped signal, print no replay banner and leave nothing in its
+    TMPDIR, and the second marker must not stand TTY_SLEEP + 1 seconds after this case saw
+    the first, so the job was killed. On the script whose pause was a foreground job of its
+    own under job control this case failed in 11 of 12 runs, the replay running with no trap
+    message, and on the script with job control off for the pause in 0 of 12, on bash 5.3.9
+    at niceness 19: counts of a race, not bounds, and of runs of this case, while the 0 of
+    30 of the pull request counts tries of 85 stub commands at 4 jobs. A script that is
+    still running at the time
+    limit has its process group killed; its job, in a group of its own, then ends by itself
+    after TTY_SLEEP seconds. With start, the start case: the same while the private TMPDIR
+    folder of the command is made. TTY_MKDIR stands as mkdir on PATH and writes the first
+    marker, so the byte 3 arrives while that mkdir waits, and the same is required. On the
+    script whose start_job ran mkdir as a foreground job the start case failed in 6 of 6
+    runs, bash leaving the loop of the pool for the replay with no trap message, and on the
+    script that makes the folders before set -m in 0 of 6. With quit_key, the quit case: the
+    terminal case with the byte 28, which the terminal turns into a QUIT, and the output
+    must hold no Quit, the word with which bash names a subshell that the QUIT killed. On a
+    copy without the trap in the subshell of the pause the quit case failed in 12 of 12 runs
+    with that word, and on the script in 0 of 12. The terminal case passed in 10 of 10 runs
+    on that copy, so no case holds that the subshell ignores INT. Returns 1."""
+    import pty
+    import select
+    label = "the start case" if start else "the quit case" if quit_key else "the terminal case"
+    try:
+        text = plain_script(script.read_bytes().decode("utf-8"), ["run python3 -I tools/tty-command.py"])
+    except ValueError as error:
+        failures.append(f"{label}: no copy of the script could be made: {error}")
+        return 1
+    with tempfile.TemporaryDirectory() as name:
+        base = Path(name)
+        tree, scratch, marker = base / "tree", base / "tmp", base / "marker"
+        tree.mkdir()
+        scratch.mkdir()
+        env = make_tree(tree, [], False, b"")
+        env.update(TMPDIR=str(scratch), RUN_ALL_CHECKS_JOBS="2", RUN_ALL_CHECKS_TTY_MARKER=str(marker))
+        copy = tree / "tools" / "run_all_checks.sh"
+        copy.write_bytes(text.encode("utf-8"))
+        (tree / "tools" / "tty-command.py").write_text(TTY_COMMAND, encoding="utf-8")
+        if start:
+            stub = tree / "bin" / "mkdir"
+            env["RUN_ALL_CHECKS_TTY_MKDIR"] = os.path.realpath(stub)
+            stub.unlink()
+            stub.write_text(TTY_MKDIR, encoding="utf-8")
+            stub.chmod(0o755)
+        bash = os.path.realpath(shutil.which("bash"))
+        try:
+            pid, master = pty.fork()
+        except OSError as error:
+            failures.append(f"{label}: no pty could be opened: {error}")
+            return 1
+        if pid == 0:
+            try:
+                os.chdir("/")
+                os.execve(bash, ["bash", str(copy)], env)
+            finally:
+                os._exit(127)
+        output, status, sent, seen = b"", None, False, None
+        limit = time.monotonic() + TTY_LIMIT
+        try:
+            while status is None and time.monotonic() < limit:
+                if select.select([master], [], [], 0.02)[0]:
+                    try:
+                        output += os.read(master, 65536)
+                    except OSError:
+                        pass
+                if seen is None and marker.exists():
+                    seen = time.monotonic()
+                if seen is not None and not sent and time.monotonic() - seen >= 0.3:
+                    os.write(master, b"\x1c" if quit_key else b"\x03")
+                    sent = True
+                done, ended = os.waitpid(pid, os.WNOHANG)
+                if done:
+                    status = os.waitstatus_to_exitcode(ended)
+        finally:
+            if status is None:
+                os.killpg(pid, signal.SIGKILL)
+                os.waitpid(pid, 0)
+            os.close(master)
+        shown = output.decode("utf-8", "replace")
+        if not sent:
+            failures.append(f"{label}: the first marker was never written, so no key was sent\n{shown[-1000:]}")
+        else:
+            wrong = [text for text, bad in (
+                ("it does not exit 1", status != 1),
+                ("it does not name the trapped signal", "stopped by HUP, INT, TERM, QUIT or PIPE" not in shown),
+                ("it prints a replay banner", "==> " in shown),
+                ("bash names a killed subshell with Quit", quit_key and "Quit" in shown)) if bad]
+            if wrong:
+                failures.append(f"{label}: the script ends with {status}: {'; '.join(wrong)}\n{shown[-1000:]}")
+        leftover = sorted(entry.name for entry in scratch.iterdir())
+        if leftover:
+            failures.append(f"{label}: the run left {leftover!r} in the folder that served as the script's TMPDIR")
+        if seen is not None:
+            time.sleep(max(0.0, seen + TTY_SLEEP + 1 - time.monotonic()))
+            if Path(str(marker) + ".late").exists():
+                failures.append(f"{label}: the command wrote its second marker, so its job outlived the run")
+    return 1
+
+
+# The test files that the script runs whole and, on another run line, in the named classes too.
+WHOLE_AND_PART = {"tools/test-gensrc-regenerate.py": ("GateTest",)}
+
+
+# What python3 -I -c runs on a test file, its path the 1 argument: it loads the file as a module
+# that is not the main module and prints, for each name that the module binds to a class of which
+# unittest's loader loads at least 1 test case from that module, the name, a tab and a number
+# that 2 names share only when they are bound to 1 class. It exits 1 when the module binds
+# load_tests to anything but None, or when the loader names an error.
+PARTS_LOADER = """import importlib.util, sys, unittest
+spec = importlib.util.spec_from_file_location("parts_under_test", sys.argv[1])
+module = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = module
+spec.loader.exec_module(module)
+if getattr(module, "load_tests", None) is not None:
+    sys.exit("the file defines load_tests, which unittest calls for the whole file, not for named classes")
+loader = unittest.TestLoader()
+pending, numbers = [loader.loadTestsFromModule(module)], {}
+while pending:
+    test = pending.pop()
+    if isinstance(test, unittest.TestSuite):
+        pending.extend(test)
+    else:
+        numbers.setdefault(id(type(test)), len(numbers))
+if loader.errors:
+    sys.exit("unittest could not load the file: " + loader.errors[0][-300:])
+for name in dir(module):
+    if id(getattr(module, name)) in numbers:
+        print(name, numbers[id(getattr(module, name))], sep="\\t")
+"""
+PARTS_LIMIT = 120
+
+
+def case_classes(path: Path, root: Path = REPO_ROOT) -> dict:
+    """The test classes of the Python file at path as PARTS_LOADER prints them, run with this
+    Python, -I and -B from root within PARTS_LIMIT seconds: each name mapped to the number of
+    its class. A ValueError when that run does not exit 0 or prints another line, a
+    subprocess.TimeoutExpired when it does not end in time. The file is loaded, not run as
+    the main module, so a class that it makes only as the main module is not seen. With -B
+    the imports of that run write no bytecode below a __pycache__ folder, unless the file
+    sets sys.dont_write_bytecode back or starts a Python of its own."""
+    done = subprocess.run([sys.executable, "-I", "-B", "-c", PARTS_LOADER, str(path)], cwd=root,
+                          stdin=subprocess.DEVNULL, capture_output=True, timeout=PARTS_LIMIT)
+    if done.returncode != 0:
+        raise ValueError(f"loading it exits {done.returncode}: "
+                         f"{' '.join(done.stderr.decode('utf-8', 'replace').split())[-300:]}")
+    found = {}
+    for line in done.stdout.decode("utf-8").split("\n")[:-1]:
+        name, number = line.split("\t")
+        found[name] = int(number)
+    return found
+
+
+def part_runs(lines: list) -> dict:
+    """For each word tools/test-<name>.py that is the first such word of a command line: those
+    command lines, each as the line, its words before that word and its words after it."""
+    runs = {}
+    for line in lines:
+        parts = line.split()
+        for index, word in enumerate(parts):
+            if word.startswith("tools/test-") and word.endswith(".py"):
+                runs.setdefault(word, []).append((line, parts[:index], parts[index + 1:]))
+                break
+    return runs
+
+
+def part_failures(lines: list, root: Path = REPO_ROOT, whole_and_part: dict = WHOLE_AND_PART) -> list:
+    """A failure for each way in which the command lines break the rule of the parts. A file of
+    part_runs that none of its command lines follows with a further word is not read. Of any
+    other, each command line must be python3 -I, the file and the further words with 1 blank
+    between them, and each further word must be a name of case_classes. A file of
+    whole_and_part must have exactly the 2 command lines that its entry gives, the whole file
+    and its named classes. Any other such file runs in parts: no command line may run it whole,
+    and every class of case_classes must be named exactly once over all of its command lines,
+    under any of its names. A file that defines load_tests is refused as one whose classes
+    cannot be read, since unittest calls load_tests for the whole file alone, where it can
+    leave a class out. unittest runs every test of a class named on its command line, those
+    that it inherits from another class of the file included, as it does for the whole file;
+    a class that the file binds to 2 names runs once so, and twice in the whole file."""
+    failures = []
+    for name, runs in sorted(part_runs(lines).items()):
+        if all(not words for _, _, words in runs):
+            continue
+        for line, before, words in runs:
+            if line != " ".join(["python3", "-I", name] + words):
+                failures.append(f"{name}: the run line {line!r} is not python3 -I, the file and class names "
+                                "with 1 blank between them")
+        try:
+            classes = case_classes(root / name, root)
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            failures.append(f"{name}: its test classes cannot be read: {type(error).__name__}: {error}")
+            continue
+        named = [word for _, _, words in runs for word in words]
+        for word in sorted(set(named) - set(classes)):
+            failures.append(f"{name}: the run lines name {word}, which is no class with test cases that "
+                            "unittest loads from the file")
+        if name in whole_and_part:
+            if sorted(words for _, _, words in runs) != sorted([[], list(whole_and_part[name])]):
+                failures.append(f"{name}: its run lines are not the whole file and {whole_and_part[name]!r}")
+            continue
+        if any(not words for _, _, words in runs):
+            failures.append(f"{name}: a run line of the whole file stands beside its parts")
+        for number in sorted(set(classes.values())):
+            names = sorted(word for word in classes if classes[word] == number)
+            count = sum(named.count(word) for word in names)
+            if count != 1:
+                failures.append(f"{name}: the class {' or '.join(names)} is named {count} times in its run "
+                                "lines, not once" + ("" if count else ", so not all of its cases would run"))
+    return failures
+
+
+# 3 test files for the planted faults of parts_cases. The first: 3 test classes, 1 of them through
+# another, and 1 class that is no test class. The second: 4 test classes whose bases are an
+# aliased module, an imported name, an assigned name and IsolatedAsyncioTestCase, and a second
+# name for the first of them. The third: the first with a load_tests that returns its tests.
+PARTS_FILE = ("import unittest\nfrom unittest import TestCase\n\n\nclass Helper:\n    pass\n\n\n"
+              "class First(unittest.TestCase):\n    def test_a(self):\n        pass\n\n\n"
+              "class Second(First):\n    def test_b(self):\n        pass\n\n\n"
+              "class Third(TestCase):\n    def test_c(self):\n        pass\n")
+PARTS_BASES = ("import unittest as u\nfrom unittest import IsolatedAsyncioTestCase, TestCase as Base\n\n"
+               "Assigned = u.TestCase\n\n\n"
+               "class ViaAlias(u.TestCase):\n    def test_a(self):\n        pass\n\n\n"
+               "class ViaImport(Base):\n    def test_b(self):\n        pass\n\n\n"
+               "class ViaAssigned(Assigned):\n    def test_c(self):\n        pass\n\n\n"
+               "class Async(IsolatedAsyncioTestCase):\n    async def test_d(self):\n        pass\n\n\n"
+               "Bound = ViaAlias\n")
+PARTS_LOADS = PARTS_FILE + "\n\ndef load_tests(loader, tests, pattern):\n    return tests\n"
+PARTS_RUN = "python3 -I tools/test-parts.py"
+BASES_RUN = "python3 -I tools/test-bases.py"
+LOADS_RUN = "python3 -I tools/test-loads.py"
+NO_CLASS = "which is no class with test cases"
+NOT_PLAIN = "is not python3 -I, the file and class names with 1 blank between them"
+# Each planted set: a label, the command lines, and the words of its failures, 1 text for each
+# failure that it must give and no other; an entry with no words is sound.
+PARTS_FAULTS = (
+    ("every class once, over 2 run lines", (PARTS_RUN + " First Third", PARTS_RUN + " Second"), ()),
+    ("a class named twice on 1 run line", (PARTS_RUN + " First First Second Third",),
+     ("the class First is named 2 times",)),
+    ("a class named in 2 parts", (PARTS_RUN + " First Second", PARTS_RUN + " Second Third"),
+     ("the class Second is named 2 times",)),
+    ("a class in no part", (PARTS_RUN + " First", PARTS_RUN + " Third"),
+     ("the class Second is named 0 times",)),
+    ("a word that is no class of the file", (PARTS_RUN + " First Second Third Fourth",),
+     ("name Fourth, " + NO_CLASS,)),
+    ("a class that is no test class", (PARTS_RUN + " First Second Third Helper",),
+     ("name Helper, " + NO_CLASS,)),
+    ("the whole file beside its parts", (PARTS_RUN, PARTS_RUN + " First Second Third"),
+     ("a run line of the whole file stands beside its parts",)),
+    ("a file that is missing", ("python3 -I tools/test-absent.py First",), ("its test classes cannot be read",)),
+    ("a test method in place of its class", (PARTS_RUN + " First.test_a Second Third",),
+     ("name First.test_a, " + NO_CLASS, "the class First is named 0 times")),
+    ("a run line without -I", ("python3 tools/test-parts.py Third", PARTS_RUN + " First Second"),
+     ("'python3 tools/test-parts.py Third' " + NOT_PLAIN,)),
+    ("a run line with a further option before the file",
+     ("python3 -I -B tools/test-parts.py Third", PARTS_RUN + " First Second"),
+     ("'python3 -I -B tools/test-parts.py Third' " + NOT_PLAIN,)),
+    ("a run line with an option after the file", (PARTS_RUN + " -v First Second Third",),
+     ("name -v, " + NO_CLASS,)),
+    ("a run line with 2 blanks", ("python3 -I  tools/test-parts.py Third", PARTS_RUN + " First Second"),
+     ("'python3 -I  tools/test-parts.py Third' " + NOT_PLAIN,)),
+    ("every class of the second file once", (BASES_RUN + " ViaAlias ViaImport", BASES_RUN + " ViaAssigned Async"),
+     ()),
+    ("a class in no part whose base is an aliased module", (BASES_RUN + " ViaImport ViaAssigned Async",),
+     ("the class Bound or ViaAlias is named 0 times",)),
+    ("a class in no part whose base is an imported name", (BASES_RUN + " ViaAlias ViaAssigned Async",),
+     ("the class ViaImport is named 0 times",)),
+    ("a class in no part whose base is an assigned name", (BASES_RUN + " ViaAlias ViaImport Async",),
+     ("the class ViaAssigned is named 0 times",)),
+    ("a class in no part that is an IsolatedAsyncioTestCase", (BASES_RUN + " ViaAlias ViaImport ViaAssigned",),
+     ("the class Async is named 0 times",)),
+    ("a class named under 2 of its names", (BASES_RUN + " ViaAlias ViaImport ViaAssigned Async Bound",),
+     ("the class Bound or ViaAlias is named 2 times",)),
+    ("a file that defines load_tests, every class once", (LOADS_RUN + " First Second Third",),
+     ("its test classes cannot be read: ValueError: loading it exits 1: the file defines load_tests",)),
+)
+# The same for a file that runs whole and in part, with PARTS_WHOLE in place of WHOLE_AND_PART.
+PARTS_WHOLE = {"tools/test-parts.py": ("First",)}
+NOT_WHOLE = "its run lines are not the whole file and ('First',)"
+PARTS_WHOLE_FAULTS = (
+    ("the whole file and its named class", (PARTS_RUN, PARTS_RUN + " First"), ()),
+    ("the whole file and another class", (PARTS_RUN, PARTS_RUN + " Third"), (NOT_WHOLE,)),
+    ("the named class without the whole file", (PARTS_RUN + " First",), (NOT_WHOLE,)),
+)
+
+
+def parts_cases(failures: list, lines: list) -> int:
+    """The parts cases. The command lines of the committed script must pass part_failures
+    against the committed test files, and at least 1 of those files must run in parts, so the
+    check is not empty. In a temporary tree that holds PARTS_FILE, PARTS_BASES and PARTS_LOADS,
+    each entry of PARTS_FAULTS and, with PARTS_WHOLE, of PARTS_WHOLE_FAULTS must give as many
+    failures as it has words, each word in exactly 1 failure and each failure with exactly 1
+    of the words. The count of the cases, 1 for the committed script and 1 for each entry."""
+    failures.extend(part_failures(lines))
+    in_parts = sorted(name for name, runs in part_runs(lines).items()
+                      if name not in WHOLE_AND_PART and any(words for _, _, words in runs))
+    if not in_parts:
+        failures.append("parts: no test file of tools/run_all_checks.sh runs in parts, so the committed "
+                        "script does not exercise part_failures")
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        (root / "tools").mkdir()
+        (root / "tools" / "test-parts.py").write_text(PARTS_FILE, encoding="utf-8")
+        (root / "tools" / "test-bases.py").write_text(PARTS_BASES, encoding="utf-8")
+        (root / "tools" / "test-loads.py").write_text(PARTS_LOADS, encoding="utf-8")
+        for faults, whole in ((PARTS_FAULTS, WHOLE_AND_PART), (PARTS_WHOLE_FAULTS, PARTS_WHOLE)):
+            for label, planted, wants in faults:
+                found = part_failures(list(planted), root, whole)
+                if (len(found) != len(wants)
+                        or any(sum(want in failure for failure in found) != 1 for want in wants)
+                        or any(sum(want in failure for want in wants) != 1 for failure in found)):
+                    failures.append(f"parts, {label}: the failures {found!r} are not 1 for each of {wants!r}")
+    return 1 + len(PARTS_FAULTS) + len(PARTS_WHOLE_FAULTS)
 
 
 def coverage(failures: list) -> tuple:
@@ -1446,7 +2032,8 @@ def run_case(lines: list, pinned: tuple, failures: list, codes: str = "", versio
     that name writes bad_receipt_value as a malformed status receipt for its own command and kills
     its own process group, with a line feed appended unless bad_receipt_raw is true, so a raw
     value can end in an unterminated line. With stop, the stub of that name stops its own process group after
-    recording its call, so wait -n has nothing left to reap. With readonly, the stub of that name
+    recording its call, so once the other jobs have ended the pool holds a job that is neither
+    running nor ended. With readonly, the stub of that name
     leaves a read-only folder holding a file in its private TMPDIR. With dir_out, the stub of that
     name replaces its own captured-output file with a folder, which cat cannot read back. With
     gone_out, the stub of that name deletes its own captured-output file and exits 0, so a status
@@ -1990,12 +2577,16 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
     cases += 1
     line = stubs[2]
     name = stub_name(line)[0]
-    code, log, output = run_case(lines, pinned, failures, jobs=4, stop=name)
+    code, log, output = run_case(lines, pinned, failures, jobs=4, stop=name, timeout=120)
     label = f"{name} stopping its own process group at 4 jobs"
     if code != 1:
         failures.append(f"{label}: the script exits {code}, not 1")
-    if "wait -n reaped no started job" not in output:
-        failures.append(f"{label}: the output does not name the wait that reaped nothing\n{output[-2000:]}")
+    if "no job of the pool is running and none has ended, so a job was lost or stopped" not in output:
+        failures.append(f"{label}: the output does not name the pool that holds no running and no ended "
+                        f"job\n{output[-2000:]}")
+    if "no exit status was recorded" in output or "==> " in output:
+        failures.append(f"{label}: the run went on to its replay, so the stopped job was taken as ended"
+                        f"\n{output[-2000:]}")
     if sorted(calls(log)) != sorted(want):
         failures.append(f"{label}: the calls are {calls(log)!r}, not every command exactly once")
     if piped(log):
@@ -2347,6 +2938,19 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
                             "not 1 with no command run")
         if words not in output:
             failures.append(f"{label}: the output does not hold {words!r}\n{output[-2000:]}")
+
+    # The builtin jobs returns 0 when its write fails, so the first edit, which sends the list
+    # of each look to /dev/full, is refused only because the write of the end line after the
+    # list fails too, and nothing is read back; the second leaves that line out.
+    for label, edit, words in (
+            ("the list of a look written to /dev/full", ('> "$work/look" ||', '> /dev/full && : > "$work/look" ||'),
+             "the job table could not be written to the work folder"),
+            ("the list of a look without its end line", (" && printf 'end\\n'; }", "; }"),
+             "the job table read back from the work folder does not close with its end line")):
+        cases += 1
+        code, log, output = run_case(lines, pinned, failures, jobs=4, script_sub=edit)
+        if code != 1 or words not in output or "==> " in output:
+            failures.append(f"{label}: the script exits {code}, not 1 with {words!r} and no replay\n{output[-2000:]}")
 
     cases += 1
     code, log, output = run_case(lines, pinned, failures, jobs=None)
@@ -3051,12 +3655,16 @@ def main() -> int:
         if digest != SCRIPT_SHA256:
             failures.append(f"tools/run_all_checks.sh has sha256 {digest}, not the reviewed {SCRIPT_SHA256}")
         waits = cleanup_wait_cases(failures)
+        pool = pool_wait_cases(failures)
         headers = header_cases(failures)
         reads = reading(failures)
         installs = install_cases(failures)
         count, steps, lines = coverage(failures)
+        parts = parts_cases(failures, lines)
         pinned = read_pin(failures)
         cases = behaviour(lines, failures, pinned) if pinned is not None else 0
+        pool += (pool_race_case(failures) + pool_tty_case(failures)
+                 + pool_tty_case(failures, start=True) + pool_tty_case(failures, quit_key=True))
         evidence = (evidence_cases(failures) + evidence_escape_cases(failures)
                     + evidence_compound_cases(failures))
     finally:
@@ -3067,7 +3675,8 @@ def main() -> int:
         return 1
     print(f"OK: {count} workflows, {steps} run steps, {len(lines)} command lines in tools/run_all_checks.sh, "
           f"{cases} behaviour cases, {reads} reading cases, {installs} install step cases, "
-          f"{evidence} hung evidence cases, {waits} cleanup wait cases, {headers} header cases")
+          f"{evidence} hung evidence cases, {waits} cleanup wait cases, {headers} header cases, "
+          f"{pool} pool wait cases, {parts} parts cases")
     return 0
 
 
