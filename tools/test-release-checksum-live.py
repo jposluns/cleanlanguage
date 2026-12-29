@@ -4003,20 +4003,25 @@ class ConditionalPassTest(unittest.TestCase):
         # real child and then must see it end, and how soon after the kill
         # the gate sees that end is the speed of the host, not the gate
         # behaviour under test. A row that passes does not wait the grace
-        # out. The last row holds the end back for 1.5 seconds after the
-        # kill, so it fails under a grace of 1 second, naming the reap. How
+        # out. The last row holds the end back for 3 seconds after the
+        # kill, so under a grace of 1 second it fails, naming the reap,
+        # unless a poll comes 3 seconds or more after the kill. Each kill
+        # through kill_and_note starts the hold and the list of held polls
+        # anew, and a row with the pair fails when none of its polls was
+        # held back, as when the gate no longer waits through os.waitid. How
         # long the grace waits is pinned on a fake clock in
         # test_the_reap_waits_only_its_grace_on_a_fake_clock.
         gate.REAP_GRACE_SECONDS = 30
         real_kill, real_waitid = os.kill, os.waitid
-        killed = []
+        killed, held = [], []
 
         def kill_and_note(pid, sig):
             real_kill(pid, sig)
-            killed.append(time.monotonic())
+            killed[:], held[:] = [time.monotonic()], []
 
         def seen_late(idtype, ident, options):
-            if killed and options & os.WNOHANG and time.monotonic() - killed[0] < 1.5:
+            if killed and options & os.WNOHANG and time.monotonic() - killed[0] < 3:
+                held.append(options)
                 return None
             return real_waitid(idtype, ident, options)
 
@@ -4026,7 +4031,7 @@ class ConditionalPassTest(unittest.TestCase):
              [], [0]),
             ("after a timeout", self.HUNG, "extract", "x", os.kill, None, [(signal.SIGKILL, True)],
              [-signal.SIGKILL]),
-            ("after a timeout, with an end that the gate sees 1.5 seconds after its kill", self.HUNG, "extract", "x",
+            ("after a timeout, with an end held back for 3 seconds after its kill", self.HUNG, "extract", "x",
              kill_and_note, seen_late, [(signal.SIGKILL, True)], [-signal.SIGKILL]),
         ):
             with self.subTest(label):
@@ -4042,6 +4047,7 @@ class ConditionalPassTest(unittest.TestCase):
                 self.assertEqual(err.splitlines(), [self.unavailable(problem, op)])
                 self.assertEqual(kills, expected_kills)
                 self.assertEqual(codes, returncodes)
+                self.assertTrue(waitid is None or held, "no poll was held back")
                 # Far below the 300 seconds the hung child sleeps, so a gate
                 # that waited for it still fails, with room for a busy host to
                 # start and end a child.
