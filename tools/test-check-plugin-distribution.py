@@ -184,7 +184,7 @@ def _made(make, stand_in: str) -> str:
 # as a reviewer accepted it. Renew a digest only after reading the diff of its file since its last reviewed
 # revision.
 GATE_SHA256 = "b90bea88fd712b340349092e18c7c7683fff181c84f2fab7e9c1c08ffb8c58ab"
-EXTRACTOR_SHA256 = "d8eda8734bd86c071bcc53662fbdf90cbbb6e9b2656674be1e37f24b97fba771"
+EXTRACTOR_SHA256 = "fccacdc6aa7e8ed29eae127defd79f3a7c96b7c7e21fdb323d4540ed6725012d"
 EXECUTED_SHA256 = {MODULE_PATH: GATE_SHA256, REAL_EXTRACTOR: EXTRACTOR_SHA256}
 # The digest check. It must stay before the load below, so that no byte of either file runs in this process
 # unless the file is the one a reviewer accepted.

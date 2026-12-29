@@ -36,7 +36,13 @@ check 7 of tools/check-headers.py, each case with a planted
 ``FIRST_FLAT_VERSION`` (HostedFlatStatesTest), and
 the writer's side of the flat zip, planted in the same way (FlatWriterTest):
 the run with ``--flat-checksum`` that hosts the 6 files of a version, and
-each refusal, which leaves every file as it was. They run
+each refusal, which leaves every file as it was. They pin checks 1, 2, 3 and
+6 on the files under ``site/`` that are no page, with the note on a file that
+neither tool of the closing advice writes (EveryFileTest), the failure of a
+line of ``site/_redirects`` that names the repository beside the lines
+demanded (HostedPairTest), the refusal of a SKILL.md version that is not
+in canonical form (VersionParseTest), and the exit 3, in 1 line, on a
+``site-src/site.json`` nested too deeply to read (WholePageTest). They run
 offline with the standard library: the fixtures patch each module's file paths,
 and the writer tests run it on a copy of the generator's inputs under $TMPDIR.
 """
@@ -893,6 +899,25 @@ class VersionParseTest(unittest.TestCase):
         gate.SKILL.write_text("Version: 1.0.\n", encoding="utf-8")
         self._expect_die("not a bare X.Y.Z version")
 
+    def test_a_skill_version_not_in_canonical_form_is_refused(self):
+        # A version that version_key cannot read, a component with a leading zero or with more digits than int()
+        # reads, is refused (exit 3) before the site walk, with 1 line that does not echo it. Without the refusal
+        # the gate compared it as text, and printed 5,000 digits in each finding.
+        digits = "9" * 5000
+        for version in ("01.0.2", "1.0.02", "1.0." + digits):
+            with self.subTest(version[:8]):
+                gate.SKILL.write_text(f"Version: {version}\n", encoding="utf-8")
+                err = io.StringIO()
+                with self.assertRaises(SystemExit) as caught, contextlib.redirect_stderr(err):
+                    gate.main()
+                self.assertEqual(caught.exception.code, 3)
+                self.assertEqual(err.getvalue(),
+                                 "check-release-links: the first 'Version:' line in "
+                                 "cleanlanguage/skills/cleanlanguage/SKILL.md is not X.Y.Z in canonical form; write "
+                                 "it there as 3 numbers that int() reads, none with a leading zero, such as 1.0.2 "
+                                 "and not 01.0.2\n")
+                self.assertNotIn(digits[:8], err.getvalue())
+
     def test_missing_version_line_is_rejected(self):
         gate.SKILL.write_text("name: cleanlanguage\n", encoding="utf-8")
         self._expect_die("no 'Version:' line found")
@@ -908,7 +933,8 @@ class VersionParseTest(unittest.TestCase):
         )
 
     def test_unreadable_site_file_fails_closed(self):
-        # A scanned site file that is not valid UTF-8 must fail closed and name
+        # A site file that is not valid UTF-8, whose name ends .html or has no
+        # ending and does not start with a dot, must fail closed and name
         # the file, not be silently skipped -- a skipped file could carry a
         # stale release link that then ships unnoticed.
         gate.SKILL.write_text("Version: 1.0.14\n", encoding="utf-8")
@@ -3366,6 +3392,24 @@ class WholePageTest(unittest.TestCase):
         self.assertNotIn("a draft is staged", output)
         self.assertNotIn("Promotion", output)
 
+    def test_a_site_json_nested_too_deeply_exits_3(self):
+        # site-src/site.json as 200,000 nested arrays, which json.loads does not read (RecursionError): the gate,
+        # run as a process on the copy, exits 3 with 1 line on standard error, which says that tools/build-site.py
+        # could not render the verify page, with no traceback and nothing on standard output, and staged_draft
+        # gives None.
+        (self.root / "site-src/site.json").write_text("[" * 200000 + "]" * 200000, encoding="utf-8")
+        shutil.copyfile(MODULE_PATH, self.root / "tools/check-release-links.py")
+        result = subprocess.run([sys.executable, "-I", str(self.root / "tools/check-release-links.py")],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
+        self.assertEqual(result.stdout, "")
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(result.stderr.count("\n"), 1, result.stderr)
+        self.assertTrue(result.stderr.startswith("check-release-links: tools/build-site.py could not render the "
+                                                 "verify page: RecursionError"), result.stderr)
+        with unittest.mock.patch.object(gate, "REPO_ROOT", self.root):
+            self.assertIsNone(gate.staged_draft())
+
 
 class WorkflowPathsTest(unittest.TestCase):
     """The offline gate holds the verify page to the generator's render, so
@@ -4169,6 +4213,123 @@ class HostedPairTest(unittest.TestCase):
         self.pair_redirects("1.0.14", extra="/old /downloads/cleanlanguage-1.0.13.zip 302\n")
         self.assert_fails("site/_redirects names the file cleanlanguage-1.0.13.zip, but SKILL.md says 1.0.14")
 
+    # What the finding for a line of site/_redirects that names the repository says the state holds.
+    NO_LINE = "no line may name it: check 9 demands none that does"
+    WRITTEN = ("only the lines that tools/set-release-links.py writes to the release assets of v1.0.14 may name it "
+               "({} of them)")
+
+    def repository_line(self, number: int, held: str) -> str:
+        """The finding for line number of site/_redirects, which names the repository, whole."""
+        return (f"  - site/_redirects line {number} names the repository jposluns/cleanlanguage, but in this state "
+                f"{held}; remove the line\n")
+
+    def add_line(self, line: str) -> int:
+        """Add line to site/_redirects as its last line, returning its number."""
+        text = gate.REDIRECTS.read_text(encoding="utf-8") + line + "\n"
+        self.write(gate.REDIRECTS, text)
+        return text.count("\n")
+
+    def window(self) -> None:
+        """The passing paired pre-tag window of 1.0.14, the pair of 1.0.13 hosted, whose site/_redirects is 5
+        lines, none of which names the repository."""
+        self.pre_tag()
+        self.host_pair("1.0.13")
+        self.set_current("1.0.13")
+        self.pair_redirects("1.0.13", checksum=self.SIDECAR)
+
+    def test_the_paired_pre_tag_state_refuses_every_line_that_names_the_repository(self):
+        # In the paired pre-tag window the writer writes no line to the repository, so each line that names it
+        # fails, whatever its source and target: the published .sha256 of the release due, the same address in
+        # other letter case, a comment, another host that serves the repository, the published zip, the release
+        # page, the name before .git, a blank, a question mark, a number sign, an ampersand, %2F, a closing bracket
+        # and a full stop at the end of the line, and the name after a host with no scheme, after the colon of an
+        # SSH address written with no user, after a letter or a hyphen in the longer name of another owner, and
+        # after %2F or %3A. The line is the 6th of the file. A line that names another repository, whose name goes
+        # on with a hyphen, with a full stop and a letter or with an underscore, or the name with its slash encoded
+        # passes.
+        release = URL.format(v="1.0.14")
+        for line, named in ((f"/checksum {release}.sha256 302", True),
+                            ("# https://github.com/jposluns/cleanlanguage", True),
+                            (f"/checksum {release.upper()}.SHA256 302", True),
+                            ("/raw https://raw.githubusercontent.com/jposluns/cleanlanguage/main/README.md 302", True),
+                            (f"/get {release} 302", True),
+                            ("/notes https://github.com/jposluns/cleanlanguage/releases/tag/v1.0.14 302", True),
+                            ("# git clone https://github.com/jposluns/cleanlanguage.git", True),
+                            ("/git https://github.com/JPosluns/CleanLanguage.git 302", True),
+                            ("/repo https://github.com/jposluns/cleanlanguage 302", True),
+                            ("/issues https://github.com/jposluns/cleanlanguage?tab=readme 302", True),
+                            ("/readme https://github.com/jposluns/cleanlanguage#readme 302", True),
+                            ("# github.com/jposluns/cleanlanguage", True),
+                            ("# git clone github.com:jposluns/cleanlanguage.git", True),
+                            ("/other https://github.com/xjposluns/cleanlanguage 302", True),
+                            ("/other https://github.com/x-jposluns/cleanlanguage 302", True),
+                            ("/in https://github.com/login?return_to=%2Fjposluns/cleanlanguage/releases/ 302", True),
+                            ("/find https://github.com/search?q=repo%3Ajposluns/cleanlanguage 302", True),
+                            ("/code https://github.com/search?q=repo%3Ajposluns/cleanlanguage&type=code 302", True),
+                            ("/list https://github.com/login?return_to=%2Fjposluns/cleanlanguage%2Freleases 302", True),
+                            ("# The source (github.com/jposluns/cleanlanguage)", True),
+                            ("# The source is https://github.com/jposluns/cleanlanguage.", True),
+                            ("/site https://github.com/jposluns/cleanlanguage-site 302", False),
+                            ("/pages https://github.com/jposluns/cleanlanguage.github.io 302", False),
+                            ("/tools https://github.com/jposluns/cleanlanguage_tools 302", False),
+                            ("/repo https://github.com/jposluns%2Fcleanlanguage 302", False)):
+            with self.subTest(line):
+                self.tearDown()
+                self.setUp()
+                self.window()
+                code, output = self.run_gate()
+                self.assertEqual(code, 0, output)
+                self.assertEqual(self.add_line(line), 6)
+                code, output = self.run_gate()
+                self.assertEqual(code, 1 if named else 0, output)
+                if named:
+                    self.assertIn(self.repository_line(6, self.NO_LINE), output)
+
+    def test_a_further_repository_line_fails_in_every_state(self):
+        # A line that names the repository beside the lines that the writer writes to the release assets fails in
+        # each state, and the finding gives the count of those lines: 1 in the published paired state, 3 in the
+        # unhosted state and in the plugin-only window, and none in the paired layout under the placeholder beside
+        # a SHA256SUMS cut to 1 line.
+        release = URL.format(v="1.0.14")
+
+        def cut_sums():
+            self.window()
+            sums = self.downloads() / "SHA256SUMS"
+            self.write(sums, sums.read_text(encoding="utf-8").split("\n")[0] + "\n")
+
+        def plugin_only_window():
+            self.pre_tag()
+            HostedPluginTest.host(self, "1.0.13", OTHER)
+
+        for label, build, passes, line, held in (
+            ("paired published", self.paired, True, f"/checksum {release}.sha256 302", self.WRITTEN.format(1)),
+            ("unhosted", lambda: None, True, f"/get {release} 302", self.WRITTEN.format(3)),
+            ("plugin-only window", plugin_only_window, True,
+             "/notes https://github.com/jposluns/cleanlanguage/releases/tag/v1.0.14 302", self.WRITTEN.format(3)),
+            ("paired, placeholder, SHA256SUMS cut", cut_sums, False, f"/checksum {release}.sha256 302", self.NO_LINE),
+            ("a flat zip of the release", self.paired, True,
+             f"/flat {release.replace('/cleanlanguage-1', '/cleanlanguage-flat-1')} 302", self.WRITTEN.format(1)),
+        ):
+            with self.subTest(label):
+                self.tearDown()
+                self.setUp()
+                build()
+                code, output = self.run_gate()
+                self.assertEqual(code, 0 if passes else 1, output)
+                self.assertNotIn("names the repository", output)
+                number = self.add_line(line)
+                code, output = self.run_gate()
+                self.assertEqual(code, 1, output)
+                self.assertEqual([found + "\n" for found in output.split("\n") if "names the repository" in found],
+                                 [self.repository_line(number, held)])
+
+    def test_a_further_short_path_on_this_site_passes(self):
+        # A further rule whose target is a path of this site names no repository, so the gate does not hold it.
+        self.paired()
+        self.add_line("/src /install/ 301")
+        code, output = self.run_gate()
+        self.assertEqual(code, 0, output)
+
 
 class HostedFlatStatesTest(unittest.TestCase):
     """Check 9 and check 7 on the hosted states of the flat zip, each case with FIRST_FLAT_VERSION planted in both
@@ -4438,8 +4599,13 @@ class HostedFlatStatesTest(unittest.TestCase):
              windowed(lambda: self.host_flat("1.0.14")),
              (current_below, alone(flat, "1.0.14"), alone(flat, "1.0.14"))),
             ("site/_headers has a rule for a flat name that is not hosted", "fff", published(header_rule),
-             ((0, "", 1, "site/_headers has a /downloads/cleanlanguage-flat-1.0.16.zip rule, but no such file is "
-                         "hosted under site/downloads/."),) * 3),
+             ((1, "site/_headers names the file cleanlanguage-flat-1.0.16.zip, but SKILL.md says 1.0.14 and "
+                  "site/downloads/ holds no such file; a run of tools/set-release-links.py removes a rule whose path "
+                  "line is /downloads/cleanlanguage-flat-1.0.16.zip or "
+                  "/downloads/cleanlanguage-flat-1.0.16.zip.sha256, and any other place in site/_headers is "
+                  "corrected by hand",
+               1, "site/_headers has a /downloads/cleanlanguage-flat-1.0.16.zip rule, but no such file is "
+                  "hosted under site/downloads/."),) * 3),
             ("site/_redirects names a flat path", "fff",
              published(lambda: self.pair_redirects("1.0.14", extra=f"/flat /downloads/{flat} 302\n")),
              (check_9_alone(f"site/_redirects holds the line '/flat /downloads/{flat} 302', which names a flat zip; no "
@@ -4590,6 +4756,215 @@ class HostedFlatStatesTest(unittest.TestCase):
             self.assertNotIn(absent.format(name), output)
             self.assertIn(f"  - site/downloads/{name} is hosted, but version 1.0.14 is below 1.0.15, the first "
                           "version hosted with a flat zip; remove the file\n", output)
+
+
+class EveryFileTest(unittest.TestCase):
+    """Checks 1, 2, 3 and 6 on the files under site/ that are no page: every regular file is read but an entry of
+    site/downloads/ whose whole name is a file name of a hosted family; a file that is not UTF-8 is searched as
+    bytes unless its name ends .html or has no ending and does not start with a dot; the plugin zip's name and the
+    flat zip's are held outside pages, in site/_headers only while no entry of that name is hosted; and a finding
+    in a file that neither tool of the closing advice writes says so. On the fixture of ReleaseSourceTest (SKILL.md
+    1.0.14), with the flat cases planted as HostedFlatStatesTest plants them."""
+
+    NAMES = ReleaseSourceTest.NAMES
+    setUp = ReleaseSourceTest.setUp
+    tearDown = ReleaseSourceTest.tearDown
+    write = staticmethod(ReleaseSourceTest.write)
+    run_gate = ReleaseSourceTest.run_gate
+    downloads = HostedPluginTest.downloads
+    pre_tag = HostedPluginTest.pre_tag
+    add_latest = HostedPluginTest.add_latest
+    zips = staticmethod(HostedPairTest.zips)
+    host_pair = HostedPairTest.host_pair
+    set_current = HostedPairTest.set_current
+    pair_redirects = HostedPairTest.pair_redirects
+    publish = HostedPairTest.publish
+    paired = HostedPairTest.paired
+    plant = HostedFlatStatesTest.plant
+    host_flat = HostedFlatStatesTest.host_flat
+
+    @staticmethod
+    def names(relative: str, name: str) -> str:
+        """The finding for name, a zip of another version, in the file at relative, without what may follow it."""
+        return f"  - {relative} names the file {name}, but SKILL.md says 1.0.14"
+
+    @staticmethod
+    def note(relative: str) -> str:
+        """The end of a finding in the file at relative, which neither tool of the closing advice writes."""
+        return (f"; neither tools/set-release-links.py nor tools/build-site.py writes {relative}, so the advice "
+                f"below does not correct it: correct {relative} by hand, or correct the source that the tool that "
+                f"writes {relative} copies it from\n")
+
+    @staticmethod
+    def unhosted(name: str) -> str:
+        """The finding for name, a zip of another version that site/downloads/ does not hold, in site/_headers."""
+        return (f"  - site/_headers names the file {name}, but SKILL.md says 1.0.14 and site/downloads/ holds no such "
+                f"file; a run of tools/set-release-links.py removes a rule whose path line is /downloads/{name} or "
+                f"/downloads/{name}.sha256, and any other place in site/_headers is corrected by hand\n")
+
+    def assert_named(self, relative: str, name: str) -> None:
+        """The gate fails and names name in the file at relative in 1 line, with the note of that file."""
+        code, output = self.run_gate()
+        self.assertEqual(code, 1, output)
+        self.assertEqual([line + "\n" for line in output.split("\n") if "names the file" in line],
+                         [self.names(relative, name) + self.note(relative)])
+
+    def test_an_old_name_in_a_file_of_any_ending_fails(self):
+        # The skill zip's name of another version fails in a file of any ending, in a file whose name starts with
+        # a dot and in a file below a folder whose name does; the name of the SKILL.md version passes there.
+        for relative in ("downloads/cleanlanguage-instructions.md", "robots.txt", "sitemap.xml",
+                         ".well-known/security.txt", ".htaccess", "page.htm", "app.js"):
+            with self.subTest(relative):
+                self.tearDown()
+                self.setUp()
+                self.write(gate.SITE_ROOT / relative, "Download cleanlanguage-1.0.14.zip\n")
+                code, output = self.run_gate()
+                self.assertEqual(code, 0, output)
+                self.write(gate.SITE_ROOT / relative, "Download cleanlanguage-1.0.13.zip\n")
+                self.assert_named(f"site/{relative}", "cleanlanguage-1.0.13.zip")
+
+    def test_a_file_that_is_not_utf8_is_searched(self):
+        # A file that is not UTF-8 passes while it holds no name and fails on a name of another version, read in
+        # its bytes; a file whose name starts with a dot passes too; a file with no ending is refused (exit 3), as
+        # a page is.
+        font = gate.SITE_ROOT / "font.woff2"
+        font.write_bytes(b"\xff\xfe\x00wOF2")
+        code, output = self.run_gate()
+        self.assertEqual(code, 0, output)
+        font.write_bytes(b"\xff\xfe\x00wOF2 cleanlanguage-1.0.13.zip \xff")
+        self.assert_named("site/font.woff2", "cleanlanguage-1.0.13.zip")
+        font.unlink()
+        (gate.SITE_ROOT / ".DS_Store").write_bytes(b"\x00\x00\x00\x01Bud1\xff\xfe")
+        code, output = self.run_gate()
+        self.assertEqual(code, 0, output)
+        (gate.SITE_ROOT / "CNAME").write_bytes(b"cleanlanguage.ai\xff\n")
+        code, output = self.run_gate()
+        self.assertEqual(code, 3, output)
+        self.assertIn("check-release-links: site/CNAME could not be read: 'utf-8' codec can't decode byte 0xff",
+                      output)
+
+    def test_a_utf8_file_is_read_as_text(self):
+        # A file that is UTF-8 is read as UTF-8, not in its bytes: the tag of a release address in it is reported
+        # in its own letters.
+        address = URL.format(v="1.0.14").replace("/v1.0.14/", "/và/")
+        self.write(gate.SITE_ROOT / "x.md", f"[the zip]({address})\n")
+        code, output = self.run_gate()
+        self.assertEqual(code, 1, output)
+        self.assertIn("  - site/x.md uses tag và for version 1.0.14" + self.note("site/x.md"), output)
+
+    def test_a_hosted_family_file_is_not_read(self):
+        # The paired pre-tag window of 1.0.14 with the pair of 1.0.12 kept, each version hosted with its flat zip
+        # (1.0.12 planted): each of the 6 sidecars under site/downloads/ names a zip of another version than
+        # SKILL.md, and none is read. A file of the same name in another folder is read, and its name fails.
+        self.plant("1.0.12")
+        self.pre_tag()
+        for version in ("1.0.12", "1.0.13"):
+            self.host_pair(version)
+            self.host_flat(version)
+        self.set_current("1.0.13")
+        self.pair_redirects("1.0.13", checksum=HostedPairTest.SIDECAR)
+        code, output = self.run_gate()
+        self.assertEqual(code, 0, output)
+        for name in ("cleanlanguage-1.0.13.zip", "cleanlanguage-plugin-1.0.13.zip", "cleanlanguage-flat-1.0.13.zip"):
+            with self.subTest(name):
+                copy = gate.SITE_ROOT / "old" / f"{name}.sha256"
+                self.write(copy, (self.downloads() / f"{name}.sha256").read_text(encoding="utf-8"))
+                self.assert_named(f"site/old/{name}.sha256", name)
+                copy.unlink()
+
+    def test_an_old_plugin_or_flat_zip_name_fails_outside_the_hosted_side_files(self):
+        # The plugin zip's name and the flat zip's of another version fail in a file with no ending, in a baseline
+        # file and in a hosted instructions file. The plugin-only pre-tag window, whose SHA256SUMS and plugin
+        # latest line name the plugin zip of 1.0.13, still passes: those 2 files are not searched for the name.
+        for relative in ("CNAME", "assets/baseline/LICENSE", "downloads/cleanlanguage-instructions.md"):
+            for name in ("cleanlanguage-plugin-1.0.13.zip", "cleanlanguage-flat-1.0.13.zip"):
+                with self.subTest(relative, name=name):
+                    self.tearDown()
+                    self.setUp()
+                    self.write(gate.SITE_ROOT / relative, name.replace("1.0.13", "1.0.14") + "\n")
+                    code, output = self.run_gate()
+                    self.assertEqual(code, 0, output)
+                    self.write(gate.SITE_ROOT / relative, name + "\n")
+                    self.assert_named(f"site/{relative}", name)
+        self.tearDown()
+        self.setUp()
+        self.pre_tag()
+        HostedPluginTest.host(self, "1.0.13", OTHER)
+        code, output = self.run_gate()
+        self.assertEqual(code, 0, output)
+
+    def test_a_plugin_or_flat_zip_name_in_headers_names_a_hosted_file(self):
+        # site/_headers of the published paired state of 1.0.14, hosted with its flat zip (1.0.13 planted), names
+        # a plugin zip and a flat zip of 1.0.13 in a comment and in a value under /downloads/*, which check 7 does
+        # not hold to a hosted file: each name fails while site/downloads/ holds no entry of it, and the gate passes
+        # once the pair of 1.0.13 is kept with its flat zip.
+        self.plant("1.0.13")
+        plugin, flat = "cleanlanguage-plugin-1.0.13.zip", "cleanlanguage-flat-1.0.13.zip"
+        for label, text in (("a comment", f"# was {plugin} and {flat}\n/*\n  X-Frame-Options: DENY\n"),
+                            ("a value", f"/downloads/*\n  Link: </downloads/{plugin}>, </downloads/{flat}>\n")):
+            with self.subTest(label):
+                self.tearDown()
+                self.setUp()
+                self.paired()
+                self.host_flat("1.0.14")
+                code, output = self.run_gate()
+                self.assertEqual(code, 0, output)
+                self.write(gate.SITE_ROOT / "_headers", text)
+                code, output = self.run_gate()
+                self.assertEqual(code, 1, output)
+                self.assertEqual([line + "\n" for line in output.split("\n") if "names the file" in line],
+                                 [self.unhosted(plugin), self.unhosted(flat)])
+                self.host_pair("1.0.13")
+                code, output = self.run_gate()
+                self.assertEqual(code, 1, output)
+                self.assertEqual([line + "\n" for line in output.split("\n") if "names the file" in line],
+                                 [self.unhosted(flat)])
+                self.host_flat("1.0.13")
+                code, output = self.run_gate()
+                self.assertEqual(code, 0, output)
+
+    def test_the_hand_note_is_on_no_page_and_no_file_that_a_tool_writes(self):
+        # A finding on a page, in the stylesheet that the generator writes and in site/_redirects, which the writer
+        # writes, carries no note that the file is corrected by hand. site/deep/assets/site.css carries it, unless
+        # /deep/ is the base of a staged draft; with a base that the generator refuses, it carries it.
+        for relative in ("old/index.html", "assets/site.css"):
+            with self.subTest(relative):
+                self.tearDown()
+                self.setUp()
+                self.write(gate.SITE_ROOT / relative, "cleanlanguage-1.0.13.zip\n")
+                code, output = self.run_gate()
+                self.assertEqual(code, 1, output)
+                self.assertIn(self.names(f"site/{relative}", "cleanlanguage-1.0.13.zip") + "\n", output)
+                self.assertNotIn("by hand", output)
+        self.tearDown()
+        self.setUp()
+        self.write(gate.SITE_ROOT / "deep/assets/site.css", "cleanlanguage-1.0.13.zip\n")
+        self.assert_named("site/deep/assets/site.css", "cleanlanguage-1.0.13.zip")
+        self.write(gate.REPO_ROOT / "site-src/site.json", '{"base": "/deep/"}')
+        code, output = self.run_gate()
+        self.assertEqual(code, 1, output)
+        self.assertIn(self.names("site/deep/assets/site.css", "cleanlanguage-1.0.13.zip") + "\n", output)
+        self.assertNotIn("by hand", output)
+        # With a base that out_dir_for of tools/build-site.py refuses, though strip("/") of it gives deep, the
+        # finding in site/deep/assets/site.css carries the note.
+        generator_spec = importlib.util.spec_from_file_location("build_site_for_hand_note", gate.GENERATOR)
+        generator = importlib.util.module_from_spec(generator_spec)
+        generator_spec.loader.exec_module(generator)
+        self.assertEqual(generator.out_dir_for("/deep/"), Path("site/deep"))
+        for base in ("/deep", "deep/", "deep", "//deep//"):
+            with self.subTest(base):
+                with self.assertRaises(generator.Unreadable):
+                    generator.out_dir_for(base)
+                self.write(gate.REPO_ROOT / "site-src/site.json", json.dumps({"base": base}))
+                self.assert_named("site/deep/assets/site.css", "cleanlanguage-1.0.13.zip")
+        self.tearDown()
+        self.setUp()
+        self.paired()
+        self.pair_redirects("1.0.14", extra="/old " + URL.format(v="1.0.13") + " 302\n")
+        code, output = self.run_gate()
+        self.assertEqual(code, 1, output)
+        self.assertIn("  - site/_redirects links at version 1.0.13, but SKILL.md says 1.0.14\n", output)
+        self.assertNotIn("by hand", output)
 
 
 class LatchTest(unittest.TestCase):
@@ -5277,7 +5652,7 @@ class PairedWriterTest(unittest.TestCase):
                               flags=re.M)
         self.assertEqual(found, 1)
         skill.write_text(text, encoding="utf-8")
-        for version in (alias, "0" + self.next, major_minor, self.next + ".0"):
+        for version in (alias, "0" + self.next, major_minor, self.next + ".0", self.next + "."):
             self.assertIsNone(writer.version_key(version))
             self.assert_refused_unchanged(
                 ["--version", version, "--checksum", ZEROS, "--date", "2026-12-13"],
