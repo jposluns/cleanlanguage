@@ -501,7 +501,7 @@ class Rejects(unittest.TestCase):
 
     def test_record_nul_in_path(self):
         # A NUL in a declared record path is the load-bearing case: it would raise inside the hook's
-        # orch_resume_barrier realpath walk (aiqt_hooks.py:33588) on a PreToolUse event, and that
+        # orch_resume_barrier realpath walk (aiqt_hooks.py:33590) on a PreToolUse event, and that
         # dispatcher fails closed exit 2 on a handler crash. The gate rejects it here.
         self._reject({"version": 1, "record": {"findings": "/opt/x/find" + chr(0) + "ings.md"}})
 
@@ -976,8 +976,8 @@ class Rejects(unittest.TestCase):
             # The mode judged is that of the RESOLVED file, not of the declared name: a symbolic link
             # named python3.12 to that 0644 file is refused by the same rule, and the refusal names the
             # resolved file. lstat of a link reports the link's own mode, which carries execute bits on
-            # Linux (0777), so a gate that read the mode of the declared name with lstat would accept
-            # this link.
+            # Linux (0777), so a gate that read only the execute bits of the declared name with
+            # lstat would accept this link.
             link = _make_exe(d, "python3.12", str(impostor))
             with self.subTest(argv0="a link to the 0644 file"):
                 self._assert_enum_rejected_by([link, "-I", "tools/x.py", "/opt/x/private/backlog.md"],
@@ -2245,12 +2245,12 @@ class ControlCharacterMessages(unittest.TestCase):
     # The absence, cannot-stat, not-valid-JSON, and OK messages formatted the path with plain {},
     # so a control character in the operand reached stdout or stderr raw (a CR there could forge a
     # log line, and an ESC could carry a terminal control sequence). Every message that names the
-    # path must escape it when it is unsafe to echo; a control-free path keeps its verbatim
+    # path must escape it when it is unsafe to echo; a safe path keeps its verbatim
     # spelling. This file pins that unquoted spelling for the OK message only, in
     # test_control_free_messages_keep_verbatim_spelling. It is not pinned for the other messages
     # that can name such a path: absence, cannot-stat, present but unreadable, not a regular file, not
     # valid UTF-8, not valid JSON, and top level must be a JSON object. A gate that quoted the
-    # path in any of those for a control-free path would pass this file.
+    # path in any of those for a safe path would pass this file.
     def _run_and_require_escaped(self, operand):
         r = subprocess.run([sys.executable, "-I", str(VALIDATOR), str(operand)],
                            capture_output=True, text=True)

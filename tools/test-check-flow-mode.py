@@ -263,7 +263,7 @@ code_form() must not rewrite, a row of a PARAGRAPHS bound together with a second
 an annotated assignment, bound to a tuple or bound inside a function, a row of a list bound to
 an attribute named PARAGRAPHS, to another name or to a longer name that starts with PARAGRAPHS,
 a row that is a list or a row of 4 items, or in a third item of a row of PARAGRAPHS that is a
-name, a number, or 63 or 65 hexadecimal digits. So a code_form() that
+name, a number, 63 or 65 hexadecimal digits, or 64 lowercase letters after f. So a code_form() that
 fails 1 of those rows fails the case. Each row is evidence for its own edit only: a code_form()
 that hides or keeps only what no row edits passes, such as one that also removes a string first
 in the body of an except clause or of an async for. The same case finds, in the
@@ -1072,6 +1072,9 @@ FORM_PAIRS = [
     ("65 hexadecimal digits as the third item of a row of PARAGRAPHS changed",
      b"PARAGRAPHS = [(\"a\", \"b\", \"" + b"1" * 65 + b"\")]\n",
      b"PARAGRAPHS = [(\"a\", \"b\", \"" + b"1" * 64 + b"2\")]\n", False),
+    ("64 lowercase letters after f as the third item of a row of PARAGRAPHS changed",
+     b"PARAGRAPHS = [(\"a\", \"b\", \"" + b"g" * 64 + b"\")]\n",
+     b"PARAGRAPHS = [(\"a\", \"b\", \"" + b"h" * 64 + b"\")]\n", False),
 ]
 # The constants whose values a registry entry may name as the domain that its driver tries.
 # PASS stands for the constant count of pinned paragraphs, which the pass line spells.
@@ -1411,9 +1414,11 @@ def code_digest(source):
 
 
 def paragraph_digests(source):
-    """The third item of each row of the list that source, the bytes of the check, binds to
-    PARAGRAPHS at its top level, read from its syntax tree, so no other value of the check is
-    among them."""
+    """The third item of each row of the value of the 1 statement of the module's body of source,
+    the bytes of the check, that is an assignment statement without an annotation, not an
+    augmented assignment, with the name PARAGRAPHS as its only target, read from its syntax tree,
+    so no other value of the check is among them; with no such statement or more than 1 it raises
+    ValueError."""
     table, = [node.value for node in ast.parse(source).body if isinstance(node, ast.Assign)
               and [ast.unparse(target) for target in node.targets] == ["PARAGRAPHS"]]
     return [ast.literal_eval(row.elts[2]) for row in table.elts]

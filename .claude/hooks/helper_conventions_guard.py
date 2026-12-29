@@ -365,6 +365,8 @@ Form 1, dispatch capture read:
 - 560: capture-shaped-word over-deny: a dispatch write after a load read by head and not by cat
 - 561: capture-shaped-word over-deny: a dispatch write whose brief lies in a subfolder
 - 562: capture-shaped-word over-deny: a dispatch write with an absolute path of its dispatcher
+- 564: a wc list read with a tab before its option
+- 565: a wc list read with a tab between its option and a capture path
 
 Form 2, pristine execution:
 
@@ -573,6 +575,7 @@ Known residuals, the cases labelled KNOWN_RESIDUAL (case number: description):
 - 533: scope limit: an allow-shape write under a name in use, which empties the capture and log
 - 535: scope limit: a bare truncation of a capture, the colon command with a redirect into it
 - 556: scope limit: a redirect that replaces a user settings file
+- 563: unlisted-word under-deny: a gnuwc that reads its file list from a capture file
 
 <!-- generated from the case labels: end -->
 """

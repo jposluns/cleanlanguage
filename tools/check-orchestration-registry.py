@@ -351,9 +351,9 @@ def _display(path):
     # to 0x1f, or 0x7f to 0x9f), format (any character of category Cf), line or paragraph
     # separator (U+2028, U+2029), or surrogate character is
     # repr-escaped instead, the same spelling the operand refusals in main() print with {!r}.
-    # Formatted with plain {}, a crafted
-    # operand puts raw terminal control bytes (or a CR that can forge a log line) into gate stdout
-    # and stderr, and a lone surrogate crashes print or, on a surrogateescape stream, leaves as a raw byte.
+    # Formatted with plain {}, a crafted operand puts raw terminal control bytes (or a CR that can
+    # forge a log line) into gate stdout and stderr, and a lone surrogate crashes print on a strict
+    # stream; under surrogateescape 0xDC80 to 0xDCFF leave as raw bytes and the others crash it too.
     text = str(path)
     return repr(text) if _has_display_unsafe_char(text) else text
 
@@ -1262,8 +1262,9 @@ def main(argv):
     # The three absence-refusing shape rules below are purely TEXTUAL here: none of them calls
     # lstat. A rule that looked at the operand itself and let validate() lstat it again would read
     # an operand present at its own look but removed before validate()'s as an absent optional
-    # registry with exit 0 (check-then-use). Presence is decided by the single lstat in validate(),
-    # which receives the shape-specific refusal text and fails with it on FileNotFoundError instead
+    # registry with exit 0 (check-then-use). Presence is decided by the single lstat of the operand
+    # in validate(), which receives the shape-specific refusal text and fails with it on
+    # FileNotFoundError instead
     # of passing the operand as absent; a present operand, and a present-but-faulting one (any other
     # OSError), reach the verdicts and messages validate() gives any path. Rule precedence is the
     # order of the chain below: relative beats trailing beats "..".

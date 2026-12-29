@@ -97,8 +97,9 @@ other than through INTERPRETER_MODULES, code run in this process by a route that
 events exec, function.__new__ and object.__setattr__, a doctor loaded in this process whose refusal
 text is not a string constant of its code, and a case that replaces a built-in, replaces with native
 code a function that the recorder's launch calls, rebinds or changes what the registration and the
-cleanup read (REFUSAL_PREFIXES, _register_refusal, refusal_outputs and its lists), or gives an object
-that is not running the state by which unittest marks a running case (_outcome). A
+cleanup read (REFUSAL_PREFIXES, _register_refusal, refusal_outputs and its lists), gives an object
+that is not running the state by which unittest marks a running case (_outcome), or catches the
+AssertionError of a run with no running case. A
 secondary source probe flags a string literal of this file that holds a part
 of such a refusal outside assert_refusal, the arguments that name the path in a call of it, and the
 tables that word the refusal: a piece of the literal that lines up with a stretch of the refusal line,
@@ -4215,11 +4216,13 @@ def assert_refusal(case, stdout, site, label, path, made):
     """Assert that stdout holds the doctor's whole refusal of the special file at path, of type made,
     at the pre-check site site, as 1 line: exactly "cannot evaluate: the <label> <path> is not a
     regular file (it is a <made>); " and then exactly expected_tail(site), to the end of the line.
-    label is the doctor's name for the path, which every caller gives. Once the line holds, stdout is
+    label is the doctor's name for the path, which every caller gives. stdout must hold REFUSAL_PREFIX
+    nowhere else, so no other pre-check refusal stands beside the line. Once the line holds, stdout is
     marked as checked, so the cleanup of run_doctor_recorded does not fail the case for it."""
     head = "cannot evaluate: the {} {} is not a regular file (it is a {}); ".format(label, path, made)
     lines = [line for line in stdout.split("\n") if line.startswith(head)]
-    case.assertEqual(len(lines), 1, "site {}: no single refusal of {} in {!r}".format(site, path, stdout))
+    case.assertEqual((len(lines), stdout.count(REFUSAL_PREFIX)), (1, 1),
+                     "site {}: no single refusal of {} in {!r}".format(site, path, stdout))
     assert_open_wording(case, site, lines[0][len(head):])
     refusal_outputs(case)[1].append(stdout)
 
@@ -4278,8 +4281,8 @@ def assert_barrier_refusal(case, stdout, path, made=None, line=None):
 # loaded in this process whose refusal text is not a string constant of its code, and a case that
 # replaces a built-in, replaces with native code a function that the recorder's launch calls, rebinds or
 # changes what the registration and the cleanup read (REFUSAL_PREFIXES, _register_refusal,
-# refusal_outputs and its lists), or gives an object that is not running the state by which unittest
-# marks a running case (_outcome).
+# refusal_outputs and its lists), gives an object that is not running the state by which unittest
+# marks a running case (_outcome), or catches the AssertionError of a run with no running case.
 REFUSAL_PREFIX = "cannot evaluate: "
 BARRIER_REFUSAL_PREFIX = "barrier: cannot be recorded before the audit at "
 AUDIT_REFUSAL_PREFIXES = ("barrier: cannot be read back from ", "barrier: NOT rewritten by this audit (",
@@ -4541,7 +4544,8 @@ def _admit(event, args, launch_events=LAUNCH_EVENTS, prefixes=REFUSAL_PREFIXES,
         if frames != ():
             raise RuntimeError("{} outside run_doctor_recorded, the only launcher of this file".format(event))
         return
-    if event == "import" and args and args[0] in interpreter_modules:
+    if event == "import" and args and isinstance(args[0], str) \
+            and args[0].rpartition(".")[2] in interpreter_modules:
         raise RuntimeError("a load of {}, which makes a subinterpreter that the audit hook of this file "
                            "does not see".format(args[0]))
     code = None
@@ -6415,8 +6419,8 @@ class DoctorRefusalCoverage(unittest.TestCase):
     subinterpreter that native code makes other than through INTERPRETER_MODULES, code run in this
     process by a route that raises none of the 3 events, refusal text that is not a string constant,
     and a case that replaces a built-in, replaces with native code a function that the recorder's
-    launch calls, changes what the registration and the cleanup read, or gives an object that is not
-    running the state of a running case."""
+    launch calls, changes what the registration and the cleanup read, gives an object that is not
+    running the state of a running case, or catches the AssertionError of a run with no running case."""
 
     # The prefixes as the module writes them out, so that a prefix dropped from REFUSAL_PREFIXES fails.
     PREFIXES = (REFUSAL_PREFIX, BARRIER_REFUSAL_PREFIX) + AUDIT_REFUSAL_PREFIXES
@@ -6485,6 +6489,21 @@ class DoctorRefusalCoverage(unittest.TestCase):
                                                                            recorder.co_filename))
             with self.assertRaisesRegex(RuntimeError, "outside run_doctor_recorded"):
                 namespace["run_doctor_recorded"](None, plain, capture_output=True, timeout=60)
+        for owner, name in ((subprocess, "run"), (subprocess.Popen, "__init__"),
+                            (subprocess.Popen, "_execute_child"), (subprocess.Popen, "_posix_spawn")):
+            with self.subTest(launch="an equal copy of " + name):
+                real = getattr(owner, name)
+                copy = types.FunctionType(real.__code__.replace(), real.__globals__, real.__name__,
+                                          real.__defaults__, real.__closure__)
+                copy.__kwdefaults__ = real.__kwdefaults__
+                self.assertTrue(copy.__code__ == real.__code__ and copy.__code__ is not real.__code__,
+                                "not an equal copy")
+                setattr(owner, name, copy)
+                try:
+                    with self.assertRaisesRegex(RuntimeError, "outside run_doctor_recorded"):
+                        run_doctor_recorded(self, plain, capture_output=True, text=True, timeout=60)
+                finally:
+                    setattr(owner, name, real)
         # A subinterpreter has audit hooks of its own, so _admit would see neither a process that it
         # starts nor code that it runs: the load of each module that can make one is refused, the list
         # written out, so that a module dropped from INTERPRETER_MODULES fails, and none of them was
@@ -6495,6 +6514,11 @@ class DoctorRefusalCoverage(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "makes a subinterpreter"):
                     __import__(name)
                 self.assertNotIn(name, sys.modules)
+        for name in ("x._interpreters", "x.y._testcapi", "x._testinternalcapi"):
+            with self.subTest(subinterpreter=name):
+                with self.assertRaisesRegex(RuntimeError, "makes a subinterpreter"):
+                    sys.audit("import", name, None, None, None, None)
+        sys.audit("import", "_interpreters.x", None, None, None, None)
         # A launch raises more than 1 of these events (subprocess.run raises subprocess.Popen and then
         # os.posix_spawn, or _posixsubprocess.fork_exec where posix_spawn cannot serve), so each event is
         # also raised alone here, the list written out, so that an event dropped from LAUNCH_EVENTS
@@ -6578,7 +6602,8 @@ class DoctorRefusalCoverage(unittest.TestCase):
 
         nested = "def outer():\n    def f(x):\n        {}\n    return f\n"
         forms = (("print", "print({!r} + x)"), ("tuple", "return x in ({!r}, 'y')"),
-                 ("frozenset", "return x in {{{!r}, 'y'}}"), ("slice", "return x[{!r}:]"))
+                 ("frozenset", "return x in {{{!r}, 'y'}}"), ("slice", "return x[{!r}:]"),
+                 ("slice stop", "return x[:{!r}]"), ("slice step", "return x[::{!r}]"))
         runs = (("exec", lambda code: exec(code, {})),
                 ("function", lambda code: types.FunctionType(code, {})),
                 ("__code__", lambda code: setattr(target, "__code__", code)))
@@ -6749,6 +6774,11 @@ class DoctorRefusalCoverage(unittest.TestCase):
                 run_doctor_recorded(inner, argv, capture_output=True, text=True, timeout=60)
                 assert_refusal(inner, first.stdout, "scope.lease", "declared lease.path", "/x", "directory")
 
+            def test_refusal_beside(inner):
+                r = run_doctor_recorded(inner, argv[:-1] + [inner.printed], capture_output=True, text=True,
+                                        timeout=60)
+                assert_refusal(inner, r.stdout, "scope.lease", "declared lease.path", "/x", "directory")
+
         # The failures that each case gives, in order, each by a part of its message.
         cleanup = "neither assert_refusal nor assert_barrier_refusal checked as a whole line"
         for name, failures in (("test_whole", ()), ("test_holder", (cleanup,)), ("test_literal", (cleanup,)),
@@ -6763,6 +6793,18 @@ class DoctorRefusalCoverage(unittest.TestCase):
                 self.assertEqual(result.errors, [])
                 self.assertEqual(len(result.failures), len(failures), result.failures)
                 for (_test, text), wanted in zip(result.failures, failures):
+                    self.assertIn(wanted, text)
+        second = line.replace(" /x ", " /y ")
+        for order, printed in (("twice", line + "\n" + line), ("other before", second + "\n" + line),
+                               ("other after", line + "\n" + second),
+                               ("other in JSON", line + "\n" + json.dumps({"out": second}))):
+            with self.subTest(refusal=order):
+                Probe.printed = printed
+                result = unittest.TestResult()
+                Probe("test_refusal_beside").run(result)
+                self.assertEqual(result.errors, [])
+                self.assertEqual(len(result.failures), 2, result.failures)
+                for (_test, text), wanted in zip(result.failures, ("no single refusal", cleanup)):
                     self.assertIn(wanted, text)
         # The refusal must be the only line of stdout that starts with "barrier: ", for each form in which
         # a case gives it (by its type, as the whole line, as a pattern), with another such line before it
