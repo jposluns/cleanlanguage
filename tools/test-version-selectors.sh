@@ -12,7 +12,9 @@
 # straight to the extractor (a file path, or a pipe that it reads to the end),
 # there is no early-quit sed and so no SIGPIPE on a large file, and the shell
 # sites no longer strip NUL: they now agree with the Python gates BYTE FOR BYTE,
-# including on the 2 NUL cases the previous shell-only form got wrong.
+# including on the 2 NUL cases the previous shell-only form got wrong, but for
+# an X.Y.Z that is not in canonical form, such as 01.0.14:
+# tools/check-release-links.py refuses it (exit 3), the extractor reads it.
 #
 # The 3 selector sites, which hold those 4 reads:
 #   1. tools/release-dry-run.sh              (git "${git_off[@]}" show HEAD:SKILL.md | skill-version.py)
@@ -40,7 +42,7 @@
 #      that block is run.
 #   C. Every fixture's expected value is computed by a Python oracle that applies
 #      the gates' own universal-newline read and VERSION_LINE / SKILL_VERSION
-#      regexes, so the sites are pinned to the gates' rule, not to hardcoded
+#      regexes, so the sites are pinned to those patterns, not to hardcoded
 #      numbers.
 #   D. Exit status is captured EXPLICITLY and asserted, so a crash (an injected
 #      SIGPIPE 141, say) that leaves empty output can never be mistaken for a
@@ -169,7 +171,7 @@ done
 assert_eq "structural: each of the ${#structural_checks[@]} checks ran once for each of the ${#skillver_count[@]} sites" \
   "" "${structural_wrong}"
 
-# --- The gates' own rule, as a Python oracle ---------------------------------
+# --- The gates' own patterns, as a Python oracle -----------------------------
 # Reads the file with universal newlines (newline=None), exactly as Path.read_text
 # does in check-release-links.py / check-release-checksum-live.py, then applies the
 # gates' VERSION_LINE and SKILL_VERSION patterns verbatim. Prints the version, or
