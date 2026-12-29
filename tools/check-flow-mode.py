@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check /flow's mode text and 7 pinned rule paragraphs for a literal regression.
+"""Check /flow's mode text and 8 pinned rule paragraphs for a literal regression.
 
 .claude/commands/flow.md tells an orchestrator session how to read the host's mode record. The
 only writer of that record, orch-set-mode, writes exactly 2 values, attended-autonomous and
@@ -7,7 +7,7 @@ unattended, and .claude/hooks/ask_mode_guard.py names the same 2. A session that
 that names another value, or that reads a missing record as "attended", can put a blocking
 question to a host that nobody attends. flow.md also states rules that the maintainer's decisions
 and the coordinator's rulings set and that a later edit could revert unseen. This check is a
-literal regression check of 10 things in flow.md, not a reading of what its sentences mean. It
+literal regression check of 11 things in flow.md, not a reading of what its sentences mean. It
 fails when any of them is missing:
 
 - exactly 1 line is a MODE line, a line whose first characters are "- MODE (", closed or not; that
@@ -31,11 +31,11 @@ fails when any of them is missing:
 - the file must hold the sentence that an absent mode record is read as unattended, in the words
   "reads an absent mode record as unattended" or "an absent mode record is read as unattended",
   in any letter case and matched across line breaks;
-- each of the 7 paragraphs of flow.md that PARAGRAPHS names, all outside the mode section and
+- each of the 8 paragraphs of flow.md that PARAGRAPHS names, all outside the mode section and
   not every paragraph that holds rule text, must be in the file once and unchanged: the
   header, the cycle steps (cycle step 4,
-  GRADE, among them), the seeding paragraph, FAILED LEG (the count of the decisions of its whole-line
-  rule among its text), the OPENAI ROLE LIMIT, the tiers paragraph and
+  GRADE, among them), the seeding paragraph, the GEMINI ROLE LIMIT, FAILED LEG (the count of the
+  decisions of its whole-line rule among its text), the OPENAI ROLE LIMIT, the tiers paragraph and
   VERIFIER DIVERSITY. A line ends at a line feed, a carriage return, or a carriage return and a
   line feed, as Python's universal newlines read a file, and the check splits standard input by
   the same rule; no other character ends a line. White space is what Python's str.isspace()
@@ -55,7 +55,7 @@ fails when any of them is missing:
   so the part that keeps the opening text has another sha256, or, when the blank line is inside
   the opening text, no paragraph starts with that text. So the white space between 2 words,
   inside the opening text too, may change in amount and kind only while it holds at least 1
-  character and at most 1 line end. That is the cost of this contract: every edit of these 7
+  character and at most 1 line end. That is the cost of this contract: every edit of these 8
   paragraphs that changes more than the white space between their words or after their last
   word, meant or not, fails this check, and so does a blank line put inside 1 of them. When the
   edited paragraph is still found once, the check reports that it has changed until the
@@ -105,7 +105,7 @@ a closed standard input included, or that is not UTF-8, gives 1 line, which name
 way and gives the reason that Python gives for the failed read or decode. More than 1 argument
 gives 1 line, the usage line, which names no text and does not start with "FAIL: ".
 
-Residual: the check reads text literally. Text outside the 7 pinned paragraphs is not pinned, and
+Residual: the check reads text literally. Text outside the 8 pinned paragraphs is not pinned, and
 an edit there fails only in these ways: a MODE line test fails, as when a line there starts with
 "- MODE (", which makes it a second MODE line; a line there holds a bare "attended" outside the
 text that the bare "attended" test skips as quoted; the absent-rule sentence is no longer in the
@@ -140,7 +140,7 @@ its sha256 unchanged when the white space after its last word changes, and when 
 between 2 of its words, inside its opening text too, changes in amount or kind and holds at least
 1 character and at most 1 line end; the mode tests read its lines as they read any other line. A
 mention of an opening text inside another paragraph, not at its start, passes. A paragraph
-elsewhere that contradicts one of the 7, such as one that adds a fifth decision to the decisions of
+elsewhere that contradicts one of the 8, such as one that adds a fifth decision to the decisions of
 the whole-line rule, passes. An edit that leaves the paragraph found once clears the report that it
 has changed when it is committed with the paragraph's new sha256 in PARAGRAPHS, and an edit of its
 opening text clears its report when it is committed with the row's opening text and sha256 both
@@ -148,7 +148,7 @@ rewritten; either edit passes only when every other test passes too, and the cha
 diff is what shows it to a reviewer. A report of a number found, and the last line, give the
 length of what the check found, and a report of a line gives its line number or line range; the
 check's code bounds none of these numbers, but the test holds each only as far as it writes: up
-to 1000 MODE lines, 1006 paragraphs found and 1008 findings, and line numbers and line ranges of
+to 1000 MODE lines, 1007 paragraphs found and 1009 findings, and line numbers and line ranges of
 up to 6 digits. No finite suite can try every number, so a larger number rests on reading the
 code.
 tools/test-check-flow-mode.py holds a case for each verdict named in this docstring.
@@ -179,7 +179,7 @@ ABSENT_RULE = re.compile(r"(?i)\breads an absent mode record as unattended\b"
 LINE_END = re.compile(r"\r\n|\r|\n")
 WHITE_SPACE = re.compile(r"\s+")
 
-# The 7 pinned paragraphs of flow.md, all outside the mode section and not every paragraph that
+# The 8 pinned paragraphs of flow.md, all outside the mode section and not every paragraph that
 # holds rule text,
 # each with the name the report gives it, the text it starts with, and the sha256 of its text
 # with its white space collapsed. flow.md is the only copy of their text. Each sha256
@@ -187,13 +187,15 @@ WHITE_SPACE = re.compile(r"\s+")
 # an edit that leaves a paragraph found once is the 1-line update that the report gives.
 PARAGRAPHS = [
     ("the header", "INTERIM. This command's own inlined text",
-     "b9808e355be735a714a88b691c34f31dffde39231421f95200b049387b5fa93f"),
+     "03530403c9d582149c9fe90b75c1c77f3d7d238f37b461859f6e352df9803a18"),
     ("the cycle steps", "1. REFRESH: ",
      "3b4cece11253187064af8fd318e2fc241bfdaf1e3cc45df8670336ca697feff6"),
     ("the seeding paragraph", "Per item (the machine-local",
      "47cffeac68a4ce86e2c9fa0d6d8e1bed30289f2401f572efde9de96c9d3af7ec"),
+    ("the GEMINI ROLE LIMIT", "GEMINI ROLE LIMIT: ",
+     "6738c23b4e23b2961472184671dcf4c008e367acac57e846ee49da8935963517"),
     ("FAILED LEG", "FAILED LEG (every family, every tier):",
-     "50ed686e7642e305401eb54d3e1829a2023cdf8cfe033c732ec8552ad60029a9"),
+     "4c336be3b231211c22ae4d2465d1d59be1630d93ca99faccad53312241d69e2d"),
     ("the OPENAI ROLE LIMIT", "OPENAI ROLE LIMIT: ",
      "f0bb9ead9a3516f52a8b212bf6f0d59cfa089f5cbaac657984670e1a54202aec"),
     ("the tiers paragraph", "The tiers (light, substantive, and sensitive)",
