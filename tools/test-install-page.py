@@ -1555,8 +1555,8 @@ def button_cases() -> list[tuple]:
     value of hidden. Each states its whole set of problems: the 2 of rule e, on the card and on its h3; with the
     data-copy of the other block the 2 of rule d too; without its type or its class, with aria-pressed and with
     another class or type, where the button hides and is not the button of the gate's MAY_HIDE, that of rule j too;
-    and with hidden twice that of an attribute twice too. On a gate whose rule e compares only the names of the
-    attributes and the value of data-copy, each of the 5 fails. The attributes are written out here, not read from
+    and with hidden twice that of an attribute twice too. On a gate whose rule e compares each name of the
+    attributes once and the value of data-copy, each of the 5 fails. The attributes are written out here, not read from
     the gate, so that a change to the gate's BLOCK_BUTTONS fails a case."""
     cases: list[tuple] = []
     for name, other, block, heading, label in (
@@ -3255,12 +3255,12 @@ CASES = [
         both(edit(f"tools/{GATE.name}", '"<title><h1>Probe</h1></title>", 0)', '"<div><h1>Probe</h1></div>", 0)'),
              remove(INLINE_GATE)), (3, "reads markup inside a title otherwise")),
     ("an inline script", edit(PAGE, "</main>", "<script>alert(1)</script></main>"), 1),
-    ("I1: an application/x-javascript script",
+    ("an application/x-javascript script",
         edit(PAGE, "</main>", '<script type="application/x-javascript">alert(1)</script></main>'), 1),
-    ("I2B: src= inside another attribute's quoted value",
+    ("src= inside another attribute's quoted value",
         edit(PAGE, "</main>", "<script title='src=\"/install/\"'>alert(1)</script></main>"), 1),
-    ("I3: an event handler after a slash", edit(PAGE, "</main>", '<span/onclick="alert(1)">x</span></main>'), 1),
-    ("P2: a handler after a </noscript> inside an attribute", edit(PAGE, "</main>",
+    ("an event handler after a slash", edit(PAGE, "</main>", '<span/onclick="alert(1)">x</span></main>'), 1),
+    ("a handler after a </noscript> inside an attribute", edit(PAGE, "</main>",
         "<noscript><p title=\"</noscript><img src=x title='>' onerror=alert(1)>\"></p></noscript></main>"), 1),
     ("a script from another origin", edit(PAGE, "</head>", '<script src="https://example.com/x.js" defer></script>\n</head>'), 1),
     ("baseline.css without its version token", edit(PAGE, "baseline.css?v=", "baseline.css?x="), 1),
@@ -3379,22 +3379,22 @@ CASES = [
         "Cross-Origin-Opener-Policy: same-origin\n  Content-Security-Policy: default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval'"), 1),
     ("the site-wide policy allowing data: images", edit(HEADERS, "frame-ancestors 'none'" + NEXT_RULE,
         "frame-ancestors 'none'; img-src 'self' data:" + NEXT_RULE), 1),
-    ("H5: a lower-case header name on a wider site-wide policy",
+    ("a lower-case header name on a wider site-wide policy",
         edit(HEADERS, SITE_CSP, "  content-security-policy: default-src *" + NEXT_RULE), 1),
-    ("H6: a comment decoy above a wider site-wide policy", lambda root: (
+    ("a comment decoy above a wider site-wide policy", lambda root: (
         edit(HEADERS, SITE_LINE, f"# Content-Security-Policy: {SHARED_CSP}\n" + SITE_LINE)(root),
         edit(HEADERS, SITE_CSP, "  Content-Security-Policy: default-src *" + NEXT_RULE)(root))[-1], 1),
-    ("H7: an X-Content-Security-Policy decoy beside a wider site-wide policy",
+    ("an X-Content-Security-Policy decoy beside a wider site-wide policy",
         edit(HEADERS, SITE_CSP, f"  X-Content-Security-Policy: {SHARED_CSP}\n  Content-Security-Policy: default-src *" + NEXT_RULE), 1),
     ("an X-Content-Security-Policy line beside the shared policy",
         edit(HEADERS, SITE_CSP, f"  X-Content-Security-Policy: {SHARED_CSP}\n" + SITE_CSP), 1),
     ("the site-wide policy set twice", edit(HEADERS, SITE_CSP, f"  Content-Security-Policy: {SHARED_CSP}\n" + SITE_CSP), 1),
     ("the site-wide policy missing", edit(HEADERS, SITE_CSP, NEXT_RULE.lstrip("\n")), 1),
-    ("R3 L2 (P4): the /* rule detaching its own policy after setting it",
+    ("the /* rule detaching its own policy after setting it",
         edit(HEADERS, SITE_CSP, f"  Content-Security-Policy: {SHARED_CSP}\n  ! Content-Security-Policy" + NEXT_RULE), 1),
     ("the headers gate missing", lambda root: (root / "tools/check-headers.py").unlink(), 3),
     ("the inline-code gate missing", lambda root: (root / "tools/check-inline-code.py").unlink(), 3),
-    ("N3 (H1): /install/* detaching the policy", append(HEADERS, "\n/install/*\n  ! Content-Security-Policy\n"), 1),
+    ("/install/* detaching the policy", append(HEADERS, "\n/install/*\n  ! Content-Security-Policy\n"), 1),
     ("a staged /draft/* rule with its own detach", append(HEADERS, DRAFT_RULE), 0),
     # A Link header can load a stylesheet that the rule pin does not read; the gate reads no value, so it refuses all.
     ("a Link header that loads a stylesheet",

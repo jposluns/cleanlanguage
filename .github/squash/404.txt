@@ -1,0 +1,48 @@
+Run the dist cases in 2 classes and the link tests in 3 parts (#404)
+
+tools/test-release-package-dist.py holds its 93 dist cases in 2 classes
+in place of 1. DistSignalTests has the 12 cases named after a signal,
+DistTests the other 81, and no case changes its text. Each class makes
+its own temporary folder, clone and reference build, once. The 22
+members that both use stand in DistBuilds, a class that is no
+unittest.TestCase. The file's pin of its own statements now takes
+DistBuilds with no base, DistTests and DistSignalTests only as
+NAME(DistBuilds, unittest.TestCase) and no other class so; 10 new rows
+hold what it refuses, a setUp redefined in DistTests among them. Its
+rows that named setUp, plants and outside as members of DistTests name
+3 members that stayed there, since those 3 moved to DistBuilds.
+
+tools/run_all_checks.sh runs that file in 3 parts and
+tools/test-release-links.py in 3 parts by class, with no case moved or
+changed; release-dry-run.yml and link-check.yml run the same run texts
+as steps. The start order follows the seconds that unittest printed in
+1 full run at 32 jobs on another host; each of the 7 entries with no
+such seconds stands after the entry that it followed before. With 4
+parts of the link tests the longest would still hold the 314 seconds
+of WriterGuardTest, and with 2 each would take about 493, so the parts
+are 3.
+
+The header of the script now names a work folder that takes no FIFO,
+and its pool comment says that its 10 of 10 tries with the quit
+character and the 12 of 12 runs of the quit case that
+tools/test-run-all-checks.py gives are 2 series. That test says what
+a load_tests bound to None, imported, or bound only as the main module
+means for the parts rule; its refusal says binds where it said defines;
+and its terminal cases no longer say ends with None of a script that
+they killed at the time limit. It pins the new digest of the script. A
+comment in tools/check-orchestration-registry.py says which of the 2
+calls of each caller it means, and the comment over fetch-depth in
+release-dry-run.yml names the 3 steps that need the full history.
+
+Measured on 1 host at niceness 19, at most 4 runs side by side, with a
+1-minute load of 49 to 98: before, the 93 dist cases took 1108 seconds
+in 7 runs and the link tests 989 in 4. After, DistSignalTests took 537
+seconds and DistTests 517, each in 2 runs, and the 3 link parts 366,
+361 and 358. As 1 command, DistTests took 537 seconds in the second of
+2 tries; DistSignalTests was stopped at a limit of 538 seconds in both,
+with 9 of 12 cases done in the second. On another host, 1 full run of
+the script at 32 jobs, with the start order before this one, took 916
+seconds and failed only in check-release-checksum-live.py, which found
+no gh there. Estimated, not measured: the length of a run at the
+default job count, the places of those 7 entries, and the order at
+another job count or on another host.

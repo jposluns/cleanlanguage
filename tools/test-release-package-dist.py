@@ -107,6 +107,15 @@ cannot trap a signal that was ignored when it started, and the limit on
 the size of a core file is 1 byte, so that a build that a signal ends,
 when the packager does not trap it, dumps no core.
 
+The dist cases stand in 2 classes, so that a run can name either:
+DistSignalTests holds the 12 whose names start with test_sighup_,
+test_sigint_, test_sigterm_ or test_other_signals_, and DistTests the
+other 82. Each of the 2 classes makes, once, a temporary folder, a clone
+and a reference build of its own, so the clone and the set-up of a case
+are those of its class, and case 1, which stands in DistTests, reads the
+reference build of DistTests. What both classes use stands in DistBuilds,
+which is no unittest.TestCase and holds no case.
+
 The near-miss plants are generated, not picked by hand (near_misses): from
 each of the 7 output names and the 2 flat names of the version at HEAD and
 from the 6 versioned names among them of SAMPLE_VERSION (1.0.0), whose
@@ -459,9 +468,12 @@ the builds that a case runs in a 2nd clone of its own:
     NON_READER_VALUES, the values that decide nothing, each with a
     reason; a def with no decorator, whose name MODULE_DEFS lists, whose
     defaults are constants or names and whose annotations and type
-    parameters hold no call, lambda, comprehension or :=; a class
-    NAME(unittest.TestCase) with no decorator, keyword or type
-    parameter, whose name CLASS_MEMBERS lists and whose body holds only
+    parameters hold no call, lambda, comprehension or :=; the class
+    DistBuilds with no base, DistTests and DistSignalTests each as
+    NAME(DistBuilds, unittest.TestCase) and a class of another name as
+    NAME(unittest.TestCase), each with no decorator, keyword
+    or type parameter, whose name CLASS_MEMBERS lists and whose body
+    holds only
     its docstring, such defs, which staticmethod or classmethod may
     decorate, and such assignments to 1 name, each under a name that
     CLASS_MEMBERS lists for that class; and if __name__ == "__main__":
@@ -1399,7 +1411,17 @@ def traced_removals(log: Path, start: str) -> tuple:
     return removed, entered
 
 
-class DistTests(unittest.TestCase):
+class DistBuilds:
+    """What DistTests and DistSignalTests share: setUpClass, tearDownClass and
+    setUp, what those 3 use, and each member that a case of each of the 2
+    classes uses, itself or through another member. setUpClass gives the
+    class that it is called for a temporary folder, a clone and a reference
+    build of its own, so each of the 2 classes builds in its own clone. This
+    class is no unittest.TestCase, so unittest loads no case from it. A
+    case defined here would run in each of the 2 classes: CLASS_MEMBERS
+    refuses it, and the parts rule of tools/test-run-all-checks.py, which
+    finds each of the 2 named once, does not."""
+
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory(prefix=TEMP_PREFIX)
@@ -1639,6 +1661,127 @@ class DistTests(unittest.TestCase):
                 (self.dist / zip_name).write_bytes(b"stale")
                 (self.dist / (zip_name + ".sha256")).write_bytes(b"stale\n")
         (self.dist / "SHA256SUMS").write_bytes(b"stale\n")
+
+    def held_signal(self, proc: subprocess.Popen, held: Path, go: Path, sig: int, what: str,
+                    group: bool = False) -> str:
+        """Wait until the stand-in of proc has written held, send sig to the
+        build's bash, or with group to every process of its process group,
+        as a terminal or a CI runner does, then write go so that the
+        stand-in goes on; once the build's bash has ended, or once
+        BUILD_TIMEOUT has passed without its end, end with SIGKILL every
+        process of its process group that still runs, such as a stand-in
+        that a build ended at once left behind, wait at most REAP_TIMEOUT
+        seconds for the bash to be reaped and close its error output, so
+        that none of them changes dist/ after this returns or raises; raise
+        the timeout if there was one, and return the build's stderr
+        otherwise."""
+        try:
+            deadline = time.monotonic() + BUILD_TIMEOUT
+            while not held.exists() and proc.poll() is None and time.monotonic() < deadline:
+                time.sleep(0.05)
+            self.assertTrue(held.exists(), what)
+            if group:
+                os.killpg(proc.pid, sig)
+            else:
+                proc.send_signal(sig)
+            time.sleep(0.2)
+        finally:
+            go.write_bytes(b"")
+            try:
+                proc.wait(timeout=BUILD_TIMEOUT)
+            finally:
+                end_group(proc)
+                proc.output.seek(0)
+                stderr = proc.output.read().decode("utf-8", "replace")
+                proc.output.close()
+        return stderr
+
+    def popen_build(self, *args: str, path_prefix: str, extra: dict = None) -> subprocess.Popen:
+        """Start a build that the test signals. Its error output goes to a
+        file of the temporary folder, never to a pipe that the test does not
+        read while it waits, and its standard output is discarded, so a
+        build that writes more than a pipe holds does not block until the
+        wait ends; held_signal reads the file. The build runs in a session
+        and a process group of its own, whose processes held_signal can
+        signal and end together."""
+        output = tempfile.TemporaryFile(dir=self.tmp.name)
+        proc = subprocess.Popen(["bash", str(self.clone / "tools" / "release-package.sh"), *args],
+                                cwd=str(self.clone), env=self.packager_env(path_prefix=path_prefix, extra=extra),
+                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=output,
+                                preexec_fn=default_signals, start_new_session=True)
+        proc.output = output
+        return proc
+
+    def assert_signal_ends_build(self, sig: int, code: int, extra: dict = None):
+        """A stand-in mv holds each move of a .sha256 file until the test
+        has sent sig to the build, with extra in its environment, then runs
+        the real mv; the build must exit with code and leave no zip and no
+        .sha256 in dist/."""
+        bin_dir = self.bin_dir("holding-mv")
+        held, go = bin_dir / "held", bin_dir / "go"
+        self.write_script(bin_dir / "mv",
+                          "for a in \"$@\"; do\n"
+                          "  case \"$a\" in *.sha256)\n"
+                          "    : > %s\n"
+                          "    n=0\n"
+                          "    while [ ! -e %s ] && [ \"$n\" -lt 1200 ]; do sleep 0.1; n=$((n + 1)); done\n"
+                          "    break ;;\n"
+                          "  esac\n"
+                          "done\n"
+                          "exec %s \"$@\"\n" % (sh_word(held), sh_word(go), sh_word(self.real("mv"))))
+        self.plant()
+        proc = self.popen_build(path_prefix=str(bin_dir), extra=extra)
+        stderr = self.held_signal(proc, held, go, sig, "the build never moved a .sha256 file")
+        self.assertEqual(proc.returncode, code, stderr)
+        self.assertEqual(outputs(self.dist), [], "a build ended by a signal left output in dist/")
+        self.assert_plants_kept()
+
+    def trap_stand_ins(self, move_exit: int = 0, refused: str = "") -> tuple:
+        """Write a stand-in mktemp that writes the full path of each work
+        folder it makes to its log, and the first of them, as it is, to the
+        file first-work-folder of its folder; with move_exit, a stand-in mv
+        that refuses each move of a .sha256 file with that exit code; and
+        with refused, a stand-in rm that fails, without removing anything,
+        at the argument refused, where @1 names the path of the first work
+        folder, the operand by which the exit trap removes it. Return the
+        folder and the log."""
+        bin_dir = self.bin_dir("trap-stand-ins")
+        log = bin_dir / "work-folders.log"
+        first = bin_dir / "first-work-folder"
+        self.write_script(bin_dir / "mktemp", self.recorder(log) +
+                          "p=$(%s \"$@\") || exit\n"
+                          "case \"$p\" in /*) full=$p ;; *) full=\"$(pwd -P)/$p\" ;; esac\n"
+                          "record \"$full\"\n"
+                          "[ -e %s ] || printf '%%s' \"$full\" > %s\n"
+                          "printf '%%s\\n' \"$p\"\n" % (sh_word(self.real("mktemp")), sh_word(first), sh_word(first)))
+        if move_exit:
+            self.write_script(bin_dir / "mv",
+                              "for a in \"$@\"; do\n"
+                              "  case \"$a\" in *.sha256) echo 'mv: refused by the test' >&2; exit %d ;; esac\n"
+                              "done\n"
+                              "exec %s \"$@\"\n" % (move_exit, sh_word(self.real("mv"))))
+        if refused:
+            self.write_script(bin_dir / "rm",
+                              "target=%s\n"
+                              "case \"$target\" in\n"
+                              "  @1) target=$(cat %s) ;;\n"
+                              "esac\n"
+                              "for a in \"$@\"; do\n"
+                              "  if [ \"$a\" = \"$target\" ]; then echo 'rm: refused by the test' >&2; exit 1; fi\n"
+                              "done\n"
+                              "exec %s \"$@\"\n" % (sh_word(refused), sh_word(first), sh_word(self.real("rm"))))
+        return str(bin_dir), log
+
+    def work_folder(self, log: Path) -> Path:
+        folders = [fields[0] for fields in self.records(log)]
+        self.assertEqual(len(folders), 1, "the build made the work folders %r" % folders)
+        return Path(folders[0])
+
+
+class DistTests(DistBuilds, unittest.TestCase):
+    """The dist cases whose names start with none of test_sighup_,
+    test_sigint_, test_sigterm_ and test_other_signals_, with each member
+    that is in neither DistBuilds nor DistSignalTests."""
 
     def assert_refused_leaves_nothing(self, *args: str, autocrlf: bool = False, path_prefix: str = "",
                                       reason: str):
@@ -2081,6 +2224,7 @@ class DistTests(unittest.TestCase):
     # through the skill zip steps, which need the same files, so each case
     # edits the clone's packager instead of its tree.
     PLUGIN_EXTRACT = 'git archive --format=tar HEAD cleanlanguage | tar -xf - -C "${work}/plugin"\n'
+
     PLUGIN_EXPECTED = "plugin_expected=\"$(printf '%s\\n' \"${files}\" | LC_ALL=C sort)\""
 
     def test_plugin_entry_list_refusal(self):
@@ -2466,6 +2610,7 @@ class DistTests(unittest.TestCase):
         self.assertEqual(outputs(dist), [], "a refused build left output in dist/")
 
     FLAT_RECIPE = '    cd -- "${work}/src/cleanlanguage"\n    find . -type f -printf'
+
     FLAT_EXPECTED = "flat_expected=\"$(sed 's#^cleanlanguage/##' <<< \"${actual}\" | LC_ALL=C sort)\""
 
     def test_a_flat_zip_that_keeps_the_folder_is_refused(self):
@@ -2821,161 +2966,6 @@ class DistTests(unittest.TestCase):
     def test_fifo_at_flat_checksum_name_refused(self):
         self.assert_object_refused("fifo", self.flat_names()[1], failed_move=False)
 
-    def held_signal(self, proc: subprocess.Popen, held: Path, go: Path, sig: int, what: str,
-                    group: bool = False) -> str:
-        """Wait until the stand-in of proc has written held, send sig to the
-        build's bash, or with group to every process of its process group,
-        as a terminal or a CI runner does, then write go so that the
-        stand-in goes on; once the build's bash has ended, or once
-        BUILD_TIMEOUT has passed without its end, end with SIGKILL every
-        process of its process group that still runs, such as a stand-in
-        that a build ended at once left behind, wait at most REAP_TIMEOUT
-        seconds for the bash to be reaped and close its error output, so
-        that none of them changes dist/ after this returns or raises; raise
-        the timeout if there was one, and return the build's stderr
-        otherwise."""
-        try:
-            deadline = time.monotonic() + BUILD_TIMEOUT
-            while not held.exists() and proc.poll() is None and time.monotonic() < deadline:
-                time.sleep(0.05)
-            self.assertTrue(held.exists(), what)
-            if group:
-                os.killpg(proc.pid, sig)
-            else:
-                proc.send_signal(sig)
-            time.sleep(0.2)
-        finally:
-            go.write_bytes(b"")
-            try:
-                proc.wait(timeout=BUILD_TIMEOUT)
-            finally:
-                end_group(proc)
-                proc.output.seek(0)
-                stderr = proc.output.read().decode("utf-8", "replace")
-                proc.output.close()
-        return stderr
-
-    def popen_build(self, *args: str, path_prefix: str, extra: dict = None) -> subprocess.Popen:
-        """Start a build that the test signals. Its error output goes to a
-        file of the temporary folder, never to a pipe that the test does not
-        read while it waits, and its standard output is discarded, so a
-        build that writes more than a pipe holds does not block until the
-        wait ends; held_signal reads the file. The build runs in a session
-        and a process group of its own, whose processes held_signal can
-        signal and end together."""
-        output = tempfile.TemporaryFile(dir=self.tmp.name)
-        proc = subprocess.Popen(["bash", str(self.clone / "tools" / "release-package.sh"), *args],
-                                cwd=str(self.clone), env=self.packager_env(path_prefix=path_prefix, extra=extra),
-                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=output,
-                                preexec_fn=default_signals, start_new_session=True)
-        proc.output = output
-        return proc
-
-    def holding_rm(self, bin_dir: Path, end_removal: bool = False):
-        """Write into bin_dir a stand-in rm that, at its first call with an
-        argument that starts with ./ (a removal in dist/), writes held and
-        waits for go, then runs the real rm. With end_removal, it instead
-        kills, with SIGKILL, the subshell that called it, in which that
-        removal runs, and exits 1 without removing anything, so that the
-        removal ends half done. Return held and go."""
-        held, go = bin_dir / "held", bin_dir / "go"
-        self.write_script(bin_dir / "rm",
-                          "for a in \"$@\"; do\n"
-                          "  case \"$a\" in ./*)\n"
-                          "    if [ ! -e %s ]; then\n"
-                          "      : > %s\n"
-                          "      n=0\n"
-                          "      while [ ! -e %s ] && [ \"$n\" -lt 1200 ]; do sleep 0.1; n=$((n + 1)); done\n"
-                          "%s"
-                          "    fi\n"
-                          "    break ;;\n"
-                          "  esac\n"
-                          "done\n"
-                          "exec %s \"$@\"\n"
-                          % (sh_word(held), sh_word(held), sh_word(go),
-                             "      kill -9 \"$PPID\"\n      exit 1\n" if end_removal else "",
-                             sh_word(self.real("rm"))))
-        return held, go
-
-    def assert_signal_ends_build(self, sig: int, code: int, extra: dict = None):
-        """A stand-in mv holds each move of a .sha256 file until the test
-        has sent sig to the build, with extra in its environment, then runs
-        the real mv; the build must exit with code and leave no zip and no
-        .sha256 in dist/."""
-        bin_dir = self.bin_dir("holding-mv")
-        held, go = bin_dir / "held", bin_dir / "go"
-        self.write_script(bin_dir / "mv",
-                          "for a in \"$@\"; do\n"
-                          "  case \"$a\" in *.sha256)\n"
-                          "    : > %s\n"
-                          "    n=0\n"
-                          "    while [ ! -e %s ] && [ \"$n\" -lt 1200 ]; do sleep 0.1; n=$((n + 1)); done\n"
-                          "    break ;;\n"
-                          "  esac\n"
-                          "done\n"
-                          "exec %s \"$@\"\n" % (sh_word(held), sh_word(go), sh_word(self.real("mv"))))
-        self.plant()
-        proc = self.popen_build(path_prefix=str(bin_dir), extra=extra)
-        stderr = self.held_signal(proc, held, go, sig, "the build never moved a .sha256 file")
-        self.assertEqual(proc.returncode, code, stderr)
-        self.assertEqual(outputs(self.dist), [], "a build ended by a signal left output in dist/")
-        self.assert_plants_kept()
-
-    def test_other_signals_during_move_leave_nothing(self):
-        """Each signal of OTHER_SIGNALS, sent while a stand-in mv holds the
-        move of the .sha256 files, ends the build with 128 plus its number,
-        and the build leaves no zip and no .sha256 in dist/."""
-        for sig in OTHER_SIGNALS:
-            with self.subTest(signal=signal_label(sig)):
-                self.setUp()
-                self.assert_signal_ends_build(sig, 128 + sig)
-
-    def test_sigterm_during_move_leaves_nothing(self):
-        self.assert_signal_ends_build(signal.SIGTERM, 143)
-
-    def test_sighup_during_move_leaves_nothing(self):
-        self.assert_signal_ends_build(signal.SIGHUP, 129)
-
-    def test_sigint_during_move_leaves_nothing(self):
-        self.assert_signal_ends_build(signal.SIGINT, 130)
-
-    def assert_signal_during_first_removal(self, sig: int, code: int):
-        """After a good build, with the plants and the stale outputs planted
-        again, a build refused by --bogus whose stand-in rm holds the first
-        removal in dist/ until the test has sent sig to the build, and then
-        ends that removal half done by killing the subshell in which it
-        runs, must exit with code and leave no zip and no .sha256 in dist/,
-        neither the good build's nor a stale one: only its exit trap can
-        remove the rest of them."""
-        self.good_build()
-        self.plant()
-        self.plant_stale()
-        bin_dir = self.bin_dir("holding-rm")
-        held, go = self.holding_rm(bin_dir, end_removal=True)
-        proc = self.popen_build("--bogus", path_prefix=str(bin_dir))
-        stderr = self.held_signal(proc, held, go, sig, "the first removal never removed an entry of dist/")
-        self.assertEqual(proc.returncode, code, stderr)
-        self.assertNotIn("unknown argument --bogus", stderr)
-        self.assertEqual(outputs(self.dist), [], "a build ended during its first removal left output in dist/")
-        self.assert_plants_kept()
-
-    def test_sigterm_during_first_removal_leaves_nothing(self):
-        self.assert_signal_during_first_removal(signal.SIGTERM, 143)
-
-    def test_sighup_during_first_removal_leaves_nothing(self):
-        self.assert_signal_during_first_removal(signal.SIGHUP, 129)
-
-    def test_sigint_during_first_removal_leaves_nothing(self):
-        self.assert_signal_during_first_removal(signal.SIGINT, 130)
-
-    def test_other_signals_during_first_removal_leave_nothing(self):
-        """As the 3 cases above, for each signal of OTHER_SIGNALS, with 128
-        plus its number as the exit code."""
-        for sig in OTHER_SIGNALS:
-            with self.subTest(signal=signal_label(sig)):
-                self.setUp()
-                self.assert_signal_during_first_removal(sig, 128 + sig)
-
     def wide_locale(self) -> str:
         """The first of WIDE_LOCALES in which a bash [0-9] takes an
         Arabic-Indic digit, or an empty string."""
@@ -3055,47 +3045,6 @@ class DistTests(unittest.TestCase):
         bash_env.write_text("GLOBIGNORE='%s'\n" % GLOBIGNORE_VALUE, encoding="ascii")
         self.assert_inherited_option(BASH_ENV=os.path.relpath(bash_env, self.clone))
 
-    def trap_stand_ins(self, move_exit: int = 0, refused: str = "") -> tuple:
-        """Write a stand-in mktemp that writes the full path of each work
-        folder it makes to its log, and the first of them, as it is, to the
-        file first-work-folder of its folder; with move_exit, a stand-in mv
-        that refuses each move of a .sha256 file with that exit code; and
-        with refused, a stand-in rm that fails, without removing anything,
-        at the argument refused, where @1 names the path of the first work
-        folder, the operand by which the exit trap removes it. Return the
-        folder and the log."""
-        bin_dir = self.bin_dir("trap-stand-ins")
-        log = bin_dir / "work-folders.log"
-        first = bin_dir / "first-work-folder"
-        self.write_script(bin_dir / "mktemp", self.recorder(log) +
-                          "p=$(%s \"$@\") || exit\n"
-                          "case \"$p\" in /*) full=$p ;; *) full=\"$(pwd -P)/$p\" ;; esac\n"
-                          "record \"$full\"\n"
-                          "[ -e %s ] || printf '%%s' \"$full\" > %s\n"
-                          "printf '%%s\\n' \"$p\"\n" % (sh_word(self.real("mktemp")), sh_word(first), sh_word(first)))
-        if move_exit:
-            self.write_script(bin_dir / "mv",
-                              "for a in \"$@\"; do\n"
-                              "  case \"$a\" in *.sha256) echo 'mv: refused by the test' >&2; exit %d ;; esac\n"
-                              "done\n"
-                              "exec %s \"$@\"\n" % (move_exit, sh_word(self.real("mv"))))
-        if refused:
-            self.write_script(bin_dir / "rm",
-                              "target=%s\n"
-                              "case \"$target\" in\n"
-                              "  @1) target=$(cat %s) ;;\n"
-                              "esac\n"
-                              "for a in \"$@\"; do\n"
-                              "  if [ \"$a\" = \"$target\" ]; then echo 'rm: refused by the test' >&2; exit 1; fi\n"
-                              "done\n"
-                              "exec %s \"$@\"\n" % (sh_word(refused), sh_word(first), sh_word(self.real("rm"))))
-        return str(bin_dir), log
-
-    def work_folder(self, log: Path) -> Path:
-        folders = [fields[0] for fields in self.records(log)]
-        self.assertEqual(len(folders), 1, "the build made the work folders %r" % folders)
-        return Path(folders[0])
-
     def test_good_build_removes_work_folder(self):
         bin_dir, log = self.trap_stand_ins()
         self.good_build(path_prefix=bin_dir)
@@ -3140,43 +3089,6 @@ class DistTests(unittest.TestCase):
 
     def test_good_build_exits_0_after_failed_work_folder_removal(self):
         self.assert_trap(0, "@1")
-
-    def assert_signal_during_trap(self, sig: int):
-        """A build whose stand-in mv refuses each move of a .sha256 file with
-        MOVE_EXIT, and whose stand-in rm holds the first removal of the exit
-        trap until the test has sent sig to every process of the build's
-        process group, must still complete the removals of the trap and exit
-        with MOVE_EXIT. Nothing is planted, so the trap makes the first
-        removal in dist/ of the build. The subshell of that removal and the
-        stand-in rm receive sig too: they keep a signal that the trap
-        ignores ignored, but take the default action for 1 that it catches
-        with a handler, so such a trap lets sig end the removal."""
-        bin_dir, log = self.trap_stand_ins(MOVE_EXIT)
-        held, go = self.holding_rm(Path(bin_dir))
-        proc = self.popen_build(path_prefix=bin_dir)
-        stderr = self.held_signal(proc, held, go, sig, "the exit trap never removed an output from dist/",
-                                  group=True)
-        self.assertEqual(proc.returncode, MOVE_EXIT, stderr)
-        self.assertIn("mv: refused by the test", stderr)
-        self.assertEqual(outputs(self.dist), [], "a signal cut the removals of the exit trap short")
-        folder = self.work_folder(log)
-        self.assertFalse(os.path.lexists(folder), "the build left its work folder %s" % folder)
-
-    def test_sigterm_during_exit_trap_ignored(self):
-        self.assert_signal_during_trap(signal.SIGTERM)
-
-    def test_sighup_during_exit_trap_ignored(self):
-        self.assert_signal_during_trap(signal.SIGHUP)
-
-    def test_sigint_during_exit_trap_ignored(self):
-        self.assert_signal_during_trap(signal.SIGINT)
-
-    def test_other_signals_during_exit_trap_ignored(self):
-        """As the 3 cases above, for each signal of OTHER_SIGNALS."""
-        for sig in OTHER_SIGNALS:
-            with self.subTest(signal=signal_label(sig)):
-                self.setUp()
-                self.assert_signal_during_trap(sig)
 
     def test_name_test_edges(self):
         """After a good build, a build refused by --bogus keeps the planted
@@ -3587,6 +3499,130 @@ class DistTests(unittest.TestCase):
         self.assertLess(elapsed, bound, "the timeout was raised after %.1f seconds" % elapsed)
         time.sleep(max(0.0, 4 - elapsed))
         self.assertFalse(late.exists(), "a child in the build's process group outlived the timeout")
+
+
+class DistSignalTests(DistBuilds, unittest.TestCase):
+    """The 12 dist cases whose names start with test_sighup_, test_sigint_,
+    test_sigterm_ or test_other_signals_, with each member that only those
+    cases use, themselves or through another member."""
+
+    def holding_rm(self, bin_dir: Path, end_removal: bool = False):
+        """Write into bin_dir a stand-in rm that, at its first call with an
+        argument that starts with ./ (a removal in dist/), writes held and
+        waits for go, then runs the real rm. With end_removal, it instead
+        kills, with SIGKILL, the subshell that called it, in which that
+        removal runs, and exits 1 without removing anything, so that the
+        removal ends half done. Return held and go."""
+        held, go = bin_dir / "held", bin_dir / "go"
+        self.write_script(bin_dir / "rm",
+                          "for a in \"$@\"; do\n"
+                          "  case \"$a\" in ./*)\n"
+                          "    if [ ! -e %s ]; then\n"
+                          "      : > %s\n"
+                          "      n=0\n"
+                          "      while [ ! -e %s ] && [ \"$n\" -lt 1200 ]; do sleep 0.1; n=$((n + 1)); done\n"
+                          "%s"
+                          "    fi\n"
+                          "    break ;;\n"
+                          "  esac\n"
+                          "done\n"
+                          "exec %s \"$@\"\n"
+                          % (sh_word(held), sh_word(held), sh_word(go),
+                             "      kill -9 \"$PPID\"\n      exit 1\n" if end_removal else "",
+                             sh_word(self.real("rm"))))
+        return held, go
+
+    def test_other_signals_during_move_leave_nothing(self):
+        """Each signal of OTHER_SIGNALS, sent while a stand-in mv holds the
+        move of the .sha256 files, ends the build with 128 plus its number,
+        and the build leaves no zip and no .sha256 in dist/."""
+        for sig in OTHER_SIGNALS:
+            with self.subTest(signal=signal_label(sig)):
+                self.setUp()
+                self.assert_signal_ends_build(sig, 128 + sig)
+
+    def test_sigterm_during_move_leaves_nothing(self):
+        self.assert_signal_ends_build(signal.SIGTERM, 143)
+
+    def test_sighup_during_move_leaves_nothing(self):
+        self.assert_signal_ends_build(signal.SIGHUP, 129)
+
+    def test_sigint_during_move_leaves_nothing(self):
+        self.assert_signal_ends_build(signal.SIGINT, 130)
+
+    def assert_signal_during_first_removal(self, sig: int, code: int):
+        """After a good build, with the plants and the stale outputs planted
+        again, a build refused by --bogus whose stand-in rm holds the first
+        removal in dist/ until the test has sent sig to the build, and then
+        ends that removal half done by killing the subshell in which it
+        runs, must exit with code and leave no zip and no .sha256 in dist/,
+        neither the good build's nor a stale one: only its exit trap can
+        remove the rest of them."""
+        self.good_build()
+        self.plant()
+        self.plant_stale()
+        bin_dir = self.bin_dir("holding-rm")
+        held, go = self.holding_rm(bin_dir, end_removal=True)
+        proc = self.popen_build("--bogus", path_prefix=str(bin_dir))
+        stderr = self.held_signal(proc, held, go, sig, "the first removal never removed an entry of dist/")
+        self.assertEqual(proc.returncode, code, stderr)
+        self.assertNotIn("unknown argument --bogus", stderr)
+        self.assertEqual(outputs(self.dist), [], "a build ended during its first removal left output in dist/")
+        self.assert_plants_kept()
+
+    def test_sigterm_during_first_removal_leaves_nothing(self):
+        self.assert_signal_during_first_removal(signal.SIGTERM, 143)
+
+    def test_sighup_during_first_removal_leaves_nothing(self):
+        self.assert_signal_during_first_removal(signal.SIGHUP, 129)
+
+    def test_sigint_during_first_removal_leaves_nothing(self):
+        self.assert_signal_during_first_removal(signal.SIGINT, 130)
+
+    def test_other_signals_during_first_removal_leave_nothing(self):
+        """As the 3 cases above, for each signal of OTHER_SIGNALS, with 128
+        plus its number as the exit code."""
+        for sig in OTHER_SIGNALS:
+            with self.subTest(signal=signal_label(sig)):
+                self.setUp()
+                self.assert_signal_during_first_removal(sig, 128 + sig)
+
+    def assert_signal_during_trap(self, sig: int):
+        """A build whose stand-in mv refuses each move of a .sha256 file with
+        MOVE_EXIT, and whose stand-in rm holds the first removal of the exit
+        trap until the test has sent sig to every process of the build's
+        process group, must still complete the removals of the trap and exit
+        with MOVE_EXIT. Nothing is planted, so the trap makes the first
+        removal in dist/ of the build. The subshell of that removal and the
+        stand-in rm receive sig too: they keep a signal that the trap
+        ignores ignored, but take the default action for 1 that it catches
+        with a handler, so such a trap lets sig end the removal."""
+        bin_dir, log = self.trap_stand_ins(MOVE_EXIT)
+        held, go = self.holding_rm(Path(bin_dir))
+        proc = self.popen_build(path_prefix=bin_dir)
+        stderr = self.held_signal(proc, held, go, sig, "the exit trap never removed an output from dist/",
+                                  group=True)
+        self.assertEqual(proc.returncode, MOVE_EXIT, stderr)
+        self.assertIn("mv: refused by the test", stderr)
+        self.assertEqual(outputs(self.dist), [], "a signal cut the removals of the exit trap short")
+        folder = self.work_folder(log)
+        self.assertFalse(os.path.lexists(folder), "the build left its work folder %s" % folder)
+
+    def test_sigterm_during_exit_trap_ignored(self):
+        self.assert_signal_during_trap(signal.SIGTERM)
+
+    def test_sighup_during_exit_trap_ignored(self):
+        self.assert_signal_during_trap(signal.SIGHUP)
+
+    def test_sigint_during_exit_trap_ignored(self):
+        self.assert_signal_during_trap(signal.SIGINT)
+
+    def test_other_signals_during_exit_trap_ignored(self):
+        """As the 3 cases above, for each signal of OTHER_SIGNALS."""
+        for sig in OTHER_SIGNALS:
+            with self.subTest(signal=signal_label(sig)):
+                self.setUp()
+                self.assert_signal_during_trap(sig)
 
 
 class ChecksumFormTests(unittest.TestCase):
@@ -4998,7 +5034,12 @@ class TraceReaderTests(unittest.TestCase):
     # the allowed shapes, such as globals()["EXEC_CALLS"] = {"execve"}, a
     # def, class, import or class member whose name the lists do not hold,
     # a subscript of a class, and a def at module level with staticmethod
-    # or classmethod, a class with a base besides unittest.TestCase and a
+    # or classmethod, a class with a base besides unittest.TestCase, the
+    # class DistBuilds with a base, another class with no base, with
+    # DistBuilds as its only, its last or a repeated base or with another
+    # class before unittest.TestCase, TraceReaderTests with DistBuilds as
+    # its first base, DistSignalTests without it, a setUp, which
+    # CLASS_MEMBERS lists for DistBuilds, as a member of DistTests, and a
     # call of sorted, set, globals or globals().setdefault.
     SHAPE_MUTANTS = (
         ('"""A docstring."""\n"""A second docstring."""',
@@ -5049,29 +5090,36 @@ class TraceReaderTests(unittest.TestCase):
         ('def git[T: exec("EXEC_CALLS = 1")]():\n    pass',
          ["line 1: an annotation or type parameter that holds a call, lambda, comprehension or :="]),
         ('class DistTests((EXEC_CALLS := unittest.TestCase)):\n    """A docstring."""',
-         ["line 1: a class that is not class NAME(unittest.TestCase) with no decorator, keyword or type parameter"]),
+         ["line 1: a class that is not class NAME(unittest.TestCase), class NAME(DistBuilds, unittest.TestCase) or "
+          "class DistBuilds, with no decorator, keyword or type parameter"]),
         ('@unittest.skip("unused")\nclass DistTests(unittest.TestCase):\n    """A docstring."""',
-         ["line 2: a class that is not class NAME(unittest.TestCase) with no decorator, keyword or type parameter"]),
+         ["line 2: a class that is not class NAME(unittest.TestCase), class NAME(DistBuilds, unittest.TestCase) or "
+          "class DistBuilds, with no decorator, keyword or type parameter"]),
         ('class DistTests(unittest.TestCase, metaclass=type):\n    """A docstring."""',
-         ["line 1: a class that is not class NAME(unittest.TestCase) with no decorator, keyword or type parameter"]),
+         ["line 1: a class that is not class NAME(unittest.TestCase), class NAME(DistBuilds, unittest.TestCase) or "
+          "class DistBuilds, with no decorator, keyword or type parameter"]),
         ('class DistTests[T](unittest.TestCase):\n    """A docstring."""',
-         ["line 1: a class that is not class NAME(unittest.TestCase) with no decorator, keyword or type parameter"]),
-        ('class DistTests(unittest.TestCase):\n    globals()["EXEC_CALLS"] = {"execve"}',
+         ["line 1: a class that is not class NAME(unittest.TestCase), class NAME(DistBuilds, unittest.TestCase) or "
+          "class DistBuilds, with no decorator, keyword or type parameter"]),
+        ('class DistTests(DistBuilds, unittest.TestCase):\n    globals()["EXEC_CALLS"] = {"execve"}',
          ["line 2: a statement in a class body that is not its docstring, a def or an assignment to 1 name"]),
-        ('class DistTests(unittest.TestCase):\n    """A docstring."""\n    """A second docstring."""',
+        ('class DistTests(DistBuilds, unittest.TestCase):\n    """A docstring."""\n    """A second docstring."""',
          ["line 3: a statement in a class body that is not its docstring, a def or an assignment to 1 name"]),
-        ('class DistTests(unittest.TestCase):\n    @property\n    def setUp(self):\n        pass',
+        ('class DistTests(DistBuilds, unittest.TestCase):\n    @property\n    def real_path(self):\n        pass',
          ["line 3: a def with a decorator that it may not have"]),
-        ('class DistTests(unittest.TestCase):\n    def setUp(self, calls=frozenset()):\n        return calls',
+        ('class DistTests(DistBuilds, unittest.TestCase):\n    def real_path(self, calls=frozenset()):\n'
+         '        return calls',
          ["line 2: a default that is not a constant or a name"]),
         ('class TraceReaderTests(unittest.TestCase):\n    CLONE = frozenset(("execve",))',
          ["line 2: a call of frozenset, which ALLOWED_CALLS does not list"]),
         ('@staticmethod\ndef git():\n    pass', ["line 2: a def with a decorator that it may not have"]),
         ('@classmethod\ndef git():\n    pass', ["line 2: a def with a decorator that it may not have"]),
         ('class DistTests(unittest.TestCase, dict):\n    """A docstring."""',
-         ["line 1: a class that is not class NAME(unittest.TestCase) with no decorator, keyword or type parameter"]),
+         ["line 1: a class that is not class NAME(unittest.TestCase), class NAME(DistBuilds, unittest.TestCase) or "
+          "class DistBuilds, with no decorator, keyword or type parameter"]),
         ('class DistTests(dict, unittest.TestCase):\n    """A docstring."""',
-         ["line 1: a class that is not class NAME(unittest.TestCase) with no decorator, keyword or type parameter"]),
+         ["line 1: a class that is not class NAME(unittest.TestCase), class NAME(DistBuilds, unittest.TestCase) or "
+          "class DistBuilds, with no decorator, keyword or type parameter"]),
         ('KEEP = sorted("keep.txt")', ["line 1: a call of sorted, which ALLOWED_CALLS does not list"]),
         ('KEEP = set("keep.txt")', ["line 1: a call of set, which ALLOWED_CALLS does not list"]),
         ('KEEP = globals()', ["line 1: a call of globals, which ALLOWED_CALLS does not list"]),
@@ -5085,7 +5133,7 @@ class TraceReaderTests(unittest.TestCase):
          ["line 1: a class Unused, which CLASS_MEMBERS does not list"]),
         ('class TraceReaderTests(unittest.TestCase):\n    EXEC_CALLS = ("execve",)',
          ["line 2: a member EXEC_CALLS of the class TraceReaderTests, which CLASS_MEMBERS does not list"]),
-        ('class DistTests(unittest.TestCase):\n    def __class_getitem__(cls, item):\n        pass',
+        ('class DistTests(DistBuilds, unittest.TestCase):\n    def __class_getitem__(cls, item):\n        pass',
          ["line 2: a member __class_getitem__ of the class DistTests, which CLASS_MEMBERS does not list"]),
         ('class TraceReaderTests(unittest.TestCase):\n    CLONE = DistTests[0]',
          ["line 2: a call or a subscript of the class DistTests"]),
@@ -5146,11 +5194,11 @@ class TraceReaderTests(unittest.TestCase):
          ["line 1: an annotation or type parameter that holds a call, lambda, comprehension or :="]),
         ('def git(**calls: len()):\n    return calls',
          ["line 1: an annotation or type parameter that holds a call, lambda, comprehension or :="]),
-        ('class DistTests(unittest.TestCase):\n    setUp = KEEP = None',
+        ('class DistTests(DistBuilds, unittest.TestCase):\n    real_path = KEEP = None',
          ["line 2: a statement in a class body that is not its docstring, a def or an assignment to 1 name"]),
-        ('class DistTests(unittest.TestCase):\n    os.SEEK_SET = None',
+        ('class DistTests(DistBuilds, unittest.TestCase):\n    os.SEEK_SET = None',
          ["line 2: a statement in a class body that is not its docstring, a def or an assignment to 1 name"]),
-        ('class DistTests(unittest.TestCase):\n    setUp = KEEP = "A docstring."',
+        ('class DistTests(DistBuilds, unittest.TestCase):\n    real_path = KEEP = "A docstring."',
          ["line 2: a statement in a class body that is not its docstring, a def or an assignment to 1 name"]),
         ('from .pathlib import Path', ["line 1: from .pathlib import Path, which MODULE_IMPORTS does not list"]),
         ('import builtins as re', ["line 1: an import with an alias or a star"]),
@@ -5163,7 +5211,8 @@ class TraceReaderTests(unittest.TestCase):
          ["line 2: a class Unused, which CLASS_MEMBERS does not list",
           "line 4: a call or a subscript of the class Unused"]),
         ('KEEP = (None, lambda: 1)', ["line 1: a value that holds := or lambda"]),
-        ('class DistTests(unittest.TestCase):\n    @staticmethod\n    @property\n    def setUp():\n        pass',
+        ('class DistTests(DistBuilds, unittest.TestCase):\n    @staticmethod\n    @property\n'
+         '    def real_path():\n        pass',
          ["line 4: a def with a decorator that it may not have"]),
         ('def git(*, keep=None, calls=frozenset()):\n    return calls',
          ["line 1: a default that is not a constant or a name"]),
@@ -5177,11 +5226,41 @@ class TraceReaderTests(unittest.TestCase):
         ('def DistTests():\n    pass', ["line 1: a def DistTests, which MODULE_DEFS does not list"]),
         ('class git(unittest.TestCase):\n    """A docstring."""',
          ["line 1: a class git, which CLASS_MEMBERS does not list"]),
-        ('class DistTests(unittest.TestCase):\n    def test_trace_reader_values_are_pinned(self):\n        pass',
+        ('class DistTests(DistBuilds, unittest.TestCase):\n    def test_trace_reader_values_are_pinned(self):\n'
+         '        pass',
          ["line 2: a member test_trace_reader_values_are_pinned of the class DistTests, which CLASS_MEMBERS does not "
           "list"]),
-        ('class DistTests(unittest.TestCase):\n    async def setUp(self):\n        pass',
+        ('class DistTests(DistBuilds, unittest.TestCase):\n    async def real_path(self):\n        pass',
          ["line 2: a statement in a class body that is not its docstring, a def or an assignment to 1 name"]),
+        ('class DistBuilds(unittest.TestCase):\n    """A docstring."""',
+         ["line 1: a class that is not class NAME(unittest.TestCase), class NAME(DistBuilds, unittest.TestCase) or "
+          "class DistBuilds, with no decorator, keyword or type parameter"]),
+        ('class DistBuilds(DistBuilds, unittest.TestCase):\n    """A docstring."""',
+         ["line 1: a class that is not class NAME(unittest.TestCase), class NAME(DistBuilds, unittest.TestCase) or "
+          "class DistBuilds, with no decorator, keyword or type parameter"]),
+        ('class DistTests:\n    """A docstring."""',
+         ["line 1: a class that is not class NAME(unittest.TestCase), class NAME(DistBuilds, unittest.TestCase) or "
+          "class DistBuilds, with no decorator, keyword or type parameter"]),
+        ('class DistTests(DistBuilds):\n    """A docstring."""',
+         ["line 1: a class that is not class NAME(unittest.TestCase), class NAME(DistBuilds, unittest.TestCase) or "
+          "class DistBuilds, with no decorator, keyword or type parameter"]),
+        ('class DistTests(unittest.TestCase, DistBuilds):\n    """A docstring."""',
+         ["line 1: a class that is not class NAME(unittest.TestCase), class NAME(DistBuilds, unittest.TestCase) or "
+          "class DistBuilds, with no decorator, keyword or type parameter"]),
+        ('class DistTests(DistBuilds, DistBuilds, unittest.TestCase):\n    """A docstring."""',
+         ["line 1: a class that is not class NAME(unittest.TestCase), class NAME(DistBuilds, unittest.TestCase) or "
+          "class DistBuilds, with no decorator, keyword or type parameter"]),
+        ('class DistTests(TraceReaderTests, unittest.TestCase):\n    """A docstring."""',
+         ["line 1: a class that is not class NAME(unittest.TestCase), class NAME(DistBuilds, unittest.TestCase) or "
+          "class DistBuilds, with no decorator, keyword or type parameter"]),
+        ('class TraceReaderTests(DistBuilds, unittest.TestCase):\n    """A docstring."""',
+         ["line 1: the class TraceReaderTests with the base DistBuilds, which DistTests and DistSignalTests "
+          "have and no other class"]),
+        ('class DistSignalTests(unittest.TestCase):\n    """A docstring."""',
+         ["line 1: the class DistSignalTests without the base DistBuilds, which DistTests and DistSignalTests "
+          "have and no other class"]),
+        ('class DistTests(DistBuilds, unittest.TestCase):\n    def setUp(self):\n        pass',
+         ["line 2: a member setUp of the class DistTests, which CLASS_MEMBERS does not list"]),
     )
     # Fragments of a module that each make a name as a side effect when
     # they run, each with the names that module_names_unbound must give for
@@ -5355,32 +5434,33 @@ class TraceReaderTests(unittest.TestCase):
                       "import signal", "import stat", "import subprocess", "import tempfile", "import time",
                       "import unittest", "import zipfile", "from pathlib import Path")
     CLASS_MEMBERS = {
-        "DistTests": ("setUpClass", "tearDownClass", "setUp", "plants", "packager_env", "run_packager", "build",
-                      "outside", "bin_dir", "write_script", "recorder", "records", "real", "plant",
-                      "assert_plants_kept", "good_build", "plant_stale", "assert_refused_leaves_nothing", "stand_in",
-                      "calls", "test_good_build_keeps_other_files", "test_good_build_without_dist",
-                      "test_good_build_matches_reference", "test_checksum_files_have_the_exact_form",
-                      "plugin_entry", "test_plugin_zip_and_sums",
-                      "test_plugin_zip_reproducible", "test_plugin_byte_check_refuses_attribute",
-                      "test_cross_archive_comparisons", "test_skill_file_limit", "assert_limit_after_revert",
-                      "test_skill_md_limit_after_revert", "test_nested_claude_plugin_after_revert",
-                      "assert_refusal_after_revert", "test_root_layout_refusal_after_revert",
-                      "test_skill_zip_has_one_root_folder", "test_skills_subtree_refusal_after_revert", "test_claude_plugin_refusal_after_revert",
+        "DistBuilds": ("setUpClass", "tearDownClass", "setUp", "plants", "packager_env", "run_packager", "build",
+                       "outside", "bin_dir", "write_script", "recorder", "records", "real", "plant",
+                       "assert_plants_kept", "good_build", "plant_stale", "held_signal", "popen_build",
+                       "assert_signal_ends_build", "trap_stand_ins", "work_folder"),
+        "DistTests": ("assert_refused_leaves_nothing", "stand_in", "calls", "test_good_build_keeps_other_files",
+                      "test_good_build_without_dist", "test_good_build_matches_reference",
+                      "test_checksum_files_have_the_exact_form", "plugin_entry",
+                      "test_plugin_zip_and_sums", "test_plugin_zip_reproducible",
+                      "test_plugin_byte_check_refuses_attribute", "test_cross_archive_comparisons",
+                      "test_skill_file_limit", "assert_limit_after_revert", "test_skill_md_limit_after_revert",
+                      "test_nested_claude_plugin_after_revert", "assert_refusal_after_revert",
+                      "test_root_layout_refusal_after_revert", "test_skill_zip_has_one_root_folder",
+                      "test_skills_subtree_refusal_after_revert", "test_claude_plugin_refusal_after_revert",
                       "test_agent_plugins_manifest_refusal_after_revert", "PLUGIN_EXTRACT", "PLUGIN_EXPECTED",
                       "test_plugin_entry_list_refusal", "test_plugin_top_level_refusal_after_revert",
                       "test_plugin_required_entry_refusal_after_revert", "test_sums_grammar_refusal",
                       "test_sums_malformed_digest_refusal", "PLUGIN_BLOB_CMP",
-                      "test_cross_archive_refusal_after_revert", "test_stale_manifest_version_refusal",
-                      "SKILL_8K", "build_after_commit", "test_missing_short_skill_refusal",
+                      "test_cross_archive_refusal_after_revert", "test_stale_manifest_version_refusal", "SKILL_8K",
+                      "build_after_commit", "test_missing_short_skill_refusal",
                       "test_stale_short_skill_stamp_refusal", "test_undeclared_short_skill_builds",
-                      "test_plugin_required_short_skill_refusal_after_revert",
-                      "flat_names", "plant_latch", "flat_clone", "flat_build",
-                      "test_an_unarmed_build_writes_the_7_outputs_only", "test_an_armed_build_writes_9_outputs",
-                      "test_a_version_below_the_latch_builds_no_flat_zip", "test_a_stale_flat_output_is_removed",
-                      "test_a_flat_entry_that_differs_is_refused", "FLAT_RECIPE", "FLAT_EXPECTED",
-                      "test_a_flat_zip_that_keeps_the_folder_is_refused", "test_the_flat_zip_is_reproducible",
-                      "test_the_flat_zip_keeps_its_recipe", "test_a_version_above_the_latch_builds_9_outputs",
-                      "test_refused_tag_leaves_nothing",
+                      "test_plugin_required_short_skill_refusal_after_revert", "flat_names", "plant_latch",
+                      "flat_clone", "flat_build", "test_an_unarmed_build_writes_the_7_outputs_only",
+                      "test_an_armed_build_writes_9_outputs", "test_a_version_below_the_latch_builds_no_flat_zip",
+                      "test_a_stale_flat_output_is_removed", "test_a_flat_entry_that_differs_is_refused",
+                      "FLAT_RECIPE", "FLAT_EXPECTED", "test_a_flat_zip_that_keeps_the_folder_is_refused",
+                      "test_the_flat_zip_is_reproducible", "test_the_flat_zip_keeps_its_recipe",
+                      "test_a_version_above_the_latch_builds_9_outputs", "test_refused_tag_leaves_nothing",
                       "test_refused_release_date_leaves_nothing", "test_refused_unknown_argument_leaves_nothing",
                       "test_autocrlf_build_leaves_nothing", "refusing_mv", "test_failed_move_leaves_nothing",
                       "refusing_rm", "test_failed_removal_of_output_refused",
@@ -5393,32 +5473,31 @@ class TraceReaderTests(unittest.TestCase):
                       "test_link_at_zip_checksum_name_refused", "test_link_at_checksum_name_refused",
                       "test_link_at_checksum_name_refused_with_failed_move", "test_fifo_at_output_name_refused",
                       "test_fifo_at_output_name_refused_with_failed_move", "test_link_at_flat_zip_name_refused",
-                      "test_fifo_at_flat_checksum_name_refused", "held_signal", "popen_build", "holding_rm",
-                      "assert_signal_ends_build", "test_other_signals_during_move_leave_nothing",
-                      "test_sigterm_during_move_leaves_nothing", "test_sighup_during_move_leaves_nothing",
-                      "test_sigint_during_move_leaves_nothing", "assert_signal_during_first_removal",
-                      "test_sigterm_during_first_removal_leaves_nothing",
-                      "test_sighup_during_first_removal_leaves_nothing",
-                      "test_sigint_during_first_removal_leaves_nothing",
-                      "test_other_signals_during_first_removal_leave_nothing", "wide_locale",
-                      "test_name_tests_ignore_locale", "assert_inherited_option", "test_inherited_failglob",
-                      "test_inherited_dotglob", "test_inherited_nocasematch", "test_inherited_noglob",
-                      "test_inherited_globignore", "test_globignore_from_bash_env", "trap_stand_ins", "work_folder",
-                      "test_good_build_removes_work_folder", "assert_trap",
+                      "test_fifo_at_flat_checksum_name_refused", "wide_locale", "test_name_tests_ignore_locale",
+                      "assert_inherited_option", "test_inherited_failglob", "test_inherited_dotglob",
+                      "test_inherited_nocasematch", "test_inherited_noglob", "test_inherited_globignore",
+                      "test_globignore_from_bash_env", "test_good_build_removes_work_folder", "assert_trap",
                       "test_failed_build_keeps_exit_code_and_removes_work_folder",
                       "test_trap_continues_after_failed_output_removal",
                       "test_failed_build_keeps_exit_code_after_failed_work_folder_removal",
-                      "test_good_build_exits_0_after_failed_work_folder_removal", "assert_signal_during_trap",
-                      "test_sigterm_during_exit_trap_ignored", "test_sighup_during_exit_trap_ignored",
-                      "test_sigint_during_exit_trap_ignored", "test_other_signals_during_exit_trap_ignored",
-                      "test_name_test_edges", "real_path", "stated_removal", "traced_build",
-                      "test_removals_only_as_stated", "test_trace_reports_each_form",
-                      "test_leftover_work_folders_kept", "test_dist_link_after_mkdir_refused", "last_cmp",
+                      "test_good_build_exits_0_after_failed_work_folder_removal", "test_name_test_edges", "real_path",
+                      "stated_removal", "traced_build", "test_removals_only_as_stated",
+                      "test_trace_reports_each_form", "test_leftover_work_folders_kept",
+                      "test_dist_link_after_mkdir_refused", "last_cmp",
                       "test_folder_at_output_name_after_refusal_fails_move",
                       "test_work_folder_moved_before_moves_fails", "test_relative_invocation_ignores_cdpath",
                       "builtin_stand_in", "kill_not_knowing", "recording_trap", "shopt_not_knowing", "assert_traps",
                       "test_unknown_signal_names_skipped", "test_unknown_shell_options_skipped", "end_left_group",
                       "test_build_past_its_limit_ends_within_bound"),
+        "DistSignalTests": ("holding_rm", "test_other_signals_during_move_leave_nothing",
+                            "test_sigterm_during_move_leaves_nothing", "test_sighup_during_move_leaves_nothing",
+                            "test_sigint_during_move_leaves_nothing", "assert_signal_during_first_removal",
+                            "test_sigterm_during_first_removal_leaves_nothing",
+                            "test_sighup_during_first_removal_leaves_nothing",
+                            "test_sigint_during_first_removal_leaves_nothing",
+                            "test_other_signals_during_first_removal_leave_nothing", "assert_signal_during_trap",
+                            "test_sigterm_during_exit_trap_ignored", "test_sighup_during_exit_trap_ignored",
+                            "test_sigint_during_exit_trap_ignored", "test_other_signals_during_exit_trap_ignored"),
         "ChecksumFormTests": ("ZIP", "DIGEST", "test_the_form_of_a_good_build_is_taken",
                               "test_each_faulty_text_is_refused"),
         "TraceReaderTests": ("CLONE", "FORK", "SHARED", "MAKERS", "made", "written", "chained", "CUTTERS", "OWNERS",
@@ -5502,9 +5581,12 @@ class TraceReaderTests(unittest.TestCase):
         NAME import NAME, with no alias and no star, each spelt with 1 name
         as MODULE_IMPORTS lists it; an assignment of a value to exactly 1
         name, which READER_VALUES or NON_READER_VALUES lists; a def with no
-        decorator, whose name MODULE_DEFS lists; a class
-        NAME(unittest.TestCase) with no decorator, keyword or type
-        parameter, whose name CLASS_MEMBERS lists, and whose body holds
+        decorator, whose name MODULE_DEFS lists; the class DistBuilds
+        with no base, DistTests and DistSignalTests each as
+        NAME(DistBuilds, unittest.TestCase) and a class of another name
+        as NAME(unittest.TestCase), each with no decorator,
+        keyword or type parameter, whose name CLASS_MEMBERS lists, and
+        whose body holds
         only its docstring, as its first statement, defs that staticmethod
         or classmethod may decorate, and assignments of a value to exactly
         1 name, each def and assignment under a name that CLASS_MEMBERS
@@ -5583,10 +5665,16 @@ class TraceReaderTests(unittest.TestCase):
                 if node.name not in cls.MODULE_DEFS:
                     problem(node, "a def %s, which MODULE_DEFS does not list" % node.name)
             elif isinstance(node, ast.ClassDef):
-                if (node.decorator_list or node.keywords or node.type_params
-                        or [ast.unparse(base) for base in node.bases] != ["unittest.TestCase"]):
-                    problem(node, "a class that is not class NAME(unittest.TestCase) with no decorator, keyword or "
-                                  "type parameter")
+                bases = [ast.unparse(base) for base in node.bases]
+                shapes = ([[]] if node.name == "DistBuilds"
+                          else [["unittest.TestCase"], ["DistBuilds", "unittest.TestCase"]])
+                if node.decorator_list or node.keywords or node.type_params or bases not in shapes:
+                    problem(node, "a class that is not class NAME(unittest.TestCase), class NAME(DistBuilds, "
+                                  "unittest.TestCase) or class DistBuilds, with no decorator, keyword or type "
+                                  "parameter")
+                elif ("DistBuilds" in bases) != (node.name in ("DistTests", "DistSignalTests")):
+                    problem(node, "the class %s %s the base DistBuilds, which DistTests and DistSignalTests have "
+                                  "and no other class" % (node.name, "with" if "DistBuilds" in bases else "without"))
                 if node.name not in cls.CLASS_MEMBERS:
                     problem(node, "a class %s, which CLASS_MEMBERS does not list" % node.name)
                 members = cls.CLASS_MEMBERS.get(node.name, ())
@@ -5781,7 +5869,7 @@ class TraceReaderTests(unittest.TestCase):
         type_kinds = (("T%d: %s", "T%d"), ("T%d = %s", "T%d = int"), ("*T%d = %s", "T%d = int"),
                       ("**T%d = %s", "T%d = int"))
         heads = (("def git", 1, "\n    pass"),
-                 ("class DistTests(unittest.TestCase):\n    def setUp", 2, "\n        pass"))
+                 ("class DistTests(DistBuilds, unittest.TestCase):\n    def real_path", 2, "\n        pass"))
         depths = range(4)
         rows = []
 
@@ -5847,18 +5935,19 @@ class TraceReaderTests(unittest.TestCase):
         other_member = "a statement in a class body that is not its docstring, a def or an assignment to 1 name"
         unlisted_call = "a call of frozenset, which ALLOWED_CALLS does not list"
         members = (("def execve(self): pass", unlisted_member, 0),
-                   ("def outside(self, calls=[]): pass", not_constant, 0), ("execve = None", unlisted_member, 0),
-                   ("outside = frozenset()", unlisted_call, 0),
-                   ("outside = DistTests[0]", "a call or a subscript of the class DistTests", 0),
+                   ("def stand_in(self, calls=[]): pass", not_constant, 0), ("execve = None", unlisted_member, 0),
+                   ("stand_in = frozenset()", unlisted_call, 0),
+                   ("stand_in = DistTests[0]", "a call or a subscript of the class DistTests", 0),
                    ("pass", other_member, 0), ("KEEP: int = 1", other_member, 0),
-                   ("async def setUp(self): pass", other_member, 0), ("setUp = KEEP = None", other_member, 0),
+                   ("async def real_path(self): pass", other_member, 0), ("real_path = KEEP = None", other_member, 0),
                    ("os.SEEK_SET = None", other_member, 0), ("0", other_member, 0),
                    ('"""A second docstring."""', other_member, 1))
         for form, why, first in members:
             for place in range(first, 3):
-                listed = ["def setUp(self): pass", "def plants(self): pass"]
+                listed = ["def real_path(self): pass", "def last_cmp(self): pass"]
                 listed.insert(place, form)
-                rows.append(("class DistTests(unittest.TestCase):\n" + "\n".join("    " + each for each in listed),
+                rows.append(("class DistTests(DistBuilds, unittest.TestCase):\n"
+                             + "\n".join("    " + each for each in listed),
                              ["line %d: %s" % (2 + place, why)]))
         other_kind = "a statement of kind %s, which no allowed shape takes"
         not_docstring = "an expression statement that is not the docstring of the module"
@@ -5871,7 +5960,8 @@ class TraceReaderTests(unittest.TestCase):
                       ("def execve(): pass", "a def execve, which MODULE_DEFS does not list", 0),
                       ("def git(calls=[]): pass", not_constant, 0),
                       ('class DistTests(dict): """A docstring."""', "a class that is not class "
-                       "NAME(unittest.TestCase) with no decorator, keyword or type parameter", 0),
+                       "NAME(unittest.TestCase), class NAME(DistBuilds, unittest.TestCase) or class DistBuilds, "
+                       "with no decorator, keyword or type parameter", 0),
                       ('class Execve(unittest.TestCase): """A docstring."""',
                        "a class Execve, which CLASS_MEMBERS does not list", 0),
                       ("if KEEP: pass", "an if statement other than the main guard", 0),
@@ -5884,7 +5974,8 @@ class TraceReaderTests(unittest.TestCase):
                 listed.insert(place, form)
                 rows.append(("\n".join(listed), ["line %d: %s" % (1 + place, why)]))
         for head, indent, name, line in (("", "", "git", 4),
-                                         ("class DistTests(unittest.TestCase):\n", "    ", "setUp", 5)):
+                                         ("class DistTests(DistBuilds, unittest.TestCase):\n", "    ",
+                                          "real_path", 5)):
             for form, others in (("execve", ["staticmethod", "classmethod"]), ("staticmethod", ["classmethod"] * 2),
                                  ("classmethod", ["staticmethod"] * 2),
                                  ('unittest.skip("unused")', ["staticmethod", "classmethod"])):
@@ -5894,8 +5985,9 @@ class TraceReaderTests(unittest.TestCase):
                     rows.append((head + "".join("%s@%s\n" % (indent, each) for each in listed)
                                  + "%sdef %s(): pass" % (indent, name),
                                  ["line %d: a def with a decorator that it may not have" % line]))
-        for name, listed in (("DistTests", ["setUp", "plants"]), ("TraceReaderTests", ["module_reading", "shape_grid"])):
-            head = "class %s(unittest.TestCase):\n" % name
+        for name, listed in (("DistTests(DistBuilds, unittest.TestCase)", ["real_path", "last_cmp"]),
+                             ("TraceReaderTests(unittest.TestCase)", ["module_reading", "shape_grid"])):
+            head = "class %s:\n" % name
             for allowed in ("staticmethod", "classmethod"):
                 for decorators in ([allowed, allowed], [allowed + "(execve)"]):
                     rows.append((head + "".join("    @%s\n" % each for each in decorators)

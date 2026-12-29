@@ -289,8 +289,8 @@ Parts. 24 parts cases hold the rule for a test file that the script runs in part
 that name test classes of the file. The test loads such a file with python3 -I -B in a process of
 its own, as a module that is not the main module, and takes every class of which unittest's
 loader loads at least 1 test case from it, whatever its base and under every name that the module
-binds to it. The file may define no load_tests, each such class must be named exactly once over
-the run lines of the file, each of
+binds to it. The file may bind load_tests to nothing but None, each such class must be named
+exactly once over the run lines of the file, each of
 those lines must be python3 -I, the file and such names with 1 blank between them, and no run
 line may run the file whole beside them; tools/test-gensrc-regenerate.py, which runs whole and
 once more for GateTest, is the 1 listed exception. The committed script and test files must pass,
@@ -356,7 +356,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "tools" / "run_all_checks.sh"
 # The sha256 of the committed bytes of SCRIPT; a reviewer records a new digest only after reading
 # the change to SCRIPT.
-SCRIPT_SHA256 = "c678bd1c55cfa877efc34dec82ce19f8faeceb954a6631a80000d6dd3f345ccd"
+SCRIPT_SHA256 = "f2ace63ddc908edfeb2903a656799f437529aa47e2b5df40b5ff3a04ecaa9d79"
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 PIN_WORKFLOW = WORKFLOWS / "plugin-validate.yml"
 STAGED_RUN = "\n".join((
@@ -1271,7 +1271,8 @@ def pool_tty_case(failures: list, script: Path = SCRIPT, start: bool = False, qu
                 ("it prints a replay banner", "==> " in shown),
                 ("bash names a killed subshell with Quit", quit_key and "Quit" in shown)) if bad]
             if wrong:
-                failures.append(f"{label}: the script ends with {status}: {'; '.join(wrong)}\n{shown[-1000:]}")
+                ended = "was killed at the time limit" if status is None else f"ends with {status}"
+                failures.append(f"{label}: the script {ended}: {'; '.join(wrong)}\n{shown[-1000:]}")
         leftover = sorted(entry.name for entry in scratch.iterdir())
         if leftover:
             failures.append(f"{label}: the run left {leftover!r} in the folder that served as the script's TMPDIR")
@@ -1297,7 +1298,8 @@ module = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = module
 spec.loader.exec_module(module)
 if getattr(module, "load_tests", None) is not None:
-    sys.exit("the file defines load_tests, which unittest calls for the whole file, not for named classes")
+    sys.exit("the file binds load_tests to something other than None, which unittest calls for the whole file, "
+             "not for named classes")
 loader = unittest.TestLoader()
 pending, numbers = [loader.loadTestsFromModule(module)], {}
 while pending:
@@ -1356,11 +1358,16 @@ def part_failures(lines: list, root: Path = REPO_ROOT, whole_and_part: dict = WH
     whole_and_part must have exactly the 2 command lines that its entry gives, the whole file
     and its named classes. Any other such file runs in parts: no command line may run it whole,
     and every class of case_classes must be named exactly once over all of its command lines,
-    under any of its names. A file that defines load_tests is refused as one whose classes
-    cannot be read, since unittest calls load_tests for the whole file alone, where it can
-    leave a class out. unittest runs every test of a class named on its command line, those
+    under any of its names. A file that binds load_tests to anything but None, by a def, an
+    assignment or an import, is refused as one whose classes cannot be read, since unittest
+    calls load_tests for the whole file alone, where it can leave a class out; a file that
+    binds it to None, which unittest does not call, passes, and a load_tests that the file
+    binds only as the main module is not seen, as case_classes says of such a class.
+    unittest runs every test of a class named on its command line, those
     that it inherits from another class of the file included, as it does for the whole file;
-    a class that the file binds to 2 names runs once so, and twice in the whole file."""
+    a class that the file binds to 2 names runs once so, and twice in the whole file. A test
+    that 2 named classes inherit from 1 class that is no test class runs in each, and this
+    rule gives no failure for it."""
     failures = []
     for name, runs in sorted(part_runs(lines).items()):
         if all(not words for _, _, words in runs):
@@ -1455,7 +1462,7 @@ PARTS_FAULTS = (
     ("a class named under 2 of its names", (BASES_RUN + " ViaAlias ViaImport ViaAssigned Async Bound",),
      ("the class Bound or ViaAlias is named 2 times",)),
     ("a file that defines load_tests, every class once", (LOADS_RUN + " First Second Third",),
-     ("its test classes cannot be read: ValueError: loading it exits 1: the file defines load_tests",)),
+     ("its test classes cannot be read: ValueError: loading it exits 1: the file binds load_tests",)),
 )
 # The same for a file that runs whole and in part, with PARTS_WHOLE in place of WHOLE_AND_PART.
 PARTS_WHOLE = {"tools/test-parts.py": ("First",)}
