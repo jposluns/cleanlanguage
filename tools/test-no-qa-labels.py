@@ -403,8 +403,8 @@ LABEL_PATTERNS = (
     ("a numbered review pass", re.compile(r"\b(?:DISCOVERY|VERIFY)(?: rounds?)?[- ]#?[0-9]")),
     ("a severity-numbered finding", re.compile(r"(?i)\b(?:CRITICAL|HIGH|MEDIUM|LOW)-[0-9]+\b")),
     # P and L are not among the starts: P numbers the open points of the plan, as in "open point
-    # P5", which pass on every line, and L starts a line command of SVG path data and the id, L5,
-    # that the cases below use for one that a code line does not report.
+    # P5", which pass on every line, and L starts the id, L5, that the cases below use for one that
+    # a code line does not report.
     ("a bare finding id", re.compile(r"\b(?:AA|BB|IM|[FGHIMNRSTUWX])[0-9]{1,2}\b")),
 )
 
