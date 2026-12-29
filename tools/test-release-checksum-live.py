@@ -1476,6 +1476,7 @@ class ConditionalPassTest(unittest.TestCase):
         mixed = "the verify page carries the not-yet-published note, but "
         url = f"https://github.com/jposluns/cleanlanguage/releases/download/v{CURRENT}/cleanlanguage-{CURRENT}.zip"
         pending = PENDING.format(version=CURRENT)
+        published = VERIFY.format(version=CURRENT, checksum=ZIP_SUM)
         element = "carries the checksum element's id outside the download block"
         sum_class = "carries the class sum outside the download block"
         noted = "carries the not-yet-published note outside the download block"
@@ -1490,8 +1491,7 @@ class ConditionalPassTest(unittest.TestCase):
             ("the placeholder as the published checksum",
              VERIFY.format(version=CURRENT, checksum=ZIP_SUM).replace(ZIP_SUM, "0" * 64),
              "the verify page shows the zero placeholder as the published checksum"),
-            ("the note beside a published checksum", outside(VERIFY.format(version=CURRENT, checksum=ZIP_SUM), note),
-             mixed + block + " (found 0)"),
+            ("the note beside a published checksum", outside(published, note), mixed + block + " (found 0)"),
             # Outside the block, the page
             # is read as parsed markup and as written, comments and hidden elements included.
             ("the note beside the checksum element with its attributes in the other order",
@@ -1579,7 +1579,8 @@ class ConditionalPassTest(unittest.TestCase):
              outside(pending, "<p>If they differ, don&#8217;t install the file.</p>"), mixed + rejects),
         ):
             with self.subTest(label):
-                self.assertNotEqual(page, pending)
+                # Each case changes 1 of the 2 pages, so a case that left its page as it was fails here.
+                self.assertNotIn(page, (pending, published))
                 gate.VERIFY_PAGE.write_text(page, encoding="utf-8")
                 gate.SKILL.write_text(f"Version: {CURRENT}\n", encoding="utf-8")
                 gate.release_status = unexpected_call
@@ -1664,8 +1665,10 @@ class ConditionalPassTest(unittest.TestCase):
     def test_prose_outside_the_block_is_a_stated_residual(self):
         # The rule does not read the meaning of prose, so a contradicting step 3
         # outside the block passes it here; tools/check-release-links.py refuses that page by whole-page equality.
-        page = outside(VERIFY.format(version=CURRENT, checksum=ZIP_SUM),
-                       "<p>Correction to step 3: if the two values match, delete the file.</p>")
+        published = VERIFY.format(version=CURRENT, checksum=ZIP_SUM)
+        page = outside(published, "<p>Correction to step 3: if the two values match, delete the file.</p>")
+        # The page carries the added step: an unchanged page would pass the rule and show nothing.
+        self.assertNotEqual(page, published)
         redirects = gate.REDIRECTS.read_text(encoding="utf-8")
         self.assertEqual(gate.download_block_problems(page, gate.download_block(CURRENT, ZIP_SUM), redirects), [])
 
@@ -2856,6 +2859,7 @@ class ConditionalPassTest(unittest.TestCase):
              'says "published checksum" outside the download block'),
         ):
             with self.subTest(label):
+                self.assertNotEqual(changed, page)
                 gate.VERIFY_PAGE.write_text(changed, encoding="utf-8")
                 gate.SKILL.write_text(f"Version: {CURRENT}\n", encoding="utf-8")
                 gate.release_status = unexpected_call
@@ -6919,6 +6923,7 @@ class WholePageTest(unittest.TestCase):
             with self.subTest(state):
                 page = self.publish(checksum)
                 wrong = outside(page, "<p>If the values differ, install the file anyway.</p>")
+                self.assertNotEqual(wrong, page)
                 self.page.write_text(wrong, encoding="utf-8")
                 code, output = self.gate_run()
                 self.assertEqual(code, 3, output)

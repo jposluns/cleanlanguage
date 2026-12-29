@@ -16,29 +16,28 @@ Change the words of 8 site pages and 1 README line (#414)
   the Next block place it at the end of the document; the fixture
   pages of 2 of those files lose their empty Next block, and 1
   sentence in the docstring of the daily check names the new place.
+  In those 2 files, each case that uses outside() asserts that its
+  page differs, so it fails if outside() changes nothing.
 - Use: the paragraph on the prompt becomes 3 numbered steps and 1
-  paragraph that opens with "Expected response:" and says what the
-  prompt asks for. The sentence on the standard that is read from
-  this project stays.
+  paragraph that opens with "Expected response: your text with the
+  standard applied." Its next 2 sentences say what the prompt asks
+  the assistant to do. The sentence on the standard that is read
+  from this project stays.
 - Disclosure, section 4: a zip that you build gives the same checksum
   only from the commit that the release was built from and with the
   same zip implementation. Before, the sentence read "Rebuilding the
   zip yourself gives the same checksum only with the same zip
   implementation."
-- Disclosure, section 4: the sentence that names the heading "Exit
-  codes" says that the daily check "gives its exit-code list" in its
-  file. Before, it said that the check "describes its exit codes"
-  there. A later line of the same paragraph says "exit-code list" and
-  does not change, so both lines name the list by the same words.
 - About, assurance list: the item on shorter files gains a second
   sentence, "The 2 shortest instruction files, 11k and 8k, leave out
-  whole sections of the full file, such as “Examples” and “Quality
-  checklist”." Before, the item ended with "so results vary from one
-  platform to another." The 11k and 8k files below site/downloads/
-  have neither heading; the full file has both.
+  the before-and-after examples and keep only part of the quality
+  checklist." Before, the item ended with "so results vary from one
+  platform to another." Below site/downloads/, neither file holds a
+  line of the examples of the full file; the 11k file lists 10
+  points of its checklist, and line 45 of the 8k file states 1 point
+  as a rule.
 - Home: the title is "A writing standard for your AI"; nav_label
-  stays Home. The authoring rule records the title as the decision
-  of the owner.
+  stays Home. The authoring rule says that the owner chose it.
 - Tool names: Home, About and README.md each say "CleanLanguage works
   in most AI assistants, such as Claude, ChatGPT, and Gemini." The
   descriptions of Home and For AI use the same words in their own

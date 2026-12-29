@@ -331,6 +331,7 @@ class ReleaseSourceTest(unittest.TestCase):
                  page.replace('<html lang="en" class="site-cleanlanguage">', '<html class="site-cleanlanguage" lang="en">')),
             ):
                 with self.subTest(f"{label}, {state}"):
+                    self.assertNotEqual(changed, page)
                     self.write(gate.RELEASE_JSON, '{"version": "1.0.14", "tag": "v1.0.14", "checksum": "%s"}' % checksum)
                     gate.VERIFY_PAGE.write_bytes(changed.encode("utf-8"))
                     code, output = self.run_gate()
@@ -383,7 +384,10 @@ class ReleaseSourceTest(unittest.TestCase):
         self.assertIn(self.BLOCK, output)
 
     def test_a_second_checksum_element_fails(self):
-        self.write(gate.VERIFY_PAGE, outside(VERIFY.format(v="1.0.14", sum=SUM), CODE.format(sum=SUM)))
+        page = VERIFY.format(v="1.0.14", sum=SUM)
+        changed = outside(page, CODE.format(sum=SUM))
+        self.assertNotEqual(changed, page)
+        self.write(gate.VERIFY_PAGE, changed)
         code, output = self.run_gate()
         self.assertEqual(code, 1)
         self.assertIn("site/verify/index.html carries the checksum element's id outside the download block" + self.SHOWS,
@@ -476,7 +480,10 @@ class ReleaseSourceTest(unittest.TestCase):
              "carries the not-yet-published note outside the download block"),
         ):
             with self.subTest(label):
-                code, output = self.pending(outside(PENDING.format(v="1.0.14"), extra))
+                page = PENDING.format(v="1.0.14")
+                changed = outside(page, extra)
+                self.assertNotEqual(changed, page)
+                code, output = self.pending(changed)
                 self.assertEqual(code, 1, output)
                 self.assertIn(f"site/verify/index.html {report}{self.HOLDS}", output)
 
@@ -569,14 +576,19 @@ class ReleaseSourceTest(unittest.TestCase):
              "carries the not-yet-published note outside the download block"),
         ):
             with self.subTest(label):
-                code, output = self.pending(outside(PENDING.format(v="1.0.14"), extra))
+                page = PENDING.format(v="1.0.14")
+                changed = outside(page, extra)
+                self.assertNotEqual(changed, page)
+                code, output = self.pending(changed)
                 self.assertEqual(code, 1, output)
                 self.assertIn(f"site/verify/index.html {report}{self.HOLDS}", output)
 
     def test_placeholder_note_beside_other_links_keeps_the_rule(self):
         # A link to the zip, directly or through its redirect, and a value that is not a URL are not links to
         # the checksum file, so the rule passes; the page is still not the generator's, so the gate refuses it.
-        page = outside(PENDING.format(v="1.0.14"), '<a href="/download">zip</a><a href="http://[x">x</a>')
+        pending = PENDING.format(v="1.0.14")
+        page = outside(pending, '<a href="/download">zip</a><a href="http://[x">x</a>')
+        self.assertNotEqual(page, pending)
         block = gate.download_block("1.0.14", ZEROS)
         self.assertEqual(gate.download_block_problems(page, block, gate.REDIRECTS.read_text(encoding="utf-8")), [])
         code, output = self.pending(page)
@@ -673,15 +685,17 @@ class ReleaseSourceTest(unittest.TestCase):
                 self.assertIn(self.SHOWS, output)
 
     def test_placeholder_note_missing_or_repeated_fails(self):
+        pending = PENDING.format(v="1.0.14")
         for label, page, report in (
             ("no note", PENDING.format(v="1.0.14").replace(NOTE.format(v="1.0.14"), ""), self.BLOCK),
             ("the note in a comment only",
              PENDING.format(v="1.0.14").replace(NOTE.format(v="1.0.14"), "<!-- " + NOTE.format(v="1.0.14") + " -->"),
              self.BLOCK),
-            ("2 notes", outside(PENDING.format(v="1.0.14"), NOTE.format(v="1.0.14")),
+            ("2 notes", outside(pending, NOTE.format(v="1.0.14")),
              "site/verify/index.html carries the not-yet-published note outside the download block"),
         ):
             with self.subTest(label):
+                self.assertNotEqual(page, pending)
                 code, output = self.pending(page)
                 self.assertEqual(code, 1, output)
                 self.assertIn(report + (" exactly once" if report == self.BLOCK else ""), output)
@@ -694,11 +708,13 @@ class ReleaseSourceTest(unittest.TestCase):
         self.assertIn(self.BLOCK, output)
 
     def test_published_checksum_with_the_note_fails(self):
+        published = VERIFY.format(v="1.0.14", sum=SUM)
         for label, page in (
             ("the note alone", PENDING.format(v="1.0.14")),
-            ("the note beside the published checksum", outside(VERIFY.format(v="1.0.14", sum=SUM), NOTE.format(v="1.0.14"))),
+            ("the note beside the published checksum", outside(published, NOTE.format(v="1.0.14"))),
         ):
             with self.subTest(label):
+                self.assertNotEqual(page, published)
                 self.write(gate.VERIFY_PAGE, page)
                 code, output = self.run_gate()
                 self.assertEqual(code, 1, output)
@@ -3370,6 +3386,7 @@ class WholePageTest(unittest.TestCase):
                 original_sitemap = sitemap_config.read_text(encoding="utf-8")
                 page = self.publish(checksum)
                 wrong = outside(page, "<p>If the values differ, install the file anyway.</p>")
+                self.assertNotEqual(wrong, page)
                 self.page.write_text(wrong, encoding="utf-8")
                 code, output = self.gate_run()
                 self.assertEqual(code, 1, output)
