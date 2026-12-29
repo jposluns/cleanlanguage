@@ -76,11 +76,13 @@ INTERFACE_KEYS = (
 )
 # The whole refusal of a manifest in a .codex-plugin directory, after its path.
 COMPATIBILITY_REFUSAL = (
-    " lies in a .codex-plugin directory; this gate refuses a Codex compatibility "
-    "manifest and does not read it: where the root plugin.json carries "
-    "extensions[\"com.openai\"] as an object, that object replaces the whole "
-    "compatibility manifest and the two are not merged, so keep OpenAI settings in "
-    "the root plugin.json\n"
+    " lies in a .codex-plugin directory; this gate refuses every manifest there and "
+    "does not read it, so keep OpenAI settings in the root plugin.json\n"
+)
+# The whole refusal of a symlink to a directory, after its path.
+LINK_REFUSAL = (
+    " is a symlink, which the tree walk does not follow; a manifest behind it would "
+    "not be seen, so remove the link\n"
 )
 
 
@@ -575,13 +577,94 @@ class ManifestIconTest(unittest.TestCase):
         )
 
     def test_codex_directory_without_a_manifest_name_is_not_seen(self):
-        # The residual the gate states: the tree walk looks for files named
-        # plugin.json or marketplace.json only, so a .codex-plugin directory that
-        # holds neither passes unseen, and so does a file that only has that name.
+        # The residual the gate states: the tree walk looks only for symlinks to a
+        # directory and for files named plugin.json or marketplace.json, so a real
+        # .codex-plugin directory that holds neither file passes unseen, and so do a
+        # file that only has that name and a symlink of that name to an absent target.
         (self.root / "cleanlanguage" / ".codex-plugin").mkdir()
         (self.root / "cleanlanguage" / ".codex-plugin" / "settings.json").write_text("{}", encoding="utf-8")
         (self.root / "plugin" / ".codex-plugin").write_text("a file", encoding="utf-8")
+        os.symlink("absent", self.root / ".codex-plugin")
         self.expect_pass()
+
+    def test_symlink_to_a_directory_is_refused(self):
+        # The tree walk does not follow a symlink to a directory, so the gate
+        # refuses one by its own message. The 7 links below, 1 at a time, lie at 3
+        # depths and leave the tree, stay in it, or circle. The directory outside
+        # holds a manifest that is not JSON, so a gate that followed a link to it
+        # would fail with another message.
+        with tempfile.TemporaryDirectory() as outside:
+            Path(outside, "plugin.json").write_text("not JSON", encoding="utf-8")
+            cases = (
+                ("cleanlanguage/.codex-plugin", outside),
+                ("cleanlanguage/.Codex-Plugin", outside),
+                ("cleanlanguage/.codex-plugin", ".claude-plugin"),
+                ("alias", outside),
+                ("deep/er/other", "../../cleanlanguage"),
+                ("cleanlanguage/circle", "."),
+                ("plugin/circle", ".."),
+            )
+            for rel, target in cases:
+                with self.subTest(rel=rel, target=target):
+                    link = self.root / rel
+                    link.parent.mkdir(parents=True, exist_ok=True)
+                    os.symlink(target, link)
+                    try:
+                        err = self.expect_exit(1, "is a symlink")
+                        self.assertEqual(err, "check-manifest-icon: directory " + repr(rel) + LINK_REFUSAL)
+                    finally:
+                        link.unlink()
+                    # With the link gone the fixture passes again, so the refusal
+                    # came from that link alone.
+                    self.expect_pass()
+
+    def test_symlinks_to_directories_are_refused_in_sorted_order(self):
+        # Of 2 links the gate names the one that sorts first, whatever order the
+        # directory listing gives them in.
+        os.symlink("plugin", self.root / "zz")
+        os.symlink("plugin", self.root / "aa")
+        err = self.expect_exit(1, "is a symlink")
+        self.assertEqual(err, "check-manifest-icon: directory " + repr("aa") + LINK_REFUSAL)
+
+    def test_symlink_named_as_the_pruned_directory_is_pruned(self):
+        # The top-level .git entry is pruned before the walk looks for links, so a
+        # .git that is a symlink to a directory is neither refused nor followed.
+        with tempfile.TemporaryDirectory() as outside:
+            Path(outside, "plugin.json").write_text("not JSON", encoding="utf-8")
+            os.symlink(outside, self.root / ".git")
+            self.expect_pass()
+
+    def test_near_codex_directory_name_is_an_ordinary_directory(self):
+        # Only a directory named .codex-plugin is refused. A manifest in a directory
+        # whose name merely starts with that name is reconciled and loaded as any
+        # other manifest is.
+        rel = "cleanlanguage/.codex-plugin.bak/plugin.json"
+        (self.root / rel).parent.mkdir()
+        (self.root / rel).write_text("not JSON", encoding="utf-8")
+        self.expect_exit(1, "manifest " + repr(rel) + " is on disk but not declared in MANIFESTS")
+        gate.MANIFESTS = MANIFESTS + (rel,)
+        self.expect_exit(1, f"{rel} is not valid JSON")
+
+    def test_refused_manifests_are_named_in_sorted_order(self):
+        # Of 2 manifests that the same rule refuses, each refusal names the one that
+        # sorts first: first the 2 in a .codex-plugin directory, then the 2 that are
+        # on disk and not declared.
+        for folder in ("zz", "aa"):
+            (self.root / folder / ".codex-plugin").mkdir(parents=True)
+            (self.root / folder / ".codex-plugin" / "plugin.json").write_text("{}", encoding="utf-8")
+        err = self.expect_exit(1, "lies in a .codex-plugin directory")
+        self.assertEqual(
+            err, "check-manifest-icon: manifest " + repr("aa/.codex-plugin/plugin.json") + COMPATIBILITY_REFUSAL
+        )
+        for folder in ("zz", "aa"):
+            shutil.rmtree(self.root / folder / ".codex-plugin")
+            (self.root / folder / "plugin.json").write_text("{}", encoding="utf-8")
+        err = self.expect_exit(1, "is on disk but not declared in MANIFESTS")
+        self.assertEqual(
+            err,
+            "check-manifest-icon: manifest " + repr("aa/plugin.json") + " is on disk but not "
+            "declared in MANIFESTS; add it and review its icon fields\n",
+        )
 
     def test_tree_walk_oserror_fails_closed(self):
         with mock.patch.object(gate.os, "walk", side_effect=OSError("walk refused")):
@@ -611,9 +694,11 @@ class ManifestIconTest(unittest.TestCase):
         (self.root / CLAUDE).write_text("{", encoding="utf-8")
         self.expect_exit(1, "is not valid JSON")
 
-    def test_manifest_nan_constant_fails(self):
-        (self.root / CLAUDE).write_text("{\"x\": NaN}", encoding="utf-8")
-        self.expect_exit(1, "non-standard JSON constant")
+    def test_manifest_non_standard_constants_fail(self):
+        for constant in ("NaN", "Infinity", "-Infinity"):
+            with self.subTest(constant=constant):
+                (self.root / CLAUDE).write_text("{\"x\": " + constant + "}", encoding="utf-8")
+                self.expect_exit(1, "non-standard JSON constant " + repr(constant))
 
     def test_manifest_not_object_fails(self):
         (self.root / CLAUDE).write_text("[1]", encoding="utf-8")
@@ -815,7 +900,6 @@ class ManifestIconTest(unittest.TestCase):
                     "manifest (whether ChatGPT shows these keys is not stated in the vendor "
                     "pages)\n",
                 )
-                self.assertNotIn("Codex and ChatGPT", err)
 
     def test_required_interface_manifest_not_declared_fails(self):
         gate.REQUIRED_INTERFACE_ICON_MANIFESTS = (AGENT, "other/plugin.json")
@@ -825,7 +909,9 @@ class ManifestIconTest(unittest.TestCase):
         cases = (
             ({"extensions": []}, "extensions"),
             ({"extensions": "./assets/CL_icon.png"}, "extensions"),
+            ({"extensions": None}, "extensions"),
             ({"extensions": {"com.openai": None}}, "extensions.com.openai"),
+            ({"extensions": {"com.openai": {"interface": None}}}, "extensions.com.openai.interface"),
             ({"extensions": {"com.openai": {"interface": ["./assets/CL_icon.png"]}}},
              "extensions.com.openai.interface"),
         )
@@ -849,6 +935,10 @@ class ManifestIconTest(unittest.TestCase):
         good = "./assets/CL_icon.png"
         cases = (
             (123, "must be a non-empty string"),
+            (None, "must be a non-empty string"),
+            ("", "must be a non-empty string"),
+            (0, "must be a non-empty string"),
+            (False, "must be a non-empty string"),
             ("assets/CL_icon.png", "must be a canonical ./relative path"),
             ("./assets/../assets/CL_icon.png", "must be a canonical ./relative path"),
             ("./assets/absent.png", "icon file does not exist"),
@@ -916,6 +1006,20 @@ class ManifestIconTest(unittest.TestCase):
             with self.subTest(key=key):
                 self.write_json(HOOKS, {"name": "hooks", **agent_manifest({key: "./missing.png"})})
                 self.expect_exit(1, f"{HOOKS} field {field}: icon file does not exist")
+
+    def test_interface_icon_in_another_plugin_resolves_against_its_own_root(self):
+        # An interface icon path resolves against the root of the plugin whose
+        # manifest holds it: the hooks plugin finds its own hooks.png, and does not
+        # find the icon that lies under cleanlanguage/.
+        hooks_root = self.root / "plugin" / "aiqt-guardrails-hooks"
+        (hooks_root / "hooks.png").write_bytes(make_png(600, 600))
+        self.write_json(HOOKS, {"name": "hooks", "extensions": {"com.openai": {"interface": {"logo": "./hooks.png"}}}})
+        out = self.expect_pass()
+        self.assertIn(f"{HOOKS} field {LOGO}: " + repr("./hooks.png") + " is a PNG of 600 x 600", out)
+        self.write_json(
+            HOOKS, {"name": "hooks", "extensions": {"com.openai": {"interface": {"logo": "./assets/CL_icon.png"}}}}
+        )
+        self.expect_exit(1, f"{HOOKS} field {LOGO}: icon file does not exist")
 
     def test_marketplace_interface_icon_fails(self):
         for key, field in INTERFACE_KEYS:
@@ -1866,39 +1970,18 @@ name: Manifest icon
 # also runs the gate tests. The pinned CLI validator (plugin-validate.yml) stays
 # the authority on what Claude Code accepts; this gate is the repository floor.
 #
-# The pull_request trigger carries no paths filter, so this gate reports on every
-# pull request and can be a required check: a path-filtered required check never
+# Neither trigger carries a paths filter, so this gate reports on every pull
+# request and can be a required check: a path-filtered required check never
 # reports on a pull request outside its paths and blocks the merge as
-# forever-pending. The push trigger keeps its paths filter, because a required
-# check is evaluated on the pull request and the paths it lists cover every file
-# the gate and its tests read, so a push touching none of them cannot change the
-# result. The gate walks the whole tree for manifests, so the two globs cover a
-# manifest added anywhere, and the five declared manifests are also listed by
-# name. The icon paths it reads today lie under cleanlanguage/assets; a manifest
-# that later points an icon elsewhere must extend this filter in the same change.
-# Checkout attributes are an input too: a .gitattributes file anywhere can change
-# the bytes git writes for the icon and the manifests, so both forms are listed.
+# forever-pending. On a push to main every path is an input: apart from the
+# top-level .git entry and what lies in it, the gate refuses a symlink to a
+# directory wherever it lies and whatever its name.
 
 on:
   pull_request:
   push:
     branches:
       - main
-    paths:
-      - "**/plugin.json"
-      - "**/marketplace.json"
-      - ".claude-plugin/marketplace.json"
-      - "cleanlanguage/.claude-plugin/plugin.json"
-      - "cleanlanguage/plugin.json"
-      - "plugin/.claude-plugin/marketplace.json"
-      - "plugin/aiqt-guardrails-hooks/.claude-plugin/plugin.json"
-      - "cleanlanguage/assets"
-      - "cleanlanguage/assets/**"
-      - ".gitattributes"
-      - "**/.gitattributes"
-      - "tools/check-manifest-icon.py"
-      - "tools/test-manifest-icon.py"
-      - ".github/workflows/manifest-icon.yml"
 
 permissions:
   contents: read

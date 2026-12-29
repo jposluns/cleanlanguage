@@ -8,39 +8,18 @@ name: Manifest icon
 # also runs the gate tests. The pinned CLI validator (plugin-validate.yml) stays
 # the authority on what Claude Code accepts; this gate is the repository floor.
 #
-# The pull_request trigger carries no paths filter, so this gate reports on every
-# pull request and can be a required check: a path-filtered required check never
+# Neither trigger carries a paths filter, so this gate reports on every pull
+# request and can be a required check: a path-filtered required check never
 # reports on a pull request outside its paths and blocks the merge as
-# forever-pending. The push trigger keeps its paths filter, because a required
-# check is evaluated on the pull request and the paths it lists cover every file
-# the gate and its tests read, so a push touching none of them cannot change the
-# result. The gate walks the whole tree for manifests, so the two globs cover a
-# manifest added anywhere, and the five declared manifests are also listed by
-# name. The icon paths it reads today lie under cleanlanguage/assets; a manifest
-# that later points an icon elsewhere must extend this filter in the same change.
-# Checkout attributes are an input too: a .gitattributes file anywhere can change
-# the bytes git writes for the icon and the manifests, so both forms are listed.
+# forever-pending. On a push to main every path is an input: apart from the
+# top-level .git entry and what lies in it, the gate refuses a symlink to a
+# directory wherever it lies and whatever its name.
 
 on:
   pull_request:
   push:
     branches:
       - main
-    paths:
-      - "**/plugin.json"
-      - "**/marketplace.json"
-      - ".claude-plugin/marketplace.json"
-      - "cleanlanguage/.claude-plugin/plugin.json"
-      - "cleanlanguage/plugin.json"
-      - "plugin/.claude-plugin/marketplace.json"
-      - "plugin/aiqt-guardrails-hooks/.claude-plugin/plugin.json"
-      - "cleanlanguage/assets"
-      - "cleanlanguage/assets/**"
-      - ".gitattributes"
-      - "**/.gitattributes"
-      - "tools/check-manifest-icon.py"
-      - "tools/test-manifest-icon.py"
-      - ".github/workflows/manifest-icon.yml"
 
 permissions:
   contents: read
