@@ -1294,6 +1294,10 @@ def site_pages(release: dict, date: str, hosted: str | None = None,
         names = page_names(json.loads(original, object_pairs_hook=unique_members))
     except (OSError, UnicodeError, ValueError, KeyError, TypeError) as error:
         die(f"site-src/site.json could not be read: {error}")
+    except RecursionError:
+        # json.loads() calls itself for each list or object inside another, so a file nested deeply enough ends
+        # in a RecursionError, which is no ValueError. The 2 later calls read the same nesting.
+        die("site-src/site.json could not be read: it is nested too deeply")
     planned: dict[Path, str | bytes] = {}
     statics = hosted_statics(original, hosted, versions)
     try:
@@ -1311,7 +1315,9 @@ def site_pages(release: dict, date: str, hosted: str | None = None,
         if text != original:
             planned[site_json] = text
     except (module.BuildError, module.Unreadable) as error:
-        die(f"the site pages could not be regenerated: {error}")
+        # The text of a refusal of tools/build-site.py can hold a file name or a value of an input, so it is
+        # written as 1 line of ASCII: a backslash, a line break and each character outside ASCII as an escape.
+        die("the site pages could not be regenerated: " + str(error).encode("unicode_escape").decode("ascii"))
     planned.update({REPO_ROOT / out / name: data for name, data in outputs.items()})
     return planned
 

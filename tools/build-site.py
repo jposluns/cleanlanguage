@@ -19,7 +19,9 @@ Sources
   build, and its ``published`` date, and, where a page has one, its
   ``nav_hidden`` text, which the site bar adds after the page's ``nav_label``
   in a ``span.vh``, read by a screen reader and not shown), the fixed root paths a draft page may
-  link to (``root_allowlist``), the files committed by hand beside the
+  link to (``root_allowlist``, each a slash and then names joined by single
+  slashes, as ``root_file_problem()`` holds it, so that each names 1 file
+  below ``site/``), the files committed by hand beside the
   generated ones at ``site/`` (``static_files``), the family footer order, and
   the pages allowed to link the Disclosure and Licence pages.
 - ``.baseline/pin.toml``: the baseline version (for the ``?v=`` asset tokens)
@@ -83,7 +85,10 @@ framing in the text the parser reads; not exactly 1 ``h1``; a missing skip
 link, ``main#main-content``,
 family footer or ``#copy-status``; a duplicate ``id``; an unreplaced token; an
 in-page fragment with no target; a root-relative link or asset outside the base
-path that is not in ``root_allowlist``; a relative link; an external link
+path that is not in ``root_allowlist`` (an entry of that list outside the form
+of ``root_file_problem()`` is refused as a malformed input, with exit 3, when
+the list is read, with a link to it or without one, so no run of this tool
+reaches a link to such an entry); a relative link; an external link
 without ``target="_blank" rel="noopener noreferrer"`` and the "(opens in a new
 tab)" text; a draft page, any page while site.json sets ``"preview": true``,
 or a ``noindex`` page at base ``/``, without exactly 1 ``noindex, nofollow``
@@ -167,7 +172,20 @@ can put it); a page source with a bidi
 formatting character (``BIDI_CONTROLS``: U+061C, U+200E, U+200F, U+202A to
 U+202E and U+2066 to U+2069), as written or as a character reference, and a
 page with one, since a browser reorders the text it shows around one, where
-the label rule reads text in its stored order; a landing page whose output
+the label rule reads text in its stored order; a page source with a
+character that ``unseen_character()`` names, the tab and the line feed
+apart, as written or as a character reference, a numeric reference judged
+by its number, with its semicolon or without one (``read_references()``:
+a number above U+10FFFF and the number of a character outside the set
+build, in hexadecimal digits however many write it; a decimal reference
+of more than 640 digits (``MAX_REFERENCE_DIGITS``) is refused, there
+and in each text that goes to a parser, and in a string of
+``site-src/site.json`` with exit 3; the comment on ``UNSEEN_CATEGORIES``
+names the accepted false
+refusals, and that a CRLF or a lone carriage return as written is read as
+a line feed and builds); a page with a ``link`` whose
+``rel`` holds white space that ``str.split()`` parts it at and that is not
+ASCII whitespace, such as U+00A0; a landing page whose output
 lacks exactly 1 such ``p.value`` and, once and byte for byte, the whole About
 block (``about_block()``: ``ABOUT_BLOCK``, the ``div.region`` with its label
 and its ``div`` around the row ``about_line()`` gives, 1 ordinary space after
@@ -403,8 +421,8 @@ end of the value region's end tag where the parser read that tag
 parses, and each of the following reads at least what the parser reads or
 only markup the generator writes: ``source_problem()`` is the grammar, which
 reads start tag and attribute names itself; ``bidi_control()`` and
-the dash refusal read every character, with character references decoded by
-``html.unescape()``; the count and replacement of ``<!--rail-->``, a comment
+the dash refusal read every character, with character references read by
+``read_references()``; the count and replacement of ``<!--rail-->``, a comment
 token wherever the grammar admits the string; ``validate()``'s byte pins (the
 header block, the switch, the required blocks, the ``scheme.js`` tag and the
 About block), each also held to where the parser reads that element start;
@@ -653,12 +671,41 @@ output, or an output already there is such an entry or another entry of the
 wrong type (a regular file where a folder should be, or a folder at an output
 file's name), and, where it removes stale files (an output folder other than
 ``site/``, with no ``--out``), refuses as ``--check`` does. A build does not
-read the bytes of an output already there. ``--check`` refuses (exit 3,
+read the bytes of an output already there. A build writes its outputs in
+turn, each over the file already there, so a write that fails or stops
+part way leaves the output folder with the outputs written before it,
+at most 1 output cut short and the others as they were. ``--check``
+fails on that folder while a file in it differs from a fresh build, as
+an output cut short does; it passes where none does, as after a rebuild
+of unchanged sources that stops between 2 outputs. Where a build removes
+stale files, it does so after it has written the last output, so one
+that stops earlier leaves them. ``--check`` takes no ``--base`` and
+compares the output folder of the configured base alone, so it fails on
+each of them only there: a folder that a build with ``--base`` wrote is
+not compared with a build at that base. Where that folder lies under
+``site/`` and the configured base is ``/``, each file in the folder that
+``--base`` wrote is an extra file to ``--check``, stale or not: that is
+said of the files in that 1 folder, not of every file under ``site/``.
+A stale file that a build cannot remove is refused (exit 3, naming the
+path below the root), and those after it stay. A line of a build
+names an output, its folder and the output folder by the path below the
+root, or below ``--out`` as given. Every line that this tool writes to
+the standard output or the standard error goes out through ``say()``, as
+1 line: a backslash is written as 2, and a line break, any other
+character that is not printable and a byte of a file name that is no
+UTF-8 as an escape (``line_text()``), so a name or a value of an input
+adds no line and writes no escape of its own; a value that a line holds
+as ``repr()`` gives it shows each backslash of that form twice. A
+printable character that ``unseen_character()`` names is an escape too,
+and so is a character that the encoding of the stream cannot take, as a
+backslash, ``u`` and 4 digits or ``U`` and 8. The lines of argparse
+(exit 2) do not pass through it.
+``--check`` refuses (exit 3,
 naming the path) each committed output whose bytes it cannot read, and
 first lists each missing, extra or different file. ``--main-guard`` refuses
 with exit 1 a ``.html`` file under ``site/`` whose bytes it cannot read. A
 build and ``--check`` refuse (exit 3, naming the folder) an input read as
-text, a download whose size a page states, or an allowlisted root file that
+text, a download whose size the build reads, or an allowlisted root file that
 a link names, when a folder of it below the root is a symbolic link or not a
 folder, or cannot be read with lstat (require_input_folders). Writing a
 ``--base /`` override into ``site/`` while ``site-src/site.json`` names
@@ -679,7 +726,8 @@ Exit codes:
      folder is a regular file; or a build met a regular file where a folder
      should be, or a folder at an output file's name (--check gives exit 1
      for these 2, as missing or extra files); or --check could not read the
-     bytes of a committed output
+     bytes of a committed output; or a build could not make the folder of
+     an output file, write the file or remove a stale file
 """
 
 from __future__ import annotations
@@ -711,6 +759,9 @@ SKILL_VERSION = re.compile(r"^Version:[ \t]*([0-9]+\.[0-9]+\.[0-9]+)[ \t]*$")
 TOKEN = re.compile(r"\{\{([a-z0-9_.:-]+)\}\}")
 DATE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
+# The version of site-src/release.json and of .baseline/pin.toml. Each caller of SKILL_VERSION, DATE, HEX64 and
+# VERSION matches the whole text (fullmatch()): with match(), a $ also matches before a last line feed.
+VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
 # 1 end tag as the page source grammar admits it (SOURCE_TOKEN): its name, then ASCII whitespace if any.
 END_TAG = re.compile(r"</[a-zA-Z][a-zA-Z0-9]*[ \t\n\f\r]*>")
 NEW_TAB = "<span class=\"vh\"> (opens in a new tab)</span>"
@@ -979,8 +1030,20 @@ DEFAULT_IGNORABLE = (
 # characters (Cc: the tab, the line feed and the C1 range among them), the line and paragraph separators (Zl and Zp)
 # and surrogates (Cs). A browser shows none of them as a mark, so a value split by one can read whole to a reader
 # while a scan of the stored text reads 2 parts. Neither site-src/site.json nor site-src/examples-commentary.json may
-# hold one in a member name or a string value (build()). A page source is not scanned for them as a whole: only the
-# rules of this file that read them apply there (the label rule deletes them, the value paragraph rule refuses them).
+# hold one in a member name or a string value (build()), site.json also not as a character reference in a string
+# value. Nor may a page source, as written or as a character reference, the tab and the line feed apart (build()).
+# The text that a token brings into a page from a reference file or from the instructions download is not scanned.
+# A reference is read by read_references(), a named one as html.unescape() decodes it and a numeric one by its
+# number, wherever it stands in the text of a page source or of a string value; a decimal one of more than
+# MAX_REFERENCE_DIGITS digits is refused there, whatever its number. Accepted false refusals, each of text in which
+# a browser
+# shows no character of the set: a named reference with no semicolon directly before an equals sign or an ASCII
+# letter or digit in an attribute value, such as &shy=1 in the query of a link, which a browser leaves as written;
+# any reference in a comment, which a browser does not decode; and a numeric reference to 1 of the 27 code points
+# of U+0080 to U+009F for which a browser shows a character of Windows-1252, such as &#128;, and to U+0000 or a
+# surrogate, for which it shows U+FFFD. What is written as a carriage return is not read as one: read_text() gives
+# a CRLF and a lone carriage return as a line feed, so both build in a page source, and only the reference to
+# U+000D, such as &#13;, is refused.
 UNSEEN_CATEGORIES = ("Cf", "Cc", "Zl", "Zp", "Cs")
 # The 2 characters that unseen_character() names beside UNSEEN_CATEGORIES and DEFAULT_IGNORABLE: U+2800 (the Braille
 # pattern blank, general category So) and U+16FE4 (the Khitan small script filler, general category Mn). Neither is a
@@ -990,6 +1053,28 @@ UNSEEN_CATEGORIES = ("Cf", "Cc", "Zl", "Zp", "Cs")
 # private-use code point outside DEFAULT_IGNORABLE (Cn and Co), or any other character that a font shows as nothing;
 # a value with any of those builds.
 UNSEEN_EXTRA = "\u2800\U00016fe4"
+# A numeric character reference as html.unescape() and the page parser find one: &# and decimal digits, or &#x or
+# &#X and hexadecimal digits, and the semicolon after them where there is one (read_references()).
+NUMERIC_REFERENCE = re.compile(r"&#(?:[xX]([0-9a-fA-F]+)|([0-9]+));?")
+# The most digits, the zeros at the start counted, that a decimal character reference may have in a text that the
+# build gives a parser (read_references()). Python's parser, in this process, and the vendored HTML5 parser, in the
+# parser child, call int() on those digits, and int() refuses a run of more digits than the limit of its
+# interpreter. No interpreter takes a limit below 640 (sys.int_info.str_digits_check_threshold; 0 means none), so
+# int() converts a run of 640 digits in each of them. The number is fixed here and read from no interpreter: the
+# same reference is refused whatever the limit of the interpreter that runs the build.
+MAX_REFERENCE_DIGITS = 640
+# The 27 numbers of U+0080 to U+009F for which a browser shows a character of Windows-1252, each with that character,
+# as Python's cp1252 codec decodes the byte of that number; the codec decodes none of the 5 other bytes of the range,
+# 0x81, 0x8D, 0x8F, 0x90 and 0x9D. 150 and 151 are the en dash and the em dash (read_references()).
+WINDOWS_1252 = {number: bytes((number,)).decode("cp1252") for number in range(0x80, 0xA0)
+                if number not in (0x81, 0x8D, 0x8F, 0x90, 0x9D)}
+# The deepest nesting of lists and objects that a JSON input may hold, the outermost object counted as 1 level
+# (too_deep()), the value of MAX_JSON_DEPTH in tools/check-plugin-distribution.py. It is far below the recursion
+# limit of the interpreter, so that no walk over a parsed JSON input ends in a RecursionError (unseen_place() and
+# config_strings(), which call themselves once for each level, and the repr() of a value in a refusal), and far
+# above the 4 levels that site-src/site.json holds. .baseline/pin.toml has no such limit: nothing here walks its
+# values, and load_pin() names the RecursionError of its parser.
+MAX_JSON_DEPTH = 64
 SLICE_COUNT = 6
 # The seventh footer card of template specification 7.19 (baseline 1.11.0): vendorreplies.ai, always last, after
 # the 6 rotated cards, on every site; its logo is a PNG.
@@ -1016,6 +1101,9 @@ CHECKSUM_PUBLISHED_PHRASE = "The published checksum for version"
 # and */index.html alone, and check_sitemap_exclusion() reads the same 1 level, so a page 2 folders down (a/b/)
 # would be built and then read by neither the sitemap nor the page-metadata gate.
 PAGE_PATH = re.compile(r"[a-z0-9-]+/|[a-z0-9-]+\.html")
+# The form of an entry of root_allowlist, matched against the whole entry (root_file_problem()): a slash and a name
+# of ASCII letters, digits, dot, hyphen and underscore, 1 time or more.
+ROOT_FILE = re.compile(r"(?:/[A-Za-z0-9._-]+)+")
 # The folder of the pinned baseline files under the output folder, as a page path would name it
 # (baseline_path_problem()).
 BASELINE_FOLDER = "assets/baseline/"
@@ -1037,8 +1125,65 @@ class Unreadable(Exception):
     (require_input_folders); or the output folder, a folder under it or an entry under it could not be read with
     lstat or listed, is a symbolic link or is neither a regular file nor a folder, or the output folder is a regular
     file (require_entry, existing_files); or a build met a regular file where a folder should be, or a folder at an
-    output file's name (require_output_path): exit 3. When --check could not read the bytes of a committed output,
-    main() gives exit 3 without this exception."""
+    output file's name (require_output_path); or a build could not make the folder of an output file, write the file
+    or remove a stale file (main()): exit 3. When --check could not read the bytes of a committed output, main() gives
+    exit 3 without this exception."""
+
+
+# Lines for a reader ---------------------------------------------------------
+
+def line_text(text: str) -> str:
+    """text as 1 line that shows each of its characters, for a message alone. The backslash is written first, as 2
+    backslashes, so that no name can write an escape of its own: a name that holds a backslash and then n comes out
+    with 2 backslashes before the n, and a line feed with 1. Then each character that str.isprintable() does not
+    pass is written as an escape, every character at which a line can break among them (U+000A, U+000D, U+000B,
+    U+000C, U+0085, U+2028 and U+2029): the line feed, the carriage return and the tab as a backslash and n, r
+    or t, any other below U+0080 as a backslash, x and 2 digits, and one from U+0080 as a backslash, u and 4 digits
+    or U and 8. A byte of a file name that is no UTF-8, which Python holds as a code point of U+DC80 to U+DCFF, is
+    written as a backslash, x and the 2 digits of the byte, a form that no character from U+0080 takes. A
+    character that str.isprintable() passes and that unseen_character() names, such as U+FE0F, U+034F, U+3164,
+    U+2800 or U+16FE4, is written as an escape of the same form, so that a line shows each character of that set
+    (unseen_character() calls nothing of this section). Any other printable character outside ASCII stays as it
+    is."""
+    short = {"\\": "\\\\", "\n": "\\n", "\r": "\\r", "\t": "\\t"}
+    parts = []
+    for character in text:
+        code = ord(character)
+        if character in short:
+            parts.append(short[character])
+        elif 0xDC80 <= code <= 0xDCFF:
+            parts.append(f"\\x{code - 0xDC00:02x}")
+        elif character.isprintable() and unseen_character(character) is None:
+            parts.append(character)
+        elif code < 0x80:
+            parts.append(f"\\x{code:02x}")
+        else:
+            parts.append(f"\\u{code:04x}" if code <= 0xFFFF else f"\\U{code:08x}")
+    return "".join(parts)
+
+
+def say(text: str, error: bool = False) -> None:
+    """Write text as 1 line to the standard output, or with error to the standard error: the 1 place in this file
+    that writes to either, which tools/test-build-site.py holds (check_line_writer()). The line is line_text() of
+    text, so it holds no line break of its own and no escape that a name wrote, and a character that the encoding
+    of the stream cannot take goes out as an escape too, with no UnicodeEncodeError: in the form of line_text(), a
+    backslash, u and 4 digits or U and 8, and not as a backslash, x and 2 digits, the form of a byte of a name, so
+    that U+00E9 and the byte 0xE9 give 2 lines on a stream of ASCII. It serves messages alone: nothing that is
+    written to the site, compared, hashed or opened passes through it."""
+    stream = sys.stderr if error else sys.stdout
+    line = line_text(text)
+    encoding = getattr(stream, "encoding", None)
+
+    def taken(character: str) -> str:
+        try:
+            character.encode(encoding)
+        except UnicodeEncodeError:
+            return f"\\u{ord(character):04x}" if ord(character) <= 0xFFFF else f"\\U{ord(character):08x}"
+        return character
+
+    if encoding:
+        line = "".join(map(taken, line))
+    stream.write(line + "\n")
 
 
 # Reading inputs -------------------------------------------------------------
@@ -1092,10 +1237,23 @@ def unique_members(pairs: list[tuple[str, object]]) -> dict:
 
 
 def read_json(root: Path, relative: Path) -> dict:
+    """The object of a JSON input. An integer of more digits than the interpreter converts (4,300 by default) is
+    refused in 1 line without the text of the ValueError of int(), which names the limit of the interpreter that
+    runs the build, as load_pin() refuses one."""
+    def whole_number(digits: str) -> int:
+        try:
+            return int(digits)
+        except ValueError:
+            raise Unreadable(f"{relative} holds a number that the JSON parser cannot convert") from None
+
     try:
-        value = json.loads(read_text(root, relative), object_pairs_hook=unique_members)
+        value = json.loads(read_text(root, relative), object_pairs_hook=unique_members, parse_int=whole_number)
     except ValueError as error:
         raise Unreadable(f"{relative} is not valid JSON: {error}") from error
+    except RecursionError:
+        raise Unreadable(f"{relative} is nested too deeply to be read") from None
+    if too_deep(value):
+        raise Unreadable(f"{relative} is nested too deeply to be read")
     if not isinstance(value, dict):
         raise Unreadable(f"{relative} is not a JSON object")
     return value
@@ -1104,7 +1262,7 @@ def read_json(root: Path, relative: Path) -> dict:
 def calendar_date(value: object) -> datetime.date | None:
     """The day that value names, or None: value is a string of the shape YYYY-MM-DD (DATE) that names a day of the
     calendar, so 2026-02-31 and 2026-13-01, which have the shape, name none."""
-    if not isinstance(value, str) or not DATE.match(value):
+    if not isinstance(value, str) or not DATE.fullmatch(value):
         return None
     try:
         return datetime.date.fromisoformat(value)
@@ -1127,8 +1285,62 @@ def unseen_character(text: str) -> str | None:
     return None
 
 
+def read_references(text: str) -> tuple[str, str | None]:
+    """The 1 reader of character references in this file, for each rule that reads a text for a character as written
+    or as a reference (the rule of unseen_character() in build() and unseen_place(), bidi_control() and the dash
+    refusal of validate()). It gives 2 values.
+
+    The first is the characters of text: text with each numeric reference (NUMERIC_REFERENCE) taken out, a space in
+    its place, and each named reference decoded by html.unescape(); then, after that text, the characters of the
+    numeric references in their order. A space is part of no reference, so what stands before and after a numeric
+    reference joins to no new one: &#&#49;8203; gives no U+200B, and &sh&#49;y; no soft hyphen. html.unescape() so
+    gets a text with no numeric reference in it and calls int() on none. A numeric reference is read here by its
+    number, with its semicolon or without one, and not as html.unescape() reads one, which gives nothing for U+0001
+    to U+0008, U+000B, U+000E to U+001F and U+007F, and U+FFFD for U+0000 and for a surrogate. The number is read
+    from the digits after the zeros at the start: at most 6 hexadecimal or 7 decimal ones name a code point, and
+    int() is called on no longer run, so a number of any length is read. A number up to U+10FFFF gives the character
+    of that code point, a surrogate or a noncharacter such as U+FFFE included, and each number of WINDOWS_1252 gives
+    after it the character that a browser shows for it, so &#150; holds an en dash as well as U+0096. A number above
+    U+10FFFF names no character and gives none.
+
+    The second is a refusal, or None: the first decimal reference of text with more than MAX_REFERENCE_DIGITS
+    digits, the zeros at the start counted, whatever its number. PageScan.feed() and html5_readings() refuse each
+    text with one before a parser gets it; build() refuses it earlier in a page source as committed, and
+    unseen_place() in each string of site-src/site.json, where the refusal names the member. int() has no limit for
+    hexadecimal digits, so a hexadecimal reference of any length is read by its number alone."""
+    characters: list[str] = []
+    refusals: list[str] = []
+
+    def taken(match: re.Match) -> str:
+        written = match.group(1) or match.group(2)
+        digits = written.lstrip("0") or "0"
+        number = int(digits, 16 if match.group(1) else 10) if len(digits) <= 7 else 0x110000
+        if number <= 0x10FFFF:
+            characters.append(chr(number) + WINDOWS_1252.get(number, ""))
+        if match.group(2) and len(written) > MAX_REFERENCE_DIGITS:
+            refusals.append(f"a decimal character reference of {len(written)} digits, more than the "
+                            f"{MAX_REFERENCE_DIGITS} that the build gives a parser of a page")
+        return " "
+
+    rest = html.unescape(NUMERIC_REFERENCE.sub(taken, text)) if "&" in text else text
+    return rest + "".join(characters), refusals[0] if refusals else None
+
+
+def too_deep(value: object) -> bool:
+    """Whether value, a parsed JSON input, holds more than MAX_JSON_DEPTH lists and objects, each inside the last,
+    with the outermost counted as 1. It reads the value level by level, without a call of itself."""
+    level = [value]
+    for _ in range(MAX_JSON_DEPTH):
+        level = [inner for item in level if isinstance(item, (dict, list))
+                 for inner in (item.values() if isinstance(item, dict) else item)]
+        if not level:
+            return False
+    return any(isinstance(item, (dict, list)) for item in level)
+
+
 def config_strings(value: object):
-    """Each string that a parsed JSON value holds, at any depth: each member name and each string value."""
+    """Each string that a parsed JSON value holds, at any depth: each member name and each string value. It calls
+    itself once for each level of value, which read_json() holds to MAX_JSON_DEPTH levels."""
     if isinstance(value, str):
         yield value
     elif isinstance(value, dict):
@@ -1144,9 +1356,15 @@ def unseen_place(value: object, place: str = "") -> str | None:
     """The refusal of unseen_character() for the first string of a parsed JSON value that has one, in the order of
     config_strings(), with where that string stands: a member name, shown by ascii(), which writes the character as
     an escape, or the value of a member or of an entry of a list, positions counted from 1, and then the members and
-    entries that hold it, innermost first. None if no string has one."""
+    entries that hold it, innermost first. None if no string has one. A string value is read with its character
+    references read (read_references()), a numeric one by its number: mast() and footer() write name, tld and the
+    family names as markup. A string value with a decimal reference of more than MAX_REFERENCE_DIGITS digits
+    is refused in the same form, before the characters of that string are judged (the second value of
+    read_references()). It calls itself once for each level of value, which read_json() and build() hold to
+    MAX_JSON_DEPTH levels."""
     if isinstance(value, str):
-        found = unseen_character(value)
+        characters, unread = read_references(value)
+        found = unread or unseen_character(characters)
         return f"{found}, in the value of {place or 'the text'}" if found else None
     named = isinstance(value, dict)
     for name, inner in value.items() if named else enumerate(value, start=1) if isinstance(value, list) else ():
@@ -1337,10 +1555,65 @@ def page_entry_problems(pages: list) -> None:
                          f"differ only in letter case, {paths[first - 1]!r} and {paths[second - 1]!r}")
 
 
+# The members of site-src/site.json that config_type_problem() reads.
+CONFIG_STRINGS = ("site_class", "name", "tld", "site_key", "logo_alt", "github")
+CONFIG_LISTS = ("root_allowlist", "nav", "about_linkers")
+PROMOTION_STRINGS = ("origin", "author", "author_url", "article_author", "card_image", "card_image_alt")
+
+
+def config_type_problem(config: dict, pages: list, promotion: bool) -> str | None:
+    """What keeps a member of site-src/site.json with no rule of its own from the type the build reads it as, or
+    None; an absent member is found as None, apart from an absent description, which the build reads as the empty
+    string and which is passed. A member is judged only where the build reads it. With promotion, as
+    when the build writes the promotion metadata of a page (base /, no preview, a page without noindex),
+    PROMOTION_STRINGS and author_same_as are read too, and the description of each page without noindex; without
+    it no description is read, and that of a noindex page is read on no build. about_paths is read only while
+    about_linkers leaves out the id of a page (validate()). The url of a family entry is read on each entry but the
+    one of this site, the first whose key is site_key, which footer() links to the base path. Of the members that
+    the committed site-src/site.json holds, the type of 4 is judged nowhere, here or in another rule. 2 of them
+    nothing reads: schema, and a nav_label on a page that nav does not name. 2 are read, each in a way that takes a
+    value of any type: rail, which head() and rail() compare with the string list, so that any other value gives
+    the page no list rail, and noindex, which this function, build(), head(), validate(), check_sitemap_exclusion()
+    and main_guard_problems() read as true or false, as bool() gives it."""
+    def strings(value: object) -> bool:
+        return isinstance(value, list) and all(isinstance(item, str) for item in value)
+
+    for name in CONFIG_STRINGS + (PROMOTION_STRINGS if promotion else ()):
+        if not isinstance(config.get(name), str):
+            return f"{name} is not a string (found {config.get(name)!r})"
+    for name in CONFIG_LISTS + (("author_same_as",) if promotion else ()):
+        if not strings(config.get(name)):
+            return f"{name} is not a list of strings (found {config.get(name)!r})"
+    if not all(page["id"] in config["about_linkers"] for page in pages) and not strings(config.get("about_paths")):
+        return f"about_paths is not a list of strings (found {config.get('about_paths')!r})"
+    family = config.get("family")
+    if not isinstance(family, list) or not all(
+            isinstance(site, dict) and all(isinstance(site.get(member), str) for member in ("key", "name"))
+            for site in family):
+        return "family is not a list of objects, each with a string key, name and url"
+    keys = [site["key"] for site in family]
+    own = keys.index(config["site_key"]) if config["site_key"] in keys else None
+    if not all(isinstance(site.get("url"), str) for place, site in enumerate(family) if place != own):
+        return "family is not a list of objects, each with a string key, name and url"
+    for number, page in enumerate(pages, start=1):
+        for member, sound in (("title", isinstance(page.get("title"), str)),
+                              ("scripts", strings(page.get("scripts"))),
+                              ("description", not promotion or bool(page.get("noindex"))
+                               or isinstance(page.get("description", ""), str)),
+                              ("nav_label", page["id"] not in config["nav"] or isinstance(page.get("nav_label"), str))):
+            if not sound:
+                return (f"pages: the entry at position {number} has a {member} that is not a "
+                        f"{'list of strings' if member == 'scripts' else 'string'} (found {page.get(member)!r})")
+    return None
+
+
 def skill_version(root: Path) -> str:
-    for line in read_text(root, SKILL).splitlines():
+    """The version of the first line of SKILL.md that starts with Version:. The text is parted at line feeds alone,
+    as read_text() gives it: a CRLF and a lone carriage return are read as a line feed there, so either ends a
+    line, and a form feed, U+2028 or another character at which str.splitlines() parts a text does not."""
+    for line in read_text(root, SKILL).split("\n"):
         if line.startswith("Version:"):
-            match = SKILL_VERSION.match(line)
+            match = SKILL_VERSION.fullmatch(line)
             if match is None:
                 raise Unreadable("the first Version: line of SKILL.md is not a bare X.Y.Z version")
             return match.group(1)
@@ -1349,14 +1622,16 @@ def skill_version(root: Path) -> str:
 
 def load_release(root: Path, override: dict | None = None, any_version: bool = False) -> dict:
     """Release values from site-src/release.json, or from ``override`` (the release writer's new values). With
-    ``any_version`` (verify_page() for given values only), the version need not be the SKILL.md version."""
+    ``any_version`` (verify_page() for given values only), the version need not be the SKILL.md version. The version
+    and the checksum are each matched whole (re.fullmatch()): a $ at the end of a pattern also matches before a
+    last line feed, which would then go into the pages and into a line of this tool."""
     release = override if override is not None else read_json(root, SRC / "release.json")
     version, tag, checksum = release.get("version"), release.get("tag"), release.get("checksum")
-    if not isinstance(version, str) or not re.match(r"^[0-9]+\.[0-9]+\.[0-9]+$", version):
+    if not isinstance(version, str) or not VERSION.fullmatch(version):
         raise Unreadable(f"site-src/release.json version {version!r} is not X.Y.Z")
     if tag != f"v{version}":
         raise BuildError(f"site-src/release.json tag {tag!r} is not v{version}")
-    if not isinstance(checksum, str) or not HEX64.match(checksum):
+    if not isinstance(checksum, str) or not HEX64.fullmatch(checksum):
         raise BuildError("site-src/release.json checksum is not a 64 character lower-case SHA-256")
     if near_placeholder(checksum):
         # The report names release.json only for a checksum read from it, not for one given in ``override``, such as
@@ -1709,13 +1984,21 @@ def render_examples(root: Path, commentary: dict) -> tuple[str, int]:
 
 
 def load_pin(root: Path) -> tuple[str, set[str]]:
-    """The baseline version and the pinned paths from .baseline/pin.toml, the 1 source of both."""
+    """The baseline version and the pinned paths from .baseline/pin.toml, the 1 source of both. The parser raises
+    TOMLDecodeError for a file that is not TOML, RecursionError for one nested too deeply, and the ValueError of
+    int() for an integer of more digits than the interpreter converts (4,300 by default); each is refused in 1
+    line, the last without the text of the error, which names the limit of the interpreter that runs the build.
+    The version is matched whole (re.fullmatch()), so one that ends in a line feed is refused."""
     try:
         pin = tomllib.loads(read_text(root, Path(".baseline/pin.toml")))
     except tomllib.TOMLDecodeError as error:
         raise Unreadable(f".baseline/pin.toml is not valid TOML: {error}") from error
+    except RecursionError:
+        raise Unreadable(".baseline/pin.toml is nested too deeply to be read") from None
+    except ValueError:
+        raise Unreadable(".baseline/pin.toml holds a number that the TOML parser cannot convert") from None
     version, files = pin.get("version"), pin.get("files")
-    if not isinstance(version, str) or not re.match(r"^[0-9]+\.[0-9]+\.[0-9]+$", version):
+    if not isinstance(version, str) or not VERSION.fullmatch(version):
         raise Unreadable(".baseline/pin.toml version is not X.Y.Z")
     if not isinstance(files, dict) or not files:
         raise Unreadable(".baseline/pin.toml pins no files")
@@ -1924,7 +2207,7 @@ def rail(config: dict, page: dict, base: str, content: str) -> str:
     image = f'<img class="rail-logo" src="{base}assets/baseline/logos/{config["site_key"]}.svg" alt="{html.escape(config["logo_alt"])}">'
     if page.get("rail") != "list":
         return f'<div class="rail">{image}</div>'
-    entries = source_shape(content).headings
+    entries = source_shape(content, page["source"]).headings
     # A source outside the grammar, which the parser need not read as a browser does (after a plaintext start tag it
     # reads the rest as text), is left to with_about(), which refuses it with its own message after the rail is in.
     if len(entries) < 2 and source_problem(content) is None:
@@ -1965,20 +2248,22 @@ def install_gate():
     ZERO_WIDTH string, is an input that cannot be read or is malformed (exit 3)."""
     path = Path(__file__).resolve().parent / "check-install-page.py"
     where = f"tools/{path.name}, whose hiding reader the value paragraph rule applies,"
+    # An OSError is named by its type and reason alone: its own text holds the absolute path. The source is compiled
+    # under its name below the root, so that a SyntaxError, whose repr() holds that name, holds no absolute path.
     try:
         info = os.lstat(path)
     except OSError as error:
-        raise Unreadable(f"{where} could not be read: {error}") from error
+        raise Unreadable(f"{where} could not be read: {type(error).__name__} ({error.strerror})") from None
     if not stat.S_ISREG(info.st_mode):
         raise Unreadable(f"{where} is not a regular file")
     try:
         source = path.read_bytes()
     except OSError as error:
-        raise Unreadable(f"{where} could not be read: {error}") from error
+        raise Unreadable(f"{where} could not be read: {type(error).__name__} ({error.strerror})") from None
     module = types.ModuleType("check_install_page")
     module.__file__ = str(path)
     try:
-        exec(compile(source, str(path), "exec", dont_inherit=True), module.__dict__)
+        exec(compile(source, f"tools/{path.name}", "exec", dont_inherit=True), module.__dict__)
     except (Exception, SystemExit) as error:
         raise Unreadable(f"{where} could not be loaded: {error!r}") from error
     if not callable(getattr(module, "is_hiding_element", None)):
@@ -2131,11 +2416,16 @@ class PageScan(HTMLParser):
     read them. validate() also pins the markup from <body> to the end of header.mast, and the landing
     page's About block; --check compares the committed pages with a build that passed it. With scripting False
     (scripting_off()), the text that shows is read as a browser with scripting off shows it: the content of each
-    noscript as rendered, its hiding rules all applying, and that of every other element of INERT_TAGS as not."""
+    noscript as rendered, its hiding rules all applying, and that of every other element of INERT_TAGS as not.
+    where names the text for the refusals of feed(): the page source or the page, by the name of its source. A
+    PageScan takes its text in 1 call of feed(), as each caller here gives it, and refuses a second call."""
 
-    def __init__(self, switch_at: tuple[int, int] | None = None, about_at: tuple[int, int] | None = None,
-                 scripting: bool = True) -> None:
+    def __init__(self, where: str, switch_at: tuple[int, int] | None = None,
+                 about_at: tuple[int, int] | None = None, scripting: bool = True) -> None:
         super().__init__(convert_charrefs=True)
+        self.where = where
+        # Whether feed() was called: a PageScan takes its text in 1 call and refuses a second.
+        self.fed = False
         # The elements whose content the text that shows leaves out: INERT_TAGS, or, with scripting off, all but
         # noscript, whose content a browser then renders as page elements, as the parser reads it.
         self.unrendered = INERT_TAGS if scripting else INERT_TAGS - {"noscript"}
@@ -2272,6 +2562,21 @@ class PageScan(HTMLParser):
         self.hero_start: tuple[int, int, int] | None = None
         self.kicker_end: tuple[int, int, int] | None = None
         self.hero_alt: tuple[int | None, int | None, int | None] | None = None
+
+    def feed(self, data: str) -> None:
+        """The 1 entrance of a text to this parser, which takes a text in 1 call: a second call on the same object is
+        refused in 1 line that names the text by where, before the parser reads anything of that call. The parser
+        calls int() on the digits of each decimal character reference, so a text with one of more than
+        MAX_REFERENCE_DIGITS digits is refused here, in 1 line that names it by where, before the parser reads it
+        (the second value of read_references(), which reads the text of the call)."""
+        if self.fed:
+            raise BuildError(f"{self.where} is given to its PageScan in a second call of feed(); a PageScan takes "
+                             "its text in 1 call")
+        self.fed = True
+        unread = read_references(data)[1]
+        if unread is not None:
+            raise BuildError(f"{self.where} holds {unread}")
+        super().feed(data)
 
     def handle_starttag(self, tag: str, attrs_list) -> None:
         # A browser reads the first of 2 attributes with the same name, as tools/check-install-page.py does.
@@ -2438,10 +2743,15 @@ class PageScan(HTMLParser):
             self.scripts.append(attrs)
             if "src" in attrs:
                 self.loads.append((self.getpos(), attrs["src"]))
-        if tag == "link" and "stylesheet" in attrs.get("rel", "").lower().split():
+        # HTML parts the words of rel at ASCII whitespace only. A link whose rel str.split() parts otherwise, as at
+        # U+00A0, is refused, so no page passes that the earlier reading by str.split() refused.
+        rel = ASCII_WHITESPACE.split(attrs.get("rel", "").lower())
+        if tag == "link" and [word for word in rel if word] != attrs.get("rel", "").lower().split():
+            self.problems.append("a link whose rel holds white space other than ASCII whitespace")
+        if tag == "link" and "stylesheet" in rel:
             self.sheets.append(self.getpos())
         canonical = tag == "link" and attrs.get("rel") == "canonical"
-        if tag == "link" and "canonical" in attrs.get("rel", "").lower().split():
+        if tag == "link" and "canonical" in rel:
             self.canonicals += 1
         for name in ("href", "src"):
             if name in attrs and not canonical:
@@ -2877,7 +3187,8 @@ def with_about(content: str, page: dict, base: str, logo_alt: str | None = None)
     bidi = bidi_control(content)
     if bidi is not None:
         raise BuildError(f"{where}: the page source holds {bidi}")
-    scan = PageScan()
+    written = f"{where}: the page source with its tokens and rail written in"
+    scan = PageScan(written)
     scan.feed(content)
     scan.close()
     if scan.document_tags:
@@ -2896,7 +3207,7 @@ def with_about(content: str, page: dict, base: str, logo_alt: str | None = None)
     if scan.about_classes:
         raise BuildError(f"{where}: an element whose classes include about; the generator writes the About block of "
                          "specification 7.24 itself, on the landing page only")
-    if any(scan.labels()) or any(scripting_off(content).labels()):
+    if any(scan.labels()) or any(scripting_off(content, written).labels()):
         raise BuildError(f"{where}: the About block's label in the page source's text; the generator writes it, in "
                          "the About block of specification 7.24, on the landing page only")
     if page["path"] != "":
@@ -2955,22 +3266,22 @@ def class_pin(scan: PageScan, where: str) -> None:
                          "it, such as .scheme .sun, which hides an element")
 
 
-def scripting_off(text: str) -> PageScan:
+def scripting_off(text: str, where: str) -> PageScan:
     """text read by PageScan as a browser with scripting off shows it, for labels(): the text that shows keeps the
     content of each noscript, which such a browser renders as page elements, as the parser reads it, with the hiding
     of each element in it and around it applying (the noscript itself hides only by its attributes, read as on a
-    span); every other element of INERT_TAGS is still read as not rendered."""
-    scan = PageScan(scripting=False)
+    span); every other element of INERT_TAGS is still read as not rendered. where names text (PageScan)."""
+    scan = PageScan(where, scripting=False)
     scan.feed(text)
     scan.close()
     return scan
 
 
-def source_shape(content: str) -> PageScan:
+def source_shape(content: str, where: str) -> PageScan:
     """content read by PageScan, for rail_pin() and rail(), which read a page source before with_about() does: the
     same tokens, self-closing tags and end tags as other rules read from PageScan, such as with_about()'s tree rules
-    (module docstring, "Page source grammar")."""
-    shape = PageScan()
+    (module docstring, "Page source grammar"). where is the name of the source."""
+    shape = PageScan(f"{where}: the page source with its tokens written in")
     shape.feed(content)
     shape.close()
     return shape
@@ -3080,7 +3391,7 @@ def rail_pin(content: str, where: str) -> None:
     rail, written in on the same line, would move a later column only)."""
     if content.count("<!--rail-->") > 1:
         raise BuildError(f"{where}: more than 1 <!--rail-->; the generator writes 1 rail there")
-    for _, classes, _, (line, column), _, _ in source_shape(content).elements:
+    for _, classes, _, (line, column), _, _ in source_shape(content, where).elements:
         for name in classes:
             if name in RAIL_CLASSES:
                 raise BuildError(f"{where}: the class name {name!r} at line {line}, column {column} of the source with "
@@ -3090,9 +3401,9 @@ def rail_pin(content: str, where: str) -> None:
 
 
 def bidi_control(text: str) -> str | None:
-    """The first character of BIDI_CONTROLS in text, as written or as a character reference that html.unescape()
-    decodes, named with its code point, as a refusal; None if there is none."""
-    found = next((character for character in html.unescape(text) if character in BIDI_CONTROLS), None)
+    """The first character of BIDI_CONTROLS in text, as written or as a character reference that read_references()
+    reads, named with its code point, as a refusal; None if there is none."""
+    found = next((character for character in read_references(text)[0] if character in BIDI_CONTROLS), None)
     if found is None:
         return None
     return (f"a bidi formatting character, U+{ord(found):04X}, which reorders the text a browser shows and which the "
@@ -3109,12 +3420,13 @@ def validate(page_html: str, page: dict, config: dict, base: str, vendor: Path |
         problems.append(f"the page holds {bidi}")
     if 'aria-current="true"' in page_html:
         problems.append('a static aria-current="true"; the rail is marked by rail.js')
-    # As written or as a character reference that html.unescape() decodes (&mdash; among them), anywhere in the page.
-    if any(dash in html.unescape(page_html) for dash in ("\u2013", "\u2014")):
+    # As written or as a character reference that read_references() reads (&mdash;, &#8212; and &#151; among them),
+    # anywhere in the page.
+    if any(dash in read_references(page_html)[0] for dash in ("\u2013", "\u2014")):
         problems.append("an en or em dash")
     switch = page_html.find(SCHEME_SWITCH)
     about = page_html.find(about_block(base)) if page["path"] == "" else -1
-    scan = PageScan(line_column(page_html, switch) if switch != -1 else None,
+    scan = PageScan(f"{where}: the page", line_column(page_html, switch) if switch != -1 else None,
                     line_column(page_html, about) if about != -1 else None)
     scan.feed(page_html)
     scan.close()
@@ -3240,18 +3552,19 @@ def validate(page_html: str, page: dict, config: dict, base: str, vendor: Path |
         if scan.region_problem() is not None:
             problems.append(f"the value paragraph's region holds {scan.region_problem()}; {VALUE_REGION_PIN}")
         unlabelled_html = page_html.replace(block, block.replace(f">{ABOUT_LABELS[0]}<", "><", 1), 1)
-        unlabelled = PageScan()
+        unlabelled = PageScan(scan.where)
         unlabelled.feed(unlabelled_html)
         unlabelled.close()
-        if (scan.labels() != (1, 1, 1) or any(unlabelled.labels()) or scripting_off(page_html).labels() != (1, 1, 1)
-                or any(scripting_off(unlabelled_html).labels())):
+        if (scan.labels() != (1, 1, 1) or any(unlabelled.labels())
+                or scripting_off(page_html, scan.where).labels() != (1, 1, 1)
+                or any(scripting_off(unlabelled_html, scan.where).labels())):
             problems.append("the About block's label must appear in the page's text exactly once, inside the About "
                             "block (specification 7.24)")
     else:
         if scan.about_classes:
             problems.append("About markup (an element whose classes include about), which only the landing page's "
                             "About block carries (specification 7.24)")
-        if any(scan.labels()) or any(scripting_off(page_html).labels()):
+        if any(scan.labels()) or any(scripting_off(page_html, scan.where).labels()):
             problems.append("the About block's label in the page's text, which only the landing page's About block "
                             "carries (specification 7.24)")
     for tag, value in scan.links:
@@ -3281,7 +3594,7 @@ def validate(page_html: str, page: dict, config: dict, base: str, vendor: Path |
 def out_dir_for(base: str) -> Path:
     if base == "/":
         return Path("site")
-    if not re.match(r"^/[a-z0-9-]+/$", base):
+    if not re.fullmatch(r"/[a-z0-9-]+/", base):
         raise Unreadable(f"base {base!r} must be / or a single folder such as /draft/")
     return Path("site") / base.strip("/")
 
@@ -3290,7 +3603,7 @@ def check_sitemap_exclusion(root: Path, base: str, pages: list) -> None:
     """The page-metadata and sitemap gates read */index.html, so each noindex page there must be excluded.
 
     While a draft is staged on the draft branch, tools/sitemap-config.json must exclude the
-    draft's home page (recorded exclusion E1). At base /, it must exclude exactly the noindex
+    draft's home page. At base /, it must exclude exactly the noindex
     pages whose output is a */index.html (none since the /draft/ holding page was removed
     under template 1.11.0), so every indexable page is checked and no noindex page is.
     A noindex page is read by its output file (output_file()), so a path written as
@@ -3338,14 +3651,32 @@ def static_files(config: dict) -> list[str]:
     return listed
 
 
+def root_file_problem(entry: str) -> str | None:
+    """What keeps entry from the form of an allowlisted root file, or None. The form lists what is allowed: a slash
+    and then names joined by single slashes, each name made of ASCII letters, digits, dot, hyphen and underscore
+    (ROOT_FILE), none empty and none . or ... So an entry names 1 file below site/ in 1 way, as a browser reads the
+    href that holds it: /../x leaves site/, a doubled slash or a slash at the end holds an empty name, a browser
+    reads a backslash as a slash and %2e as a dot, and it drops a space at the end of an href, so that a link to
+    an entry that ends in one leads to another file. build() holds each entry of root_allowlist to the form when
+    it reads the list (exit 3), before any link is read; resolve_links() holds the target of a link to it again
+    before it reads the file, for a list that build() did not read. The committed entries lie in /downloads/."""
+    names = entry[1:].split("/")
+    if not ROOT_FILE.fullmatch(entry) or "." in names or ".." in names:
+        return ("is not a slash and then names joined by single slashes, each name made of ASCII letters, digits, "
+                "dot, hyphen and underscore, none empty and none . or ..")
+    return None
+
+
 def file_kb(root: Path, name: str) -> str:
     path = root / DOWNLOADS / name
     require_input_folders(root, DOWNLOADS / name)
     try:
-        size = os.stat(path).st_size
+        info = os.lstat(path)
     except OSError as error:
-        raise Unreadable(f"{DOWNLOADS / name} could not be read: {error}") from error
-    return f"{round(size / 1000)} KB"
+        raise Unreadable(f"{DOWNLOADS / name} could not be read: {type(error).__name__} ({error.strerror})") from None
+    if not stat.S_ISREG(info.st_mode):
+        raise Unreadable(f"{DOWNLOADS / name} is not a regular file")
+    return f"{round(info.st_size / 1000)} KB"
 
 
 def file_sha256(root: Path, name: str) -> str:
@@ -3356,13 +3687,13 @@ def file_sha256(root: Path, name: str) -> str:
     try:
         info = os.lstat(path)
     except OSError as error:
-        raise Unreadable(f"{DOWNLOADS / name} could not be read: {error}") from error
+        raise Unreadable(f"{DOWNLOADS / name} could not be read: {type(error).__name__} ({error.strerror})") from None
     if not stat.S_ISREG(info.st_mode):
         raise Unreadable(f"{DOWNLOADS / name} is not a regular file")
     try:
         data = path.read_bytes()
     except OSError as error:
-        raise Unreadable(f"{DOWNLOADS / name} could not be read: {error}") from error
+        raise Unreadable(f"{DOWNLOADS / name} could not be read: {type(error).__name__} ({error.strerror})") from None
     return hashlib.sha256(data).hexdigest()
 
 
@@ -3391,13 +3722,15 @@ def file_chars(root: Path, name: str) -> str:
     try:
         info = os.lstat(path)
     except OSError as error:
-        raise Unreadable(f"{DOWNLOADS / name} could not be read: {error}") from error
+        raise Unreadable(f"{DOWNLOADS / name} could not be read: {type(error).__name__} ({error.strerror})") from None
     if not stat.S_ISREG(info.st_mode):
         raise Unreadable(f"{DOWNLOADS / name} is not a regular file")
     try:
         return str(len(path.read_bytes().decode("utf-8")))
-    except (OSError, UnicodeError) as error:
-        raise Unreadable(f"{DOWNLOADS / name} could not be read: {error}") from error
+    except OSError as error:
+        raise Unreadable(f"{DOWNLOADS / name} could not be read: {type(error).__name__} ({error.strerror})") from None
+    except UnicodeError as error:
+        raise Unreadable(f"{DOWNLOADS / name} could not be read: {error}") from None
 
 
 def build(
@@ -3421,6 +3754,8 @@ def build(
         config = read_json(root, SRC / "site.json")
     elif not isinstance(config, dict):
         raise Unreadable("the site.json override is not a JSON object")
+    elif too_deep(config):
+        raise Unreadable("the site.json override is nested too deeply to be read")
     base = base or config.get("base")
     if not isinstance(base, str):
         raise Unreadable("site-src/site.json has no base")
@@ -3433,6 +3768,13 @@ def build(
         raise Unreadable(f"site-src/site.json holds {unseen}; a title, label, "
                          "path or date there is written in characters that show")
     page_entry_problems(pages)
+    problem = config_type_problem(config, pages, base == "/" and not preview_on(config)
+                                  and not all(page.get("noindex") for page in pages))
+    if problem is not None:
+        raise Unreadable(f"site-src/site.json {problem}")
+    for entry in config["root_allowlist"]:
+        if root_file_problem(entry) is not None:
+            raise Unreadable(f"site-src/site.json root_allowlist entry {entry!r} {root_file_problem(entry)}")
     if date is not None and calendar_date(date) is None:
         raise BuildError(f"--date {date!r} is not YYYY-MM-DD or names no day of the calendar")
     if "preview" in config and not isinstance(config["preview"], bool):
@@ -3503,10 +3845,29 @@ def build(
     the_footer = footer(config, base)
     for page in pages:
         fragment = read_text(root, SRC / "pages" / page["source"])
+        # The source is read whole, as text: a reference is found wherever html.unescape() and the parser find one,
+        # also where a browser decodes none (read_references() and the UNSEEN_CATEGORIES comment name what that
+        # refuses). A decimal reference of more than MAX_REFERENCE_DIGITS digits in the source as committed is
+        # refused here, in a line that names the page source; one that a token completes is refused where
+        # rail_pin() gives the source to the parser (PageScan.feed()). The characters are judged after the rules
+        # of with_about(), as before.
+        characters, unread = read_references(fragment)
+        if unread is not None:
+            raise BuildError(f"{page['source']}: the page source holds {unread}")
         content = substitute(fragment, values, page["source"])
         rail_pin(content, page["source"])
         content = content.replace("<!--rail-->", rail(config, page, base, content))
         content = with_about(content, page, base, config.get("logo_alt"))
+        unseen = unseen_character(characters.replace("\n", "").replace("\t", ""))
+        if unseen is not None:
+            # The line is that of the source as committed, counted from 1: the first whose own reading holds the
+            # same character, at any place in it and beside any other character of the set. No reference holds a
+            # line feed, so a line is read as it is read in the whole source.
+            at = next((number for number, line in enumerate(fragment.split("\n"), 1)
+                       if any(unseen_character(character) == unseen for character in read_references(line)[0])),
+                      None)
+            raise BuildError(f"{page['source']}: the page source holds {unseen}, as written or as a character "
+                             "reference" + ("" if at is None else f", first at line {at}"))
         document = "\n".join(
             [
                 head(config, page, base, asset_tokens, date),
@@ -3534,7 +3895,9 @@ def build(
 
 
 def resolve_links(root: Path, out: Path, base: str, config: dict, outputs: dict, scans: dict) -> None:
-    """Every internal link resolves to a generated page and anchor, a pinned baseline file or an allowlisted root file."""
+    """Every internal link resolves to a generated page and anchor, a pinned baseline file or an allowlisted root
+    file. A target that root_allowlist names is held to the form of root_file_problem() here too, before the file
+    is read, so that no entry, however the list was given, resolves outside site/."""
     ids_by_file = {}
     for path, scan in scans.items():
         ids_by_file[output_file(path)] = scan.live_ids
@@ -3546,9 +3909,20 @@ def resolve_links(root: Path, out: Path, base: str, config: dict, outputs: dict,
             target, _, fragment = value.partition("#")
             target = target.split("?", 1)[0]
             if target in config["root_allowlist"]:
+                if root_file_problem(target) is not None:
+                    problems.append(f"{path or 'index'}: allowlisted root file {target} {root_file_problem(target)}")
+                    continue
                 require_input_folders(root, Path("site") / target.lstrip("/"))
-                if not (root / "site" / target.lstrip("/")).is_file():
+                try:
+                    mode = os.lstat(root / "site" / target.lstrip("/")).st_mode
+                except FileNotFoundError:
                     problems.append(f"{path or 'index'}: allowlisted root file {target} does not exist")
+                    continue
+                except OSError as error:
+                    raise Unreadable(f"site{target} could not be read: {type(error).__name__} "
+                                     f"({error.strerror})") from None
+                if not stat.S_ISREG(mode):
+                    raise Unreadable(f"site{target} is not a regular file")
                 continue
             relative = target[len(base):]
             name = relative + "index.html" if relative == "" or relative.endswith("/") else relative
@@ -3563,49 +3937,46 @@ def resolve_links(root: Path, out: Path, base: str, config: dict, outputs: dict,
         raise BuildError("; ".join(problems))
 
 
-def require_entry(path: Path, folder: bool, shown: str | None = None) -> bool:
+def require_entry(path: Path, folder: bool, shown: str) -> bool:
     """Read path with lstat: return False when nothing is there, True when it is a folder (folder) or a regular file
-    (not folder); raise Unreadable, naming the path as ``shown`` when given (a repository-relative name, so no
-    absolute path is printed), for anything else, a symbolic link included, so nothing under the output folder is
-    read or written through a link."""
-    name = path if shown is None else shown
+    (not folder); raise Unreadable, naming the path as ``shown`` (a name below the root, or below --out as given, so
+    the absolute path of the root is not printed), for anything else, a symbolic link included, so nothing under
+    the output folder is read or written through a link. An OSError is named by its type alone: its own text holds
+    the absolute path."""
     try:
         mode = os.lstat(path).st_mode
     except (FileNotFoundError, NotADirectoryError):
         return False
     except OSError as error:
-        if shown is not None:
-            raise Unreadable(f"{name} could not be read ({type(error).__name__})") from None
-        raise Unreadable(f"{path} could not be read: {error}") from error
+        raise Unreadable(f"{shown} could not be read ({type(error).__name__})") from None
     if folder and not stat.S_ISDIR(mode):
-        raise Unreadable(f"{name} is not a folder; a symbolic link or other entry is refused under the output folder")
+        raise Unreadable(f"{shown} is not a folder; a symbolic link or other entry is refused under the output folder")
     if not folder and not stat.S_ISREG(mode):
-        raise Unreadable(f"{name} is not a regular file; a symbolic link or other entry is refused under the output folder")
+        raise Unreadable(f"{shown} is not a regular file; a symbolic link or other entry is refused under the output folder")
     return True
 
 
-def require_output_path(target: Path, name: str) -> None:
+def require_output_path(target: Path, name: str, shown: Path) -> None:
     """Raise Unreadable when the output folder target, a folder between it and name, or name itself is present and is
-    a symbolic link or another entry of the wrong type."""
+    a symbolic link or another entry of the wrong type. Each is named below ``shown``, the output folder below the
+    root, or --out as given, and not by its absolute path."""
     path = target
-    require_entry(path, True)
+    require_entry(path, True, shown.as_posix())
     parts = name.split("/")
     for part in parts[:-1]:
-        path = path / part
-        require_entry(path, True)
-    require_entry(path / parts[-1], False)
+        path, shown = path / part, shown / part
+        require_entry(path, True, shown.as_posix())
+    require_entry(path / parts[-1], False, (shown / parts[-1]).as_posix())
 
 
-def existing_files(directory: Path, shown: str | None = None, baseline: bool = False) -> list[str]:
+def existing_files(directory: Path, shown: str, baseline: bool = False) -> list[str]:
     """The regular files under directory, as paths relative to it, skipping assets/baseline unless ``baseline``. Every
     other entry is read with lstat: a folder is walked, and anything that is neither a folder nor a regular file, a
-    symbolic link included, raises Unreadable naming its path, under ``shown`` (a repository-relative name for
-    directory) when given, so no absolute path is printed."""
+    symbolic link included, raises Unreadable naming its path under ``shown`` (a name below the root for
+    directory), so no absolute path is printed."""
     found = []
 
-    def name(path: Path) -> str | None:
-        if shown is None:
-            return None
+    def name(path: Path) -> str:
         relative = path.relative_to(directory).as_posix()
         return shown if relative == "." else f"{shown}/{relative}"
 
@@ -3617,9 +3988,7 @@ def existing_files(directory: Path, shown: str | None = None, baseline: bool = F
         try:
             entries = list(os.scandir(current))
         except OSError as error:
-            if shown is not None:
-                raise Unreadable(f"{name(current)} could not be listed ({type(error).__name__})") from None
-            raise Unreadable(f"{current} could not be listed: {error}") from error
+            raise Unreadable(f"{name(current)} could not be listed ({type(error).__name__})") from None
         for entry in entries:
             relative = Path(entry.path).relative_to(directory).as_posix()
             if relative == "assets/baseline" and not baseline:
@@ -3896,10 +4265,16 @@ def html5_readings(text: str, vendor: Path | None,
     ``vendor``, the tools/vendor folder of the root being built or checked (vendor_folder), is the pinned vendored
     parser (vendor_problems). Raises VendorError when no vendor folder is given, the pin does not hold, the page is not
     text that UTF-8 can encode, or the child cannot start, fails, writes anything to stderr, runs longer than
-    ``timeout`` seconds (PARSER_TIMEOUT by default) or writes output that is not its readings (child_readings)."""
+    ``timeout`` seconds (PARSER_TIMEOUT by default) or writes output that is not its readings (child_readings). This
+    is the 1 entrance of a text to the child, whose parser calls int() on the digits of each decimal character
+    reference: a text with one of more than MAX_REFERENCE_DIGITS digits raises VendorError, with the words of
+    read_references(), before a child starts."""
     import subprocess
     if not isinstance(text, str):
         raise VendorError("the page reached the vendored HTML5 parser as bytes, not as text")
+    unread = read_references(text)[1]
+    if unread is not None:
+        raise VendorError(f"the page holds {unread}")
     if not isinstance(vendor, Path):
         raise VendorError(f"no {VENDOR_DISPLAY} folder of the root being built was given to the HTML5 parser child")
     problems = vendor_problems(vendor)
@@ -4114,11 +4489,11 @@ def main(argv: list[str] | None = None) -> int:
                 raise BuildError("--main-guard takes no other option")
             problems = main_guard_problems(root)
             if problems:
-                print("Main merge guard problems found:")
+                say("Main merge guard problems found:")
                 for problem in problems:
-                    print(f"  - {problem}")
+                    say(f"  - {problem}")
                 return 1
-            print("The tree carries no preview state of the draft branch.")
+            say("The tree carries no preview state of the draft branch.")
             return 0
         out, outputs, config = build(root, args.base, args.date)
         target = Path(args.out) if args.out else root / out
@@ -4147,16 +4522,16 @@ def main(argv: list[str] | None = None) -> int:
                     if committed != outputs[name]:
                         problems.append(f"{out / name} differs from a fresh build; run tools/build-site.py")
             if problems:
-                print("Generated site problems found:")
+                say("Generated site problems found:")
                 for problem in problems:
-                    print(f"  - {problem}")
+                    say(f"  - {problem}")
             if unread:
                 for line in unread:
-                    print(f"build-site: {line}", file=sys.stderr)
+                    say(f"build-site: {line}", error=True)
                 return 3
             if problems:
                 return 1
-            print(
+            say(
                 f"The committed {out}/ matches a fresh build ({len(outputs)} files, beside {len(statics)} listed static files) "
                 f"and every internal link resolves inside {config['base']}."
             )
@@ -4165,24 +4540,38 @@ def main(argv: list[str] | None = None) -> int:
             raise BuildError(
                 f"refusing to write the / build into site/ while site-src/site.json names base {config.get('base')!r}, without --promote"
             )
+        # The output folder as every line names it: the path below the root, or --out as given, so that no line holds
+        # the absolute path of the root.
+        shown = Path(args.out) if args.out else out
         for name, data in outputs.items():
             path = target / name
-            require_output_path(target, name)
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(data)
-        removed = [name for name in existing_files(target) if name not in outputs] if not args.out and out != Path("site") else []
+            require_output_path(target, name, shown)
+            # An OSError is named by its type and reason alone: its own text holds the absolute path.
+            try:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(data)
+            except OSError as error:
+                raise Unreadable(f"{shown / name} could not be written: "
+                                 f"{type(error).__name__} ({error.strerror})") from None
+        removed = ([name for name in existing_files(target, out.as_posix()) if name not in outputs]
+                   if not args.out and out != Path("site") else [])
         for name in removed:
-            (target / name).unlink()
-        print(f"wrote {len(outputs)} files to {target}" + (f" and removed {len(removed)} stale files" if removed else ""))
+            # As for a write that fails: 1 line that names the path below the root, without the text of the OSError.
+            try:
+                (target / name).unlink()
+            except OSError as error:
+                raise Unreadable(f"{shown / name} could not be removed: "
+                                 f"{type(error).__name__} ({error.strerror})") from None
+        say(f"wrote {len(outputs)} files to {shown}" + (f" and removed {len(removed)} stale files" if removed else ""))
         return 0
     except BuildError as error:
-        print(f"build-site: {error}", file=sys.stderr)
+        say(f"build-site: {error}", error=True)
         return 1
     except Unreadable as error:
-        print(f"build-site: {error}", file=sys.stderr)
+        say(f"build-site: {error}", error=True)
         return 3
     except VendorError as error:
-        print(f"build-site: {error}", file=sys.stderr)
+        say(f"build-site: {error}", error=True)
         return 1
 
 

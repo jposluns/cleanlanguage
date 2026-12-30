@@ -62,6 +62,7 @@ import ast
 import hashlib
 import html
 import importlib.util
+import io
 import itertools
 import json
 import os
@@ -155,12 +156,12 @@ def release_zip_url(root: Path) -> str | None:
 
 def unhost(root: Path) -> None:
     """Put the copy under ``root`` into the unhosted state, so a case that needs that state builds it: no
-    site/downloads/SHA256SUMS, no hosted zip and no .zip.sha256 sidecar under site/downloads/, site/_redirects as
-    unhosted_redirect_lines() derives it, and no static_files entry of any hosted file in site-src/site.json.
-    site/_headers loses only a block whose first line that is neither blank nor a comment is exactly /downloads/ and
-    SHA256SUMS or cleanlanguage-<x>.zip, with or without .sha256, and only where the file ends with a line feed.
-    site-src/release.json names no hosted file, so it is kept. tools/test-release-links.py carries the same helper
-    for its fixtures."""
+    site/downloads/SHA256SUMS, no hosted zip and no .zip.sha256 sidecar directly in site/downloads/, site/_redirects
+    as unhosted_redirect_lines() derives it, and no static_files entry of a hosted file that site-src/site.json
+    lists after another entry, on a line of its own that 4 spaces indent. site/_headers, only where it ends with a
+    line feed, loses each block, as 2 line feeds in a row part the file, whose first line that is neither blank nor
+    a comment is exactly /downloads/SHA256SUMS, or /downloads/cleanlanguage-<x>.zip with or without .sha256 after
+    it, <x> holding no slash and no white space. site-src/release.json names no hosted file, so it is kept."""
     downloads = root / "site/downloads"
     if downloads.is_dir():
         for entry in downloads.iterdir():
@@ -185,9 +186,10 @@ def unhost(root: Path) -> None:
                             site.read_bytes().decode("utf-8")).encode("utf-8"))
 
 
-def run(root: Path, *args: str) -> subprocess.CompletedProcess:
+def run(root: Path, *args: str, options: tuple[str, ...] = ()) -> subprocess.CompletedProcess:
+    """The generator run on root with args, as a separate process; options go to its interpreter, after -I."""
     return subprocess.run(
-        [sys.executable, "-I", str(GENERATOR), "--root", str(root), *args],
+        [sys.executable, "-I", *options, str(GENERATOR), "--root", str(root), *args],
         capture_output=True,
         text=True,
     )
@@ -378,7 +380,8 @@ def scheme_problems(page: str, text: str, base: str, config: dict) -> list[str]:
     load, before the stylesheets, it and every stylesheet in html > head; and the switch, the only element with
     data-scheme-toggle (scheme.js wires and shows each), once, the last child of header.mast after nav.nav, with no
     INERT ancestor; and the page's body opening with the skip link and the header.mast block, once and byte for byte
-    as MAST_BLOCK pins it."""
+    as MAST_BLOCK pins it. The words of a link's rel are parted at ASCII whitespace only, as HTML parts them, and a
+    link whose rel str.split() parts otherwise is a problem, as the generator refuses it."""
     problems = []
     parsed = Placement()
     parsed.feed(text)
@@ -389,7 +392,10 @@ def scheme_problems(page: str, text: str, base: str, config: dict) -> list[str]:
     loads = [at for at, (tag, attrs, *_) in parsed.starts.items() if tag == "script"
              and attrs.get("src", "").split("#", 1)[0].split("?", 1)[0] == base + "assets/baseline/scheme.js"]
     sheets = [at for at, (tag, attrs, *_) in parsed.starts.items()
-              if tag == "link" and "stylesheet" in attrs.get("rel", "").lower().split()]
+              if tag == "link" and "stylesheet" in class_names(attrs.get("rel", "").lower())]
+    if any(tag == "link" and class_names(attrs.get("rel", "").lower()) != attrs.get("rel", "").lower().split()
+           for tag, attrs, *_ in parsed.starts.values()):
+        problems.append(f"{page} holds a link whose rel holds white space other than ASCII whitespace")
     if len(found) != 1 or loads != [position(text, found[0].start())] or text.count("scheme.js") != 1:
         problems.append(f"{page} does not load scheme.js exactly once, with data-cfasync and no defer")
     elif not sheets or loads[0] > sheets[0]:
@@ -2017,11 +2023,16 @@ def check_scheme_validation(failures: list[str]) -> int:
         if (not scheme_problems("license/index.html", page_html, "/", config)) != passes:
             failures.append(f"scheme helper '{name}': {'refused' if passes else 'passed'}, expected the opposite")
     # Each case below must be refused by the rule it names, whatever else refuses it: the switch's place (class names
-    # split on ASCII whitespace only, no INERT ancestor), or the pinned header block at the start of the body.
+    # split on ASCII whitespace only, no INERT ancestor), or the pinned header block at the start of the body, or the
+    # words of a link's rel.
     mast, end = '<header class="mast">', SWITCH + "</header>"
     placed = ("as the last child of header.mast", "does not end header.mast")
     pinned = ("the header block", "the header block")
+    parted = ("a link whose rel holds white space other than ASCII whitespace",) * 2
     ruled = [
+        # HTML reads this rel as 1 word, so the link is no stylesheet; str.split() parts it at the no-break space.
+        ("a link before the scheme.js line whose rel holds a no-break space before stylesheet", text.replace(
+            tag, f'<link rel="x\u00a0stylesheet" href="/assets/baseline/fonts.css?v={BASELINE}">\n' + tag, 1), parted),
         ("a no-break space in the mast class", text.replace(mast, '<header class="mast\u00a0x">', 1), placed),
         ("a no-break space in the nav class", text.replace('<nav class="nav"', '<nav class="nav\u00a0x"', 1), placed),
         ("header.mast inside noscript", text.replace(mast, "<noscript>" + mast, 1).replace(end, end + "</noscript>", 1), placed),
@@ -2818,8 +2829,8 @@ NAME_FAULTS = (
     ("a page source with the 2 words far apart, a comment that holds an = and a quote and other text between them",
      "site-src/pages/about.html", ABOUT_H1,
      ABOUT_H1 + '<p>Keep it Clean <!-- x=" --> and tidy. <a href="{{base}}">Language</a></p>', None),
-    ("a page source with a zero-width space after the first word", "site-src/pages/about.html", ABOUT_H1,
-     "<h1>About Clean\u200b Language</h1>", "site-src/pages/about.html names"),
+    ("a page source with a tag inside the second word", "site-src/pages/about.html", ABOUT_H1,
+     "<h1>About Clean Lang<span>uage</span></h1>", "site-src/pages/about.html names"),
     ("a page source with the 2 words in an alt text", "site-src/pages/about.html", ABOUT_H1,
      ABOUT_H1 + '<img src="{{base}}assets/baseline/logos/cleanlanguage.svg" alt="Clean Language">',
      "site-src/pages/about.html names"),
@@ -2858,6 +2869,13 @@ BUILT_FAULTS = (
      "the built page about/index.html names"),
     ("a built page with a div between the 2 words", "about/index.html", ABOUT_H1,
      "<h1>About Clean<div>Language</div></h1>", "the built page about/index.html names"),
+    # The generator refuses a zero-width space in a page source, so this stands in a built page only.
+    ("a built page with a zero-width space after the first word", "about/index.html", ABOUT_H1,
+     "<h1>About Clean\u200b Language</h1>", "the built page about/index.html names"),
+    # A tag of NAME_MARKUP holds no opening bracket: the <a that is not closed is no tag, so the 2 words stand with
+    # other text between them and are not counted.
+    ("a built page with an opening bracket and a tag between the 2 words", "about/index.html", ABOUT_H1,
+     "<h1>About Clean<a <b>Language</h1>", None),
     ("the h1 of /use/ in a comment", "use/index.html", "<h1>Use CleanLanguage</h1>",
      "<!-- <h1>Use CleanLanguage</h1> -->", "use/index.html holds the label, the h1, 1 line and the lead line 0 times"),
     ("a second h1 of /use/ in upper case", "use/index.html", "<h1>Use CleanLanguage</h1>",
@@ -3165,6 +3183,144 @@ def set_commentary(text: str):
     return apply
 
 
+def version_line(before: str, end: str):
+    """Rewrite the first line of the copy's SKILL.md that starts with Version:, the file read and written as bytes so
+    that no line end is translated: ``before`` goes before the line and ``end`` in place of the spaces and tabs at
+    its end. AssertionError if that changes nothing."""
+    def apply(root: Path) -> None:
+        path = root / "cleanlanguage/skills/cleanlanguage/SKILL.md"
+        data = path.read_bytes()
+        changed = re.sub(rb"^(Version:[^\n]*?)[ \t]*$",
+                         lambda match: before.encode("utf-8") + match.group(1) + end.encode("utf-8"),
+                         data, count=1, flags=re.M)
+        if changed == data:
+            raise AssertionError("the Version: line of SKILL.md did not change")
+        path.write_bytes(changed)
+    return apply
+
+
+def linked_download(root: Path) -> None:
+    """Put a symbolic link to the 8k download in place of the copy's 11k download."""
+    path = root / "site/downloads/cleanlanguage-instructions-11k.md"
+    path.unlink()
+    path.symlink_to("cleanlanguage-instructions-8k.md")
+
+
+def unlinked_download(root: Path) -> None:
+    """Send the 2 links to the 11k download in the copy's page sources to the 8k download, which leaves a copy that
+    builds and in which no link names the 11k download, and then call linked_download()."""
+    for name in ("install.html", "instructions.html"):
+        edit(root, f"site-src/pages/{name}", "/downloads/cleanlanguage-instructions-11k.md",
+             "/downloads/cleanlanguage-instructions-8k.md")
+    linked_download(root)
+
+
+def nested(relative: str, member: str, depth: int):
+    """Give the object of the copy's JSON file ``relative`` the member ``member``, put first, or its first member of
+    that name another value: ``depth`` empty lists, each inside the last. AssertionError if the file does not start
+    with an opening brace."""
+    def apply(root: Path) -> None:
+        path = root / relative
+        text = path.read_text(encoding="utf-8")
+        value = "[" * depth + "]" * depth
+        if not text.startswith("{"):
+            raise AssertionError(f"{relative} does not start with an opening brace")
+        changed = re.sub(rf'("{member}": )("[^"]*"|[a-z0-9.]+)', lambda match: match.group(1) + value, text, count=1)
+        path.write_text(changed if changed != text else f'{{"{member}": {value}, ' + text[1:], encoding="utf-8")
+    return apply
+
+
+def output_entry(kind: str):
+    """Put at site/about/index.html in the copy, where a build writes a page, a symbolic link to a file outside
+    site/ (link), a symbolic link to nothing (dangling), a folder (folder) or a named pipe (pipe)."""
+    def apply(root: Path) -> None:
+        page = root / "site/about/index.html"
+        page.parent.mkdir()
+        if kind == "link":
+            page.symlink_to(root / "tools/sitemap-config.json")
+        elif kind == "dangling":
+            page.symlink_to(root / "nothing-here")
+        elif kind == "folder":
+            page.mkdir()
+        else:
+            os.mkfifo(page)
+    return apply
+
+
+def stale_link(root: Path) -> None:
+    """Stage the copy at /draft/ and put a symbolic link at site/draft/stale.html, which a build there reads when
+    it lists the folder for stale files."""
+    staged(root)
+    (root / "site/draft").mkdir()
+    (root / "site/draft/stale.html").symlink_to(root / "site/robots.txt")
+
+
+def held(make):
+    """Add /held/x.md to root_allowlist in the copy's site-src/site.json and a link to it after the h1 of the licence
+    page's source, then call ``make`` with the copy's site/held, a folder that the copy does not hold."""
+    def apply(root: Path) -> None:
+        config = json.loads((root / "site-src/site.json").read_text(encoding="utf-8"))
+        set_config(root, root_allowlist=config["root_allowlist"] + ["/held/x.md"])
+        edit(root, "site-src/pages/license.html", "</h1>", '</h1>\n<p><a href="{{base}}held/x.md">Held</a></p>')
+        make(root / "site/held")
+    return apply
+
+
+def unreadable_zip(root: Path) -> None:
+    """Host STAND_IN_ZIP in the copy under the name of a release 9.8.7 whose release.json holds that file's SHA-256,
+    as check_release_flip() does, and then take every permission from the hosted file, so that the build reads its
+    entry and cannot read its bytes."""
+    skill = root / "cleanlanguage/skills/cleanlanguage/SKILL.md"
+    text = skill.read_text(encoding="utf-8")
+    skill.write_text(re.sub(r"^Version: [0-9.]+", "Version: 9.8.7", text, count=1, flags=re.M), encoding="utf-8")
+    hosted = root / "site/downloads/cleanlanguage-9.8.7.zip"
+    hosted.write_bytes(STAND_IN_ZIP)
+    set_release(root, version="9.8.7", tag="v9.8.7", checksum=hashlib.sha256(STAND_IN_ZIP).hexdigest())
+    hosted.chmod(0)
+
+
+def read_only_output(root: Path) -> None:
+    """Put an empty file that no one may write at site/about/index.html in the copy, where a build writes a page."""
+    page = root / "site/about/index.html"
+    page.parent.mkdir()
+    page.write_bytes(b"")
+    page.chmod(0o444)
+
+
+def unwritable_stale(root: Path, name: str = "stale.html") -> None:
+    """Stage the copy at /draft/ and put a file that no page list names at site/draft/old/stale.html, or under
+    ``name`` there, in a folder that may be listed and searched and not written to, so that a build there finds the
+    stale file and cannot remove it. check_input_refusals() gives the folder its mode back before the copy is
+    removed."""
+    staged(root)
+    folder = root / "site/draft/old"
+    folder.mkdir(parents=True)
+    (folder / name).write_bytes(b"")
+    folder.chmod(0o555)
+
+
+def outside_root_file(root: Path) -> None:
+    """Add /../site-src/README.md, a file of the copy outside site/, to root_allowlist in the copy's
+    site-src/site.json and a link to it after the h1 of the licence page's source."""
+    config = json.loads((root / "site-src/site.json").read_text(encoding="utf-8"))
+    set_config(root, root_allowlist=config["root_allowlist"] + ["/../site-src/README.md"])
+    edit(root, "site-src/pages/license.html", "</h1>", '</h1>\n<p><a href="/../site-src/README.md">Outside</a></p>')
+
+
+# The version of the committed site-src/release.json, for the row that ends it in a line feed.
+RELEASE_VERSION = json.loads((REPO_ROOT / "site-src/release.json").read_text(encoding="utf-8"))["version"]
+# The words of the refusal of a root_allowlist entry outside its form (root_file_problem), after the entry.
+ROOT_FILE_WORDS = ("is not a slash and then names joined by single slashes, each name made of ASCII letters, digits, "
+                   "dot, hyphen and underscore, none empty and none . or ..")
+# Entries of root_allowlist outside that form, as (name, entry): .. as a name, a doubled slash, a backslash, a
+# percent-encoded dot, an empty last name, a space at the end, which a browser drops from an href, and a space
+# inside a name.
+REFUSED_ROOT_FILES = (("the name ..", "/downloads/../x.md"), ("a doubled slash", "/downloads//x.md"),
+                      ("a backslash", "/downloads\\x.md"), ("a percent-encoded dot", "/downloads/%2e%2e/x.md"),
+                      ("an empty last name", "/downloads/"), ("a space at the end", "/downloads/x.md "),
+                      ("a space inside a name", "/downloads/x y.md"))
+
+
 # The words of the refusal of a path outside the form of a page path (page_path_problem), before the path it found.
 PATH_FORM_WORDS = ("has a path that is neither empty, nor 1 segment of lower-case ASCII letters, digits and hyphens "
                    "that ends in a slash, nor 1 such segment that ends in .html")
@@ -3186,15 +3342,34 @@ NAV_HIDDEN_UNLINKED_WORDS = "has a nav_hidden on a page that nav does not name"
 BASELINE_PATH_WORDS = ("has a path that is assets/baseline/ or lies below it, the folder of the pinned baseline "
                        "files, where no page is built")
 # Each input that the generator refuses before it renders a page, as (name, change to the copy, arguments, exit,
-# words of its refusal): the page list of site-src/site.json (page_entry_problems, with the form of each path and
+# words of its refusal). Where the words hold a value as repr() gives it, each backslash of that form stands twice,
+# as say() writes it, so the 2 of a backslash in a path are 4 and \xa0 has 2. The rows hold: the page list of
+# site-src/site.json (page_entry_problems, with the form of each path and
 # source by path_form_problem, the form of a page path by page_path_problem, the folder of the pinned baseline
 # files by baseline_path_problem and a nav_hidden member by nav_hidden_problem), a nav_hidden member on a page that
 # nav does not name (build), a member name written twice in a
 # JSON input (unique_members), a character of the
-# set of unseen_character() in site-src/site.json or site-src/examples-commentary.json, and a --date that
-# names no day. Each case changes 1 thing in a copy that builds unchanged (check_input_refusals builds it first) and
-# names the words of its own refusal, so with its rule removed the case fails: the changed copy builds, or another
-# rule refuses it in other words.
+# set of unseen_character() in site-src/site.json or site-src/examples-commentary.json, a --date that
+# names no day, a member of site-src/site.json that is not of the type the build reads it as (config_type_problem),
+# such a character written as a character reference in a string of site-src/site.json, a decimal character reference
+# there of more than 640 digits (read_references), a JSON or TOML input nested
+# too deeply (read_json, load_pin), a number of .baseline/pin.toml or of a JSON input that the parser cannot convert
+# (load_pin, read_json), a
+# version, checksum or base that ends in a line feed (load_pin, load_release, out_dir_for), an entry of
+# root_allowlist outside its form (root_file_problem), a Version: line of SKILL.md that a line feed does not end
+# or start
+# (skill_version), a download whose size the build reads that is a symbolic link or absent (file_kb), and a hosted
+# zip whose bytes cannot be read (file_sha256). Each case changes 1 thing in a copy that builds unchanged
+# (check_input_refusals builds it first) and names the words of its own refusal, so with its rule removed the case
+# fails: the changed copy builds, or another rule refuses it in other words. The case of the hosted zip first makes
+# the copy that check_release_flip() builds, and then takes the permissions from the zip. 2 cases are not so: the
+# first case of the linked download, for which a second rule has the same words once the first is removed, and the
+# second, which first sends the links to that download elsewhere (the comment above them).
+# The whole line of the refusal of a name with a decimal character reference of 4,400 zeros before 65, which is the
+# same under every limit of the interpreter that runs the generator.
+LONG_NAME_WORDS = ("build-site: site-src/site.json holds a decimal character reference of 4402 digits, more than the "
+                   "640 that the build gives a parser of a page, in the value of the member 'name'; a title, label, "
+                   "path or date there is written in characters that show\n")
 INPUT_REFUSALS = (
     ("a modified date that names no day of the calendar", lambda root: set_page(root, "demo", modified="2026-02-31"),
         ("--check",), 3, "modified '2026-02-31' is not YYYY-MM-DD or names no day of the calendar"),
@@ -3259,7 +3434,7 @@ INPUT_REFUSALS = (
         ("--check",), 3, "which a reader cannot see, in the value of the member 'title' of the entry at position 1 of "
                          "the member 'pages'; "),
     ("a zero width space in a member name", lambda root: set_config(root, **{"tl\u200bd": ".ai"}),
-        ("--check",), 3, "which a reader cannot see, in the member name 'tl\\u200bd' of the outermost object; "),
+        ("--check",), 3, "which a reader cannot see, in the member name 'tl\\\\u200bd' of the outermost object; "),
     # The form of a page path and of a page source (path_form_problem). Each second entry has an id of its own and
     # a path that no other entry writes, so the duplicate rules do not refuse it first.
     ("a page path with a dot segment", add_page(id="copy", path="./use/"),
@@ -3273,7 +3448,7 @@ INPUT_REFUSALS = (
     ("a page path that is absolute", add_page(id="copy", path="/copy/"),
         ("--check",), 3, "has a path that is absolute (found '/copy/')"),
     ("a page path with a backslash", add_page(id="copy", path="copy\\index.html"),
-        ("--check",), 3, "has a path that holds a backslash (found 'copy\\\\index.html')"),
+        ("--check",), 3, "has a path that holds a backslash (found 'copy\\\\\\\\index.html')"),
     ("a page source with a dot segment", lambda root: set_page(root, "demo", source="./demo.html"),
         ("--check",), 3, "has a source that holds the . segment (found './demo.html')"),
     ("a page source with a dot-dot segment", lambda root: set_page(root, "demo", source="../pages/demo.html"),
@@ -3283,7 +3458,7 @@ INPUT_REFUSALS = (
     ("a page source that is absolute", lambda root: set_page(root, "demo", source="/demo.html"),
         ("--check",), 3, "has a source that is absolute (found '/demo.html')"),
     ("a page source with a backslash", lambda root: set_page(root, "demo", source="pages\\demo.html"),
-        ("--check",), 3, "has a source that holds a backslash (found 'pages\\\\demo.html')"),
+        ("--check",), 3, "has a source that holds a backslash (found 'pages\\\\\\\\demo.html')"),
     # The form of a page path alone (page_path_problem): path_form_problem passes each of these paths.
     *((f"a page path outside the form of a page path, {path!r}", add_page(id="copy", path=path),
        ("--check",), 3, f"{PATH_FORM_WORDS} (found {path!r})") for path in REFUSED_PATH_FORMS),
@@ -3310,7 +3485,7 @@ INPUT_REFUSALS = (
     ("a nav_hidden of spaces alone", lambda root: set_page(root, "demo", nav_hidden="   "),
         ("--check",), 3, f"{NAV_HIDDEN_BLANK_WORDS} (found '   ')"),
     ("a nav_hidden of a no-break space alone", lambda root: set_page(root, "demo", nav_hidden="\u00a0"),
-        ("--check",), 3, f"{NAV_HIDDEN_BLANK_WORDS} (found '\\xa0')"),
+        ("--check",), 3, f"{NAV_HIDDEN_BLANK_WORDS} (found '\\\\xa0')"),
     # The member is read on every entry that has it, also on a page that the bar does not link, so the refusal names
     # no bar link of the page itself.
     ("a nav_hidden that is true on a page outside the bar", lambda root: set_page(root, "verify", nav_hidden=True),
@@ -3324,7 +3499,7 @@ INPUT_REFUSALS = (
         ("--check",), 3, f"{NAV_HIDDEN_EDGE_WORDS} (found 'CleanLanguage ')"),
     ("a nav_hidden that ends with a no-break space",
         lambda root: set_page(root, "demo", nav_hidden="CleanLanguage\u00a0"),
-        ("--check",), 3, f"{NAV_HIDDEN_EDGE_WORDS} (found 'CleanLanguage\\xa0')"),
+        ("--check",), 3, f"{NAV_HIDDEN_EDGE_WORDS} (found 'CleanLanguage\\\\xa0')"),
     # A member that nav_hidden_problem passes, on a page that nav does not name. Without the rule the copy builds
     # as the unchanged copy does, and --check exits 1.
     ("a nav_hidden on a page outside the bar", lambda root: set_page(root, "verify", nav_hidden="CleanLanguage"),
@@ -3345,27 +3520,881 @@ INPUT_REFUSALS = (
         ("--check",), 3, "site-src/examples-commentary.json holds the character U+2800 (general category So)"),
     ("a --date that names no day of the calendar", lambda root: None,
         ("--out", "out", "--date", "2026-02-31"), 1, "--date '2026-02-31' is not YYYY-MM-DD or names no day"),
+    # A member of site-src/site.json that is not of the type the build reads it as (config_type_problem). Without
+    # the rule each of the first 10 ends the generator with a traceback and exit 1.
+    ("a name that is a number", lambda root: set_config(root, name=7),
+        ("--check",), 3, "site-src/site.json name is not a string (found 7)"),
+    ("no github", lambda root: set_config(root, drop=("github",)),
+        ("--check",), 3, "site-src/site.json github is not a string (found None)"),
+    ("an author that is a number", lambda root: set_config(root, author=7),
+        ("--check",), 3, "site-src/site.json author is not a string (found 7)"),
+    ("a nav whose entry is a list", lambda root: set_config(root, nav=[["about"]]),
+        ("--check",), 3, "site-src/site.json nav is not a list of strings (found [['about']])"),
+    ("about_paths that is a number", lambda root: set_config(root, about_paths=5),
+        ("--check",), 3, "site-src/site.json about_paths is not a list of strings (found 5)"),
+    ("no author_same_as", lambda root: set_config(root, drop=("author_same_as",)),
+        ("--check",), 3, "site-src/site.json author_same_as is not a list of strings (found None)"),
+    ("a family that is a number", lambda root: set_config(root, family=5),
+        ("--check",), 3, "site-src/site.json family is not a list of objects, each with a string key, name and url"),
+    ("a page entry with no title", lambda root: set_page(root, "about", title=None),
+        ("--check",), 3, "site-src/site.json pages: the entry at position 2 has a title that is not a string (found "
+                         "None)"),
+    ("a nav_label that is a number on a page of the bar", lambda root: set_page(root, "about", nav_label=7),
+        ("--check",), 3, "has a nav_label that is not a string (found 7)"),
+    ("a description that is a number", lambda root: set_page(root, "about", description=7),
+        ("--check",), 3, "has a description that is not a string (found 7)"),
+    # Without the rule each of these 3 is read in another way with no traceback: the string as 7 scripts of 1 letter,
+    # which a link rule refuses, the nav as 5 pages of 1 letter, refused as an unknown page 'a', and the title as
+    # text, which builds, so that --check exits 1.
+    ("scripts that is a string", lambda root: set_page(root, "about", scripts="copy.js"),
+        ("--check",), 3, "has a scripts that is not a list of strings (found 'copy.js')"),
+    ("a nav that is a string", lambda root: set_config(root, nav="about"),
+        ("--check",), 3, "site-src/site.json nav is not a list of strings (found 'about')"),
+    ("a title that is a number", lambda root: set_page(root, "about", title=7),
+        ("--check",), 3, "has a title that is not a string (found 7)"),
+    # A string value is read with its character references decoded, since mast() writes the name as markup. Without
+    # that the copy builds, and --check exits 1.
+    ("a zero width space written as a character reference in the name",
+        lambda root: set_config(root, name="Clean&#8203;Language"),
+        ("--check",), 3, "holds the character U+200B (general category Cf), which a reader cannot see, in the value "
+                         "of the member 'name'; "),
+    # A numeric reference is judged by its number (read_references): html.unescape() gives nothing for U+0001 and
+    # for U+007F. Without that the name is written into each page, and the 404 page is refused in other words, for
+    # an HTML5 parse error, with exit 1.
+    ("a control character written as a decimal character reference in the name",
+        lambda root: set_config(root, name="Clean&#1;Language"),
+        ("--check",), 3, "holds the character U+0001 (general category Cc), which a reader cannot see, in the value "
+                         "of the member 'name'; "),
+    ("a delete character written as a hexadecimal character reference with no semicolon in the name",
+        lambda root: set_config(root, name="Clean&#x7FLanguage"),
+        ("--check",), 3, "holds the character U+007F (general category Cc), which a reader cannot see, in the value "
+                         "of the member 'name'; "),
+    # A decimal reference of more than 640 digits, the zeros at the start counted (the generator's
+    # MAX_REFERENCE_DIGITS, read_references): 4,400 zeros before 65, the number of the letter A, 4,301 digits 1, a
+    # number above U+10FFFF, and 639 zeros before 65, 1 digit over. Without the rule the first name is written into
+    # each page and the build ends in a traceback with exit 1 while a page is parsed, since Python's parser calls
+    # int() on those digits. Without it the title builds: its page holds it escaped in 3 places, the title element
+    # and the og:title and twitter:title metas, and as written only in the JSON-LD script, where neither parser of
+    # the build reads a reference. Without it the name of 641 digits, which int() converts at its default limit,
+    # builds too.
+    ("a decimal character reference of 4,400 zeros and 65 in the name",
+        lambda root: set_config(root, name="Clean&#" + "0" * 4400 + "65;Language"),
+        ("--check",), 3, LONG_NAME_WORDS),
+    ("a decimal character reference of 4,301 digits 1 with no semicolon in a page title",
+        lambda root: set_page(root, "demo", title="Use" + "&#" + "1" * 4301 + " it"),
+        ("--out", "out"), 3, "build-site: site-src/site.json holds a decimal character reference of 4301 digits, more "
+                             "than the 640 that the build gives a parser of a page, in the value of the member "
+                             "'title' of the entry at position 11 of the member 'pages'; a title, label, path or "
+                             "date there is written in characters that show\n"),
+    ("a decimal character reference of 641 digits in the name",
+        lambda root: set_config(root, name="Clean&#" + "0" * 639 + "65;Language"),
+        ("--out", "out"), 3, "build-site: site-src/site.json holds a decimal character reference of 641 digits, more "
+                             "than the 640 that the build gives a parser of a page, in the value of the member "
+                             "'name'; a title, label, path or date there is written in characters that show\n"),
+    # The first name again, under 3 limits of the interpreter that runs the generator: none, the least that an
+    # interpreter takes, and one above the default. Each row has a sixth value, the options of that interpreter, and
+    # holds the whole line and the exit status of the first row. With a rule that reads the limit of that
+    # interpreter, the name passes under none and under 5,000 and the 404 page is refused with exit 1, in a line on
+    # the parser child, whose interpreter keeps its default limit.
+    *((f"a decimal character reference of 4,400 zeros and 65 in the name under -X int_max_str_digits={limit}",
+       lambda root: set_config(root, name="Clean&#" + "0" * 4400 + "65;Language"),
+       ("--check",), 3, LONG_NAME_WORDS, ("-X", f"int_max_str_digits={limit}")) for limit in (0, 640, 5000)),
+    # An input nested too deeply for its parser (read_json, load_pin). Without the rule each ends in a traceback.
+    ("a site-src/site.json of 200,000 opening brackets",
+        lambda root: (root / "site-src/site.json").write_text("[" * 200000, encoding="utf-8"),
+        ("--check",), 3, "build-site: site-src/site.json is nested too deeply to be read\n"),
+    ("a .baseline/pin.toml with a value of 200,000 opening brackets",
+        lambda root: (root / ".baseline/pin.toml").write_text("a = " + "[" * 200000, encoding="utf-8"),
+        ("--check",), 3, "build-site: .baseline/pin.toml is nested too deeply to be read\n"),
+    # A JSON input that its parser reads and that holds more than MAX_JSON_DEPTH lists and objects, each inside
+    # the last (read_json, too_deep). Without the rule each of the first 2 ends in a traceback, a RecursionError
+    # in a walk of the parsed value by a function that calls itself, and the third in one too, in the repr() of
+    # the version for its refusal. The fourth is 1 level over the limit, the object and 64 lists, and builds
+    # without the rule; INPUT_PASSES holds the copy with 63 lists.
+    ("a member of 1,500 nested lists in site-src/site.json", nested("site-src/site.json", "deep", 1500),
+        ("--check",), 3, "build-site: site-src/site.json is nested too deeply to be read\n"),
+    ("a member of 1,500 nested lists in site-src/examples-commentary.json",
+        nested("site-src/examples-commentary.json", "deep", 1500),
+        ("--check",), 3, "build-site: site-src/examples-commentary.json is nested too deeply to be read\n"),
+    ("a version of 50,000 nested lists in site-src/release.json", nested("site-src/release.json", "version", 50000),
+        ("--check",), 3, "build-site: site-src/release.json is nested too deeply to be read\n"),
+    ("a member of 64 nested lists in site-src/site.json", nested("site-src/site.json", "deep", 64),
+        ("--out", "out"), 3, "build-site: site-src/site.json is nested too deeply to be read\n"),
+    # The Version: line of SKILL.md is read as a line that a line feed ends (skill_version). Without the rule both
+    # copies build: str.splitlines() also parts the text at a form feed and at U+2028.
+    ("a Version: line of SKILL.md that ends in a form feed", version_line("", "\x0c"),
+        ("--out", "out"), 3, "the first Version: line of SKILL.md is not a bare X.Y.Z version"),
+    ("a Version: line of SKILL.md after a line separator on its line", version_line("notes\u2028", ""),
+        ("--out", "out"), 3, "SKILL.md has no Version: line"),
+    # A download whose size the build reads (file_kb). file_kb() refuses the linked file of the first case, and
+    # build() ends there: it never reaches resolve_links(), which reads each allowlisted root file that a link
+    # names, as the 11k download is on the install page and on the instructions page, and whose refusal of that
+    # file is the same line. So without the rule of file_kb() alone that case still passes, by the rule of
+    # resolve_links(), without the rule of resolve_links() alone it passes as now, and it fails only
+    # without both rules, when the file builds, read through the link. The second holds the rule of file_kb()
+    # alone: its copy first sends those 2 links to the 8k download, so that no link names the linked file, and
+    # without the rule of file_kb() it builds. Without the rule the refusal of the absent file ends with the
+    # absolute path of the copy. The first 2 build with --out: under --check the walk of site/ refuses the link in
+    # other words, which hold these.
+    ("an 11k download that is a symbolic link", linked_download,
+        ("--out", "out"), 3, "build-site: site/downloads/cleanlanguage-instructions-11k.md is not a regular file\n"),
+    ("an 11k download that is a symbolic link and that no link names", unlinked_download,
+        ("--out", "out"), 3, "build-site: site/downloads/cleanlanguage-instructions-11k.md is not a regular file\n"),
+    ("no 11k download", lambda root: (root / "site/downloads/cleanlanguage-instructions-11k.md").unlink(),
+        ("--check",), 3, "build-site: site/downloads/cleanlanguage-instructions-11k.md could not be read: "
+                         "FileNotFoundError (No such file or directory)\n"),
+    # The hosted zip of a published release, whose bytes the build reads for its SHA-256 (file_sha256). Without the
+    # rule the refusal ends with the absolute path of the copy. As root the zip stays readable and the case fails.
+    ("a hosted zip that cannot be read", unreadable_zip,
+        ("--out", "out"), 3, "build-site: site/downloads/cleanlanguage-9.8.7.zip could not be read: PermissionError "
+                             "(Permission denied)\n"),
+    # A key of .baseline/pin.toml set to an integer of 5,000 digits, more than int() converts at its default limit:
+    # the TOML parser raises the ValueError of int(), which is neither a TOMLDecodeError nor a RecursionError.
+    # Without the rule the build ends in a traceback with exit 1.
+    ("an integer of 5,000 digits in .baseline/pin.toml",
+        lambda root: (root / ".baseline/pin.toml").write_text(
+            "big = " + "1" * 5000 + "\n" + (root / ".baseline/pin.toml").read_text(encoding="utf-8"),
+            encoding="utf-8"),
+        ("--check",), 3, "build-site: .baseline/pin.toml holds a number that the TOML parser cannot convert\n"),
+    # A member set to such an integer in each of 3 JSON inputs (read_json): the JSON parser raises the same
+    # ValueError of int(). Without the rule each is refused with exit 3 in a line that ends with the text of that
+    # error, which names the limit of the interpreter that runs the build.
+    *((f"an integer of 5,000 digits in {relative}",
+       (lambda relative: lambda root: (root / relative).write_text(
+           '{"big": ' + "1" * 5000 + ", " + (root / relative).read_text(encoding="utf-8")[1:],
+           encoding="utf-8"))(relative),
+       ("--check",), 3, f"build-site: {relative} holds a number that the JSON parser cannot convert\n")
+      for relative in ("site-src/site.json", "site-src/release.json", "site-src/examples-commentary.json")),
+    # A value that ends in a line feed, which a pattern that ends in $ passes under re.match(): each is matched
+    # whole. Without the rule the pin version goes into each ?v= token and the page is refused in other words; the
+    # release version and tag reach the line on SKILL.md, which then has 2 lines; the checksum goes into the pages,
+    # which then differ from the committed ones, with nothing on the standard error; and the base is refused by the
+    # rule on characters of site-src/site.json, in other words.
+    ("a version of .baseline/pin.toml that ends in a line feed",
+        lambda root: edit(root, ".baseline/pin.toml", f'version = "{BASELINE}"', f'version = "{BASELINE}\\n"'),
+        ("--check",), 3, "build-site: .baseline/pin.toml version is not X.Y.Z\n"),
+    ("a version and tag of site-src/release.json that end in a line feed",
+        lambda root: set_release(root, version=RELEASE_VERSION + "\n", tag=f"v{RELEASE_VERSION}\n"),
+        ("--check",), 3, f"build-site: site-src/release.json version '{RELEASE_VERSION}\\\\n' is not X.Y.Z\n"),
+    ("a checksum of site-src/release.json that ends in a line feed",
+        lambda root: set_release(root, checksum="5" * 64 + "\n"),
+        ("--check",), 1, "build-site: site-src/release.json checksum is not a 64 character lower-case SHA-256\n"),
+    ("a base that ends in a line feed", lambda root: set_config(root, base="/draft/\n"),
+        ("--out", "out"), 3, "build-site: base '/draft/\\\\n' must be / or a single folder such as /draft/\n"),
+    # An entry of root_allowlist outside the form of root_file_problem(), refused when the list is read, with a
+    # link to it or without one. The line holds the entry as repr() gives it and as the generator's say() writes
+    # it, each backslash twice. Without the rule each of the 7 copies builds, since no link names its entry, and
+    # the eighth builds too, a false build: its link resolves to site-src/README.md, a file outside site/. With
+    # the rule as a list of what an entry may not hold, the 2 copies with a space build.
+    *((f"a root_allowlist entry with {name}",
+       (lambda entry: lambda root: set_config(
+           root, root_allowlist=json.loads((root / "site-src/site.json").read_text(encoding="utf-8"))[
+               "root_allowlist"] + [entry]))(entry),
+       ("--out", "out"), 3,
+       "build-site: site-src/site.json root_allowlist entry " + repr(entry).replace("\\", "\\\\")
+       + f" {ROOT_FILE_WORDS}\n")
+      for name, entry in REFUSED_ROOT_FILES),
+    ("a root_allowlist entry that leaves site/, with a link to it from a page", outside_root_file,
+        ("--out", "out"), 3, f"build-site: site-src/site.json root_allowlist entry '/../site-src/README.md' "
+                             f"{ROOT_FILE_WORDS}\n"),
+)
+# Each refusal while the generator renders the pages or after it, in the form of INPUT_REFUSALS: a character of the
+# set of unseen_character() in a page source, as written or as a character reference, a numeric reference by its
+# number, each of the 4 whole lines with the line of the source, which is the fourth in 2 and the fifth in the 2
+# that hold the first line whose reading has the character at any place, and a decimal reference of
+# more than 640 digits, in the source as committed (build, read_references) or
+# once a token completes it (PageScan.feed); an allowlisted root
+# file that a link names and that is absent, a symbolic link, a folder or in a folder that cannot be searched
+# (resolve_links, through held()); an output file that cannot be opened for writing and a stale file in a folder
+# that cannot be written to (main); a line feed in the href of a link and in the name of such a stale file, each
+# held in 1 line (say); and an entry where a
+# build writes an output, or in a folder that it lists for stale files, that is a symbolic link, a folder or a
+# named pipe, named below the root (require_output_path, existing_files). As root the first
+# folder can be searched, that file can be written and each stale file can be removed, so those 4 cases fail.
+BUILD_REFUSALS = (
+    ("a zero width space in a page source", lambda root: edit(root, "site-src/pages/license.html", "</h1>", "\u200b</h1>"),
+        ("--out", "out"), 1, "build-site: license.html: the page source holds the character U+200B (general category "
+                             "Cf), which a reader cannot see, as written or as a character reference, first at "
+                             "line 4\n"),
+    ("a soft hyphen written as a character reference in a page source",
+        lambda root: edit(root, "site-src/pages/license.html", "</h1>", "&shy;</h1>"),
+        ("--out", "out"), 1, "license.html: the page source holds the character U+00AD (general category Cf)"),
+    ("a NUL in a page source", lambda root: edit(root, "site-src/pages/license.html", "</h1>", "\x00</h1>"),
+        ("--out", "out"), 1, "license.html: the page source holds the character U+0000 (general category Cc)"),
+    # The line that the refusal names is the first whose own reading holds the character, at any place in that
+    # reading: here the fifth, after a reference to the line feed in the first row and after a reference to
+    # U+200C in the second. With a rule that reads only the first character of the set in each line, the first
+    # row gets no line and the second names line 7, where the character is written.
+    ("a reference to the line feed and then one to a zero width space on 1 line of a page source",
+        lambda root: edit(root, "site-src/pages/license.html", "</h1>", "</h1>\n<p>&#10;&#8203;</p>"),
+        ("--out", "out"), 1, "build-site: license.html: the page source holds the character U+200B (general category "
+                             "Cf), which a reader cannot see, as written or as a character reference, first at "
+                             "line 5\n"),
+    ("references to U+200C and U+200B on 1 line of a page source and U+200B written 2 lines below",
+        lambda root: edit(root, "site-src/pages/license.html", "</h1>",
+                          "</h1>\n<p>&#8204;&#8203;</p>\n<p>x</p>\n<p>\u200b</p>"),
+        ("--out", "out"), 1, "build-site: license.html: the page source holds the character U+200B (general category "
+                             "Cf), which a reader cannot see, as written or as a character reference, first at "
+                             "line 5\n"),
+    # A numeric reference is judged by its number, decimal or hexadecimal, with its semicolon or without one
+    # (read_references). Without that each of the 4 builds: html.unescape() gives nothing for these numbers.
+    ("a control character written as a decimal character reference in a page source",
+        lambda root: edit(root, "site-src/pages/license.html", "</h1>", "&#1;</h1>"),
+        ("--out", "out"), 1, "build-site: license.html: the page source holds the character U+0001 (general category "
+                             "Cc), which a reader cannot see, as written or as a character reference, first at "
+                             "line 4\n"),
+    ("a line tabulation written as a decimal character reference with no semicolon in a page source",
+        lambda root: edit(root, "site-src/pages/license.html", "</h1>", "&#11</h1>"),
+        ("--out", "out"), 1, "license.html: the page source holds the character U+000B (general category Cc)"),
+    ("a delete character written as a hexadecimal character reference in a page source",
+        lambda root: edit(root, "site-src/pages/license.html", "</h1>", "&#x7F;</h1>"),
+        ("--out", "out"), 1, "license.html: the page source holds the character U+007F (general category Cc)"),
+    ("a control character written as a hexadecimal character reference with no semicolon in a page source",
+        lambda root: edit(root, "site-src/pages/license.html", "</h1>", "&#X1f</h1>"),
+        ("--out", "out"), 1, "license.html: the page source holds the character U+001F (general category Cc)"),
+    # A decimal reference of more than 640 digits, the zeros at the start counted (read_references): the first and
+    # the third name the letter A, the second a number above U+10FFFF. Without the rule each of the first 2 ends in
+    # a traceback with exit 1, in Python's parser, which calls int() on those digits, and the third, of 641 digits,
+    # builds; the second is read under --check, which builds the same pages.
+    ("a decimal character reference of 4,400 zeros and 65 in a page source",
+        lambda root: edit(root, "site-src/pages/license.html", "</h1>", "&#" + "0" * 4400 + "65;</h1>"),
+        ("--out", "out"), 1, "build-site: license.html: the page source holds a decimal character reference of 4402 "
+                             "digits, more than the 640 that the build gives a parser of a page\n"),
+    ("a decimal character reference of 4,301 digits 1 in a page source",
+        lambda root: edit(root, "site-src/pages/license.html", "</h1>", "&#" + "1" * 4301 + ";</h1>"),
+        ("--check",), 1, "build-site: license.html: the page source holds a decimal character reference of 4301 "
+                         "digits, more than the 640 that the build gives a parser of a page\n"),
+    ("a decimal character reference of 641 digits in a page source",
+        lambda root: edit(root, "site-src/pages/license.html", "</h1>", "&#" + "0" * 639 + "65;</h1>"),
+        ("--out", "out"), 1, "build-site: license.html: the page source holds a decimal character reference of 641 "
+                             "digits, more than the 640 that the build gives a parser of a page\n"),
+    # A reference that a token completes: the source holds &#, the token count.examples, which writes 1 digit, and
+    # 4,300 digits 1, so that no reference of the source as committed has more than 640 digits and the source with
+    # its tokens written in has one of 4,301. It is refused where the parser gets that text (PageScan.feed).
+    # Without that rule it ends in a traceback with exit 1, in Python's parser.
+    ("a decimal character reference of 4,301 digits that a token completes in a page source",
+        lambda root: edit(root, "site-src/pages/license.html", "</h1>",
+                          "&#{{count.examples}}" + "1" * 4300 + ";</h1>"),
+        ("--out", "out"), 1, "build-site: license.html: the page source with its tokens written in holds a decimal "
+                             "character reference of 4301 digits, more than the 640 that the build gives a parser "
+                             "of a page\n"),
+    # This row holds the branch that the lstat reading keeps: nothing at the name is still a link that does not
+    # resolve, with exit 1.
+    ("an allowlisted root file that is absent", held(lambda folder: None),
+        ("--out", "out"), 1, "license/: allowlisted root file /held/x.md does not exist"),
+    # Without the lstat reading the linked file builds, and the 2 others are reported as a file that does not exist.
+    ("an allowlisted root file that is a symbolic link to a file outside site/",
+        held(lambda folder: (folder.mkdir(), (folder / "x.md").symlink_to(folder.parent.parent / "tools/sitemap-config.json"))),
+        ("--out", "out"), 3, "build-site: site/held/x.md is not a regular file\n"),
+    ("a folder at the name of an allowlisted root file", held(lambda folder: (folder / "x.md").mkdir(parents=True)),
+        ("--out", "out"), 3, "build-site: site/held/x.md is not a regular file\n"),
+    ("an allowlisted root file in a folder that cannot be searched",
+        held(lambda folder: (folder.mkdir(), (folder / "x.md").write_text("x\n", encoding="utf-8"), folder.chmod(0))),
+        ("--out", "out"), 3, "build-site: site/held/x.md could not be read: PermissionError (Permission denied)\n"),
+    # A build into the copy's site/, with no --out. Without the rule it ends in a traceback that names the absolute
+    # path of the copy, with exit 1.
+    ("an output file that cannot be opened for writing", read_only_output,
+        (), 3, "build-site: site/about/index.html could not be written: PermissionError (Permission denied)\n"),
+    # A build of the copy staged at /draft/, which removes stale files under site/draft/ once it has written its
+    # outputs. Without the rule it ends in a traceback that names the absolute path of the copy, with exit 1.
+    ("a stale file in a folder that cannot be written to", unwritable_stale,
+        (), 3, "build-site: site/draft/old/stale.html could not be removed: PermissionError (Permission denied)\n"),
+    # An entry where a build writes an output that is not a regular file, and a symbolic link in a staged output
+    # folder, which a build there lists for stale files. Without the change each is refused with exit 3 in a line
+    # that names the absolute path of the copy.
+    *((f"an output that is {name}", output_entry(kind),
+       (), 3, "build-site: site/about/index.html is not a regular file; a symbolic link or other entry is refused "
+              "under the output folder\n")
+      for kind, name in (("link", "a symbolic link"), ("dangling", "a symbolic link to nothing"),
+                         ("folder", "a folder"), ("pipe", "a named pipe"))),
+    ("a symbolic link in a staged output folder", stale_link,
+        (), 3, "build-site: site/draft/stale.html is not a regular file; a symbolic link or other entry is refused "
+               "under the output folder\n"),
+    # A line feed in what a line names: the href of a link that does not resolve, and the name of a stale file
+    # that cannot be removed. Each line holds it as a backslash and n. Without the rule of say() the standard
+    # error has 2 lines. As root the stale file can be removed, so that case fails.
+    ("a link whose href holds a line feed in a page source",
+        lambda root: edit(root, "site-src/pages/license.html", "</h1>",
+                          '</h1>\n<p><a href="{{base}}no\npe/">x</a></p>'),
+        ("--out", "out"), 1, "build-site: license/: /no\\npe/ does not resolve inside /\n"),
+    ("a stale file whose name holds a line feed, in a folder that cannot be written to",
+        lambda root: unwritable_stale(root, "sta\nle.html"),
+        (), 3, "build-site: site/draft/old/sta\\nle.html could not be removed: PermissionError (Permission "
+               "denied)\n"),
+)
+# Each state that the generator builds, as (name, change to the copy, arguments), with out for a folder of the case's
+# own. The first 5 hold that config_type_problem() judges a member only where the build reads it; without that each
+# is refused with exit 3: a description is read only for the promotion metadata of a page, which a noindex page, a
+# page at another base and a preview page do not get; about_paths is read only for a page that about_linkers leaves
+# out; and the url of this site's own family entry is not read. The next 2 hold what read_references() passes: a
+# number above U+10FFFF, and the references to the tab and to the line feed in a page source. The next 3 hold that
+# a hexadecimal reference of 4,402 or 4,301 digits, far more than the 640 of a decimal one, is read by its number,
+# in a page source and in a string of
+# site-src/site.json: int() has no limit for hexadecimal digits, so the parser reads each, and the unchanged
+# generator builds these 3 too. The next 2 hold the most digits that a decimal reference may have, 640, as 638
+# zeros before 65, in a page source and in the name; the unchanged generator builds both too, and a rule of 639
+# digits refuses both. Then the member of 63
+# nested lists, which with the object is MAX_JSON_DEPTH levels. The next 3 hold that read_text() gives a CRLF and a
+# lone carriage return as a line feed: both build in a page source, and a carriage return before the Version: line
+# of SKILL.md starts that line. The next holds an entry of root_allowlist that root_file_problem() passes, in a
+# folder of its own with its file there and a link to it. The last builds into the copy's site/, and its output
+# names no absolute path.
+INPUT_PASSES = (
+    ("a description of null on a noindex page",
+        lambda root: edit(root, "site-src/site.json", '"noindex": true,\n     "description": ""',
+                          '"noindex": true,\n     "description": null'), ("--out", "out")),
+    ("a description that is a number at another base",
+        lambda root: (staged(root), set_page(root, "about", description=7)), ("--out", "out")),
+    ("a description that is a number on a preview page",
+        lambda root: (set_config(root, preview=True), set_page(root, "about", description=7)), ("--out", "out")),
+    ("about_paths that is a number while about_linkers names every page",
+        lambda root: set_config(root, about_paths=5, about_linkers=[page["id"] for page in set_config(root)["pages"]]),
+        ("--out", "out")),
+    ("a url of null in the family entry of this site",
+        lambda root: (lambda config: set_config(root, family=[
+            dict(site, url=None) if site["key"] == config["site_key"] else site for site in config["family"]]))(
+                set_config(root)), ("--out", "out")),
+    ("a numeric character reference above U+10FFFF in a page source",
+        lambda root: edit(root, "site-src/pages/license.html", "</h1>", "&#x110000;</h1>"), ("--out", "out")),
+    ("the tab and the line feed written as character references in a page source",
+        lambda root: edit(root, "site-src/pages/license.html", "</h1>", "&#9;&#10;&#x9;&#xA</h1>"), ("--out", "out")),
+    ("a hexadecimal character reference of 4,400 zeros and 41 in a page source",
+        lambda root: edit(root, "site-src/pages/license.html", "</h1>", "&#x" + "0" * 4400 + "41;</h1>"),
+        ("--out", "out")),
+    ("a hexadecimal character reference of 4,301 digits 1 in a page source",
+        lambda root: edit(root, "site-src/pages/license.html", "</h1>", "&#x" + "1" * 4301 + ";</h1>"),
+        ("--out", "out")),
+    ("a hexadecimal character reference of 4,400 zeros and 41 in the name",
+        lambda root: set_config(root, name="Clean&#x" + "0" * 4400 + "41;Language"), ("--out", "out")),
+    ("a decimal character reference of 640 digits in a page source",
+        lambda root: edit(root, "site-src/pages/license.html", "</h1>", "&#" + "0" * 638 + "65;</h1>"),
+        ("--out", "out")),
+    ("a decimal character reference of 640 digits in the name",
+        lambda root: set_config(root, name="Clean&#" + "0" * 638 + "65;Language"), ("--out", "out")),
+    ("a member of 63 nested lists in site-src/site.json", nested("site-src/site.json", "deep", 63), ("--out", "out")),
+    ("a page source with CRLF line ends",
+        lambda root: (root / "site-src/pages/license.html").write_bytes(
+            (root / "site-src/pages/license.html").read_bytes().replace(b"\n", b"\r\n")), ("--out", "out")),
+    ("a page source with lone carriage returns as line ends",
+        lambda root: (root / "site-src/pages/license.html").write_bytes(
+            (root / "site-src/pages/license.html").read_bytes().replace(b"\n", b"\r")), ("--out", "out")),
+    ("a lone carriage return before the Version: line of SKILL.md", version_line("notes\r", ""), ("--out", "out")),
+    ("an allowlisted root file in a folder of its own, with a link to it",
+        held(lambda folder: (folder.mkdir(), (folder / "x.md").write_text("x\n", encoding="utf-8"))),
+        ("--out", "out")),
+    ("a build into the copy's site/", lambda root: None, ()),
 )
 
 
 def check_input_refusals(failures: list[str]) -> int:
-    """Each input of INPUT_REFUSALS is refused with its exit status and its own words, and the unchanged copy
-    builds, so each refusal is that of its 1 change."""
+    """Each input of INPUT_REFUSALS and each fault of BUILD_REFUSALS is refused with its exit status and its own
+    words, and the unchanged copy builds, so each refusal is that of its 1 change. Words that are a whole line, from
+    build-site: to its line feed, must be all that the standard error holds. No refusal holds a traceback or the
+    absolute path of the copy. A row with a sixth value runs the generator with those options of its interpreter."""
     with tempfile.TemporaryDirectory() as scratch:
         result = run(make_root(Path(scratch)), "--out", str(Path(scratch) / "out"))
         if result.returncode != 0:
             failures.append(f"input refusals: the unchanged copy gave exit {result.returncode}, expected 0 "
                             f"({result.stderr.strip()[:200]})")
-    for name, fault, arguments, status, words in INPUT_REFUSALS:
+    for name, fault, arguments, status, words, *options in INPUT_REFUSALS + BUILD_REFUSALS:
         with tempfile.TemporaryDirectory() as scratch:
             root = make_root(Path(scratch))
             fault(root)
-            result = run(root, *(str(Path(scratch) / "out") if argument == "out" else argument
-                                 for argument in arguments))
-            if result.returncode != status or words not in result.stderr:
+            try:
+                result = run(root, *(str(Path(scratch) / "out") if argument == "out" else argument
+                                     for argument in arguments), options=options[0] if options else ())
+            finally:
+                # A folder of mode 0, or one that cannot be written to, cannot be emptied when the copy is removed.
+                for folder in (root / "site/held", root / "site/draft/old"):
+                    if folder.is_dir() and not folder.is_symlink():
+                        folder.chmod(0o755)
+            whole = words.startswith("build-site: ") and words.endswith("\n")
+            if result.returncode != status or words not in result.stderr or (whole and result.stderr != words):
                 failures.append(f"input refusal '{name}': exit {result.returncode}, expected {status} with {words!r} "
                                 f"({result.stderr.strip()[:200]})")
-    return 1 + len(INPUT_REFUSALS)
+            output = result.stdout + result.stderr
+            if "Traceback" in output or scratch in output:
+                failures.append(f"input refusal '{name}': the output holds a traceback or the absolute path of the "
+                                f"copy ({output.strip()[:300]})")
+    return 1 + len(INPUT_REFUSALS) + len(BUILD_REFUSALS)
+
+
+def check_input_passes(failures: list[str]) -> int:
+    """Each state of INPUT_PASSES builds: exit 0 and nothing on the standard error. No output holds a traceback, and
+    the output of a case with no folder of its own, which builds into the copy's site/, does not hold the absolute
+    path of the copy."""
+    for name, change, arguments in INPUT_PASSES:
+        with tempfile.TemporaryDirectory() as scratch:
+            root = make_root(Path(scratch))
+            change(root)
+            result = run(root, *(str(Path(scratch) / "out") if argument == "out" else argument
+                                 for argument in arguments))
+            output = result.stdout + result.stderr
+            if result.returncode != 0 or result.stderr:
+                failures.append(f"input pass '{name}': exit {result.returncode}, expected 0 with nothing on the "
+                                f"standard error ({result.stderr.strip()[:200]})")
+            if "Traceback" in output or ("out" not in arguments and scratch in output):
+                failures.append(f"input pass '{name}': the output holds a traceback or the absolute path of the "
+                                f"copy ({output.strip()[:300]})")
+    return len(INPUT_PASSES)
+
+
+# What the generator's read_references() gives for a text, as (name, text, its first value, the digits that its
+# refusal names or None where it gives no refusal). The first value is the text with a space where each numeric
+# reference stood and its named references decoded, and then the characters of the numeric references. The first 8
+# hold that a number of any length is read without a call of int() on its digits, with the zeros at its start and
+# above U+10FFFF, in both forms, and that only a decimal reference of more than 640 digits is refused: the 4,300
+# of the fifth, the most that int() converts at its default limit, are refused as the 4,301 of the sixth are, the
+# 640 of the seventh pass and the 641 of the eighth are refused. The next 3 hold that nothing joins to a new
+# reference where a
+# numeric reference is taken out: with nothing in its place the first 2 would read as U+200B and the third as a
+# soft hyphen.
+# The next 2 hold the en dash and the em dash that a browser shows for 150 and 151, each after the control character
+# of that number. The last 7 hold 3 numbers for which html.unescape() gives nothing or U+FFFD, a number above
+# U+10FFFF in 6 digits, 2 named references in 1 text, a bidi control by its number, and a text with no reference,
+# which is given as it is.
+REFERENCE_READINGS = (
+    ("a decimal reference of 4,400 zeros and 65", "&#" + "0" * 4400 + "65;", " A", 4402),
+    ("a hexadecimal reference of 4,400 zeros and 41", "&#x" + "0" * 4400 + "41;", " A", None),
+    ("a decimal reference of 4,301 digits 1", "&#" + "1" * 4301 + ";", " ", 4301),
+    ("a hexadecimal reference of 4,301 digits 1 with no semicolon", "&#X" + "1" * 4301, " ", None),
+    ("a decimal reference of 4,300 digits", "&#" + "0" * 4298 + "65;", " A", 4300),
+    ("a decimal reference of 4,301 digits with no semicolon", "&#" + "0" * 4299 + "65", " A", 4301),
+    ("a decimal reference of 640 digits", "&#" + "0" * 638 + "65;", " A", None),
+    ("a decimal reference of 641 digits with no semicolon", "&#" + "0" * 639 + "65", " A", 641),
+    ("a reference inside the reference to a zero width space", "&#&#49;8203;", "&# 8203;1", None),
+    ("a reference inside the hexadecimal reference to a zero width space", "&#x&#49;200B;", "&#x 200B;1", None),
+    ("a reference inside the reference to a soft hyphen", "&sh&#49;y;", "&sh y;1", None),
+    ("the number that a browser shows as an en dash", "&#150;", " \u0096\u2013", None),
+    ("the number that a browser shows as an em dash, in hexadecimal with no semicolon", "&#x97", " \u0097\u2014",
+        None),
+    ("a control character for which html.unescape() gives nothing", "a&#1;b", "a b\x01", None),
+    ("a surrogate", "&#xD800;", " \ud800", None),
+    ("the number 0", "&#0;", " \x00", None),
+    ("a number above U+10FFFF", "&#x110000;", " ", None),
+    ("2 named references", "&shy;&mdash;", "\u00ad\u2014", None),
+    ("a bidi control by its number", "a&#x202E;", "a \u202e", None),
+    ("a text with no reference", "Tom & Jerry; 5 < 6", "Tom & Jerry; 5 < 6", None),
+)
+
+
+def check_reference_reader(failures: list[str]) -> int:
+    """The generator's read_references(), the 1 reader of character references there, gives for each text of
+    REFERENCE_READINGS its first value exactly and a refusal that names the digits of the row, or none, and raises
+    nothing. 1 case more: its WINDOWS_1252 holds exactly the numbers of U+0080 to U+009F for which html.unescape()
+    gives another character than that of the number, each with that character."""
+    for name, text, characters, digits in REFERENCE_READINGS:
+        try:
+            found, refusal = LOADED.read_references(text)
+        except Exception as error:  # noqa: BLE001 - any failure of the reader is the failure of the case
+            failures.append(f"reference reader '{name}': {type(error).__name__} ({str(error)[:120]})")
+            continue
+        if found != characters:
+            failures.append(f"reference reader '{name}': the characters are {ascii(found[:60])}, expected "
+                            f"{ascii(characters)}")
+        wanted = None if digits is None else (f"a decimal character reference of {digits} digits, more than the "
+                                              "640 that the build gives a parser of a page")
+        if refusal != wanted:
+            failures.append(f"reference reader '{name}': the refusal is {refusal!r}, expected {wanted!r}")
+    shown = {number: html.unescape(f"&#{number};") for number in range(0x80, 0xA0)}
+    table = getattr(LOADED, "WINDOWS_1252", None)
+    if table != {number: character for number, character in shown.items() if character != chr(number)} \
+            or len(table) != 27:
+        failures.append("reference reader: WINDOWS_1252 is not the 27 numbers of U+0080 to U+009F for which "
+                        "html.unescape() gives a character of Windows-1252, each with that character")
+    return len(REFERENCE_READINGS) + 1
+
+
+def check_parser_entrances(failures: list[str]) -> int:
+    """A text reaches a parser of the generator through 1 of 2 entrances, PageScan.feed() and html5_readings(), and
+    each refuses a text with a decimal character reference of 641 digits, 639 zeros before 65, which int() converts
+    at its default limit, in the words of read_references(): through rail_pin(), with_about(), validate() and
+    scripting_off(), each of which names the text, and through html5_readings(), which raises VendorError before a
+    child starts. Without the rule at an entrance the text goes on to the parser, which reads it, and the cases of
+    that entrance fail. A PageScan takes its text in 1 call of feed(): a second call on the same object is refused
+    in its own words, here with a text in each call that holds no reference and that the parser reads without a
+    fault, so that the refusal is that of the second call alone. Without that rule the case passes both calls on
+    to the parser and fails. 1 case more holds that the call is refused, and before the parser reads its text: the
+    position of the parser, as getpos() gives it, is after the refused call where the first call left it. A copy
+    that gives the text of the second call to the parser and then refuses it passes the other 6 cases and fails
+    this one. 2 cases more hold that the rule counts calls and not text: after a refused second call a third is
+    refused too, and after a first call with an empty text a call with a text is refused. A copy that forgets the
+    first call once it has refused one, or that counts a call only when it brings a text, fails 1 of them.
+    9 cases."""
+    reference = "&#" + "0" * 639 + "65;"
+    words = "a decimal character reference of 641 digits, more than the 640 that the build gives a parser of a page"
+    config = json.loads((REPO_ROOT / "site-src/site.json").read_text(encoding="utf-8"))
+    page = next(entry for entry in config["pages"] if entry["id"] == "license")
+    built = (REPO_ROOT / "site/license/index.html").read_text(encoding="utf-8")
+
+    def in_2_calls() -> None:
+        scan = LOADED.PageScan("case.html: the page")
+        scan.feed("<p>a</p>")
+        scan.feed("<p>b</p>")
+
+    def second_call_unread() -> None:
+        scan = LOADED.PageScan("case.html: the page")
+        scan.feed("<p>a</p>")
+        left = scan.getpos()
+        try:
+            scan.feed("<p>b</p>")
+        except LOADED.BuildError:
+            pass
+        else:
+            raise AssertionError("the second call of feed() was not refused")
+        if scan.getpos() != left:
+            raise AssertionError(f"the parser read the text of the second call, from {left} to {scan.getpos()}")
+
+    def third_call() -> None:
+        scan = LOADED.PageScan("case.html: the page")
+        scan.feed("<p>a</p>")
+        try:
+            scan.feed("<p>b</p>")
+        except LOADED.BuildError:
+            pass
+        scan.feed("<p>c</p>")
+
+    def call_after_empty_text() -> None:
+        scan = LOADED.PageScan("case.html: the page")
+        scan.feed("")
+        scan.feed("<p>a</p>")
+
+    refused = ("BuildError: case.html: the page is given to its PageScan in a second call of feed(); a PageScan "
+               "takes its text in 1 call")
+    cases = (
+        ("rail_pin()", lambda: LOADED.rail_pin(f"<p>{reference}</p>", "case.html"),
+            f"BuildError: case.html: the page source with its tokens written in holds {words}"),
+        ("with_about()",
+            lambda: LOADED.with_about(f"<p>{reference}</p>", {"source": "case.html", "path": "case/"}, "/"),
+            f"BuildError: case.html: the page source with its tokens and rail written in holds {words}"),
+        ("validate()",
+            lambda: LOADED.validate(built.replace("</h1>", reference + "</h1>", 1), page, config, "/", VENDOR),
+            f"BuildError: license.html: the page holds {words}"),
+        ("scripting_off()", lambda: LOADED.scripting_off(f"<p>{reference}</p>", "case.html: the page"),
+            f"BuildError: case.html: the page holds {words}"),
+        ("a PageScan that gets a text in each of 2 calls of feed()", in_2_calls, refused),
+        ("a second call of feed() that is refused before the parser reads its text", second_call_unread, "passed"),
+        ("a third call of feed() after a refused second call", third_call, refused),
+        ("a call of feed() with a text after a call with an empty text", call_after_empty_text, refused),
+        ("html5_readings()", lambda: LOADED.html5_readings(f"<p>{reference}</p>", VENDOR),
+            f"VendorError: the page holds {words}"),
+    )
+    for name, call, wanted in cases:
+        try:
+            call()
+            result = "passed"
+        except Exception as error:  # noqa: BLE001 - any failure is named as the result of the case
+            result = f"{type(error).__name__}: {str(error)[:300]}"
+        if result != wanted:
+            failures.append(f"parser entrance '{name}': {result}, expected {wanted}")
+    return len(cases)
+
+
+def check_config_override(failures: list[str]) -> int:
+    """build() given a site.json override, as the release writer gives one (config), refuses in its own words, with
+    Unreadable (exit 3), an override that is not a JSON object and one nested deeper than MAX_JSON_DEPTH, the rule
+    that read_json() holds a file to: the committed site-src/site.json with a member of 64 lists, each inside the
+    last, which with the object is 1 level over. The same override as committed, and with a member of 63 lists,
+    builds, so each refusal is that of its 1 change. Without the rule on depth the third case builds, and without
+    the rule on the type the first ends in an AttributeError. 4 cases."""
+    def given(root: Path, config) -> str:
+        try:
+            LOADED.build(root, config=config)
+        except LOADED.Unreadable as error:
+            return f"Unreadable: {error}"
+        except Exception as error:  # noqa: BLE001 - any other failure is named as the result of the case
+            return f"{type(error).__name__}: {str(error)[:120]}"
+        return "built"
+
+    def nested_lists(depth: int) -> list:
+        value: list = []
+        for _ in range(depth - 1):
+            value = [value]
+        return value
+
+    with tempfile.TemporaryDirectory() as scratch:
+        root = make_root(Path(scratch))
+        committed = (root / "site-src/site.json").read_text(encoding="utf-8")
+        for name, config, wanted in (
+            ("an override that is a list", [json.loads(committed)],
+                "Unreadable: the site.json override is not a JSON object"),
+            ("the committed site.json as an override", json.loads(committed), "built"),
+            ("an override with a member of 64 nested lists", dict(json.loads(committed), deep=nested_lists(64)),
+                "Unreadable: the site.json override is nested too deeply to be read"),
+            ("an override with a member of 63 nested lists", dict(json.loads(committed), deep=nested_lists(63)),
+                "built"),
+        ):
+            result = given(root, config)
+            if result != wanted:
+                failures.append(f"site.json override '{name}': {result}, expected {wanted}")
+    return 4
+
+
+# What line_text() of the generator gives for a text, as (name, text, the line): each character at which a line can
+# break, a byte that is no UTF-8 as Python holds it in a file name, the backslash, which is written first so that
+# a name with a backslash and n differs from one with a line feed, a control character, a format character, a
+# character above U+FFFF that is not printable, a lone surrogate that stands for no byte, a no-break space,
+# printable text outside ASCII, which stays, and 5 characters that str.isprintable() passes and that
+# unseen_character() names, each written as an escape.
+LINE_TEXTS = (
+    ("a line feed", "a\nb", "a\\nb"),
+    ("a carriage return", "a\rb", "a\\rb"),
+    ("a line tabulation", "a\x0bb", "a\\x0bb"),
+    ("a form feed", "a\x0cb", "a\\x0cb"),
+    ("U+0085", "a\u0085b", "a\\u0085b"),
+    ("U+2028", "a\u2028b", "a\\u2028b"),
+    ("U+2029", "a\u2029b", "a\\u2029b"),
+    ("a byte that is no UTF-8", "a\udcffb", "a\\xffb"),
+    ("the byte 0x85, which is not U+0085", "a\udc85b", "a\\x85b"),
+    ("a backslash followed by n", "a\\nb", "a\\\\nb"),
+    ("a backslash before a line feed", "a\\\nb", "a\\\\\\nb"),
+    ("a tab", "a\tb", "a\\tb"),
+    ("a NUL", "a\x00b", "a\\x00b"),
+    ("a zero width space", "a\u200bb", "a\\u200bb"),
+    ("a tag character above U+FFFF", "a\U000e0001b", "a\\U000e0001b"),
+    ("a lone surrogate that stands for no byte", "a\ud800b", "a\\ud800b"),
+    ("a no-break space", "a\u00a0b", "a\\u00a0b"),
+    ("printable text outside ASCII", "caf\u00e9 \u4e2d\u6587 \u00df", "caf\u00e9 \u4e2d\u6587 \u00df"),
+    ("plain ASCII", "site/about/index.html is missing; run tools/build-site.py",
+        "site/about/index.html is missing; run tools/build-site.py"),
+    ("the variation selector U+FE0F", "a\ufe0fb", "a\\ufe0fb"),
+    ("the combining grapheme joiner U+034F", "a\u034fb", "a\\u034fb"),
+    ("the Hangul filler U+3164", "a\u3164b", "a\\u3164b"),
+    ("the Braille pattern blank U+2800", "a\u2800b", "a\\u2800b"),
+    ("the Khitan small script filler U+16FE4", "a\U00016fe4b", "a\\U00016fe4b"),
+)
+# What say() of the generator writes for 1 text to a stream of each encoding, as (encoding, the bytes): a
+# character that the encoding cannot take goes out as an escape of a backslash, u and 4 digits, the form of
+# line_text() for a character, and not as a backslash, x and 2 digits, its form for a byte of a name: on ASCII
+# U+00E9 is \u00e9, where the byte 0xE9 of a name is \xe9.
+SAID_TEXT = "caf\u00e9 \u4e2d"
+SAID_BYTES = (("ascii", b"caf\\u00e9 \\u4e2d\n"), ("latin-1", b"caf\xe9 \\u4e2d\n"),
+              ("utf-8", "caf\u00e9 \u4e2d\n".encode("utf-8")))
+# The words of the generator's refusal of a symbolic link under site/, after its name.
+LINK_WORDS = b" is not a regular file; a symbolic link or other entry is refused under the output folder\n"
+# 1 row for each class of name that a line of the generator must hold as 1 line: (name, the bytes of the name of a
+# symbolic link put under the copy's site/, the bytes that the line holds for it). --check refuses each with exit
+# 3, nothing on the standard output and, on the standard error, exactly build-site: site/, those bytes and
+# LINK_WORDS. Without the rule of say() the first gives 2 lines, the second the surrogate as Python escapes it on
+# the standard error, the third the 3 bytes of U+2028 and the fourth 1 backslash, the same line as the first
+# would then need.
+LINE_ROWS = (
+    ("a line feed", b"li\nnk.html", b"li\\nnk.html"),
+    ("a byte that is no UTF-8", b"li\xffnk.html", b"li\\xffnk.html"),
+    ("U+2028", "li\u2028nk.html".encode("utf-8"), b"li\\u2028nk.html"),
+    ("a backslash followed by n", b"li\\nnk.html", b"li\\\\nnk.html"),
+)
+# Changes to the generator's source for each of which stream_writes() must give a problem, as (form, anchor or
+# None, replacement or the code appended).
+SAY_CALL = '        say(f"wrote {len(outputs)} files'
+STREAM_FORMS = (
+    ("a print outside say()", SAY_CALL, SAY_CALL.replace("say(", "print(")),
+    ("a write to the standard error in another function", None,
+     "\ndef other():\n    sys.stderr" + ".write('x')\n"),
+    ("the standard output imported by name", None, "\nfrom sys import std" + "out\n"),
+    ("a write to a file descriptor", None, "\ndef other():\n    os.wr" + "ite(2, b'x')\n"),
+    ("print bound to another name", None, "\necho = pr" + "int\n"),
+    ("a stream reached by getattr()", None, "\ndef other():\n    getattr(sys, 'std" + "err')\n"),
+    ("sys bound to another name", None, "\nstreams = sys\n"),
+    ("a second def of say()", None, "\ndef say(text, error=False):\n    pass\n"),
+    ("the module builtins imported", None, "\nimport built" + "ins\n"),
+    ("the module warnings imported", None, "\nimport warn" + "ings\n"),
+    ("the module logging imported", None, "\nimport logg" + "ing\n"),
+    ("the module traceback imported", None, "\nimport trace" + "back\n"),
+    ("the error() of the argument parser", None, "\ndef other(parser):\n    parser.err" + "or('x')\n"),
+    ("a write to /dev/stderr", None, "\ndef other():\n    Path('/dev/std" + "err').write_text('x')\n"),
+)
+STREAM_NAMES = ("stdout", "stderr", "__stdout__", "__stderr__", "/dev/stdout", "/dev/stderr")
+# The names that stream_writes() refuses beside STREAM_NAMES, print and 4 modules that write a line of their own,
+# and the attributes that it refuses on anything.
+WRITER_NAMES = ("print", "builtins", "warnings", "logging", "traceback")
+WRITER_ATTRIBUTES = ("write", "writelines", "error")
+
+
+def stream_writes(source: str) -> list[str]:
+    """The places where ``source``, the text of the generator, prints or reaches a stream outside its say(): a
+    name or an imported name of WRITER_NAMES (print, and the modules builtins, warnings, logging and traceback);
+    a name, an imported name or a whole string that is 1 of STREAM_NAMES; such an attribute of the name sys; the
+    name sys used other than as what an attribute is read from, as in an assignment to another name or as an
+    argument; and an attribute of WRITER_ATTRIBUTES of anything (write, writelines, and error, as of the
+    argument parser). Each is read from the syntax tree, so that the text of a comment or of a docstring and the
+    program of the parser child, which is a string, are not read, and the stdout and stderr of the finished
+    child, attributes of its result, are passed. Also a problem when say is not bound exactly once at the top
+    level, by a def. It reads names as the source shows them: a stream reached through a name built at run time
+    is not found.
+
+    It is a list of names and not a reading of what the generator does, and these ways to write a line pass it:
+    a text given to sys.exit() or to SystemExit, and a text that main() returns to the sys.exit() of the last
+    line, each of which the interpreter writes to the standard error (the generator names SystemExit where it
+    catches one, and ends with sys.exit(main())); a function imported from 1 of those 4 modules under a name of
+    its own, as warn from warnings; a child process whose output is not captured; a file opened at another path
+    to a stream, such as /dev/fd/2 or /dev/tty; a path put together from parts; and say bound again where
+    neither an assignment nor an import shows it, as by a def inside a function that names it global, as the
+    name of a caught exception, or through globals() or setattr(). A traceback of an exception that nothing
+    catches is not a line of say() either; the rows of the refusals fail on one."""
+    tree = ast.parse(source)
+    writers = [node for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+               and node.name == "say"]
+    bound = [node for node in ast.walk(tree)
+             if (isinstance(node, ast.Name) and node.id == "say" and isinstance(node.ctx, ast.Store))
+             or (isinstance(node, ast.alias) and (node.asname or node.name) == "say")]
+    if len(writers) != 1 or not isinstance(writers[0], ast.FunctionDef) or bound:
+        return ["say is not bound exactly once at the top level, by a def"]
+    inside = {id(node) for node in ast.walk(writers[0])}
+    read_from = {id(node.value) for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
+    found = []
+    for node in ast.walk(tree):
+        if id(node) in inside:
+            continue
+        if isinstance(node, ast.Name) and node.id in (*WRITER_NAMES, *STREAM_NAMES):
+            found.append(f"line {node.lineno}: the name {node.id}")
+        elif isinstance(node, ast.Name) and node.id == "sys" and id(node) not in read_from:
+            found.append(f"line {node.lineno}: the name sys, used other than for an attribute of it")
+        elif isinstance(node, ast.Attribute) and (node.attr in WRITER_ATTRIBUTES or (
+                node.attr in STREAM_NAMES and isinstance(node.value, ast.Name) and node.value.id == "sys")):
+            found.append(f"line {node.lineno}: the attribute {node.attr}")
+        elif isinstance(node, ast.alias) and node.name.split(".")[-1] in (*WRITER_NAMES, *STREAM_NAMES):
+            found.append(f"line {node.lineno}: the import of {node.name}")
+        elif isinstance(node, ast.Constant) and node.value in STREAM_NAMES:
+            found.append(f"line {node.lineno}: the string {node.value}")
+    return found
+
+
+def check_line_writer(failures: list[str]) -> int:
+    """Every line of the generator goes out through its say(), as 1 line. The source of the generator gives
+    stream_writes() no problem, and each change of STREAM_FORMS gives one, so a print or a write to a stream that
+    is added outside say() fails here. line_text() gives each text of LINE_TEXTS its line exactly. say() writes
+    SAID_TEXT to the standard output in each encoding of SAID_BYTES as those bytes, with no UnicodeEncodeError,
+    writes with error to the standard error alone, and writes to a stream that names no encoding. Each row of
+    LINE_ROWS, run as a process on a copy with the output read as bytes, gives exit 3 and exactly its 1 line. 1
+    row more holds a regular file whose name holds the byte 0xFF, under the site/ of a copy that also holds the
+    committed pages: --check lists it in 1 line after the heading on the standard output, with nothing on the
+    standard error, where without the rule it ends in a traceback in a UTF-8 locale other than the C locale."""
+    source = GENERATOR.read_text(encoding="utf-8")
+    problems = stream_writes(source)
+    if problems:
+        failures.append(f"line writer: the generator prints or reaches a stream outside say() ({'; '.join(problems)})")
+    ran = 1
+    for form, anchor, replacement in STREAM_FORMS:
+        ran += 1
+        if anchor is not None and source.count(anchor) != 1:
+            failures.append(f"line writer, {form}: the anchor occurs {source.count(anchor)} times, expected 1")
+        elif not stream_writes(source.replace(anchor, replacement) if anchor is not None else source + replacement):
+            failures.append(f"line writer, {form}: stream_writes() found no problem")
+    for name, text, wanted in LINE_TEXTS:
+        ran += 1
+        found = LOADED.line_text(text)
+        if found != wanted:
+            failures.append(f"line writer, the line of {name}: {ascii(found)}, expected {ascii(wanted)}")
+
+    def said(encoding: str | None, error: bool) -> tuple[bytes, bytes]:
+        """What say() writes for SAID_TEXT to a standard output and a standard error of this encoding, or, with
+        None, to 2 streams that name no encoding, as UTF-8."""
+        saved = sys.stdout, sys.stderr
+        raw = io.BytesIO(), io.BytesIO()
+        if encoding is None:
+            sys.stdout, sys.stderr = streams = io.StringIO(), io.StringIO()
+        else:
+            sys.stdout, sys.stderr = streams = tuple(
+                io.TextIOWrapper(buffer, encoding=encoding, errors="strict", newline="\n") for buffer in raw)
+        try:
+            LOADED.say(SAID_TEXT, error=error)
+            for stream in streams:
+                stream.flush()
+        finally:
+            sys.stdout, sys.stderr = saved
+        if encoding is None:
+            return tuple(stream.getvalue().encode("utf-8") for stream in streams)
+        return raw[0].getvalue(), raw[1].getvalue()
+
+    for encoding, wanted in SAID_BYTES:
+        for error in (False, True):
+            ran += 1
+            try:
+                found = said(encoding, error)
+            except Exception as failure:  # noqa: BLE001 - any failure of say() is the failure of the case
+                failures.append(f"line writer, say() on {encoding}{' with error' if error else ''}: "
+                                f"{type(failure).__name__} ({str(failure)[:120]})")
+                continue
+            if found != ((b"", wanted) if error else (wanted, b"")):
+                failures.append(f"line writer, say() on {encoding}{' with error' if error else ''}: wrote {found!r}, "
+                                f"expected {wanted!r} on the standard {'error' if error else 'output'} alone")
+    ran += 1
+    if said(None, False) != (SAID_BYTES[-1][1], b""):
+        failures.append("line writer, say() on a stream that names no encoding: the text is not written as it is")
+    rows = [(f"a symbolic link under site/ whose name holds {name}", written, True, 3, b"",
+             b"build-site: site/" + shown + LINK_WORDS) for name, written, shown in LINE_ROWS]
+    rows.append(("a file under site/ whose name holds the byte 0xFF", b"x\xff.html", False, 1,
+                 b"Generated site problems found:\n  - site/x\\xff.html is not generated or listed in static_files; "
+                 b"remove it or add it to the sources\n", b""))
+    for name, written, link, status, stdout, stderr in rows:
+        ran += 1
+        with tempfile.TemporaryDirectory() as scratch:
+            root = make_root(Path(scratch))
+            path = os.fsencode(root / "site") + b"/" + written
+            if link:
+                os.symlink(b"robots.txt", path)
+            else:
+                shutil.copytree(REPO_ROOT / "site", root / "site", dirs_exist_ok=True)
+                with open(path, "wb"):
+                    pass
+            result = subprocess.run([sys.executable, "-I", str(GENERATOR), "--root", str(root), "--check"],
+                                    capture_output=True)
+            if (result.returncode, result.stdout, result.stderr) != (status, stdout, stderr):
+                failures.append(f"line writer, {name}: exit {result.returncode} with {result.stdout[:300]!r} and "
+                                f"{result.stderr[-300:]!r}, expected {status} with {stdout!r} and {stderr!r}")
+    return ran
+
+
+# What root_file_problem() of the generator gives for an entry of root_allowlist, as (entry, whether it is passed).
+# The first 3 are passed: a file in a folder, as each committed entry is, one 2 folders down and one directly
+# below site/. The others are refused: the 7 of REFUSED_ROOT_FILES, then . as a name, no slash at the start, the
+# slash alone, a query, a fragment, a line feed, U+2028, a no-break space and a letter outside ASCII.
+ROOT_FILE_FORMS = (
+    ("/downloads/cleanlanguage-instructions.md", True), ("/held/deep/x.md", True), ("/x.md", True),
+    *((entry, False) for _, entry in REFUSED_ROOT_FILES),
+    ("/downloads/./x.md", False), ("downloads/x.md", False), ("/", False), ("/downloads/x.md?q=1", False),
+    ("/downloads/x.md#top", False), ("/downloads/x\ny.md", False), ("/downloads/x\u2028y.md", False),
+    ("/downloads/x\u00a0y.md", False), ("/downloads/caf\u00e9.md", False),
+)
+
+
+def check_root_files(failures: list[str]) -> int:
+    """root_file_problem() of the generator passes or refuses each entry of ROOT_FILE_FORMS, and each entry of the
+    committed root_allowlist is passed. 2 cases more hold the rule where a link is resolved, with a list that
+    build() did not read: resolve_links() given a root_allowlist with /../site-src/README.md, a file of this
+    repository outside site/, and a link to it raises BuildError in the words of the rule, where without the rule
+    there it reads that file and passes; and given the first committed entry and a link to it, it passes."""
+    for entry, passed in ROOT_FILE_FORMS:
+        found = LOADED.root_file_problem(entry)
+        if (found is None) != passed or found not in (None, ROOT_FILE_WORDS):
+            failures.append(f"root files, {entry!r}: {found!r}, expected {'None' if passed else ROOT_FILE_WORDS!r}")
+    committed = json.loads((REPO_ROOT / "site-src/site.json").read_text(encoding="utf-8"))["root_allowlist"]
+    refused = [entry for entry in committed if LOADED.root_file_problem(entry) is not None]
+    if refused or not committed:
+        failures.append(f"root files: the committed root_allowlist is empty or holds entries outside the form "
+                        f"({refused})")
+
+    def resolved(entry: str) -> str:
+        scan = LOADED.PageScan("case.html: the page")
+        scan.links.append(("a", entry))
+        try:
+            LOADED.resolve_links(REPO_ROOT, Path("site"), "/", {"root_allowlist": [entry], "pinned": set()}, {},
+                                 {"case/": scan})
+        except Exception as error:  # noqa: BLE001 - any failure is named as the result of the case
+            return f"{type(error).__name__}: {str(error)[:300]}"
+        return "passed"
+
+    outside = "/../site-src/README.md"
+    for name, entry, wanted in (
+        ("a link to an entry that leaves site/", outside,
+            f"BuildError: case/: allowlisted root file {outside} {ROOT_FILE_WORDS}"),
+        ("a link to a committed entry", committed[0] if committed else "", "passed"),
+    ):
+        found = resolved(entry)
+        if found != wanted:
+            failures.append(f"root files, {name}: {found}, expected {wanted}")
+    return len(ROOT_FILE_FORMS) + 3
 
 
 def page_entries(*paths: str) -> list[dict]:
@@ -3564,7 +4593,8 @@ def check_unreadable_reader(failures: list[str]) -> int:
     bytecode or without), a FIFO (not a regular file, on which a read would wait for a writer), not Python, without
     is_hiding_element() or a ZERO_WIDTH string, whose is_hiding_element() fails when called (as when it takes 1
     argument), or whose is_hiding_element() returns anything but True or False,
-    exits 3: the hiding reader is an input. A reader that this
+    exits 3: the hiding reader is an input. No refusal holds a traceback or the absolute path of the copy, which
+    the text of an OSError and the repr() of a SyntaxError hold. A reader that this
     test cannot make unreadable, as when it runs as root, or a FIFO it cannot make, as where os.mkfifo() is missing,
     fails the case rather than skipping it, and so does a generator that has not exited within 60 seconds."""
     def unreadable(cache: bool):
@@ -3616,6 +4646,10 @@ def check_unreadable_reader(failures: list[str]) -> int:
             if result.returncode != 3 or "whose hiding reader" not in result.stderr:
                 failures.append(f"unreadable reader '{name}': exit {result.returncode}, expected 3 "
                                 f"({result.stderr.strip()[:200]})")
+            output = result.stdout + result.stderr
+            if "Traceback" in output or scratch in output:
+                failures.append(f"unreadable reader '{name}': the output holds a traceback or the absolute path of "
+                                f"the copy ({output.strip()[:300]})")
     return len(cases)
 
 
@@ -3899,6 +4933,78 @@ def check_install_routes(failures: list[str]) -> int:
             if word is not None and not any(word in problem for problem in problems):
                 failures.append(f"install routes, {name}: no problem that holds {word!r} ({problems})")
     return 1 + len(faults)
+
+
+# The 3 pages that moved, as (earlier path, page path of site-src/site.json): site/_redirects sends each earlier
+# path, without and with a final slash, to its page with status 301.
+MOVED_PAGES = (("/standard", "details/"), ("/demo", "use/"), ("/instructions", "for-ai/"))
+
+
+def moved_page_problems(lines: list[str], paths: list[str]) -> list[str]:
+    """What keeps ``lines``, the lines of site/_redirects, from sending each earlier path of MOVED_PAGES, without and
+    with a final slash, to its page: a problem for each such path unless exactly 1 line has it as its first field,
+    as str.split() parts the line, and that line is the path, a space, a slash and the page path, a space and 301.
+    Also a problem for each page path of MOVED_PAGES that ``paths``, the page paths of site-src/site.json, does not
+    hold. It reads the lines, not a host that serves them, and of each line only its first field: a line whose
+    first field is none of those paths is not read. So a rule with a splat that stands before the 6 lines gives
+    no problem, though a host that takes the first rule that matches would send by it each of the 6 paths that
+    the rule matches: all 6 for /*, and 1 of them, /demo/, for /demo/*."""
+    problems = []
+    for earlier, page in MOVED_PAGES:
+        if page not in paths:
+            problems.append(f"site-src/site.json holds no page with the path {page!r}, to which {earlier} moved")
+        for path in (earlier, earlier + "/"):
+            found = [line for line in lines if line.split()[:1] == [path]]
+            if found != [f"{path} /{page} 301"]:
+                problems.append(f"site/_redirects does not send {path} to /{page} with 301 in exactly 1 line (found "
+                                f"{found})")
+    return problems
+
+
+def check_moved_pages(failures: list[str]) -> int:
+    """The committed site/_redirects and the page paths of the committed site-src/site.json give
+    moved_page_problems() no problem. For each of the 6 earlier paths, the 3 of MOVED_PAGES without and with a
+    final slash, the lines without the line of that path give exactly 1 problem, which names that path as written,
+    so a helper that reads only the paths without the slash, or only 1 of the 3 pages, fails. It gives a problem
+    that names /demo for the lines with the line of /demo as 302, with that line sent to /demo itself and with a
+    line put first that sends /demo to /install/ with 302; and, for each of the 3 page paths, exactly 1 problem,
+    which names it, for the page paths without it. It counts as 1 case for the committed files and 1 for each of
+    the 12 copies."""
+    lines = (REPO_ROOT / "site/_redirects").read_bytes().decode("utf-8").split("\n")
+    config = json.loads((REPO_ROOT / "site-src/site.json").read_text(encoding="utf-8"))
+    paths = [page["path"] for page in config["pages"]]
+    problems = moved_page_problems(lines, paths)
+    if problems:
+        failures.append(f"moved pages, the committed files: {'; '.join(problems)}")
+    ran = 1
+    for earlier, page in MOVED_PAGES:
+        for path in (earlier, earlier + "/"):
+            line, start = f"{path} /{page} 301", f"site/_redirects does not send {path} to /{page} with 301"
+            ran += 1
+            if lines.count(line) != 1:
+                failures.append(f"moved pages: site/_redirects holds {line!r} {lines.count(line)} times, so the copy "
+                                "without it cannot be made")
+                continue
+            found = moved_page_problems([kept for kept in lines if kept != line], paths)
+            if len(found) != 1 or not found[0].startswith(start):
+                failures.append(f"moved pages, without the line of {path}: not exactly 1 problem, which starts with "
+                                f"{start!r} ({found})")
+        start = f"site-src/site.json holds no page with the path {page!r}"
+        found = moved_page_problems(lines, [path for path in paths if path != page])
+        ran += 1
+        if len(found) != 1 or not found[0].startswith(start):
+            failures.append(f"moved pages, the page paths without {page}: not exactly 1 problem, which starts with "
+                            f"{start!r} ({found})")
+    line, words = "/demo /use/ 301", "site/_redirects does not send /demo to /use/ with 301"
+    copies = (
+        ("the line of /demo as 302", [kept.replace(" 301", " 302") if kept == line else kept for kept in lines]),
+        ("the line of /demo sent to /demo", ["/demo /demo 301" if kept == line else kept for kept in lines]),
+        ("a line put first that sends /demo to /install/ with 302", ["/demo /install/ 302", *lines]),
+    )
+    for name, copy in copies:
+        if not any(problem.startswith(words) for problem in moved_page_problems(copy, paths)):
+            failures.append(f"moved pages, {name}: no problem that starts with {words!r}")
+    return ran + len(copies)
 
 
 # The end of the built 404 page (specification 7.17 of baseline 1.20.0): a plain Home link, then the end tags of the
@@ -5298,7 +6404,7 @@ def check_hosted_static_missing(failures: list[str]) -> int:
     for entry in (f"downloads/cleanlanguage-plugin-{version}.zip", "downloads/SHA256SUMS"):
         with tempfile.TemporaryDirectory() as scratch:
             root = make_root(Path(scratch))
-            # The case builds the unhosted state, so it holds whether or not the committed tree hosts a plugin zip.
+            # The case calls unhost(), so it holds whether or not the committed tree hosts a plugin zip.
             unhost(root)
             if (root / "site/downloads/SHA256SUMS").exists() or (root / "site" / entry).exists():
                 failures.append(f"hosted static '{entry}': the copy is not in the unhosted state")
@@ -6219,9 +7325,10 @@ GUARD_REFUSALS = (
        f"scripting off: {name}; scripting on: {name}")
       for name in ("oai-searchbot", "claude-searchbot", "google-cloudvertexbot", "googleother", "mediapartners-google",
                    "yeti", "archive.org_bot", "examplecrawler", "example_bot", "Example-Crawler")),
-    # A name that is robots only once Unicode whitespace or a zero-width character is dropped.
+    # A name that is robots only once Unicode whitespace or a zero-width character is dropped. The line shows the
+    # name as repr() writes it, with each backslash of that written twice, as say() writes every backslash.
     *((f"a robots meta name {label}", lambda root, name=name: guard_home(root, f'<meta name="{name}" content="noindex">'),
-       f"scripting off: {name!r}")
+       "scripting off: " + repr(name).replace("\\", "\\\\"))
       for label, name in (("with no-break spaces", "\xa0robots\xa0"), ("with an em space", "robots\u2003"),
                           ("with a zero-width space", "\u200brobots"))),
     # A page site.json marks noindex is read by the same parser check as a draft page.
@@ -6240,6 +7347,18 @@ GUARD_REFUSALS = (
     ("a googlebot meta in the body of the noindex page",
      lambda root: edit(root, "site/404.html", "</body>", '<meta name="googlebot" content="index"></body>'),
      "site/404.html, marked noindex: a draft, preview or noindex page may carry only metas named"),
+    # A committed page with a decimal character reference of 641 digits, 639 zeros before 65, on a page that
+    # site.json does not mark noindex and on the one that it does: the guard gives no such text to the parser child
+    # (html5_readings) and names the reference. Without the rule the child reads the letter A, and the guard passes
+    # both copies.
+    ("a decimal character reference of 641 digits on a committed page",
+     lambda root: edit(root, "site/license/index.html", "</h1>", "&#" + "0" * 639 + "65;</h1>"),
+     "site/license/index.html cannot be read by the vendored HTML5 parser (the page holds a decimal character "
+     "reference of 641 digits, more than the 640 that the build gives a parser of a page), so the guard refuses it"),
+    ("a decimal character reference of 641 digits on the noindex page",
+     lambda root: edit(root, "site/404.html", "</h1>", "&#" + "0" * 639 + "65;</h1>"),
+     "site/404.html, marked noindex: the vendored HTML5 parser cannot read the page (the page holds a decimal "
+     "character reference of 641 digits, more than the 640 that the build gives a parser of a page)"),
     # A page that is not UTF-8, or cannot be read, is refused in 1 line (check_main_guard also refuses a stack trace
     # and an absolute path in the output).
     ("a page that is not UTF-8", lambda root: (root / "site/bad.html").write_bytes(b"<p>\xff</p>\n"),
@@ -7081,6 +8200,12 @@ def main() -> int:
     ran += check_rail_reader(failures)
     ran += check_unreadable(failures)
     ran += check_input_refusals(failures)
+    ran += check_input_passes(failures)
+    ran += check_reference_reader(failures)
+    ran += check_parser_entrances(failures)
+    ran += check_config_override(failures)
+    ran += check_line_writer(failures)
+    ran += check_root_files(failures)
     ran += check_page_path_rules(failures)
     ran += check_refusal_before_write(failures)
     ran += check_unreadable_reader(failures)
@@ -7106,6 +8231,7 @@ def main() -> int:
     ran += check_clean_build(failures)
     ran += check_staged_build(failures)
     ran += check_install_routes(failures)
+    ran += check_moved_pages(failures)
     ran += check_not_found_page(failures)
     ran += check_home_tiles(failures)
     ran += check_stated_count(failures)
