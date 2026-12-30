@@ -1,0 +1,86 @@
+Narrow the date client's catch to 3 kinds; add 1 --check row (#413)
+
+tools/skill-release-date-client.py: the last catch of the try block
+of run_extractor takes OSError, ValueError and
+subprocess.SubprocessError, not every Exception.
+- An error of those 3 kinds that reaches that catch still exits 16
+  with "could not be run, waited for, or read (<type>: <error>) in
+  <op>" in its line.
+- Any other Exception there, the client's own Unavailable apart, now
+  passes run_extractor and main. The catch at the end of the script
+  gives it exit 16 and the same line without " in <op>"; before, the
+  line named the op.
+- The catch at the end of the script stays broad, and a comment of 2
+  lines says why. The module docstring and the docstring of
+  run_extractor name the 3 kinds.
+- The new function error_text forms "<type>: <error>" at the 4 places
+  that put it into the line of exit 16: reset_sigchld, the catch of
+  an OSError at subprocess.Popen, the last catch of the try block and
+  the catch at the end of the script. It trusts nothing that the
+  error supplies. The type name, the text, the joining and the cut
+  stand in 1 try, and when any of them raises an Exception the
+  result is the constant "an error whose type and text could not be
+  formed", which uses nothing of the error. The result is an exact
+  str of 1 line and at most 4096 characters, and a longer one is cut
+  to that length and ends in " (cut)". The lines of the type name
+  and of the text are joined with " | ", as the lines that the
+  extractor printed are. So an error that is an Exception gives exit
+  16 and exactly 1 line, unless forming that line raises what is no
+  Exception. A KeyboardInterrupt or a SystemExit that the text of an
+  error raises ends the client as it did before.
+  With each place forming the text itself, a RuntimeError whose
+  __str__ raises, planted at tempfile.TemporaryFile, gives exit 1
+  and a traceback of 21 lines, and a text of 2 lines gives exit 16
+  and 2 lines.
+tools/test-skill-release-date-client.py, 48 tests from 45:
+- The case that plants a RuntimeError at tempfile.TemporaryFile
+  expects the line without the op. It fails on the client before
+  this change, and on a client whose last catch of the script takes
+  only the 3 kinds or sets exit 0 in place of 16.
+- 1 new case of 3 rows plants an OSError at tempfile.TemporaryFile,
+  and a ValueError and a subprocess.SubprocessError at
+  subprocess.Popen, and expects exit 16 and the line that names the
+  kind and the op. A row ends in its planted error on a client whose
+  catch lacks that kind. The 3 rows pass before this change too.
+- 1 new case of 10 rows plants an error at tempfile.TemporaryFile in
+  a copy of the client that runs as a script. 8 rows give exit 16
+  and 1 line that names no op: a MemoryError, a RuntimeError whose
+  __str__ raises an Exception of a kind that only the test knows, a
+  type whose name raises that kind, a type whose name holds a line
+  feed, a text that is a subclass of str whose splitlines and strip
+  return it unchanged, an error that is an ArithmeticError, a
+  LookupError and a TypeError at once, a text of 1000000 characters,
+  and a text of 4 lines. The rows whose __str__ or type name raises
+  give the constant. A KeyboardInterrupt, raised at the call or by
+  the __str__ of an error, does not give exit 16. The MemoryError
+  row fails when the last catch of run_extractor also takes
+  MemoryError, and when the catch at the end of the script takes
+  RuntimeError only. The row of a KeyboardInterrupt at the call
+  fails when that catch takes BaseException. With each of these 3
+  faults and without error_text, the 46 tests without the 2 new
+  cases pass. The row of the 3 kinds fails when the last catch of
+  run_extractor also takes ArithmeticError, LookupError or
+  TypeError. The 2 rows that give the constant fail when error_text
+  catches fewer kinds than Exception, and the row of a
+  KeyboardInterrupt from a __str__ fails when it catches
+  BaseException. The row of the name that raises also fails when
+  error_text reads the type name before its try. The rows of the
+  name with a line feed, of the subclass of str and of 1000000
+  characters fail, in that order, when error_text does not join the
+  lines of the type name, calls splitlines and strip of the text
+  itself, or does not cut.
+- 1 new case of 3 rows calls main with a ValueError whose __str__
+  raises at subprocess.Popen, with an OSError with a text of 2 lines
+  there, and with a ValueError with a text of 2 lines at
+  signal.signal. Each gives exit 16 and 1 line that names the op,
+  and the first gives the constant. Each row fails when its place
+  forms the text itself.
+tools/test-skill-version-consumers.py: the docstring that cites the
+client's line with start_new_session=True says 413, where it said 408.
+
+tools/test-skill-release-date.py: the case on --check given more
+than once gains the row --check --check --bogus, with the count 2.
+The row fails on a builder that counts --check only when it is the
+last argument, where the 3 rows before it pass. It passes on
+tools/build-portable-text.py, which does not change, and the file
+keeps its 94 tests.
