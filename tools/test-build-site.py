@@ -3329,8 +3329,8 @@ BASELINE_PATH_WORDS = ("has a path that is assets/baseline/ or lies below it, th
 # (check_input_refusals builds it first) and names the words of its own refusal, so with its rule removed the case
 # fails: the changed copy builds, or another rule refuses it in other words. The case of the hosted zip first makes
 # the copy that check_release_flip() builds, and then takes the permissions from the zip. 2 cases are not so: the
-# first case of the linked download, which 2 rules refuse in the same words, and the second, which first sends the
-# links to that download elsewhere (the comment above them).
+# first case of the linked download, for which a second rule has the same words once the first is removed, and the
+# second, which first sends the links to that download elsewhere (the comment above them).
 # The whole line of the refusal of a name with a decimal character reference of 4,400 zeros before 65, which is the
 # same under every limit of the interpreter that runs the generator.
 LONG_NAME_WORDS = ("build-site: site-src/site.json holds a decimal character reference of 4402 digits, more than the "
@@ -3592,9 +3592,11 @@ INPUT_REFUSALS = (
         ("--out", "out"), 3, "the first Version: line of SKILL.md is not a bare X.Y.Z version"),
     ("a Version: line of SKILL.md after a line separator on its line", version_line("notes\u2028", ""),
         ("--out", "out"), 3, "SKILL.md has no Version: line"),
-    # A download whose size the build reads (file_kb). 2 rules refuse the linked file of the first case in the same
-    # line: file_kb(), and resolve_links(), which reads each allowlisted root file that a link names, as the 11k
-    # download is on the install page and on the instructions page. So that case holds the pair and fails only
+    # A download whose size the build reads (file_kb). file_kb() refuses the linked file of the first case, and
+    # build() ends there: it never reaches resolve_links(), which reads each allowlisted root file that a link
+    # names, as the 11k download is on the install page and on the instructions page, and whose refusal of that
+    # file is the same line. So without the rule of file_kb() alone that case still passes, by the rule of
+    # resolve_links(), without the rule of resolve_links() alone it passes as now, and it fails only
     # without both rules, when the file builds, read through the link. The second holds the rule of file_kb()
     # alone: its copy first sends those 2 links to the 8k download, so that no link names the linked file, and
     # without the rule of file_kb() it builds. Without the rule the refusal of the absent file ends with the
@@ -3893,7 +3895,10 @@ def check_parser_entrances(failures: list[str]) -> int:
     that entrance fail. A PageScan takes its text in 1 call of feed(): a second call on the same object is refused
     in its own words, here with a text in each call that holds no reference and that the parser reads without a
     fault, so that the refusal is that of the second call alone. Without that rule the case passes both calls on
-    to the parser and fails. 6 cases."""
+    to the parser and fails. 1 case more holds that the call is refused before the parser reads its text: the
+    position of the parser, as getpos() gives it, is after the refused call where the first call left it. A copy
+    that gives the text of the second call to the parser and then refuses it passes the other 6 cases and fails
+    this one. 7 cases."""
     reference = "&#" + "0" * 639 + "65;"
     words = "a decimal character reference of 641 digits, more than the 640 that the build gives a parser of a page"
     config = json.loads((REPO_ROOT / "site-src/site.json").read_text(encoding="utf-8"))
@@ -3904,6 +3909,17 @@ def check_parser_entrances(failures: list[str]) -> int:
         scan = LOADED.PageScan("case.html: the page")
         scan.feed("<p>a</p>")
         scan.feed("<p>b</p>")
+
+    def second_call_unread() -> None:
+        scan = LOADED.PageScan("case.html: the page")
+        scan.feed("<p>a</p>")
+        left = scan.getpos()
+        try:
+            scan.feed("<p>b</p>")
+        except LOADED.BuildError:
+            pass
+        if scan.getpos() != left:
+            raise AssertionError(f"the parser read the text of the second call, from {left} to {scan.getpos()}")
 
     cases = (
         ("rail_pin()", lambda: LOADED.rail_pin(f"<p>{reference}</p>", "case.html"),
@@ -3919,6 +3935,7 @@ def check_parser_entrances(failures: list[str]) -> int:
         ("a PageScan that gets a text in each of 2 calls of feed()", in_2_calls,
             "BuildError: case.html: the page is given to its PageScan in a second call of feed(); a PageScan takes "
             "its text in 1 call"),
+        ("a second call of feed() that is refused before the parser reads its text", second_call_unread, "passed"),
         ("html5_readings()", lambda: LOADED.html5_readings(f"<p>{reference}</p>", VENDOR),
             f"VendorError: the page holds {words}"),
     )
@@ -4521,7 +4538,10 @@ def moved_page_problems(lines: list[str], paths: list[str]) -> list[str]:
     with a final slash, to its page: a problem for each such path unless exactly 1 line has it as its first field,
     as str.split() parts the line, and that line is the path, a space, a slash and the page path, a space and 301.
     Also a problem for each page path of MOVED_PAGES that ``paths``, the page paths of site-src/site.json, does not
-    hold. It reads the lines, not a host that serves them."""
+    hold. It reads the lines, not a host that serves them, and of each line only its first field: a line whose
+    first field is none of those paths is not read. So a rule with a splat, such as /* or /demo/*, that stands
+    before the 6 lines gives no problem, though a host that takes the first rule that matches would send those
+    paths by it."""
     problems = []
     for earlier, page in MOVED_PAGES:
         if page not in paths:

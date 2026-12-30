@@ -23,7 +23,8 @@ be the generator's whole render for the version and checksum it shows:
 elsewhere the fixture page stands in for that render, and WholePageTest runs
 the real generator on a copy of its inputs, on each page form that its cases
 list and on a page source that carries the earlier note in an attribute or,
-with a soft hyphen or split between 2 paragraphs, in its text. Once
+with a hair space in a word or split between 2 paragraphs, in its text; a
+page source with a soft hyphen there is refused by the generator. Once
 the release SKILL.md names is published, its Released line must name
 the UTC day of the release published_at record, checked for the release
 SKILL.md names whatever version the site names, and that release must be

@@ -18,14 +18,12 @@ sources. Each new refusal is 1 line on the standard error:
   named one with no semicolon before = or an ASCII letter or digit in
   an attribute value, any such one in a comment, and a numeric one to
   U+0000, a surrogate or 27 of U+0080 to U+009F.
-- exit 1: a link whose rel holds white space that str.split() parts
-  it at and that is not ASCII whitespace; rel is now parted at ASCII
-  whitespace only.
+- exit 1: a built page with a link whose rel str.split() parts at white
+  space that is not ASCII whitespace, at which alone rel is now parted.
 - exit 3: a JSON input nested deeper than 64 levels, or a JSON input
   or .baseline/pin.toml on which the parser raises RecursionError.
 - exit 3: an allowlisted root file that a link names and that is not
-  a regular file, or whose lstat fails other than as absent. An absent
-  one stays an unresolved link with exit 1.
+  a regular file, or whose lstat fails; an absent one stays exit 1.
 - exit 3: a download whose size the build reads that is not a regular
   file; an output file that a build cannot write or whose folder it
   cannot make; a stale file that it cannot remove.
@@ -33,8 +31,10 @@ sources. Each new refusal is 1 line on the standard error:
 skill_version() parts SKILL.md at line feeds as read_text() gives them:
 a CRLF or a lone carriage return reads as a line feed, in SKILL.md as in
 a page source, which builds with either; only the reference to U+000D is
-refused. A form feed at the end of the Version: line is refused, and
-U+2028 before Version: starts no line. PageScan refuses a second feed().
+refused. A form feed that ends the Version: line is refused, and U+2028
+before Version: starts no line. A second feed() of a PageScan is refused
+before the parser reads it, exit 1: <text> is given to its PageScan in a
+second call of feed(); a PageScan takes its text in 1 call.
 
 Lines that held the absolute path of the root name the path below it,
 or --out as given: an output that is a link, a folder or a pipe, a
@@ -42,7 +42,7 @@ stale link, and the line of a finished build. file_kb(), file_sha256(),
 file_chars() and install_gate() name an OSError by type and reason.
 
 tools/test-build-site.py gains 58 refusal rows, 17 states that build, 21
-cases on read_references(), 6 on the parser entrances, 4 on a site.json
+cases on read_references(), 7 on the parser entrances, 4 on a site.json
 override, 2 on rel, 2 on the project name and 13 in check_moved_pages();
 1 row on the project name moves to the built pages. No case reaches the
 lstat refusal of file_sha256() or either refusal of file_chars(). In

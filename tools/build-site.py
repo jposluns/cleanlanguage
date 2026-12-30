@@ -674,9 +674,13 @@ fails on that folder while a file in it differs from a fresh build, as
 an output cut short does; it passes where none does, as after a rebuild
 of unchanged sources that stops between 2 outputs. Where a build removes
 stale files, it does so after it has written the last output, so one
-that stops earlier leaves them, and ``--check`` fails on each; a stale
-file that it cannot remove is refused (exit 3, naming the path below
-the root), and those after it stay. A line of a build
+that stops earlier leaves them. ``--check`` takes no ``--base`` and
+compares the output folder of the configured base alone, so it fails on
+each of them only there: a folder that a build with ``--base`` wrote is
+not compared with a build at that base, and under ``site/``, at the
+configured base ``/``, each file in it is an extra file, stale or not.
+A stale file that a build cannot remove is refused (exit 3, naming the
+path below the root), and those after it stay. A line of a build
 names an output, its folder and the output folder by the path below the
 root, or below ``--out`` as given. ``--check`` refuses (exit 3,
 naming the path) each committed output whose bytes it cannot read, and
