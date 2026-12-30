@@ -1,0 +1,23 @@
+Link the licence name alone; clear up 1 sentence on the use page (#417)
+
+- Home, value paragraph: the link to the licence page went round
+  "free to use under the Apache License 2.0" and now goes round
+  "Apache License 2.0" alone. The words before it are plain text, and
+  the target is the same.
+- About: the link to the licence text started at the word "the" and
+  now starts at "Apache". The target is the same.
+- Use, list under How to use CleanLanguage: "With a Copilot agent,
+  select it before you write." becomes "With a Copilot agent, select
+  the agent before you write."
+
+No other visible word changes. In site-src/site.json these 3 pages
+carry the modified date 2026-12-30; no other date changes. site/ is
+rebuilt from the sources and the sitemap is regenerated: the built
+change is these 3 pages and site/sitemap.xml.
+
+tools/test-build-site.py: 2 cases take the link out of the value
+paragraph and then put a link round its region, 1 in the page source
+and 1 in the built page. Each now names the new link text, and each
+still fails by the rule that its row names. A 3rd case, which puts a
+class attribute on that link, found it by its first word and now finds
+it by the word "Apache".
