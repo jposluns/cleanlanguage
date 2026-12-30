@@ -1860,6 +1860,84 @@ class InputAndMachineryTest(unittest.TestCase):
         finally:
             pair.close()
 
+    def run_with_an_error_at_temporary_file(self, raised: str):
+        """Run ``baseline`` on a copy of the client, as a script, in which
+        tempfile.TemporaryFile raises ``raised``. NoText is a RuntimeError
+        whose text cannot be formed: its __str__ raises."""
+        source = CLIENT.read_text(encoding="utf-8")
+        hook = (
+            "import tempfile as _t\n"
+            "class NoText(RuntimeError):\n"
+            "    def __str__(self):\n"
+            "        raise ZeroDivisionError(\"no text\")\n"
+            "def _crash(*args, **kwargs):\n"
+            f"    raise {raised}\n"
+            "_t.TemporaryFile = _crash\n"
+        )
+        pair = Pair(EXTRACTOR.read_text(encoding="utf-8"), source.replace(IMPORT_ANCHOR, IMPORT_ANCHOR + hook, 1))
+        try:
+            return pair.run("baseline")
+        finally:
+            pair.close()
+
+    def test_the_end_of_the_script_takes_each_exception_on_one_line_and_no_interrupt(self):
+        # None of these is a kind that run_extractor catches, so each
+        # leaves it. The catch at the end of the script gives each
+        # Exception exit 16 and 1 line that names no op, whatever its text
+        # does: a MemoryError; an error whose text cannot be formed; and a
+        # text of 4 lines, whose line ends (a line feed, a blank line, a
+        # carriage return with a line feed, a vertical tab) are joined with
+        # " | ", while a control character that ends no line (ESC) stays,
+        # as in the text that the extractor printed. A KeyboardInterrupt is
+        # no Exception: it is not turned into exit 16, and Python ends the
+        # client with SIGINT (or exit 130 where that signal cannot end it).
+        line = ("skill-release-date-client: skill-release-date.py could not be run, waited for, or read "
+                "({}), so the extractor is unavailable\n")
+        for raised, shown in (
+            ("MemoryError(\"injected\")", "MemoryError: injected"),
+            ("NoText()", "NoText: its text could not be formed (ZeroDivisionError)"),
+            ("RuntimeError(\"first\\n\\n  second  \\r\\nthird\\x0bfourth\\x1b[0m\")",
+             "RuntimeError: first | second | third | fourth\x1b[0m"),
+        ):
+            with self.subTest(raised):
+                self.assertEqual(self.run_with_an_error_at_temporary_file(raised), (16, "", line.format(shown)))
+        with self.subTest("KeyboardInterrupt()"):
+            code, out, err = self.run_with_an_error_at_temporary_file("KeyboardInterrupt()")
+            self.assertIn(code, (-signal.SIGINT, 128 + signal.SIGINT), err)
+            self.assertEqual(out, "")
+            self.assertNotIn("so the extractor is unavailable", err)
+            self.assertTrue(err.endswith("\nKeyboardInterrupt\n"), err)
+
+    def test_the_text_of_an_error_stays_one_line_at_each_catch_of_the_run(self):
+        # The 3 places in the run that put the text of an error into the
+        # reason: the last catch of run_extractor, here with a ValueError
+        # whose text cannot be formed; the catch of an OSError at
+        # subprocess.Popen; and reset_sigchld. The last 2 get a text of 2
+        # lines. Each exits 16 with 1 line that names the op.
+        class NoText(ValueError):
+            def __str__(self):
+                raise ZeroDivisionError("no text")
+
+        for target, name, error, reason in (
+            (client.subprocess, "Popen", NoText(),
+             "could not be run, waited for, or read (NoText: its text could not be formed (ZeroDivisionError))"),
+            (client.subprocess, "Popen", OSError(5, "first\nsecond"),
+             "could not run (OSError: [Errno 5] first | second)"),
+            (client.signal, "signal", ValueError("first\nsecond"),
+             "could not be run safely (SIGCHLD could not be reset to its default disposition: "
+             "ValueError: first | second), so its exit status could be lost"),
+        ):
+            with self.subTest(reason):
+                stderr = io.StringIO()
+                with mock.patch.object(target, name, side_effect=error), \
+                        contextlib.redirect_stderr(stderr), contextlib.redirect_stdout(io.StringIO()) as stdout:
+                    code = client.main(["skill-release-date-client", "baseline"])
+                self.assertEqual(
+                    (code, stdout.getvalue(), stderr.getvalue()),
+                    (16, "", f"skill-release-date-client: skill-release-date.py {reason} in baseline, "
+                             "so the extractor is unavailable\n"),
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

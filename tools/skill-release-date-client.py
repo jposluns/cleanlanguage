@@ -347,7 +347,7 @@ def reset_sigchld() -> None:
     except (OSError, ValueError) as error:
         raise Unavailable(
             f"could not be run safely (SIGCHLD could not be reset to its default disposition: "
-            f"{type(error).__name__}: {error}), so its exit status could be lost"
+            f"{error_text(error)}), so its exit status could be lost"
         ) from None
 
 
@@ -413,7 +413,7 @@ def run_extractor(op: str, fields: dict, timeout: float = CHILD_TIMEOUT_SECONDS,
                     cwd=tool.parent, start_new_session=True, preexec_fn=limit_output,
                 )
             except OSError as error:
-                raise Unavailable(f"could not run ({type(error).__name__}: {error})") from None
+                raise Unavailable(f"could not run ({error_text(error)})") from None
             ended = wait_child(proc, timeout)
             if not ended:
                 # The child is not reaped yet, so its group id is still its own.
@@ -438,7 +438,7 @@ def run_extractor(op: str, fields: dict, timeout: float = CHILD_TIMEOUT_SECONDS,
     except Unavailable:
         raise
     except (OSError, ValueError, subprocess.SubprocessError) as error:
-        raise Unavailable(f"could not be run, waited for, or read ({type(error).__name__}: {error})") from None
+        raise Unavailable(f"could not be run, waited for, or read ({error_text(error)})") from None
     if capped:
         raise Unavailable(f"wrote {' and '.join(capped)} up to the output cap of {cap} bytes", printed)
     code = proc.returncode
@@ -458,6 +458,20 @@ def run_extractor(op: str, fields: dict, timeout: float = CHILD_TIMEOUT_SECONDS,
         return check_reply(op, data, limit)
     except ContractError as error:
         raise Unavailable(error.reason, printed) from None
+
+
+def error_text(error: Exception) -> str:
+    """``<type>: <error>`` for the line of an unavailable extractor, on one
+    line whatever the text of ``error`` does. A text that cannot be formed
+    (forming it raises an Exception) is replaced by a note that names the
+    kind raised. The lines of the text are joined with `` | `` as main joins
+    the lines that the extractor printed, so blank lines and the blanks
+    around each line are dropped and no line end is left in the result."""
+    try:
+        text = f"{error}"
+    except Exception as failure:
+        text = f"its text could not be formed ({type(failure).__name__})"
+    return f"{type(error).__name__}: " + " | ".join(line.strip() for line in text.splitlines() if line.strip())
 
 
 def read_input(path: str | None) -> str:
@@ -546,7 +560,7 @@ if __name__ == "__main__":
         # catch through, and this catch is what gives it exit 16, never a verdict.
         print(
             f"{PROG}: {RELEASE_DATE_TOOL.name} could not be run, waited for, or read "
-            f"({type(error).__name__}: {error}), so the extractor is unavailable",
+            f"({error_text(error)}), so the extractor is unavailable",
             file=sys.stderr,
         )
         code = EXIT_UNAVAILABLE

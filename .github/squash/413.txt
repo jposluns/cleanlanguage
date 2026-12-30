@@ -13,7 +13,19 @@ subprocess.SubprocessError, not every Exception.
 - The catch at the end of the script stays broad, and a comment of 2
   lines says why. The module docstring and the docstring of
   run_extractor name the 3 kinds.
-tools/test-skill-release-date-client.py, 46 tests from 45:
+- The new function error_text forms "<type>: <error>" at the 4 places
+  that put it into the line of exit 16: reset_sigchld, the catch of
+  an OSError at subprocess.Popen, the last catch of the try block and
+  the catch at the end of the script. A text that cannot be formed
+  (its __str__ raises an Exception) reads "its text could not be
+  formed (<kind raised>)". The lines of a text are joined with " | ",
+  as the lines that the extractor printed are. So the text of an
+  error neither ends the client with a traceback nor adds a line.
+  With each place forming the text itself, a RuntimeError whose
+  __str__ raises, planted at tempfile.TemporaryFile, gives exit 1
+  and a traceback of 21 lines, and a text of 2 lines gives exit 16
+  and 2 lines.
+tools/test-skill-release-date-client.py, 48 tests from 45:
 - The case that plants a RuntimeError at tempfile.TemporaryFile
   expects the line without the op. It fails on the client before
   this change, and on a client whose last catch of the script takes
@@ -23,6 +35,21 @@ tools/test-skill-release-date-client.py, 46 tests from 45:
   subprocess.Popen, and expects exit 16 and the line that names the
   kind and the op. A row ends in its planted error on a client whose
   catch lacks that kind. The 3 rows pass before this change too.
+- 1 new case of 4 rows plants an error at tempfile.TemporaryFile in
+  a copy of the client that runs as a script. A MemoryError, a
+  RuntimeError whose __str__ raises and a RuntimeError with a text of
+  4 lines each give exit 16 and 1 line that names no op. A
+  KeyboardInterrupt does not give exit 16. The MemoryError row fails
+  when the last catch of run_extractor also takes MemoryError, and
+  when the catch at the end of the script takes RuntimeError only.
+  The KeyboardInterrupt row fails when that catch takes
+  BaseException. With each of these 3 faults, the 46 tests without
+  the 2 new cases pass.
+- 1 new case of 3 rows calls main with a ValueError whose __str__
+  raises at subprocess.Popen, with an OSError with a text of 2 lines
+  there, and with a ValueError with a text of 2 lines at
+  signal.signal. Each gives exit 16 and 1 line that names the op.
+  Each row fails when its place forms the text itself.
 tools/test-skill-version-consumers.py: the docstring that cites the
 client's line with start_new_session=True says 413, where it said 408.
 
