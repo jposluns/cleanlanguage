@@ -3,8 +3,8 @@
 
 The root ``.python-version`` names the Python release for the site's gates. It
 was first chosen for the Pages build while this repository was the Pages
-source; no Pages build reads it here now (site/README.md). Every workflow that
-runs ``tools/check-inline-code.py``,
+source; no Pages build reads it here now (site-src/README.md). Every workflow
+that runs ``tools/check-inline-code.py``,
 directly or through a page check, runs this check first, as
 ``python3 -I tools/check-python-version.py``. A runner image that moves to
 another release then fails here, naming both versions, until

@@ -1,0 +1,54 @@
+Move the site's maintenance notes out of the served folder (#415)
+
+site/ is served as it stands, so the address /README.md of the site
+answered with the notes for the people who maintain the site: how
+the pages are built, which checks run before a merge and how the
+downloads are hosted. Those notes are no public page.
+
+The file moves from site/README.md to site-src/README.md, beside the
+sources of the pages, and leaves static_files of site-src/site.json.
+tools/build-site.py reads only the files of site-src/ that it names,
+so the build does not read the notes there. No generated page
+changes: tools/build-site.py --check passes on the committed pages.
+
+The old address gets no redirect: site/_redirects gains no rule for
+it, so it now answers with the site's not-found page.
+
+In the notes:
+- The sentence that called the file a static file of site/ now says
+  that it lies in site-src/ and that the site does not serve it.
+- The link to site-src/ points at the file's own folder. The other
+  relative links start with ../ and resolve from site-src/ as they
+  did from site/.
+- The section on the site's contents says that each entry of its 3
+  lists starts with a path relative to site/.
+No other sentence of the notes changes.
+
+What keeps such a file out: tools/build-site.py --check already
+fails (exit 1) on a file under site/, outside site/assets/baseline/,
+that is neither generated nor listed in static_files. With the entry
+gone, a README.md or another .md file at the top of site/ fails it,
+and tools/pages-build.sh, which tools/run_all_checks.sh runs, runs
+that check. The 4 instructions files under site/downloads/ stay
+listed and stay served.
+
+What follows the move:
+- tools/build-site.py, tools/check-install-page.py,
+  tools/check-python-version.py, tools/ci-status.py,
+  tools/pages-build.sh, tools/test-pages-build.py,
+  tools/test-release-links.py and .github/workflows/pages-build.yml
+  name the notes in a docstring or a comment; each now names
+  site-src/README.md. Apart from the 2 digests below, no code of
+  them changes.
+- tools/test-build-site.py and tools/test-release-checksum-live.py
+  drop site/README.md from the inputs that their fixtures copy;
+  site-src, which both copy whole, holds the notes now. The 2 cases
+  of tools/test-build-site.py that changed the README.md entry of
+  static_files to plant a fault now change the robots.txt entry.
+- .github/workflows/release-checksum-live.yml drops site/README.md
+  from its 2 path lists, which WorkflowPathsTest holds to those
+  inputs; site-src/** in both lists covers the new place.
+- GATE_SHA256 of tools/test-install-page.py and SCRIPT_SHA256 of
+  tools/test-pages-build.py hold the new sha256 of
+  tools/check-install-page.py and of tools/pages-build.sh, whose
+  comments changed.

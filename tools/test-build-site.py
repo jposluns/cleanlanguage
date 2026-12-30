@@ -91,7 +91,6 @@ INPUTS = [
     "site/robots.txt",
     "site/sitemap.xml",
     "site/.well-known",
-    "site/README.md",
     "site/images",
     "site/favicon.ico",
     ".baseline/pin.toml",
@@ -940,7 +939,7 @@ REFUSALS = [
         root, "site-src/pages/404.html", "</h1>", '</h1><script type="application/ld+json">{}</script>')),
     ("a page with no modified date", lambda root: set_page(root, "demo", modified=None)),
     ("a static file that is also generated", lambda root: edit(
-        root, "site-src/site.json", '"README.md",', '"README.md", "404.html",')),
+        root, "site-src/site.json", '"robots.txt",', '"robots.txt", "404.html",')),
     ("an in-page link with no target", inject('<p><a href="#nowhere">x</a></p>')),
     ("a link to a page that is not generated", inject('<p><a href="{{base}}nope/">x</a></p>')),
     ("a link to an anchor the target lacks", inject('<p><a href="{{base}}install/#nowhere">x</a></p>')),
@@ -3127,7 +3126,7 @@ def check_unreadable(failures: list[str]) -> int:
     ran = 0
     for name, fault in (
         ("static_files is not a list", lambda root: edit(root, "site-src/site.json", '"static_files": [', '"static_files": "none", "unused": [')),
-        ("a static file outside site/", lambda root: edit(root, "site-src/site.json", '"README.md",', '"../README.md",')),
+        ("a static file outside site/", lambda root: edit(root, "site-src/site.json", '"robots.txt",', '"../robots.txt",')),
         ("a malformed modified date", lambda root: set_page(root, "demo", modified="3 November 2026")),
     ):
         with tempfile.TemporaryDirectory() as scratch:
