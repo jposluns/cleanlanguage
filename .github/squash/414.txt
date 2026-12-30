@@ -44,6 +44,13 @@ Change words on 8 site pages, the share image and in README.md (#414)
   sentence. The sentence of Patterns on where the patterns appear,
   the claim of Disclosure section 3, and the new steps and the
   description of Use name no tool. The install page keeps its lists.
+- INSTALL.md, line 109, under the heading Gemini: the line reads "We
+  have not tried these setup steps ourselves yet; they follow
+  Google's help pages." Before, it read "Not tried yet. The steps
+  follow Google's help pages." README.md names Gemini among the
+  assistants in which CleanLanguage works, and the old line did not
+  say what was not tried; the new line says that it is the setup
+  steps of this section.
 - Share card: the small text on the image reads
   "Free writing rules for most AI assistants." Before, it read "Free
   writing rules, installed as a skill in any AI assistant or
@@ -57,9 +64,12 @@ Change words on 8 site pages, the share image and in README.md (#414)
   scripts/card/TAGS.md carries the new text in its 3 description
   lines, the new digest and size in both places, and baseline
   1.20.0, the pinned version, where it named 1.17.0; the head of
-  the data file names 1.20.0 too. scripts/card/card.html carries
-  the new text. The file name and the 1200 x 630 px size stay, and
-  no served page carries this text, so no page tag changes.
+  the data file names 1.20.0 too. A new paragraph near the head of
+  TAGS.md names the 4 review images of the earlier card in that
+  folder and says that they are not served. scripts/card/card.html
+  carries the new text. The file name and the 1200 x 630 px size
+  stay, and no served page carries this text, so no page tag
+  changes.
 
 6 pages get the modified date 2026-12-29; About and Disclosure had it.
 site/ and the sitemap are rebuilt from the sources: 8 built pages
