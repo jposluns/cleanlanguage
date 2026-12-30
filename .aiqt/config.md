@@ -55,13 +55,16 @@ declaration, and with no committed `.aiqt/frozen.json` floor, its slice confinem
 frozen-floor denial are un-armed, but its structural cross-repository and nested-repository
 write denial stays active. That denial now exempts 1 declared companion store: the
 orchestration registry below names `/opt/cleanlanguage/private`, the durable record store,
-so a guarded-tool write into that store is permitted and audited rather than denied, while a
+so a guarded-tool write into that store, by a path that the hooks read as absolute, is permitted
+and audited rather than denied (`absolute_paths` denies any other path, and a write to 1 of the
+store's own 2 orchestration registry files is denied), while a
 guarded-tool write to any other outside repository is still denied.
 
 `git_discard` (prsunc) is not registered. By a maintainer decision, made after the hook
 misfired, its entry was removed from
 `plugin/aiqt-guardrails-hooks/hooks/hooks.json` until a guardrails pack with a fixed hook ships;
-every other hook stays registered, and the 2026-12-10 note in `.aiqt/pin.toml` records how to re-wire it. Its handler
+every other hook stays registered, and the 2026-12-10 note in `.aiqt/pin.toml` records how to
+re-wire it. Its handler
 stays in the vendored `aiqt_hooks.py` and its rule stays in the rule corpus, so the rule
 preserve-uncommitted-work is advisory only here. No registered hook now judges a git command for
 whether it discards uncommitted work, or takes a recovery snapshot under `refs/aiqt-recovery/`
@@ -89,7 +92,7 @@ detected identity is denied absolutely, with no escape hatch. Detection scans th
 itself: it ignores an AI product name in an ordinary commit message, and it does not inspect an
 identity already inherited from existing git config, so a session configures a human commit
 identity rather than relying on the scan alone. This repository requires the same for Claude in
-its [root `CLAUDE.md`](../CLAUDE.md): Jeff Posluns is the sole author, with no Claude
+its [root `CLAUDE.md`](../CLAUDE.md): Jeff Posluns is the commit author, with no Claude
 co-author or session trailer.
 
 A minimal orchestration registry (`.aiqt/orchestration.json`, version 1) arms part of the
@@ -133,7 +136,8 @@ not tried. Through `orch_truncation_guard` the refreshed hook denies:
 
 The refreshed hook does not deny the following forms, which the hook before the refresh denied
 through `orch_truncation_guard` (80 rows of the extended run, 57 distinct commands: 65 rows of
-the run that the maintainer decision asked for and 15 of the forms added after review; the pull request 275
+the run that the maintainer decision asked for and 15 of the forms added after review;
+the pull request 275
 description lists every form id by class):
 
 - a here-document of data written by `cat` (to a file, appended or to standard output), by
@@ -160,7 +164,8 @@ the extended run, each of which starts a background job: `bash -c "$(cat <<'EOF'
 `out="$(bash <<'EOF' ... EOF)"` with `sleep 100 &` in the body, `bash <<< 'sleep 100 &'`,
 `bash -c 'sleep 100 &'`, a script written by `printf 'sleep 100 &\n'` and then run with `bash`
 or `sh`, a `python3 -` here-document whose body runs `os.system('sleep 100 &')`, and a body run
-by `bash` that holds `coproc true` or `setsid sleep 100` and no `&`. Neither denies a body run by `sh` that holds
+by `bash` that holds `coproc true` or `setsid sleep 100` and no `&`. Neither denies a body run by
+`sh` that holds
 `setsid true`, a `python3 -I -` here-document with an `&` or an apostrophe inside a
 double-quoted Python string, under either delimiter, with or without a `2>&1` on its line or
 after it, or a `perl` body with an `&` inside a Perl string. Outside both decision-table runs,
@@ -175,7 +180,8 @@ maintainer decision extends that authorization to the 15 forms that were added t
 after review, from the third review's run. 2 earlier maintainer decisions had
 already authorized 4 of the forms, all `cat > file` writes. Any form Maintainer Prime later
 objects to goes to guardrails as a seed. Against the earlier pin of this change,
-730c039b, the run of the first 256 forms moved 13 rows from deny to no decision, all data here-documents written
+730c039b, the run of the first 256 forms moved 13 rows from deny to no decision, all data
+here-documents written
 by `cat` whose body holds an apostrophe beside a word that can start a background job, and 40
 rows from no decision to deny: the bodies that a shell runs, the write-then-run detach forms,
 and the `tee`, `python3 -I -`, other-reader and `cat` write with `ls 2>&1` forms with a bare
@@ -193,7 +199,8 @@ probe 4 through `gate_weakening` and `protected_line`; probes 4 and 5 ran on a b
 That run was made while `git_discard` was registered; `gate_weakening` by itself still denies
 each of the 5, as `tools/test-gate-weakening-probes.py` shows.
 `review_workdir_hold` can also deny a probe when it cannot probe the git identity of a
-directory that the probe names (below). In the decision-table run, `gate_weakening` also denied 4 further
+directory that the probe names (below). In the decision-table run, `gate_weakening` also denied 4
+further
 write-then-run commit forms that the hook before the refresh did not decide: a script written
 by `tee` from a here-document and
 run with bash, a script written by `echo` and run with bash, a here-document script run with
@@ -229,7 +236,8 @@ with the reason "Git or filesystem probe did not succeed cleanly", where the hoo
 refresh gave no decision: its probe of the branch that HEAD names fails when HEAD names none.
 
 Over its first 256 forms, the decision-table run found 39 distinct forms that the hook before
-the refresh did not decide and the refreshed hook denies. 4 are the detached-HEAD commits above (`git commit -m`,
+the refresh did not decide and the refreshed hook denies. 4 are the detached-HEAD commits above
+(`git commit -m`,
 `git commit --allow-empty` and `git commit -F` with 2 paths); the other 35:
 
 - `protected_line` (artbr1), on a branch and on a detached HEAD, denies 14 commit forms: the
@@ -410,8 +418,8 @@ the second; `--brief-verdict` 2 times, with `PASS` then `FAIL` or with the done 
 capitals, in that order; then exactly 1 stdout redirect, a bare redirect sign, into
 `/opt/cleanlanguage/tmp/dispatch-NAME.out` and 1 stderr redirect, on descriptor 2, into
 `/opt/cleanlanguage/tmp/d-NAME.log`. The shape enforces no role: the guard takes each of the 2
-family words with each of the 2 verdict pairs (cases 368, 470, 471 and 533), and which family may
-run a review or a fix is set by the review rules, not by this guard. The limit of 320 minutes is the
+family words with each of the 2 verdict pairs (cases 368, 470, 471 and 533). The limit of 320
+minutes is the
 dispatcher's own: `orch-verify` refuses a longer timeout, its hard cap of 330 minutes less a margin
 of 10, and exits before any dispatch, so a change of the limit there needs a change of the range
 here (cases 512 to 514). The environment prefix is optional by choice, not from the recorded use, in
@@ -449,17 +457,16 @@ text does not show what the dispatch run itself reads, which the brief that it n
 left, and the shell does so before the dispatcher checks anything, so a dispatch that the dispatcher
 refuses leaves an empty capture (case 533); and the stderr log is not a capture, so a later command
 can read it (case 463). The guard did not hold that emptying back before the allow list either. The
-shape without the load read was allowed then (case 534), unless its name was a listed reader word:
+shape without the load read was allowed then, unless its name was a listed reader word:
 cases 459 and 474 were denied then and are allowed now. A bare truncation of a capture, the colon
 command with a redirect into it, is allowed as it was, a scope limit that a KNOWN_RESIDUAL case pins
-too (case 535). Beside these, 3 limits hold: NAME has no length limit of its own (case 464);
-`orch-verify` is a bare word, so the shell decides which program runs; and a dispatch under the name
-of one that still runs empties its capture while it is written. All 3 were possible before the allow
-list, in the shape without the load read. Nor does the text show a link or the origin of a file: the
-shell empties the target of a capture or log path that is a symbolic link, and a file at the log
-path that no dispatch left, and a brief or an export folder that is a link leads the run to what the
-link names. This was possible before the allow list as well, in the shape without the load read
-(case 534), unless the name was a listed reader word.
+too (case 535). Beside these, 4 limits hold: NAME has no length limit of its own (case 464);
+`orch-verify` is a bare word, so the shell decides which program runs; a dispatch under the name of
+one that still runs empties its capture while it is written; and the text shows neither a link nor
+the origin of a file: the shell empties a file at the capture or log path whoever left it, empties
+the target of either path that is a symbolic link, and can make the target of a link that points to
+nothing. All 4 were possible before the allow list as well, in the shape without the load read,
+unless the name was a listed reader word.
 
 The find list rule pins find spellings in the expansion, name-or-position, option-spelling,
 capture-shaped-word and option-shaped-word classes. The other classes have no find case, each for
@@ -742,6 +749,8 @@ Form 1, dispatch capture read:
 - 560: capture-shaped-word over-deny: a dispatch write after a load read by head and not by cat
 - 561: capture-shaped-word over-deny: a dispatch write whose brief lies in a subfolder
 - 562: capture-shaped-word over-deny: a dispatch write with an absolute path of its dispatcher
+- 564: a wc list read with a tab before its option
+- 565: a wc list read with a tab between its option and a capture path
 
 Form 2, pristine execution:
 
@@ -950,6 +959,7 @@ Known residuals, the cases labelled KNOWN_RESIDUAL (case number: description):
 - 533: scope limit: an allow-shape write under a name in use, which empties the capture and log
 - 535: scope limit: a bare truncation of a capture, the colon command with a redirect into it
 - 556: scope limit: a redirect that replaces a user settings file
+- 563: unlisted-word under-deny: a gnuwc that reads its file list from a capture file
 
 <!-- generated from the case labels: end -->
 
@@ -960,7 +970,8 @@ without recording; and `orch_yield_tool` fails closed, denying a scheduling call
 malformed registry blocks scheduling immediately, even with no `lease` or `mode`. To keep a
 corrupt registry from reaching a session, `tools/check-orchestration-registry.py` (run by the
 Orchestration registry workflow) rejects a structurally invalid `.aiqt/orchestration.json`
-before it lands. Stage 2 of the orchestration adoption, which arms the rest of the suite, is deferred and
+before it lands. Stage 2 of the orchestration adoption, which arms the rest of the suite, is
+deferred and
 relies on that gate. It is planned as 2 pull requests. The first extends the gate to
 validate the stage-2 keys (`enumerator`, `yield_tools`, `mode`, `staleness`, `escape`,
 `attestations`, and `mistakes_register`) and adds the AEI backlog enumerator, the backlog

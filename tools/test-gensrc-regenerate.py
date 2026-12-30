@@ -438,8 +438,9 @@ WHOLE_FOLDERS = ("tools/vendor/**", "site/downloads/**")
 HAND_EDITED = ("site/downloads/cleanlanguage-instructions-11k.md", "site/downloads/cleanlanguage-instructions-8k.md")
 # What the runs of tools/set-release-links.py and of tools/check-portable-text-sync.sh --update both read, through
 # tools/build-site.py, which the first loads and the second runs, to build and check the site: that code and the
-# checker it loads, the site's settings, release values and pin, the pages of site-src/pages/, the site's own
-# stylesheet, the release downloads other than those of HAND_EDITED, and the vendored HTML parser.
+# checker it loads, the site's settings, release values and pin, the pages of site-src/pages/, the release
+# downloads other than those of HAND_EDITED, and the vendored HTML parser. The site has no stylesheet of its own;
+# a site-src/assets/site.css added later is a new read, which fails until a path here or a source names it.
 SITE_BUILD_READS = (
     "tools/build-site.py",
     "tools/check-install-page.py",
@@ -462,7 +463,6 @@ SITE_BUILD_READS = (
     "site-src/pages/disclosure.html",
     "site-src/pages/license.html",
     "site-src/pages/404.html",
-    "site-src/assets/site.css",
     "site/downloads/**",
     "tools/vendor/**",
 )
@@ -498,7 +498,6 @@ UNDECLARED_READS = {
         *SITE_BUILD_READS,
         *SITE_PAGES,
         "site/404.html",
-        "site/assets/site.css",
         "site/_redirects",
         "site/_headers",
         "INSTALL.md",

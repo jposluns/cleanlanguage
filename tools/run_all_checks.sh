@@ -6,7 +6,8 @@
 # of their files and of their steps, a command that an earlier workflow already
 # runs being run once. Each distinct run text of those steps has a run line of
 # its own, apart from the 5 run texts of the Plugin manifests job, for which the
-# 1 run line plugin_manifests stands in (see below), and the event step of
+# 1 run line bash tools/plugin-manifests.sh stands in (see below), and the
+# event step of
 # pr-text.yml, which checks the pull request's own event payload, a file that
 # only CI provides; the run line of the text gate's suite, which runs that check
 # on payload fixtures, stands in for it. The bash --version step of
@@ -38,7 +39,11 @@
 # command substitution would truncate cannot stand in for another entry; a
 # TMPDIR of - names the folder ./-, never OLDPWD; and the script
 # refuses one that is set but empty, one that cannot be entered and one that
-# lies inside the repository, so its work folder cannot land in the tree. At
+# lies inside the repository, so its work folder cannot land in the tree. The
+# pool pauses on a FIFO that the script makes in its work folder, which
+# mktemp makes below TMPDIR or, with no TMPDIR, where mktemp does by default;
+# where no FIFO can be made there, the script names that and exits 1 before
+# it starts a declared command. At
 # 1 job the commands run 1 at a time in the order of their run lines,
 # exactly as the serial form of this script ran them. At 2 jobs or more the
 # jobs start longest first, from the
@@ -50,7 +55,7 @@
 # ref moved, so the 2 may not overlap, while every other command may run
 # beside them. A command that only clones this repository or reads it through
 # git is no member; the comment at the serial_class array says on what that
-# rests. 2 test files run in parts, each part a run line that names test
+# rests. 3 test files run in parts, each part a run line that names test
 # classes of the file, and tools/test-run-all-checks.py fails unless every
 # class with test cases that unittest loads from such a file is named
 # exactly once in its run lines. Both
@@ -133,17 +138,26 @@
 # whole script with an untrapped signal, such as KILL, gets no exit status,
 # cleanup or naming from the script itself. No command has a time limit here,
 # as none had in the serial form. The script puts no pipe on the command of a
-# run line or on a claude plugin validate of plugin_manifests, though
-# plugin_manifests reads the output of some commands, such as sed and claude
+# run line, and tools/plugin-manifests.sh puts none on a claude plugin
+# validate, though it reads the output of some commands, such as sed and claude
 # --version, through a command substitution, which is a pipe. It unsets
 # CDPATH before its cd, so that cd does not resolve its relative folder
 # through CDPATH and the commands it runs do not inherit it.
 #
 # The Plugin manifests job installs the Claude Code CLI at the version that
 # plugin-validate.yml pins in CLAUDE_CODE_VERSION. This script installs nothing:
-# plugin_manifests reads that pin, fails when claude is missing or when claude
-# --version reports another version, and otherwise runs the 3 validations of
-# that job, the staged skills directory included.
+# tools/plugin-manifests.sh reads that pin, fails when claude is missing or when
+# claude --version reports another version, and otherwise runs the 3 validations
+# of that job, the staged skills directory included.
+#
+# 2 run lines run their test file through tools/test-fleetcheck-table.py, in
+# place of the plain run line: the guard runs the test file once, as the main
+# module of a Python that it starts with -I and an audit hook, and ends with
+# the exit status of the test when that is not 0, and with 1 when the test
+# passed but read a file that .fleetcheck.toml does not declare for it. The
+# run line of that guard with no argument fails when the table and the run
+# lines here differ. No selector reads the table yet, so it leaves no command
+# out of any run.
 #
 # tools/test-run-all-checks.py fails when a run text that it reads is neither a
 # command line here nor one of its listed exceptions, when a command line here
@@ -165,7 +179,8 @@
 # untracked, git-ignored __pycache__ folders during, rather than between,
 # other commands; those writes are atomic, and no in-tree walker that the
 # battery runs fails on such an entry. The longest_first order is a reviewed
-# estimate from the reference serial run, so a wrong estimate costs time, not
+# estimate, for all but 7 entries from the seconds that unittest printed in 1
+# full run on 1 host, so a wrong place costs time, not
 # correctness, and the serial class rests on the verified absence of other
 # commands that mutate this repository's git state.
 set -uo pipefail
@@ -283,37 +298,6 @@ run() {
   declared+=("$*")
 }
 
-# plugin_manifests: the Plugin manifests job of plugin-validate.yml, on the
-# pinned CLI, which this script never installs.
-plugin_manifests() {
-  local pin version staged status=0
-  pin="$(sed -n 's/^  CLAUDE_CODE_VERSION: "\([0-9][0-9.]*\)"$/\1/p' .github/workflows/plugin-validate.yml)"
-  if [ -z "$pin" ]; then
-    echo "run_all_checks: plugin-validate.yml pins no CLAUDE_CODE_VERSION" >&2
-    return 1
-  fi
-  if ! command -v claude >/dev/null 2>&1; then
-    echo "run_all_checks: claude is not installed; install @anthropic-ai/claude-code@${pin}" >&2
-    return 1
-  fi
-  version="$(claude --version)" || return 1
-  case "$version" in
-    "$pin" | "$pin "*) ;;
-    *)
-      echo "run_all_checks: claude --version reports ${version:-nothing}, not the pinned ${pin}" >&2
-      return 1
-      ;;
-  esac
-  claude plugin validate . --strict || status=1
-  claude plugin validate ./cleanlanguage --strict || status=1
-  staged="$(mktemp -d)" || return 1
-  mkdir -p "${staged}/skills" || status=1
-  cp -r cleanlanguage/skills/. "${staged}/skills/" || status=1
-  claude plugin validate "${staged}/skills" --strict || status=1
-  rm -rf "$staged"
-  return "$status"
-}
-
 # The serial class: the commands that write to this repository's git state.
 # Each of the 2 adds and removes git worktrees on it and commits in them,
 # which writes objects to its object store, and the dry run also proves that
@@ -322,8 +306,9 @@ plugin_manifests() {
 # never overlap; each entry must equal the text of exactly 1 run line below.
 #
 # No member: a command that only clones this repository or reads it through
-# git. Read in the 2 test files that run in parts below, not run beside a
-# writer on a repository with history: DistTests, HostedStateCases and
+# git. Read in the 2 test files of release-dry-run.yml that run in parts
+# below, not run beside a writer on a repository with history: DistTests,
+# DistSignalTests, HostedStateCases and
 # FlatHostedCases clone it with git clone --no-local, which reads it through
 # git upload-pack and gives the clone an object store of its own, and beside
 # that run only git show of 1 commit, git ls-files -s, and reads of tracked
@@ -339,34 +324,41 @@ serial_class=(
   "python3 -I tools/test-skill-version-consumers.py"
 )
 
-# The reviewed static start order at 2 jobs or more, longest first, estimated
-# from the reference serial run; the serial chain starts before these, and
-# every command not named here starts after them, in the order of the run
-# lines. A wrong estimate costs time, not correctness. Each entry must equal
-# the text of exactly 1 run line below and name no member of the serial class.
-# The 5 parts of the 2 test files that left the serial class stand where an
-# estimate puts them, with no time measured for any of them on their own.
+# The reviewed static start order at 2 jobs or more, longest first; the
+# serial chain starts before these, and every command not named here starts
+# after them, in the order of the run lines. A wrong place costs time, not
+# correctness. Each entry must equal the text of exactly 1 run line below
+# and name no member of the serial class. The entries whose seconds
+# unittest prints stand in the order of those seconds in 1 full run at 32
+# jobs on 1 host. For the 7 others it prints none. Those 7 places are an
+# estimate, as is the order at another job count or on another host. The 2
+# entries that run through tools/test-fleetcheck-table.py keep the place of
+# their test file in that order.
 longest_first=(
-  "python3 -I tools/test-release-links.py"
   "python3 -I tools/test-release-package-dist.py DistTests"
-  "python3 -I tools/test-build-site.py"
-  "python3 -I tools/test-release-dry-run-refs.py RefComparisonCases ConfiguredProgramCases"
-  "python3 -I tools/test-release-dry-run-refs.py FailClosedCases"
+  "python3 -I tools/test-release-package-dist.py DistSignalTests"
+  "python3 -I tools/test-release-checksum-live.py"
   "python3 -I tools/test-release-dry-run-refs.py CallCases SignalCases ExactFileCases ByteCaptureCases PageCheckCases SuccessTextCases LastLineCases LogReaderCases SkippedRefCases HeldCommitCases SigningCases HookCases HostedStateCases KeptVersionCases FlatCases FlatHostedCases RepeatedTextCases"
-  "python3 -I tools/test-release-package-dist.py TraceReaderTests"
+  "python3 -I tools/test-release-dry-run-refs.py FailClosedCases"
+  "python3 -I tools/test-release-skill-workflow.py"
+  "python3 -I tools/test-release-links.py ReleaseSourceTest PluginSentenceTest VersionParseTest OwnedPathPatternTest RedirectHopTest OldNameTest WholePageTest WorkflowPathsTest DroppedLogoRedirectTest GeneratorLoadTest HostedPluginTest HostedPairTest HostedFlatStatesTest EveryFileTest LatchTest WriterLatchTest SiteEntryTypeTest FlipAdviceTest SharedTextTest PreTagBoundTest FlatWriterTest"
+  "python3 -I tools/test-release-links.py WriterTest PairedWriterTest"
+  "python3 -I tools/test-release-links.py WriterGuardTest StrayEntryTest"
+  "python3 -I tools/test-build-site.py"
+  "python3 -I tools/test-check-pr-text.py"
+  "python3 -I tools/test-orch-stage2-hooks.py"
+  "python3 -I tools/test-release-dry-run-refs.py RefComparisonCases ConfiguredProgramCases"
+  "python3 -I tools/test-fleetcheck-table.py tools/test-check-flow-mode.py"
+  "python3 -I tools/test-page-metadata.py"
+  "bash tools/test-version-selectors.sh"
+  "python3 -I tools/test-release-package-dist.py TraceReaderTests ChecksumFormTests"
   "python3 -I tools/test-run-all-checks.py"
   "bash tools/test-ci-status.sh"
   "python3 -I tools/test-install-page.py"
-  "python3 -I tools/test-release-checksum-live.py"
-  "python3 -I tools/test-release-skill-workflow.py"
-  "python3 -I tools/test-check-pr-text.py"
-  "python3 -I tools/test-check-flow-mode.py"
-  "python3 -I tools/test-orch-stage2-hooks.py"
-  "python3 -I tools/test-page-metadata.py"
-  "bash tools/test-version-selectors.sh"
   "python3 -I tools/test-orch-enumerate-backlog.py"
-  "python3 -I tools/test-skill-release-date-client.py"
+  "python3 -I tools/test-fleetcheck-table.py tools/test-skill-release-date-client.py"
   "bash tools/test-portable-text-release-date.sh"
+  "python3 -I tools/test-check-standalone-skill.py"
   "python3 -I tools/test-check-licence-names.py"
   "bash tools/pages-build.sh"
 )
@@ -386,9 +378,12 @@ run python3 -I tools/test-gensrc-regenerate.py
 # install-page.yml, after tools/check-python-version.py above
 run python3 -I tools/test-install-page.py
 run python3 -I tools/check-install-page.py
-# link-check.yml
+# link-check.yml. Its test file runs in 3 parts, as the comment at
+# release-dry-run.yml below says of such parts.
 run python3 -I tools/check-links.py
-run python3 -I tools/test-release-links.py
+run python3 -I tools/test-release-links.py WriterGuardTest StrayEntryTest
+run python3 -I tools/test-release-links.py WriterTest PairedWriterTest
+run python3 -I tools/test-release-links.py ReleaseSourceTest PluginSentenceTest VersionParseTest OwnedPathPatternTest RedirectHopTest OldNameTest WholePageTest WorkflowPathsTest DroppedLogoRedirectTest GeneratorLoadTest HostedPluginTest HostedPairTest HostedFlatStatesTest EveryFileTest LatchTest WriterLatchTest SiteEntryTypeTest FlipAdviceTest SharedTextTest PreTagBoundTest FlatWriterTest
 run python3 -I tools/check-release-links.py
 # manifest-icon.yml
 run python3 -I tools/test-manifest-icon.py
@@ -407,7 +402,7 @@ run python3 -I tools/test-gate-weakening-probes.py
 run python3 -I tools/test-ask-mode-guard.py
 run python3 -I tools/test-helper-conventions-guard.py
 run python3 -I tools/check-flow-mode.py
-run python3 -I tools/test-check-flow-mode.py
+run python3 -I tools/test-fleetcheck-table.py tools/test-check-flow-mode.py
 run python3 -I tools/check-orchestration-registry.py .aiqt/orchestration.json
 # page-metadata.yml
 run python3 -I tools/test-web-metadata.py
@@ -420,11 +415,11 @@ run bash tools/pages-build.sh
 run python3 -I tools/test-check-plugin-distribution.py
 run python3 -I tools/check-plugin-distribution.py
 # plugin-validate.yml
-run plugin_manifests
+run bash tools/plugin-manifests.sh
 # portable-text-sync.yml, after tools/check-python-version.py above
 run python3 -I tools/test-portable-text-sync-workflow.py
 run python3 -I tools/test-skill-release-date.py
-run python3 -I tools/test-skill-release-date-client.py
+run python3 -I tools/test-fleetcheck-table.py tools/test-skill-release-date-client.py
 run bash tools/test-portable-text-release-date.sh
 run tools/check-portable-text-sync.sh
 run python3 -I tools/test-build-changelog.py
@@ -446,7 +441,8 @@ run python3 -I tools/check-release-checksum-live.py
 run python3 -I tools/test-skill-version-consumers.py
 run python3 -I tools/test-release-skill-workflow.py
 run python3 -I tools/test-release-package-dist.py DistTests
-run python3 -I tools/test-release-package-dist.py TraceReaderTests
+run python3 -I tools/test-release-package-dist.py DistSignalTests
+run python3 -I tools/test-release-package-dist.py TraceReaderTests ChecksumFormTests
 run bash tools/test-version-selectors.sh
 run python3 -I tools/test-release-dry-run-refs.py RefComparisonCases ConfiguredProgramCases
 run python3 -I tools/test-release-dry-run-refs.py FailClosedCases
@@ -480,6 +476,7 @@ run python3 -I tools/test-shell-launch-isolation.py
 run python3 -I tools/test-tools-sys-path.py
 run python3 -I tools/test-action-pins.py
 run python3 -I tools/test-run-all-checks.py
+run python3 -I tools/test-fleetcheck-table.py
 run python3 -I tools/test-gensrc-regenerate.py GateTest
 
 if [ "$self_run_lines" -ne "${#declared[@]}" ]; then
@@ -740,7 +737,10 @@ done
 # 30 of 30 ended through the trap. Without the trap of the subshell the
 # quit character killed it and bash wrote a Quit line in 10 of 10 tries;
 # the interrupt character ended 10 of 10 as with that trap, so no run
-# shows what ignoring INT adds. A wait of a named pid
+# shows what ignoring INT adds. The 10 of 10 for the quit character and
+# the 12 of 12 that the docstring of pool_tty_case in
+# tools/test-run-all-checks.py gives for such a copy are 2 series: tries
+# here, runs of its quit case there. A wait of a named pid
 # collects the job from the kernel itself. For a job that ends with no
 # receipt, as a killed one does, the table is all the pool has; by reading
 # bash, not by a run, the wait for the subshell of each pause collects

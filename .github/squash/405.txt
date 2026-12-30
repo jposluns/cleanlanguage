@@ -1,0 +1,17 @@
+Correct 6 public texts of the site (#405)
+
+- About, assurance list: the instructions are not the same on every
+  platform, so the item now says that some platforms take a shorter
+  file with less detail.
+- By channel, description: the list gains humorous writing, which the
+  page covers.
+- Disclosure, section 4: the page no longer sums up the exit-code list
+  of the daily check, since a short sentence could not give all its
+  conditions, and points to the list in the file of the check instead.
+- Disclosure, section 4: a run that cannot verify the release names
+  no forgotten update, so the sentence ends after "states".
+- Disclosure, evidence lines: section 1 gains a link to How the rules
+  work, and section 3 a link to Trust and assurance.
+
+The 3 pages carry the modified date 2026-12-29. site/ and the sitemap
+are rebuilt from the sources; no other built page changes.

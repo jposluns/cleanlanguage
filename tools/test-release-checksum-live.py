@@ -4040,7 +4040,7 @@ class ConditionalPassTest(unittest.TestCase):
                     gate.RELEASE_DATE_TOOL = EXTRACTOR_PATH
                 else:
                     self.fake_extractor(extractor_with(body))
-                # Only the subtest that times out shortens the timeout, so a
+                # Only the 2 subtests that time out shorten the timeout, so a
                 # normal end on a busy host never races it.
                 gate.CHILD_TIMEOUT_SECONDS = self._saved_child[1] if body is None else 1
                 result, err, kills, codes, elapsed = self.kill_reports(op, arg, self.denied, kill, waitid)

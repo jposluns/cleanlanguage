@@ -7,16 +7,21 @@ what Claude Code accepts; this gate is the repository floor beneath it, offline,
 standard library only, and fail-closed: an icon field that names a missing,
 unreadable, unparseable, or out-of-bounds image is a failure, never a silent skip.
 The Agent Plugins manifest (cleanlanguage/plugin.json) maps the same image under
-extensions["com.openai"].interface, the place the 2 OpenAI pages quoted below give
+extensions["com.openai"].interface, the place V1 below joins from 2 OpenAI pages
 for the image keys of a plugin, and the gate holds that mapping to the same floor.
 
 What it checks:
-  M1  every file named plugin.json or marketplace.json in the repository tree (the
-      top-level .git directory is pruned) is declared in MANIFESTS, so a new
-      manifest cannot carry an icon past the gate unseen; a manifest that lies in
-      a directory named .codex-plugin, in any letter case, on disk or declared,
-      is refused and never read (the compatibility manifest of vendor rule V7
-      below); a tree that cannot be listed fails closed;
+  M1  every file whose name in lower case is plugin.json or marketplace.json in
+      the repository tree (the top-level .git directory is pruned) is declared
+      in MANIFESTS, so a new manifest cannot carry an icon past the gate unseen;
+      MANIFESTS declares only those 2 exact names, so a name in another letter
+      case is refused, as not declared or by the next rule; a manifest that
+      lies in a directory named .codex-plugin, in any letter case, on disk or
+      declared, is refused and never read (the compatibility manifest of vendor
+      rule V7 below); a symlink that the walk lists as a directory is refused,
+      because the walk does not follow one, except a top-level .git, which is
+      pruned (residual 4 names the links that the walk lists as files); a tree
+      that cannot be listed fails closed;
   M2  every declared manifest is reached from the repository root with os.lstat on
       each path component: no component is a symlink, every component before the
       manifest is a directory, and the manifest is a regular file; it is opened
@@ -287,8 +292,18 @@ Residuals this gate does not cover:
      record a hard link, so CI cannot see one.
   4. Local versus CI: the tree walk sees untracked manifests and icons that CI will
      not, so a local pass can rest on an uncommitted file; CI on the checkout is the
-     authoritative run. The walk does not descend into a symlinked directory, so a
-     manifest reached only through one is not reconciled.
+     authoritative run. A local run also refuses an untracked or ignored symlink
+     that the walk lists as a directory, such as one in a virtual environment,
+     which a checkout lacks. os.walk lists a symlink among the files, not the
+     directories, when its target is missing or is no directory, and when it
+     cannot stat the target, as in a directory that it may list but not search
+     (a link to a directory in one of mode 444, observed on Python 3.14.4).
+     Such a link is read by its own name only: the tree walk (M1) does not
+     refuse it as a link, and nothing at its target is seen. Where it stands at
+     a declared manifest, at a declared icon or at a directory on the way to
+     one, the path checks (M2 for a manifest, F1 for an icon) refuse it as a
+     symlink, or exit 3 where they cannot inspect it. A top-level .git that is
+     a symlink to a directory is pruned, so it is neither refused nor followed.
   5. A case-insensitive filesystem can resolve a differently cased icon path
      locally while the Linux CI runner refuses it; CI is authoritative.
   6. The floor (PNG or JPEG, square, 512 to 2048, under 2 MB read as 2,000,000
@@ -301,13 +316,12 @@ Residuals this gate does not cover:
      change.
   7. Scope: only top-level icon keys, plugins[i].icon keys and the 4 interface icon
      keys are examined; an icon key at any other nesting, any other key of the
-     interface object, and any other extensions namespace are not seen. The
-     quoted vendor pages name no image key of the interface object beyond those
-     4. A key in another letter case, such as "logodark", is another key: it is
-     not seen, and for a required key it reads as missing. YAML icon
-     references (cleanlanguage/agents/openai.yaml) are outside this gate; its
-     icon_small is an SVG this gate would refuse, so those references stay with
-     release-package.sh.
+     interface object, any other member of the com.openai object, and any other
+     extensions namespace are not seen. A key in another letter case, such as
+     "logodark", is another key: it is not seen, and for a required key it reads as
+     missing. YAML icon references (cleanlanguage/agents/openai.yaml) are outside
+     this gate; its icon_small is an SVG this gate would refuse, so those
+     references stay with release-package.sh.
   8. A marketplace icon is refused rather than checked, because its base directory
      is unverified.
   9. The vendor rule "include every referenced file" is checked against the tree
@@ -318,14 +332,16 @@ Residuals this gate does not cover:
      whether Codex package validation checks more of the interface object than
      the 2 required keys is not known here.
  11. A .codex-plugin compatibility manifest is refused, never read or checked, so
-     nothing in one is validated. M1 looks only for files named plugin.json or
-     marketplace.json, so a .codex-plugin directory that holds neither is not
-     seen.
+     nothing in one is validated. M1 looks only for symlinks to a directory and
+     for files whose name in lower case is plugin.json or marketplace.json, so a
+     real .codex-plugin directory that holds no such file is not seen.
 
 Exit codes:
   0  every icon field was checked and conforms
   1  an invalid icon field, path, image, manifest, or manifest set, including a
-     manifest that is not valid JSON or repeats a key in one object
+     manifest that is not valid JSON or repeats a key in one object, or a
+     symlink that the tree walk lists as a directory, except a top-level .git,
+     which is pruned
   3  a manifest, directory, or icon that could not be read, inspected, resolved, or
      decoded
 
@@ -354,7 +370,7 @@ MANIFESTS = (
 )
 REQUIRED_ICON_MANIFESTS = ("cleanlanguage/.claude-plugin/plugin.json",)
 # The Agent Plugins manifest maps the plugin icon through the object at
-# INTERFACE_PATH, the place the vendor pages quoted in the module docstring give
+# INTERFACE_PATH, the place V1 of the module docstring joins from 2 vendor pages
 # for the image keys of a plugin. Each key of INTERFACE_ICON_KEYS in that object
 # names an image file relative to the plugin root and is checked wherever it is
 # present. Codex package validation requires both keys of
@@ -366,10 +382,9 @@ REQUIRED_INTERFACE_ICON_KEYS = ("logo", "composerIcon")
 OPTIONAL_INTERFACE_ICON_KEYS = ("logoDark", "composerIconDark")
 INTERFACE_ICON_KEYS = (*REQUIRED_INTERFACE_ICON_KEYS, *OPTIONAL_INTERFACE_ICON_KEYS)
 REQUIRED_INTERFACE_ICON_MANIFESTS = ("cleanlanguage/plugin.json",)
-# The directory of the vendor's compatibility manifest, compared in lower case. A
-# root plugin.json whose extensions["com.openai"] is an object replaces that
-# manifest whole, and this gate does not read one, so main() refuses every
-# manifest that lies in a directory of this name.
+# The directory of the vendor's compatibility manifest, compared in lower case.
+# This gate does not read one, so main() refuses every manifest that lies in a
+# directory of this name.
 COMPATIBILITY_DIRECTORY = ".codex-plugin"
 MANIFEST_NAMES = frozenset({"plugin.json", "marketplace.json"})
 PRUNED_TOP_LEVEL = frozenset({".git"})
@@ -557,19 +572,23 @@ def load(rel: str) -> dict:
     return data
 
 
-def discover_manifests(root: Path) -> set[str]:
-    """M1: every plugin.json or marketplace.json on disk, repository-relative."""
+def discover_manifests(root: Path) -> tuple[set[str], set[str]]:
+    """M1: what the pruned walk lists: manifest names as files, links included, and links as directories."""
     found: set[str] = set()
+    links: set[str] = set()
     try:
         for dirpath, dirnames, filenames in os.walk(root, onerror=_raise):
             if Path(dirpath) == root:
                 dirnames[:] = [name for name in dirnames if name not in PRUNED_TOP_LEVEL]
+            for name in dirnames:
+                if os.path.islink(os.path.join(dirpath, name)):
+                    links.add((Path(dirpath) / name).relative_to(root).as_posix())
             for name in filenames:
-                if name in MANIFEST_NAMES:
+                if name.lower() in MANIFEST_NAMES:
                     found.add((Path(dirpath) / name).relative_to(root).as_posix())
     except OSError as error:
         die(f"the repository tree could not be listed: {error}", 3)
-    return found
+    return found, links
 
 
 def interface_object(rel: str, data: dict) -> dict:
@@ -994,15 +1013,13 @@ def main() -> int:
         if rel not in declared:
             die(f"required icon manifest {rel} is not declared in MANIFESTS")
 
-    on_disk = discover_manifests(REPO_ROOT)  # M1
+    on_disk, links = discover_manifests(REPO_ROOT)  # M1
     for rel in sorted(on_disk | set(declared)):
         if any(part.lower() == COMPATIBILITY_DIRECTORY for part in rel.split("/")[:-1]):
             die(
                 f"manifest {rel!r} lies in a {COMPATIBILITY_DIRECTORY} directory; this gate "
-                "refuses a Codex compatibility manifest and does not read it: where the "
-                "root plugin.json carries extensions[\"com.openai\"] as an object, that "
-                "object replaces the whole compatibility manifest and the two are not "
-                "merged, so keep OpenAI settings in the root plugin.json"
+                "refuses every manifest there and does not read it, so keep OpenAI "
+                "settings in the root plugin.json"
             )
     for rel in sorted(on_disk - set(declared)):
         die(
@@ -1020,7 +1037,7 @@ def main() -> int:
     checked = 0
     for rel, data in loaded:
         fields = icon_fields(rel, data)
-        if fields and Path(rel).name == "marketplace.json":  # M3
+        if fields and Path(rel).name.lower() == "marketplace.json":  # M3
             die(
                 f"{rel} field {fields[0][0]}: an icon in a marketplace manifest is not "
                 "supported by this gate; the directory its path resolves against is "
@@ -1042,6 +1059,12 @@ def main() -> int:
         for field, icon in fields:
             check_icon(rel, field, icon, base, repo_root)
             checked += 1
+
+    for rel in sorted(links):  # M1
+        die(
+            f"directory {rel!r} is a symlink, which the tree walk does not follow; a "
+            "manifest behind it would not be seen, so remove the link"
+        )
 
     if checked == 0:  # M4 backstop
         die("no icon field was checked; the gate would be vacuous")

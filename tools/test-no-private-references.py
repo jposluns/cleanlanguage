@@ -120,7 +120,6 @@ EXEMPT = {
     ".baseline/card-fonts/Inter-ExtraBold.otf": BASELINE_PIN,
     ".baseline/card-fonts/Inter-Regular.otf": BASELINE_PIN,
     "site/assets/baseline/NOTICE.md": BASELINE_PIN,
-    "site/assets/baseline/baseline.css": BASELINE_PIN,
     "site/assets/baseline/fonts/dancing-script-wght-normal.ttf": BASELINE_PIN,
     "site/assets/baseline/fonts/jetbrains-mono-latin-wght-italic.woff2": BASELINE_PIN,
     "site/assets/baseline/fonts/jetbrains-mono-latin-wght-normal.woff2": BASELINE_PIN,
