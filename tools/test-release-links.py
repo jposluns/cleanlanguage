@@ -3465,6 +3465,24 @@ class WholePageTest(unittest.TestCase):
         with unittest.mock.patch.object(gate, "REPO_ROOT", self.root):
             self.assertIsNone(gate.staged_draft())
 
+    def test_a_refusal_of_the_generator_that_holds_a_line_feed_is_1_line(self):
+        # A link in a page source whose href holds a line feed resolves to no page, and the generator's refusal
+        # names the href. The gate, run as a process on the copy, prints that caught text as 1 line, the line feed
+        # as a backslash and n: exit 3, nothing on standard output and no traceback. Without the 1 line form of
+        # rendered_verify_page() the standard error has 2 lines.
+        source = self.root / "site-src/pages/license.html"
+        text = source.read_text(encoding="utf-8")
+        self.assertEqual(text.count("</h1>"), 1)
+        source.write_text(text.replace("</h1>", '</h1>\n<p><a href="{{base}}no\npe/">x</a></p>'), encoding="utf-8")
+        shutil.copyfile(MODULE_PATH, self.root / "tools/check-release-links.py")
+        result = subprocess.run([sys.executable, "-I", str(self.root / "tools/check-release-links.py")],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
+        self.assertEqual(result.stdout, "")
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(result.stderr, "check-release-links: tools/build-site.py could not render the verify "
+                                        "page: BuildError: license/: /no\\npe/ does not resolve inside /\n")
+
 
 class WorkflowPathsTest(unittest.TestCase):
     """The offline gate holds the verify page to the generator's render, so
@@ -7156,6 +7174,37 @@ class WriterGuardTest(unittest.TestCase):
                                           "would keep 1 and drop the other unseen")),
             ("no id member", alter('{"id": "demo", "path": "use/"', '{"path": "use/"',
                                    "the entry at position {number} has no id that is a nonempty string (found None)")),
+        ])
+
+    def test_an_input_that_ended_the_writer_in_a_traceback_or_in_2_lines_is_refused_in_1_line(self):
+        # A site-src/site.json with a member of 200,000 nested lists, on which json.loads() raises RecursionError,
+        # which is no ValueError: the writer refuses it in its own words. A .baseline/pin.toml with a key set to an
+        # integer of 5,000 digits, on which the TOML parser raises the ValueError of int(): the generator refuses
+        # it (Unreadable), and the writer reports that. Without either rule the run ends with that exception. A
+        # link in a page source whose href holds a line feed: the writer prints the generator's refusal, which
+        # names the href, as 1 line, the line feed as a backslash and n, where it printed 2 lines.
+        def nested() -> str:
+            path = self.root / "site-src/site.json"
+            text = path.read_text(encoding="utf-8")
+            self.assertTrue(text.startswith("{"))
+            path.write_text('{"deep": ' + "[" * 200000 + "]" * 200000 + ", " + text[1:], encoding="utf-8")
+            return "site-src/site.json could not be read: it is nested too deeply"
+
+        def pin() -> str:
+            path = self.root / ".baseline/pin.toml"
+            path.write_text("big = " + "1" * 5000 + "\n" + path.read_text(encoding="utf-8"), encoding="utf-8")
+            return ("the site pages could not be regenerated: .baseline/pin.toml holds a number that the TOML "
+                    "parser cannot convert")
+
+        def href() -> str:
+            self.replace_once("site-src/pages/license.html", "</h1>",
+                              '</h1>\n<p><a href="{{base}}no\npe/">x</a></p>')
+            return "the site pages could not be regenerated: license/: /no\\npe/ does not resolve inside /"
+
+        self.assert_refused_unchanged([
+            ("a member of 200,000 nested lists", nested),
+            ("an integer of 5,000 digits in the pin", pin),
+            ("a href with a line feed", href),
         ])
 
 

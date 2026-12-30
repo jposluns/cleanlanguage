@@ -62,6 +62,7 @@ import ast
 import hashlib
 import html
 import importlib.util
+import io
 import itertools
 import json
 import os
@@ -3286,15 +3287,36 @@ def read_only_output(root: Path) -> None:
     page.chmod(0o444)
 
 
-def unwritable_stale(root: Path) -> None:
-    """Stage the copy at /draft/ and put a file that no page list names at site/draft/old/stale.html, in a folder
-    that may be listed and searched and not written to, so that a build there finds the stale file and cannot remove
-    it. check_input_refusals() gives the folder its mode back before the copy is removed."""
+def unwritable_stale(root: Path, name: str = "stale.html") -> None:
+    """Stage the copy at /draft/ and put a file that no page list names at site/draft/old/stale.html, or under
+    ``name`` there, in a folder that may be listed and searched and not written to, so that a build there finds the
+    stale file and cannot remove it. check_input_refusals() gives the folder its mode back before the copy is
+    removed."""
     staged(root)
     folder = root / "site/draft/old"
     folder.mkdir(parents=True)
-    (folder / "stale.html").write_bytes(b"")
+    (folder / name).write_bytes(b"")
     folder.chmod(0o555)
+
+
+def outside_root_file(root: Path) -> None:
+    """Add /../site-src/README.md, a file of the copy outside site/, to root_allowlist in the copy's
+    site-src/site.json and a link to it after the h1 of the licence page's source."""
+    config = json.loads((root / "site-src/site.json").read_text(encoding="utf-8"))
+    set_config(root, root_allowlist=config["root_allowlist"] + ["/../site-src/README.md"])
+    edit(root, "site-src/pages/license.html", "</h1>", '</h1>\n<p><a href="/../site-src/README.md">Outside</a></p>')
+
+
+# The version of the committed site-src/release.json, for the row that ends it in a line feed.
+RELEASE_VERSION = json.loads((REPO_ROOT / "site-src/release.json").read_text(encoding="utf-8"))["version"]
+# The words of the refusal of a root_allowlist entry outside its form (root_file_problem), after the entry.
+ROOT_FILE_WORDS = ("is not a slash and then names joined by single slashes, none empty and none . or .., with no "
+                   "backslash, percent sign, question mark or number sign and no character that is not printable")
+# Entries of root_allowlist outside that form, as (name, entry): .. as a name, a doubled slash, a backslash, a
+# percent-encoded dot and an empty last name.
+REFUSED_ROOT_FILES = (("the name ..", "/downloads/../x.md"), ("a doubled slash", "/downloads//x.md"),
+                      ("a backslash", "/downloads\\x.md"), ("a percent-encoded dot", "/downloads/%2e%2e/x.md"),
+                      ("an empty last name", "/downloads/"))
 
 
 # The words of the refusal of a path outside the form of a page path (page_path_problem), before the path it found.
@@ -3318,7 +3340,9 @@ NAV_HIDDEN_UNLINKED_WORDS = "has a nav_hidden on a page that nav does not name"
 BASELINE_PATH_WORDS = ("has a path that is assets/baseline/ or lies below it, the folder of the pinned baseline "
                        "files, where no page is built")
 # Each input that the generator refuses before it renders a page, as (name, change to the copy, arguments, exit,
-# words of its refusal): the page list of site-src/site.json (page_entry_problems, with the form of each path and
+# words of its refusal). Where the words hold a value as repr() gives it, each backslash of that form stands twice,
+# as say() writes it, so the 2 of a backslash in a path are 4 and \xa0 has 2. The rows hold: the page list of
+# site-src/site.json (page_entry_problems, with the form of each path and
 # source by path_form_problem, the form of a page path by page_path_problem, the folder of the pinned baseline
 # files by baseline_path_problem and a nav_hidden member by nav_hidden_problem), a nav_hidden member on a page that
 # nav does not name (build), a member name written twice in a
@@ -3327,7 +3351,10 @@ BASELINE_PATH_WORDS = ("has a path that is assets/baseline/ or lies below it, th
 # names no day, a member of site-src/site.json that is not of the type the build reads it as (config_type_problem),
 # such a character written as a character reference in a string of site-src/site.json, a decimal character reference
 # there of more than 640 digits (read_references), a JSON or TOML input nested
-# too deeply (read_json, load_pin), a Version: line of SKILL.md that a line feed does not end or start
+# too deeply (read_json, load_pin), a number of .baseline/pin.toml that the parser cannot convert (load_pin), a
+# version, checksum or base that ends in a line feed (load_pin, load_release, out_dir_for), an entry of
+# root_allowlist outside its form (root_file_problem), a Version: line of SKILL.md that a line feed does not end
+# or start
 # (skill_version), a download whose size the build reads that is a symbolic link or absent (file_kb), and a hosted
 # zip whose bytes cannot be read (file_sha256). Each case changes 1 thing in a copy that builds unchanged
 # (check_input_refusals builds it first) and names the words of its own refusal, so with its rule removed the case
@@ -3404,7 +3431,7 @@ INPUT_REFUSALS = (
         ("--check",), 3, "which a reader cannot see, in the value of the member 'title' of the entry at position 1 of "
                          "the member 'pages'; "),
     ("a zero width space in a member name", lambda root: set_config(root, **{"tl\u200bd": ".ai"}),
-        ("--check",), 3, "which a reader cannot see, in the member name 'tl\\u200bd' of the outermost object; "),
+        ("--check",), 3, "which a reader cannot see, in the member name 'tl\\\\u200bd' of the outermost object; "),
     # The form of a page path and of a page source (path_form_problem). Each second entry has an id of its own and
     # a path that no other entry writes, so the duplicate rules do not refuse it first.
     ("a page path with a dot segment", add_page(id="copy", path="./use/"),
@@ -3418,7 +3445,7 @@ INPUT_REFUSALS = (
     ("a page path that is absolute", add_page(id="copy", path="/copy/"),
         ("--check",), 3, "has a path that is absolute (found '/copy/')"),
     ("a page path with a backslash", add_page(id="copy", path="copy\\index.html"),
-        ("--check",), 3, "has a path that holds a backslash (found 'copy\\\\index.html')"),
+        ("--check",), 3, "has a path that holds a backslash (found 'copy\\\\\\\\index.html')"),
     ("a page source with a dot segment", lambda root: set_page(root, "demo", source="./demo.html"),
         ("--check",), 3, "has a source that holds the . segment (found './demo.html')"),
     ("a page source with a dot-dot segment", lambda root: set_page(root, "demo", source="../pages/demo.html"),
@@ -3428,7 +3455,7 @@ INPUT_REFUSALS = (
     ("a page source that is absolute", lambda root: set_page(root, "demo", source="/demo.html"),
         ("--check",), 3, "has a source that is absolute (found '/demo.html')"),
     ("a page source with a backslash", lambda root: set_page(root, "demo", source="pages\\demo.html"),
-        ("--check",), 3, "has a source that holds a backslash (found 'pages\\\\demo.html')"),
+        ("--check",), 3, "has a source that holds a backslash (found 'pages\\\\\\\\demo.html')"),
     # The form of a page path alone (page_path_problem): path_form_problem passes each of these paths.
     *((f"a page path outside the form of a page path, {path!r}", add_page(id="copy", path=path),
        ("--check",), 3, f"{PATH_FORM_WORDS} (found {path!r})") for path in REFUSED_PATH_FORMS),
@@ -3455,7 +3482,7 @@ INPUT_REFUSALS = (
     ("a nav_hidden of spaces alone", lambda root: set_page(root, "demo", nav_hidden="   "),
         ("--check",), 3, f"{NAV_HIDDEN_BLANK_WORDS} (found '   ')"),
     ("a nav_hidden of a no-break space alone", lambda root: set_page(root, "demo", nav_hidden="\u00a0"),
-        ("--check",), 3, f"{NAV_HIDDEN_BLANK_WORDS} (found '\\xa0')"),
+        ("--check",), 3, f"{NAV_HIDDEN_BLANK_WORDS} (found '\\\\xa0')"),
     # The member is read on every entry that has it, also on a page that the bar does not link, so the refusal names
     # no bar link of the page itself.
     ("a nav_hidden that is true on a page outside the bar", lambda root: set_page(root, "verify", nav_hidden=True),
@@ -3469,7 +3496,7 @@ INPUT_REFUSALS = (
         ("--check",), 3, f"{NAV_HIDDEN_EDGE_WORDS} (found 'CleanLanguage ')"),
     ("a nav_hidden that ends with a no-break space",
         lambda root: set_page(root, "demo", nav_hidden="CleanLanguage\u00a0"),
-        ("--check",), 3, f"{NAV_HIDDEN_EDGE_WORDS} (found 'CleanLanguage\\xa0')"),
+        ("--check",), 3, f"{NAV_HIDDEN_EDGE_WORDS} (found 'CleanLanguage\\\\xa0')"),
     # A member that nav_hidden_problem passes, on a page that nav does not name. Without the rule the copy builds
     # as the unchanged copy does, and --check exits 1.
     ("a nav_hidden on a page outside the bar", lambda root: set_page(root, "verify", nav_hidden="CleanLanguage"),
@@ -3618,21 +3645,63 @@ INPUT_REFUSALS = (
     ("a hosted zip that cannot be read", unreadable_zip,
         ("--out", "out"), 3, "build-site: site/downloads/cleanlanguage-9.8.7.zip could not be read: PermissionError "
                              "(Permission denied)\n"),
+    # A key of .baseline/pin.toml set to an integer of 5,000 digits, more than int() converts at its default limit:
+    # the TOML parser raises the ValueError of int(), which is neither a TOMLDecodeError nor a RecursionError.
+    # Without the rule the build ends in a traceback with exit 1.
+    ("an integer of 5,000 digits in .baseline/pin.toml",
+        lambda root: (root / ".baseline/pin.toml").write_text(
+            "big = " + "1" * 5000 + "\n" + (root / ".baseline/pin.toml").read_text(encoding="utf-8"),
+            encoding="utf-8"),
+        ("--check",), 3, "build-site: .baseline/pin.toml holds a number that the TOML parser cannot convert\n"),
+    # A value that ends in a line feed, which a pattern that ends in $ passes under re.match(): each is matched
+    # whole. Without the rule the pin version goes into each ?v= token and the page is refused in other words; the
+    # release version and tag reach the line on SKILL.md, which then has 2 lines; the checksum goes into the pages,
+    # which then differ from the committed ones, with nothing on the standard error; and the base is refused by the
+    # rule on characters of site-src/site.json, in other words.
+    ("a version of .baseline/pin.toml that ends in a line feed",
+        lambda root: edit(root, ".baseline/pin.toml", f'version = "{BASELINE}"', f'version = "{BASELINE}\\n"'),
+        ("--check",), 3, "build-site: .baseline/pin.toml version is not X.Y.Z\n"),
+    ("a version and tag of site-src/release.json that end in a line feed",
+        lambda root: set_release(root, version=RELEASE_VERSION + "\n", tag=f"v{RELEASE_VERSION}\n"),
+        ("--check",), 3, f"build-site: site-src/release.json version '{RELEASE_VERSION}\\\\n' is not X.Y.Z\n"),
+    ("a checksum of site-src/release.json that ends in a line feed",
+        lambda root: set_release(root, checksum="5" * 64 + "\n"),
+        ("--check",), 1, "build-site: site-src/release.json checksum is not a 64 character lower-case SHA-256\n"),
+    ("a base that ends in a line feed", lambda root: set_config(root, base="/draft/\n"),
+        ("--out", "out"), 3, "build-site: base '/draft/\\\\n' must be / or a single folder such as /draft/\n"),
+    # An entry of root_allowlist outside the form of root_file_problem(), refused when the list is read, with a
+    # link to it or without one. The line holds the entry as repr() gives it and as the generator's say() writes
+    # it, each backslash twice. Without the rule each of the 5 copies builds, since no link names its entry, and
+    # the sixth builds too, a false build: its link resolves to site-src/README.md, a file outside site/.
+    *((f"a root_allowlist entry with {name}",
+       (lambda entry: lambda root: set_config(
+           root, root_allowlist=json.loads((root / "site-src/site.json").read_text(encoding="utf-8"))[
+               "root_allowlist"] + [entry]))(entry),
+       ("--out", "out"), 3,
+       "build-site: site-src/site.json root_allowlist entry " + repr(entry).replace("\\", "\\\\")
+       + f" {ROOT_FILE_WORDS}\n")
+      for name, entry in REFUSED_ROOT_FILES),
+    ("a root_allowlist entry that leaves site/, with a link to it from a page", outside_root_file,
+        ("--out", "out"), 3, f"build-site: site-src/site.json root_allowlist entry '/../site-src/README.md' "
+                             f"{ROOT_FILE_WORDS}\n"),
 )
 # Each refusal while the generator renders the pages or after it, in the form of INPUT_REFUSALS: a character of the
 # set of unseen_character() in a page source, as written or as a character reference, a numeric reference by its
-# number, and a decimal reference of more than 640 digits, in the source as committed (build, read_references) or
+# number, each of the 2 whole lines with the line of the source, which is the fourth, and a decimal reference of
+# more than 640 digits, in the source as committed (build, read_references) or
 # once a token completes it (PageScan.feed); an allowlisted root
 # file that a link names and that is absent, a symbolic link, a folder or in a folder that cannot be searched
 # (resolve_links, through held()); an output file that cannot be opened for writing and a stale file in a folder
-# that cannot be written to (main); and an entry where a
+# that cannot be written to (main); a line feed in the href of a link and in the name of such a stale file, each
+# held in 1 line (say); and an entry where a
 # build writes an output, or in a folder that it lists for stale files, that is a symbolic link, a folder or a
 # named pipe, named below the root (require_output_path, existing_files). As root the first
-# folder can be searched, that file can be written and the stale file can be removed, so those 3 cases fail.
+# folder can be searched, that file can be written and each stale file can be removed, so those 4 cases fail.
 BUILD_REFUSALS = (
     ("a zero width space in a page source", lambda root: edit(root, "site-src/pages/license.html", "</h1>", "\u200b</h1>"),
         ("--out", "out"), 1, "build-site: license.html: the page source holds the character U+200B (general category "
-                             "Cf), which a reader cannot see, as written or as a character reference\n"),
+                             "Cf), which a reader cannot see, as written or as a character reference, first at "
+                             "line 4\n"),
     ("a soft hyphen written as a character reference in a page source",
         lambda root: edit(root, "site-src/pages/license.html", "</h1>", "&shy;</h1>"),
         ("--out", "out"), 1, "license.html: the page source holds the character U+00AD (general category Cf)"),
@@ -3643,7 +3712,8 @@ BUILD_REFUSALS = (
     ("a control character written as a decimal character reference in a page source",
         lambda root: edit(root, "site-src/pages/license.html", "</h1>", "&#1;</h1>"),
         ("--out", "out"), 1, "build-site: license.html: the page source holds the character U+0001 (general category "
-                             "Cc), which a reader cannot see, as written or as a character reference\n"),
+                             "Cc), which a reader cannot see, as written or as a character reference, first at "
+                             "line 4\n"),
     ("a line tabulation written as a decimal character reference with no semicolon in a page source",
         lambda root: edit(root, "site-src/pages/license.html", "</h1>", "&#11</h1>"),
         ("--out", "out"), 1, "license.html: the page source holds the character U+000B (general category Cc)"),
@@ -3711,6 +3781,17 @@ BUILD_REFUSALS = (
     ("a symbolic link in a staged output folder", stale_link,
         (), 3, "build-site: site/draft/stale.html is not a regular file; a symbolic link or other entry is refused "
                "under the output folder\n"),
+    # A line feed in what a line names: the href of a link that does not resolve, and the name of a stale file
+    # that cannot be removed. Each line holds it as a backslash and n. Without the rule of say() the standard
+    # error has 2 lines. As root the stale file can be removed, so that case fails.
+    ("a link whose href holds a line feed in a page source",
+        lambda root: edit(root, "site-src/pages/license.html", "</h1>",
+                          '</h1>\n<p><a href="{{base}}no\npe/">x</a></p>'),
+        ("--out", "out"), 1, "build-site: license/: /no\\npe/ does not resolve inside /\n"),
+    ("a stale file whose name holds a line feed, in a folder that cannot be written to",
+        lambda root: unwritable_stale(root, "sta\nle.html"),
+        (), 3, "build-site: site/draft/old/sta\\nle.html could not be removed: PermissionError (Permission "
+               "denied)\n"),
 )
 # Each state that the generator builds, as (name, change to the copy, arguments), with out for a folder of the case's
 # own. The first 5 hold that config_type_problem() judges a member only where the build reads it; without that each
@@ -3726,7 +3807,9 @@ BUILD_REFUSALS = (
 # digits refuses both. Then the member of 63
 # nested lists, which with the object is MAX_JSON_DEPTH levels. The next 3 hold that read_text() gives a CRLF and a
 # lone carriage return as a line feed: both build in a page source, and a carriage return before the Version: line
-# of SKILL.md starts that line. The last builds into the copy's site/, and its output names no absolute path.
+# of SKILL.md starts that line. The next holds an entry of root_allowlist that root_file_problem() passes, in a
+# folder of its own with its file there and a link to it. The last builds into the copy's site/, and its output
+# names no absolute path.
 INPUT_PASSES = (
     ("a description of null on a noindex page",
         lambda root: edit(root, "site-src/site.json", '"noindex": true,\n     "description": ""',
@@ -3767,6 +3850,9 @@ INPUT_PASSES = (
         lambda root: (root / "site-src/pages/license.html").write_bytes(
             (root / "site-src/pages/license.html").read_bytes().replace(b"\n", b"\r")), ("--out", "out")),
     ("a lone carriage return before the Version: line of SKILL.md", version_line("notes\r", ""), ("--out", "out")),
+    ("an allowlisted root file in a folder of its own, with a link to it",
+        held(lambda folder: (folder.mkdir(), (folder / "x.md").write_text("x\n", encoding="utf-8"))),
+        ("--out", "out")),
     ("a build into the copy's site/", lambda root: None, ()),
 )
 
@@ -3899,10 +3985,13 @@ def check_parser_entrances(failures: list[str]) -> int:
     that entrance fail. A PageScan takes its text in 1 call of feed(): a second call on the same object is refused
     in its own words, here with a text in each call that holds no reference and that the parser reads without a
     fault, so that the refusal is that of the second call alone. Without that rule the case passes both calls on
-    to the parser and fails. 1 case more holds that the call is refused before the parser reads its text: the
+    to the parser and fails. 1 case more holds that the call is refused, and before the parser reads its text: the
     position of the parser, as getpos() gives it, is after the refused call where the first call left it. A copy
     that gives the text of the second call to the parser and then refuses it passes the other 6 cases and fails
-    this one. 7 cases."""
+    this one. 2 cases more hold that the rule counts calls and not text: after a refused second call a third is
+    refused too, and after a first call with an empty text a call with a text is refused. A copy that forgets the
+    first call once it has refused one, or that counts a call only when it brings a text, fails 1 of them.
+    9 cases."""
     reference = "&#" + "0" * 639 + "65;"
     words = "a decimal character reference of 641 digits, more than the 640 that the build gives a parser of a page"
     config = json.loads((REPO_ROOT / "site-src/site.json").read_text(encoding="utf-8"))
@@ -3922,9 +4011,27 @@ def check_parser_entrances(failures: list[str]) -> int:
             scan.feed("<p>b</p>")
         except LOADED.BuildError:
             pass
+        else:
+            raise AssertionError("the second call of feed() was not refused")
         if scan.getpos() != left:
             raise AssertionError(f"the parser read the text of the second call, from {left} to {scan.getpos()}")
 
+    def third_call() -> None:
+        scan = LOADED.PageScan("case.html: the page")
+        scan.feed("<p>a</p>")
+        try:
+            scan.feed("<p>b</p>")
+        except LOADED.BuildError:
+            pass
+        scan.feed("<p>c</p>")
+
+    def call_after_empty_text() -> None:
+        scan = LOADED.PageScan("case.html: the page")
+        scan.feed("")
+        scan.feed("<p>a</p>")
+
+    refused = ("BuildError: case.html: the page is given to its PageScan in a second call of feed(); a PageScan "
+               "takes its text in 1 call")
     cases = (
         ("rail_pin()", lambda: LOADED.rail_pin(f"<p>{reference}</p>", "case.html"),
             f"BuildError: case.html: the page source with its tokens written in holds {words}"),
@@ -3936,10 +4043,10 @@ def check_parser_entrances(failures: list[str]) -> int:
             f"BuildError: license.html: the page holds {words}"),
         ("scripting_off()", lambda: LOADED.scripting_off(f"<p>{reference}</p>", "case.html: the page"),
             f"BuildError: case.html: the page holds {words}"),
-        ("a PageScan that gets a text in each of 2 calls of feed()", in_2_calls,
-            "BuildError: case.html: the page is given to its PageScan in a second call of feed(); a PageScan takes "
-            "its text in 1 call"),
+        ("a PageScan that gets a text in each of 2 calls of feed()", in_2_calls, refused),
         ("a second call of feed() that is refused before the parser reads its text", second_call_unread, "passed"),
+        ("a third call of feed() after a refused second call", third_call, refused),
+        ("a call of feed() with a text after a call with an empty text", call_after_empty_text, refused),
         ("html5_readings()", lambda: LOADED.html5_readings(f"<p>{reference}</p>", VENDOR),
             f"VendorError: the page holds {words}"),
     )
@@ -3992,6 +4099,243 @@ def check_config_override(failures: list[str]) -> int:
             if result != wanted:
                 failures.append(f"site.json override '{name}': {result}, expected {wanted}")
     return 4
+
+
+# What line_text() of the generator gives for a text, as (name, text, the line): each character at which a line can
+# break, a byte that is no UTF-8 as Python holds it in a file name, the backslash, which is written first so that
+# a name with a backslash and n differs from one with a line feed, a control character, a format character, a
+# character above U+FFFF that is not printable, a lone surrogate that stands for no byte, a no-break space, and
+# printable text outside ASCII, which stays.
+LINE_TEXTS = (
+    ("a line feed", "a\nb", "a\\nb"),
+    ("a carriage return", "a\rb", "a\\rb"),
+    ("a line tabulation", "a\x0bb", "a\\x0bb"),
+    ("a form feed", "a\x0cb", "a\\x0cb"),
+    ("U+0085", "a\u0085b", "a\\u0085b"),
+    ("U+2028", "a\u2028b", "a\\u2028b"),
+    ("U+2029", "a\u2029b", "a\\u2029b"),
+    ("a byte that is no UTF-8", "a\udcffb", "a\\xffb"),
+    ("the byte 0x85, which is not U+0085", "a\udc85b", "a\\x85b"),
+    ("a backslash followed by n", "a\\nb", "a\\\\nb"),
+    ("a backslash before a line feed", "a\\\nb", "a\\\\\\nb"),
+    ("a tab", "a\tb", "a\\tb"),
+    ("a NUL", "a\x00b", "a\\x00b"),
+    ("a zero width space", "a\u200bb", "a\\u200bb"),
+    ("a tag character above U+FFFF", "a\U000e0001b", "a\\U000e0001b"),
+    ("a lone surrogate that stands for no byte", "a\ud800b", "a\\ud800b"),
+    ("a no-break space", "a\u00a0b", "a\\u00a0b"),
+    ("printable text outside ASCII", "caf\u00e9 \u4e2d\u6587 \u00df", "caf\u00e9 \u4e2d\u6587 \u00df"),
+    ("plain ASCII", "site/about/index.html is missing; run tools/build-site.py",
+        "site/about/index.html is missing; run tools/build-site.py"),
+)
+# What say() of the generator writes for 1 text to a stream of each encoding, as (encoding, the bytes): a
+# character that the encoding cannot take goes out as an escape.
+SAID_TEXT = "caf\u00e9 \u4e2d"
+SAID_BYTES = (("ascii", b"caf\\xe9 \\u4e2d\n"), ("latin-1", b"caf\xe9 \\u4e2d\n"),
+              ("utf-8", "caf\u00e9 \u4e2d\n".encode("utf-8")))
+# The words of the generator's refusal of a symbolic link under site/, after its name.
+LINK_WORDS = b" is not a regular file; a symbolic link or other entry is refused under the output folder\n"
+# 1 row for each class of name that a line of the generator must hold as 1 line: (name, the bytes of the name of a
+# symbolic link put under the copy's site/, the bytes that the line holds for it). --check refuses each with exit
+# 3, nothing on the standard output and, on the standard error, exactly build-site: site/, those bytes and
+# LINK_WORDS. Without the rule of say() the first gives 2 lines, the second the surrogate as Python escapes it on
+# the standard error, the third the 3 bytes of U+2028 and the fourth 1 backslash, the same line as the first
+# would then need.
+LINE_ROWS = (
+    ("a line feed", b"li\nnk.html", b"li\\nnk.html"),
+    ("a byte that is no UTF-8", b"li\xffnk.html", b"li\\xffnk.html"),
+    ("U+2028", "li\u2028nk.html".encode("utf-8"), b"li\\u2028nk.html"),
+    ("a backslash followed by n", b"li\\nnk.html", b"li\\\\nnk.html"),
+)
+# Changes to the generator's source for each of which stream_writes() must give a problem, as (form, anchor or
+# None, replacement or the code appended).
+SAY_CALL = '        say(f"wrote {len(outputs)} files'
+STREAM_FORMS = (
+    ("a print outside say()", SAY_CALL, SAY_CALL.replace("say(", "print(")),
+    ("a write to the standard error in another function", None,
+     "\ndef other():\n    sys.stderr" + ".write('x')\n"),
+    ("the standard output imported by name", None, "\nfrom sys import std" + "out\n"),
+    ("a write to a file descriptor", None, "\ndef other():\n    os.wr" + "ite(2, b'x')\n"),
+    ("print bound to another name", None, "\necho = pr" + "int\n"),
+    ("a stream reached by getattr()", None, "\ndef other():\n    getattr(sys, 'std" + "err')\n"),
+    ("sys bound to another name", None, "\nstreams = sys\n"),
+    ("a second def of say()", None, "\ndef say(text, error=False):\n    pass\n"),
+)
+STREAM_NAMES = ("stdout", "stderr", "__stdout__", "__stderr__")
+
+
+def stream_writes(source: str) -> list[str]:
+    """The places where ``source``, the text of the generator, prints or reaches a stream outside its say(): the
+    name print; a name, an imported name or a whole string that is 1 of STREAM_NAMES; such an attribute of the
+    name sys; the name sys used other than as what an attribute is read from, as in an assignment to another name
+    or as an argument; and an attribute write or writelines of anything. Each is read from the syntax tree, so
+    that the text of a comment or of a docstring and the program of the parser child, which is a string, are not
+    read, and the stdout and stderr of the finished child, attributes of its result, are passed. Also a problem
+    when say is not bound exactly once at the top level, by a def. It reads names as the source shows them: a
+    stream reached through a name built at run time is not found."""
+    tree = ast.parse(source)
+    writers = [node for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+               and node.name == "say"]
+    bound = [node for node in ast.walk(tree)
+             if (isinstance(node, ast.Name) and node.id == "say" and isinstance(node.ctx, ast.Store))
+             or (isinstance(node, ast.alias) and (node.asname or node.name) == "say")]
+    if len(writers) != 1 or not isinstance(writers[0], ast.FunctionDef) or bound:
+        return ["say is not bound exactly once at the top level, by a def"]
+    inside = {id(node) for node in ast.walk(writers[0])}
+    read_from = {id(node.value) for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
+    found = []
+    for node in ast.walk(tree):
+        if id(node) in inside:
+            continue
+        if isinstance(node, ast.Name) and node.id in ("print", *STREAM_NAMES):
+            found.append(f"line {node.lineno}: the name {node.id}")
+        elif isinstance(node, ast.Name) and node.id == "sys" and id(node) not in read_from:
+            found.append(f"line {node.lineno}: the name sys, used other than for an attribute of it")
+        elif isinstance(node, ast.Attribute) and (node.attr in ("write", "writelines") or (
+                node.attr in STREAM_NAMES and isinstance(node.value, ast.Name) and node.value.id == "sys")):
+            found.append(f"line {node.lineno}: the attribute {node.attr}")
+        elif isinstance(node, ast.alias) and node.name.split(".")[-1] in ("print", *STREAM_NAMES):
+            found.append(f"line {node.lineno}: the import of {node.name}")
+        elif isinstance(node, ast.Constant) and node.value in STREAM_NAMES:
+            found.append(f"line {node.lineno}: the string {node.value}")
+    return found
+
+
+def check_line_writer(failures: list[str]) -> int:
+    """Every line of the generator goes out through its say(), as 1 line. The source of the generator gives
+    stream_writes() no problem, and each change of STREAM_FORMS gives one, so a print or a write to a stream that
+    is added outside say() fails here. line_text() gives each text of LINE_TEXTS its line exactly. say() writes
+    SAID_TEXT to the standard output in each encoding of SAID_BYTES as those bytes, with no UnicodeEncodeError,
+    writes with error to the standard error alone, and writes to a stream that names no encoding. Each row of
+    LINE_ROWS, run as a process on a copy with the output read as bytes, gives exit 3 and exactly its 1 line. 1
+    row more holds a regular file whose name holds the byte 0xFF, under the site/ of a copy that also holds the
+    committed pages: --check lists it in 1 line after the heading on the standard output, with nothing on the
+    standard error, where without the rule it ends in a traceback in a UTF-8 locale other than the C locale."""
+    source = GENERATOR.read_text(encoding="utf-8")
+    problems = stream_writes(source)
+    if problems:
+        failures.append(f"line writer: the generator prints or reaches a stream outside say() ({'; '.join(problems)})")
+    ran = 1
+    for form, anchor, replacement in STREAM_FORMS:
+        ran += 1
+        if anchor is not None and source.count(anchor) != 1:
+            failures.append(f"line writer, {form}: the anchor occurs {source.count(anchor)} times, expected 1")
+        elif not stream_writes(source.replace(anchor, replacement) if anchor is not None else source + replacement):
+            failures.append(f"line writer, {form}: stream_writes() found no problem")
+    for name, text, wanted in LINE_TEXTS:
+        ran += 1
+        found = LOADED.line_text(text)
+        if found != wanted:
+            failures.append(f"line writer, the line of {name}: {ascii(found)}, expected {ascii(wanted)}")
+
+    def said(encoding: str | None, error: bool) -> tuple[bytes, bytes]:
+        """What say() writes for SAID_TEXT to a standard output and a standard error of this encoding, or, with
+        None, to 2 streams that name no encoding, as UTF-8."""
+        saved = sys.stdout, sys.stderr
+        raw = io.BytesIO(), io.BytesIO()
+        if encoding is None:
+            sys.stdout, sys.stderr = streams = io.StringIO(), io.StringIO()
+        else:
+            sys.stdout, sys.stderr = streams = tuple(
+                io.TextIOWrapper(buffer, encoding=encoding, errors="strict", newline="\n") for buffer in raw)
+        try:
+            LOADED.say(SAID_TEXT, error=error)
+            for stream in streams:
+                stream.flush()
+        finally:
+            sys.stdout, sys.stderr = saved
+        if encoding is None:
+            return tuple(stream.getvalue().encode("utf-8") for stream in streams)
+        return raw[0].getvalue(), raw[1].getvalue()
+
+    for encoding, wanted in SAID_BYTES:
+        for error in (False, True):
+            ran += 1
+            try:
+                found = said(encoding, error)
+            except Exception as failure:  # noqa: BLE001 - any failure of say() is the failure of the case
+                failures.append(f"line writer, say() on {encoding}{' with error' if error else ''}: "
+                                f"{type(failure).__name__} ({str(failure)[:120]})")
+                continue
+            if found != ((b"", wanted) if error else (wanted, b"")):
+                failures.append(f"line writer, say() on {encoding}{' with error' if error else ''}: wrote {found!r}, "
+                                f"expected {wanted!r} on the standard {'error' if error else 'output'} alone")
+    ran += 1
+    if said(None, False) != (SAID_BYTES[-1][1], b""):
+        failures.append("line writer, say() on a stream that names no encoding: the text is not written as it is")
+    rows = [(f"a symbolic link under site/ whose name holds {name}", written, True, 3, b"",
+             b"build-site: site/" + shown + LINK_WORDS) for name, written, shown in LINE_ROWS]
+    rows.append(("a file under site/ whose name holds the byte 0xFF", b"x\xff.html", False, 1,
+                 b"Generated site problems found:\n  - site/x\\xff.html is not generated or listed in static_files; "
+                 b"remove it or add it to the sources\n", b""))
+    for name, written, link, status, stdout, stderr in rows:
+        ran += 1
+        with tempfile.TemporaryDirectory() as scratch:
+            root = make_root(Path(scratch))
+            path = os.fsencode(root / "site") + b"/" + written
+            if link:
+                os.symlink(b"robots.txt", path)
+            else:
+                shutil.copytree(REPO_ROOT / "site", root / "site", dirs_exist_ok=True)
+                with open(path, "wb"):
+                    pass
+            result = subprocess.run([sys.executable, "-I", str(GENERATOR), "--root", str(root), "--check"],
+                                    capture_output=True)
+            if (result.returncode, result.stdout, result.stderr) != (status, stdout, stderr):
+                failures.append(f"line writer, {name}: exit {result.returncode} with {result.stdout[:300]!r} and "
+                                f"{result.stderr[-300:]!r}, expected {status} with {stdout!r} and {stderr!r}")
+    return ran
+
+
+# What root_file_problem() of the generator gives for an entry of root_allowlist, as (entry, whether it is passed).
+# The first 3 are passed: a file in a folder, as each committed entry is, one 2 folders down and one directly
+# below site/. The others are refused: the 5 of REFUSED_ROOT_FILES, then . as a name, no slash at the start, the
+# slash alone, a query, a fragment, a line feed, U+2028 and a no-break space.
+ROOT_FILE_FORMS = (
+    ("/downloads/cleanlanguage-instructions.md", True), ("/held/deep/x.md", True), ("/x.md", True),
+    *((entry, False) for _, entry in REFUSED_ROOT_FILES),
+    ("/downloads/./x.md", False), ("downloads/x.md", False), ("/", False), ("/downloads/x.md?q=1", False),
+    ("/downloads/x.md#top", False), ("/downloads/x\ny.md", False), ("/downloads/x\u2028y.md", False),
+    ("/downloads/x\u00a0y.md", False),
+)
+
+
+def check_root_files(failures: list[str]) -> int:
+    """root_file_problem() of the generator passes or refuses each entry of ROOT_FILE_FORMS, and each entry of the
+    committed root_allowlist is passed. 2 cases more hold the rule where a link is resolved, with a list that
+    build() did not read: resolve_links() given a root_allowlist with /../site-src/README.md, a file of this
+    repository outside site/, and a link to it raises BuildError in the words of the rule, where without the rule
+    there it reads that file and passes; and given the first committed entry and a link to it, it passes."""
+    for entry, passed in ROOT_FILE_FORMS:
+        found = LOADED.root_file_problem(entry)
+        if (found is None) != passed or found not in (None, ROOT_FILE_WORDS):
+            failures.append(f"root files, {entry!r}: {found!r}, expected {'None' if passed else ROOT_FILE_WORDS!r}")
+    committed = json.loads((REPO_ROOT / "site-src/site.json").read_text(encoding="utf-8"))["root_allowlist"]
+    refused = [entry for entry in committed if LOADED.root_file_problem(entry) is not None]
+    if refused or not committed:
+        failures.append(f"root files: the committed root_allowlist is empty or holds entries outside the form "
+                        f"({refused})")
+
+    def resolved(entry: str) -> str:
+        scan = LOADED.PageScan("case.html: the page")
+        scan.links.append(("a", entry))
+        try:
+            LOADED.resolve_links(REPO_ROOT, Path("site"), "/", {"root_allowlist": [entry], "pinned": set()}, {},
+                                 {"case/": scan})
+        except Exception as error:  # noqa: BLE001 - any failure is named as the result of the case
+            return f"{type(error).__name__}: {str(error)[:300]}"
+        return "passed"
+
+    outside = "/../site-src/README.md"
+    for name, entry, wanted in (
+        ("a link to an entry that leaves site/", outside,
+            f"BuildError: case/: allowlisted root file {outside} {ROOT_FILE_WORDS}"),
+        ("a link to a committed entry", committed[0] if committed else "", "passed"),
+    ):
+        found = resolved(entry)
+        if found != wanted:
+            failures.append(f"root files, {name}: {found}, expected {wanted}")
+    return len(ROOT_FILE_FORMS) + 3
 
 
 def page_entries(*paths: str) -> list[dict]:
@@ -4543,9 +4887,9 @@ def moved_page_problems(lines: list[str], paths: list[str]) -> list[str]:
     as str.split() parts the line, and that line is the path, a space, a slash and the page path, a space and 301.
     Also a problem for each page path of MOVED_PAGES that ``paths``, the page paths of site-src/site.json, does not
     hold. It reads the lines, not a host that serves them, and of each line only its first field: a line whose
-    first field is none of those paths is not read. So a rule with a splat, such as /* or /demo/*, that stands
-    before the 6 lines gives no problem, though a host that takes the first rule that matches would send those
-    paths by it."""
+    first field is none of those paths is not read. So a rule with a splat that stands before the 6 lines gives
+    no problem, though a host that takes the first rule that matches would send by it each of the 6 paths that
+    the rule matches: all 6 for /*, and 1 of them, /demo/, for /demo/*."""
     problems = []
     for earlier, page in MOVED_PAGES:
         if page not in paths:
@@ -6922,9 +7266,10 @@ GUARD_REFUSALS = (
        f"scripting off: {name}; scripting on: {name}")
       for name in ("oai-searchbot", "claude-searchbot", "google-cloudvertexbot", "googleother", "mediapartners-google",
                    "yeti", "archive.org_bot", "examplecrawler", "example_bot", "Example-Crawler")),
-    # A name that is robots only once Unicode whitespace or a zero-width character is dropped.
+    # A name that is robots only once Unicode whitespace or a zero-width character is dropped. The line shows the
+    # name as repr() writes it, with each backslash of that written twice, as say() writes every backslash.
     *((f"a robots meta name {label}", lambda root, name=name: guard_home(root, f'<meta name="{name}" content="noindex">'),
-       f"scripting off: {name!r}")
+       "scripting off: " + repr(name).replace("\\", "\\\\"))
       for label, name in (("with no-break spaces", "\xa0robots\xa0"), ("with an em space", "robots\u2003"),
                           ("with a zero-width space", "\u200brobots"))),
     # A page site.json marks noindex is read by the same parser check as a draft page.
@@ -7800,6 +8145,8 @@ def main() -> int:
     ran += check_reference_reader(failures)
     ran += check_parser_entrances(failures)
     ran += check_config_override(failures)
+    ran += check_line_writer(failures)
+    ran += check_root_files(failures)
     ran += check_page_path_rules(failures)
     ran += check_refusal_before_write(failures)
     ran += check_unreadable_reader(failures)

@@ -19,7 +19,9 @@ Sources
   build, and its ``published`` date, and, where a page has one, its
   ``nav_hidden`` text, which the site bar adds after the page's ``nav_label``
   in a ``span.vh``, read by a screen reader and not shown), the fixed root paths a draft page may
-  link to (``root_allowlist``), the files committed by hand beside the
+  link to (``root_allowlist``, each a slash and then names joined by single
+  slashes, as ``root_file_problem()`` holds it, so that each names 1 file
+  below ``site/``), the files committed by hand beside the
   generated ones at ``site/`` (``static_files``), the family footer order, and
   the pages allowed to link the Disclosure and Licence pages.
 - ``.baseline/pin.toml``: the baseline version (for the ``?v=`` asset tokens)
@@ -83,7 +85,9 @@ framing in the text the parser reads; not exactly 1 ``h1``; a missing skip
 link, ``main#main-content``,
 family footer or ``#copy-status``; a duplicate ``id``; an unreplaced token; an
 in-page fragment with no target; a root-relative link or asset outside the base
-path that is not in ``root_allowlist``; a relative link; an external link
+path that is not in ``root_allowlist`` (an entry of that list outside the form
+of ``root_file_problem()`` is refused as a malformed input, with exit 3, and a
+link to such an entry with exit 1); a relative link; an external link
 without ``target="_blank" rel="noopener noreferrer"`` and the "(opens in a new
 tab)" text; a draft page, any page while site.json sets ``"preview": true``,
 or a ``noindex`` page at base ``/``, without exactly 1 ``noindex, nofollow``
@@ -677,12 +681,23 @@ stale files, it does so after it has written the last output, so one
 that stops earlier leaves them. ``--check`` takes no ``--base`` and
 compares the output folder of the configured base alone, so it fails on
 each of them only there: a folder that a build with ``--base`` wrote is
-not compared with a build at that base, and under ``site/``, at the
-configured base ``/``, each file in it is an extra file, stale or not.
+not compared with a build at that base. Where that folder lies under
+``site/`` and the configured base is ``/``, each file in the folder that
+``--base`` wrote is an extra file to ``--check``, stale or not: that is
+said of the files in that 1 folder, not of every file under ``site/``.
 A stale file that a build cannot remove is refused (exit 3, naming the
 path below the root), and those after it stay. A line of a build
 names an output, its folder and the output folder by the path below the
-root, or below ``--out`` as given. ``--check`` refuses (exit 3,
+root, or below ``--out`` as given. Every line that this tool writes to
+the standard output or the standard error goes out through ``say()``, as
+1 line: a backslash is written as 2, and a line break, any other
+character that is not printable and a byte of a file name that is no
+UTF-8 as an escape (``line_text()``), so a name or a value of an input
+adds no line and writes no escape of its own; a value that a line holds
+as ``repr()`` gives it shows each backslash of that form twice. A
+character that the encoding of the stream cannot take goes out as an
+escape too. The lines of argparse (exit 2) do not pass through it.
+``--check`` refuses (exit 3,
 naming the path) each committed output whose bytes it cannot read, and
 first lists each missing, extra or different file. ``--main-guard`` refuses
 with exit 1 a ``.html`` file under ``site/`` whose bytes it cannot read. A
@@ -741,6 +756,9 @@ SKILL_VERSION = re.compile(r"^Version:[ \t]*([0-9]+\.[0-9]+\.[0-9]+)[ \t]*$")
 TOKEN = re.compile(r"\{\{([a-z0-9_.:-]+)\}\}")
 DATE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
+# The version of site-src/release.json and of .baseline/pin.toml. Each caller of SKILL_VERSION, DATE, HEX64 and
+# VERSION matches the whole text (fullmatch()): with match(), a $ also matches before a last line feed.
+VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
 # 1 end tag as the page source grammar admits it (SOURCE_TOKEN): its name, then ASCII whitespace if any.
 END_TAG = re.compile(r"</[a-zA-Z][a-zA-Z0-9]*[ \t\n\f\r]*>")
 NEW_TAB = "<span class=\"vh\"> (opens in a new tab)</span>"
@@ -1106,6 +1124,49 @@ class Unreadable(Exception):
     exit 3 without this exception."""
 
 
+# Lines for a reader ---------------------------------------------------------
+
+def line_text(text: str) -> str:
+    """text as 1 line that shows each of its characters, for a message alone. The backslash is written first, as 2
+    backslashes, so that no name can write an escape of its own: a name that holds a backslash and then n comes out
+    with 2 backslashes before the n, and a line feed with 1. Then each character that str.isprintable() does not
+    pass is written as an escape, every character at which a line can break among them (U+000A, U+000D, U+000B,
+    U+000C, U+0085, U+2028 and U+2029): the line feed, the carriage return and the tab as a backslash and n, r
+    or t, any other below U+0080 as a backslash, x and 2 digits, and one from U+0080 as a backslash, u and 4 digits
+    or U and 8. A byte of a file name that is no UTF-8, which Python holds as a code point of U+DC80 to U+DCFF, is
+    written as a backslash, x and the 2 digits of the byte, a form that no character from U+0080 takes. A printable
+    character outside ASCII stays as it is."""
+    short = {"\\": "\\\\", "\n": "\\n", "\r": "\\r", "\t": "\\t"}
+    parts = []
+    for character in text:
+        code = ord(character)
+        if character in short:
+            parts.append(short[character])
+        elif 0xDC80 <= code <= 0xDCFF:
+            parts.append(f"\\x{code - 0xDC00:02x}")
+        elif character.isprintable():
+            parts.append(character)
+        elif code < 0x80:
+            parts.append(f"\\x{code:02x}")
+        else:
+            parts.append(f"\\u{code:04x}" if code <= 0xFFFF else f"\\U{code:08x}")
+    return "".join(parts)
+
+
+def say(text: str, error: bool = False) -> None:
+    """Write text as 1 line to the standard output, or with error to the standard error: the 1 place in this file
+    that writes to either, which tools/test-build-site.py holds (check_line_writer()). The line is line_text() of
+    text, so it holds no line break of its own and no escape that a name wrote, and a character that the encoding
+    of the stream cannot take goes out as an escape too, with no UnicodeEncodeError. It serves messages alone:
+    nothing that is written to the site, compared, hashed or opened passes through it."""
+    stream = sys.stderr if error else sys.stdout
+    line = line_text(text)
+    encoding = getattr(stream, "encoding", None)
+    if encoding:
+        line = line.encode(encoding, "backslashreplace").decode(encoding)
+    stream.write(line + "\n")
+
+
 # Reading inputs -------------------------------------------------------------
 
 def require_input_folders(root: Path, relative: Path | str) -> None:
@@ -1173,7 +1234,7 @@ def read_json(root: Path, relative: Path) -> dict:
 def calendar_date(value: object) -> datetime.date | None:
     """The day that value names, or None: value is a string of the shape YYYY-MM-DD (DATE) that names a day of the
     calendar, so 2026-02-31 and 2026-13-01, which have the shape, name none."""
-    if not isinstance(value, str) or not DATE.match(value):
+    if not isinstance(value, str) or not DATE.fullmatch(value):
         return None
     try:
         return datetime.date.fromisoformat(value)
@@ -1524,7 +1585,7 @@ def skill_version(root: Path) -> str:
     line, and a form feed, U+2028 or another character at which str.splitlines() parts a text does not."""
     for line in read_text(root, SKILL).split("\n"):
         if line.startswith("Version:"):
-            match = SKILL_VERSION.match(line)
+            match = SKILL_VERSION.fullmatch(line)
             if match is None:
                 raise Unreadable("the first Version: line of SKILL.md is not a bare X.Y.Z version")
             return match.group(1)
@@ -1533,14 +1594,16 @@ def skill_version(root: Path) -> str:
 
 def load_release(root: Path, override: dict | None = None, any_version: bool = False) -> dict:
     """Release values from site-src/release.json, or from ``override`` (the release writer's new values). With
-    ``any_version`` (verify_page() for given values only), the version need not be the SKILL.md version."""
+    ``any_version`` (verify_page() for given values only), the version need not be the SKILL.md version. The version
+    and the checksum are each matched whole (re.fullmatch()): a $ at the end of a pattern also matches before a
+    last line feed, which would then go into the pages and into a line of this tool."""
     release = override if override is not None else read_json(root, SRC / "release.json")
     version, tag, checksum = release.get("version"), release.get("tag"), release.get("checksum")
-    if not isinstance(version, str) or not re.match(r"^[0-9]+\.[0-9]+\.[0-9]+$", version):
+    if not isinstance(version, str) or not VERSION.fullmatch(version):
         raise Unreadable(f"site-src/release.json version {version!r} is not X.Y.Z")
     if tag != f"v{version}":
         raise BuildError(f"site-src/release.json tag {tag!r} is not v{version}")
-    if not isinstance(checksum, str) or not HEX64.match(checksum):
+    if not isinstance(checksum, str) or not HEX64.fullmatch(checksum):
         raise BuildError("site-src/release.json checksum is not a 64 character lower-case SHA-256")
     if near_placeholder(checksum):
         # The report names release.json only for a checksum read from it, not for one given in ``override``, such as
@@ -1893,15 +1956,21 @@ def render_examples(root: Path, commentary: dict) -> tuple[str, int]:
 
 
 def load_pin(root: Path) -> tuple[str, set[str]]:
-    """The baseline version and the pinned paths from .baseline/pin.toml, the 1 source of both."""
+    """The baseline version and the pinned paths from .baseline/pin.toml, the 1 source of both. The parser raises
+    TOMLDecodeError for a file that is not TOML, RecursionError for one nested too deeply, and the ValueError of
+    int() for an integer of more digits than the interpreter converts (4,300 by default); each is refused in 1
+    line, the last without the text of the error, which names the limit of the interpreter that runs the build.
+    The version is matched whole (re.fullmatch()), so one that ends in a line feed is refused."""
     try:
         pin = tomllib.loads(read_text(root, Path(".baseline/pin.toml")))
     except tomllib.TOMLDecodeError as error:
         raise Unreadable(f".baseline/pin.toml is not valid TOML: {error}") from error
     except RecursionError:
         raise Unreadable(".baseline/pin.toml is nested too deeply to be read") from None
+    except ValueError:
+        raise Unreadable(".baseline/pin.toml holds a number that the TOML parser cannot convert") from None
     version, files = pin.get("version"), pin.get("files")
-    if not isinstance(version, str) or not re.match(r"^[0-9]+\.[0-9]+\.[0-9]+$", version):
+    if not isinstance(version, str) or not VERSION.fullmatch(version):
         raise Unreadable(".baseline/pin.toml version is not X.Y.Z")
     if not isinstance(files, dict) or not files:
         raise Unreadable(".baseline/pin.toml pins no files")
@@ -3497,7 +3566,7 @@ def validate(page_html: str, page: dict, config: dict, base: str, vendor: Path |
 def out_dir_for(base: str) -> Path:
     if base == "/":
         return Path("site")
-    if not re.match(r"^/[a-z0-9-]+/$", base):
+    if not re.fullmatch(r"/[a-z0-9-]+/", base):
         raise Unreadable(f"base {base!r} must be / or a single folder such as /draft/")
     return Path("site") / base.strip("/")
 
@@ -3552,6 +3621,22 @@ def static_files(config: dict) -> list[str]:
         if name.startswith("/") or "" in parts or "." in parts or ".." in parts or name.startswith("assets/baseline/"):
             raise Unreadable(f"site-src/site.json static_files entry {name!r} is not a plain path under site/")
     return listed
+
+
+def root_file_problem(entry: str) -> str | None:
+    """What keeps entry from the form of an allowlisted root file, or None: a slash and then names joined by single
+    slashes, none empty and none . or .., with no backslash, percent sign, question mark or number sign and no
+    character that str.isprintable() does not pass. So an entry names 1 file below site/ in 1 way: /../x leaves
+    site/, a doubled slash or a slash at the end holds an empty name, and a browser reads a backslash as a slash
+    and %2e as a dot. build() holds each entry of root_allowlist to the form when it reads the list (exit 3), and
+    resolve_links() holds the target of a link to it again before it reads the file (exit 1). The committed
+    entries lie in /downloads/."""
+    names = entry[1:].split("/")
+    if (not entry.startswith("/") or "" in names or "." in names or ".." in names
+            or any(character in entry for character in "\\%?#") or not entry.isprintable()):
+        return ("is not a slash and then names joined by single slashes, none empty and none . or .., with no "
+                "backslash, percent sign, question mark or number sign and no character that is not printable")
+    return None
 
 
 def file_kb(root: Path, name: str) -> str:
@@ -3659,6 +3744,9 @@ def build(
                                   and not all(page.get("noindex") for page in pages))
     if problem is not None:
         raise Unreadable(f"site-src/site.json {problem}")
+    for entry in config["root_allowlist"]:
+        if root_file_problem(entry) is not None:
+            raise Unreadable(f"site-src/site.json root_allowlist entry {entry!r} {root_file_problem(entry)}")
     if date is not None and calendar_date(date) is None:
         raise BuildError(f"--date {date!r} is not YYYY-MM-DD or names no day of the calendar")
     if "preview" in config and not isinstance(config["preview"], bool):
@@ -3744,8 +3832,12 @@ def build(
         content = with_about(content, page, base, config.get("logo_alt"))
         unseen = unseen_character(characters.replace("\n", "").replace("\t", ""))
         if unseen is not None:
+            # The line is that of the source as committed, counted from 1: the first whose own reading names the
+            # same character. No reference holds a line feed, so a line is read as it is read in the whole source.
+            at = next((number for number, line in enumerate(fragment.split("\n"), 1)
+                       if unseen_character(read_references(line)[0].replace("\t", "")) == unseen), None)
             raise BuildError(f"{page['source']}: the page source holds {unseen}, as written or as a character "
-                             "reference")
+                             "reference" + ("" if at is None else f", first at line {at}"))
         document = "\n".join(
             [
                 head(config, page, base, asset_tokens, date),
@@ -3773,7 +3865,9 @@ def build(
 
 
 def resolve_links(root: Path, out: Path, base: str, config: dict, outputs: dict, scans: dict) -> None:
-    """Every internal link resolves to a generated page and anchor, a pinned baseline file or an allowlisted root file."""
+    """Every internal link resolves to a generated page and anchor, a pinned baseline file or an allowlisted root
+    file. A target that root_allowlist names is held to the form of root_file_problem() here too, before the file
+    is read, so that no entry, however the list was given, resolves outside site/."""
     ids_by_file = {}
     for path, scan in scans.items():
         ids_by_file[output_file(path)] = scan.live_ids
@@ -3785,6 +3879,9 @@ def resolve_links(root: Path, out: Path, base: str, config: dict, outputs: dict,
             target, _, fragment = value.partition("#")
             target = target.split("?", 1)[0]
             if target in config["root_allowlist"]:
+                if root_file_problem(target) is not None:
+                    problems.append(f"{path or 'index'}: allowlisted root file {target} {root_file_problem(target)}")
+                    continue
                 require_input_folders(root, Path("site") / target.lstrip("/"))
                 try:
                     mode = os.lstat(root / "site" / target.lstrip("/")).st_mode
@@ -4362,11 +4459,11 @@ def main(argv: list[str] | None = None) -> int:
                 raise BuildError("--main-guard takes no other option")
             problems = main_guard_problems(root)
             if problems:
-                print("Main merge guard problems found:")
+                say("Main merge guard problems found:")
                 for problem in problems:
-                    print(f"  - {problem}")
+                    say(f"  - {problem}")
                 return 1
-            print("The tree carries no preview state of the draft branch.")
+            say("The tree carries no preview state of the draft branch.")
             return 0
         out, outputs, config = build(root, args.base, args.date)
         target = Path(args.out) if args.out else root / out
@@ -4395,16 +4492,16 @@ def main(argv: list[str] | None = None) -> int:
                     if committed != outputs[name]:
                         problems.append(f"{out / name} differs from a fresh build; run tools/build-site.py")
             if problems:
-                print("Generated site problems found:")
+                say("Generated site problems found:")
                 for problem in problems:
-                    print(f"  - {problem}")
+                    say(f"  - {problem}")
             if unread:
                 for line in unread:
-                    print(f"build-site: {line}", file=sys.stderr)
+                    say(f"build-site: {line}", error=True)
                 return 3
             if problems:
                 return 1
-            print(
+            say(
                 f"The committed {out}/ matches a fresh build ({len(outputs)} files, beside {len(statics)} listed static files) "
                 f"and every internal link resolves inside {config['base']}."
             )
@@ -4435,16 +4532,16 @@ def main(argv: list[str] | None = None) -> int:
             except OSError as error:
                 raise Unreadable(f"{shown / name} could not be removed: "
                                  f"{type(error).__name__} ({error.strerror})") from None
-        print(f"wrote {len(outputs)} files to {shown}" + (f" and removed {len(removed)} stale files" if removed else ""))
+        say(f"wrote {len(outputs)} files to {shown}" + (f" and removed {len(removed)} stale files" if removed else ""))
         return 0
     except BuildError as error:
-        print(f"build-site: {error}", file=sys.stderr)
+        say(f"build-site: {error}", error=True)
         return 1
     except Unreadable as error:
-        print(f"build-site: {error}", file=sys.stderr)
+        say(f"build-site: {error}", error=True)
         return 3
     except VendorError as error:
-        print(f"build-site: {error}", file=sys.stderr)
+        say(f"build-site: {error}", error=True)
         return 1
 
 

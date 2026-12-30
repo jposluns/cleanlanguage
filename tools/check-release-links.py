@@ -1583,8 +1583,10 @@ def rendered_verify_page() -> bytes:
     # (exit 3), never as the generator's own exit code.
     except (Exception, SystemExit) as error:
         # The message gives the type and the text: the text of an OSError names its file, and a bare SystemExit, whose
-        # text is empty, shows as its type alone.
+        # text is empty, shows as its type alone. The text can hold a file name or a value of an input, so it is
+        # written as 1 line of ASCII: a backslash, a line break and each character outside ASCII as an escape.
         detail = ": ".join(part for part in (type(error).__name__, str(error)) if part)
+        detail = detail.encode("unicode_escape").decode("ascii")
         raise LookupError(f"tools/build-site.py could not render the verify page: {detail}") from error
 
 
@@ -1761,8 +1763,10 @@ def download_block(version: str, checksum: str) -> str:
     # (exit 3), never as the generator's own exit code.
     except (Exception, SystemExit) as error:
         # The message gives the type and the text: the text of an OSError names its file, and a bare SystemExit, whose
-        # text is empty, shows as its type alone.
+        # text is empty, shows as its type alone. The text can hold a file name or a value of an input, so it is
+        # written as 1 line of ASCII: a backslash, a line break and each character outside ASCII as an escape.
         detail = ": ".join(part for part in (type(error).__name__, str(error)) if part)
+        detail = detail.encode("unicode_escape").decode("ascii")
         raise LookupError(f"tools/build-site.py could not render the verify page's download block: {detail}") from error
 
 

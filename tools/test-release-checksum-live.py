@@ -6839,6 +6839,20 @@ class WholePageTest(unittest.TestCase):
                               output)
                 self.assertNotIn("release.json", output)
 
+    def test_a_refusal_of_the_generator_that_holds_a_line_feed_is_1_line(self):
+        # A link in a page source whose href holds a line feed resolves to no page, and the generator's refusal
+        # names the href. The gate prints that caught text as 1 line, the line feed as a backslash and n: exit 3.
+        # Without the 1 line form of rendered_verify_page() the line ends at the line feed.
+        self.publish("0" * 64)
+        source = self.root / "site-src/pages/license.html"
+        text = source.read_text(encoding="utf-8")
+        self.assertEqual(text.count("</h1>"), 1)
+        source.write_text(text.replace("</h1>", '</h1>\n<p><a href="{{base}}no\npe/">x</a></p>'), encoding="utf-8")
+        code, output = self.gate_run()
+        self.assertEqual(code, 3, output)
+        self.assertEqual(output, "check-release-checksum-live: tools/build-site.py could not render the verify page: "
+                                 "BuildError: license/: /no\\npe/ does not resolve inside /\n")
+
     def test_every_listed_page_form_exits_3(self):
         start_tag = '<p class="lbl blk">Step 1</p>'
         for checksum, state in (("0" * 64, "placeholder"), (self.SUM, "published")):
