@@ -47,4 +47,4 @@ no other spelling of the name is read, with 3 examples.
 tools/test-release-links.py: the case on the paired pre-tag window
 gains 9 rows, 5 lines that the gate refuses and 4 that it passes, and
 its comment lists them. All 9 hold on the gate at main, and the file
-keeps its 293 tests.
+gains no test.
