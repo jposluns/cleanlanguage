@@ -777,6 +777,11 @@ GA_PLUS_EXTRA="$(runs "$REQ_GA" "$CF" '{"status":"completed","conclusion":"succe
 # failures on a stable set still confirm green" and "wait does not give up early on a
 # changing green set". Whoever widens the window of those 4 must keep the fake-clock
 # case, or add a case of its own for that gate.
+# A gate that divides its timeout by 100 passes this case too, in 1 run: its window is
+# then 8 seconds. In that run of the whole suite 25 other cases failed that gate, among
+# them the 4 above with --timeout 30 and, on the fake clock, "unfinished required check
+# with --wait stays not green at the deadline", "gh read exceeding the wait deadline is
+# not green" and "wait stops near the deadline, not a whole interval past it".
 run_case "leading-zero timeout is base 10, not octal -> green" "$GA_PRESENT" "" "" 0 --wait --timeout 0800
 
 # A malformed page (null check_runs) cannot be masked by a later good page: the

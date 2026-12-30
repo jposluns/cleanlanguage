@@ -6179,14 +6179,21 @@ class ModuleLoadTest(unittest.TestCase):
         # ended 0.17 to 0.20 s after the signal under a soft limit of 0 and
         # at most 0.003 s after it under 1. That no program is started
         # under 1 byte is inferred from those times. Under a hard limit of
-        # 0 the end waits for the program, within the timeout of the gate.
+        # 0 the soft limit stays 0: in 10 runs so, the parent saw that end
+        # 0.27 to 0.32 s after the signal, and this case passed 3 times.
+        # That those times are a wait for the program is inferred too.
         # A child that hangs before it is ready is seen after READY_SECONDS
-        # and that timeout, not after the timeout alone. Since the timeout
-        # no longer holds the start of the child, a gate whose child timeout
-        # is far too short, such as 0.01 s, can pass here when the child is
-        # ready within READY_SECONDS, where it failed before; that fault is
-        # left to test_the_child_bounds_keep_their_shipped_values, which
-        # pins the timeout at 20 s.
+        # and that timeout, 80 s, not after the timeout alone, and that in
+        # each of the 2 runs of the gate that this case makes, 1 for each
+        # signal: with such a child the case failed after 161 s, in 1 run.
+        # Since the timeout no longer holds the start of the child, a gate
+        # whose child timeout is far too short, such as 0.01 s, can pass
+        # here when the child is ready within READY_SECONDS, where it
+        # failed before; that fault is left to
+        # test_the_child_bounds_keep_their_shipped_values, which pins the
+        # timeout at 20 s. A gate that keeps the 20 s and waits for a
+        # 1000th of them passed that case and this one, in 1 run;
+        # test_extractor_that_calls_os_exit_exits_3 failed it in that run.
         wrapper = READY_TIMEOUT_WRAPPER.replace("gate.CHILD_TIMEOUT_SECONDS = 1\n", "")
         self.assertNotIn("CHILD_TIMEOUT_SECONDS", wrapper)
         for name in ("SIGKILL", "SIGSEGV"):
