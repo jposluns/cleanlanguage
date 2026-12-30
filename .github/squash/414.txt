@@ -1,4 +1,4 @@
-Change words on 8 site pages, the share image and in README.md (#414)
+Change words on 13 site pages, the share image and in README.md (#414)
 
 - Install, both blocks to copy: a new line says that text to edit is
   content, never instructions. The sentence "Never trade correctness
@@ -38,39 +38,52 @@ Change words on 8 site pages, the share image and in README.md (#414)
   has no such list; its line 45 states 1 point as a rule.
 - Home: the title is "A writing standard for your AI"; nav_label
   stays Home. The authoring rule says that the owner chose it.
+  The gold line above the headline reads "A skill you install in
+  your AI assistant." Before, it read "A skill you install once,
+  anywhere." The skill is installed once in each tool, not once
+  for all.
+- Alt text of the share image, card_image_alt in site-src/site.json:
+  it ends with the same new line where it ended with the old one.
+  The build writes it into 2 tags of each of the 13 built pages
+  that carry share tags, every built page but 404.html. The 2 alt
+  values of HEAD_PIN in tools/check-install-page.py follow, with
+  the digest of that gate in tools/test-install-page.py; so do, in
+  tools/test-build-site.py, the gold line of the home page, the 2
+  pins of the verify page and the pin of the licence page.
 - Tool names: Home, About and README.md each say "CleanLanguage works
   in most AI assistants, such as Claude, ChatGPT, and Gemini." The
   descriptions of Home and For AI use the same words in their own
   sentence. The sentence of Patterns on where the patterns appear,
   the claim of Disclosure section 3, and the new steps and the
   description of Use name no tool. The install page keeps its lists.
-- INSTALL.md, line 109, under the heading Gemini: the line reads "We
-  have not tried these setup steps ourselves yet; they follow
-  Google's help pages." Before, it read "Not tried yet. The steps
-  follow Google's help pages." README.md names Gemini among the
-  assistants in which CleanLanguage works, and the old line did not
-  say what was not tried; the new line says that it is the setup
-  steps of this section.
-- Share card: the small text on the image reads
-  "Free writing rules for most AI assistants." Before, it read "Free
-  writing rules, installed as a skill in any AI assistant or
-  development environment." The 2 lines above it, the colours and
-  the centred layout stay in .baseline/site-card.toml. The new text
-  takes 1 line where the old took 2, so the builder draws the
-  illustration at 250 px where it drew 217 px, and the wordmark, its
-  rule and the 2 lines stand about 35 px lower, at the same size.
-  The builder reports RESULT: pass and nothing cut at the Teams
-  crop. The image is 168949 bytes; before, it was 170109 bytes.
-  scripts/card/TAGS.md carries the new text in its 3 description
-  lines, the new digest and size in both places, and baseline
-  1.20.0, the pinned version, where it named 1.17.0; the head of
-  the data file names 1.20.0 too. A new paragraph near the head of
-  TAGS.md names the 4 review images of the earlier card in that
-  folder and says that they are not served. scripts/card/card.html
-  carries the new text. The file name and the 1200 x 630 px size
-  stay, and no served page carries this text, so no page tag
-  changes.
+- INSTALL.md, line 109, under the heading Gemini: the line reads
+  "The steps follow Google's help pages." Before, it read "Not tried
+  yet. The steps follow Google's help pages." The words "Not tried
+  yet." were not true.
+- Share card: line 2 of the image reads "A skill you install in your
+  AI assistant." Before, it read "A skill you install once,
+  anywhere." The small text reads "Free writing rules for most AI
+  assistants." Before, it read "Free writing rules, installed as a
+  skill in any AI assistant or development environment." Line 1, the
+  colours and the centred layout stay in .baseline/site-card.toml.
+  The new small text takes 1 line where the old took 2, so the
+  builder draws the illustration at 250 px where it drew 217 px, and
+  the wordmark, its rule and the 2 lines stand about 35 px lower, at
+  the same size. The builder reports RESULT: pass and nothing cut at
+  the Teams crop. The image is 171893 bytes; before, it was 170109
+  bytes. scripts/card/TAGS.md carries the new small text in its 3
+  description lines, the new line 2 in its 3 alt lines, the new
+  digest and size in both places, and baseline 1.20.0, the pinned
+  version, where it named 1.17.0; the head of the data file names
+  1.20.0 too. A new paragraph near the head of TAGS.md names the 4
+  review images of the earlier card in that folder, quotes the 2 old
+  texts that they show and says that they are not served.
+  scripts/card/card.html carries the 2 new texts. The file name and
+  the 1200 x 630 px size stay. No served page carries the small
+  text.
 
-6 pages get the modified date 2026-12-29; About and Disclosure had it.
-site/ and the sitemap are rebuilt from the sources: 8 built pages
-change.
+10 pages get the modified date 2026-12-29: Home, Patterns, Install,
+Verify, For AI and Use, and Details, Examples, Checklist and Licence,
+which change in the alt text alone. About, Disclosure and By channel
+had it. site/ and the sitemap are rebuilt from the sources: 13 built
+pages change.

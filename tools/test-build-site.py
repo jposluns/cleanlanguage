@@ -1094,7 +1094,7 @@ ORDER_RULE = "holds text or children outside its pinned order"
 HERO_ALT_RULE = "has an alt text other than site.json's logo_alt"
 RAIL_RULE = "which only the rail the generator writes at <!--rail--> carries"
 RAILS_RULE = "more than 1 <!--rail-->"
-HERO_KICKER = '<p class="lbl gold">A skill you install once, anywhere.</p>'
+HERO_KICKER = '<p class="lbl gold">A skill you install in your AI assistant.</p>'
 HERO_ALT = 'alt="A document with a green check mark and a pen, the CleanLanguage mark"'
 HERO_STATEMENT = '<h1 class="statement">Precise, direct, natural <em>AI writing.</em></h1>'
 BIDI_RULE = "the page source holds a bidi formatting character, U+"
@@ -4650,8 +4650,8 @@ PIN_DATE = "2000-01-02"
 COMMITTED_PREVIEW = json.loads((REPO_ROOT / "site-src/site.json").read_text(encoding="utf-8")).get("preview") is True
 VERIFY_PAGE_PINS = {
     False: {
-        "placeholder": "49f20c9b91dc8e326913846e1f0104b830acb54e20e1be87ee09dc183f812d39",
-        "published": "882ddb867d5135859eb573714c5343e8af3cd643d9919407e1b42a360d31ea22",
+        "placeholder": "c429ab927ef5edc81cf315cee416abcdf957b6ea0533dfaee70a8458da126a56",
+        "published": "73987062355a4eef9ca40dd406fb75cdce24b243b39eec6ce65776ee955b1659",
     },
     True: {"placeholder": None, "published": None},
 }
@@ -4941,7 +4941,7 @@ LICENCE_CALLOUT = (
 # states the licence and follows the fleet model (the Home link below the bar, heading, callout, the licence section
 # with its scope sentence, the Parts section and the closing line, with no summary of what the licence permits), replace the digest in the same commit as the change,
 # and name the update in the pull request description.
-LICENCE_PAGE_SHA256S = {False: "7f4bfc3b350605728f9b3bc99a0d0119ec89485305a583933e48e7cab1fa6571", True: None}
+LICENCE_PAGE_SHA256S = {False: "5839ccfc94d1efc04e47126409786f006fe13c43d7436a9e97b2f9a61b6f1eff", True: None}
 LICENCE_PAGE_SHA256 = LICENCE_PAGE_SHA256S[COMMITTED_PREVIEW]
 LICENCE_ABSENT = ("CC" "0", "public " "domain", "The shared site template files", "What you may do")
 # The end of the page's scope sentence with the first word of the sentence after it, which the page source holds
