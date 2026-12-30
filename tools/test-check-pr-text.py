@@ -170,8 +170,15 @@ DEEP_STACK = 1024 * 1024
 # that sets RLIMIT_AS, its address space, to the memory limit given as its first argument;
 # when its second argument is not "-", the soft stack limit given there; RLIMIT_CPU to a soft
 # limit of the seconds given as its third argument, which sends SIGXCPU, and a hard limit
-# CPU_GRACE s above it, which sends SIGKILL; and RLIMIT_CORE to a soft limit of 0, so a child
-# that SIGXCPU ends writes no core file. Each limit is never above the hard limit it inherits.
+# CPU_GRACE s above it, which sends SIGKILL; and RLIMIT_CORE to a soft limit of 1 byte, so a
+# child that SIGXCPU ends writes no core file. Under 1 byte, on a host that passes each core to
+# a program, the end of such a child also does not wait for that program: in runs on 1 host the
+# parent saw that end 0.20 to 0.24 s after the signal under a soft limit of 0, and at most
+# 0.002 s after it under 1. That Linux starts no such program under 1 byte is inferred from
+# those times, not read from the setting of the host. Where the hard limit that the child
+# inherits is 0, the soft limit stays 0 and the end waits for the program as before;
+# test_child_over_its_cpu_limit_is_named passes there too, within its wall timeout. Each limit
+# is never above the hard limit it inherits.
 # It then sets CHILD_MARK in its environment and replaces itself with python3 run with the rest
 # of its arguments. Each process the child starts inherits each limit and the mark, and a limit
 # set below an inherited one is the lower of the 2; RLIMIT_CPU bounds the CPU time of each
@@ -194,8 +201,7 @@ LIMIT_LAUNCH = ("import os, resource, sys\n"
                 "cpu = int(sys.argv[3])\n"
                 "resource.setrlimit(resource.RLIMIT_CPU,\n"
                 "                   cap(resource.RLIMIT_CPU, cpu, cpu + " + str(CPU_GRACE) + "))\n"
-                "resource.setrlimit(resource.RLIMIT_CORE,\n"
-                "                   (0, resource.getrlimit(resource.RLIMIT_CORE)[1]))\n"
+                "resource.setrlimit(resource.RLIMIT_CORE, cap(resource.RLIMIT_CORE, 1))\n"
                 "os.environ['" + CHILD_MARK + "'] = '1'\n"
                 "os.execv(sys.executable, [sys.executable, *sys.argv[4:]])\n")
 # The memory limit of each gate child and the default wall timeout of a gate child, from runs
@@ -2002,11 +2008,14 @@ class OutputAndHonestTexts(GateCase):
 
     def test_child_over_its_cpu_limit_is_named(self):
         # A child that spins under a CPU limit of 1 s ends by SIGXCPU within its wall timeout,
-        # and run_child() names the limit on a LIMIT_HIT line, which the sweep reads.
+        # and run_child() names the limit on a LIMIT_HIT line, which the sweep reads. The wall
+        # timeout is GATE_TIMEOUT, not SPAN_TIMEOUT: on a busy host the child starts late and
+        # gets its 1 s of CPU time slowly. The signal ends the case, so a sound run takes no
+        # longer; a suite that sets no CPU limit fails here after 60 s, where it took 10.
         found = io.StringIO()
         with contextlib.redirect_stderr(found):
             done = run_child(["-I", "-B", "-c", "while True: pass"], memory=GATE_MEMORY,
-                             timeout=SPAN_TIMEOUT, cwd=self.cwd, cpu=1)
+                             timeout=GATE_TIMEOUT, cwd=self.cwd, cpu=1)
         self.assertEqual(done.returncode, -signal.SIGXCPU, found.getvalue())
         self.assertEqual(found.getvalue(), "{}the CPU limit of {} s (SIGXCPU)\n".format(
             LIMIT_HIT, cpu_limits(1)[0]))

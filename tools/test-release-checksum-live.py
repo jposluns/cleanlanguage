@@ -6165,12 +6165,30 @@ class ModuleLoadTest(unittest.TestCase):
     # --- What extractor code does to its own process ends only the child
 
     def test_extractor_that_signals_its_own_process_exits_3(self):
-        # Without the child the gate itself would end by that signal.
+        # Without the child the gate itself would end by that signal. The
+        # wrapper is READY_TIMEOUT_WRAPPER without the line that lowers the
+        # child timeout to 1 second: the gate keeps its own timeout, which
+        # starts only once the child has said it is ready or has ended, so a
+        # late start of a child, of up to READY_SECONDS, does not count
+        # against it. The child says so just before it signals itself, and it
+        # first sets its soft core limit to 1 byte, or to 0 where the hard
+        # limit is 0, so that on a host that passes each core to a program
+        # its end by SIGSEGV does not wait for that program; under a hard
+        # limit of 0 the end waits for it, within the timeout of the gate.
+        # A child that hangs before it is ready is seen after READY_SECONDS
+        # and that timeout, not after the timeout alone.
+        wrapper = READY_TIMEOUT_WRAPPER.replace("gate.CHILD_TIMEOUT_SECONDS = 1\n", "")
+        self.assertNotIn("CHILD_TIMEOUT_SECONDS", wrapper)
         for name in ("SIGKILL", "SIGSEGV"):
             with self.subTest(name):
-                code, err = self.run_with_extractor(extractor_with(
-                    f"def extract(text):\n    import os, signal\n    os.kill(os.getpid(), signal.{name})\n"
-                ))
+                code, err, ready = self.run_with_extractor(extractor_with(
+                    "def extract(text):\n    import os, resource, signal\n"
+                    "    hard = resource.getrlimit(resource.RLIMIT_CORE)[1]\n"
+                    "    resource.setrlimit(resource.RLIMIT_CORE, (1 if hard else 0, hard))\n"
+                    + SAY_READY +
+                    f"    os.kill(os.getpid(), signal.{name})\n"
+                ), wrapper=wrapper, inspect=lambda tools: (tools / "ready").exists())
+                self.assertTrue(ready, "the extract child did not get ready")
                 self.assertEqual(code, 3, err)
                 self.assertIn(f"skill-release-date.py was killed by signal {name} in extract, "
                               f"so the extractor is unavailable", err)

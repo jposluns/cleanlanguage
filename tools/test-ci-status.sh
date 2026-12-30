@@ -763,9 +763,12 @@ SURROGATE='{"total_count":1,"check_runs":[{"status":"completed","conclusion":"su
 # A green reading with an EXTRA passing check: a different set than GA_PRESENT
 # (both carry the required checks), used to exercise a changing-but-green set.
 GA_PLUS_EXTRA="$(runs "$REQ_GA" "$CF" '{"status":"completed","conclusion":"success","name":"extra","app":{"slug":"github-actions"}}')"
-# A digit-only timeout with a leading zero (08) is base-10, not octal: it does not
-# error, and a green commit still confirms green.
-run_case "leading-zero timeout is base 10, not octal -> green" "$GA_PRESENT" "" "" 0 --wait --timeout 08
+# A digit-only timeout with a leading zero (0800) is base-10, not octal: it does not
+# error, and a green commit still confirms green. The 8 is no octal digit. The window
+# is 800 seconds, not 8, so that a busy host has time to serve the 2 reads; the 2
+# equal readings end the wait, so a sound run takes no longer, and a gate that never
+# confirms would hold this case for 800 seconds.
+run_case "leading-zero timeout is base 10, not octal -> green" "$GA_PRESENT" "" "" 0 --wait --timeout 0800
 
 # A malformed page (null check_runs) cannot be masked by a later good page: the
 # slurped read fails closed -> not green (exit 3).

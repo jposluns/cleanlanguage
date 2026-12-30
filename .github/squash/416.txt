@@ -1,0 +1,89 @@
+Keep 5 tests from failing on a busy host (#416)
+
+Beside this file, the change touches 4 test files, not what they test.
+
+What was run, for each of the 5 tests, on 1 host at niceness 19: the
+unchanged test failed under a planted delay; the changed test passed
+20 times in a row under that delay and 20 times without it; and each
+planted fault named below failed the changed test. The 4 files also
+passed whole. No run under real load was made, so that these tests
+now pass on a busy host is inferred from the planted delays.
+
+tools/test-release-skill-workflow.py, in HarnessTest:
+
+1. The case on a wait that counts from the exit of the step. Its
+   Python child holds the pipe until it has closed its descriptors,
+   and a late start of that child fell inside the wait of 1 second.
+   The step now waits at a FIFO until the child has closed them.
+   Planted delay: an interpreter that starts 1.3 seconds late. Planted
+   faults: a wait counted from the end of the output, a wait counted
+   from the start of the step, and a wait that takes any end of file
+   as in time. A child that ends before it opens the FIFO fails the
+   case at the step limit of 60 seconds, in 1 run.
+2. The case on a process that still holds the pipe after the wait.
+   The bound of 2.5 seconds round the whole run is gone, as it held
+   the set-up and the start of the step. The child now writes 9
+   times, not 10, and leaves a file after its last write, about 2.4
+   seconds after its start; the failure must come while that file
+   does not exist. Planted delay: a bash that starts the step 2
+   seconds late. Planted faults: a wait that starts its limit anew at
+   each read, a wait that ends at 3 times its limit, and a wait that
+   gives its verdict only once the process has exited. What stays: a
+   host that holds the test process up for more than 1.4 seconds
+   after the wait ends, while the child runs on, fails the case, and
+   a host that starts the child more than 0.6 seconds late hides the
+   fault of 3 times the limit. Both are inferred from the times in
+   the case and were not run.
+
+tools/test-ci-status.sh: the case on a timeout with a leading zero
+passes 0800, not 08, so the window is 800 seconds, not 8. The 2 equal
+readings end the wait: a suite cut down to this case took 1.3
+seconds before and 1.2 to 1.3 after. Planted delay: a fake gh that
+starts 4.5 seconds late. Planted faults: a gate that reads such a
+number as octal, and a gate that refuses a leading zero. A gate that
+never confirms would hold the case for 800 seconds, not 8; that is
+inferred and was not run.
+
+tools/test-check-pr-text.py:
+
+- The case on a child over its CPU limit takes the wall timeout of 60
+  seconds, not 10. Its child ends on SIGXCPU, so a sound run takes no
+  longer. Planted delay: a child that starts 10.5 seconds late.
+  Planted faults: a suite that sets no CPU limit, which now fails
+  after 60 seconds where it took 10, and a suite that does not name
+  SIGXCPU.
+- Each child of the suite now gets a soft core limit of 1 byte, not
+  0. With 8 children each on that host, the parent saw the end of a
+  child that SIGXCPU ends 0.20 to 0.24 seconds after the signal under
+  a limit of 0, and at most 0.002 seconds after it under 1. That
+  Linux starts no core program under 1 byte is inferred from those
+  times: the setting of the host was not read, and no manual was
+  read. Under a hard limit of 0 the soft limit stays 0, the end
+  waits as before, and the case passed 3 times so.
+
+tools/test-release-checksum-live.py, in ModuleLoadTest, the case on
+an extractor that signals its own process:
+
+- The timeout of the gate for its child now starts only once the
+  child says it is ready or has ended, through the ready wrapper that
+  the file has. Planted delay: an extract child that starts 21
+  seconds late. With this part alone the case passed under that
+  delay, and with the next part alone it failed.
+- The child sets its soft core limit to 1 byte before it signals
+  itself. In 20 runs each, the case took 1.12 seconds on average
+  with this part and 1.32 without. Under a hard limit of 0 the case
+  passed 3 times.
+- Planted faults: a gate that does not read an end by signal as a
+  kill, and a gate that names the signal by its number.
+- The wrapper is used without its line that lowers the timeout to 1
+  second. With that line, the case failed when the signal of the
+  child came 1.5 seconds after it said ready; without it, the case
+  passed 3 times under that delay.
+- A child that hangs before it is ready is now seen after 80 seconds,
+  not 20, in 1 run.
+
+Why this case failed before is not known. A late start is 1 way to
+fail it, and no record shows that it was the way.
+
+No test method is added or removed. The 7 lines of
+tools/test-ci-status.sh that pass --timeout 30 stay as they are.

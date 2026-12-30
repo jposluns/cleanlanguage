@@ -1783,7 +1783,7 @@ class HarnessTest(WorkflowStepTest):
 
     def test_a_process_still_holding_the_pipe_after_the_wait_fails_its_test(self):
         # With the wait lowered to 1 s, a step that exits at once but leaves
-        # a background process holding the pipe for about 3 s fails its test
+        # a background process holding the pipe for about 2.7 s fails its test
         # once that 1 s has passed in all, with a message naming the step.
         # The process is a Python child that writes 1 byte to each descriptor
         # from 3 to 254 that it can write, every 0.3 s, so the pipe becomes
@@ -1791,20 +1791,33 @@ class HarnessTest(WorkflowStepTest):
         # on each read, or that has no limit, would pass once the process
         # exits. Its output goes to /dev/null, so it does not hold the output
         # of the step, and the step limit does not apply.
+        # No bound in seconds stands round the run: on a busy host the set-up
+        # and the start of the step take as long as they take. The bound is
+        # an event. About 2.4 s after its start the child makes its last
+        # write and then leaves the file last_write, and the failure must
+        # come while that file does not exist. A wait that gives its verdict
+        # only once the process has exited fails here by that file. A wait
+        # that ends at 3 times its limit passes once the process exits, so
+        # it fails here too, unless the host starts the child more than 0.6 s
+        # late: a busy host can hide that fault but cannot plant it. What a
+        # busy host can still do to a sound wait is to hold this process up
+        # for more than 1.4 s after the wait ends while the child runs on.
         self.step_process_wait = 1
         writer = ("import os, time\n"
-                  "for _ in range(10):\n"
+                  "for turn in range(9):\n"
                   "    for fd in range(3, 255):\n"
                   "        try:\n"
                   "            os.write(fd, b\"x\")\n"
                   "        except OSError:\n"
                   "            pass\n"
+                  "    if turn == 8:\n"
+                  "        open(os.environ[\"FAKE_STATE\"] + \"/last_write\", \"w\").close()\n"
                   "    time.sleep(0.3)\n")
         script = "\"" + sys.executable + "\" -I -c '" + writer + "' >/dev/null 2>&1 &\nexit 0\n"
-        start = time.monotonic()
         with self.assertRaises(self.failureException) as raised:
             self.run_step(PUBLISH, script)
-        self.assertLess(time.monotonic() - start, 2.5)
+        self.assertFalse((self.state / "last_write").exists(),
+                         "the failure came only after the last write of the process")
         self.assertIn(f"step {PUBLISH!r} left a process running 1 s after it exited", str(raised.exception))
 
     def test_the_wait_after_the_step_exits_counts_from_its_exit(self):
@@ -1823,9 +1836,18 @@ class HarnessTest(WorkflowStepTest):
         # leaves the sleep holding the pipe for 0.3 s: the pipe reaches its
         # end of file 0.3 s after the step exits but about 1.8 s after it
         # started, so the run passes, and a wait counted from the start of
-        # the step would fail it.
+        # the step would fail it. The Python child holds the pipe from its
+        # start until it has closed its descriptors, so the step waits for
+        # that before it goes on: the child then opens a FIFO to write and
+        # the step opens it to read, and each open waits for the other.
+        # However late a busy host starts the child, the wait of 1 s then
+        # holds no part of that start. A child that ends before it opens the
+        # FIFO leaves the step waiting, and the run fails at the step limit.
         self.step_process_wait = 1
-        holder = "\"" + sys.executable + "\" -I -c 'import os, time; os.closerange(3, 255); time.sleep(2)' &\n"
+        os.mkfifo(self.state / "closed")
+        holder = ("\"" + sys.executable + "\" -I -c 'import os, time; os.closerange(3, 255); "
+                  "open(os.environ[\"FAKE_STATE\"] + \"/closed\", \"w\").close(); time.sleep(2)' &\n"
+                  ": <\"$FAKE_STATE/closed\"\n")
         with self.assertRaises(self.failureException) as raised:
             self.run_step(PUBLISH, holder + "sleep 1.5 >/dev/null 2>&1 &\nexit 0\n")
         self.assertIn(f"step {PUBLISH!r} left a process running 1 s after it exited", str(raised.exception))
