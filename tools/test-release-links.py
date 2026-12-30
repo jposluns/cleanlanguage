@@ -4290,9 +4290,10 @@ class HostedPairTest(unittest.TestCase):
         # page, the name before .git, a blank, a question mark, a number sign, an ampersand, %2F, a closing bracket
         # and a full stop at the end of the line, and the name after a host with no scheme, after the colon of an
         # SSH address written with no user, after a letter or a hyphen in the longer name of another owner, and
-        # after %2F or %3A. The line is the 6th of the file. A line that names another repository, whose name goes
-        # on with a hyphen, with a full stop and a letter or with an underscore, or the name with its slash encoded
-        # passes.
+        # after %2F or %3A; and the name before %2D, %5F, 2 full stops, a letter outside ASCII and a digit outside
+        # ASCII. The line is the 6th of the file. A line that names another repository, whose name goes on with a
+        # hyphen, with a full stop and a letter, with an underscore or with a digit, or the name with its first
+        # letter or its slash percent-encoded, with a dot segment in it or with a backslash for its slash passes.
         release = URL.format(v="1.0.14")
         for line, named in ((f"/checksum {release}.sha256 302", True),
                             ("# https://github.com/jposluns/cleanlanguage", True),
@@ -4315,9 +4316,18 @@ class HostedPairTest(unittest.TestCase):
                             ("/list https://github.com/login?return_to=%2Fjposluns/cleanlanguage%2Freleases 302", True),
                             ("# The source (github.com/jposluns/cleanlanguage)", True),
                             ("# The source is https://github.com/jposluns/cleanlanguage.", True),
+                            ("/site https://github.com/jposluns/cleanlanguage%2Dsite 302", True),
+                            ("/tools https://github.com/jposluns/cleanlanguage%5Ftools 302", True),
+                            ("/x https://github.com/jposluns/cleanlanguage..x 302", True),
+                            ("/e https://github.com/jposluns/cleanlanguage\u00e9 302", True),
+                            ("/d https://github.com/jposluns/cleanlanguage\u0663 302", True),
                             ("/site https://github.com/jposluns/cleanlanguage-site 302", False),
                             ("/pages https://github.com/jposluns/cleanlanguage.github.io 302", False),
                             ("/tools https://github.com/jposluns/cleanlanguage_tools 302", False),
+                            ("/two https://github.com/jposluns/cleanlanguage2 302", False),
+                            ("/repo https://github.com/%6Aposluns/cleanlanguage 302", False),
+                            ("/repo https://github.com/jposluns/./cleanlanguage 302", False),
+                            ("/repo https://github.com/jposluns\\cleanlanguage 302", False),
                             ("/repo https://github.com/jposluns%2Fcleanlanguage 302", False)):
             with self.subTest(line):
                 self.tearDown()

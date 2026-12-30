@@ -40,7 +40,9 @@ What it verifies
    file that is not UTF-8 exits 3 when its name ends ``.html`` or has no
    ending and does not start with a dot; any other such file is searched as
    bytes, each read as 1 character (latin-1), so a name in UTF-16 or in
-   compressed data is not found. The exceptions are exact states
+   compressed data is not found. An HTML page, here and in check 9, is a
+   file whose ending (Path.suffix) is ``.html`` in lower case, so
+   ``PAGE.HTML`` is read as any other file. The exceptions are exact states
    of check 9: the skill zip line of ``site/downloads/SHA256SUMS`` is not
    scanned while ``release.json`` holds the zero placeholder and that file is
    2 well-formed lines naming 1 version below the SKILL.md version (the
@@ -203,8 +205,12 @@ What it verifies
    in any letter case as re.I reads it, wherever it begins, so in
    ``xjposluns/cleanlanguage`` of another owner too, an accepted false
    alarm; in either form unless an ASCII letter, digit, hyphen or
-   underscore comes next, or a full stop followed by 1 of these; in a
-   comment line too, but not the name with its slash encoded) is a failure
+   underscore comes next, or a full stop followed by 1 of these, so in
+   ``cleanlanguage%2Dsite``, ``cleanlanguage%5Ftools`` and
+   ``cleanlanguage..x`` of other repositories too, accepted false alarms;
+   in a comment line too, but in no other spelling of the name, for
+   example with 1 of its characters percent-encoded, with a dot segment
+   in it or with a backslash for its slash) is a failure
    that gives its line number, so in the paired pre-tag window no line may
    name it. While SHA256SUMS is absent
    nothing is hosted (the unhosted state): no entry of either family, a file
@@ -485,7 +491,9 @@ HOSTED_FAMILIES = ((SKILL_SIDE, None), (PLUGIN_SIDE, PLUGIN_ZIP_NAME), (FLAT_SID
 # The repository's slug as short_path_problems reads it in a line of site/_redirects: with or without .git, in any
 # letter case as re.I reads it and wherever it begins, so in xjposluns/cleanlanguage of another owner too, an
 # accepted false alarm; in either form unless an ASCII letter, digit, hyphen or underscore comes next, or a full
-# stop followed by 1 of these. The name with its slash encoded is not read.
+# stop followed by 1 of these, so in cleanlanguage%2Dsite, cleanlanguage%5Ftools and cleanlanguage..x of other
+# repositories too, accepted false alarms. No other spelling of the name is read, for example with 1 of its
+# characters percent-encoded, with a dot segment in it or with a backslash for its slash.
 REPOSITORY_NAME = re.compile(r"jposluns/cleanlanguage(?:\.git)?(?!\.?(?-i:[A-Za-z0-9_-]))", re.I)
 # What main adds to a finding in a file that neither tool of the closing advice writes.
 HAND_NOTE = ("; neither tools/set-release-links.py nor tools/build-site.py writes {file}, so the advice below does not "

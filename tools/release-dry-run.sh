@@ -662,7 +662,9 @@ import json, pathlib, sys
 v = sys.argv[1]
 for name in ("cleanlanguage/.claude-plugin/plugin.json", "cleanlanguage/plugin.json"):
     p = pathlib.Path(name)
-    if not p.exists():
+    try:
+        p.stat()
+    except (FileNotFoundError, NotADirectoryError):
         continue
     d = json.loads(p.read_text(encoding="utf-8"))
     d["version"] = v
@@ -1441,9 +1443,14 @@ done
 # from a here-string: a pipe into it would rest on the writer making only 1
 # write, and any later write would take a SIGPIPE that pipefail reports.
 for name in install verify for-ai; do
-  entry="$(grep -A1 "<loc>https://cleanlanguage.ai/${name}/</loc>" site/sitemap.xml)" \
-    && grep -q "<lastmod>${dry_date}</lastmod>" <<< "${entry}" \
-    || fail "the sitemap lastmod for /${name}/ was not stamped to ${dry_date}"
+  entry_rc=0
+  entry="$(grep -A1 "<loc>https://cleanlanguage.ai/${name}/</loc>" site/sitemap.xml)" || entry_rc=$?
+  case "${entry_rc}" in
+    0) grep -q "<lastmod>${dry_date}</lastmod>" <<< "${entry}" \
+         || fail "the sitemap lastmod for /${name}/ was not stamped to ${dry_date}" ;;
+    1) fail "the sitemap lastmod for /${name}/ was not stamped to ${dry_date}" ;;
+    *) fail "could not search site/sitemap.xml for the lastmod of /${name}/ (grep exit ${entry_rc})" ;;
+  esac
 done
 
 # 5. A second run must find nothing left to change.
