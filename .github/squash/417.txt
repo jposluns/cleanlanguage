@@ -19,6 +19,6 @@ tools/test-build-site.py: 2 cases take the link out of the value
 paragraph and then wrap a link where none may stand, 1 round the
 region of the paragraph, in the page source, and 1 round that region
 and the About block, in the built page. Each now names the new link
-text, and each still fails by the rule that its row names. A 3rd
-case, which puts a class attribute on that link, found it by its
-first word and now finds it by the word "Apache".
+text, and each faulty page is still refused by the rule that its row
+names. A 3rd case, which puts a class attribute on that link, found
+it by its first word and now finds it by the word "Apache".
