@@ -460,18 +460,38 @@ def run_extractor(op: str, fields: dict, timeout: float = CHILD_TIMEOUT_SECONDS,
         raise Unavailable(error.reason, printed) from None
 
 
+# What error_text returns: at most ERROR_TEXT_LIMIT characters, with
+# ERROR_TEXT_CUT as the last of them when it was cut, or ERROR_TEXT_UNFORMED
+# alone when it could not be formed.
+ERROR_TEXT_LIMIT = 4096
+ERROR_TEXT_CUT = " (cut)"
+ERROR_TEXT_UNFORMED = "an error whose type and text could not be formed"
+
+
 def error_text(error: Exception) -> str:
-    """``<type>: <error>`` for the line of an unavailable extractor, on one
-    line whatever the text of ``error`` does. A text that cannot be formed
-    (forming it raises an Exception) is replaced by a note that names the
-    kind raised. The lines of the text are joined with `` | `` as main joins
-    the lines that the extractor printed, so blank lines and the blanks
-    around each line are dropped and no line end is left in the result."""
+    """``<type>: <error>`` for the line of an unavailable extractor: an exact
+    str of 1 line and at most ERROR_TEXT_LIMIT characters. Nothing that
+    ``error`` supplies is trusted. The type name, the text, the joining and
+    the cut all stand in 1 try, and when any of them raises an Exception the
+    result is ERROR_TEXT_UNFORMED, which uses nothing of ``error``. What is
+    raised there and is no Exception, such as a KeyboardInterrupt or a
+    SystemExit, leaves error_text. The lines of the name and of the text are
+    joined with `` | `` as main joins the lines that the extractor printed,
+    so blank lines and the blanks around each line are dropped and no line
+    end is left. A result longer than ERROR_TEXT_LIMIT characters is cut to
+    that length and then ends in ERROR_TEXT_CUT."""
     try:
-        text = f"{error}"
-    except Exception as failure:
-        text = f"its text could not be formed ({type(failure).__name__})"
-    return f"{type(error).__name__}: " + " | ".join(line.strip() for line in text.splitlines() if line.strip())
+        def one_line(part: str) -> str:
+            # Called on str itself, so a subclass of str cannot replace
+            # either method, and each line they give is an exact str.
+            return " | ".join(line for line in map(str.strip, str.splitlines(part)) if line)
+
+        shown = one_line(type(error).__name__) + ": " + one_line(f"{error}")
+        if len(shown) > ERROR_TEXT_LIMIT:
+            shown = shown[:ERROR_TEXT_LIMIT - len(ERROR_TEXT_CUT)] + ERROR_TEXT_CUT
+        return shown
+    except Exception:
+        return ERROR_TEXT_UNFORMED
 
 
 def read_input(path: str | None) -> str:

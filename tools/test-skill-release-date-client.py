@@ -1863,13 +1863,41 @@ class InputAndMachineryTest(unittest.TestCase):
     def run_with_an_error_at_temporary_file(self, raised: str):
         """Run ``baseline`` on a copy of the client, as a script, in which
         tempfile.TemporaryFile raises ``raised``. NoText is a RuntimeError
-        whose text cannot be formed: its __str__ raises."""
+        whose text cannot be formed: its __str__ raises OwnKind, an
+        Exception of a kind that only this hook knows. The __str__ of
+        Interrupts raises a KeyboardInterrupt. The text of SlyText is a
+        subclass of str whose splitlines and strip return it unchanged. The
+        name of the type NoName raises OwnKind, and the name of the type
+        TwoLines holds a line feed. ThreeKinds is an ArithmeticError, a
+        LookupError and a TypeError at once."""
         source = CLIENT.read_text(encoding="utf-8")
         hook = (
             "import tempfile as _t\n"
+            "class OwnKind(Exception):\n"
+            "    pass\n"
             "class NoText(RuntimeError):\n"
             "    def __str__(self):\n"
-            "        raise ZeroDivisionError(\"no text\")\n"
+            "        raise OwnKind(\"no text\")\n"
+            "class Interrupts(RuntimeError):\n"
+            "    def __str__(self):\n"
+            "        raise KeyboardInterrupt()\n"
+            "class Sly(str):\n"
+            "    def splitlines(self, keepends=False):\n"
+            "        return [self]\n"
+            "    def strip(self, chars=None):\n"
+            "        return self\n"
+            "class SlyText(RuntimeError):\n"
+            "    def __str__(self):\n"
+            "        return Sly(\"first\\nsecond\")\n"
+            "class RaisingName(type):\n"
+            "    @property\n"
+            "    def __name__(cls):\n"
+            "        raise OwnKind(\"no name\")\n"
+            "class NoName(RuntimeError, metaclass=RaisingName):\n"
+            "    pass\n"
+            "TwoLines = type(\"Two\\nLines\", (RuntimeError,), {})\n"
+            "class ThreeKinds(ArithmeticError, LookupError, TypeError):\n"
+            "    pass\n"
             "def _crash(*args, **kwargs):\n"
             f"    raise {raised}\n"
             "_t.TemporaryFile = _crash\n"
@@ -1883,30 +1911,47 @@ class InputAndMachineryTest(unittest.TestCase):
     def test_the_end_of_the_script_takes_each_exception_on_one_line_and_no_interrupt(self):
         # None of these is a kind that run_extractor catches, so each
         # leaves it. The catch at the end of the script gives each
-        # Exception exit 16 and 1 line that names no op, whatever its text
-        # does: a MemoryError; an error whose text cannot be formed; and a
-        # text of 4 lines, whose line ends (a line feed, a blank line, a
-        # carriage return with a line feed, a vertical tab) are joined with
-        # " | ", while a control character that ends no line (ESC) stays,
-        # as in the text that the extractor printed. A KeyboardInterrupt is
-        # no Exception: it is not turned into exit 16, and Python ends the
-        # client with SIGINT (or exit 130 where that signal cannot end it).
+        # Exception exit 16 and 1 line that names no op, unless forming
+        # that line raises what is no Exception: a MemoryError; an error
+        # whose text raises an Exception and one whose type name does,
+        # which both get the constant line that uses nothing of the error;
+        # a type name of 2 lines; a text whose own splitlines and strip
+        # would keep its line feed; an error of 3 kinds, so that the row
+        # fails when the catch of the run takes ArithmeticError,
+        # LookupError or TypeError; a text of 1000000 characters, cut to
+        # 4096 characters in all; and a text of 4 lines, whose line ends (a
+        # line feed, a blank line, a carriage return with a line feed, a
+        # vertical tab) are joined with " | ", while a control character
+        # that ends no line (ESC) stays, as in the text that the extractor
+        # printed. A KeyboardInterrupt is no Exception, whether the call
+        # raises it or the text of an error does: it is not turned into
+        # exit 16, and Python ends the client with SIGINT (or exit 130
+        # where that signal cannot end it).
         line = ("skill-release-date-client: skill-release-date.py could not be run, waited for, or read "
                 "({}), so the extractor is unavailable\n")
+        unformed = "an error whose type and text could not be formed"
         for raised, shown in (
             ("MemoryError(\"injected\")", "MemoryError: injected"),
-            ("NoText()", "NoText: its text could not be formed (ZeroDivisionError)"),
+            ("NoText()", unformed),
+            ("NoName(\"injected\")", unformed),
+            ("TwoLines(\"injected\")", "Two | Lines: injected"),
+            ("SlyText()", "SlyText: first | second"),
+            ("ThreeKinds(\"injected\")", "ThreeKinds: injected"),
+            ("RuntimeError(\"x\" * 1000000)", "RuntimeError: " + "x" * 4076 + " (cut)"),
             ("RuntimeError(\"first\\n\\n  second  \\r\\nthird\\x0bfourth\\x1b[0m\")",
              "RuntimeError: first | second | third | fourth\x1b[0m"),
         ):
             with self.subTest(raised):
                 self.assertEqual(self.run_with_an_error_at_temporary_file(raised), (16, "", line.format(shown)))
-        with self.subTest("KeyboardInterrupt()"):
-            code, out, err = self.run_with_an_error_at_temporary_file("KeyboardInterrupt()")
-            self.assertIn(code, (-signal.SIGINT, 128 + signal.SIGINT), err)
-            self.assertEqual(out, "")
-            self.assertNotIn("so the extractor is unavailable", err)
-            self.assertTrue(err.endswith("\nKeyboardInterrupt\n"), err)
+        for raised in ("KeyboardInterrupt()", "Interrupts()"):
+            with self.subTest(raised):
+                code, out, err = self.run_with_an_error_at_temporary_file(raised)
+                self.assertIn(code, (-signal.SIGINT, 128 + signal.SIGINT), err)
+                self.assertEqual(out, "")
+                # The traceback quotes the source of the catch, so the
+                # line of exit 16 is told by its start.
+                self.assertNotIn("\nskill-release-date-client: ", "\n" + err)
+                self.assertTrue(err.endswith("\nKeyboardInterrupt\n"), err)
 
     def test_the_text_of_an_error_stays_one_line_at_each_catch_of_the_run(self):
         # The 3 places in the run that put the text of an error into the
@@ -1920,7 +1965,7 @@ class InputAndMachineryTest(unittest.TestCase):
 
         for target, name, error, reason in (
             (client.subprocess, "Popen", NoText(),
-             "could not be run, waited for, or read (NoText: its text could not be formed (ZeroDivisionError))"),
+             "could not be run, waited for, or read (an error whose type and text could not be formed)"),
             (client.subprocess, "Popen", OSError(5, "first\nsecond"),
              "could not run (OSError: [Errno 5] first | second)"),
             (client.signal, "signal", ValueError("first\nsecond"),
