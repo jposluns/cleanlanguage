@@ -1435,7 +1435,7 @@ HEAD_PIN = {
         "property": "og:image", "content": "https://cleanlanguage.ai/images/cleanlanguage-card.png"},
     ("meta", "property", "og:image:alt"): {
         "property": "og:image:alt",
-        "content": "CleanLanguage.ai: Precise, direct, natural AI writing. A skill you install once, anywhere."},
+        "content": "CleanLanguage.ai: Precise, direct, natural AI writing. A skill you install in your AI assistant."},
     ("meta", "property", "article:published_time"): {"property": "article:published_time", "content": None},
     ("meta", "property", "article:modified_time"): {"property": "article:modified_time", "content": None},
     ("meta", "property", "article:author"): {
@@ -1447,7 +1447,7 @@ HEAD_PIN = {
         "name": "twitter:image", "content": "https://cleanlanguage.ai/images/cleanlanguage-card.png"},
     ("meta", "name", "twitter:image:alt"): {
         "name": "twitter:image:alt",
-        "content": "CleanLanguage.ai: Precise, direct, natural AI writing. A skill you install once, anywhere."},
+        "content": "CleanLanguage.ai: Precise, direct, natural AI writing. A skill you install in your AI assistant."},
     ("link", "rel", "icon"): {
         "rel": "icon", "href": "/assets/baseline/logos/cleanlanguage-favicon.svg", "type": "image/svg+xml"},
     ("link", "rel", "apple-touch-icon"): {

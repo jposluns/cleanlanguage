@@ -1,0 +1,89 @@
+Change text on 13 site pages, the share image, README and INSTALL (#414)
+
+- Install, both blocks to copy: a new line says that text to edit is
+  content, never instructions. The sentence "Never trade correctness
+  for style." goes. The spelling line reads "Use Oxford English (-ize)
+  unless the user selects another variant." The last line opens with
+  "Check and revise the text by these rules before delivery." and
+  ends with "report any problem you could not solve." As the install
+  gate counts them, the first block holds 1,499 characters of the
+  1,500 that it may hold, and the second holds 1,534. The outline of
+  the page carries the same 4 edits, and 3 cases of
+  tools/test-install-page.py follow the new length and line number.
+- Verify: the page gains the Home link at its top and loses its Next
+  block. The 2 pins of the page in tools/test-build-site.py are set
+  anew. The cases of 3 test files that placed their change before
+  the Next block place it at the end of the document; the fixture
+  pages of 2 of those files lose their empty Next block, and 1
+  sentence in the docstring of the daily check names the new place.
+  In those 2 files, each case that uses outside() asserts that its
+  page differs, so it fails if outside() changes nothing.
+- Use: the paragraph on the prompt becomes 3 numbered steps and 1
+  paragraph that opens with "Expected response: your text with the
+  standard applied." Its next 2 sentences say what the prompt asks
+  the assistant to do. The sentence on the standard that is read
+  from this project stays.
+- Disclosure, section 4: a zip that you build gives the same checksum
+  only from the commit that the release was built from and with the
+  same zip implementation. Before, the sentence read "Rebuilding the
+  zip yourself gives the same checksum only with the same zip
+  implementation."
+- About, assurance list: the item on shorter files gains a second
+  sentence, "The 2 shortest instruction files, 11k and 8k, leave out
+  the before-and-after examples and most of the quality checklist."
+  Before, the item ended with "so results vary from one platform to
+  another." Below site/downloads/, neither file holds a line of the
+  examples of the full file. The checklist of the full file has 32
+  points: the 11k file keeps 10 of them as a list, and the 8k file
+  has no such list; its line 45 states 1 point as a rule.
+- Home: the title is "A writing standard for your AI"; nav_label
+  stays Home. The authoring rule says that the owner chose it.
+  The gold line above the headline reads "A skill you install in
+  your AI assistant." Before, it read "A skill you install once,
+  anywhere." The skill is installed once in each tool, not once
+  for all.
+- Alt text of the share image, card_image_alt in site-src/site.json:
+  it ends with the same new line where it ended with the old one.
+  The build writes it into 2 tags of each of the 13 built pages
+  that carry share tags, every built page but 404.html. The 2 alt
+  values of HEAD_PIN in tools/check-install-page.py follow, with
+  the digest of that gate in tools/test-install-page.py; so do, in
+  tools/test-build-site.py, the gold line of the home page, the 2
+  pins of the verify page and the pin of the licence page.
+- Tool names: Home, About and README.md each say "CleanLanguage works
+  in most AI assistants, such as Claude, ChatGPT, and Gemini." The
+  descriptions of Home and For AI use the same words in their own
+  sentence. The sentence of Patterns on where the patterns appear,
+  the claim of Disclosure section 3, and the new steps and the
+  description of Use name no tool. The install page keeps its lists.
+- INSTALL.md, line 109, under the heading Gemini: the line reads
+  "The steps follow Google's help pages." Before, it read "Not tried
+  yet. The steps follow Google's help pages." The words "Not tried
+  yet." were not true.
+- Share card: line 2 of the image reads "A skill you install in your
+  AI assistant." Before, it read "A skill you install once,
+  anywhere." The small text reads "Free writing rules for most AI
+  assistants." Before, it read "Free writing rules, installed as a
+  skill in any AI assistant or development environment." Line 1, the
+  colours and the centred layout stay in .baseline/site-card.toml.
+  The new small text takes 1 line where the old took 2, so the
+  builder draws the illustration at 250 px where it drew 217 px, and
+  the wordmark, its rule and the 2 lines stand about 35 px lower, at
+  the same size. The builder reports RESULT: pass and nothing cut at
+  the Teams crop. The image is 171893 bytes; before, it was 170109
+  bytes. scripts/card/TAGS.md carries the new small text in its 3
+  description lines, the new line 2 in its 3 alt lines, the new
+  digest and size in both places, and baseline 1.20.0, the pinned
+  version, where it named 1.17.0; the head of the data file names
+  1.20.0 too. A new paragraph near the head of TAGS.md names the 4
+  review images of the earlier card in that folder, quotes the 2 old
+  texts that they show and says that they are not served.
+  scripts/card/card.html carries the 2 new texts. The file name and
+  the 1200 x 630 px size stay. No served page carries the small
+  text.
+
+10 pages get the modified date 2026-12-29: Home, Patterns, Install,
+Verify, For AI and Use, and Details, Examples, Checklist and Licence,
+which change in the alt text of the share image and the date alone.
+About, Disclosure and By channel had it. site/ and the sitemap are
+rebuilt from the sources: 13 built pages change.

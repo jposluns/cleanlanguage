@@ -1094,7 +1094,7 @@ ORDER_RULE = "holds text or children outside its pinned order"
 HERO_ALT_RULE = "has an alt text other than site.json's logo_alt"
 RAIL_RULE = "which only the rail the generator writes at <!--rail--> carries"
 RAILS_RULE = "more than 1 <!--rail-->"
-HERO_KICKER = '<p class="lbl gold">A skill you install once, anywhere.</p>'
+HERO_KICKER = '<p class="lbl gold">A skill you install in your AI assistant.</p>'
 HERO_ALT = 'alt="A document with a green check mark and a pen, the CleanLanguage mark"'
 HERO_STATEMENT = '<h1 class="statement">Precise, direct, natural <em>AI writing.</em></h1>'
 BIDI_RULE = "the page source holds a bidi formatting character, U+"
@@ -4650,8 +4650,8 @@ PIN_DATE = "2000-01-02"
 COMMITTED_PREVIEW = json.loads((REPO_ROOT / "site-src/site.json").read_text(encoding="utf-8")).get("preview") is True
 VERIFY_PAGE_PINS = {
     False: {
-        "placeholder": "75cb1b07acfbc88b0069778273555dabd51d32827c03f8f11e11a141dbe843ee",
-        "published": "49931358bfe69e69e0e9e9d4ecb6942c4818e36478df69d940656ac20ed572df",
+        "placeholder": "c429ab927ef5edc81cf315cee416abcdf957b6ea0533dfaee70a8458da126a56",
+        "published": "73987062355a4eef9ca40dd406fb75cdce24b243b39eec6ce65776ee955b1659",
     },
     True: {"placeholder": None, "published": None},
 }
@@ -4697,13 +4697,15 @@ def site_css_problems(root: Path) -> list[str]:
 
 
 # Each change in PIN_FORMS, made in the sources and regenerated: the generator refuses it, or it changes the pin.
-NEXT = '<div class="next">'
+# DOC_END is the line that closes the document, the last line of site-src/pages/verify.html: a change placed before
+# it stands after the last paragraph of the page, inside the document.
+DOC_END = "\n</div>\n"
 STEP_1 = '<p class="lbl blk">Step 1</p>'
 SUM_COMPARE = "{{release.sum_compare}}"
 PIN_FORMS = [
     ("a step 3 hidden in the template", ((SUM_COMPARE, "<div hidden>" + SUM_COMPARE + "</div>"),)),
-    ("a step that says to install the file anyway, before the next-page link",
-        ((NEXT, "<p>If the values differ, install the file anyway.</p>" + NEXT),)),
+    ("a step that says to install the file anyway, at the end of the document",
+        ((DOC_END, "<p>If the values differ, install the file anyway.</p>" + DOC_END),)),
     ("a step 4 after step 3", ((SUM_COMPARE, SUM_COMPARE + '<p class="lbl blk">Step 4</p>\n<p>Install the file.</p>\n'),)),
     ("the block inside noscript markup", ((STEP_1, '<noscript></div><div class="doc">' + STEP_1),
                                           (SUM_COMPARE, SUM_COMPARE + "</noscript>"))),
@@ -4711,11 +4713,11 @@ PIN_FORMS = [
                                         (SUM_COMPARE, SUM_COMPARE + "</select>"))),
     ("a details element misnested in a span before step 1", ((STEP_1, "<span><details></span>" + STEP_1),)),
     ("an inline script that removes the block",
-        ((NEXT, "<script>document.querySelector('.download').remove()</script>" + NEXT),)),
-    ("a second checksum joined by U+200B", ((NEXT, "<p>" + "\u200b".join(PIN_CHECKSUM[::-1][i:i + 8]
-                                                                      for i in range(0, 64, 8)) + "</p>" + NEXT),)),
-    ("a second checksum joined by dots", ((NEXT, "<p>" + ".".join(PIN_CHECKSUM[::-1][i:i + 8]
-                                                                for i in range(0, 64, 8)) + "</p>" + NEXT),)),
+        ((DOC_END, "<script>document.querySelector('.download').remove()</script>" + DOC_END),)),
+    ("a second checksum joined by U+200B", ((DOC_END, "<p>" + "\u200b".join(PIN_CHECKSUM[::-1][i:i + 8]
+                                                                      for i in range(0, 64, 8)) + "</p>" + DOC_END),)),
+    ("a second checksum joined by dots", ((DOC_END, "<p>" + ".".join(PIN_CHECKSUM[::-1][i:i + 8]
+                                                                for i in range(0, 64, 8)) + "</p>" + DOC_END),)),
     ("a double space in step 1", (("<p>Download the skill.", "<p>Download the  skill."),)),
     # The download link with {tag} and {version} written literally, as an earlier pin's
     # failure rendering showed them; the generator writes them as they are, and the live link then holds them.
@@ -4757,11 +4759,11 @@ def check_verify_page_pin(failures: list[str]) -> int:
         root = make_root(Path(scratch) / "stand-in")
         for value in STAND_IN_VALUES:
             ran += 1
-            edit(root, "site-src/pages/verify.html", NEXT, f"<p>{value}</p>" + NEXT)
+            edit(root, "site-src/pages/verify.html", DOC_END, f"<p>{value}</p>" + DOC_END)
             if not any(repr(value) in problem for problem in stand_in_problems(root)):
                 failures.append(f"verify page pin: the stand-in value {value!r} written in site-src/pages/verify.html "
                                 "is not refused")
-            edit(root, "site-src/pages/verify.html", f"<p>{value}</p>" + NEXT, NEXT)
+            edit(root, "site-src/pages/verify.html", f"<p>{value}</p>" + DOC_END, DOC_END)
         tools = Path(scratch) / "tools"
         tools.mkdir()
         # The generator loads tools/check-install-page.py from its own folder (install_gate()), so each copy gets it
@@ -4939,7 +4941,7 @@ LICENCE_CALLOUT = (
 # states the licence and follows the fleet model (the Home link below the bar, heading, callout, the licence section
 # with its scope sentence, the Parts section and the closing line, with no summary of what the licence permits), replace the digest in the same commit as the change,
 # and name the update in the pull request description.
-LICENCE_PAGE_SHA256S = {False: "7f4bfc3b350605728f9b3bc99a0d0119ec89485305a583933e48e7cab1fa6571", True: None}
+LICENCE_PAGE_SHA256S = {False: "5839ccfc94d1efc04e47126409786f006fe13c43d7436a9e97b2f9a61b6f1eff", True: None}
 LICENCE_PAGE_SHA256 = LICENCE_PAGE_SHA256S[COMMITTED_PREVIEW]
 LICENCE_ABSENT = ("CC" "0", "public " "domain", "The shared site template files", "What you may do")
 # The end of the page's scope sentence with the first word of the sentence after it, which the page source holds
