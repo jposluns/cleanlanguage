@@ -3338,14 +3338,15 @@ class WholePageTest(unittest.TestCase):
         source.write_text(original, encoding="utf-8")
 
     def test_the_earlier_note_in_regenerated_text_fails(self):
-        # The earlier note in the text before the download block, written in the page source with a soft hyphen in a
+        # The earlier note in the text before the download block, written in the page source with a hair space in a
         # word and then split between 2 paragraphs with no white space between them, and regenerated: the page is the
-        # render, and only the rule's reading of the letters of the text refuses it, in either state.
+        # render, and only the rule's reading of the letters of the text refuses it, in either state. With a soft
+        # hyphen in the word, the generator refuses the page source, so no regenerated page holds that form.
         source = self.root / "site-src/pages/verify.html"
         original = source.read_text(encoding="utf-8")
         anchor = '<p class="lbl sec">How</p>'
         self.assertEqual(original.count(anchor), 1)
-        for text in ("<p>It appears h&shy;ere once that version is published.</p>",
+        for text in ("<p>It appears h&hairsp;ere once that version is published.</p>",
                      "<p>It appears here once that</p><p>version is published.</p>"):
             source.write_text(original.replace(anchor, text + "\n" + anchor), encoding="utf-8")
             for checksum, state in ((ZEROS, "holds the zero placeholder"), (SUM, "holds a published checksum")):
@@ -3358,6 +3359,13 @@ class WholePageTest(unittest.TestCase):
                     self.assertIn("site/verify/index.html carries the not-yet-published note outside the download "
                                   f"block, but site-src/release.json {state}", output)
                     self.assertNotIn("is not the page tools/build-site.py renders", output)
+        text = "<p>It appears h&shy;ere once that version is published.</p>"
+        source.write_text(original.replace(anchor, text + "\n" + anchor), encoding="utf-8")
+        refused = io.StringIO()
+        with self.subTest(text), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(refused):
+            self.assertEqual(self.generator.main(["--root", str(self.root)]), 1)
+            self.assertIn("verify.html: the page source holds the character U+00AD (general category Cf)",
+                          refused.getvalue())
         source.write_text(original, encoding="utf-8")
 
     def test_a_staged_draft_names_promotion_as_the_remedy(self):
@@ -3441,8 +3449,8 @@ class WholePageTest(unittest.TestCase):
     def test_a_site_json_nested_too_deeply_exits_3(self):
         # site-src/site.json as 200,000 nested arrays, which json.loads does not read (RecursionError): the gate,
         # run as a process on the copy, exits 3 with 1 line on standard error, which says that tools/build-site.py
-        # could not render the verify page, with no traceback and nothing on standard output, and staged_draft
-        # gives None.
+        # could not render the verify page, since the generator refuses the file as nested too deeply to be read,
+        # with no traceback and nothing on standard output, and staged_draft gives None.
         (self.root / "site-src/site.json").write_text("[" * 200000 + "]" * 200000, encoding="utf-8")
         shutil.copyfile(MODULE_PATH, self.root / "tools/check-release-links.py")
         result = subprocess.run([sys.executable, "-I", str(self.root / "tools/check-release-links.py")],
@@ -3452,9 +3460,28 @@ class WholePageTest(unittest.TestCase):
         self.assertNotIn("Traceback", result.stderr)
         self.assertEqual(result.stderr.count("\n"), 1, result.stderr)
         self.assertTrue(result.stderr.startswith("check-release-links: tools/build-site.py could not render the "
-                                                 "verify page: RecursionError"), result.stderr)
+                                                 "verify page: Unreadable: site-src/site.json is nested too deeply "
+                                                 "to be read"), result.stderr)
         with unittest.mock.patch.object(gate, "REPO_ROOT", self.root):
             self.assertIsNone(gate.staged_draft())
+
+    def test_a_refusal_of_the_generator_that_holds_a_line_feed_is_1_line(self):
+        # A link in a page source whose href holds a line feed resolves to no page, and the generator's refusal
+        # names the href. The gate, run as a process on the copy, prints that caught text as 1 line, the line feed
+        # as a backslash and n: exit 3, nothing on standard output and no traceback. Without the 1 line form of
+        # rendered_verify_page() the standard error has 2 lines.
+        source = self.root / "site-src/pages/license.html"
+        text = source.read_text(encoding="utf-8")
+        self.assertEqual(text.count("</h1>"), 1)
+        source.write_text(text.replace("</h1>", '</h1>\n<p><a href="{{base}}no\npe/">x</a></p>'), encoding="utf-8")
+        shutil.copyfile(MODULE_PATH, self.root / "tools/check-release-links.py")
+        result = subprocess.run([sys.executable, "-I", str(self.root / "tools/check-release-links.py")],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
+        self.assertEqual(result.stdout, "")
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(result.stderr, "check-release-links: tools/build-site.py could not render the verify "
+                                        "page: BuildError: license/: /no\\npe/ does not resolve inside /\n")
 
 
 class WorkflowPathsTest(unittest.TestCase):
@@ -3685,6 +3712,18 @@ class GeneratorLoadTest(unittest.TestCase):
                     self.assertTrue(str(raised.exception).endswith(f": {shown}"), raised.exception)
                     self.assertIsInstance(raised.exception.__cause__, SystemExit)
                     self.assertEqual(raised.exception.__cause__.code, code)
+
+    def test_a_refusal_of_the_download_block_that_holds_a_line_feed_is_1_line(self):
+        # A generator that raises, while it loads, an error whose text holds a line feed, a backslash and a letter
+        # outside ASCII: download_block() gives that text as 1 line of ASCII, each of the 3 as an escape. Without
+        # the 1 line form of download_block() the message holds the line feed and the letter as they are.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self.faulted(Path(tmp), lambda path: path.write_bytes(
+                path.read_bytes() + b'\nraise ValueError("no\\npe \\\\ caf\\u00e9")\n'))
+            with unittest.mock.patch.object(gate, "GENERATOR", path), self.assertRaises(LookupError) as raised:
+                gate.download_block("1.0.0", ZEROS)
+        self.assertEqual(str(raised.exception), "tools/build-site.py could not render the verify page's download "
+                                                "block: ValueError: no\\npe \\\\ caf\\xe9")
 
     def test_the_gate_exits_3_when_the_generator_exits_while_it_loads(self):
         # The gate runs as a process on a copy of the generator's inputs, so that main()'s mapping to exit 3 is
@@ -7147,6 +7186,37 @@ class WriterGuardTest(unittest.TestCase):
                                           "would keep 1 and drop the other unseen")),
             ("no id member", alter('{"id": "demo", "path": "use/"', '{"path": "use/"',
                                    "the entry at position {number} has no id that is a nonempty string (found None)")),
+        ])
+
+    def test_an_input_that_ended_the_writer_in_a_traceback_or_in_2_lines_is_refused_in_1_line(self):
+        # A site-src/site.json with a member of 200,000 nested lists, on which json.loads() raises RecursionError,
+        # which is no ValueError: the writer refuses it in its own words. A .baseline/pin.toml with a key set to an
+        # integer of 5,000 digits, on which the TOML parser raises the ValueError of int(): the generator refuses
+        # it (Unreadable), and the writer reports that. Without either rule the run ends with that exception. A
+        # link in a page source whose href holds a line feed: the writer prints the generator's refusal, which
+        # names the href, as 1 line, the line feed as a backslash and n, where it printed 2 lines.
+        def nested() -> str:
+            path = self.root / "site-src/site.json"
+            text = path.read_text(encoding="utf-8")
+            self.assertTrue(text.startswith("{"))
+            path.write_text('{"deep": ' + "[" * 200000 + "]" * 200000 + ", " + text[1:], encoding="utf-8")
+            return "site-src/site.json could not be read: it is nested too deeply"
+
+        def pin() -> str:
+            path = self.root / ".baseline/pin.toml"
+            path.write_text("big = " + "1" * 5000 + "\n" + path.read_text(encoding="utf-8"), encoding="utf-8")
+            return ("the site pages could not be regenerated: .baseline/pin.toml holds a number that the TOML "
+                    "parser cannot convert")
+
+        def href() -> str:
+            self.replace_once("site-src/pages/license.html", "</h1>",
+                              '</h1>\n<p><a href="{{base}}no\npe/">x</a></p>')
+            return "the site pages could not be regenerated: license/: /no\\npe/ does not resolve inside /"
+
+        self.assert_refused_unchanged([
+            ("a member of 200,000 nested lists", nested),
+            ("an integer of 5,000 digits in the pin", pin),
+            ("a href with a line feed", href),
         ])
 
 
