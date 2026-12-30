@@ -722,7 +722,7 @@ What it verifies
     ``site/`` (an inference about the build image, not verified here; the
     refusal is cheap), and, by the same unverified inference,
     ``runtime.txt`` at the repository root, from which the build image can
-    choose its Python (``site/README.md``), and ``requirements.txt``,
+    choose its Python (``site-src/README.md``), and ``requirements.txt``,
     ``Pipfile`` and ``Gemfile`` there, from which it can install
     dependencies before the build command. Each of the first 6 can redirect,
     rewrite or replace the install page or a file the page loads, or change
@@ -733,8 +733,8 @@ What it verifies
     listed in ``static_files``. None exists at this commit. A correct future
     Function, Worker, Wrangler configuration or 1 of those root files fails
     until this check changes with it. This repository is no longer the Pages
-    source (``site/README.md``), so no Pages build image reads its root files
-    now; ``site/_worker.js`` lies in ``site/``, which the export sends to
+    source (``site-src/README.md``), so no Pages build image reads its root
+    files now; ``site/_worker.js`` lies in ``site/``, which the export sends to
     ``cleanlanguage_site``. The check still refuses each entry here.
     These residuals are accepted: the gate reads only this checkout, and it
     resolves each entry of ``SERVER_ENTRIES`` from this checkout's root, so it
@@ -742,8 +742,8 @@ What it verifies
     builds from, or its deployment configuration: its root directory, a
     dashboard setting, and any ``functions`` or Wrangler configuration that
     Pages reads there; while this repository was the Pages source
-    (``site/README.md``), the build image read other files at the repository
-    root before the build command, which this check does not refuse:
+    (``site-src/README.md``), the build image read other files at the
+    repository root before the build command, which this check does not refuse:
     ``.python-version``, which is committed and chose its Python then, and any
     other file by which it chose a tool's version or installed dependencies,
     beyond those refused above (which files those are is not verified
@@ -1405,7 +1405,7 @@ REDIRECT_TARGETS = "assets/baseline/logos/"
 # root as the project's configuration, which can change what it serves; and a root package.json, whose install
 # scripts the build image can run before the build command, and the root files from which it can choose its Python
 # (runtime.txt) or install dependencies (requirements.txt, Pipfile and Gemfile) before the build command (an
-# inference, not verified). This repository is no longer the Pages source (site/README.md), so no Pages build reads
+# inference, not verified). This repository is no longer the Pages source (site-src/README.md), so no Pages build reads
 # these here; the gate resolves each from this checkout's root and refuses it. None exists at this commit.
 SERVER_ENTRIES = (
     "functions", "site/_worker.js", "wrangler.toml", "wrangler.json", "wrangler.jsonc", "package.json", "runtime.txt",

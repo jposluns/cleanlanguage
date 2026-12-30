@@ -1,0 +1,74 @@
+Move the site's maintenance notes out of the served folder (#415)
+
+site/ is served as it stands, so the address /README.md of the site
+answered with the notes for the people who maintain the site: how
+the pages are built, which checks run before a merge and how the
+downloads are hosted. Those notes are no public page.
+
+The file moves from site/README.md to site-src/README.md, beside the
+sources of the pages, and leaves static_files of site-src/site.json.
+tools/build-site.py reads only the files of site-src/ that it names,
+so the build does not read the notes there. No generated page
+changes: tools/build-site.py --check passes on the committed pages.
+
+The old address gets no redirect: site/_redirects gains no rule for
+it. The site changes when it is next published; until then the old
+address still answers with the notes. After that the notes are no
+longer part of the site.
+
+In the notes:
+- The sentence that called the file a static file of site/ now says
+  that it lies in site-src/ and that the site does not serve it.
+- The sentence after it says that the relative links resolve in this
+  repository, no longer that they resolve only there.
+- The link to site-src/ points at the file's own folder. The other
+  relative links start with ../ and resolve from site-src/ as they
+  did from site/.
+- The section on the site's contents gains 1 sentence, which says
+  that each entry of its 3 lists starts with a path relative to
+  site/.
+No other sentence of the notes changes.
+
+What keeps such a file out: tools/build-site.py --check already
+fails (exit 1) on a file under site/, outside site/assets/baseline/,
+that is neither generated nor listed in static_files. With the entry
+gone, that rule covers a README.md at the top of site/. No case
+plants a .md file there: 2 cases of check_check_mode() in
+tools/test-build-site.py plant other extra files at the top of
+site/, stale.html and styles.css, and want exit 1.
+tools/pages-build.sh, which tools/run_all_checks.sh runs, runs that
+check. The 4 instructions files under site/downloads/ stay listed
+and stay served.
+
+What follows the move:
+- tools/build-site.py, tools/check-install-page.py,
+  tools/check-python-version.py, tools/ci-status.py,
+  tools/pages-build.sh, tools/test-pages-build.py,
+  tools/test-release-links.py and .github/workflows/pages-build.yml
+  name the notes in a docstring or a comment; each now names
+  site-src/README.md. The only code that changes in these 8 files
+  is SCRIPT_SHA256 of tools/test-pages-build.py, 1 of the 2 digests
+  below.
+- tools/test-build-site.py and tools/test-release-checksum-live.py
+  drop site/README.md from the inputs that their fixtures copy;
+  site-src, which both copy whole, holds the notes now. The 2 cases
+  of tools/test-build-site.py that changed the README.md entry of
+  static_files to plant a fault now change the robots.txt entry.
+- project_name_problems() of tools/test-build-site.py wants each file
+  under site-src/ read for the project's name in 2 words, or named in
+  NAME_UNREAD with a reason. It now reads a .md file there as it reads
+  a .html file, so it reads the notes at site-src/README.md, which
+  hold the name in 1 word throughout. NAME_UNREAD gains no entry: each
+  of its 2 reasons names the check that holds the file to fixed
+  content, and no check holds the notes so. Other checks read the
+  notes, among them tools/check-links.py, the history pass of
+  tools/test-no-qa-labels.py and OldNameTest of
+  tools/test-release-links.py. NAME_FAULTS gains 1 case, which writes
+  the 2 words into a copy of the notes and must get a problem.
+- .github/workflows/release-checksum-live.yml drops site/README.md
+  from its 2 path lists, which WorkflowPathsTest holds to those
+  inputs; site-src/** in both lists covers the new place.
+- GATE_SHA256 of tools/test-install-page.py and SCRIPT_SHA256 of
+  tools/test-pages-build.py hold the new sha256 of
+  tools/check-install-page.py and of tools/pages-build.sh, whose
+  docstring or comments changed.

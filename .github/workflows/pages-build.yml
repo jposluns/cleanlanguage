@@ -4,7 +4,7 @@ name: Pages build
 # shallow checkout, no gate reaching the network or git history. The script was
 # the Cloudflare Pages build command while this repository was the Pages
 # source; Pages now builds the site from the cleanlanguage_site repository
-# (site/README.md), so here it runs as a GitHub Actions check. After the
+# (site-src/README.md), so here it runs as a GitHub Actions check. After the
 # checkout, one step checks that the runner's python3 is the release that
 # .python-version names, one runs the script's tests, which fail if the script
 # stops running a listed gate or stops failing when a gate exits 1, 2 or 3, and
