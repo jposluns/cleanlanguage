@@ -23,7 +23,8 @@ be the generator's whole render for the version and checksum it shows:
 elsewhere the fixture page stands in for that render, and WholePageTest runs
 the real generator on a copy of its inputs, on each page form that its cases
 list and on a page source that carries the earlier note in an attribute or,
-with a soft hyphen or split between 2 paragraphs, in its text. Once
+with a hair space in a word or split between 2 paragraphs, in its text; a
+page source with a soft hyphen there is refused by the generator. Once
 the release SKILL.md names is published, its Released line must name
 the UTC day of the release published_at record, checked for the release
 SKILL.md names whatever version the site names, and that release must be
@@ -6838,6 +6839,20 @@ class WholePageTest(unittest.TestCase):
                               output)
                 self.assertNotIn("release.json", output)
 
+    def test_a_refusal_of_the_generator_that_holds_a_line_feed_is_1_line(self):
+        # A link in a page source whose href holds a line feed resolves to no page, and the generator's refusal
+        # names the href. The gate prints that caught text as 1 line, the line feed as a backslash and n: exit 3.
+        # Without the 1 line form of rendered_verify_page() the line ends at the line feed.
+        self.publish("0" * 64)
+        source = self.root / "site-src/pages/license.html"
+        text = source.read_text(encoding="utf-8")
+        self.assertEqual(text.count("</h1>"), 1)
+        source.write_text(text.replace("</h1>", '</h1>\n<p><a href="{{base}}no\npe/">x</a></p>'), encoding="utf-8")
+        code, output = self.gate_run()
+        self.assertEqual(code, 3, output)
+        self.assertEqual(output, "check-release-checksum-live: tools/build-site.py could not render the verify page: "
+                                 "BuildError: license/: /no\\npe/ does not resolve inside /\n")
+
     def test_every_listed_page_form_exits_3(self):
         start_tag = '<p class="lbl blk">Step 1</p>'
         for checksum, state in (("0" * 64, "placeholder"), (self.SUM, "published")):
@@ -6911,15 +6926,16 @@ class WholePageTest(unittest.TestCase):
         source.write_text(original, encoding="utf-8")
 
     def test_the_earlier_note_in_regenerated_text_exits_3(self):
-        # The earlier note in the text before the download block, written in the page source with a soft hyphen in a
+        # The earlier note in the text before the download block, written in the page source with a hair space in a
         # word and then split between 2 paragraphs with no white space between them, and regenerated: the page is the
         # render, and only the rule's reading of the letters of the text refuses it, in either state, before any
-        # release is read.
+        # release is read. With a soft hyphen in the word, the generator refuses the page source, so no regenerated
+        # page holds that form.
         source = self.root / "site-src/pages/verify.html"
         original = source.read_text(encoding="utf-8")
         anchor = '<p class="lbl sec">How</p>'
         self.assertEqual(original.count(anchor), 1)
-        for text in ("<p>It appears h&shy;ere once that version is published.</p>",
+        for text in ("<p>It appears h&hairsp;ere once that version is published.</p>",
                      "<p>It appears here once that</p><p>version is published.</p>"):
             source.write_text(original.replace(anchor, text + "\n" + anchor), encoding="utf-8")
             for checksum, state in (("0" * 64, "placeholder"), (self.SUM, "published")):
@@ -6931,6 +6947,13 @@ class WholePageTest(unittest.TestCase):
                     self.assertEqual(code, 3, output)
                     self.assertIn("carries the not-yet-published note outside the download block", output)
                     self.assertNotIn("is not the page tools/build-site.py renders", output)
+        text = "<p>It appears h&shy;ere once that version is published.</p>"
+        source.write_text(original.replace(anchor, text + "\n" + anchor), encoding="utf-8")
+        refused = io.StringIO()
+        with self.subTest(text), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(refused):
+            self.assertEqual(self.generator.main(["--root", str(self.root)]), 1)
+            self.assertIn("verify.html: the page source holds the character U+00AD (general category Cf)",
+                          refused.getvalue())
         source.write_text(original, encoding="utf-8")
 
     def test_a_staged_draft_names_promotion_as_the_remedy(self):
@@ -7070,6 +7093,18 @@ class GeneratorLoadTest(unittest.TestCase):
                     self.assertTrue(str(raised.exception).endswith(f": {shown}"), raised.exception)
                     self.assertIsInstance(raised.exception.__cause__, SystemExit)
                     self.assertEqual(raised.exception.__cause__.code, code)
+
+    def test_a_refusal_of_the_download_block_that_holds_a_line_feed_is_1_line(self):
+        # A generator that raises, while it loads, an error whose text holds a line feed, a backslash and a letter
+        # outside ASCII: download_block() gives that text as 1 line of ASCII, each of the 3 as an escape. Without
+        # the 1 line form of download_block() the message holds the line feed and the letter as they are.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "build-site.py"
+            path.write_bytes(self.GENERATOR.read_bytes() + b'\nraise ValueError("no\\npe \\\\ caf\\u00e9")\n')
+            with mock.patch.object(gate, "GENERATOR", path), self.assertRaises(LookupError) as raised:
+                gate.download_block(CURRENT, ZIP_SUM)
+        self.assertEqual(str(raised.exception), "tools/build-site.py could not render the verify page's download "
+                                                "block: ValueError: no\\npe \\\\ caf\\xe9")
 
 
 # The audit hook of WorkflowPathsTest, trace_opens, records file paths while TRACE is a list. It is installed once
