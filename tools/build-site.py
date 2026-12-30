@@ -86,8 +86,9 @@ link, ``main#main-content``,
 family footer or ``#copy-status``; a duplicate ``id``; an unreplaced token; an
 in-page fragment with no target; a root-relative link or asset outside the base
 path that is not in ``root_allowlist`` (an entry of that list outside the form
-of ``root_file_problem()`` is refused as a malformed input, with exit 3, and a
-link to such an entry with exit 1); a relative link; an external link
+of ``root_file_problem()`` is refused as a malformed input, with exit 3, when
+the list is read, with a link to it or without one, so no run of this tool
+reaches a link to such an entry); a relative link; an external link
 without ``target="_blank" rel="noopener noreferrer"`` and the "(opens in a new
 tab)" text; a draft page, any page while site.json sets ``"preview": true``,
 or a ``noindex`` page at base ``/``, without exactly 1 ``noindex, nofollow``
@@ -678,7 +679,9 @@ fails on that folder while a file in it differs from a fresh build, as
 an output cut short does; it passes where none does, as after a rebuild
 of unchanged sources that stops between 2 outputs. Where a build removes
 stale files, it does so after it has written the last output, so one
-that stops earlier leaves them. ``--check`` takes no ``--base`` and
+that stops earlier leaves them. A file in that folder that
+``root_allowlist`` names is not stale and stays, with a link to it or
+without one. ``--check`` takes no ``--base`` and
 compares the output folder of the configured base alone, so it fails on
 each of them only there: a folder that a build with ``--base`` wrote is
 not compared with a build at that base. Where that folder lies under
@@ -695,8 +698,10 @@ character that is not printable and a byte of a file name that is no
 UTF-8 as an escape (``line_text()``), so a name or a value of an input
 adds no line and writes no escape of its own; a value that a line holds
 as ``repr()`` gives it shows each backslash of that form twice. A
-character that the encoding of the stream cannot take goes out as an
-escape too. The lines of argparse (exit 2) do not pass through it.
+printable character that ``unseen_character()`` names is an escape too,
+and so is a character that the encoding of the stream cannot take, as a
+backslash, ``u`` and 4 digits or ``U`` and 8. The lines of argparse
+(exit 2) do not pass through it.
 ``--check`` refuses (exit 3,
 naming the path) each committed output whose bytes it cannot read, and
 first lists each missing, extra or different file. ``--main-guard`` refuses
@@ -1098,6 +1103,9 @@ CHECKSUM_PUBLISHED_PHRASE = "The published checksum for version"
 # and */index.html alone, and check_sitemap_exclusion() reads the same 1 level, so a page 2 folders down (a/b/)
 # would be built and then read by neither the sitemap nor the page-metadata gate.
 PAGE_PATH = re.compile(r"[a-z0-9-]+/|[a-z0-9-]+\.html")
+# The form of an entry of root_allowlist, matched against the whole entry (root_file_problem()): a slash and a name
+# of ASCII letters, digits, dot, hyphen and underscore, 1 time or more.
+ROOT_FILE = re.compile(r"(?:/[A-Za-z0-9._-]+)+")
 # The folder of the pinned baseline files under the output folder, as a page path would name it
 # (baseline_path_problem()).
 BASELINE_FOLDER = "assets/baseline/"
@@ -1134,8 +1142,11 @@ def line_text(text: str) -> str:
     U+000C, U+0085, U+2028 and U+2029): the line feed, the carriage return and the tab as a backslash and n, r
     or t, any other below U+0080 as a backslash, x and 2 digits, and one from U+0080 as a backslash, u and 4 digits
     or U and 8. A byte of a file name that is no UTF-8, which Python holds as a code point of U+DC80 to U+DCFF, is
-    written as a backslash, x and the 2 digits of the byte, a form that no character from U+0080 takes. A printable
-    character outside ASCII stays as it is."""
+    written as a backslash, x and the 2 digits of the byte, a form that no character from U+0080 takes. A
+    character that str.isprintable() passes and that unseen_character() names, such as U+FE0F, U+034F, U+3164,
+    U+2800 or U+16FE4, is written as an escape of the same form, so that a line shows each character of that set
+    (unseen_character() calls nothing of this section). Any other printable character outside ASCII stays as it
+    is."""
     short = {"\\": "\\\\", "\n": "\\n", "\r": "\\r", "\t": "\\t"}
     parts = []
     for character in text:
@@ -1144,7 +1155,7 @@ def line_text(text: str) -> str:
             parts.append(short[character])
         elif 0xDC80 <= code <= 0xDCFF:
             parts.append(f"\\x{code - 0xDC00:02x}")
-        elif character.isprintable():
+        elif character.isprintable() and unseen_character(character) is None:
             parts.append(character)
         elif code < 0x80:
             parts.append(f"\\x{code:02x}")
@@ -1157,13 +1168,23 @@ def say(text: str, error: bool = False) -> None:
     """Write text as 1 line to the standard output, or with error to the standard error: the 1 place in this file
     that writes to either, which tools/test-build-site.py holds (check_line_writer()). The line is line_text() of
     text, so it holds no line break of its own and no escape that a name wrote, and a character that the encoding
-    of the stream cannot take goes out as an escape too, with no UnicodeEncodeError. It serves messages alone:
-    nothing that is written to the site, compared, hashed or opened passes through it."""
+    of the stream cannot take goes out as an escape too, with no UnicodeEncodeError: in the form of line_text(), a
+    backslash, u and 4 digits or U and 8, and not as a backslash, x and 2 digits, the form of a byte of a name, so
+    that U+00E9 and the byte 0xE9 give 2 lines on a stream of ASCII. It serves messages alone: nothing that is
+    written to the site, compared, hashed or opened passes through it."""
     stream = sys.stderr if error else sys.stdout
     line = line_text(text)
     encoding = getattr(stream, "encoding", None)
+
+    def taken(character: str) -> str:
+        try:
+            character.encode(encoding)
+        except UnicodeEncodeError:
+            return f"\\u{ord(character):04x}" if ord(character) <= 0xFFFF else f"\\U{ord(character):08x}"
+        return character
+
     if encoding:
-        line = line.encode(encoding, "backslashreplace").decode(encoding)
+        line = "".join(map(taken, line))
     stream.write(line + "\n")
 
 
@@ -1218,8 +1239,17 @@ def unique_members(pairs: list[tuple[str, object]]) -> dict:
 
 
 def read_json(root: Path, relative: Path) -> dict:
+    """The object of a JSON input. An integer of more digits than the interpreter converts (4,300 by default) is
+    refused in 1 line without the text of the ValueError of int(), which names the limit of the interpreter that
+    runs the build, as load_pin() refuses one."""
+    def whole_number(digits: str) -> int:
+        try:
+            return int(digits)
+        except ValueError:
+            raise Unreadable(f"{relative} holds a number that the JSON parser cannot convert") from None
+
     try:
-        value = json.loads(read_text(root, relative), object_pairs_hook=unique_members)
+        value = json.loads(read_text(root, relative), object_pairs_hook=unique_members, parse_int=whole_number)
     except ValueError as error:
         raise Unreadable(f"{relative} is not valid JSON: {error}") from error
     except RecursionError:
@@ -3624,18 +3654,18 @@ def static_files(config: dict) -> list[str]:
 
 
 def root_file_problem(entry: str) -> str | None:
-    """What keeps entry from the form of an allowlisted root file, or None: a slash and then names joined by single
-    slashes, none empty and none . or .., with no backslash, percent sign, question mark or number sign and no
-    character that str.isprintable() does not pass. So an entry names 1 file below site/ in 1 way: /../x leaves
-    site/, a doubled slash or a slash at the end holds an empty name, and a browser reads a backslash as a slash
-    and %2e as a dot. build() holds each entry of root_allowlist to the form when it reads the list (exit 3), and
-    resolve_links() holds the target of a link to it again before it reads the file (exit 1). The committed
-    entries lie in /downloads/."""
+    """What keeps entry from the form of an allowlisted root file, or None. The form lists what is allowed: a slash
+    and then names joined by single slashes, each name made of ASCII letters, digits, dot, hyphen and underscore
+    (ROOT_FILE), none empty and none . or ... So an entry names 1 file below site/ in 1 way, as a browser reads the
+    href that holds it: /../x leaves site/, a doubled slash or a slash at the end holds an empty name, a browser
+    reads a backslash as a slash and %2e as a dot, and it drops a space at the end of an href, so that a link to
+    an entry that ends in one leads to another file. build() holds each entry of root_allowlist to the form when
+    it reads the list (exit 3), before any link is read; resolve_links() holds the target of a link to it again
+    before it reads the file, for a list that build() did not read. The committed entries lie in /downloads/."""
     names = entry[1:].split("/")
-    if (not entry.startswith("/") or "" in names or "." in names or ".." in names
-            or any(character in entry for character in "\\%?#") or not entry.isprintable()):
-        return ("is not a slash and then names joined by single slashes, none empty and none . or .., with no "
-                "backslash, percent sign, question mark or number sign and no character that is not printable")
+    if not ROOT_FILE.fullmatch(entry) or "." in names or ".." in names:
+        return ("is not a slash and then names joined by single slashes, each name made of ASCII letters, digits, "
+                "dot, hyphen and underscore, none empty and none . or ..")
     return None
 
 
@@ -3832,10 +3862,12 @@ def build(
         content = with_about(content, page, base, config.get("logo_alt"))
         unseen = unseen_character(characters.replace("\n", "").replace("\t", ""))
         if unseen is not None:
-            # The line is that of the source as committed, counted from 1: the first whose own reading names the
-            # same character. No reference holds a line feed, so a line is read as it is read in the whole source.
+            # The line is that of the source as committed, counted from 1: the first whose own reading holds the
+            # same character, at any place in it and beside any other character of the set. No reference holds a
+            # line feed, so a line is read as it is read in the whole source.
             at = next((number for number, line in enumerate(fragment.split("\n"), 1)
-                       if unseen_character(read_references(line)[0].replace("\t", "")) == unseen), None)
+                       if any(unseen_character(character) == unseen for character in read_references(line)[0])),
+                      None)
             raise BuildError(f"{page['source']}: the page source holds {unseen}, as written or as a character "
                              "reference" + ("" if at is None else f", first at line {at}"))
         document = "\n".join(
@@ -4523,7 +4555,10 @@ def main(argv: list[str] | None = None) -> int:
             except OSError as error:
                 raise Unreadable(f"{shown / name} could not be written: "
                                  f"{type(error).__name__} ({error.strerror})") from None
-        removed = ([name for name in existing_files(target, out.as_posix()) if name not in outputs]
+        # A file that root_allowlist names is not stale: resolve_links() has just read it there for each link that
+        # names it, and such a link would lead nowhere once the file was removed.
+        removed = ([name for name in existing_files(target, out.as_posix()) if name not in outputs
+                    and "/" + (out / name).relative_to("site").as_posix() not in config["root_allowlist"]]
                    if not args.out and out != Path("site") else [])
         for name in removed:
             # As for a write that fails: 1 line that names the path below the root, without the text of the OSError.

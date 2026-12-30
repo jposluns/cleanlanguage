@@ -7094,6 +7094,18 @@ class GeneratorLoadTest(unittest.TestCase):
                     self.assertIsInstance(raised.exception.__cause__, SystemExit)
                     self.assertEqual(raised.exception.__cause__.code, code)
 
+    def test_a_refusal_of_the_download_block_that_holds_a_line_feed_is_1_line(self):
+        # A generator that raises, while it loads, an error whose text holds a line feed, a backslash and a letter
+        # outside ASCII: download_block() gives that text as 1 line of ASCII, each of the 3 as an escape. Without
+        # the 1 line form of download_block() the message holds the line feed and the letter as they are.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "build-site.py"
+            path.write_bytes(self.GENERATOR.read_bytes() + b'\nraise ValueError("no\\npe \\\\ caf\\u00e9")\n')
+            with mock.patch.object(gate, "GENERATOR", path), self.assertRaises(LookupError) as raised:
+                gate.download_block(CURRENT, ZIP_SUM)
+        self.assertEqual(str(raised.exception), "tools/build-site.py could not render the verify page's download "
+                                                "block: ValueError: no\\npe \\\\ caf\\xe9")
+
 
 # The audit hook of WorkflowPathsTest, trace_opens, records file paths while TRACE is a list. It is installed once
 # (TRACE_HOOK_INSTALLED) and does nothing while TRACE is None.

@@ -3713,6 +3713,18 @@ class GeneratorLoadTest(unittest.TestCase):
                     self.assertIsInstance(raised.exception.__cause__, SystemExit)
                     self.assertEqual(raised.exception.__cause__.code, code)
 
+    def test_a_refusal_of_the_download_block_that_holds_a_line_feed_is_1_line(self):
+        # A generator that raises, while it loads, an error whose text holds a line feed, a backslash and a letter
+        # outside ASCII: download_block() gives that text as 1 line of ASCII, each of the 3 as an escape. Without
+        # the 1 line form of download_block() the message holds the line feed and the letter as they are.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self.faulted(Path(tmp), lambda path: path.write_bytes(
+                path.read_bytes() + b'\nraise ValueError("no\\npe \\\\ caf\\u00e9")\n'))
+            with unittest.mock.patch.object(gate, "GENERATOR", path), self.assertRaises(LookupError) as raised:
+                gate.download_block("1.0.0", ZEROS)
+        self.assertEqual(str(raised.exception), "tools/build-site.py could not render the verify page's download "
+                                                "block: ValueError: no\\npe \\\\ caf\\xe9")
+
     def test_the_gate_exits_3_when_the_generator_exits_while_it_loads(self):
         # The gate runs as a process on a copy of the generator's inputs, so that main()'s mapping to exit 3 is
         # observed, not inferred.

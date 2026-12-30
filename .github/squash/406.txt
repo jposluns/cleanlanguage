@@ -5,46 +5,46 @@ No file under site/ changes, and --check passes on the committed
 sources. Each new refusal is 1 line on the standard error:
 
 - exit 3: a member of site-src/site.json that is absent or not of the
-  type the build reads it as (config_type_problem()), judged only
-  where the build reads it; a root_allowlist entry outside the form of
-  root_file_problem(), such as /../x, with which a link to a file
-  outside site/ built. exit 1: a link to such an entry.
-- exit 1: a page source with a character that unseen_character()
-  names, as written or as a character reference, the tab and the line
-  feed apart, named with its line, or a decimal reference of over 640
-  digits in any text that goes to a parser. exit 3: either in a string
-  of site.json, where the tab and the line feed are refused too.
+  type the build reads it as (config_type_problem()), judged only where
+  the build reads it; a root_allowlist entry outside the form of
+  root_file_problem(), names of ASCII letters, digits, dot, hyphen and
+  underscore: with /../x or a space at its end a false link built.
+- exit 1: a page source with a character that unseen_character() names,
+  as written or as a character reference, the tab and the line feed
+  apart, named with its line, or a decimal reference of over 640 digits
+  in any text that goes to a parser. exit 3: either in a string of
+  site.json, where the tab and the line feed are refused too.
   read_references() reads a numeric reference by its number, with or
   without the semicolon: one above U+10FFFF or to a character outside
-  the set builds, in hexadecimal at any length. The description lists
-  the accepted false refusals, where a browser shows no such character.
+  the set builds, in hexadecimal at any length. Some refusals are false.
 - exit 1: a built page with a link whose rel str.split() parts at white
   space that is not ASCII whitespace, at which alone rel is now parted.
 - exit 3: a JSON input nested deeper than 64 levels; a JSON input or
-  .baseline/pin.toml on which the parser raises RecursionError; a
-  number of pin.toml that int() does not convert; a version, checksum
-  or base that ends in a line feed, each now matched whole.
-- exit 3: an allowlisted root file that a link names and that is not
-  a regular file, or whose lstat fails; an absent one stays exit 1.
+  .baseline/pin.toml on which the parser raises RecursionError; a number
+  of pin.toml that int() does not convert; a version or base that ends
+  in a line feed (exit 1: a checksum), each now matched whole.
+- exit 3: an allowlisted root file that a link names and that is not a
+  regular file, or whose lstat fails; an absent one stays exit 1.
 - exit 3: a download whose size the build reads that is not a regular
   file; an output file that a build cannot write or whose folder it
   cannot make; a stale file that it cannot remove.
 
-Each line of the tool goes out through say(), as 1 line: a backslash
-is doubled, and a line break, any other character that is not printable
-and a byte of a name that is no UTF-8 are escapes. Lines that held the
-absolute path of the root name the path below it, or --out as given,
-and file_kb(), file_sha256(), file_chars() and install_gate() name an
-OSError by type and reason. tools/set-release-links.py and the 2
-release gates print a refusal of the builder as 1 line of ASCII, and
-the writer refuses a site.json on which json.loads() raises
-RecursionError.
+Each line of the tool goes out through say(), as 1 line: a backslash is
+doubled, and a line break, any other character that is not printable or
+that unseen_character() names and a byte of a name that is no UTF-8 are
+escapes. Lines that held the absolute path of the root name the path
+below it, or --out as given, and file_kb(), file_sha256(), file_chars()
+and install_gate() name an OSError by type and reason; a JSON number too
+long for int() is refused without its text. tools/set-release-links.py
+and the 2 release gates print a refusal of the builder as 1 line of
+ASCII, and the writer refuses a site.json on which json.loads() raises
+RecursionError. A staged build keeps a file that root_allowlist names.
 
 skill_version() parts SKILL.md at line feeds as read_text() gives them:
 a CRLF or a lone carriage return reads as a line feed, as in a page
 source; only the reference to U+000D is refused. A second feed() of a
 PageScan is refused before the parser reads it.
 
-tools/test-build-site.py gains 71 refusal rows, 18 states that build
-and 7 case groups, which the description counts; the tests of the
-writer and of the 2 gates gain 3 cases that hold the 1 line forms.
+tools/test-build-site.py gains 78 refusal rows, 18 states that build and
+7 case groups, which the description counts; the tests of the writer and
+of the 2 gates gain 5 cases that hold the 1 line forms.
