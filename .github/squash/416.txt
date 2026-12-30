@@ -1,8 +1,8 @@
 Keep 5 tests from failing on a busy host (#416)
 
 Beside this file, the change touches 4 test files, not what they test,
-and adds 4 test methods to tools/test-release-skill-workflow.py, which
-then has 170. Run for each of the 5 tests on 1 host at niceness 19: the
+and adds 3 test methods to tools/test-release-skill-workflow.py, which
+then has 169. Run for each of the 5 tests on 1 host at niceness 19: the
 old test failed under a planted delay; the new one passed 10 times in a
 row under it and 10 without; each planted fault below failed it or the
 test named with it. The 4 files passed whole. No run was under real
@@ -23,21 +23,20 @@ the times: 2.2 seconds for that note and that bash in the first run, and
 2.1 for the second child, held after its open, in the other 2; a wait
 that ends up to 2.2 seconds late passes the first run; the bound was
 0.5.
-So the length of the wait is now held without a clock. run_step takes
-its limit from 1 function of the exit and the wait, which reads no
-clock, and its wait and its verdict both use that 1 value. 4 new cases,
-with no wait: that limit; an end of the pipe just before, at and just
-after it, and none; the seconds asked of a stand-in thread on a stand-in
-clock, 0 once the limit has passed; and that run_step uses that function
-and no sum of its own. Planted faults, 19: 6 waits of a wrong length,
-from 0.1 seconds off to half as long, each in the function, in the line
-that waits and in the verdict, and a read of the clock in the function;
-each failed 1 or more of the 4. The 2 cases in real time keep their
-times and show how the parts are joined; they passed 10 times in a row
-so, with no delay. What stays open: a moment that the 2 threads note
-late, as an exit noted late lengthens the wait and an end of the pipe
-noted over 2.1 seconds late fails a sound run of the case above, and a
-process that closes the pipe but lives on.
+So the length of the wait is now held without real time. The whole wait
+is 1 function, pipe_ended_within_wait, with all that it uses as its
+arguments; run_step only calls it. 3 new cases, with no wait: a table
+of 26 rows on a scripted clock, each with its exact verdict and seconds
+asked for, under waits of 1, 3 and 60 seconds; the 2 small functions
+for its threads; and that run_step hands on the real parts and uses the
+verdict. Planted faults, 56: each failed the file, 55 by 1 or more of
+those 3 cases. The 2 cases in real time, this one and the next, passed
+10 times in a row so, and 3 times under each of their 5 planted delays;
+they hold that the real parts work together, not how long the wait is.
+What stays open: a moment that a thread notes late, as an exit noted
+late lengthens the wait and an end of the pipe noted over 2.1 seconds
+late fails a sound run of the case above, and a process that closes the
+pipe but lives on.
 The same class, the case on a process that still holds the pipe after
 the wait. The bound of 2.5 seconds round the whole run is gone, as it
 held the set-up and the start of the step. The child now writes 9 times,
@@ -85,16 +84,17 @@ extract child that starts 21 seconds late; the first part alone passed
 under it, and the second alone failed. A child that hangs before it is
 ready fails the case after 161 seconds, in 1 run: each of its 2 runs of
 the gate, 1 for each signal, waits those 60 seconds and then the 20 of
-the timeout. Second, the child sets its soft core limit to 1 byte, or to
-0 under a hard limit of 0, before it signals itself. In 10 runs each,
-the parent saw its end by SIGSEGV 0.17 to 0.20 seconds after the signal
-under a soft limit of 0 and at most 0.003 under 1; in 10 later runs
-under a hard limit of 0, 0.27 to 0.32, and the case passed 3 times so.
-Planted faults: a gate that does not read an end by signal as a kill,
-and one that names the signal by its number. A gate with a child timeout
-of 0.01 seconds failed the old case and passes this one;
-test_the_child_bounds_keep_their_shipped_values fails it. A gate that
-keeps the 20 seconds and waits a 1000th of them does the same and passes
-that case too; test_extractor_that_calls_os_exit_exits_3 failed it. Why
-this case failed before is not known: a late start is 1 way to fail it,
-and no record shows that it was the way.
+the timeout. The outer timeout of a run of the gate, which holds both of
+its children, is 240 seconds, not 120. Second, the child sets its soft
+core limit to 1 byte, or to 0 under a hard limit of 0, before it signals
+itself. In 10 runs each, the parent saw its end by SIGSEGV 0.17 to 0.20
+seconds after the signal under a soft limit of 0 and at most 0.003 under
+1; in 10 later runs under a hard limit of 0, 0.27 to 0.32, and the case
+passed 3 times so. Planted faults: a gate that does not read an end by
+signal as a kill, and one that names the signal by its number. A gate
+with a child timeout of 0.01 seconds failed the old case and passes this
+one; test_the_child_bounds_keep_their_shipped_values fails it. A gate
+that keeps the 20 seconds and waits a 1000th of them does the same and
+passes that case too; test_extractor_that_calls_os_exit_exits_3 failed
+it. Why this case failed before is not known: a late start is 1 way to
+fail it, and no record shows that it was the way.

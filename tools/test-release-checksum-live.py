@@ -345,6 +345,13 @@ READY_TIMEOUT_WRAPPER = (
     "gate._wait_unreaped = wait_when_ready\n"
     "sys.exit(gate.main())\n"
 )
+# The outer timeout, in seconds, of 1 run of a gate copy in ModuleLoadTest
+# (run_with_extractor). It holds both children of the gate, the probe and
+# the extract child. Under READY_TIMEOUT_WRAPPER each child may take up to
+# READY_SECONDS before its timeout starts, and then at most the 20 s of the
+# timeout of the gate: 160 s for the 2. The other 80 s are for the gate
+# itself, a number that was chosen, not measured.
+GATE_RUN_SECONDS = 240
 
 # The source a fake extractor runs to say it is ready (see
 # READY_TIMEOUT_WRAPPER), indented for the body of a function.
@@ -5953,7 +5960,7 @@ class ModuleLoadTest(unittest.TestCase):
         script, with the path of the gate copy as its first argument;
         ``inspect``, when given, is called with the tools directory after the
         run, before it is removed, and its result is returned third. An outer
-        timeout of 120 seconds makes a gate that hangs fail the test. The gate
+        timeout of GATE_RUN_SECONDS makes a gate that hangs fail the test. The gate
         runs with only PATH, an empty directory, and TMPDIR, a directory inside
         the temporary directory of the test."""
         with tempfile.TemporaryDirectory() as tmp:
@@ -5997,7 +6004,8 @@ class ModuleLoadTest(unittest.TestCase):
             else:
                 command = [sys.executable, "-I", "-c", wrapper, str(tools / MODULE_PATH.name)]
             proc = subprocess.run(
-                command, capture_output=True, text=True, env={"PATH": str(empty), "TMPDIR": str(scratch)}, timeout=120,
+                command, capture_output=True, text=True, env={"PATH": str(empty), "TMPDIR": str(scratch)},
+                timeout=GATE_RUN_SECONDS,
             )
             inspected = inspect(tools) if inspect is not None else None
         if inspect is not None:
@@ -6172,10 +6180,17 @@ class ModuleLoadTest(unittest.TestCase):
         # starts once the child has said it is ready or has ended, or after
         # READY_SECONDS when it has done neither, so a late start of a
         # child, of up to READY_SECONDS, does not count against it. The
-        # child says so just before it signals itself, and it first sets its
-        # soft core limit to 1 byte, or to 0 where the hard limit is 0, so
-        # that on a host that passes each core to a program its end by
-        # SIGSEGV does not wait for that program. That was seen on 1 host:
+        # outer timeout of a run of the gate holds both of its children, so
+        # it is GATE_RUN_SECONDS, 240 s, where it was 120 s: with a load of
+        # the extractor module of 61 s in each child, this case failed
+        # after 240 s under 120 s, by that timeout in both of its runs of
+        # the gate, and passed after 245 s under 240 s, in 1 run each. A
+        # sound run does not come to that timeout, so it takes no longer.
+        # The child says that it is ready just before it signals itself,
+        # and it first sets its soft core limit to 1 byte, or to 0 where
+        # the hard limit is 0, so that on a host that passes each core to a
+        # program its end by SIGSEGV does not wait for that program. That
+        # was seen on 1 host:
         # in 10 runs each, the parent saw the end of a child that SIGSEGV
         # ended 0.17 to 0.20 s after the signal under a soft limit of 0 and
         # at most 0.003 s after it under 1. That no program is started

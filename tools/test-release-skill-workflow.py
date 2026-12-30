@@ -796,36 +796,84 @@ STEP_RUN_LIMIT = 60
 STEP_PROCESS_WAIT = 60
 
 
-# The wait after the exit of the step is in 3 parts, so that cases of
-# HarnessTest hold its length without a wait and without the host clock.
-# process_wait_limit gives the moment at which the wait ends. run_step calls
-# it 1 time and hands that 1 value to wait_for_pipe_end, which waits, and to
-# pipe_ended_in_time, which gives the verdict: run_step adds nothing itself.
-# What those cases do not hold is the 2 moments, which 2 threads of run_step
-# note on the host clock, each when the host lets it run. An exit noted late
-# makes the wait longer by that delay. An end of the pipe noted late can fail
-# a sound run: in the second and third runs of
-# test_the_wait_after_the_step_exits_counts_from_its_exit, a note more than
-# 2.1 s late does.
-def process_wait_limit(exit_moment, wait):
-    """The moment at which the wait for the end of the pipe ends: wait
-    seconds after exit_moment, the moment at which the step exited. Both are
-    arguments, and the function reads no clock."""
-    return exit_moment + wait
+# The whole wait after the exit of the step is in pipe_ended_within_wait:
+# the 2 moments, the limit, the 2 waits for its threads, their order and the
+# verdict. run_step only calls it, with the real parts. All that it uses is
+# an argument, so 3 cases of HarnessTest hold it without real time.
+# test_the_whole_wait_on_a_scripted_clock_gives_its_exact_verdict drives it
+# through a table, with a scripted clock, scripted exits, reads and ends,
+# and threads that the script runs 1 at a time: each row has its exact
+# verdict, the exact seconds asked for and each reading of the clock.
+# test_run_step_hands_the_real_parts_to_the_wait_and_uses_its_verdict holds
+# the call in run_step, and
+# test_the_threads_of_the_wait_give_a_value_only_after_the_work_returns the
+# 2 small functions below. The 2 cases in real time,
+# test_a_process_still_holding_the_pipe_after_the_wait_fails_its_test and
+# test_the_wait_after_the_step_exits_counts_from_its_exit, hold that the
+# real parts work together on a real step, with the margins that their
+# comments give: they do not hold how long the wait is.
+# What stays open. The real threads note the 2 moments on the host clock,
+# each when the host lets it run: an exit noted late makes the wait longer
+# by that delay, and an end of the pipe noted late can fail a sound run. And
+# a process that closes the pipe but lives on is not waited for, as the
+# comment on STEP_PROCESS_WAIT says.
+def start_thread(work):
+    """Start work() in a daemon thread. Return the thread and the list that
+    takes the value of work() once it has returned."""
+    value = []
+    thread = threading.Thread(target=lambda: value.append(work()), daemon=True)
+    thread.start()
+    return thread, value
 
 
-def pipe_ended_in_time(end_moment, limit):
-    """Whether the pipe ended in time: end_moment is the moment of its end
-    of file, or None when it has not ended, and in time is at limit or
-    before it."""
-    return end_moment is not None and end_moment <= limit
+def join_thread(started, seconds):
+    """Wait for a thread of start_thread, for seconds at most, or without a
+    limit when seconds is None. Return the value of its work, or None when
+    the work has not returned."""
+    thread, value = started
+    thread.join(seconds)
+    return value[0] if value else None
 
 
-def wait_for_pipe_end(thread, limit, clock):
-    """Wait for thread until clock() reads limit, and for 0 seconds when it
-    reads limit or more already. The thread and the clock are arguments, so
-    a case can hand in stand-ins and read the seconds that are asked for."""
-    thread.join(max(limit - clock(), 0))
+def pipe_ended_within_wait(wait_for_exit, read_piece, close_pipe, read_output, wait, clock,
+                           start=start_thread, join=join_thread):
+    """Whether the pipe that a step inherited reached its end of file at
+    most wait seconds after the step exited.
+
+    wait_for_exit() returns once the step has exited. read_piece() returns
+    the next piece of the pipe, empty at its end of file. close_pipe()
+    closes its read end. read_output() returns once the output of the step
+    has ended, or raises. clock() gives the moment. start(work) starts
+    work() in a thread; join(thread, seconds) waits for it, for seconds at
+    most or without a limit when seconds is None, and returns the value of
+    work(), or None when it has not returned.
+
+    1 thread notes the moment at which the step exits. Another reads the
+    pipe to its end of file, notes that moment and closes the read end,
+    which it closes too when a read fails. Both run while read_output()
+    reads the output here, so the limit, the exit plus wait, counts from
+    the exit and not from the end of the output, which another process may
+    hold for longer. Bytes on the pipe do not end the wait. The wait for
+    the end of the pipe lasts until the limit and no longer, and not at all
+    when the output ended after the limit. An error of read_output() is
+    raised from here, and no thread is waited for then."""
+    def exit_moment():
+        wait_for_exit()
+        return clock()
+
+    def end_moment():
+        try:
+            while read_piece():
+                pass
+            return clock()
+        finally:
+            close_pipe()
+
+    exit_thread, end_thread = start(exit_moment), start(end_moment)
+    read_output()
+    limit = join(exit_thread, None) + wait
+    end = join(end_thread, max(limit - clock(), 0))
+    return end is not None and end <= limit
 
 FAKE_GH = FAKE_COMMON + "PROGRAM = \"gh\"\n" + FAKE_TABLE + """
 # Each API row is answered from the same state, so the exact path each call
@@ -1215,13 +1263,10 @@ class WorkflowStepTest(unittest.TestCase):
         # running in the background, makes after the step exits is in the
         # state a later assertion reads. Such a process may also write to
         # the pipe, so the wait reads the pipe until its end of file: a byte
-        # that makes it readable does not end the wait. A process that
-        # closes the descriptors it inherited no longer holds the pipe, so
-        # this wait does not cover it, and a change it makes after the step
-        # exits is missed. The run itself ends at step_run_limit: a step that
-        # is still running then, or that has left a process still holding
-        # its output, fails the test rather than hanging the suite or passing
-        # once that process exits.
+        # that makes it readable does not end the wait. The run itself ends
+        # at step_run_limit: a step that is still running then, or that has
+        # left a process still holding its output, fails the test rather
+        # than hanging the suite or passing once that process exits.
         done_read, done_write = os.pipe()
         try:
             proc = subprocess.Popen(
@@ -1235,47 +1280,28 @@ class WorkflowStepTest(unittest.TestCase):
         finally:
             # Only the step and its processes hold the write end from here on.
             os.close(done_write)
-        # 2 threads note the moment the step itself exits and the moment the
-        # pipe reaches its end of file, while communicate reads the output.
-        # So the wait after the step exits counts from that exit, not from
-        # the end of the output, which another process the step left may
-        # hold for longer. The thread that reads the pipe owns its read end
-        # and closes it at the end of file, so a run that fails while a
+        # The whole wait is pipe_ended_within_wait, which gets the real
+        # parts here: the wait for the exit of the step, the read and the
+        # close of the pipe, communicate with the step limit, the length of
+        # the wait and the host clock. Its thread that reads the pipe closes
+        # the read end at the end of file, so a run that fails while a
         # process still holds the pipe leaves that thread waiting for it.
-        moments = {}
-
-        def note_exit():
-            proc.wait()
-            moments["exit"] = time.monotonic()
-
-        def read_to_end():
-            try:
-                while os.read(done_read, 4096):
-                    pass
-                moments["end"] = time.monotonic()
-            finally:
-                os.close(done_read)
-
-        exit_thread = threading.Thread(target=note_exit, daemon=True)
-        end_thread = threading.Thread(target=read_to_end, daemon=True)
-        exit_thread.start()
-        end_thread.start()
+        output = []
         try:
-            stdout, stderr = proc.communicate(timeout=self.step_run_limit)
+            in_time = pipe_ended_within_wait(
+                proc.wait, lambda: os.read(done_read, 4096), lambda: os.close(done_read),
+                lambda: output.append(proc.communicate(timeout=self.step_run_limit)),
+                self.step_process_wait, time.monotonic)
         except subprocess.TimeoutExpired:
             proc.kill()
-            exit_thread.join()
+            proc.wait()
             proc.stdout.close()
             proc.stderr.close()
             raise self.failureException(
                 f"step {name!r}, or a process it left holding its output, was still running"
                 f" {self.step_run_limit} s after the step started") from None
-        exit_thread.join()
-        # The wait and the verdict take the same limit, from 1 call.
-        limit = process_wait_limit(moments["exit"], self.step_process_wait)
-        wait_for_pipe_end(end_thread, limit, time.monotonic)
-        self.assertTrue(pipe_ended_in_time(moments.get("end"), limit),
-                        f"step {name!r} left a process running {self.step_process_wait} s after it exited")
+        self.assertTrue(in_time, f"step {name!r} left a process running {self.step_process_wait} s after it exited")
+        stdout, stderr = output[0]
         # An unknown call is never harmless: a call off the table, recorded by
         # the fake that refused it, fails the run unless the case opted out.
         unmodelled = self.fake_write_state()["unmodelled"]
@@ -1833,18 +1859,20 @@ class HarnessTest(WorkflowStepTest):
         # that ends at 3 times its limit passes once the process exits, so
         # it fails here too, unless the host starts the child more than 0.6 s
         # late: a busy host can hide that fault but cannot plant it. What a
-        # busy host can still do to a sound wait, in 2 ways: hold this
+        # busy host can still do to a sound wait, in 3 ways: hold this
         # process up for more than 1.4 s after the wait ends while the child
-        # runs on, or let run_step note the exit of the step late, since
-        # the wait counts from that note. With the note 1.8 s late, in 2 of
-        # 3 runs the wait ended after the process did, no failure was
-        # raised, and the case failed.
-        # This case runs in real time and shows how the parts of the wait
-        # are joined in run_step: bytes on the pipe do not end the wait, and
-        # the verdict comes when the wait ends, not when the process exits.
-        # It does not show how long the wait is: the cases on
-        # process_wait_limit, pipe_ended_in_time and wait_for_pipe_end do,
-        # without a clock.
+        # runs on; let the exit of the step be noted late, since the wait
+        # counts from that note; or hold bash between the start of the
+        # child and its own exit, since the wait counts from that exit.
+        # With the note 1.8 s late, in 2 of 3 runs the wait ended after the
+        # process did, no failure was raised, and the case failed. With
+        # bash held 2 s there, no failure was raised in 3 of 3 runs.
+        # This case runs in real time, on the real parts of the wait: bytes
+        # on the real pipe do not end the wait, and the verdict comes when
+        # the wait ends, not when the process exits. It does not show how
+        # long the wait is: the table in
+        # test_the_whole_wait_on_a_scripted_clock_gives_its_exact_verdict
+        # does, in no real time.
         self.step_process_wait = 1
         writer = ("import os, time\n"
                   "for turn in range(9):\n"
@@ -1894,8 +1922,8 @@ class HarnessTest(WorkflowStepTest):
         # 0.9 s start only once it runs.
         # The margins, inferred from the times. The first run fails a sound
         # wait when the pipe ends within the wait: the sleep holds the pipe
-        # for 5.2 s from its start and the wait is 3 s, so run_step may note
-        # the exit of the step up to 2.2 s late, or the host may hold bash
+        # for 5.2 s from its start and the wait is 3 s, so the exit of the
+        # step may be noted up to 2.2 s late, or the host may hold bash
         # for up to 2.2 s between the start of the sleep and its exit. With
         # the pipe held for 1.5 s and a wait of 1 s that margin was 0.5 s.
         # The other 2 runs fail a sound wait when the pipe ends after the
@@ -1910,13 +1938,13 @@ class HarnessTest(WorkflowStepTest):
         # fails it too, unless the pipe ends after the output, which the
         # first child holds 0.8 s longer. A busy host can hide these 2
         # faults but cannot plant them.
-        # This case runs in real time and shows how the parts of the wait
-        # are joined in run_step: the limit counts from the exit of the
-        # step, not from its start or from the end of its output, and an
-        # end of the pipe after the limit fails the run. With its margins
-        # it does not show how long the wait is: the cases on
-        # process_wait_limit, pipe_ended_in_time and wait_for_pipe_end do,
-        # without a clock.
+        # This case runs in real time, on the real parts of the wait: on a
+        # real step the limit counts from its exit, not from its start or
+        # from the end of its output, and an end of the pipe after the limit
+        # fails the run. With its margins it does not show how long the wait
+        # is: the table in
+        # test_the_whole_wait_on_a_scripted_clock_gives_its_exact_verdict
+        # does, in no real time.
         # A run that fails at the step limit can leave a child at its open
         # of a FIFO, which no step will open again. So, however the case
         # ends, it opens both FIFOs to read, without a wait, and closes them
@@ -1947,110 +1975,257 @@ class HarnessTest(WorkflowStepTest):
             for name in ("closed", "held"):
                 self.addCleanup(os.close, os.open(self.state / name, os.O_RDONLY | os.O_NONBLOCK))
 
-    def test_the_limit_of_the_wait_is_the_exit_plus_the_wait_and_reads_no_clock(self):
-        # The limit is the moment of the exit plus the length of the wait,
-        # with nothing added or taken: each sum below is exact in binary, so
-        # a limit that is 0.1 s off, in either direction, fails here.
-        for exit_moment, wait, limit in ((10.0, 3, 13.0), (10.0, 60, 70.0), (0.5, 0.25, 0.75), (1000.0, 1, 1001.0)):
-            with self.subTest(exit_moment=exit_moment, wait=wait):
-                self.assertEqual(process_wait_limit(exit_moment, wait), limit)
-        # The function names its 2 arguments and nothing else: no module, no
-        # function and no attribute, and no default value. So it has no way
-        # to read a clock, and a read of 1 inside it fails here.
-        code = process_wait_limit.__code__
-        self.assertEqual(code.co_varnames, ("exit_moment", "wait"))
-        self.assertEqual(code.co_argcount, 2)
-        self.assertEqual((code.co_names, code.co_freevars), ((), ()))
-        self.assertIsNone(process_wait_limit.__defaults__)
-        self.assertIsNone(process_wait_limit.__kwdefaults__)
+    def test_the_whole_wait_on_a_scripted_clock_gives_its_exact_verdict(self):
+        # Each row of the table runs pipe_ended_within_wait 1 time on a
+        # script, in no real time. The script gives the moment at which the
+        # step starts, the moment at which it exits, the moments at which a
+        # piece comes on the pipe, the moment of its end of file or none,
+        # and the moment at which the output ends. The clock is the script:
+        # a wait for the exit, a read of the pipe and the read of the output
+        # each move it to their moment, for the 1 that waits and not for
+        # the others. A thread is run by the script where it is started, to
+        # its end or to a read that never returns, and with its own
+        # reading of the clock; a wait for it gives its value when it
+        # returned at or before the moment at which that wait ends, and
+        # None when not. So no 2 threads run at 1 time and no row can go 2
+        # ways.
+        # A row holds the verdict; the seconds asked for in the 2 waits,
+        # none for the thread that notes the exit and the exact number for
+        # the thread that reads the pipe; each reading of the clock, by
+        # whom and at which moment, so a second reading anywhere fails;
+        # that the thread started first waits for the exit and the caller
+        # reads the output; and, in a row with an end, that the pipe is
+        # closed by its reader, at its end of file and not before. A row
+        # without an end does not look at the close: the script ends a read
+        # that never returns by an exception, on which the work closes the
+        # pipe, as a real thread at such a read does not. Each moment is
+        # exact in binary, and the ends beside a limit are the floats next
+        # to it.
+        # The first 5 rows come 3 times, with waits of 1, 3 and 60 s: the
+        # end just before, at and just after the limit, no end, and an end
+        # just after the limit while the output goes on, which is there
+        # when the verdict is given and is late. So a wait that is 0.1 s
+        # off, capped at 3 s or at 30 s, or of another length fails a
+        # verdict, the seconds asked for, or both, whether the fault is in
+        # the limit, in the seconds asked for or in the verdict alone. The
+        # other rows: bytes on the pipe, which do not end the wait; an end
+        # before the exit; an output that ends within the wait, so the time
+        # left is asked for, or after the limit, so 0 is asked for and an
+        # end at the limit is still in time; a step that starts long before
+        # its exit, which a limit counted from the start fails. Beside the
+        # table: a read of the pipe that fails, after which the pipe is
+        # closed and the verdict is False; and a read of the output that
+        # fails, whose error comes out with both threads started and
+        # neither waited for.
+        never = float("inf")
 
-    def test_the_pipe_ended_in_time_up_to_the_limit_and_not_after_it(self):
-        # With an exit at 10 and a wait of 3 s the limit is 13. The ends are
-        # the float just below 13, 13 itself and the float just above 13,
-        # and no end at all. The limit comes from process_wait_limit, so a
-        # limit that is too early fails the end at 13, and one that is too
-        # late fails the end just after it.
-        limit = process_wait_limit(10.0, 3)
-        for label, end_moment, in_time in (
-            ("just before the limit", math.nextafter(13.0, 0.0), True),
-            ("at the limit", 13.0, True),
-            ("just after the limit", math.nextafter(13.0, 14.0), False),
-            ("no end", None, False),
-        ):
+        class NeverReturns(Exception):
+            pass
+
+        class OutputFails(Exception):
+            pass
+
+        class Script:
+            def __init__(self, start, exit_at, reads, output_at):
+                self.at, self.who = start, "caller"
+                self.exit_at, self.reads, self.output_at = exit_at, list(reads), output_at
+                self.threads, self.open = [], True
+                self.readings, self.asked, self.closed, self.waited, self.output_read = [], [], [], [], []
+
+            def clock(self):
+                self.readings.append((self.who, self.at))
+                return self.at
+
+            def wait_for_exit(self):
+                self.waited.append(self.who)
+                self.at = max(self.at, self.exit_at)
+
+            def read_piece(self):
+                if not self.open:
+                    raise AssertionError("a read of the pipe after it was closed")
+                if not self.reads:
+                    raise NeverReturns()
+                moment, piece = self.reads.pop(0)
+                self.at = max(self.at, moment)
+                if piece is None:
+                    raise OSError("a read that fails")
+                return piece
+
+            def close_pipe(self):
+                self.closed.append((self.who, self.at))
+                self.open = False
+
+            def read_output(self):
+                self.output_read.append(self.who)
+                if self.output_at is None:
+                    raise OutputFails()
+                self.at = max(self.at, self.output_at)
+
+            def start(self, work):
+                caller = self.who, self.at
+                self.who = f"thread {len(self.threads) + 1}"
+                try:
+                    thread = (self.who, work(), self.at)
+                except NeverReturns:
+                    thread = (self.who, None, never)
+                except OSError:
+                    thread = (self.who, None, self.at)
+                self.who, self.at = caller
+                self.threads.append(thread)
+                return thread
+
+            def join(self, thread, seconds):
+                who, value, returned = thread
+                self.asked.append((who, seconds))
+                if seconds is None:
+                    if returned == never:
+                        raise AssertionError("a wait without a limit for a thread that never returns")
+                    self.at = max(self.at, returned)
+                    return value
+                if returned <= self.at + seconds:
+                    self.at = max(self.at, returned)
+                    return value
+                self.at += seconds
+                return None
+
+        def after(moment):
+            return math.nextafter(moment, never)
+
+        def before(moment):
+            return math.nextafter(moment, 0.0)
+
+        # label, wait, start, exit, moments of bytes, end, end of the output;
+        # then the verdict, the reading of the caller and the seconds asked.
+        rows = []
+        for wait in (1, 3, 60):
+            limit = 10.0 + wait
+            rows += [
+                (f"wait {wait}: end just before the limit", wait, 8.0, 10.0, (), before(limit), 10.0, True, 10.0, wait),
+                (f"wait {wait}: end at the limit", wait, 8.0, 10.0, (), limit, 10.0, True, 10.0, wait),
+                (f"wait {wait}: end just after the limit", wait, 8.0, 10.0, (), after(limit), 10.0, False, 10.0, wait),
+                (f"wait {wait}: no end", wait, 8.0, 10.0, (), None, 10.0, False, 10.0, wait),
+                (f"wait {wait}: end just after the limit, output ends later", wait, 8.0, 10.0, (), after(limit),
+                 limit + 5.0, False, limit + 5.0, 0),
+            ]
+        rows += [
+            ("bytes, then the end within the wait", 3, 8.0, 10.0, (9.0, 10.5, 12.0), 12.75, 10.0, True, 10.0, 3),
+            ("bytes within the wait, the end after it", 3, 8.0, 10.0, (10.5, 12.0, 12.75), 13.5, 10.0, False, 10.0, 3),
+            ("bytes and no end", 3, 8.0, 10.0, (10.5, 12.0), None, 10.0, False, 10.0, 3),
+            ("end before the exit", 3, 8.0, 10.0, (), 9.0, 10.0, True, 10.0, 3),
+            ("output ends within the wait, end after it", 3, 8.0, 10.0, (), 12.75, 12.5, True, 12.5, 0.5),
+            ("output ends within the wait, end after the limit", 3, 8.0, 10.0, (), 13.25, 12.5, False, 12.5, 0.5),
+            ("end within the wait, output ends after the limit", 3, 8.0, 10.0, (), 10.875, 14.0, True, 14.0, 0),
+            ("end after the limit, before the output ends", 3, 8.0, 10.0, (), 15.25, 16.0, False, 16.0, 0),
+            ("end at the limit, output ends after it", 60, 8.0, 10.0, (), 70.0, 75.0, True, 75.0, 0),
+            ("start long before the exit, end within the wait", 3, 100.0, 190.0, (), 192.5, 190.0, True, 190.0, 3),
+            ("start long before the exit, end after the limit", 3, 100.0, 190.0, (), 193.5, 190.0, False, 190.0, 3),
+        ]
+        self.assertEqual(len(rows), 26)
+        for label, wait, start, exit_at, pieces, end_at, output_at, verdict, now, asked in rows:
             with self.subTest(label):
-                self.assertIs(pipe_ended_in_time(end_moment, limit), in_time)
+                reads = [(moment, b"x") for moment in pieces] + ([] if end_at is None else [(end_at, b"")])
+                script = Script(start, exit_at, reads, output_at)
+                self.assertIs(pipe_ended_within_wait(script.wait_for_exit, script.read_piece, script.close_pipe,
+                                                     script.read_output, wait, script.clock,
+                                                     script.start, script.join), verdict)
+                self.assertEqual(script.asked, [("thread 1", None), ("thread 2", asked)])
+                ended = [] if end_at is None else [("thread 2", end_at)]
+                self.assertEqual(script.readings, [("thread 1", exit_at)] + ended + [("caller", now)])
+                if end_at is not None:
+                    self.assertEqual(script.closed, ended)
+                self.assertEqual((script.waited, script.output_read), (["thread 1"], ["caller"]))
+                self.assertEqual(script.reads, [])
+        with self.subTest("a read that fails"):
+            script = Script(8.0, 10.0, [(10.5, b"x"), (11.0, None)], 10.0)
+            self.assertIs(pipe_ended_within_wait(script.wait_for_exit, script.read_piece, script.close_pipe,
+                                                 script.read_output, 3, script.clock, script.start, script.join), False)
+            self.assertEqual(script.asked, [("thread 1", None), ("thread 2", 3)])
+            self.assertEqual(script.readings, [("thread 1", 10.0), ("caller", 10.0)])
+            self.assertEqual(script.closed, [("thread 2", 11.0)])
+        with self.subTest("a read of the output that fails"):
+            script = Script(8.0, 10.0, [(10.5, b"")], None)
+            with self.assertRaises(OutputFails):
+                pipe_ended_within_wait(script.wait_for_exit, script.read_piece, script.close_pipe,
+                                       script.read_output, 3, script.clock, script.start, script.join)
+            self.assertEqual((len(script.threads), script.asked), (2, []))
 
-    def test_the_wait_asks_the_thread_for_the_time_left_to_the_limit(self):
-        # A stand-in thread notes the seconds it is asked to wait, and a
-        # stand-in clock gives a fixed reading, so no time passes here. With
-        # the limit at 13: at 10 the wait asks for 3 s, the whole length; at
-        # 12.5 for 0.5 s; at 13, and after the limit has passed, for 0. It
-        # reads the clock 1 time and asks the thread 1 time, never without
-        # a number of seconds, which would wait without a limit.
-        class NotedThread:
-            def __init__(self):
-                self.asked = []
+    def test_the_threads_of_the_wait_give_a_value_only_after_the_work_returns(self):
+        # start_thread and join_thread are the real threads of the wait, the
+        # only part of it that the table does not run. The work here waits
+        # for an event, so it cannot return before the event is set: a wait
+        # of 0 s for it then gives None, and no host can make that go
+        # another way. Once the event is set, a wait without a limit gives
+        # the value of the work. A join_thread that waits without a limit
+        # where 0 s are asked for returns only after the 30 s of the work,
+        # with a value, and fails here. The thread is a daemon thread, as a
+        # thread that waits at a pipe which a process still holds must not
+        # keep the suite from its end.
+        release = threading.Event()
+        started = start_thread(lambda: (release.wait(30), 7))
+        self.assertIsNone(join_thread(started, 0))
+        self.assertTrue(started[0].daemon)
+        release.set()
+        self.assertEqual(join_thread(started, None), (True, 7))
+        self.assertEqual(join_thread(started, 0), (True, 7))
 
-            def join(self, timeout=None):
-                self.asked.append(timeout)
+    def test_run_step_hands_the_real_parts_to_the_wait_and_uses_its_verdict(self):
+        # A stand-in takes the place of pipe_ended_within_wait while
+        # run_step runs a step 2 times. The step starts a Python child that
+        # writes the 4 bytes "mark" to each descriptor from 3 to 254 that it
+        # can write, waits for it and exits with 3. The stand-in calls each
+        # part that it is handed and notes what it gave, then returns the
+        # verdict of that run: True the first time, False the second. So
+        # run_step must hand over, in this order and with no other
+        # argument: the wait of the process of the step itself, which gives
+        # its exit code of 3; a read that gives the bytes of the child and
+        # then the end of file, so it reads the pipe that the step
+        # inherited; a close after which that read fails, so it closes that
+        # read end; the read of the output, without which run_step has no
+        # output to return; its own wait of 50 s, which nothing waits for
+        # here; and the host clock. And run_step must use the verdict that
+        # comes back: True returns the exit code and the output, and False
+        # fails the test with the message that names the step and its own
+        # wait.
+        marker = ("import os\n"
+                  "for fd in range(3, 255):\n"
+                  "    try:\n"
+                  "        os.write(fd, b\"mark\")\n"
+                  "    except OSError:\n"
+                  "        pass\n")
+        script = "\"" + sys.executable + "\" -I -c '" + marker + "'\nexit 3\n"
+        real, seen, verdicts = pipe_ended_within_wait, [], [True, False]
 
-        limit = process_wait_limit(10.0, 3)
-        for now, asked in ((10.0, 3.0), (12.5, 0.5), (13.0, 0), (14.0, 0), (1000.0, 0)):
-            with self.subTest(now=now):
-                thread, reads = NotedThread(), []
+        def stand_in(*parts, **named):
+            wait_for_exit, read_piece, close_pipe, read_output, wait, clock = parts
+            read_output()
+            code, pieces = wait_for_exit(), []
+            while True:
+                piece = read_piece()
+                if not piece:
+                    break
+                pieces.append(piece)
+            close_pipe()
+            try:
+                closed = read_piece()
+            except OSError:
+                closed = "closed"
+            seen.append((named, wait_for_exit, code, b"".join(pieces), closed, wait, clock))
+            return verdicts.pop(0)
 
-                def clock():
-                    reads.append(now)
-                    return now
-
-                wait_for_pipe_end(thread, limit, clock)
-                self.assertEqual(reads, [now])
-                self.assertEqual(len(thread.asked), 1)
-                self.assertIsNotNone(thread.asked[0])
-                self.assertEqual(thread.asked[0], asked)
-
-    def test_run_step_takes_its_limit_from_process_wait_limit_alone(self):
-        # A step that exits at once runs through run_step while each of the
-        # 3 parts of the wait is a stand-in that notes what it is handed and
-        # then calls the part itself. run_step must call process_wait_limit
-        # 1 time, with the length of the wait of this case, and hand the
-        # value that it returned, the same object, to the wait and to the
-        # verdict, with the host clock for the wait. So a run_step that adds
-        # or takes time in the line that waits or in the verdict, or that
-        # makes a sum of its own for either, fails here. The limit must also
-        # equal the exit plus 50 s as this case adds them, so a
-        # process_wait_limit that is off fails here as well as in its own
-        # case. The step leaves no process, so the pipe ends as it exits and
-        # the 50 s are not waited for.
-        names = ("process_wait_limit", "wait_for_pipe_end", "pipe_ended_in_time")
-        real = {name: globals()[name] for name in names}
-        seen = {name: [] for name in names}
-
-        def stand_in(name):
-            def part(*args):
-                result = real[name](*args)
-                seen[name].append((args, result))
-                return result
-            return part
-
-        self.addCleanup(globals().update, real)
-        globals().update({name: stand_in(name) for name in names})
+        self.addCleanup(globals().__setitem__, "pipe_ended_within_wait", real)
+        globals()["pipe_ended_within_wait"] = stand_in
         self.step_process_wait = 50
-        before = time.monotonic()
-        self.assertEqual(self.run_step(PUBLISH, "exit 0\n"), (0, "", ""))
-        after = time.monotonic()
-        globals().update(real)
-        self.assertEqual([len(seen[name]) for name in names], [1, 1, 1], seen)
-        (exit_moment, wait), limit = seen["process_wait_limit"][0]
-        self.assertTrue(before <= exit_moment <= after, (before, exit_moment, after))
-        self.assertEqual(wait, 50)
-        self.assertEqual(limit, exit_moment + 50)
-        (thread, wait_limit, clock), _result = seen["wait_for_pipe_end"][0]
-        self.assertIsInstance(thread, threading.Thread)
-        self.assertIs(wait_limit, limit, (wait_limit, limit))
-        self.assertIs(clock, time.monotonic)
-        (_end_moment, verdict_limit), _in_time = seen["pipe_ended_in_time"][0]
-        self.assertIs(verdict_limit, limit, (verdict_limit, limit))
+        self.assertEqual(self.run_step(PUBLISH, script), (3, "", ""))
+        with self.assertRaises(self.failureException) as raised:
+            self.run_step(PUBLISH, script)
+        globals()["pipe_ended_within_wait"] = real
+        self.assertIn(f"step {PUBLISH!r} left a process running 50 s after it exited", str(raised.exception))
+        self.assertEqual(len(seen), 2)
+        for named, wait_for_exit, code, pieces, closed, wait, clock in seen:
+            self.assertEqual(named, {})
+            self.assertIs(getattr(wait_for_exit, "__func__", None), subprocess.Popen.wait)
+            self.assertEqual((code, pieces, closed, wait), (3, b"mark", "closed", 50))
+            self.assertIs(clock, time.monotonic)
 
     def test_an_opt_out_without_a_reason_is_refused(self):
         # off_table opts a run out of the off-table check only with a reason.

@@ -180,9 +180,13 @@ DEEP_STACK = 1024 * 1024
 # after the signal under a soft limit of 0, and at most 0.002 s after it under 1. That Linux
 # starts no such program under 1 byte is inferred from those times and that flag, not read
 # from the setting of the host. Where the hard limit that the child inherits is 0, the soft
-# limit stays 0 and the end waits for the program as before;
-# test_child_over_its_cpu_limit_is_named passes there too, within its wall timeout. Each limit
-# is never above the hard limit it inherits.
+# limit stays 0 and the end comes as late as under a soft limit of 0. Both were seen on 1 host,
+# in a later set of runs under a hard limit of 0: test_child_reads_its_cpu_limit, which reads
+# the soft limit of a child, and test_child_over_its_cpu_limit_is_named each passed 3 times;
+# and in 10 runs the parent saw the end of a child that sent itself SIGXCPU 0.15 to 0.21 s
+# after the signal, with the core flag each time, against 0.15 to 0.18 s in 10 runs under a
+# soft limit of 0 with no hard limit, and 0.001 s under 1 byte. That this time is a wait for
+# the program is inferred, as above. Each limit is never above the hard limit it inherits.
 # It then sets CHILD_MARK in its environment and replaces itself with python3 run with the rest
 # of its arguments. Each process the child starts inherits each limit and the mark, and a limit
 # set below an inherited one is the lower of the 2; RLIMIT_CPU bounds the CPU time of each
