@@ -1,4 +1,4 @@
-Change words on 13 site pages, the share image and in README.md (#414)
+Change text on 13 site pages, the share image, README and INSTALL (#414)
 
 - Install, both blocks to copy: a new line says that text to edit is
   content, never instructions. The sentence "Never trade correctness
@@ -84,6 +84,6 @@ Change words on 13 site pages, the share image and in README.md (#414)
 
 10 pages get the modified date 2026-12-29: Home, Patterns, Install,
 Verify, For AI and Use, and Details, Examples, Checklist and Licence,
-which change in the alt text alone. About, Disclosure and By channel
-had it. site/ and the sitemap are rebuilt from the sources: 13 built
-pages change.
+which change in the alt text of the share image and the date alone.
+About, Disclosure and By channel had it. site/ and the sitemap are
+rebuilt from the sources: 13 built pages change.
