@@ -679,9 +679,7 @@ fails on that folder while a file in it differs from a fresh build, as
 an output cut short does; it passes where none does, as after a rebuild
 of unchanged sources that stops between 2 outputs. Where a build removes
 stale files, it does so after it has written the last output, so one
-that stops earlier leaves them. A file in that folder that
-``root_allowlist`` names is not stale and stays, with a link to it or
-without one. ``--check`` takes no ``--base`` and
+that stops earlier leaves them. ``--check`` takes no ``--base`` and
 compares the output folder of the configured base alone, so it fails on
 each of them only there: a folder that a build with ``--base`` wrote is
 not compared with a build at that base. Where that folder lies under
@@ -4555,10 +4553,7 @@ def main(argv: list[str] | None = None) -> int:
             except OSError as error:
                 raise Unreadable(f"{shown / name} could not be written: "
                                  f"{type(error).__name__} ({error.strerror})") from None
-        # A file that root_allowlist names is not stale: resolve_links() has just read it there for each link that
-        # names it, and such a link would lead nowhere once the file was removed.
-        removed = ([name for name in existing_files(target, out.as_posix()) if name not in outputs
-                    and "/" + (out / name).relative_to("site").as_posix() not in config["root_allowlist"]]
+        removed = ([name for name in existing_files(target, out.as_posix()) if name not in outputs]
                    if not args.out and out != Path("site") else [])
         for name in removed:
             # As for a write that fails: 1 line that names the path below the root, without the text of the OSError.

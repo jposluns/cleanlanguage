@@ -38,7 +38,7 @@ and install_gate() name an OSError by type and reason; a JSON number too
 long for int() is refused without its text. tools/set-release-links.py
 and the 2 release gates print a refusal of the builder as 1 line of
 ASCII, and the writer refuses a site.json on which json.loads() raises
-RecursionError. A staged build keeps a file that root_allowlist names.
+RecursionError.
 
 skill_version() parts SKILL.md at line feeds as read_text() gives them:
 a CRLF or a lone carriage return reads as a line feed, as in a page

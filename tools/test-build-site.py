@@ -6488,25 +6488,7 @@ def promotion_build_problems(failures: list[str], source: str) -> None:
 
 def check_staged_build(failures: list[str]) -> int:
     """A staging round on the draft branch still builds: every page noindex, and every root-relative href and src
-    under /draft/ or /downloads/. 1 case more builds the staged copy into its site/draft/, which holds a file
-    that root_allowlist names, with a link to it, and a file that nothing names: the build removes the second as
-    stale and keeps the first, which without that rule it removes after the link to it has resolved."""
-    with tempfile.TemporaryDirectory() as scratch:
-        root = make_root(Path(scratch))
-        staged(root)
-        set_config(root, root_allowlist=set_config(root)["root_allowlist"] + ["/draft/keep.md"])
-        edit(root, "site-src/pages/license.html", "</h1>", '</h1>\n<p><a href="{{base}}keep.md">Kept</a></p>')
-        (root / "site/draft").mkdir()
-        for name in ("keep.md", "stale.html"):
-            (root / "site/draft" / name).write_text("x\n", encoding="utf-8")
-        result = run(root)
-        kept, stale = (root / "site/draft/keep.md").is_file(), (root / "site/draft/stale.html").exists()
-        if (result.returncode != 0 or result.stdout != "wrote 14 files to site/draft and removed 1 stale files\n"
-                or not kept or stale):
-            failures.append(f"staged build, an allowlisted file in the output folder: exit {result.returncode} with "
-                            f"{result.stdout.strip()[:200]!r}, the allowlisted file {'kept' if kept else 'removed'} "
-                            f"and the stale file {'left' if stale else 'removed'}, expected exit 0, 1 stale file "
-                            f"removed and the allowlisted file kept ({result.stderr.strip()[:200]})")
+    under /draft/ or /downloads/."""
     with tempfile.TemporaryDirectory() as scratch:
         root = make_root(Path(scratch))
         staged(root)
@@ -6514,7 +6496,7 @@ def check_staged_build(failures: list[str]) -> int:
         result = run(root, "--out", str(out))
         if result.returncode != 0:
             failures.append(f"staged build: exit {result.returncode}: {result.stderr.strip()}")
-            return 2
+            return 1
         pages = sorted(p.relative_to(out).as_posix() for p in out.rglob("*.html"))
         config = json.loads((root / "site-src/site.json").read_text(encoding="utf-8"))
         if len(pages) != 14:
@@ -6530,7 +6512,7 @@ def check_staged_build(failures: list[str]) -> int:
             for value in re.findall(r'(?:href|src)="(/[^"]*)"', text):
                 if not value.startswith("/draft/") and not value.startswith("/downloads/"):
                     failures.append(f"staged build: {page} links {value} outside /draft/ and /downloads/")
-    return 2
+    return 1
 
 
 # The favicon that the site serves at its root as /favicon.ico, listed in site.json's static_files: the card builder's
