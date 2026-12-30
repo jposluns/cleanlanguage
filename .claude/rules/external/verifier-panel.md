@@ -58,9 +58,10 @@ each change in the table of fleet standard 18; this file restates none of it.
 - A leg of an OpenAI model, where the table of fleet standard 18 or a recorded need gives it
   one, has the neutral brief that the OPENAI ROLE LIMIT in `.claude/commands/flow.md` sets.
 - Claude review and fixer legs run with `--exclude-api-seats`; when no claude login seat is
-  available, the item HOLDS. Every brief quotes external facts from a live source. Until the
-  fleet merge-record check ships, the merge record holds each counted verdict of the
-  converged round and the head SHA, written by hand.
+  available, the item HOLDS: it does not land, and its other steps go on. Every brief quotes
+  external facts from a live source. Until the fleet merge-record check ships, the merge
+  record, the entry in the private notes written directly before a landing, holds each
+  counted verdict of the converged round and the head SHA, written by hand.
 - A failed leg, of any family, is a leg that FAILED LEG in `.claude/commands/flow.md` defines
   as failed; that definition is the same for every family (a decision of Maintainer Prime),
   and FAILED LEG states the project's cost-cap rule. Its quote and

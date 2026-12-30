@@ -22,8 +22,9 @@ folder, so a folder that can be entered but not listed still gives them that fil
 runs each command from the repository root, a job with a uses key, which calls a reusable workflow
 whose steps the test does not read, a run step with a working-directory, and a defaults key on the
 workflow or on a job each fail, naming the workflow. A command line is the text after "run " on a
-line of the script that starts with it, or the text before " || status=1" on a line of
-plugin_manifests that starts with "  claude ", a line being the text between line feeds, as bash
+line of the script that starts with it, or the text before " || status=1" on a line of the
+function plugin_manifests of tools/plugin-manifests.sh that starts with "  claude ", a line being
+the text between line feeds, as bash
 reads the script, so a carriage return or another character that Python reads as a line end stays in
 it; a reading case requires that. A command line that is neither such a run text nor the stand-in of
 an exception fails, so does a command line that repeats, and so does an entry of EXCEPTIONS that
@@ -55,14 +56,17 @@ by name added at the end. So no check can be dropped from INSTALL_RUN and the wo
 no line added to both, without a failure, unless INSTALL_GUARDS changes in the same commit.
 
 Behaviour. Each case copies the script into a temporary tree whose tools/ folder holds a stub in
-place of each script a command line names, beside a copy of plugin-validate.yml and a skill folder
+place of each script a command line names, apart from tools/plugin-manifests.sh, which is copied
+whole, beside a copy of plugin-validate.yml and a skill folder
 for the staged validation, and runs it with bash as a separate process in a session of its own
 (start_new_session), so a stub that kills its process group cannot reach this test, with
 RUN_ALL_CHECKS_JOBS set to the job count of the case, or left unset in the default-count case; the
 tree's TMPDIR is a folder beside the tree, since the script refuses one inside the repository. A
 stub records its name, its arguments, and whether its standard output and standard error are pipes,
 writes 1 output line unique to its command, and exits with the code the case sets; a stub claude on
-PATH answers --version with the version the case sets; a stub named in RUN_ALL_CHECKS_KILL writes a
+PATH answers --version with the version the case sets, and records a call of its own when the
+staged folder that it is to validate lacks the skill file of the tree, so a case that pins the
+calls and reaches that validation fails when tools/plugin-manifests.sh stages nothing; a stub named in RUN_ALL_CHECKS_KILL writes a
 line of partial output and kills its own process group after recording its call; a stub named in
 RUN_ALL_CHECKS_BAD_RECEIPT writes the text of RUN_ALL_CHECKS_BAD_RECEIPT_VALUE, its \\n and \\0
 pairs turned into a line feed and a NUL byte, with a line feed appended unless
@@ -91,15 +95,19 @@ unique line, a padding line longer than any pipe buffer; a stub named in RUN_ALL
 forks a child inside its job's process group, before recording its call, that sleeps, then writes a
 marker file under RUN_ALL_CHECKS_LINGER_DIR, so a marker that appears proves a child outlived its
 job's reap or the cleanup of a signalled run; in the
-serial case a probe stub stands in for each serial_class command and holds a nonblocking flock on
-1 shared lock file for its whole run, so of 2 overlapping probes the kernel refuses the second
-acquire, which that probe records as an overlap; the lock is atomic in the kernel, so no listing
+serial case a probe stub stands in for the script of each serial_class command and, when its
+arguments are those of a serial_class command of that script, holds an exclusive nonblocking flock on
+1 shared lock file for its whole run, so of 2 such runs that overlap the kernel refuses the second
+acquire, which that probe records as an overlap, as each such run records the lock that it took;
+the lock is atomic in the kernel, so no listing
 window remains. The script puts the output of
 each command on a regular file of its own and replays it when every command has finished, and its
-own output goes to regular files, so a stub sees a pipe only when the script makes one. PATH holds
+own output goes to regular files, so a stub sees a pipe only when the script or
+tools/plugin-manifests.sh makes one. PATH holds
 only links to the commands the script and the stubs use, and to cat and tee, so a claude installed
 on this machine never takes part. In every case no stub's standard output or standard error is a pipe, apart from those of
-claude --version, whose output the script reads. The cases at 1 job, where the script runs the
+claude --version, whose output tools/plugin-manifests.sh reads, not the script. The cases at 1 job,
+where the script runs the
 commands 1 at a time in the order of their run lines: the command lines each run once, in order, and
 the script exits 0, with each stubbed command's unique output line replayed under its own banner,
 in the order of the run lines; the same holds, the replay content check included, when the script
@@ -108,12 +116,15 @@ another folder that holds a tools folder; a stub exiting 1, 2 or 3 (the first, a
 of the uniquely named stubs, so exactly 1 command fails and the summary names 1 failed command)
 leaves the later commands running and the script exiting 1, naming that command; a stub claude
 whose validation of the repository root, of ./cleanlanguage or of the staged skills folder exits 1
-makes the script exit 1, naming plugin_manifests, while the other validations and the other commands
+makes the script exit 1, naming bash tools/plugin-manifests.sh, while the other validations and the
+other commands
 each run once, in order; a claude that reports another version, or no claude, makes the script exit
-1, naming plugin_manifests, without any validation, while the other commands each run once, in
+1, naming bash tools/plugin-manifests.sh, without any validation, while the other commands each run
+once, in
 order. The cases at 4 jobs, where the script starts jobs longest first and up to 4 at a time, so the
 multiset of the calls, not their order, is pinned: every command passing runs each command exactly
-once, with the 4 claude calls in the order of plugin_manifests, and the script exits 0, while the
+once, with the 4 claude calls in the order of tools/plugin-manifests.sh, and the script exits 0,
+while the
 replay still holds each stubbed command's banner and unique output line in the order of the run
 lines, since the replay order is the declared order whatever the start order was; a middle
 stub exiting 2 leaves every other command running exactly once and the script exiting 1, naming that
@@ -156,17 +167,21 @@ removed, so that removal's failure path is exercised; with the post-replay check
 to report failure, an otherwise passing run exits 1 naming the work folder that could not be
 removed, with no success line, a case that fails without that checked removal, which alone turns
 a would-be pass into a failure; the
-serial_class commands run without overlap, in the order of serial_class, while every command runs
-exactly once; a tree whose tools/ folder lacks the file of a directly run command
+serial_class commands run without overlap, in the order of serial_class, each taking the lock of
+the probe, while every command runs
+exactly once; of 3 probes that this test starts itself, the second, started with the arguments
+of its serial_class line while the first holds the lock, records an overlap, and the third,
+started with another argument, records neither a lock nor an overlap; a tree whose tools/ folder
+lacks the file of a directly run command
 makes the script exit 1, naming that command with exit 127, while every other command runs exactly
 once; with the script's standard output on /dev/full the script exits 1, naming the failed write;
 with that output a pipe that this test closes after reading exactly the line of the first replay
-banner, and one it closes after exactly the last, while the matched command's padded output
+banner of a .py stub, and one it closes after exactly the last such, while the matched command's padded output
 overfills any pipe buffer, so the close always lands before the script can pass the matched
 banner, the script exits 1, naming the failed write, with every command run exactly once; the
 padded replay's cat fails on the closed pipe, and exactly 1 write of the runner's own output
 fails, after which the run stops at once; a stub that stops its own process
-group makes the script exit 1, naming a pool in which no job is running and none has ended, while
+group, the third of the uniquely named stubs, makes the script exit 1, naming a pool in which no job is running and none has ended, while
 every command runs exactly once and cleanup still reaps the stopped group and removes the work
 folder, and the case runs with a time bound of 120 seconds, so a pool that looped on its stopped
 job would fail it by that bound; a stub
@@ -210,7 +225,8 @@ the way to the repository root, a work folder, a pause FIFO or a private TMPDIR 
 made, a fork that starts no new background job, a job table that cannot be read back
 or that holds a line that is no process id, a pause of the pool that ends otherwise than at its
 time limit, a
-receipt write that fails inside a job, and, in plugin_manifests, a plugin-validate.yml that pins
+receipt write that fails inside a job, and, in tools/plugin-manifests.sh, a plugin-validate.yml that
+pins
 no CLAUDE_CODE_VERSION, a claude --version that fails and a staging folder that cannot be made.
 A case whose script does not exit within a wait's time bound has the process group the
 script leads killed and the timeout named as that case's failure, with the bash version the script
@@ -224,7 +240,7 @@ wait, has no bound of its own. After every case, the
 folder that served as the script's TMPDIR, the scratch beside the
 tree or, in the newline and dash cases, that case's own folder, checked with the scratch, must
 hold nothing, so a leaked work folder fails that case. The cases read plugin-validate.yml once, for that copy and
-for the version that its CLAUDE_CODE_VERSION line pins, matched as the sed of plugin_manifests
+for the version that its CLAUDE_CODE_VERSION line pins, matched as the sed of tools/plugin-manifests.sh
 matches it, on each line between line feeds, so a line that ends in a carriage return is not such a
 line; when it cannot be read or holds no such line or more than 1, the test fails, naming it and the
 cause, and runs none of these cases, and 5 reading cases require that failure of a folder, of a file
@@ -293,22 +309,26 @@ binds to it. The file may bind load_tests to nothing but None, each such class m
 exactly once over the run lines of the file, each of
 those lines must be python3 -I, the file and such names with 1 blank between them, and no run
 line may run the file whole beside them; tools/test-gensrc-regenerate.py, which runs whole and
-once more for GateTest, is the 1 listed exception. The committed script and test files must pass,
+once more for GateTest, is the 1 listed exception. A run line through
+tools/test-fleetcheck-table.py, the guard of .fleetcheck.toml, counts as a run line of the test
+file after the guard, which it runs whole. The committed script and test files must pass,
 with at least 1 file in parts, and each of 23 planted sets of run lines for 3 temporary files must
 give exactly the failures that its entry names, none for the 3 sound sets: for the first file a
 class named twice on 1 line, a class in 2 parts, a class in no part, a word that is no class, a
 class that is no test class, the whole file beside its parts, a file that is missing, a test
-method in place of its class, a run line without -I, with an option before the file, with an
-option after it and with 2 blanks; for the second a class in no part whose base is an aliased
+method in place of its class, and a run line without -I, with an option before the file, with an
+option after it and with 2 blanks; for the second a class in no part whose
+base is an aliased
 module, an imported name, an assigned name or IsolatedAsyncioTestCase, and a class named under 2
 of its names; for the third, which defines load_tests, every class named once; and, with the
 first file listed as running whole and for 1 class, the whole file
 beside another class and that class without the whole file.
 
 The cases pin the commands, not the script's other shell text, so the test also fails unless the
-sha256 of the committed script is SCRIPT_SHA256. To change the script, read the whole change,
+sha256 of the committed script is SCRIPT_SHA256 and that of tools/plugin-manifests.sh is
+MANIFESTS_SHA256. To change either, read the whole change,
 confirm that it still runs every command line unpiped and exactly once, keeps going after a failure,
-and exits 1 for a command with no recorded exit status, then record the new digest in SCRIPT_SHA256
+and exits 1 for a command with no recorded exit status, then record the new digest
 in the same pull request.
 
 Residual: the test reads the run text, not what each command does. A key that the test does not
@@ -356,7 +376,12 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "tools" / "run_all_checks.sh"
 # The sha256 of the committed bytes of SCRIPT; a reviewer records a new digest only after reading
 # the change to SCRIPT.
-SCRIPT_SHA256 = "816a5e7d10825515fd8b9ab5d7f799449777a046c9a428d1f1303622f5c09e5e"
+SCRIPT_SHA256 = "e10de82d9905036bb55cbb571b704a6ac32f5d59e65d71ad1d8f71af3a740802"
+# The script of the Plugin manifests job, which the run line MANIFESTS_RUN of SCRIPT runs, and the
+# sha256 of its committed bytes, which a reviewer records as for SCRIPT.
+MANIFESTS = REPO_ROOT / "tools" / "plugin-manifests.sh"
+MANIFESTS_RUN = "bash tools/plugin-manifests.sh"
+MANIFESTS_SHA256 = "ce5ab64a09cefa331bf78564d7dc3ec6970de87506d64d87c29628e455d5e46b"
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 PIN_WORKFLOW = WORKFLOWS / "plugin-validate.yml"
 STAGED_RUN = "\n".join((
@@ -604,14 +629,15 @@ MANIFESTS_WORDS = "the 5 run texts of the Plugin manifests job"
 # words with which the header of the script names the step, which header_failures requires of it.
 EXCEPTIONS = {
     ("plugin-validate.yml", INSTALL_RUN):
-        ("plugin_manifests", "the script installs nothing and runs no install.cjs; it checks the pinned "
-         "version instead, the shape check of tools/test-ci-status.sh reads the 3 pins, and "
+        (MANIFESTS_RUN, "the script installs nothing and runs no install.cjs; tools/plugin-manifests.sh checks "
+         "the pinned version instead, the shape check of tools/test-ci-status.sh reads the 3 pins, and "
          "install_cases reads the checks of this step", MANIFESTS_WORDS),
     ("plugin-validate.yml", "claude --version"):
-        ("plugin_manifests", "the script reads claude --version and compares it with the pin", MANIFESTS_WORDS),
-    ("plugin-validate.yml", STAGED_RUN):
-        ('claude plugin validate "${staged}/skills" --strict', "the script stages every skill the same way",
+        (MANIFESTS_RUN, "tools/plugin-manifests.sh reads claude --version and compares it with the pin",
          MANIFESTS_WORDS),
+    ("plugin-validate.yml", STAGED_RUN):
+        ('claude plugin validate "${staged}/skills" --strict',
+         "tools/plugin-manifests.sh stages every skill the same way", MANIFESTS_WORDS),
     ("pr-text.yml", 'python3 -I tools/check-pr-text.py --event "$GITHUB_EVENT_PATH"'):
         ("python3 -I tools/test-check-pr-text.py",
          "the suite runs the gate's --event mode on payload fixtures, not on the pull request's own payload",
@@ -1285,6 +1311,9 @@ def pool_tty_case(failures: list, script: Path = SCRIPT, start: bool = False, qu
 
 # The test files that the script runs whole and, on another run line, in the named classes too.
 WHOLE_AND_PART = {"tools/test-gensrc-regenerate.py": ("GateTest",)}
+# The guard through which the script runs a narrowed test file whole: on such a run line it
+# stands between -I and the test file, and the run line counts as a run line of that test file.
+AUDIT_GUARD = "tools/test-fleetcheck-table.py"
 
 
 # What python3 -I -c runs on a test file, its path the 1 argument: it loads the file as a module
@@ -1339,12 +1368,16 @@ def case_classes(path: Path, root: Path = REPO_ROOT) -> dict:
 
 def part_runs(lines: list) -> dict:
     """For each word tools/test-<name>.py that is the first such word of a command line: those
-    command lines, each as the line, its words before that word and its words after it."""
+    command lines, each as the line, its words before that word and its words after it. The
+    word AUDIT_GUARD is passed over when the next word is such a word too."""
     runs = {}
     for line in lines:
         parts = line.split()
         for index, word in enumerate(parts):
             if word.startswith("tools/test-") and word.endswith(".py"):
+                after = parts[index + 1] if index + 1 < len(parts) else ""
+                if word == AUDIT_GUARD and after.startswith("tools/test-") and after.endswith(".py"):
+                    continue
                 runs.setdefault(word, []).append((line, parts[:index], parts[index + 1:]))
                 break
     return runs
@@ -1505,10 +1538,12 @@ def parts_cases(failures: list, lines: list) -> int:
 
 def coverage(failures: list) -> tuple:
     steps, count = workflow_steps(failures)
-    lines = script_lines()
+    held = (("tools/plugin-manifests.sh", script_lines(MANIFESTS)), ("tools/run_all_checks.sh", script_lines()))
+    lines = held[0][1] + held[1][1]
+    home = {line: " and ".join(name for name, own in held if line in own) for line in lines}
     mirrored = set(lines)
     for line in sorted({l for l in lines if lines.count(l) > 1}):
-        failures.append(f"the command line {line!r} repeats in tools/run_all_checks.sh")
+        failures.append(f"the command line {line!r} stands {lines.count(line)} times in {home[line]}")
     used = set()
     for workflow, job, index, run in steps:
         key = (workflow, run)
@@ -1527,9 +1562,8 @@ def coverage(failures: list) -> tuple:
             failures.append(f"the exception for {key[0]} {key[1][:40]!r} names no step of a selected workflow")
     for line in lines:
         if line not in used:
-            failures.append(f"the command line {line!r} of tools/run_all_checks.sh is no run text of a "
-                            "selected workflow")
-    return count, len(steps), lines
+            failures.append(f"the command line {line!r} of {home[line]} is no run text of a selected workflow")
+    return count, len(steps), lines, len(held[0][1])
 
 
 def header_text(text: str) -> str:
@@ -1734,36 +1768,47 @@ out=0; err=0
 [ -p /dev/stderr ] && err=1
 printf 'claude|%s|%s%s\\n' "$*" "$out" "$err" >> "$RUN_ALL_CHECKS_LOG"
 if [ "${1:-}" = --version ]; then printf '%s (Claude Code)\\n' "$CLAUDE_STUB_VERSION"; fi
+case "${3:-}" in
+  */skills) [ -f "$3/cleanlanguage/SKILL.md" ] || printf 'claude|a staged folder without the skill|00\\n' >> "$RUN_ALL_CHECKS_LOG" ;;
+esac
 if [ "${1:-}" = plugin ] && [ -n "${CLAUDE_STUB_FAIL:-}" ]; then
   case "${3:-}" in $CLAUDE_STUB_FAIL) exit 1 ;; esac
 fi
 exit 0
 '''
-# The stub of a serial_class command in the serial case, run either through python3 -I or directly
-# through its shebang: it takes a nonblocking exclusive flock on the 1 shared lock file of
-# RUN_ALL_CHECKS_SERIAL_DIR and holds it until it exits, sleeping so that its run has width. The
-# kernel grants the lock to at most 1 holder, so of 2 serial stubs whose runs overlap the later
+# The stub of the script of a serial_class command in the serial case, run either through python3
+# -I or directly through its shebang. SERIAL holds the arguments of each serial_class command of
+# that script: run with such arguments, it takes a nonblocking exclusive flock on the 1 shared lock
+# file of RUN_ALL_CHECKS_SERIAL_DIR and holds it until it exits; every run sleeps so that it has
+# width, 0.3 seconds or the seconds of RUN_ALL_CHECKS_SERIAL_HOLD. The kernel grants the lock to
+# at most 1 holder, so of 2 such runs that overlap the later
 # acquire always fails at once, and that stub records the overlap; no window remains between a
-# listing and a marker removal, as the lock is released only when the process exits.
+# listing and a marker removal, as the lock is released only when the process exits. After its
+# call the stub records the lock that it took, only once flock has returned, or the overlap. A
+# run with other arguments takes no lock and records neither: a run line outside serial_class
+# that starts the script of a serial_class command may overlap that command.
 SERIAL_STUB = '''#!/usr/bin/env python3
 import fcntl, os, stat, sys, time
 NAME = {name!r}
+SERIAL = {serial!r}
 def pipe(fd):
     try:
         return stat.S_ISFIFO(os.fstat(fd).st_mode)
     except OSError:
         return False
 lock = open(os.path.join(os.environ["RUN_ALL_CHECKS_SERIAL_DIR"], "lock"), "a")
-held = True
-try:
-    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-except OSError:
-    held = False
+state = ""
+if sys.argv[1:] in SERIAL:
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        state = "serial-lock|%s took the serial lock|00\\n"
+    except OSError:
+        state = "serial-overlap|%s found the serial lock held|00\\n"
 with open(os.environ["RUN_ALL_CHECKS_LOG"], "a") as log:
     log.write("%s|%s|%d%d\\n" % (NAME, " ".join(sys.argv[1:]), pipe(1), pipe(2)))
-    if not held:
-        log.write("serial-overlap|%s found the serial lock held|00\\n" % NAME)
-time.sleep(0.3)
+    if state:
+        log.write(state % NAME)
+time.sleep(float(os.environ.get("RUN_ALL_CHECKS_SERIAL_HOLD", "0.3")))
 sys.exit(0)
 '''
 # The validations of plugin_manifests, each a label and the pattern of its folder argument that
@@ -1773,8 +1818,10 @@ VALIDATIONS = (("the repository root", "."), ("./cleanlanguage", "./cleanlanguag
 
 
 def stub_name(line: str):
-    """The tools/ script a command line runs and its arguments, or None for the plugin_manifests
-    and claude lines."""
+    """The tools/ script a command line runs and its arguments, or None for MANIFESTS_RUN, whose
+    script is copied and not stubbed, and for the claude lines."""
+    if line == MANIFESTS_RUN:
+        return None
     words = line.split()
     if words[:2] == ["python3", "-I"] and len(words) > 2:
         return words[2], words[3:]
@@ -1789,7 +1836,7 @@ def expected_calls(lines: list) -> list:
     """The calls the stubs record when every command passes, in order."""
     out = []
     for line in lines:
-        if line == "plugin_manifests":
+        if line == MANIFESTS_RUN:
             out += ["claude|--version", "claude|plugin validate . --strict",
                     "claude|plugin validate ./cleanlanguage --strict", "claude|plugin validate STAGED --strict"]
         elif not line.startswith("claude "):
@@ -1813,7 +1860,7 @@ def read_pin(failures: list, path: Path = PIN_WORKFLOW):
     pins = [m.group(1) for m in map(PIN_LINE.fullmatch, text.split("\n")) if m]
     if len(pins) != 1:
         failures.append(f"{path.name}: it holds {len(pins)} lines '  CLAUDE_CODE_VERSION: \"<version>\"', each read "
-                        "between line feeds as the sed of tools/run_all_checks.sh reads it, not 1, so the "
+                        "between line feeds as the sed of tools/plugin-manifests.sh reads it, not 1, so the "
                         "behaviour cases cannot run")
         return None
     return data, pins[0]
@@ -1825,6 +1872,7 @@ def make_tree(tmp: Path, lines: list, claude: bool, pin_bytes: bytes) -> dict:
     (tmp / "cleanlanguage" / "skills" / "cleanlanguage").mkdir(parents=True)
     (tmp / "cleanlanguage" / "skills" / "cleanlanguage" / "SKILL.md").write_text("stub\n", encoding="utf-8")
     shutil.copy2(SCRIPT, tmp / "tools" / "run_all_checks.sh")
+    shutil.copy2(MANIFESTS, tmp / "tools" / "plugin-manifests.sh")
     (tmp / ".github" / "workflows" / "plugin-validate.yml").write_bytes(pin_bytes)
     for line in lines:
         stub = stub_name(line)
@@ -2075,8 +2123,11 @@ def run_case(lines: list, pinned: tuple, failures: list, codes: str = "", versio
     and then writes a marker file; after the run this case waits past that sleep and fails when
     the marker appeared, since the reap of that job, or cleanup on a run this test signals, must
     have killed the child. serial
-    lists command lines whose stubs become serial probe stubs that hold a shared nonblocking flock
-    and record an acquire that the kernel refuses as an overlapping run. With
+    lists command lines whose stubs become serial probe stubs: run with the arguments of a listed
+    line of that stub, a probe holds an exclusive nonblocking flock and records it after its call, or
+    records an acquire that the kernel refuses as an overlapping run. A probe is a Python file,
+    which a listed line that starts
+    through bash cannot run. With
     full_stdout, the script's standard output is /dev/full, so its every write to it fails. With
     close_stdout_after, the script's standard output is a pipe that this test stops reading, and
     closes, as soon as the read line is exactly that text, with SIGPIPE ignored at the script's
@@ -2136,7 +2187,8 @@ def run_case(lines: list, pinned: tuple, failures: list, codes: str = "", versio
             env["RUN_ALL_CHECKS_SERIAL_DIR"] = str(serial_dir)
             for line in serial:
                 stub = tmp / stub_name(line)[0]
-                stub.write_text(SERIAL_STUB.format(name=stub_name(line)[0]), encoding="utf-8")
+                held = [stub_name(l)[1] for l in serial if stub_name(l)[0] == stub_name(line)[0]]
+                stub.write_text(SERIAL_STUB.format(name=stub_name(line)[0], serial=held), encoding="utf-8")
                 stub.chmod(0o755)
         env["RUN_ALL_CHECKS_CODES"] = codes
         if jobs is not None:
@@ -2263,8 +2315,66 @@ def calls(log: list) -> list:
 
 def piped(log: list) -> list:
     """The calls whose standard output or standard error was a pipe, apart from claude --version,
-    whose output the script reads."""
+    whose output tools/plugin-manifests.sh reads."""
     return [e.rsplit("|", 1)[0] for e in log if e.rsplit("|", 1)[1] != "00" and not e.startswith("claude|--version|")]
+
+
+def probe_pair_case(serial: list, failures: list) -> None:
+    """The pair of serial probes that must be seen as an overlap, started by this test with no
+    script between. The probe of the first line of serial starts with the arguments of that line
+    and stays until this case kills it. Once its call is recorded, the probe of the second line
+    runs with the arguments of that line, and then the first probe runs once more with 1 argument
+    that is none of its line. The log must then hold, in this order, the first call and its lock,
+    the second call and its overlap, and the third call alone. A probe that takes no lock, 1 that
+    records a lock that it did not take and 1 that locks whatever its arguments each fail here.
+    With fewer than 2 stubbed lines the case starts nothing; the serial case names that."""
+    label, limit = "a pair of serial probes that overlap", 60
+    if len(serial) < 2 or any(stub_name(line) is None for line in serial[:2]):
+        return
+    (first, first_args), (second, second_args) = stub_name(serial[0]), stub_name(serial[1])
+    other = "an-argument-of-no-serial-line"
+    want = [f"{first}|{' '.join(first_args)}", f"serial-lock|{first} took the serial lock",
+            f"{second}|{' '.join(second_args)}", f"serial-overlap|{second} found the serial lock held",
+            f"{first}|{other}"]
+    with tempfile.TemporaryDirectory() as name:
+        base = Path(name)
+        (base / "serial").mkdir()
+        (base / "log").write_text("", encoding="utf-8")
+        probes = []
+        for number, (script, args) in enumerate(((first, first_args), (second, second_args))):
+            probes.append(base / f"probe-{number}.py")
+            probes[-1].write_text(SERIAL_STUB.format(name=script, serial=[args]), encoding="utf-8")
+
+        def start(number: int, args: list, hold: str):
+            env = {"RUN_ALL_CHECKS_LOG": str(base / "log"), "RUN_ALL_CHECKS_SERIAL_DIR": str(base / "serial"),
+                   "RUN_ALL_CHECKS_SERIAL_HOLD": hold}
+            return subprocess.Popen([sys.executable, "-I", str(probes[number]), *args], cwd=base, env=env,
+                                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+        holder = start(0, first_args, str(10 * limit))
+        try:
+            deadline = time.time() + limit
+            while not (base / "log").read_text(encoding="utf-8") and holder.poll() is None and time.time() < deadline:
+                time.sleep(0.05)
+            if holder.poll() is not None:
+                failures.append(f"{label}: the first probe ended with {holder.returncode} before this case killed it")
+            for number, args in ((1, second_args), (0, [other])):
+                later = start(number, args, "0")
+                try:
+                    code = later.wait(timeout=limit)
+                except subprocess.TimeoutExpired:
+                    later.kill()
+                    later.wait()
+                    failures.append(f"{label}: a probe started while the first holds did not end in {limit} seconds")
+                    continue
+                if code != 0:
+                    failures.append(f"{label}: a probe started while the first holds exits {code}, not 0")
+        finally:
+            holder.kill()
+            holder.wait()
+        got = calls((base / "log").read_text(encoding="utf-8").splitlines())
+    if got != want:
+        failures.append(f"{label}: the probes record {got!r}, not {want!r}")
 
 
 def behaviour(lines: list, failures: list, pinned: tuple) -> int:
@@ -2343,7 +2453,7 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
         if piped(log):
             failures.append(f"{label}: a pipe reached {piped(log)!r}")
 
-    plugin = [l for l in lines if l == "plugin_manifests"]
+    plugin = [l for l in lines if l == MANIFESTS_RUN]
     for folder, pattern in VALIDATIONS:
         cases += 1
         code, log, output = run_case(lines, pinned, failures, fail=pattern)
@@ -2352,9 +2462,9 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
             failures.append(f"{label}: the script exits {code}, not 1")
         if calls(log) != want or not plugin:
             failures.append(f"{label}: the calls are {calls(log)!r}, not every command and validation once in "
-                            "order, or no plugin_manifests runs")
-        if "==> exit 1: plugin_manifests" not in output or "  plugin_manifests (exit 1)" not in output:
-            failures.append(f"{label}: the output does not name plugin_manifests as failed")
+                            f"order, or no run line is {MANIFESTS_RUN}")
+        if f"==> exit 1: {MANIFESTS_RUN}" not in output or f"  {MANIFESTS_RUN} (exit 1)" not in output:
+            failures.append(f"{label}: the output does not name {MANIFESTS_RUN} as failed")
         if piped(log):
             failures.append(f"{label}: a pipe reached {piped(log)!r}")
 
@@ -2366,9 +2476,9 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
         if code != 1:
             failures.append(f"{label}: the script exits {code}, not 1")
         if validations or not plugin:
-            failures.append(f"{label}: the script ran {validations!r}, or runs no plugin_manifests")
-        if "==> exit 1: plugin_manifests" not in output:
-            failures.append(f"{label}: the output does not name plugin_manifests as failed")
+            failures.append(f"{label}: the script ran {validations!r}, or no run line is {MANIFESTS_RUN}")
+        if f"==> exit 1: {MANIFESTS_RUN}" not in output:
+            failures.append(f"{label}: the output does not name {MANIFESTS_RUN} as failed")
         others = [c for c in calls(log) if not c.startswith("claude|")]
         if others != [c for c in want if not c.startswith("claude|")]:
             failures.append(f"{label}: the other commands did not all run once in order")
@@ -2392,7 +2502,7 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
         failures.append(f"{label}: a pipe reached {piped(log)!r}")
 
     cases += 1
-    line = stubs[len(stubs) // 2]
+    line = stubs[len(stubs) // 2]  # any stubbed line: each stub reads the codes, and no count is held
     name = stub_name(line)[0]
     code, log, output = run_case(lines, pinned, failures, codes=f"{name}=2", jobs=4)
     label = f"{name} exiting 2 at 4 jobs"
@@ -2406,7 +2516,7 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
         failures.append(f"{label}: a pipe reached {piped(log)!r}")
 
     cases += 1
-    line = stubs[0]
+    line = unique_py[0]  # a .py stub, since only PY_STUB kills its group
     name = stub_name(line)[0]
     code, log, output = run_case(lines, pinned, failures, jobs=4, kill=name)
     label = f"{name} killing its process group at 4 jobs"
@@ -2424,7 +2534,7 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
 
     for value in ("junk", "99999999999999999999", "256"):
         cases += 1
-        line = stubs[1]
+        line = unique_py[1]  # a stub that 1 command line runs, so 1 command fails
         name = stub_name(line)[0]
         code, log, output = run_case(lines, pinned, failures, jobs=4, bad_receipt=name, bad_receipt_value=value)
         label = f"{name} recording a malformed exit status of {value} at 4 jobs"
@@ -2447,7 +2557,7 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
                              ("a terminated first line of 0 and an unterminated second line",
                               "0\\njunk", True)):
         cases += 1
-        line = stubs[1]
+        line = unique_py[1]  # a stub that 1 command line runs, so 1 command fails
         name = stub_name(line)[0]
         code, log, output = run_case(lines, pinned, failures, jobs=4, bad_receipt=name, bad_receipt_value=value,
                                      bad_receipt_raw=raw)
@@ -2485,7 +2595,9 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
             failures.append(f"{label}: a pipe reached {piped(log)!r}")
 
     cases += 1
-    direct = [l for l in stubs if l.split()[0].startswith("tools/")]
+    # A line that starts its tools/ script directly, and whose script no other command line runs.
+    direct = [l for l in stubs if l.split()[0].startswith("tools/")
+              and sum(1 for other in stubs if stub_name(other)[0] == stub_name(l)[0]) == 1]
     if direct:
         line = direct[0]
         name = stub_name(line)[0]
@@ -2501,7 +2613,8 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
         if piped(log):
             failures.append(f"{label}: a pipe reached {piped(log)!r}")
     else:
-        failures.append("no command line runs a tools/ script directly, so no deleted-stub case can run")
+        failures.append("no command line runs directly a tools/ script that no other command line runs, so no "
+                        "deleted-stub case can run")
 
     cases += 1
     serial = serial_class_lines()
@@ -2514,16 +2627,24 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
         want_serial = [f"{stub_name(l)[0]}|{' '.join(stub_name(l)[1])}" for l in serial]
         got_serial = [c for c in calls(log) if c in want_serial]
         overlaps = [c for c in calls(log) if c.startswith("serial-overlap|")]
+        want_locks = [f"serial-lock|{stub_name(l)[0]} took the serial lock" for l in serial]
+        locks = [c for c in calls(log) if c.startswith("serial-lock|")]
         if code != 0:
             failures.append(f"{label}: the script exits {code}, not 0\n{output[-2000:]}")
         if overlaps:
             failures.append(f"{label}: serial commands overlapped: {overlaps!r}")
         if got_serial != want_serial:
             failures.append(f"{label}: the serial calls are {got_serial!r}, not {want_serial!r} in that order")
-        if sorted(calls(log)) != sorted(want):
+        if locks != want_locks:
+            failures.append(f"{label}: the locks taken are {locks!r}, not {want_locks!r} in that order, 1 for "
+                            "each serial start")
+        if sorted(c for c in calls(log) if c not in locks) != sorted(want):
             failures.append(f"{label}: the calls are {calls(log)!r}, not every command exactly once")
         if piped(log):
             failures.append(f"{label}: a pipe reached {piped(log)!r}")
+
+    cases += 1
+    probe_pair_case(serial, failures)
 
     cases += 1
     code, log, output = run_case(lines, pinned, failures, jobs=4, full_stdout=True)
@@ -2536,9 +2657,11 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
     # The close lands after the test reads exactly the matched banner line, and the matched
     # command's stub is padded, so the script is still blocked writing that command's captured
     # output when its standard output closes: that write fails, and so does the runner's next
-    # write to it, whatever the pipe buffer held, with no timing left in the case.
-    for label, target in (("a write failing after the first replay banner", declared[0]),
-                          ("a write failing after the last replay banner", declared[-1])):
+    # write to it, whatever the pipe buffer held, with no timing left in the case. Only PY_STUB
+    # pads, so the 2 targets are the first and the last declared line that runs a .py stub.
+    padded = [l for l in stubs if stub_name(l)[0].endswith(".py")]
+    for label, target in (("a write failing after the first replay banner of a .py stub", padded[0]),
+                          ("a write failing after the last replay banner of a .py stub", padded[-1])):
         cases += 1
         code, log, output = run_case(lines, pinned, failures, jobs=4, pad=stub_name(target)[0],
                                      close_stdout_after=f"==> {target}\n")
@@ -2582,7 +2705,7 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
         failures.append(f"{label}: the output does not name the empty TMPDIR\n{output[-2000:]}")
 
     cases += 1
-    line = stubs[2]
+    line = unique_py[2]  # a stub that 1 command line runs, so 1 job stops
     name = stub_name(line)[0]
     code, log, output = run_case(lines, pinned, failures, jobs=4, stop=name, timeout=120)
     label = f"{name} stopping its own process group at 4 jobs"
@@ -2600,7 +2723,7 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
         failures.append(f"{label}: a pipe reached {piped(log)!r}")
 
     cases += 1
-    line = stubs[3]
+    line = unique_py[3]  # a .py stub, since only PY_STUB leaves the folder
     name = stub_name(line)[0]
     code, log, output = run_case(lines, pinned, failures, jobs=4, readonly=name)
     label = f"{name} leaving a read-only folder in its TMPDIR at 4 jobs"
@@ -2612,7 +2735,7 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
         failures.append(f"{label}: a pipe reached {piped(log)!r}")
 
     cases += 1
-    line = stubs[6]
+    line = unique_py[4]  # a stub that 1 command line runs, so 1 command fails
     name = stub_name(line)[0]
     code, log, output = run_case(lines, pinned, failures, jobs=4, dir_out=name)
     label = f"the captured output of {name} unreadable at replay at 4 jobs"
@@ -2629,7 +2752,7 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
         failures.append(f"{label}: a pipe reached {piped(log)!r}")
 
     cases += 1
-    line = stubs[8]
+    line = unique_py[5]  # a stub that 1 command line runs, so 1 command fails
     name = stub_name(line)[0]
     code, log, output = run_case(lines, pinned, failures, jobs=4, gone_out=name)
     label = f"the captured output of {name} deleted by its own command at 4 jobs"
@@ -3661,12 +3784,15 @@ def main() -> int:
         digest = hashlib.sha256(SCRIPT.read_bytes()).hexdigest()
         if digest != SCRIPT_SHA256:
             failures.append(f"tools/run_all_checks.sh has sha256 {digest}, not the reviewed {SCRIPT_SHA256}")
+        digest = hashlib.sha256(MANIFESTS.read_bytes()).hexdigest()
+        if digest != MANIFESTS_SHA256:
+            failures.append(f"tools/plugin-manifests.sh has sha256 {digest}, not the reviewed {MANIFESTS_SHA256}")
         waits = cleanup_wait_cases(failures)
         pool = pool_wait_cases(failures)
         headers = header_cases(failures)
         reads = reading(failures)
         installs = install_cases(failures)
-        count, steps, lines = coverage(failures)
+        count, steps, lines, staged = coverage(failures)
         parts = parts_cases(failures, lines)
         pinned = read_pin(failures)
         cases = behaviour(lines, failures, pinned) if pinned is not None else 0
@@ -3680,8 +3806,8 @@ def main() -> int:
             print(f"FAIL: {failure}", flush=True)
     if failures:
         return 1
-    print(f"OK: {count} workflows, {steps} run steps, {len(lines)} command lines in tools/run_all_checks.sh, "
-          f"{cases} behaviour cases, {reads} reading cases, {installs} install step cases, "
+    print(f"OK: {count} workflows, {steps} run steps, {len(lines) - staged} command lines in tools/run_all_checks.sh "
+          f"and {staged} in tools/plugin-manifests.sh, {cases} behaviour cases, {reads} reading cases, {installs} install step cases, "
           f"{evidence} hung evidence cases, {waits} cleanup wait cases, {headers} header cases, "
           f"{pool} pool wait cases, {parts} parts cases")
     return 0

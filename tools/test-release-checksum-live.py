@@ -121,13 +121,18 @@ def flat_line(version: str, digest: str = FLAT_SUM) -> bytes:
     return f"{digest}  cleanlanguage-flat-{version}.zip\n".encode("ascii")
 
 
+# The tags with which tools/build-site.py closes the document and its wrapper, at the end of main: the place of
+# each case that adds to the verify page after the download block and all that follows it.
+DOC_END = "</div></div>\n</main>"
+
+
 def verify_page(version: str, checksum: str) -> str:
     """A verify page laid out as tools/build-site.py writes it: the download block the generator renders for
     ``version`` and ``checksum`` (the gate's download_block), inside the elements build() writes around it
     (BLOCK_ANCESTORS)."""
     return ('<!doctype html>\n<html lang="en" class="site-cleanlanguage">\n<head><title>Verify</title></head>\n<body>\n'
             '<main id="main-content">\n<div class="wrap"><div class="doc"><h1>Verify your download</h1>\n'
-            + gate.download_block(version, checksum) + '<div class="next"></div></div></div>\n</main>\n</body>\n</html>\n')
+            + gate.download_block(version, checksum) + DOC_END + '\n</body>\n</html>\n')
 
 
 class Page:
@@ -153,8 +158,8 @@ PENDING = Page("0" * 64)
 
 
 def outside(page: str, extra: str) -> str:
-    """``page`` with ``extra`` after the download block, inside main."""
-    return page.replace('<div class="next">', extra + '<div class="next">', 1)
+    """``page`` with ``extra`` after the download block, at the end of the document, inside main."""
+    return page.replace(DOC_END, extra + DOC_END, 1)
 
 
 def fixture_render(version: str, checksum: str) -> bytes:
@@ -440,7 +445,7 @@ class ConditionalPassTest(unittest.TestCase):
             gate.release_published_at, gate.release_immutable, gate.REDIRECTS,
         )
         # A test may point the gate at a fake extractor, shorten
-        # the child timeout or the reap grace, or change the output bounds;
+        # the child timeout, or change the reap grace or the output bounds;
         # each is restored after it.
         self._saved_child = (
             gate.RELEASE_DATE_TOOL, gate.CHILD_TIMEOUT_SECONDS, gate.REAP_GRACE_SECONDS,
@@ -1471,6 +1476,7 @@ class ConditionalPassTest(unittest.TestCase):
         mixed = "the verify page carries the not-yet-published note, but "
         url = f"https://github.com/jposluns/cleanlanguage/releases/download/v{CURRENT}/cleanlanguage-{CURRENT}.zip"
         pending = PENDING.format(version=CURRENT)
+        published = VERIFY.format(version=CURRENT, checksum=ZIP_SUM)
         element = "carries the checksum element's id outside the download block"
         sum_class = "carries the class sum outside the download block"
         noted = "carries the not-yet-published note outside the download block"
@@ -1480,13 +1486,12 @@ class ConditionalPassTest(unittest.TestCase):
         rejects = "has a step that tells the reader not to install the file outside the download block"
         block = "does not carry the download block that tools/build-site.py writes for this state exactly once, byte for byte"
         placed = "does not carry the download block where tools/build-site.py writes it"
-        start, end = pending.index('<p class="lbl blk">Step 1</p>'), pending.index('<div class="next">')
+        start, end = pending.index('<p class="lbl blk">Step 1</p>'), pending.index(DOC_END)
         for label, page, report in (
             ("the placeholder as the published checksum",
              VERIFY.format(version=CURRENT, checksum=ZIP_SUM).replace(ZIP_SUM, "0" * 64),
              "the verify page shows the zero placeholder as the published checksum"),
-            ("the note beside a published checksum", outside(VERIFY.format(version=CURRENT, checksum=ZIP_SUM), note),
-             mixed + block + " (found 0)"),
+            ("the note beside a published checksum", outside(published, note), mixed + block + " (found 0)"),
             # Outside the block, the page
             # is read as parsed markup and as written, comments and hidden elements included.
             ("the note beside the checksum element with its attributes in the other order",
@@ -1574,7 +1579,8 @@ class ConditionalPassTest(unittest.TestCase):
              outside(pending, "<p>If they differ, don&#8217;t install the file.</p>"), mixed + rejects),
         ):
             with self.subTest(label):
-                self.assertNotEqual(page, pending)
+                # Each case changes 1 of the 2 pages, so a case that left its page as it was fails here.
+                self.assertNotIn(page, (pending, published))
                 gate.VERIFY_PAGE.write_text(page, encoding="utf-8")
                 gate.SKILL.write_text(f"Version: {CURRENT}\n", encoding="utf-8")
                 gate.release_status = unexpected_call
@@ -1589,7 +1595,7 @@ class ConditionalPassTest(unittest.TestCase):
         link_start = page.index(f'<a href="https://github.com/jposluns/cleanlanguage/releases/download/v{CURRENT}/'
                                 f'cleanlanguage-{CURRENT}.zip.sha256"')
         link = page[link_start:page.index("</a>", link_start) + 4]
-        start, end = page.index('<p class="lbl blk">Step 1</p>'), page.index('<div class="next">')
+        start, end = page.index('<p class="lbl blk">Step 1</p>'), page.index(DOC_END)
         step = page[page.index('<p class="lbl blk">Step 3</p>'):end]
         code = f'<code class="sum" id="published-checksum">{ZIP_SUM}</code>'
         shown = "the verify page shows a published checksum, but "
@@ -1659,8 +1665,10 @@ class ConditionalPassTest(unittest.TestCase):
     def test_prose_outside_the_block_is_a_stated_residual(self):
         # The rule does not read the meaning of prose, so a contradicting step 3
         # outside the block passes it here; tools/check-release-links.py refuses that page by whole-page equality.
-        page = outside(VERIFY.format(version=CURRENT, checksum=ZIP_SUM),
-                       "<p>Correction to step 3: if the two values match, delete the file.</p>")
+        published = VERIFY.format(version=CURRENT, checksum=ZIP_SUM)
+        page = outside(published, "<p>Correction to step 3: if the two values match, delete the file.</p>")
+        # The page carries the added step: an unchanged page would pass the rule and show nothing.
+        self.assertNotEqual(page, published)
         redirects = gate.REDIRECTS.read_text(encoding="utf-8")
         self.assertEqual(gate.download_block_problems(page, gate.download_block(CURRENT, ZIP_SUM), redirects), [])
 
@@ -2851,6 +2859,7 @@ class ConditionalPassTest(unittest.TestCase):
              'says "published checksum" outside the download block'),
         ):
             with self.subTest(label):
+                self.assertNotEqual(changed, page)
                 gate.VERIFY_PAGE.write_text(changed, encoding="utf-8")
                 gate.SKILL.write_text(f"Version: {CURRENT}\n", encoding="utf-8")
                 gate.release_status = unexpected_call
@@ -3999,25 +4008,56 @@ class ConditionalPassTest(unittest.TestCase):
         # never after a normal end, even when that kill would fail too; either
         # way it reaps the child it can and exits 3 naming the group kill.
         problem = f"could not kill the process group of its child ({self.DENIED_NAMED})"
-        gate.REAP_GRACE_SECONDS = 1
-        for label, body, op, arg, kill, expected_kills, returncodes in (
-            ("after a normal end", None, "baseline", None, os.kill, [], [0]),
-            ("after a normal end, with a direct kill that would fail", None, "baseline", None, self.denied, [], [0]),
-            ("after a timeout", self.HUNG, "extract", "x", os.kill, [(signal.SIGKILL, True)], [-signal.SIGKILL]),
+        # The reap grace is 30 seconds here: the rows that time out kill a
+        # real child and then must see it end, and how soon after the kill
+        # the gate sees that end is the speed of the host, not the gate
+        # behaviour under test. A row that passes does not wait the grace
+        # out. The last row holds back the first poll after each kill,
+        # whatever the clock says, and each later poll that comes less than
+        # 3 seconds after the kill, so under a grace of 1 second it fails,
+        # naming the reap, unless a later poll comes 3 seconds or more after
+        # the kill. Each kill through kill_and_note starts the hold and the
+        # list of held polls anew, and a row with the pair fails when none
+        # of its polls was held back, as when the gate makes no poll through
+        # os.waitid after the kill. How long the grace waits is pinned on a
+        # fake clock in test_the_reap_waits_only_its_grace_on_a_fake_clock.
+        gate.REAP_GRACE_SECONDS = 30
+        real_kill, real_waitid = os.kill, os.waitid
+        killed, held = [], []
+
+        def kill_and_note(pid, sig):
+            real_kill(pid, sig)
+            killed[:], held[:] = [time.monotonic()], []
+
+        def seen_late(idtype, ident, options):
+            if killed and options & os.WNOHANG and (not held or time.monotonic() - killed[0] < 3):
+                held.append(options)
+                return None
+            return real_waitid(idtype, ident, options)
+
+        for label, body, op, arg, kill, waitid, expected_kills, returncodes in (
+            ("after a normal end", None, "baseline", None, os.kill, None, [], [0]),
+            ("after a normal end, with a direct kill that would fail", None, "baseline", None, self.denied, None,
+             [], [0]),
+            ("after a timeout", self.HUNG, "extract", "x", os.kill, None, [(signal.SIGKILL, True)],
+             [-signal.SIGKILL]),
+            ("after a timeout, with an end held back for 3 seconds after its kill", self.HUNG, "extract", "x",
+             kill_and_note, seen_late, [(signal.SIGKILL, True)], [-signal.SIGKILL]),
         ):
             with self.subTest(label):
                 if body is None:
                     gate.RELEASE_DATE_TOOL = EXTRACTOR_PATH
                 else:
                     self.fake_extractor(extractor_with(body))
-                # Only the subtest that times out shortens the timeout, so a
+                # Only the 2 subtests that time out shorten the timeout, so a
                 # normal end on a busy host never races it.
                 gate.CHILD_TIMEOUT_SECONDS = self._saved_child[1] if body is None else 1
-                result, err, kills, codes, elapsed = self.kill_reports(op, arg, self.denied, kill)
+                result, err, kills, codes, elapsed = self.kill_reports(op, arg, self.denied, kill, waitid)
                 self.assertEqual(result, ("exit", 3), err)
                 self.assertEqual(err.splitlines(), [self.unavailable(problem, op)])
                 self.assertEqual(kills, expected_kills)
                 self.assertEqual(codes, returncodes)
+                self.assertTrue(waitid is None or held, "no poll was held back")
                 # Far below the 300 seconds the hung child sleeps, so a gate
                 # that waited for it still fails, with room for a busy host to
                 # start and end a child.
@@ -4099,7 +4139,6 @@ class ConditionalPassTest(unittest.TestCase):
         # reaps it, and exits 3 naming the group kill instead of passing the
         # interrupt on.
         self.fake_extractor(extractor_with(self.HUNG))
-        gate.REAP_GRACE_SECONDS = 1
         real_waitid = os.waitid
         calls = []
 
@@ -6811,10 +6850,10 @@ class WholePageTest(unittest.TestCase):
             if state == "published":
                 self.assertIn(f"  - the verify page shows {self.SUM} as the published checksum for version {self.version}\n",
                               output)
-            start, end = page.index(start_tag), page.index('<div class="next">')
+            start, end = page.index(start_tag), page.index(DOC_END)
             block = page[start:end]
             forms = [
-                ("a step that says to install the file anyway, before the next-page link",
+                ("a step that says to install the file anyway, at the end of the document",
                  outside(page, "<p>If the values differ, install the file anyway.</p>")),
                 ("a step 4 after step 3", outside(page, '<p class="lbl blk">Step 4</p>\n<p>Install the file.</p>\n')),
                 ("the block inside noscript markup",
@@ -6922,6 +6961,7 @@ class WholePageTest(unittest.TestCase):
             with self.subTest(state):
                 page = self.publish(checksum)
                 wrong = outside(page, "<p>If the values differ, install the file anyway.</p>")
+                self.assertNotEqual(wrong, page)
                 self.page.write_text(wrong, encoding="utf-8")
                 code, output = self.gate_run()
                 self.assertEqual(code, 3, output)

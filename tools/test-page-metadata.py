@@ -404,12 +404,11 @@ class ModifiedStampToleranceTest(unittest.TestCase):
 
     def test_modified_in_future_still_rejected(self):
         # modified is after today and equals changed, a 0-day gap within the 7-day
-        # tolerance; the test needs a problem stating that the stamp is in the future.
+        # tolerance; the only problem is that the stamp is in the future.
         problems = self.check(
             published="2026-01-01", modified="2026-02-15",
             changed="2026-02-15", today="2026-02-01")
-        self.assertTrue(
-            any("is in the future" in p for p in problems), problems)
+        self.assertEqual(problems, ["article:modified_time 2026-02-15 is in the future (today is 2026-02-01)"])
 
     def test_missing_or_malformed_stamp_reports_only_that_problem(self):
         # A page with no published or no modified stamp, or with one that is
@@ -769,7 +768,8 @@ class MultiImageTest(_PatchedGateTest):
         extra = (_img_meta("https://cleanlanguage.ai/card.png") + "\n"
                  + '<meta name="og:image" content="https://cleanlanguage.ai/missing.png">')
         problems = self._problems(extra, files=["card.png"])
-        self.assertTrue(any("missing.png" in p for p in problems))
+        self.assertEqual(problems, ["og:image points at https://cleanlanguage.ai/missing.png, "
+                                    "but site/missing.png does not exist"])
 
     def test_twitter_image_reference_is_checked(self):
         # og:image names an existing file and twitter:image a missing one, so a
@@ -777,7 +777,10 @@ class MultiImageTest(_PatchedGateTest):
         extra = (_img_meta("https://cleanlanguage.ai/card.png") + "\n"
                  + '<meta name="twitter:image" content="https://cleanlanguage.ai/missing.png">')
         problems = self._problems(extra, files=["card.png"])
-        self.assertTrue(any("twitter:image" in p for p in problems))
+        self.assertEqual(problems, ["twitter:image points at https://cleanlanguage.ai/missing.png, "
+                                    "but site/missing.png does not exist"])
+        # The same tag naming the file that is there gives no problem.
+        self.assertEqual(self._problems(extra.replace("missing.png", "card.png")), [])
 
 
 class MetaContextTest(_PatchedGateTest):

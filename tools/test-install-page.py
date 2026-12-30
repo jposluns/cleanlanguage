@@ -615,7 +615,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "d9d4354cea45609ff00747e950ee45baab4b4f0a53d6f122ff2bc51833b245c8"
+GATE_SHA256 = "adc371e94a2363fe10c9ab6bc3b77c7152478877f328eac0dda0b1ff0ed8efc6"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -2121,12 +2121,12 @@ CASES = [
     # line 3, which ends with the plugin sentence. A line 3 that is the same in both and does not end with that
     # sentence has a message of its own.
     ("the chat block at 1,500 characters, the outline following",
-        follow(CHAT_LINE_END, CHAT_LINE_END + "xx", CHAT_LINE_END, CHAT_LINE_END + "xx"), 0),
+        follow(CHAT_LINE_END, CHAT_LINE_END + "x", CHAT_LINE_END, CHAT_LINE_END + "x"), 0),
     ("the chat block at 1,501 characters, the outline following",
-        follow(CHAT_LINE_END, CHAT_LINE_END + "xxx", CHAT_LINE_END, CHAT_LINE_END + "xxx"), (1, (BLOCK_SIZE,))),
+        follow(CHAT_LINE_END, CHAT_LINE_END + "xx", CHAT_LINE_END, CHAT_LINE_END + "xx"), (1, (BLOCK_SIZE,))),
     ("a rule deleted from the code block only, the outline following",
         both(edit_last(PAGE, QUOTED_RULE + "\n", ""), edit_last(OUTLINE, f'. 5 "{QUOTED_RULE}"\n', "")),
-        (1, (BLOCK_LINE.format(12),))),
+        (1, (BLOCK_LINE.format(13),))),
     ("line 3 of the code block without the plugin sentence, the outline following",
         follow(PLUGIN_SENTENCE, "Use the CleanLanguage skill.", PLUGIN_SENTENCE, "Use the CleanLanguage skill."),
         (1, (BLOCK_LINE.format(3),))),
