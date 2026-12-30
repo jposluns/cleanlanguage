@@ -1825,59 +1825,78 @@ class HarnessTest(WorkflowStepTest):
         self.assertIn(f"step {PUBLISH!r} left a process running 1 s after it exited", str(raised.exception))
 
     def test_the_wait_after_the_step_exits_counts_from_its_exit(self):
-        # With the wait lowered to 1 s, a step exits at once and leaves 2
+        # With the wait lowered to 3 s, a step exits at once and leaves 2
         # background processes: a Python child that closes every descriptor
         # from 3 to 254, so it holds the output of the step but not the
-        # pipe, for 2 s, and a sleep whose output goes to /dev/null, so it
-        # holds the pipe but not the output. With the sleep holding the pipe
-        # for 1.5 s, the run fails its test with the message naming the step:
-        # the pipe reaches its end of file after the wait, though before the
-        # output ends, so a wait that counted from the end of the output, or
-        # that took any end of file before the output ends as in time, would
-        # pass. With the sleep holding it for 0.3 s, the pipe reaches its end
-        # of file within the wait, so the run passes, though the output ends
-        # after the wait. Last, a step runs for 1.5 s before it exits and
-        # leaves the sleep holding the pipe for 0.3 s: the pipe reaches its
-        # end of file 0.3 s after the step exits but about 1.8 s after it
-        # started, so the run passes, and a wait counted from the start of
-        # the step would fail it. The Python child holds the pipe from its
-        # start until it has closed its descriptors, so the step waits for
-        # that before it goes on: the child then opens a FIFO to write and
-        # the step opens it to read, and each open waits for the other.
-        # However late a busy host starts the child, the wait of 1 s then
-        # holds no part of that start. A child that ends before it opens the
-        # FIFO leaves the step waiting, and the run fails at the step limit.
-        # The process that holds the pipe for 0.3 s is a Python child too,
-        # not a sleep, and the step waits for it at a FIFO of its own in the
-        # same way, so its 0.3 s start only once it runs: a sleep that was
-        # made to start 0.8 s late held the pipe past the wait and failed
-        # a sound wait. What stays, inferred from the times: a host
-        # that holds that child up for more than 0.7 s between its open of
-        # the FIFO and its end fails the 2 runs that must pass. A run that
-        # fails at the step limit can leave a child at its open of a FIFO,
-        # which no step will open again. So, however the case ends, it opens
-        # both FIFOs to read, without a wait, and closes them only after the
-        # folder is gone: an open to write then returns, and the child ends
-        # after its sleep, of 2 s at most; a child that comes to its open
-        # later finds no FIFO and ends.
-        self.step_process_wait = 1
+        # pipe, for 6 s, and a sleep whose output goes to /dev/null, so it
+        # holds the pipe but not the output, for 5.2 s. The run fails its
+        # test with the message naming the step: the pipe reaches its end of
+        # file after the wait, though before the output ends, so a wait that
+        # counted from the end of the output, or that took any end of file
+        # before the output ends as in time, would pass. In the second run
+        # the first child holds the output for 4 s, and a second Python
+        # child, whose output goes to /dev/null, holds the pipe for 0.9 s:
+        # the pipe reaches its end of file within the wait, so the run
+        # passes, though the output ends after the wait. Last, a step runs
+        # for 2.9 s before it exits and leaves that second child holding the
+        # pipe for 0.9 s: the pipe reaches its end of file 0.9 s after the
+        # step exits but about 3.8 s after it started, so the run passes,
+        # and a wait counted from the start of the step would fail it. The
+        # first child holds the pipe from its start until it has closed its
+        # descriptors, so the step waits for that before it goes on: the
+        # child then opens a FIFO to write and the step opens it to read,
+        # and each open waits for the other. However late a busy host starts
+        # the child, the wait of 3 s then holds no part of that start. A
+        # child that ends before it opens the FIFO leaves the step waiting,
+        # and the run fails at the step limit. The second child was a sleep
+        # of 0.3 s under a wait of 1 s: made to start 0.8 s late, it held
+        # the pipe past the wait and failed a sound wait. So the step waits
+        # for the second child at a FIFO of its own in the same way, and its
+        # 0.9 s start only once it runs.
+        # The margins, inferred from the times. The first run fails a sound
+        # wait when the pipe ends within the wait: the sleep holds the pipe
+        # for 5.2 s from its start and the wait is 3 s, so run_step may note
+        # the exit of the step up to 2.2 s late, or the host may hold bash
+        # for up to 2.2 s between the start of the sleep and its exit. With
+        # the pipe held for 1.5 s and a wait of 1 s that margin was 0.5 s.
+        # The other 2 runs fail a sound wait when the pipe ends after the
+        # wait: the second child ends 0.9 s after its open of the FIFO, so
+        # the host may hold it for up to 2.1 s between that open and its
+        # end, and a late note of the exit only gives these runs more time.
+        # What the margin of the first run costs: a wait that ends up to
+        # 2.2 s late passes it, as a sound wait with a late note does. A
+        # wait that ends at 2 times its limit, 6 s after the exit, still
+        # fails it, unless the host ends the sleep more than 0.8 s late; a
+        # wait that takes any end of file before the output ends as in time
+        # fails it too, unless the pipe ends after the output, which the
+        # first child holds 0.8 s longer. A busy host can hide these 2
+        # faults but cannot plant them.
+        # A run that fails at the step limit can leave a child at its open
+        # of a FIFO, which no step will open again. So, however the case
+        # ends, it opens both FIFOs to read, without a wait, and closes them
+        # only after the folder is gone: an open to write then returns, and
+        # the child ends after its sleep, of 6 s at most; a child that comes
+        # to its open later finds no FIFO and ends.
+        self.step_process_wait = 3
         child = ("\"" + sys.executable + "\" -I -c 'import os, time; {}"
                  "open(os.environ[\"FAKE_STATE\"] + \"/{}\", \"w\").close(); time.sleep({})' {}&\n"
                  ": <\"$FAKE_STATE/{}\"\n")
-        holder = child.format("os.closerange(3, 255); ", "closed", 2, "", "closed")
-        short = child.format("", "held", 0.3, ">/dev/null 2>&1 ", "held")
+        first = "os.closerange(3, 255); "
+        long_holder = child.format(first, "closed", 6, "", "closed")
+        holder = child.format(first, "closed", 4, "", "closed")
+        short = child.format("", "held", 0.9, ">/dev/null 2>&1 ", "held")
         for name in ("closed", "held"):
             os.mkfifo(self.state / name)
         try:
             with self.assertRaises(self.failureException) as raised:
-                self.run_step(PUBLISH, holder + "sleep 1.5 >/dev/null 2>&1 &\nexit 0\n")
-            self.assertIn(f"step {PUBLISH!r} left a process running 1 s after it exited", str(raised.exception))
+                self.run_step(PUBLISH, long_holder + "sleep 5.2 >/dev/null 2>&1 &\nexit 0\n")
+            self.assertIn(f"step {PUBLISH!r} left a process running 3 s after it exited", str(raised.exception))
             start = time.monotonic()
             self.assertEqual(self.run_step(PUBLISH, holder + short + "exit 0\n"), (0, "", ""))
-            self.assertGreater(time.monotonic() - start, 1.9)
+            self.assertGreater(time.monotonic() - start, 3.9)
             start = time.monotonic()
-            self.assertEqual(self.run_step(PUBLISH, "sleep 1.5\n" + short + "exit 0\n"), (0, "", ""))
-            self.assertGreater(time.monotonic() - start, 1.5)
+            self.assertEqual(self.run_step(PUBLISH, "sleep 2.9\n" + short + "exit 0\n"), (0, "", ""))
+            self.assertGreater(time.monotonic() - start, 2.9)
         finally:
             for name in ("closed", "held"):
                 self.addCleanup(os.close, os.open(self.state / name, os.O_RDONLY | os.O_NONBLOCK))

@@ -6182,11 +6182,11 @@ class ModuleLoadTest(unittest.TestCase):
         # 0 the end waits for the program, within the timeout of the gate.
         # A child that hangs before it is ready is seen after READY_SECONDS
         # and that timeout, not after the timeout alone. Since the timeout
-        # starts at the ready file, a gate whose child timeout is far too
-        # short, such as 0.01 s, passes here, where it failed while the
-        # timeout held the start of the child; that fault is left to
-        # test_the_child_bounds_keep_their_shipped_values, which pins the
-        # timeout at 20 s.
+        # no longer holds the start of the child, a gate whose child timeout
+        # is far too short, such as 0.01 s, can pass here when the child is
+        # ready within READY_SECONDS, where it failed before; that fault is
+        # left to test_the_child_bounds_keep_their_shipped_values, which
+        # pins the timeout at 20 s.
         wrapper = READY_TIMEOUT_WRAPPER.replace("gate.CHILD_TIMEOUT_SECONDS = 1\n", "")
         self.assertNotIn("CHILD_TIMEOUT_SECONDS", wrapper)
         for name in ("SIGKILL", "SIGSEGV"):
@@ -6206,9 +6206,12 @@ class ModuleLoadTest(unittest.TestCase):
 
     def test_extractor_that_never_returns_exits_3(self):
         # The wrapper sets a 1 second child timeout; without the child the gate
-        # hangs and the outer timeout fails the test. The timeout starts only
-        # once the probe has ended and the extract child is ready, so a busy
-        # host cannot make it fire in the probe.
+        # hangs and the outer timeout fails the test. The timeout for a child
+        # starts once that child has ended or the extract child has said it
+        # is ready, or after READY_SECONDS when neither has happened by then.
+        # So a busy host makes it fire in the probe, or before the extract
+        # child is ready, only when it holds that child up for longer than
+        # READY_SECONDS.
         code, err, ready = self.run_with_extractor(
             extractor_with("def extract(text):\n    import time\n" + SAY_READY + "    time.sleep(300)\n"),
             wrapper=READY_TIMEOUT_WRAPPER, inspect=lambda tools: (tools / "ready").exists(),

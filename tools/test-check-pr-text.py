@@ -216,8 +216,9 @@ LIMIT_LAUNCH = ("import os, resource, sys\n"
 GATE_MEMORY = 1024 * 1024 * 1024
 GATE_TIMEOUT = 60
 # The default CPU limit of run_child(), in seconds, equal to GATE_TIMEOUT, the default wall
-# timeout of a gate child. Every child but a sweep child runs under it, except the child of
-# test_child_over_its_cpu_limit_is_named, which runs under a CPU limit of 1 s. A case that sets
+# timeout of a gate child. Every child but a sweep child runs under it, except 2 that are
+# started with cpu=1, a CPU limit of 1 s: the child of test_child_over_its_cpu_limit_is_named
+# and the second child of test_child_reads_its_cpu_limit. A case that sets
 # a shorter wall timeout, TIME_BOUND or SPAN_TIMEOUT of 10 s, ORPHAN_TIMEOUT of 5 s or 1 s,
 # keeps GATE_CPU, so the CPU limit of its child is above its wall timeout. It is a backstop
 # for a child whose enforcing process is gone, such as a gate child whose sweep child something
@@ -2011,11 +2012,19 @@ class OutputAndHonestTexts(GateCase):
         # fails here as soon as the child has printed its limits, on any host and with no wait
         # for a clock; test_child_over_its_cpu_limit_is_named, whose wall timeout is 60 s,
         # passes under a limit below 60 s, since its message takes its seconds from cpu_limits().
-        code = "import resource; print(*resource.getrlimit(resource.RLIMIT_CPU))"
+        # Each child also reads its core limits, which are compared with numbers that no helper
+        # gives either: a soft limit of 1 byte, or of 0 where the hard limit that the suite
+        # inherits is 0, and that hard limit. So a LIMIT_LAUNCH that sets a soft core limit of 0
+        # under a hard limit above 0 fails here, and so does one that sets no core limit,
+        # unless the soft limit that the suite inherits is the wanted one already.
+        code = ("import resource; print(*resource.getrlimit(resource.RLIMIT_CPU), "
+                "*resource.getrlimit(resource.RLIMIT_CORE))")
+        core = resource.getrlimit(resource.RLIMIT_CORE)[1]
+        core = [1 if core == resource.RLIM_INFINITY else min(1, core), core]
         done = run_child(["-I", "-B", "-c", code], memory=GATE_MEMORY, timeout=GATE_TIMEOUT,
                          cwd=self.cwd, text=True, encoding="utf-8")
-        self.assertEqual(done.stdout.split(), [str(limit) for limit in cpu_limits(GATE_CPU)],
-                         done.stderr)
+        self.assertEqual(done.stdout.split(),
+                         [str(limit) for limit in [*cpu_limits(GATE_CPU), *core]], done.stderr)
         self.assertEqual(CPU_GRACE, 5)
         inherited = resource.getrlimit(resource.RLIMIT_CPU)[1]
         wanted = [1, 1 + CPU_GRACE]
@@ -2023,7 +2032,8 @@ class OutputAndHonestTexts(GateCase):
             wanted = [min(limit, inherited) for limit in wanted]
         done = run_child(["-I", "-B", "-c", code], memory=GATE_MEMORY, timeout=GATE_TIMEOUT,
                          cwd=self.cwd, cpu=1, text=True, encoding="utf-8")
-        self.assertEqual(done.stdout.split(), [str(limit) for limit in wanted], done.stderr)
+        self.assertEqual(done.stdout.split(), [str(limit) for limit in [*wanted, *core]],
+                         done.stderr)
 
     def test_child_over_its_cpu_limit_is_named(self):
         # A child that spins under a CPU limit of 1 s ends by SIGXCPU within its wall timeout,
@@ -2031,7 +2041,7 @@ class OutputAndHonestTexts(GateCase):
         # timeout is GATE_TIMEOUT, not SPAN_TIMEOUT: on a busy host the child starts late and
         # gets its 1 s of CPU time slowly. The signal ends the case, so a sound run takes no
         # longer; a suite that sets no CPU limit fails here after 60 s, where it took 10. A
-        # suite that gives the child a CPU limit above 1 s and below 60 s passes here, later;
+        # suite that gives the child a CPU limit above 1 s and below 60 s can pass here, later;
         # test_child_reads_its_cpu_limit fails it, without a wait.
         found = io.StringIO()
         with contextlib.redirect_stderr(found):
