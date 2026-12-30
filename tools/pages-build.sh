@@ -9,7 +9,7 @@
 # Pages source. Pages now builds the site from the cleanlanguage_site
 # repository (the maintainer's decision of 2026-12-06), and its build command
 # is none (the maintainer's decision of 2026-12-07); both are recorded in the
-# maintainer decision record (site/README.md).
+# maintainer decision record (site-src/README.md).
 #
 # This script changes no file under site/. It runs the 5 offline integrity
 # gates that the owner named on 2026-11-03 and the palette gate that baseline
@@ -52,7 +52,7 @@ cd "${repo_root}"
 # version line below shows the version a run used. Of the lines of
 # tools/check-inline-code.py, its pass or fail line shows it too, and its
 # diagnostic for an unsupported version gives the major and minor version
-# only; on that exit 3 it writes no pass or fail line (site/README.md).
+# only; on that exit 3 it writes no pass or fail line (site-src/README.md).
 python3 -I -c 'import sys; sys.exit(sys.version_info < (3, 11))' || {
   echo "pages-build: Python 3.11 or later is required (tomllib); found $(python3 --version 2>&1)." >&2
   exit 1

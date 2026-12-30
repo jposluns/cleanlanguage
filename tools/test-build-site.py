@@ -91,7 +91,6 @@ INPUTS = [
     "site/robots.txt",
     "site/sitemap.xml",
     "site/.well-known",
-    "site/README.md",
     "site/images",
     "site/favicon.ico",
     ".baseline/pin.toml",
@@ -945,7 +944,7 @@ REFUSALS = [
         root, "site-src/pages/404.html", "</h1>", '</h1><script type="application/ld+json">{}</script>')),
     ("a page with no modified date", lambda root: set_page(root, "demo", modified=None)),
     ("a static file that is also generated", lambda root: edit(
-        root, "site-src/site.json", '"README.md",', '"README.md", "404.html",')),
+        root, "site-src/site.json", '"robots.txt",', '"robots.txt", "404.html",')),
     ("an in-page link with no target", inject('<p><a href="#nowhere">x</a></p>')),
     ("a link to a page that is not generated", inject('<p><a href="{{base}}nope/">x</a></p>')),
     ("a link to an anchor the target lacks", inject('<p><a href="{{base}}install/#nowhere">x</a></p>')),
@@ -2762,7 +2761,9 @@ NAME_PIECES = (
 # counts them: 1 lead line on /use/, and on /install/ no closing block (next) and no closing link (start).
 NAME_CLASSES = (("use/index.html", "lead", 1), ("install/index.html", "next", 0), ("install/index.html", "start", 0))
 # The files under site-src that project_name_problems() does not read for the name, each with the reason. It reads
-# every .html file there as markup and every .json file there by its parsed strings.
+# every .html file there as markup, every .md file there in the same way, and every .json file there by its parsed
+# strings. site-src/README.md, the maintenance notes, is such a .md file: no page is built from it and no other
+# check holds its content, so it is read here and has no entry below.
 NAME_UNREAD = {
     "site-src/assets/site.css": "site_css_problems() holds it to the sha256 SITE_CSS_PIN",
     "site-src/site-template.sha256": "check_template_digest() holds it to the 1 line TEMPLATE_DIGEST_LINE",
@@ -2843,6 +2844,8 @@ NAME_FAULTS = (
      '"Clean Language": "", "description": "CleanLanguage is published', "site-src/site.json names"),
     ("the commentary of /examples/ with the 2 words", "site-src/examples-commentary.json", '"Either fact can lead,',
      '"In Clean Language either fact can lead,', "site-src/examples-commentary.json names"),
+    ("the maintenance notes with the 2 words", "site-src/README.md", "# CleanLanguage website",
+     "# Clean Language website", "site-src/README.md names"),
     ("a new file under site-src that nothing reads", "site-src/pages/note.txt", None, "Clean Language\n",
      "site-src/pages/note.txt is not read"),
 )
@@ -2976,18 +2979,19 @@ def json_strings(value) -> list[str]:
 def project_name_problems(root: Path, out: Path) -> list[str]:
     """What keeps the sources under ``root`` and the build of them in ``out`` from the texts above. It reads text,
     not a tree of elements. A file under site-src that holds NAME_TWO_WORDS, as earlier_name() counts it: a .html
-    file in its text, a .json file in the sum over its parsed strings; any other file there is a problem unless
-    NAME_UNREAD names it. A built .html page not in NAME_SKILL_PAGES that holds NAME_TWO_WORDS. A pattern of
+    or .md file in its text, a .json file in the sum over its parsed strings; any other file there is a problem
+    unless NAME_UNREAD names it. A built .html page not in NAME_SKILL_PAGES that holds NAME_TWO_WORDS. A pattern of
     NAME_PIECES that its page does not hold exactly once. For /use/ and /install/ each: a <! after the doctype that
     starts the page, or a <?, either of which starts a comment; and, letter case ignored, a count of <h1 or of
     <title other than 1. A word of NAME_CLASSES that class_count() does not find in its page as often as its entry
     says. Not seen: 2 words in the 4 pages of NAME_SKILL_PAGES, what earlier_name() and class_count() do not see, an
     element around or before a piece, or in the page rail, that hides it, and a text added beside a piece that none
-    of these counts reads, such as a second label."""
+    of these counts reads, such as a second label. A .md file is read as a .html file is, not as Markdown, so the
+    2 words with a mark of Markdown between them, such as an asterisk, are not seen either."""
     problems = []
     for source in sorted(path for path in (root / "site-src").rglob("*") if path.is_file()):
         relative = source.relative_to(root).as_posix()
-        if source.suffix == ".html":
+        if source.suffix in (".html", ".md"):
             count = earlier_name(source.read_text(encoding="utf-8"))
         elif source.suffix == ".json":
             count = sum(earlier_name(text) for text in json_strings(json.loads(source.read_text(encoding="utf-8"))))
@@ -3144,7 +3148,7 @@ def check_unreadable(failures: list[str]) -> int:
     ran = 0
     for name, fault in (
         ("static_files is not a list", lambda root: edit(root, "site-src/site.json", '"static_files": [', '"static_files": "none", "unused": [')),
-        ("a static file outside site/", lambda root: edit(root, "site-src/site.json", '"README.md",', '"../README.md",')),
+        ("a static file outside site/", lambda root: edit(root, "site-src/site.json", '"robots.txt",', '"../robots.txt",')),
         ("a malformed modified date", lambda root: set_page(root, "demo", modified="3 November 2026")),
     ):
         with tempfile.TemporaryDirectory() as scratch:
