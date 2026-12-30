@@ -355,6 +355,35 @@ run must fail with exit 1 at the search that the change defeats, the read of the
 for its lastmod, after the version line, with exactly the script's message for that page, and record
 nothing after it other than the exit cleanup's git worktree remove.
 
+1 more case, the sitemap grep case, runs the dry run with a grep stand-in, first on PATH, that records
+each of its runs among the git calls, exits 2 or, in turn, 5 at the grep -A1 that reads the entry of the
+page that the run names and otherwise runs grep. The 6 runs name, in turn, each page with each of those
+2 statuses. Each run must fail in the same way as in the sitemap case, at that search, with exactly the
+script's message that it could not search site/sitemap.xml for the lastmod of that page, which names
+the status of the stand-in, so no script whose message names the same status in every run passes.
+
+1 more case, the manifest case, runs the dry run with a python3 stand-in, first on PATH, that records
+each of its runs and, when it is given exactly -I, - and the dry-run version, first makes the Claude
+Code manifest a symbolic link to itself, which stat cannot follow, and then runs python3. The run must
+fail in the same way at that run of python3, with Python's OSError that names the manifest as its last
+line.
+
+1 more case, the skipped-manifest case, runs the dry run with the python3 stand-in of the manifest
+case, which, in place of the link, removes the Claude Code manifest or, in turn, removes it and its
+folder and puts a file in place of that folder, so stat raises FileNotFoundError in 1 run and
+NotADirectoryError in the other. Each run must pass, with exit 0 and the success message, and record
+no run of python3 that is given the path of that manifest: the step skips a manifest for these 2
+errors.
+
+1 more case, the closed-folder case, runs the dry run with a python3 stand-in, first on PATH, that
+records each of its runs and, when it is given exactly -I, - and the dry-run version, sets the folder
+of the Claude Code manifest to mode 000, so stat raises PermissionError, runs python3, sets the folder
+to mode 700, so the exit cleanup can remove the worktree, and exits with the status of python3. The
+run must fail in the same way as in the manifest case, with Python's PermissionError that names the
+manifest as its last line. A user who can search a folder of mode 000, as root usually can, gets no
+error from that stat, so the case first runs stat on an entry of such a folder of its own and, when
+that raises FileNotFoundError, not PermissionError, skips itself with a message that says so.
+
 1 more case, the placeholder-state case, runs the dry run with a grep stand-in, first on PATH, that
 records each of its runs among the git calls and exits 1 when it is given exactly -q, the record
 line that holds the zero placeholder and site-src/release.json: the read with which the pre-tag
@@ -2813,6 +2842,122 @@ class FailClosedCases(unittest.TestCase):
                         read[0] = event == f"grep -A1 {loc} site/sitemap.xml"
                         return read[0] and part == "entry"
                     self.assert_ends_at(wrapper, failing)
+
+    def test_a_grep_that_cannot_read_the_sitemap_fails(self):
+        # The docstring describes this case: the grep stand-in and what each run must do.
+        real = shutil.which("grep", path=os.environ.get("PATH", os.defpath))
+        self.assertIsNotNone(real, "no grep on PATH")
+        for page in ("install", "verify", "for-ai"):
+            for status in (2, 5):
+                with self.subTest(page=page, status=status), tempfile.TemporaryDirectory() as name:
+                    fixture = Fixture(Path(name))
+                    wrapper = refusing_git(fixture.tmp / "wrapper", fixture.env)
+                    read = f"-A1 <loc>https://cleanlanguage.ai/{page}/</loc> site/sitemap.xml"
+                    recording_stand_in(wrapper, "grep",
+                                       f"if [ \"$*\" = {shlex.quote(read)} ]; then\n  exit {status}\nfi\n"
+                                       f"exec {shlex.quote(real)} \"$@\"\n")
+                    code, out, err = run_script(fixture.script, fixture.env, wrapper)
+                    message = (f"release-dry-run: could not search site/sitemap.xml for the lastmod of /{page}/ "
+                               f"(grep exit {status})")
+                    self.assert_stops(code, out, err, message, True)
+                    self.assertEqual(last_line(err), message,
+                                     f"the run did not end with exactly the message of that page\n{err}")
+                    self.assert_ends_at(wrapper, lambda event: event == f"grep {read}")
+
+    def test_a_manifest_whose_stat_fails_fails(self):
+        # The docstring describes this case: the python3 stand-in and what the run must do.
+        manifest = "cleanlanguage/.claude-plugin/plugin.json"
+        stamp = f"-I - {SCRIPT_VALUES['dry_version']}"
+        with tempfile.TemporaryDirectory() as name:
+            fixture = Fixture(Path(name))
+            wrapper = refusing_git(fixture.tmp / "wrapper", fixture.env)
+            real = shutil.which("python3", path=fixture.env["PATH"])
+            self.assertIsNotNone(real, "no python3 on PATH")
+            linked_in = wrapper / "linked-in"
+            recording_stand_in(
+                wrapper, "python3",
+                f"if [ \"$*\" = {shlex.quote(stamp)} ]; then\n"
+                f"  ln -sf plugin.json {manifest} || exit 3\n"
+                f"  pwd >> {shlex.quote(str(linked_in))}\n"
+                "fi\n"
+                f"exec {shlex.quote(real)} \"$@\"\n")
+            code, out, err = run_script(fixture.script, fixture.env, wrapper)
+            self.assertEqual(len(lines_of(linked_in)) if linked_in.exists() else 0, 1,
+                             "the stand-in did not make the manifest a symbolic link to itself once")
+            self.assert_stops(code, out, err, "OSError: [Errno ", True)
+            self.assertTrue(last_line(err).endswith(f": {manifest!r}"),
+                            f"the run did not end with Python's message that names the manifest\n{err}")
+            self.assert_ends_at(wrapper, lambda event: event == f"python3 {stamp}")
+
+    def test_a_manifest_that_stat_does_not_find_is_skipped(self):
+        # The docstring describes this case: the 2 states, the python3 stand-in and what each run must do.
+        folder = "cleanlanguage/.claude-plugin"
+        manifest = f"{folder}/plugin.json"
+        stamp = f"-I - {SCRIPT_VALUES['dry_version']}"
+        for state, change in (("absent", f"rm -f {manifest}"),
+                              ("its folder is a file", f"rm -f {manifest} && rmdir {folder} && : > {folder}")):
+            with self.subTest(state=state), tempfile.TemporaryDirectory() as name:
+                fixture = Fixture(Path(name))
+                wrapper = refusing_git(fixture.tmp / "wrapper", fixture.env)
+                real = shutil.which("python3", path=fixture.env["PATH"])
+                self.assertIsNotNone(real, "no python3 on PATH")
+                changed_in = wrapper / "changed-in"
+                recording_stand_in(
+                    wrapper, "python3",
+                    f"if [ \"$*\" = {shlex.quote(stamp)} ]; then\n"
+                    f"  {{ {change}; }} || exit 3\n"
+                    f"  pwd >> {shlex.quote(str(changed_in))}\n"
+                    "fi\n"
+                    f"exec {shlex.quote(real)} \"$@\"\n")
+                code, out, err = run_script(fixture.script, fixture.env, wrapper)
+                self.assertEqual(len(lines_of(changed_in)) if changed_in.exists() else 0, 1,
+                                 "the stand-in did not change the manifest once")
+                self.assertEqual((code, printed_success(out)), (0, True), f"exit {code}\n{out}{err}")
+                read = [event for event in events(wrapper)
+                        if event.startswith("python3 ") and f" {manifest} " in event]
+                self.assertEqual(read, [], "the run read the version of a manifest that it must skip")
+
+    def test_a_manifest_in_a_folder_that_cannot_be_searched_fails(self):
+        # The docstring describes this case: its own stat, the python3 stand-in and what the run must do.
+        folder = "cleanlanguage/.claude-plugin"
+        manifest = f"{folder}/plugin.json"
+        stamp = f"-I - {SCRIPT_VALUES['dry_version']}"
+        with tempfile.TemporaryDirectory() as name:
+            closed = Path(name) / "closed"
+            closed.mkdir()
+            closed.chmod(0)
+            try:
+                (closed / "entry").stat()
+            except PermissionError:
+                pass
+            except FileNotFoundError:
+                self.skipTest("this user can search a folder of mode 000, as root usually can, so the case "
+                              "cannot make the stat of the manifest fail")
+            finally:
+                closed.rmdir()
+            fixture = Fixture(Path(name))
+            wrapper = refusing_git(fixture.tmp / "wrapper", fixture.env)
+            real = shutil.which("python3", path=fixture.env["PATH"])
+            self.assertIsNotNone(real, "no python3 on PATH")
+            closed_in = wrapper / "closed-in"
+            recording_stand_in(
+                wrapper, "python3",
+                f"if [ \"$*\" = {shlex.quote(stamp)} ]; then\n"
+                f"  chmod 000 {folder} || exit 3\n"
+                f"  pwd >> {shlex.quote(str(closed_in))}\n"
+                f"  {shlex.quote(real)} \"$@\"\n"
+                "  status=$?\n"
+                f"  chmod 700 {folder} || exit 3\n"
+                "  exit \"${status}\"\n"
+                "fi\n"
+                f"exec {shlex.quote(real)} \"$@\"\n")
+            code, out, err = run_script(fixture.script, fixture.env, wrapper)
+            self.assertEqual(len(lines_of(closed_in)) if closed_in.exists() else 0, 1,
+                             "the stand-in did not close the folder of the manifest once")
+            self.assert_stops(code, out, err, "PermissionError: [Errno ", True)
+            self.assertTrue(last_line(err).endswith(f": {manifest!r}"),
+                            f"the run did not end with Python's message that names the manifest\n{err}")
+            self.assert_ends_at(wrapper, lambda event: event == f"python3 {stamp}")
 
     def test_a_pre_tag_placeholder_state_that_fails_its_gate_fails(self):
         # The docstring describes this case: the grep stand-in fails the placeholder-state step's
@@ -5275,10 +5420,15 @@ class RepeatedTextCases(unittest.TestCase):
                 stderr = result.stderr.decode("utf-8")
                 if passes:
                     self.assertEqual(result.returncode, 0, stderr)
-                    for place in EXPORTED:
-                        self.assertIn(f"{place} at the top of the repository is not a text of PR 290, since "
-                                      f"SQUASH-MSG there does not end its subject with {OWN_SUBJECT_END}",
-                                      stderr)
+                    for place, checks in (
+                            ("PR-BODY.md", "the repeated blocks, the repeated sentences and the check for changed "
+                                           "copies"),
+                            ("SQUASH-MSG", "the repeated blocks, the repeated sentences, the check for changed "
+                                           "copies and the byte comparison of the 2 squash messages")):
+                        expected = (f"{place} at the top of the repository is not a text of PR 290, since "
+                                    f"SQUASH-MSG there does not end its subject with {OWN_SUBJECT_END}, so it is "
+                                    f"left out of {checks}; every text that this case does not skip is compared")
+                        self.assertIn(f"(text={place!r}) ... skipped {expected!r}", stderr)
                 else:
                     self.assertEqual(result.returncode, 1, stderr)
                     self.assertIn("PR-BODY.md holds no paragraph that starts with", stderr)
