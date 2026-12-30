@@ -1331,8 +1331,7 @@ SOURCE_REFUSALS = [
     # new a, where the parser reads the block inside the a. The value paragraph's own link is written as text, so no
     # a starts inside the a.
     ("an a around the value region", lambda root: (
-        edit(root, HOME, '<a href="{{base}}license/">free to use under the Apache License 2.0</a>',
-             "free to use under the Apache License 2.0"),
+        edit(root, HOME, '<a href="{{base}}license/">Apache License 2.0</a>', "Apache License 2.0"),
         edit(root, HOME, VALUE_REGION, '<a href="{{base}}install/">' + VALUE_REGION),
         edit(root, HOME, VALUE_END, VALUE_END + "</a>")), "the region and the block each with exactly the ancestors"),
     ("a div around the value region", lambda root: (
@@ -1417,7 +1416,7 @@ SOURCE_REFUSALS = [
     ("1 word of the value paragraph outside a hidden span", wrap_value_content("Rules <span hidden>", "</span>"),
         VALUE_PIN_RULE),
     ("a class attribute on the value paragraph's link", lambda root: edit(
-        root, HOME, '<a href="{{base}}license/">free', '<a href="{{base}}license/" class="x">free'), VALUE_PIN_RULE),
+        root, HOME, '<a href="{{base}}license/">Apache', '<a href="{{base}}license/" class="x">Apache'), VALUE_PIN_RULE),
     ("a value paragraph of digits only", value_content("2026"), VALUE_PIN_RULE),
     # The pin admits an em with no attribute, whitespace a browser shows as a space, and currency and math symbols,
     # but no other element, no So outside VALUE_SIGNS (So holds U+2800), no Lo (which holds the Hangul fillers) and
@@ -2257,8 +2256,7 @@ def check_about_block(failures: list[str]) -> int:
         # A browser's adoption agency moves the block out of an a around the value region and the block, and its
         # label into a new a; no element may wrap either, the a, a details or any other.
         ("an a around the value region and the block", [
-            ('<a href="/license/">free to use under the Apache License 2.0</a>',
-             "free to use under the Apache License 2.0"),
+            ('<a href="/license/">Apache License 2.0</a>', "Apache License 2.0"),
             (value, '<a href="/install/">' + value), (block, block + "</a>")], block_rule),
         ("an open details around the value region and the block",
             [(value, "<details open><summary>x</summary>" + value), (block, block + "</details>")], block_rule),
