@@ -6168,15 +6168,25 @@ class ModuleLoadTest(unittest.TestCase):
         # Without the child the gate itself would end by that signal. The
         # wrapper is READY_TIMEOUT_WRAPPER without the line that lowers the
         # child timeout to 1 second: the gate keeps its own timeout, which
-        # starts only once the child has said it is ready or has ended, so a
-        # late start of a child, of up to READY_SECONDS, does not count
-        # against it. The child says so just before it signals itself, and it
-        # first sets its soft core limit to 1 byte, or to 0 where the hard
-        # limit is 0, so that on a host that passes each core to a program
-        # its end by SIGSEGV does not wait for that program; under a hard
-        # limit of 0 the end waits for it, within the timeout of the gate.
+        # starts once the child has said it is ready or has ended, or after
+        # READY_SECONDS when it has done neither, so a late start of a
+        # child, of up to READY_SECONDS, does not count against it. The
+        # child says so just before it signals itself, and it first sets its
+        # soft core limit to 1 byte, or to 0 where the hard limit is 0, so
+        # that on a host that passes each core to a program its end by
+        # SIGSEGV does not wait for that program. That was seen on 1 host:
+        # in 10 runs each, the parent saw the end of a child that SIGSEGV
+        # ended 0.17 to 0.20 s after the signal under a soft limit of 0 and
+        # at most 0.003 s after it under 1. That no program is started
+        # under 1 byte is inferred from those times. Under a hard limit of
+        # 0 the end waits for the program, within the timeout of the gate.
         # A child that hangs before it is ready is seen after READY_SECONDS
-        # and that timeout, not after the timeout alone.
+        # and that timeout, not after the timeout alone. Since the timeout
+        # starts at the ready file, a gate whose child timeout is far too
+        # short, such as 0.01 s, passes here, where it failed while the
+        # timeout held the start of the child; that fault is left to
+        # test_the_child_bounds_keep_their_shipped_values, which pins the
+        # timeout at 20 s.
         wrapper = READY_TIMEOUT_WRAPPER.replace("gate.CHILD_TIMEOUT_SECONDS = 1\n", "")
         self.assertNotIn("CHILD_TIMEOUT_SECONDS", wrapper)
         for name in ("SIGKILL", "SIGSEGV"):

@@ -767,7 +767,16 @@ GA_PLUS_EXTRA="$(runs "$REQ_GA" "$CF" '{"status":"completed","conclusion":"succe
 # error, and a green commit still confirms green. The 8 is no octal digit. The window
 # is 800 seconds, not 8, so that a busy host has time to serve the 2 reads; the 2
 # equal readings end the wait, so a sound run takes no longer, and a gate that never
-# confirms would hold this case for 800 seconds.
+# confirms would hold this case for 800 seconds. This case no longer fails a gate that
+# drops the value of --interval and waits its default of 15 seconds: that gate could
+# not confirm within 8 seconds, and within 800 it does. 5 other cases failed that gate
+# in a run. 1 needs no host clock: on the fake clock, "unfinished required check with
+# --wait stays not green at the deadline" fails it by its count of reads. 4 pass
+# --timeout 30 in real time: "failed read between green reads does not confirm",
+# "pending reading between green readings restarts the confirmation", "transient read
+# failures on a stable set still confirm green" and "wait does not give up early on a
+# changing green set". Whoever widens the window of those 4 must keep the fake-clock
+# case, or add a case of its own for that gate.
 run_case "leading-zero timeout is base 10, not octal -> green" "$GA_PRESENT" "" "" 0 --wait --timeout 0800
 
 # A malformed page (null check_runs) cannot be masked by a later good page: the

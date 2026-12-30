@@ -1800,8 +1800,12 @@ class HarnessTest(WorkflowStepTest):
         # that ends at 3 times its limit passes once the process exits, so
         # it fails here too, unless the host starts the child more than 0.6 s
         # late: a busy host can hide that fault but cannot plant it. What a
-        # busy host can still do to a sound wait is to hold this process up
-        # for more than 1.4 s after the wait ends while the child runs on.
+        # busy host can still do to a sound wait, in 2 ways: hold this
+        # process up for more than 1.4 s after the wait ends while the child
+        # runs on, or let run_step note the exit of the step late, since
+        # the wait counts from that note. With the note 1.8 s late, in 2 of
+        # 3 runs the wait ended after the process did, no failure was
+        # raised, and the case failed.
         self.step_process_wait = 1
         writer = ("import os, time\n"
                   "for turn in range(9):\n"
@@ -1843,20 +1847,40 @@ class HarnessTest(WorkflowStepTest):
         # However late a busy host starts the child, the wait of 1 s then
         # holds no part of that start. A child that ends before it opens the
         # FIFO leaves the step waiting, and the run fails at the step limit.
+        # The process that holds the pipe for 0.3 s is a Python child too,
+        # not a sleep, and the step waits for it at a FIFO of its own in the
+        # same way, so its 0.3 s start only once it runs: a sleep that was
+        # made to start 0.8 s late held the pipe past the wait and failed
+        # a sound wait. What stays, inferred from the times: a host
+        # that holds that child up for more than 0.7 s between its open of
+        # the FIFO and its end fails the 2 runs that must pass. A run that
+        # fails at the step limit can leave a child at its open of a FIFO,
+        # which no step will open again. So, however the case ends, it opens
+        # both FIFOs to read, without a wait, and closes them only after the
+        # folder is gone: an open to write then returns, and the child ends
+        # after its sleep, of 2 s at most; a child that comes to its open
+        # later finds no FIFO and ends.
         self.step_process_wait = 1
-        os.mkfifo(self.state / "closed")
-        holder = ("\"" + sys.executable + "\" -I -c 'import os, time; os.closerange(3, 255); "
-                  "open(os.environ[\"FAKE_STATE\"] + \"/closed\", \"w\").close(); time.sleep(2)' &\n"
-                  ": <\"$FAKE_STATE/closed\"\n")
-        with self.assertRaises(self.failureException) as raised:
-            self.run_step(PUBLISH, holder + "sleep 1.5 >/dev/null 2>&1 &\nexit 0\n")
-        self.assertIn(f"step {PUBLISH!r} left a process running 1 s after it exited", str(raised.exception))
-        start = time.monotonic()
-        self.assertEqual(self.run_step(PUBLISH, holder + "sleep 0.3 >/dev/null 2>&1 &\nexit 0\n"), (0, "", ""))
-        self.assertGreater(time.monotonic() - start, 1.9)
-        start = time.monotonic()
-        self.assertEqual(self.run_step(PUBLISH, "sleep 1.5\nsleep 0.3 >/dev/null 2>&1 &\nexit 0\n"), (0, "", ""))
-        self.assertGreater(time.monotonic() - start, 1.5)
+        child = ("\"" + sys.executable + "\" -I -c 'import os, time; {}"
+                 "open(os.environ[\"FAKE_STATE\"] + \"/{}\", \"w\").close(); time.sleep({})' {}&\n"
+                 ": <\"$FAKE_STATE/{}\"\n")
+        holder = child.format("os.closerange(3, 255); ", "closed", 2, "", "closed")
+        short = child.format("", "held", 0.3, ">/dev/null 2>&1 ", "held")
+        for name in ("closed", "held"):
+            os.mkfifo(self.state / name)
+        try:
+            with self.assertRaises(self.failureException) as raised:
+                self.run_step(PUBLISH, holder + "sleep 1.5 >/dev/null 2>&1 &\nexit 0\n")
+            self.assertIn(f"step {PUBLISH!r} left a process running 1 s after it exited", str(raised.exception))
+            start = time.monotonic()
+            self.assertEqual(self.run_step(PUBLISH, holder + short + "exit 0\n"), (0, "", ""))
+            self.assertGreater(time.monotonic() - start, 1.9)
+            start = time.monotonic()
+            self.assertEqual(self.run_step(PUBLISH, "sleep 1.5\n" + short + "exit 0\n"), (0, "", ""))
+            self.assertGreater(time.monotonic() - start, 1.5)
+        finally:
+            for name in ("closed", "held"):
+                self.addCleanup(os.close, os.open(self.state / name, os.O_RDONLY | os.O_NONBLOCK))
 
     def test_an_opt_out_without_a_reason_is_refused(self):
         # off_table opts a run out of the off-table check only with a reason.

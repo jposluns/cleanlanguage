@@ -170,13 +170,17 @@ DEEP_STACK = 1024 * 1024
 # that sets RLIMIT_AS, its address space, to the memory limit given as its first argument;
 # when its second argument is not "-", the soft stack limit given there; RLIMIT_CPU to a soft
 # limit of the seconds given as its third argument, which sends SIGXCPU, and a hard limit
-# CPU_GRACE s above it, which sends SIGKILL; and RLIMIT_CORE to a soft limit of 1 byte, so a
-# child that SIGXCPU ends writes no core file. Under 1 byte, on a host that passes each core to
-# a program, the end of such a child also does not wait for that program: in runs on 1 host the
-# parent saw that end 0.20 to 0.24 s after the signal under a soft limit of 0, and at most
-# 0.002 s after it under 1. That Linux starts no such program under 1 byte is inferred from
-# those times, not read from the setting of the host. Where the hard limit that the child
-# inherits is 0, the soft limit stays 0 and the end waits for the program as before;
+# CPU_GRACE s above it, which sends SIGKILL; and RLIMIT_CORE to a soft limit of 1 byte, so
+# that a child that SIGXCPU ends writes no core file. What was seen of that, on 1 host: in 10
+# runs under 1 byte the wait status of such a child had no core flag, in 10 runs under a soft
+# limit of 0 it had the flag, and in all 20 the folder of the child held no file after its
+# end. That no core file is written in another place is inferred from the flag, not seen.
+# Under 1 byte, on a host that passes each core to a program, the end of such a child also
+# does not wait for that program: in runs on 1 host the parent saw that end 0.20 to 0.24 s
+# after the signal under a soft limit of 0, and at most 0.002 s after it under 1. That Linux
+# starts no such program under 1 byte is inferred from those times and that flag, not read
+# from the setting of the host. Where the hard limit that the child inherits is 0, the soft
+# limit stays 0 and the end waits for the program as before;
 # test_child_over_its_cpu_limit_is_named passes there too, within its wall timeout. Each limit
 # is never above the hard limit it inherits.
 # It then sets CHILD_MARK in its environment and replaces itself with python3 run with the rest
@@ -2000,18 +2004,35 @@ class OutputAndHonestTexts(GateCase):
         self.assertLess(time.monotonic() - start, SPAN_TIMEOUT)
 
     def test_child_reads_its_cpu_limit(self):
+        # A child reads its own limits. For a child started with cpu=1 they are compared with
+        # numbers that no helper of the suite gives: 1 s and 1 + CPU_GRACE s, with CPU_GRACE
+        # pinned at 5, or the hard limit that the suite inherits where that is lower. So a
+        # LIMIT_LAUNCH that gives a child any other CPU limit than the one asked for, or none,
+        # fails here as soon as the child has printed its limits, on any host and with no wait
+        # for a clock; test_child_over_its_cpu_limit_is_named, whose wall timeout is 60 s,
+        # passes under a limit below 60 s, since its message takes its seconds from cpu_limits().
         code = "import resource; print(*resource.getrlimit(resource.RLIMIT_CPU))"
         done = run_child(["-I", "-B", "-c", code], memory=GATE_MEMORY, timeout=GATE_TIMEOUT,
                          cwd=self.cwd, text=True, encoding="utf-8")
         self.assertEqual(done.stdout.split(), [str(limit) for limit in cpu_limits(GATE_CPU)],
                          done.stderr)
+        self.assertEqual(CPU_GRACE, 5)
+        inherited = resource.getrlimit(resource.RLIMIT_CPU)[1]
+        wanted = [1, 1 + CPU_GRACE]
+        if inherited != resource.RLIM_INFINITY:
+            wanted = [min(limit, inherited) for limit in wanted]
+        done = run_child(["-I", "-B", "-c", code], memory=GATE_MEMORY, timeout=GATE_TIMEOUT,
+                         cwd=self.cwd, cpu=1, text=True, encoding="utf-8")
+        self.assertEqual(done.stdout.split(), [str(limit) for limit in wanted], done.stderr)
 
     def test_child_over_its_cpu_limit_is_named(self):
         # A child that spins under a CPU limit of 1 s ends by SIGXCPU within its wall timeout,
         # and run_child() names the limit on a LIMIT_HIT line, which the sweep reads. The wall
         # timeout is GATE_TIMEOUT, not SPAN_TIMEOUT: on a busy host the child starts late and
         # gets its 1 s of CPU time slowly. The signal ends the case, so a sound run takes no
-        # longer; a suite that sets no CPU limit fails here after 60 s, where it took 10.
+        # longer; a suite that sets no CPU limit fails here after 60 s, where it took 10. A
+        # suite that gives the child a CPU limit above 1 s and below 60 s passes here, later;
+        # test_child_reads_its_cpu_limit fails it, without a wait.
         found = io.StringIO()
         with contextlib.redirect_stderr(found):
             done = run_child(["-I", "-B", "-c", "while True: pass"], memory=GATE_MEMORY,
