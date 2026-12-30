@@ -493,7 +493,7 @@ def run_bounded(args: list, name: str, env: dict | None = None, cwd: Path | None
 
     Residual: it reaches no process outside the process group that it
     started, such as each extractor that the real client starts with
-    ``start_new_session=True`` (tools/skill-release-date-client.py:408).
+    ``start_new_session=True`` (tools/skill-release-date-client.py:413).
     Its cleanup does not run when the test process itself is ended by a
     signal that raises no Python exception (SIGKILL, or SIGTERM with no
     handler), since its ``finally`` does not run then, and a run in a session

@@ -1799,6 +1799,9 @@ class InputAndMachineryTest(unittest.TestCase):
             pair.close()
 
     def test_a_machinery_error_is_unavailable(self):
+        # A RuntimeError inside the run is no kind that run_extractor
+        # catches, so only the catch at the end of the script gives it
+        # exit 16, and its line names no op.
         source = CLIENT.read_text(encoding="utf-8")
         hook = (
             "import tempfile as _t\n"
@@ -1811,10 +1814,33 @@ class InputAndMachineryTest(unittest.TestCase):
             self.assertEqual(
                 pair.run("baseline"),
                 (16, "", "skill-release-date-client: skill-release-date.py could not be run, waited for, or read "
-                         "(RuntimeError: injected machinery error) in baseline, so the extractor is unavailable\n"),
+                         "(RuntimeError: injected machinery error), so the extractor is unavailable\n"),
             )
         finally:
             pair.close()
+
+    def test_each_kind_of_error_that_the_run_catches_names_the_op(self):
+        # The 3 kinds that run_extractor catches, each planted at a call
+        # that raises that kind: OSError at tempfile.TemporaryFile, as with
+        # no folder for temporary files; ValueError at subprocess.Popen, as
+        # for a NUL in the path of the tool; and subprocess.SubprocessError
+        # at Popen, as when the file size limit cannot be set in the child.
+        # Each exits 16 with the line that names the kind and the op.
+        for target, name, error in (
+            (client.tempfile, "TemporaryFile", OSError(28, "injected")),
+            (client.subprocess, "Popen", ValueError("injected")),
+            (client.subprocess, "Popen", subprocess.SubprocessError("injected")),
+        ):
+            with self.subTest(type(error).__name__):
+                stderr = io.StringIO()
+                with mock.patch.object(target, name, side_effect=error), \
+                        contextlib.redirect_stderr(stderr), contextlib.redirect_stdout(io.StringIO()) as stdout:
+                    code = client.main(["skill-release-date-client", "baseline"])
+                self.assertEqual(
+                    (code, stdout.getvalue(), stderr.getvalue()),
+                    (16, "", "skill-release-date-client: skill-release-date.py could not be run, waited for, or read "
+                             f"({type(error).__name__}: {error}) in baseline, so the extractor is unavailable\n"),
+                )
 
     def test_an_error_outside_the_run_is_unavailable(self):
         source = CLIENT.read_text(encoding="utf-8")
@@ -1833,6 +1859,129 @@ class InputAndMachineryTest(unittest.TestCase):
             )
         finally:
             pair.close()
+
+    def run_with_an_error_at_temporary_file(self, raised: str):
+        """Run ``baseline`` on a copy of the client, as a script, in which
+        tempfile.TemporaryFile raises ``raised``. NoText is a RuntimeError
+        whose text cannot be formed: its __str__ raises OwnKind, an
+        Exception of a kind that only this hook knows. The __str__ of
+        Interrupts raises a KeyboardInterrupt. The text of SlyText is a
+        subclass of str whose splitlines and strip return it unchanged. The
+        name of the type NoName raises OwnKind, and the name of the type
+        TwoLines holds a line feed. ThreeKinds is an ArithmeticError, a
+        LookupError and a TypeError at once."""
+        source = CLIENT.read_text(encoding="utf-8")
+        hook = (
+            "import tempfile as _t\n"
+            "class OwnKind(Exception):\n"
+            "    pass\n"
+            "class NoText(RuntimeError):\n"
+            "    def __str__(self):\n"
+            "        raise OwnKind(\"no text\")\n"
+            "class Interrupts(RuntimeError):\n"
+            "    def __str__(self):\n"
+            "        raise KeyboardInterrupt()\n"
+            "class Sly(str):\n"
+            "    def splitlines(self, keepends=False):\n"
+            "        return [self]\n"
+            "    def strip(self, chars=None):\n"
+            "        return self\n"
+            "class SlyText(RuntimeError):\n"
+            "    def __str__(self):\n"
+            "        return Sly(\"first\\nsecond\")\n"
+            "class RaisingName(type):\n"
+            "    @property\n"
+            "    def __name__(cls):\n"
+            "        raise OwnKind(\"no name\")\n"
+            "class NoName(RuntimeError, metaclass=RaisingName):\n"
+            "    pass\n"
+            "TwoLines = type(\"Two\\nLines\", (RuntimeError,), {})\n"
+            "class ThreeKinds(ArithmeticError, LookupError, TypeError):\n"
+            "    pass\n"
+            "def _crash(*args, **kwargs):\n"
+            f"    raise {raised}\n"
+            "_t.TemporaryFile = _crash\n"
+        )
+        pair = Pair(EXTRACTOR.read_text(encoding="utf-8"), source.replace(IMPORT_ANCHOR, IMPORT_ANCHOR + hook, 1))
+        try:
+            return pair.run("baseline")
+        finally:
+            pair.close()
+
+    def test_the_end_of_the_script_takes_each_exception_on_one_line_and_no_interrupt(self):
+        # None of these is a kind that run_extractor catches, so each
+        # leaves it. The catch at the end of the script gives each
+        # Exception exit 16 and 1 line that names no op, unless forming
+        # that line raises what is no Exception: a MemoryError; an error
+        # whose text raises an Exception and one whose type name does,
+        # which both get the constant line that uses nothing of the error;
+        # a type name of 2 lines; a text whose own splitlines and strip
+        # would keep its line feed; an error of 3 kinds, so that the row
+        # fails when the catch of the run takes ArithmeticError,
+        # LookupError or TypeError; a text of 1000000 characters, cut to
+        # 4096 characters in all; and a text of 4 lines, whose line ends (a
+        # line feed, a blank line, a carriage return with a line feed, a
+        # vertical tab) are joined with " | ", while a control character
+        # that ends no line (ESC) stays, as in the text that the extractor
+        # printed. A KeyboardInterrupt is no Exception, whether the call
+        # raises it or the text of an error does: it is not turned into
+        # exit 16, and Python ends the client with SIGINT (or exit 130
+        # where that signal cannot end it).
+        line = ("skill-release-date-client: skill-release-date.py could not be run, waited for, or read "
+                "({}), so the extractor is unavailable\n")
+        unformed = "an error whose type and text could not be formed"
+        for raised, shown in (
+            ("MemoryError(\"injected\")", "MemoryError: injected"),
+            ("NoText()", unformed),
+            ("NoName(\"injected\")", unformed),
+            ("TwoLines(\"injected\")", "Two | Lines: injected"),
+            ("SlyText()", "SlyText: first | second"),
+            ("ThreeKinds(\"injected\")", "ThreeKinds: injected"),
+            ("RuntimeError(\"x\" * 1000000)", "RuntimeError: " + "x" * 4076 + " (cut)"),
+            ("RuntimeError(\"first\\n\\n  second  \\r\\nthird\\x0bfourth\\x1b[0m\")",
+             "RuntimeError: first | second | third | fourth\x1b[0m"),
+        ):
+            with self.subTest(raised):
+                self.assertEqual(self.run_with_an_error_at_temporary_file(raised), (16, "", line.format(shown)))
+        for raised in ("KeyboardInterrupt()", "Interrupts()"):
+            with self.subTest(raised):
+                code, out, err = self.run_with_an_error_at_temporary_file(raised)
+                self.assertIn(code, (-signal.SIGINT, 128 + signal.SIGINT), err)
+                self.assertEqual(out, "")
+                # The traceback quotes the source of the catch, so the
+                # line of exit 16 is told by its start.
+                self.assertNotIn("\nskill-release-date-client: ", "\n" + err)
+                self.assertTrue(err.endswith("\nKeyboardInterrupt\n"), err)
+
+    def test_the_text_of_an_error_stays_one_line_at_each_catch_of_the_run(self):
+        # The 3 places in the run that put the text of an error into the
+        # reason: the last catch of run_extractor, here with a ValueError
+        # whose text cannot be formed; the catch of an OSError at
+        # subprocess.Popen; and reset_sigchld. The last 2 get a text of 2
+        # lines. Each exits 16 with 1 line that names the op.
+        class NoText(ValueError):
+            def __str__(self):
+                raise ZeroDivisionError("no text")
+
+        for target, name, error, reason in (
+            (client.subprocess, "Popen", NoText(),
+             "could not be run, waited for, or read (an error whose type and text could not be formed)"),
+            (client.subprocess, "Popen", OSError(5, "first\nsecond"),
+             "could not run (OSError: [Errno 5] first | second)"),
+            (client.signal, "signal", ValueError("first\nsecond"),
+             "could not be run safely (SIGCHLD could not be reset to its default disposition: "
+             "ValueError: first | second), so its exit status could be lost"),
+        ):
+            with self.subTest(reason):
+                stderr = io.StringIO()
+                with mock.patch.object(target, name, side_effect=error), \
+                        contextlib.redirect_stderr(stderr), contextlib.redirect_stdout(io.StringIO()) as stdout:
+                    code = client.main(["skill-release-date-client", "baseline"])
+                self.assertEqual(
+                    (code, stdout.getvalue(), stderr.getvalue()),
+                    (16, "", f"skill-release-date-client: skill-release-date.py {reason} in baseline, "
+                             "so the extractor is unavailable\n"),
+                )
 
 
 if __name__ == "__main__":

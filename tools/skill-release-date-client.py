@@ -46,7 +46,10 @@ and exits with that mode's documented code plus 10, so 0 stays 0:
       when the extractor wrote anything to stderr (at most STDERR_LIMIT
       bytes of it, its lines joined with `` | `` so the message stays one
       line). When the client machinery itself fails outside the run of the
-      extractor, the line is ``skill-release-date-client:
+      extractor, or inside it with an Exception of a kind that
+      run_extractor neither raises nor catches (it catches OSError,
+      ValueError and subprocess.SubprocessError), the line is
+      ``skill-release-date-client:
       skill-release-date.py could not be run, waited for, or read (<type>:
       <error>), so the extractor is unavailable``, with no ``in <op>``
   2   a usage error of the client
@@ -344,7 +347,7 @@ def reset_sigchld() -> None:
     except (OSError, ValueError) as error:
         raise Unavailable(
             f"could not be run safely (SIGCHLD could not be reset to its default disposition: "
-            f"{type(error).__name__}: {error}), so its exit status could be lost"
+            f"{error_text(error)}), so its exit status could be lost"
         ) from None
 
 
@@ -377,8 +380,10 @@ def wait_child(proc: subprocess.Popen, timeout: float) -> bool:
 
 def run_extractor(op: str, fields: dict, timeout: float = CHILD_TIMEOUT_SECONDS, tool: Path | None = None) -> dict:
     """Run the extractor once for ``op`` with ``fields`` (see the module
-    docstring) and return its reply once it meets the contract; raise
-    Unavailable otherwise."""
+    docstring) and return its reply once it meets the contract. An OSError,
+    a ValueError or a subprocess.SubprocessError that would leave the try
+    block is raised as Unavailable, as is every end of the child without
+    such a reply; an error of another kind leaves the try block unchanged."""
     tool = RELEASE_DATE_TOOL if tool is None else tool
     executable = sys.executable
     if not executable or not os.path.isabs(executable):
@@ -408,7 +413,7 @@ def run_extractor(op: str, fields: dict, timeout: float = CHILD_TIMEOUT_SECONDS,
                     cwd=tool.parent, start_new_session=True, preexec_fn=limit_output,
                 )
             except OSError as error:
-                raise Unavailable(f"could not run ({type(error).__name__}: {error})") from None
+                raise Unavailable(f"could not run ({error_text(error)})") from None
             ended = wait_child(proc, timeout)
             if not ended:
                 # The child is not reaped yet, so its group id is still its own.
@@ -432,8 +437,8 @@ def run_extractor(op: str, fields: dict, timeout: float = CHILD_TIMEOUT_SECONDS,
                       if os.fstat(handle.fileno()).st_size >= cap]
     except Unavailable:
         raise
-    except Exception as error:
-        raise Unavailable(f"could not be run, waited for, or read ({type(error).__name__}: {error})") from None
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        raise Unavailable(f"could not be run, waited for, or read ({error_text(error)})") from None
     if capped:
         raise Unavailable(f"wrote {' and '.join(capped)} up to the output cap of {cap} bytes", printed)
     code = proc.returncode
@@ -453,6 +458,40 @@ def run_extractor(op: str, fields: dict, timeout: float = CHILD_TIMEOUT_SECONDS,
         return check_reply(op, data, limit)
     except ContractError as error:
         raise Unavailable(error.reason, printed) from None
+
+
+# What error_text returns: at most ERROR_TEXT_LIMIT characters, with
+# ERROR_TEXT_CUT as the last of them when it was cut, or ERROR_TEXT_UNFORMED
+# alone when it could not be formed.
+ERROR_TEXT_LIMIT = 4096
+ERROR_TEXT_CUT = " (cut)"
+ERROR_TEXT_UNFORMED = "an error whose type and text could not be formed"
+
+
+def error_text(error: Exception) -> str:
+    """``<type>: <error>`` for the line of an unavailable extractor: an exact
+    str of 1 line and at most ERROR_TEXT_LIMIT characters. Nothing that
+    ``error`` supplies is trusted. The type name, the text, the joining and
+    the cut all stand in 1 try, and when any of them raises an Exception the
+    result is ERROR_TEXT_UNFORMED, which uses nothing of ``error``. What is
+    raised there and is no Exception, such as a KeyboardInterrupt or a
+    SystemExit, leaves error_text. The lines of the name and of the text are
+    joined with `` | `` as main joins the lines that the extractor printed,
+    so blank lines and the blanks around each line are dropped and no line
+    end is left. A result longer than ERROR_TEXT_LIMIT characters is cut to
+    that length and then ends in ERROR_TEXT_CUT."""
+    try:
+        def one_line(part: str) -> str:
+            # Called on str itself, so a subclass of str cannot replace
+            # either method, and each line they give is an exact str.
+            return " | ".join(line for line in map(str.strip, str.splitlines(part)) if line)
+
+        shown = one_line(type(error).__name__) + ": " + one_line(f"{error}")
+        if len(shown) > ERROR_TEXT_LIMIT:
+            shown = shown[:ERROR_TEXT_LIMIT - len(ERROR_TEXT_CUT)] + ERROR_TEXT_CUT
+        return shown
+    except Exception:
+        return ERROR_TEXT_UNFORMED
 
 
 def read_input(path: str | None) -> str:
@@ -536,10 +575,12 @@ if __name__ == "__main__":
         code = main(sys.argv)
     except SystemExit:
         raise
-    except Exception as error:  # a failure of the client machinery is never a verdict
+    except Exception as error:
+        # Kept broad: run_extractor lets an Exception of a kind it does not
+        # catch through, and this catch is what gives it exit 16, never a verdict.
         print(
             f"{PROG}: {RELEASE_DATE_TOOL.name} could not be run, waited for, or read "
-            f"({type(error).__name__}: {error}), so the extractor is unavailable",
+            f"({error_text(error)}), so the extractor is unavailable",
             file=sys.stderr,
         )
         code = EXIT_UNAVAILABLE
