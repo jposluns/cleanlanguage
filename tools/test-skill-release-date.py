@@ -1764,10 +1764,10 @@ class BuilderCheckComparesBytesTest(unittest.TestCase):
             1, b"", b"build-portable-text: unknown arguments --check --bogus; the modes are no argument and --check\n"))
 
     def test_check_given_more_than_once_is_refused_with_its_count(self):
-        # The files are as built. An unknown argument, before or between, does not change the message.
+        # The files are as built. An unknown argument, before, between or after, does not change the message.
         said = "build-portable-text: --check is given %d times; the modes are no argument and --check\n"
         for args, count in ((("--check", "--check"), 2), (("--check", "--bogus", "--check", "--check"), 3),
-                            (("--bogus", "--check", "--check"), 2)):
+                            (("--bogus", "--check", "--check"), 2), (("--check", "--check", "--bogus"), 2)):
             with self.subTest(args=args):
                 proc = subprocess.run([sys.executable, "-I", str(self.builder), *args], capture_output=True)
                 self.assertEqual((proc.returncode, proc.stdout, proc.stderr),
