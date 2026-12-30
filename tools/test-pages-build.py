@@ -28,7 +28,8 @@ the same pull request. The pin holds only where this test runs
 build or export outside this repository.
 
 It also reads .python-version at the repository root, which names the Python
-release for the site's gates (site/README.md), and fails if the file is missing,
+release for the site's gates (site-src/README.md), and fails if the file is
+missing,
 is not one X.Y.Z line as tools/check-python-version.py requires (read as UTF-8
 bytes and matched with that tool's own VERSION_LINE, so a pin the CI step
 refuses fails here too), or names a version outside SUPPORTED_PYTHONS in
@@ -76,7 +77,7 @@ except ImportError:
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "tools" / "pages-build.sh"
 # The sha256 of the committed bytes of SCRIPT; a reviewer records a new digest only after reading the change.
-SCRIPT_SHA256 = "1c9fb12cb9d05ac8662000873b54385e87b8140ffb315187c8c7e6d83c5de264"
+SCRIPT_SHA256 = "36162ff952770169d9a71cdb139f9c5e9a7005eae354b2b35483696f60c3b47b"
 PYTHON_VERSION_FILE = REPO_ROOT / ".python-version"
 INLINE_GATE = REPO_ROOT / "tools" / "check-inline-code.py"
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"

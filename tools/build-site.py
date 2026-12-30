@@ -6,7 +6,7 @@ The site is generated from ``site-src/`` into the folder its base path names:
 ``site-src/site.json`` since promotion), and ``/draft/`` writes ``site/draft/``
 (staging a new version for review, on the ``draft`` branch only, and the live
 site carries no ``/draft/``; how a draft is previewed from
-``cleanlanguage_site`` is not recorded here, site/README.md). ``site/`` is
+``cleanlanguage_site`` is not recorded here, site-src/README.md). ``site/`` is
 exported as committed to ``cleanlanguage_site``, from which Cloudflare Pages
 publishes it, so the output is committed and this tool's ``--check`` mode
 proves that the committed output is exactly what the sources produce.

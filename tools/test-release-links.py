@@ -3055,7 +3055,7 @@ class OldNameTest(unittest.TestCase):
     digit, underscore, dot or hyphen comes directly before it and no letter, digit, underscore or hyphen comes
     directly after it, as in a path, a URL, a link or an attachment filename. The scan reads every file under
     SCANNED outside a __pycache__ folder: the hand-edited files that carry links and references to the instructions
-    files (INSTALL.md, .aiqt/gensrc.json, the workflows, site/_headers, site/README.md, the page sources and
+    files (INSTALL.md, .aiqt/gensrc.json, the workflows, site/_headers, site-src/README.md, the page sources and
     site-src/site.json), the generated pages and the downloads beside them, and the tools. A missing entry of
     SCANNED fails. Residual: a file outside SCANNED, and an old name written in another form, such as
     percent-encoded or in other letter case, pass unseen.
@@ -6202,7 +6202,7 @@ class SharedTextTest(unittest.TestCase):
         # in the literal pinned here with this comment. The new value may only be the empty string, a version not
         # above that of SKILL.md, or its next patch version (test_an_armed_latch_is_reached_or_next). The move
         # belongs in the bump, before the tag: the packager reads its first_flat_version when it builds the release.
-        # The sentences of README.md and site/README.md that name the value move with it, and with the empty string
+        # The sentences of README.md and site-src/README.md that name the value move with it, and with the empty string
         # they go; no test holds those sentences.
         values = {relative: assignment_text(relative, "FIRST_FLAT_VERSION") for relative in LATCH_TOOLS}
         for name in ("release-dry-run.sh", "release-package.sh"):
