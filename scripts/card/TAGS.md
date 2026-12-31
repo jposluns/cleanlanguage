@@ -5,7 +5,7 @@ The files card-safe.png, compare.png, platforms.png and sizes.png in this folder
 - og:title: CleanLanguage.ai - Precise, direct, natural AI writing
 - og:description: Free writing rules for most AI assistants.
 - og:image:alt: CleanLanguage.ai: Precise, direct, natural AI writing. A skill you install in your AI assistant.
-- Image URL: https://cleanlanguage.ai/images/cleanlanguage-card.png
+- Image URL: https://cleanlanguage.ai/images/cleanlanguage-card.png; the pages name it with ?v= and the first 12 digits of the SHA-256 of the file, which tools/build-site.py reads at each build
 - Source: site/images/cleanlanguage-card.png, built in this repository with node .baseline/build_card.js --data .baseline/site-card.toml --out <folder> (baseline 1.20.0, centred layout) in Chromium 153.0.8010.12, 1200 x 630 px
 - cleanlanguage-card.png SHA-256: 7784a3b4d228c5fe3181f084ce6cb28da6b2fe05c37330dec8f4e402c932da77 (171893 bytes)
 
@@ -18,7 +18,7 @@ The files card-safe.png, compare.png, platforms.png and sizes.png in this folder
 <meta property="og:url" content="https://cleanlanguage.ai/">
 <meta property="og:title" content="CleanLanguage.ai - Precise, direct, natural AI writing">
 <meta property="og:description" content="Free writing rules for most AI assistants.">
-<meta property="og:image" content="https://cleanlanguage.ai/images/cleanlanguage-card.png">
+<meta property="og:image" content="https://cleanlanguage.ai/images/cleanlanguage-card.png?v=7784a3b4d228">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -26,7 +26,7 @@ The files card-safe.png, compare.png, platforms.png and sizes.png in this folder
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="CleanLanguage.ai - Precise, direct, natural AI writing">
 <meta name="twitter:description" content="Free writing rules for most AI assistants.">
-<meta name="twitter:image" content="https://cleanlanguage.ai/images/cleanlanguage-card.png">
+<meta name="twitter:image" content="https://cleanlanguage.ai/images/cleanlanguage-card.png?v=7784a3b4d228">
 <meta name="twitter:image:alt" content="CleanLanguage.ai: Precise, direct, natural AI writing. A skill you install in your AI assistant.">
 ```
 

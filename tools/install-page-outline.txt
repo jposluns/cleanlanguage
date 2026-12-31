@@ -36,7 +36,7 @@
 . 5 " (opens in a new tab)"
 . 1 h2 id="where"
 . 2 "How and where to add it"
-. 1 div id="pick" class="tablewrap"
+. 1 div id="pick" class="tablewrap" tabindex="0" role="region" aria-label="What each assistant uses, and its help page"
 . 2 table class="where"
 . 3 caption class="vh"
 . 4 "What each assistant uses, and its help page"
@@ -373,7 +373,7 @@
 . 3 p
 . 4 strong
 . 5 "For one project:"
-. 4 " paste this near the top of CLAUDE.md or AGENTS.md, right after the title. "
+. 4 " paste this near the top of CLAUDE.md or AGENTS.md, right after the title; if the project has both files, paste it into both, unless CLAUDE.md imports AGENTS.md. "
 . 4 strong
 . 5 "For all projects:"
 . 4 " paste it into the global file, for example "
@@ -438,13 +438,31 @@ p 3 button class="copy" type="button" data-copy="check-windows" aria-label="Copy
 p 4 "Copy"
 p 3 "if ((Get-FileHash {zip_name} -Algorithm SHA256).Hash -eq ((Select-String -Path {zip_name}.sha256 -Pattern ' {zip_name}$').Line -split ' ')[0]) {{ '{zip_name}: OK' }} else {{ '{zip_name}: FAILED' }}"
 p 2 p
+p 3 "If "
+p 3 code
+p 4 "shasum"
+p 3 " is not found, write "
+p 3 code
+p 4 "sha256sum"
+p 3 " in place of "
+p 3 code
+p 4 "shasum -a 256"
+p 3 "."
+p 2 p
 p 3 strong
 p 4 "OK"
 p 3 " after the file name: the download is good."
 p 2 p
 p 3 strong
+p 4 "A message that a file or a command was not found"
+p 3 ", such as \u201cNo such file\u201d: the check did not run. It says nothing about the download, even if you also see FAILED. Make sure that the zip and its checksum file are both in the folder where you run the command, with the same names as in the command. Then run it again. For a command that was not found, see the line on "
+p 3 code
+p 4 "shasum"
+p 3 " above. If the message stays, delete both files and download them again."
+p 2 p
+p 3 strong
 p 4 "FAILED"
-p 3 ", or an error: do not use the file. Delete the zip and the checksum file, download both again, and repeat the check. If it fails again, "
+p 3 " without such a message, or any other error: do not use the file. Delete the zip and the checksum file, download both again, and repeat the check. If it fails again, "
 p 3 a href="https://posluns.ca/security/" target="_blank" rel="noopener noreferrer"
 p 4 "report it"
 p 4 span class="vh"

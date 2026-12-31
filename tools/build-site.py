@@ -29,6 +29,11 @@ Sources
   writes it, ``tools/check-baseline-pin.py`` checks the copied files). Only the
   keys under ``assets/baseline/`` are served; the pinned build tool
   ``.baseline/check_palette.py`` is not, so no link may resolve to it.
+- The share image under ``site/`` that ``card_image`` of ``site-src/site.json``
+  names: at base ``/`` each page names it in ``og:image`` and
+  ``twitter:image`` with ``?v=`` and the first 12 hexadecimal digits of the
+  file's sha256 (``card_address()``), so that a changed picture has a new
+  address and is not served from a cache of the old one.
 - ``site-src/release.json``: the release version, tag and checksum, written by
   ``tools/set-release-links.py``. Every version string the pages show comes
   from here, and the build refuses to run if it disagrees with the ``Version:``
@@ -426,8 +431,10 @@ the dash refusal read every character, with character references read by
 token wherever the grammar admits the string; ``validate()``'s byte pins (the
 header block, the switch, the required blocks, the ``scheme.js`` tag and the
 About block), each also held to where the parser reads that element start;
-its counts of ``<svg`` and ``scheme.js``; and its search for
-``aria-current="true"``, an attribute no page source may carry.
+its counts of ``<svg`` and ``scheme.js``; its count of the footer card of
+this site (``OWN_CARD_HOME`` on the home page, ``OWN_CARD_INNER`` on every
+other page, exactly once); and its search for ``aria-current="true"``
+outside that card, an attribute no page source may carry.
 
 ``SOURCE_ELEMENTS`` admits only the elements the committed sources use, which
 keeps out ``select`` and ``input``: under legacy select parsing, a browser
@@ -951,6 +958,11 @@ MAST_BLOCK = (
 )
 MAST_ITEM = '<a href="{href}"{current}>{label}{hidden}</a>'
 NAV_HIDDEN = '<span class="vh"> {text}</span>'
+# The start tag of the footer card of this site, as footer() writes it and validate() requires it once: on the home
+# page with aria-current="page", on every other page with aria-current="true", as reference/landing.html and
+# reference/404.html of baseline 1.21.0 write the card.
+OWN_CARD_HOME = '<a class="card" href="{base}" aria-current="page">'
+OWN_CARD_INNER = '<a class="card" href="{base}" aria-current="true">'
 # The dot between 2 links of the About row of template specification 7.24 (baseline 1.7.0); about_line() gives the row.
 ABOUT_DOT = '<span class="dot" aria-hidden="true">&middot;</span>'
 # The whole About block of specification 7.24 (baseline 1.7.0), byte for byte as SPECIFICATION.md section 7.24 gives
@@ -1223,6 +1235,39 @@ def read_text(root: Path, relative: Path | str) -> str:
         raise Unreadable(f"{relative} could not be read: {type(error).__name__} ({error.strerror})") from None
     except UnicodeError as error:
         raise Unreadable(f"{relative} could not be read: {error}") from None
+
+
+# The share image address that the pages name (card_address()): the hexadecimal digits of the file's sha256 that follow
+# ?v=, and the form of the path under site/ that card_image of site-src/site.json may name after the origin.
+CARD_TOKEN_DIGITS = 12
+CARD_PATH = re.compile(r"[a-z0-9-]+(?:/[a-z0-9-]+)*\.png")
+
+
+def card_address(root: Path, config: dict) -> str:
+    """The address of the share image that og:image and twitter:image name at base /: card_image of
+    site-src/site.json, then ?v= and the first CARD_TOKEN_DIGITS hexadecimal digits of the sha256 of the file under
+    site/ that it names. site/_headers lets a browser or a proxy keep that file for 7 days, so a changed picture
+    gets a new address with the next build and is not served old; --check then refuses pages that name the old one.
+    card_image must be the origin, a slash and a path in the form of CARD_PATH, with no query or fragment of its own,
+    and that file must be a regular file (exit 3 otherwise)."""
+    address, origin = config["card_image"], config["origin"] + "/"
+    relative = address[len(origin):] if address.startswith(origin) else ""
+    if not CARD_PATH.fullmatch(relative):
+        raise Unreadable(f"site-src/site.json card_image {address!r} is not the origin, a slash and the path of a "
+                         ".png file under site/ in lower-case letters, digits and hyphens, with no query or fragment")
+    shown = f"site/{relative}"
+    # An OSError is named by its type and reason alone: its own text holds the absolute path.
+    try:
+        info = os.lstat(root / "site" / relative)
+    except OSError as error:
+        raise Unreadable(f"{shown} could not be read: {type(error).__name__} ({error.strerror})") from None
+    if not stat.S_ISREG(info.st_mode):
+        raise Unreadable(f"{shown} is not a regular file")
+    try:
+        data = (root / "site" / relative).read_bytes()
+    except OSError as error:
+        raise Unreadable(f"{shown} could not be read: {type(error).__name__} ({error.strerror})") from None
+    return f"{address}?v={hashlib.sha256(data).hexdigest()[:CARD_TOKEN_DIGITS]}"
 
 
 def unique_members(pairs: list[tuple[str, object]]) -> dict:
@@ -1702,8 +1747,10 @@ def release_tokens(version: str, tag: str, checksum: str) -> dict:
 def hash_fold(version: str, checksum: str, zip_name: str, sum_url: str) -> str:
     """What the install page's fold on the hash of the download holds after its summary (release.hash_fold), in each
     state of release.json. With a published checksum: the link to the checksum file, the command for macOS and Linux
-    (pre#check) and the command for Windows (pre#check-windows), each with its Copy button, then once the result that
-    shows a good download, and what to do when the check fails. While the checksum is the zero placeholder: 1 paragraph with
+    (pre#check) and the command for Windows (pre#check-windows), each with its Copy button, then what to write where
+    shasum is missing, once the result that shows a good download, the message of a check that did not run, and what
+    to do when the check fails, in the words of reference/install.html of baseline 1.21.0. While the checksum is the
+    zero placeholder: 1 paragraph with
     the id check, in the words of CHECKSUM_PENDING_NOTE, with no link, command or button."""
     if checksum == PLACEHOLDER_CHECKSUM:
         return f'<p id="check">The checksum file for version {version} {CHECKSUM_PENDING_NOTE}.</p>'
@@ -1717,9 +1764,15 @@ def hash_fold(version: str, checksum: str, zip_name: str, sum_url: str) -> str:
         'aria-label="Copy the command for Windows" hidden>Copy</button>'
         f"if ((Get-FileHash {zip_name} -Algorithm SHA256).Hash -eq ((Select-String -Path {zip_name}.sha256 "
         f"-Pattern ' {zip_name}$').Line -split ' ')[0]) {{ '{zip_name}: OK' }} else {{ '{zip_name}: FAILED' }}</pre>",
+        "<p>If <code>shasum</code> is not found, write <code>sha256sum</code> in place of <code>shasum -a 256</code>.</p>",
         "<p><strong>OK</strong> after the file name: the download is good.</p>",
-        "<p><strong>FAILED</strong>, or an error: do not use the file. Delete the zip and the "
-        "checksum file, download both again, and repeat the check. If it fails again, "
+        "<p><strong>A message that a file or a command was not found</strong>, such as &ldquo;No such file&rdquo;: "
+        "the check did not run. It says nothing about the download, even if you also see FAILED. Make sure that the "
+        "zip and its checksum file are both in the folder where you run the command, with the same names as in the "
+        "command. Then run it again. For a command that was not found, see the line on <code>shasum</code> above. "
+        "If the message stays, delete both files and download them again.</p>",
+        "<p><strong>FAILED</strong> without such a message, or any other error: do not use the file. Delete the zip "
+        "and the checksum file, download both again, and repeat the check. If it fails again, "
         f"{external('https://posluns.ca/security/', 'report it')}.</p>",
     ))
 
@@ -2115,7 +2168,7 @@ def promotion_metadata(config: dict, page: dict, date: str | None) -> list[str]:
         f'<meta property="og:description" content="{esc(description)}">',
         f'<meta property="og:url" content="{esc(url)}">',
         f'<meta property="og:site_name" content="{esc(config["name"] + config["tld"])}">',
-        f'<meta property="og:image" content="{esc(config["card_image"])}">',
+        f'<meta property="og:image" content="{esc(config["card_address"])}">',
         f'<meta property="og:image:alt" content="{esc(config["card_image_alt"])}">',
         f'<meta property="article:published_time" content="{published}">',
         f'<meta property="article:modified_time" content="{date}">',
@@ -2123,7 +2176,7 @@ def promotion_metadata(config: dict, page: dict, date: str | None) -> list[str]:
         '<meta name="twitter:card" content="summary_large_image">',
         f'<meta name="twitter:title" content="{esc(full_title)}">',
         f'<meta name="twitter:description" content="{esc(description)}">',
-        f'<meta name="twitter:image" content="{esc(config["card_image"])}">',
+        f'<meta name="twitter:image" content="{esc(config["card_address"])}">',
         f'<meta name="twitter:image:alt" content="{esc(config["card_image_alt"])}">',
         '<script type="application/ld+json">',
         json.dumps(entity, indent=2, ensure_ascii=False).replace("</", "<\\/"),
@@ -2151,7 +2204,9 @@ def mast(config: dict, page: dict, base: str, pages_by_id: dict) -> str:
     )
 
 
-def footer(config: dict, base: str) -> str:
+def footer(config: dict, base: str, home: bool) -> str:
+    """The family footer of a page. The card of this site carries OWN_CARD_HOME on the home page and OWN_CARD_INNER on
+    every other page, as reference/landing.html and reference/404.html of baseline 1.21.0 write it."""
     family = config["family"]
     keys = [site["key"] for site in family]
     if len(family) != SLICE_COUNT or config["site_key"] not in keys:
@@ -2166,7 +2221,8 @@ def footer(config: dict, base: str) -> str:
         name = f'<span class="cname">{site["name"]}<span class="tld">.ai</span></span>'
         image = f'<img src="{logos}/{site["key"]}.svg" alt="">'
         if offset == 0:
-            link = f'<a class="card" href="{base}" aria-current="page">{image}{name}<span class="vh"> (this site)</span></a>'
+            own = (OWN_CARD_HOME if home else OWN_CARD_INNER).format(base=base)
+            link = f'{own}{image}{name}<span class="vh"> (this site)</span></a>'
         else:
             link = (
                 f'<a class="card" href="{site["url"]}" target="_blank" rel="noopener noreferrer">'
@@ -2187,7 +2243,7 @@ def footer(config: dict, base: str) -> str:
     )
     signature = (
         '<div class="tile sigtile"><a class="sig" href="https://posluns.ca/" target="_blank" rel="noopener noreferrer" '
-        'aria-label="A Jeff at Posluns dot ca project: posluns.ca (opens in a new tab)"><span class="pre">A </span>'
+        'aria-label="A jeff@posluns.ca Project: posluns.ca (opens in a new tab)"><span class="pre">A </span>'
         'jeff<span class="gold">@</span>posluns<span class="gold">.ca</span><span class="post"> Project</span></a></div>'
     )
     return (
@@ -3418,8 +3474,14 @@ def validate(page_html: str, page: dict, config: dict, base: str, vendor: Path |
     bidi = bidi_control(page_html)
     if bidi is not None:
         problems.append(f"the page holds {bidi}")
-    if 'aria-current="true"' in page_html:
-        problems.append('a static aria-current="true"; the rail is marked by rail.js')
+    # The footer card of this site carries aria-current="page" on the home page and aria-current="true" on every other
+    # page (baseline 1.21.0). The page holds that card once, and no other element carries the value true.
+    own_card = (OWN_CARD_HOME if page["path"] == "" else OWN_CARD_INNER).format(base=base)
+    if page_html.count(own_card) != 1:
+        problems.append(f"the footer card of this site, {own_card}, stands {page_html.count(own_card)} times, not once")
+    if 'aria-current="true"' in page_html.replace(own_card, "", 1):
+        problems.append('a static aria-current="true" outside the footer card of this site; the rail is marked by '
+                        "rail.js")
     # As written or as a character reference that read_references() reads (&mdash;, &#8212; and &#151; among them),
     # anywhere in the page.
     if any(dash in read_references(page_html)[0] for dash in ("\u2013", "\u2014")):
@@ -3798,6 +3860,10 @@ def build(
     baseline_version, pinned = load_pin(root)
     config["pinned"] = pinned
     asset_tokens = {"baseline": baseline_version}
+    # The share image address of the pages that carry the promotion metadata, read where config_type_problem() has
+    # held card_image and origin to strings.
+    if base == "/" and not preview_on(config) and not all(page.get("noindex") for page in pages):
+        config["card_address"] = card_address(root, config)
     outputs: dict[str, bytes] = {}
     if (root / SRC / "assets" / "site.css").exists():
         site_css = read_text(root, SRC / "assets" / "site.css")
@@ -3842,7 +3908,7 @@ def build(
                              "is written only in the bar link of a page that nav names, so it would have no effect "
                              "there")
     scans: dict[str, PageScan] = {}
-    the_footer = footer(config, base)
+    footers = {home: footer(config, base, home) for home in (True, False)}
     for page in pages:
         fragment = read_text(root, SRC / "pages" / page["source"])
         # The source is read whole, as text: a reference is found wherever html.unescape() and the parser find one,
@@ -3877,7 +3943,7 @@ def build(
                 '<main id="main-content">',
                 f'<div class="wrap">{content.strip()}</div>',
                 "</main>",
-                the_footer,
+                footers[page["path"] == ""],
                 COPY_STATUS,
                 "</body>",
                 "</html>",

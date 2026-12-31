@@ -615,7 +615,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "42bc7522011a68504383927b03bf52447e9deeeafb9eaea80482421002d85826"
+GATE_SHA256 = "8cb58ba7390b079e7ea52934b9942916578fc8f504d2acbe8c3548e7016bee51"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -719,6 +719,12 @@ SELECT = f"/assets/baseline/select.js?v={BASELINE}"
 # The hero's heading, which the committed install page holds, and a parent link and a label that the page does not
 # hold, for the cases that add 1.
 HERO = "<h1>Install CleanLanguage</h1>"
+# The box that scrolls around the table of assistants: its attributes after the class, which name it for a screen
+# reader as baseline 1.21.0 asks (role="region" and an aria-label that names the table), its start tag on the page
+# (PICK), and its node in the outline without the line feed (PICK_NODE).
+PICK_NAMED = ' tabindex="0" role="region" aria-label="What each assistant uses, and its help page"'
+PICK = '<div id="pick" class="tablewrap"' + PICK_NAMED + ">"
+PICK_NODE = '1 div id="pick" class="tablewrap"' + PICK_NAMED
 # The start tag of header.mast, which stands before main and outside div.doc.
 MAST = '<header class="mast">'
 UP_LINK = '<p class="up"><a href="/">Home</a></p>'
@@ -1764,9 +1770,11 @@ CASES = [
     # cases states its whole set of problems: the outline compare alone, or, where the case names more, the outline
     # compare and each problem that another check of the gate gives for the same edit.
     ("the class vh added to div.tablewrap",
-        edit(PAGE, '<div id="pick" class="tablewrap">', '<div id="pick" class="tablewrap vh">'),
-        (1, ('expects 1 div id="pick" class="tablewrap"; the page gives 1 div id="pick" class="tablewrap vh".',
-             '<div id="pick" class="tablewrap vh"' + HIDES, "a table" + NOT_SEEN))),
+        edit(PAGE, PICK, '<div id="pick" class="tablewrap vh"' + PICK_NAMED + ">"),
+        (1, ("expects " + PICK_NODE + '; the page gives 1 div id="pick" class="tablewrap vh"' + PICK_NAMED + ".",
+             '<div id="pick" class="tablewrap vh"' + PICK_NAMED + HIDES, "a table" + NOT_SEEN))),
+    ("the name for a screen reader taken from div.tablewrap", edit(PAGE, PICK, '<div id="pick" class="tablewrap">'),
+        (1, ("expects " + PICK_NODE + '; the page gives 1 div id="pick" class="tablewrap".',))),
     ("a paragraph added after the h1", edit(PAGE, HERO, HERO + "\n<p>Note.</p>"),
         (1, ('expects 1 div class="rail"; the page gives 1 p.',))),
     ("a line removed from the outline only", edit(OUTLINE, "\n. 1 h1\n", "\n"),
@@ -1793,7 +1801,7 @@ CASES = [
         (1, ('expects 3 pre class="oneline"; the page gives 2 li id="skill".',))),
     ("the where heading moved into the first fold",
         both(edit(PAGE, WHERE_HEADING + "\n", ""), edit(PAGE, FOLD_PARAGRAPH, WHERE_HEADING + FOLD_PARAGRAPH)),
-        (1, ('expects 1 h2 id="where"; the page gives 1 div id="pick" class="tablewrap".',))),
+        (1, ('expects 1 h2 id="where"; the page gives ' + PICK_NODE + ".",))),
     ("the summary of the hash fold emptied",
         edit(PAGE, "<summary>If you want to validate the hash of your download</summary>", "<summary></summary>"),
         (1, ('expects 3 "If you want to validate the hash of your download"; the page gives 2 p',
@@ -2309,16 +2317,16 @@ CASES = [
         (1, ('<a id="get" class="btn inline vh" href=', HIDES + HIDES_END + NO_ENTRY.format("a"),
              GET_BUTTON + NOT_SEEN))),
     ("the class vh on div.tablewrap, the outline following",
-        follow('<div id="pick" class="tablewrap">', '<div id="pick" class="tablewrap vh">',
-               '. 1 div id="pick" class="tablewrap"\n', '. 1 div id="pick" class="tablewrap vh"\n'),
-        (1, ('<div id="pick" class="tablewrap vh"' + HIDES + HIDES_END + NO_ENTRY.format("div"),
+        follow(PICK, '<div id="pick" class="tablewrap vh"' + PICK_NAMED + ">",
+               ". " + PICK_NODE + "\n", '. 1 div id="pick" class="tablewrap vh"' + PICK_NAMED + "\n"),
+        (1, ('<div id="pick" class="tablewrap vh"' + PICK_NAMED + HIDES + HIDES_END + NO_ENTRY.format("div"),
              "a table" + NOT_SEEN))),
     # 5 pages that hide a part beside text that shows. The list of what may hide refuses each: alone for the h1,
     # the summary and the paragraph; the table page fails also as a table that shows no text, and the row page also
     # as a row whose link has no words (row_kind_problems()).
     ("the class vh on the table beside a paragraph in div.tablewrap, the outline following",
-        both(follow('<div id="pick" class="tablewrap"><table class="where">',
-                    '<div id="pick" class="tablewrap"><p>Note.</p><table class="where vh">',
+        both(follow(PICK + '<table class="where">',
+                    PICK + '<p>Note.</p><table class="where vh">',
                     '. 2 table class="where"\n', '. 2 p\n. 3 "Note."\n. 2 table class="where vh"\n')),
         (1, ('<table class="where vh"' + HIDES + HIDES_END + NO_ENTRY.format("table"),
              '<caption class="vh"' + HIDES + HIDES_END + DIFFERS.format("caption", "the element around it"),
@@ -2722,8 +2730,8 @@ CASES = [
              DOC_ALONE + "the id other-ai " + KEPT,
              DOC_ALONE + "the link #instruction-file" + NO_ID, DOC_ALONE + FILE_PLACE, DOC_ALONE + NO_FILES))),
     ("rule i, the pick id on an empty paragraph with the class vh after main, the outline following",
-        both(follow('<div id="pick" class="tablewrap">', '<div class="tablewrap">',
-                    '. 1 div id="pick" class="tablewrap"\n', '. 1 div class="tablewrap"\n'),
+        both(follow(PICK, '<div class="tablewrap"' + PICK_NAMED + ">",
+                    ". " + PICK_NODE + "\n", '. 1 div class="tablewrap"' + PICK_NAMED + "\n"),
              edit(PAGE, MAIN_END, MAIN_END + '<p class="vh" id="pick"></p>\n')),
         (1, (DOC_ALONE + "the id pick " + KEPT,))),
     ("rule j, the list of the 3 instruction files in a div with the class vh after main, the outline following",

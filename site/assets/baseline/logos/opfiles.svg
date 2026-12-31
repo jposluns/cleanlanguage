@@ -19,7 +19,7 @@
 <rect x="312" y="270" width="124" height="14" rx="7" fill="#a0937f" stroke="none"/>
 <rect x="312" y="302" width="72" height="14" rx="7" fill="#a0937f" stroke="none"/>
 <rect x="312" y="334" width="104" height="14" rx="7" fill="#a0937f" stroke="none"/>
-<path d="M234 200H270M258 184L274 200L258 216" fill="none" stroke-width="12"/>
+<path d="M234 200H270M258 184L274 200L258 216" fill="none" stroke="#b85c06" stroke-width="12"/>
 <circle cx="256" cy="400" r="56" fill="#ec7c0e"/>
 <circle cx="256" cy="400" r="44" fill="none" stroke="#ffaf78" stroke-width="6"/>
 <polyline points="232,402 252,422 284,384" fill="none" stroke="#f6efe3" stroke-width="20"/>

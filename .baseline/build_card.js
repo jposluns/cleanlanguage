@@ -52,7 +52,7 @@
    at its place on the card without its shadow, the logo on the touch icon's ground, or nothing at all is written; every character is in the cmap of each bundled Inter file; every text fits at or above its floor
    and inside the layout's safe area (clearance from the glyph boxes: side 120 px left and right, centre 248 px; top and
    bottom side 75 px, centre 50 px); side: at least 28 px between the text column and the illustration; centre: the illustration at
-   least 140 px high and at least 18 px above the text; contrast against the brightest background pixel
+   least 140 px high and at least 18 px above the text; contrast against the worst background pixel
    under each text box, the text hidden (statement lines and subline 4.5:1, wordmark and formula row 3:1 as
    large text); the output exactly 1200 by 630; 2 renders of the same inputs give the same pixels; and, from 1.9.2,
    outside the safe area no pixel of the 256-colour card differs from the full-colour render by more than
@@ -115,7 +115,7 @@ const crypto = require("crypto");
 
 // The package version this builder belongs to; the report and the tags name it. The release checks fail when it
 // differs from the package's version.
-const VERSION = "1.20.0";
+const VERSION = "1.21.0";
 const W = 1200, H = 630, SAFE = { l: 120, t: 75, w: 960, h: 480 };
 const ART = 430, ART_BOX = 340, GAP = 28, COL = SAFE.w - ART_BOX - GAP;
 // The centred layout (from 1.10.0) and the Microsoft Teams crop it keeps clear of.
@@ -240,20 +240,22 @@ function readData(file, iconsOnly = false) {
 }
 
 // ---------------------------------------------------------------- SVG input checks
+// A prefix can stand for the namespace of SVG or of XLink, whatever its name is, so each refused element, and each href and src, is found with any prefix or none.
+const TAG = (name) => new RegExp(`<(?:[^\\s<>/:]+:)?${name}[\\s/>]`, "i");
 function checkSvg(file, label) {
   let s;
   try { s = fs.readFileSync(file, "utf8"); } catch (e) { throw new Fail(`cannot read the ${label} ${file}: ${e.message}`); }
   const bad = [];
   if (!(/<svg[\s>]/i).test(s)) { bad.push("no <svg> element"); }
-  if ((/<script/i).test(s)) { bad.push("a <script> element"); }
+  if (TAG("script").test(s)) { bad.push("a <script> element"); }
   if ((/\son[a-z]+\s*=/i).test(s)) { bad.push("an event attribute (on...=)"); }
   if ((/javascript:/i).test(s)) { bad.push("a javascript: URL"); }
-  if ((/<foreignObject/i).test(s)) { bad.push("a <foreignObject> element"); }
+  if (TAG("foreignObject").test(s)) { bad.push("a <foreignObject> element"); }
   if ((/<!DOCTYPE|<!ENTITY/i).test(s)) { bad.push("a DOCTYPE or ENTITY declaration"); }
-  if ((/<style[\s>]/i).test(s) || (/\sstyle\s*=/i).test(s)) { bad.push("inline style"); }
-  for (const m of s.matchAll(/(?:\s(?:xlink:)?href|\ssrc)\s*=\s*["']([^"']*)["']/gi)) { if (!m[1].startsWith("#")) { bad.push(`an external reference (${m[1].slice(0, 40)})`); } }
+  if (TAG("style").test(s) || (/\sstyle\s*=/i).test(s)) { bad.push("inline style"); }
+  for (const m of s.matchAll(/\s(?:[^\s=<>/:"']+:)?(?:href|src)\s*=\s*["']([^"']*)["']/gi)) { if (!m[1].startsWith("#")) { bad.push(`an external reference (${m[1].slice(0, 40)})`); } }
   for (const m of s.matchAll(/url\(\s*["']?([^)"']*)/gi)) { if (!m[1].startsWith("#")) { bad.push(`an external url() (${m[1].slice(0, 40)})`); } }
-  if ((/<image[\s>]/i).test(s)) { bad.push("an <image> element"); }
+  if (TAG("image").test(s)) { bad.push("an <image> element"); }
   if (bad.length) { throw new Fail(`the ${label} ${file} holds ${[...new Set(bad)].join(", ")}`); }
   return Buffer.from(s, "utf8");
 }
@@ -457,7 +459,7 @@ async function svgFrame(page, svg, n) {
 // channel) from the pixel's own colour, the pixel takes the palette colour nearest its own colour instead, and the
 // error passed on is capped at DITHER_LIMIT per channel. The fallback is the nearest palette colour, not a bounded
 // one: where the palette holds no colour within DITHER_LIMIT of the pixel, the pixel still lands further away
-// (cleanlanguage measured a 42-level difference, 2026-11-07); outside the safe area the background check holds the
+// (a difference of 42 levels was measured); outside the safe area the background check holds the
 // card within MARGIN_MAX of the full-colour render. Without the cap (1.9.0 and 1.9.1), where the palette had no
 // colour close to a smooth area on one side, the error carried forward until it reached a distant colour:
 // auditthis.ai's card had 13 stray grey and blue pixels at the centre of a gradient.
@@ -518,17 +520,26 @@ function quantize(img, safe = SAFE) {
 const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const lum = (p) => 0.2126 * lin(p[0] / 255) + 0.7152 * lin(p[1] / 255) + 0.0722 * lin(p[2] / 255);
 const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-function worstContrast(img, box, rgb, alpha) { // the brightest background pixel in the box, the text composited over it
-  let bright = null, bl = -1;
+// The lowest ratio of a text to any background pixel in the box, the text composited over that pixel. Until 1.20.1 only the
+// brightest pixel was read, which is the worst one for a light text and not for a dark one. darkest and brightest are the
+// luminances of the pixels in the box.
+function worstContrast(img, box, rgb, alpha) {
+  let worst = null, low = Infinity, darkest = Infinity, brightest = -1;
   for (let y = Math.max(0, Math.floor(box.t)); y <= Math.min(img.h - 1, Math.floor(box.b)); y++) {
     for (let x = Math.max(0, Math.floor(box.l)); x <= Math.min(img.w - 1, Math.floor(box.r)); x++) {
       const i = (y * img.w + x) * 3, p = [img.px[i], img.px[i + 1], img.px[i + 2]], l = lum(p);
-      if (l > bl) { bl = l; bright = p; }
+      const a = lum([0, 1, 2].map((c) => alpha * rgb[c] + (1 - alpha) * p[c])), ratio = (Math.max(a, l) + 0.05) / (Math.min(a, l) + 0.05);
+      if (ratio < low) { low = ratio; worst = p; }
+      darkest = Math.min(darkest, l); brightest = Math.max(brightest, l);
     }
   }
-  const fg = [0, 1, 2].map((i) => alpha * rgb[i] + (1 - alpha) * bright[i]);
-  const a = lum(fg), b = lum(bright);
-  return { ratio: Math.round(((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)) * 100) / 100, bg: "#" + bright.map((v) => v.toString(16).padStart(2, "0")).join("") };
+  return { ratio: Math.round(low * 100) / 100, bg: "#" + worst.map((v) => v.toString(16).padStart(2, "0")).join(""), darkest, brightest };
+}
+// From 1.11.5 a gradient fill is measured at its worst stop: the lowest ratio of its stops, and 1:1 when a background pixel's
+// luminance can lie within the stops' own range.
+function worstStops(img, box, stops) {
+  const r = stops.map((c) => worstContrast(img, box, hexRgb(c), 1)).reduce((x, y) => (y.ratio < x.ratio ? y : x)), ls = stops.map((c) => lum(hexRgb(c)));
+  return r.brightest >= Math.min(...ls) && r.darkest <= Math.max(...ls) ? { ...r, ratio: 1 } : r;
 }
 
 // ---------------------------------------------------------------- the card page (rendered in memory, never written)
@@ -782,7 +793,7 @@ function readIcons(d, o, inputs) {
     if (!touchBg) {
       const pal = o.palettes || path.join(__dirname, "..", "palettes.css");
       let cssBuf; try { cssBuf = fs.readFileSync(pal); } catch (e) { throw new Fail(`cannot read ${pal} for the touch icon's --bg (or set touch_bg): ${e.message}`); }
-      inputs.push([pal, cssBuf]); // card-report.txt promises the SHA-256 of every input (the header, lines 18 to 19)
+      inputs.push([pal, cssBuf]); // card-report.txt promises the SHA-256 of every input (the header)
       const css = cssBuf.toString("utf8");
       const m = css.match(new RegExp(`\\.site-${d.site}\\s*\\{([^}]*)\\}`));
       const bg = m && m[1].match(/--bg:\s*(#[0-9a-fA-F]{6})/);
@@ -806,7 +817,8 @@ function readIcons(d, o, inputs) {
       ic.notes.push(`${d.site}-favicon.ico: frames ${ICO_SIZES.join(", ")} px, each rendered from the SVG favicon at its own size in Chromium`);
     }
   }
-  if (ic.notes.length) { ic.notes.push("The .ico frames, PNG favicons and PNG-logo touch icon encoded as Pillow 12.1.1 encodes them"); }
+  const made = [...(d.faviconPath ? ["the .ico frames"] : []), ...(ic.frames ? ["the PNG favicons"] : []), ...(ic.touchPng ? ["the touch icon"] : [])]; // only what this run makes
+  if (made.length) { ic.notes.push(`Encoded as Pillow 12.1.1 encodes them: ${made.join(", ")}`); }
   return ic;
 }
 // The report's Icons block: the notes, then the Node.js and zlib versions, which every icon PNG goes through.
@@ -1033,14 +1045,7 @@ async function main() {
   const con = { line1: worstContrast(bgr.img, b.l1, white, 1), line2: worstContrast(bgr.img, b.l2, white, 1), subline: worstContrast(bgr.img, b.sub, white, 0.88),
     wordmark: worstContrast(bgr.img, b.brand, hexRgb(d.word_colour), 1), wordmark_tld: worstContrast(bgr.img, b.brand, hexRgb(GOLD), 1) };
   if (b.formula) { Object.assign(con, { formula_white: worstContrast(bgr.img, b.formula, white, 1), formula_gold: worstContrast(bgr.img, b.formula, hexRgb(GOLD), 1), formula_blue: worstContrast(bgr.img, b.formula, hexRgb(BLUE), 1) }); }
-  // From 1.11.5 a gradient fill is measured at its worst stop: the lowest ratio of its stops against the brightest
-  // background pixel, and 1:1 when that pixel's luminance lies within the stops' own range.
-  const worstStops = (box, stops) => {
-    const r = stops.map((c) => worstContrast(bgr.img, box, hexRgb(c), 1)).reduce((x, y) => (y.ratio < x.ratio ? y : x));
-    const ls = stops.map((c) => lum(hexRgb(c))), lb = lum(hexRgb(r.bg));
-    return lb >= Math.min(...ls) && lb <= Math.max(...ls) ? { ratio: 1, bg: r.bg } : r;
-  };
-  if (d.word_style === "metal") { con.wordmark = worstStops(b.brand, PLAT_STOPS); con.wordmark_tld = worstStops(b.brand, GOLD_STOPS); }
+  if (d.word_style === "metal") { con.wordmark = worstStops(bgr.img, b.brand, PLAT_STOPS); con.wordmark_tld = worstStops(bgr.img, b.brand, GOLD_STOPS); }
   for (const [k, v] of Object.entries(con)) { const need = /^(line|sub)/.test(k) ? 4.5 : 3; if (v.ratio < need) { failures.push(`contrast of ${k} is ${v.ratio}:1 on ${v.bg} (needs ${need}:1)`); } }
 
   const f1 = (x) => x.toFixed(1), f2 = (x) => x.toFixed(2);

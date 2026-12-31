@@ -114,6 +114,7 @@ a64e09b0eaa461a4 baseline.css: @media (prefers-color-scheme: dark) { :root:not([
 99a8f00b4373277d baseline.css: [data-scheme="dark"] .scheme .sun
 0fb131b34349fcb1 baseline.css: [data-scheme="dark"] .scheme .moon
 828d02d1a136e0d3 baseline.css: .hero-art img
+2608d8e90867d048 baseline.css: @media (min-width: 601px) { body:has(.hero-art) .mast
 fa39198d3973543f baseline.css: @keyframes field-in { from
 59384710144a3d20 baseline.css: @keyframes field-in { to
 40cf79c59ac0b527 baseline.css: .statement em
@@ -278,11 +279,6 @@ dc1fe00911a4469e baseline.css: dl.record > div:last-child
 2eea60ef6e7ec0a0 baseline.css: dl.record.cols div
 db6ebbe81c27e116 baseline.css: dl.record:not(.entry-card) + p:where(:not(.lbl)), dl.record:not(.entry-card) + ul, dl.record:not(.entry-card) + ol
 71e23a8258c48019 baseline.css: :where(:is(.doc, .doc > section, .doc > article) > dl.record:not(.entry-card)) + p.lbl.sec, :where(:is(.doc, .doc > section, .doc > article) > dl.record:not(.entry-card)) + p.lbl.sec + h2, :is(.doc, .doc > section, .doc > article) > :where(dl.record:not(.entry-card)) + h2
-0da91fd706074ade baseline.css: .band-dark dl.record.entry-card a
-1930838a1e64b984 baseline.css: .band-dark dl.record.entry-card a:hover
-8b5667f4603d0ff5 baseline.css: .band-dark dl.record.entry-card a:focus-visible
-7e4cbe32ba338849 baseline.css: .band-dark dl.record.entry-card :is(h2, h3)
-865d90b6bd26cb90 baseline.css: .band-dark dl.record.entry-card :is(.lbl, .meta)
 50f7c2e8b72e7286 baseline.css: .pair > div
 d624c94f3fc9a4db baseline.css: .pair > div p
 0b04c49a169ae4b9 baseline.css: .pair pre
@@ -319,12 +315,22 @@ fe07550c23a2b028 baseline.css: .srcview .view ul
 a7c952dc16a9ba86 baseline.css: .srcview .view li
 13e6e5d055c7fb73 baseline.css: .region .about a
 ae75e0b09b7954bb baseline.css: .region .about a:hover
-829bd1dfbf97fba8 baseline.css: .band-dark :is(h1, h2, h3), .doc h4:is(.band-dark *)
-8aaa0225da6a3875 baseline.css: .band-dark .srcview .view h4
-a169a8e7dde85b1a baseline.css: .band-dark .lbl, .band-dark .meta
-cd58d7b87ef7b32e baseline.css: .band-dark a
-d6161e0732d65b3f baseline.css: .band-dark a:focus-visible
-b8557f379de98cc7 baseline.css: :where(h1, h2, h3, .doc h4):where(:not(.band-dark *)):where(:not(.banner-text *))
+15fca1fa91dcc276 baseline.css: @media screen { .band-dark :is(h1, h2, h3):where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *)), .doc h4:is(.band-dark *):where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *))
+919e7eab61a41452 baseline.css: @media screen { .band-dark :is(.lbl, .meta):where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *))
+7ddab8f10f35f845 baseline.css: @media screen { .band-dark a:where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *))
+96565beeeeaac480 baseline.css: @media screen { .band-dark a:where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *)):focus-visible
+9b1ada67382111a5 baseline.css: @media screen and (prefers-color-scheme: light) { :where(:root:not([data-scheme="dark"])) .band-dark code:where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *))
+ba98533d7a0d9f50 baseline.css: @media screen and (prefers-color-scheme: light) { :where(:root:not([data-scheme="dark"])) .band-dark :is(.plan li :is(a, .n, .t, small), .start .arrow):where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *))
+d1a01c215d9ebec9 baseline.css: @media screen and (prefers-color-scheme: light) { :where(:root:not([data-scheme="dark"])) .band-dark .btn:where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *))
+e9998245393d28aa baseline.css: @media screen and (prefers-color-scheme: light) { :where(:root:not([data-scheme="dark"])) .band-dark :is(ol.num > li, .steps li):where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *))::before
+6741319b0074ba1d baseline.css: @media screen and (prefers-color-scheme: light) { :where(:root:not([data-scheme="dark"])) .band-dark :is(.plan li a, .lbl a, .start, .btn):where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *)):hover
+fe20b67ce0374c67 baseline.css: @media screen { :where(:root[data-scheme="light"]) .band-dark code:where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *))
+287fcff731f4a1de baseline.css: @media screen { :where(:root[data-scheme="light"]) .band-dark :is(.plan li :is(a, .n, .t, small), .start .arrow):where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *))
+16ed751a3cbfbf79 baseline.css: @media screen { :where(:root[data-scheme="light"]) .band-dark .btn:where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *))
+7cb175ce04e0bff4 baseline.css: @media screen { :where(:root[data-scheme="light"]) .band-dark :is(ol.num > li, .steps li):where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *))::before
+cb2eb902a1076dcc baseline.css: @media screen { :where(:root[data-scheme="light"]) .band-dark :is(.plan li a, .lbl a, .start, .btn):where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *)):hover
+487cac3fa72ac6bd baseline.css: @media print { .band-dark :is(h1, h2, h3):where(:not(.banner-text *)), .doc h4:is(.band-dark *)
+33755376e1490bb1 baseline.css: :where(h1, h2, h3, .doc h4):where(:not(.band-dark *), :is(dl.record.entry-card, .srcview .view) *):where(:not(.banner-text *))
 73698de9a252983d baseline.css: :where(h2)
 2a37764d1a0d8719 baseline.css: :where(h3)
 6d19ba3ad59a2bf2 baseline.css: :is(.doc, .doc > section, .doc > article) > h2:not(.lbl + h2, :first-child, dl.record + h2)
@@ -345,7 +351,8 @@ c0564b32d7fc4a37 baseline.css: .choices p
 8821af126e8a9e26 baseline.css: .choices .oneline
 728ebfc6fcd99c6e baseline.css: .choices .oneline .copy
 be7d10cd6bb2baa6 baseline.css: .choices .asktext
-8929b8c98ccf34a3 baseline.css: .choices .asktext code
+d87ad0062e4ac228 baseline.css: .choices .asktext code
+208e8049e26ee0a4 baseline.css: @media screen { .choices .asktext code
 c1b16b645eec5c9b baseline.css: .choices .asktext .copy
 80de4eac3b95ea0b baseline.css: .choices .btn.inline
 8540de1892ac92b0 baseline.css: .choices .btn.inline:hover
@@ -405,7 +412,7 @@ c476d98b8cf75b62 baseline.css: .family .slice-vr
 0d5bf14820012e8c baseline.css: .family .card:hover, .family .sig:hover
 c4f00320346cc6b6 baseline.css: .family .card img
 b0e74cd5865b2708 baseline.css: .family .card .tld
-3f86dbd260499909 baseline.css: .family .card[aria-current="page"]
+55c01e33a8e67045 baseline.css: .family .card[aria-current]
 f1c6dfb8847f7cef baseline.css: .family .tail .card
 0f75ed2367601b0f baseline.css: .family .tail .card img
 7ad93064647690f3 baseline.css: .sig
@@ -425,7 +432,7 @@ f9a281f62374453c baseline.css: @container footer (max-width: 1159px) { .family .
 e8d8ebd35c0ccb95 baseline.css: @container footer (max-width: 1159px) { .family .slice, .family .tail .tile
 c24fc24e3a134cac baseline.css: @container footer (max-width: 1159px) { .family .card
 8b078a0339e49595 baseline.css: @container footer (max-width: 1159px) { .family .cards .cname
-3d31a64bb12eaed3 baseline.css: @container footer (max-width: 1159px) { .family .card[aria-current="page"]
+1286e04d22cb73bc baseline.css: @container footer (max-width: 1159px) { .family .card[aria-current]
 fe75df4f91273eed baseline.css: @container footer (max-width: 1159px) { .family .cards .card img
 66aa78b411e75b85 baseline.css: @container footer (max-width: 1159px) { .family .tail .card
 45d067659820c576 baseline.css: @container footer (max-width: 1159px) { .family .tail .card img
@@ -433,8 +440,6 @@ fe75df4f91273eed baseline.css: @container footer (max-width: 1159px) { .family .
 7e241f2dc0252639 baseline.css: @container footer (max-width: 749px) { .family .sig
 c00d7c94b9067607 baseline.css: @container footer (max-width: 649px) { .family .sig .pre, .family .sig .post
 ffe75e3a94c0c565 baseline.css: @container footer (max-width: 649px) { .family .sig
-5e7678d61fc2939c baseline.css: @container footer (max-width: 449px) { .family .sig
-b1a6af0430a9b79e baseline.css: @container footer (max-width: 449px) { .family .card
 b817250a093b8fbc baseline.css: @container footer (max-width: 599px) { .family .bar
 05eb2be879fd910a baseline.css: @container footer (max-width: 599px) { .family .cards
 0546e7e292af5a12 baseline.css: @container footer (max-width: 599px) { .family .tail
@@ -467,6 +472,14 @@ a5503b617dfd95a8 baseline.css: .note > div
 acb82e54967c8410 baseline.css: .entries li
 5f79f9fd3342a0b8 baseline.css: .entries a
 b703daff0e8a037d baseline.css: .entries a:hover
+87dc536831feafca baseline.css: @media screen { :where(.band-dark) .entries :is(.n, .d):where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *))
+5b0e6f83be8c99af baseline.css: @media screen and (forced-colors: none) { .entries a:is(:hover, :focus-visible)
+280b796186e97807 baseline.css: @media screen and (forced-colors: none) { .entries a:is(:hover, :focus-visible) :is(.n, .d)
+e4c5ed32747a2da6 baseline.css: @media screen and (forced-colors: none) { :where(.band-dark) .entries a:is(:hover, :focus-visible):where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *))
+94ee18898fca1965 baseline.css: @media screen and (forced-colors: none) { :where(.band-dark) .entries a:is(:hover, :focus-visible) :is(.n, .d):where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *))
+798ff75d3d88850e baseline.css: @media screen and (forced-colors: none) and (prefers-reduced-motion: no-preference) { .entries a
+5edb90bb18f15900 baseline.css: @media screen and (forced-colors: none) and (prefers-reduced-motion: no-preference) { .entries a:is(:hover, :focus-visible)
+aaa7c4e163268fa6 baseline.css: @media screen and (forced-colors: none) and (prefers-reduced-motion: no-preference) { .entries a:is(:hover, :focus-visible)::after
 d793fc5fa4823202 baseline.css: .fig-aside > p
 50e8c12b4618e9a5 baseline.css: .steps li
 faeb47a376f2c4a5 baseline.css: .steps li::before
@@ -513,7 +526,7 @@ b85af9276aec9824 baseline.css: :is(.doc, .doc > section, .doc > article) > .cont
 0a579c1030533573 baseline.css: @supports not (container-type: inline-size) { .family .bar
 5d9c991064b91fc5 baseline.css: @supports not (container-type: inline-size) { .family .cards
 c2316773305d8def baseline.css: @media print { .copy, .scheme
-f6ad4cee7ddb5bc7 baseline.css: @media print { .navmenu > summary::after
+ffdec2151837ab16 baseline.css: @media print { .navmenu > summary::after, .navmenu[open] > summary::after
 710d044df0697e09 baseline.css: @media print { .tablewrap, .tablewrap.bounded, .tablewrap:has(> table.sticky)
 461856b0c7bde074 baseline.css: @media print { table.sticky thead th, table.sticky-col :is(th, td):first-child
 96834e2b47920296 baseline.css: @media print { table thead
