@@ -71,6 +71,7 @@
     if (media) {
       if (media.addEventListener) { media.addEventListener("change", sync); } else if (media.addListener) { media.addListener(sync); }
     }
+    window.addEventListener("afterprint", sync); // after the listener above, which puts data-scheme back
     sync();
   }
 

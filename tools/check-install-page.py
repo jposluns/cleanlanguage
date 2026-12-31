@@ -1347,7 +1347,7 @@ PAGE_ATTRIBUTES = {
     "caption": ("class",),
     "circle": ("cx", "cy", "r"),
     "code": ("aria-label", "id", "role", "tabindex"),
-    "div": ("class", "id"),
+    "div": ("aria-label", "class", "id", "role", "tabindex"),
     "footer": ("class",),
     "h2": ("id",),
     "header": ("class",),
@@ -1419,7 +1419,9 @@ KEY_ATTRIBUTES = ("charset", "http-equiv", "name", "property", "rel")
 # gate treats as metadata only, and the address of a stylesheet, which check 6 holds to its exact form. Every meta,
 # link and base element on the page must carry exactly the attributes of its key's entry, with those values, so
 # http-equiv in any value, a base, and any other meta or link fail. tools/test-install-page.py fails unless this holds
-# exactly what the committed page carries, with exactly the values that its FREE_HEAD_VALUES leaves free.
+# exactly what the committed page carries, with exactly the values that its FREE_HEAD_VALUES leaves free. The address
+# of the share image ends in ?v= and the first 12 hexadecimal digits of the sha256 of site/images/cleanlanguage-card.png,
+# as tools/build-site.py writes it (card_address()), so a changed picture fails here until this pin changes with it.
 HEAD_PIN = {
     ("meta", "charset", "utf-8"): {"charset": "utf-8"},
     ("meta", "name", "viewport"): {"name": "viewport", "content": "width=device-width, initial-scale=1"},
@@ -1432,7 +1434,7 @@ HEAD_PIN = {
     ("meta", "property", "og:url"): {"property": "og:url", "content": None},
     ("meta", "property", "og:site_name"): {"property": "og:site_name", "content": "CleanLanguage.ai"},
     ("meta", "property", "og:image"): {
-        "property": "og:image", "content": "https://cleanlanguage.ai/images/cleanlanguage-card.png"},
+        "property": "og:image", "content": "https://cleanlanguage.ai/images/cleanlanguage-card.png?v=7784a3b4d228"},
     ("meta", "property", "og:image:alt"): {
         "property": "og:image:alt",
         "content": "CleanLanguage.ai: Precise, direct, natural AI writing. A skill you install in your AI assistant."},
@@ -1444,7 +1446,7 @@ HEAD_PIN = {
     ("meta", "name", "twitter:title"): {"name": "twitter:title", "content": None},
     ("meta", "name", "twitter:description"): {"name": "twitter:description", "content": None},
     ("meta", "name", "twitter:image"): {
-        "name": "twitter:image", "content": "https://cleanlanguage.ai/images/cleanlanguage-card.png"},
+        "name": "twitter:image", "content": "https://cleanlanguage.ai/images/cleanlanguage-card.png?v=7784a3b4d228"},
     ("meta", "name", "twitter:image:alt"): {
         "name": "twitter:image:alt",
         "content": "CleanLanguage.ai: Precise, direct, natural AI writing. A skill you install in your AI assistant."},

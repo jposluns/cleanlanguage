@@ -4855,7 +4855,8 @@ def check_clean_build(failures: list[str]) -> int:
 INSTALL_ROWS = [7, 15]
 INSTALL_H3 = ("<li><h3>In a chat assistant</h3>", "<li><h3>In a code project</h3>")
 INSTALL_IDS = {
-    "pick": '<div id="pick" class="tablewrap"><table class="where">',
+    "pick": '<div id="pick" class="tablewrap" tabindex="0" role="region" aria-label="What each assistant uses, and '
+            'its help page"><table class="where">',
     "claude": '<tr id="claude"><td>Claude</td>',
     "chatgpt": '<tr id="chatgpt"><td>ChatGPT</td>',
     "gemini": '<tr id="gemini"><td>Gemini</td>',
@@ -5308,6 +5309,115 @@ def check_footer(failures: list[str]) -> int:
     return 1
 
 
+# The first footer card of this site with its list item, as reference/landing.html (the home page) and
+# reference/404.html (every other page) of baseline 1.21.0 write it, apart from the link target: / here. They are
+# written out here, not read from the generator's OWN_CARD_HOME and OWN_CARD_INNER, so that a change to either fails.
+OWN_CARD_ON_HOME = '<li class="slice slice-4"><a class="card" href="/" aria-current="page"><img '
+OWN_CARD_ELSEWHERE = '<li class="slice slice-4"><a class="card" href="/" aria-current="true"><img '
+OWN_CARD_TRUE = 'aria-current="true"'
+
+
+def own_card_problems(out: Path) -> list[str]:
+    """The pages under ``out`` whose footer card of this site is not the card of baseline 1.21.0: on the home page
+    OWN_CARD_ON_HOME once and no aria-current="true"; on every other page OWN_CARD_ELSEWHERE once, no
+    OWN_CARD_ON_HOME, and no other aria-current="true"."""
+    problems = []
+    pages = sorted(path.relative_to(out).as_posix() for path in out.rglob("*.html"))
+    if "index.html" not in pages or len(pages) < 2:
+        problems.append(f"the build holds {len(pages)} pages, without a home page or without another page")
+    for page in pages:
+        text = (out / page).read_text(encoding="utf-8")
+        if page == "index.html":
+            right = text.count(OWN_CARD_ON_HOME) == 1 and OWN_CARD_TRUE not in text
+        else:
+            right = (text.count(OWN_CARD_ELSEWHERE) == 1 and OWN_CARD_ON_HOME not in text
+                     and text.count(OWN_CARD_TRUE) == 1)
+        if not right:
+            problems.append(f"{page} does not carry the footer card of this site as baseline 1.21.0 writes it")
+    return problems
+
+
+def check_own_card(failures: list[str]) -> int:
+    """The footer card of this site carries aria-current="page" on the home page and aria-current="true" on every
+    other page (baseline 1.21.0, reference/landing.html and reference/404.html), and no other element of a page
+    carries aria-current="true". The pages that the generator builds from the fixture root hold the card so
+    (own_card_problems). A copy of the generator whose OWN_CARD_INNER carries the value of the home page must build,
+    and own_card_problems must then name every page but the home page. validate(), called directly on the committed
+    home page and licence page, must pass each and refuse each of 7 faults by the rule it names."""
+    ran = 0
+    with tempfile.TemporaryDirectory() as scratch:
+        root = make_root(Path(scratch))
+        out = Path(scratch) / "out"
+        result = run(root, "--out", str(out))
+        ran += 1
+        if result.returncode != 0:
+            failures.append(f"own card: exit {result.returncode}: {result.stderr.strip()[:200]}")
+        else:
+            failures += [f"own card: {problem}" for problem in own_card_problems(out)]
+    with tempfile.TemporaryDirectory() as scratch:
+        root = make_root(Path(scratch))
+        shutil.copyfile(GENERATOR, root / "tools" / GENERATOR.name)
+        out = Path(scratch) / "out"
+        ran += 1
+        try:
+            edit(root, "tools/build-site.py", "OWN_CARD_INNER = '<a class=\"card\" href=\"{base}\" aria-current=\"true\">'",
+                 "OWN_CARD_INNER = '<a class=\"card\" href=\"{base}\" aria-current=\"page\">'")
+        except AssertionError as error:
+            failures.append(f"own card, flip: the flip could not be made ({error})")
+        else:
+            result = subprocess.run([sys.executable, "-I", str(root / "tools" / GENERATOR.name), "--root", str(root),
+                                     "--out", str(out)], capture_output=True, text=True)
+            if result.returncode != 0:
+                failures.append(f"own card, flip: exit {result.returncode}: {result.stderr.strip()[:200]}")
+            else:
+                inner = len(list(out.rglob("*.html"))) - 1
+                if len(own_card_problems(out)) != inner:
+                    failures.append(f"own card, flip: own_card_problems does not name each of the {inner} pages "
+                                    "other than the home page")
+    generator = load_module(GENERATOR)
+    config = json.loads((REPO_ROOT / "site-src/site.json").read_text(encoding="utf-8"))
+    home_page = next(entry for entry in config["pages"] if entry["id"] == "home")
+    inner_page = next(entry for entry in config["pages"] if entry["id"] == "license")
+    home = (REPO_ROOT / "site/index.html").read_text(encoding="utf-8")
+    inner = (REPO_ROOT / "site/license/index.html").read_text(encoding="utf-8")
+    on_home, elsewhere = OWN_CARD_ON_HOME[len('<li class="slice slice-4">'):-len("<img ")], \
+        OWN_CARD_ELSEWHERE[len('<li class="slice slice-4">'):-len("<img ")]
+    card, outside = "the footer card of this site", 'a static aria-current="true" outside the footer card of this site'
+    mark = '<p class="vh" id="copy-status"'
+    cases = [
+        ("the committed home page", home_page, home, None),
+        ("the committed licence page", inner_page, inner, None),
+        ("the home page with the card of the other pages", home_page, home.replace(on_home, elsewhere, 1), card),
+        ("the home page with a second aria-current=true", home_page,
+         home.replace(mark, '<p><a href="/" aria-current="true">x</a></p>' + mark, 1), outside),
+        ("the licence page with the card of the home page", inner_page, inner.replace(elsewhere, on_home, 1), card),
+        ("the licence page with a card that carries no aria-current", inner_page,
+         inner.replace(elsewhere, '<a class="card" href="/">', 1), card),
+        ("the licence page with a second card of this site", inner_page,
+         inner.replace(mark, "<p>" + elsewhere + "x</a></p>" + mark, 1), card),
+        ("the licence page with a second aria-current=true", inner_page,
+         inner.replace(mark, '<p><a href="/" aria-current="true">x</a></p>' + mark, 1), outside),
+        ("the licence page with aria-current=true in the bar", inner_page,
+         inner.replace('<nav class="nav" aria-label="Site"><a ', '<nav class="nav" aria-label="Site"><a aria-current="true" ', 1),
+         outside),
+    ]
+    for name, page, page_html, expected in cases:
+        ran += 1
+        if expected is not None and page_html in (home, inner):
+            failures.append(f"own card '{name}': the fault could not be made")
+            continue
+        try:
+            generator.validate(page_html, page, config, "/", VENDOR)
+            refusal = ""
+        except generator.BuildError as error:
+            refusal = str(error)
+        if expected is None and refusal:
+            failures.append(f"own card '{name}': refused ({refusal[:200]})")
+        elif expected is not None and expected not in refusal:
+            failures.append(f"own card '{name}': not refused by its rule ({refusal[:200] or 'passed'})")
+    return ran
+
+
 # The install page's 2 parts that follow the state of release.json, as the generator writes them for version 9.8.7:
 # what the fold on the hash of the download holds between its summary (INSTALL_FOLD_START) and its end tag, whole
 # (hash_fold()), and the words of the download button (INSTALL_BUTTON with the text of zip_size()). In the published
@@ -5329,9 +5439,16 @@ INSTALL_FOLD = {
         "-Algorithm SHA256).Hash -eq ((Select-String -Path cleanlanguage-9.8.7.zip.sha256 -Pattern "
         "' cleanlanguage-9.8.7.zip$').Line -split ' ')[0]) { 'cleanlanguage-9.8.7.zip: OK' } else "
         "{ 'cleanlanguage-9.8.7.zip: FAILED' }</pre>\n"
+        "<p>If <code>shasum</code> is not found, write <code>sha256sum</code> in place of <code>shasum -a 256</code>."
+        "</p>\n"
         "<p><strong>OK</strong> after the file name: the download is good.</p>\n"
-        "<p><strong>FAILED</strong>, or an error: do not use the file. Delete the zip and the "
-        "checksum file, download both again, and repeat the check. If it fails again, "
+        "<p><strong>A message that a file or a command was not found</strong>, such as &ldquo;No such file&rdquo;: "
+        "the check did not run. It says nothing about the download, even if you also see FAILED. Make sure that the "
+        "zip and its checksum file are both in the folder where you run the command, with the same names as in the "
+        "command. Then run it again. For a command that was not found, see the line on <code>shasum</code> above. "
+        "If the message stays, delete both files and download them again.</p>\n"
+        "<p><strong>FAILED</strong> without such a message, or any other error: do not use the file. Delete the zip "
+        "and the checksum file, download both again, and repeat the check. If it fails again, "
         '<a href="https://posluns.ca/security/" target="_blank" rel="noopener noreferrer">report it<span class="vh"> '
         "(opens in a new tab)</span></a>.</p>"
     ),
@@ -5758,8 +5875,8 @@ PIN_DATE = "2000-01-02"
 COMMITTED_PREVIEW = json.loads((REPO_ROOT / "site-src/site.json").read_text(encoding="utf-8")).get("preview") is True
 VERIFY_PAGE_PINS = {
     False: {
-        "placeholder": "c429ab927ef5edc81cf315cee416abcdf957b6ea0533dfaee70a8458da126a56",
-        "published": "73987062355a4eef9ca40dd406fb75cdce24b243b39eec6ce65776ee955b1659",
+        "placeholder": "f92b630d8e0f57fe96febc29ac3a3be734969903d493657d3167ae437c063fd4",
+        "published": "8806ad4bbbd42c63f93304b14ff2a171d0801e48a8ab6f7e75d4146847aa20e6",
     },
     True: {"placeholder": None, "published": None},
 }
@@ -6020,14 +6137,14 @@ def check_committed_render(failures: list[str]) -> int:
     return len(cases)
 
 
-# The footer signature of baseline 1.20.0 and the licence page in the fleet model form (the owner ruling of
+# The footer signature of baseline 1.21.0 and the licence page in the fleet model form (the owner ruling of
 # 2026-12-14, which makes the opfiles licence page the model for every site licence page; section 7.16 of baseline
 # 1.20.0 names the same ruling and the same model page), as check_licence_page_and_signature reads them.
 # The generator holds the signature as 3 whole literals. LICENCE_SIGNATURE holds the second of them whole, then the
 # third, less its closing </a></div> tags, split into 3 adjacent literals around the at sign; it leaves out the
 # first, which opens the tile and the link.
 LICENCE_SIGNATURE = (
-    'aria-label="A Jeff at Posluns dot ca project: posluns.ca (opens in a new tab)"><span class="pre">A </span>'
+    'aria-label="A jeff@posluns.ca Project: posluns.ca (opens in a new tab)"><span class="pre">A </span>'
     'jeff<span class="gold">' '@' '</span>posluns<span class="gold">.ca</span><span class="post"> Project</span>'
 )
 # The policy callout of the fleet model, word for word the owner text of 2026-12-09 17:34 EST, as the model page
@@ -6049,7 +6166,7 @@ LICENCE_CALLOUT = (
 # states the licence and follows the fleet model (the Home link below the bar, heading, callout, the licence section
 # with its scope sentence, the Parts section and the closing line, with no summary of what the licence permits), replace the digest in the same commit as the change,
 # and name the update in the pull request description.
-LICENCE_PAGE_SHA256S = {False: "5839ccfc94d1efc04e47126409786f006fe13c43d7436a9e97b2f9a61b6f1eff", True: None}
+LICENCE_PAGE_SHA256S = {False: "51e4c763995a40a5851f0311150bc1b10196618843be1de8f82462efd5be127d", True: None}
 LICENCE_PAGE_SHA256 = LICENCE_PAGE_SHA256S[COMMITTED_PREVIEW]
 LICENCE_ABSENT = ("CC" "0", "public " "domain", "The shared site template files", "What you may do")
 # The end of the page's scope sentence with the first word of the sentence after it, which the page source holds
@@ -6093,7 +6210,7 @@ def licence_page_problems(root: Path, out: Path) -> list[str]:
 
 
 def check_licence_page_and_signature(failures: list[str]) -> int:
-    """The footer signature of baseline 1.20.0 and the licence page in the fleet model form (the owner ruling of
+    """The footer signature of baseline 1.21.0 and the licence page in the fleet model form (the owner ruling of
     2026-12-14, which baseline 1.20.0 section 7.16 names with the same model page), both built from the fixture root
     by a copy of the generator, into a scratch output. The home page's signature tile carries the lower-case visible text of the
     reference markup, with its spans and aria-label; license/index.html holds the owner's policy callout
@@ -6134,8 +6251,8 @@ def check_licence_page_and_signature(failures: list[str]) -> int:
         ("the Home link below the bar removed", "site-src/pages/license.html",
          '<p class="up"><a href="{{base}}">Home</a></p>\n', "", "is not the pinned page"),
         ("the scope sentence of the earlier page restored", "site-src/pages/license.html",
-         "CleanLanguage's own content and code, and those of its site, are licensed under the Apache License 2.0, "
-         "except the parts listed below. The shared site template that the site is built on is not covered by this "
+         "These are under the Apache License 2.0: CleanLanguage's own content and code, and those of its site. "
+         "The shared site template that the site is built on is not covered by this "
          "statement. Read ", "CleanLanguage is published under the Apache License 2.0. Read ",
          "is not the pinned page"),
         ("the callout bytes changed", "site-src/pages/license.html", "prefer to publish openly.",
@@ -8234,6 +8351,7 @@ def main() -> int:
     ran += check_home_tiles(failures)
     ran += check_stated_count(failures)
     ran += check_footer(failures)
+    ran += check_own_card(failures)
     ran += check_favicon(failures)
     ran += check_logo_set(failures)
     ran += check_release_flip(failures)

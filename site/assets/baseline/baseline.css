@@ -1,4 +1,4 @@
-/* baseline.css 1.20.0: the shared stylesheet of the sites that use this template (the Atrium direction).
+/* baseline.css 1.21.0: the shared stylesheet of the sites that use this template (the Atrium direction).
    Newsreader for text and headings, Public Sans for labels and navigation, JetBrains Mono for code,
    Dancing Script for the signature; the fonts are declared in fonts.css.
    Scale: perfect fourth (1.333) on a 1.1875rem base. From 1.17.0, H2 sections and adjacent bands gain separator
@@ -206,6 +206,19 @@ a:hover { color: var(--link-hover); text-decoration-color: currentColor; }
 .hero .lbl.gold { color: var(--gold); }
 .hero-art { grid-area: art; align-self: center; justify-self: end; width: 100%; aspect-ratio: 1; display: grid; place-items: center; background: radial-gradient(closest-side, var(--glow) 0%, var(--glow) 38%, transparent 100%); animation: field-in 400ms ease-out both; }
 .hero-art img { width: 84%; height: auto; display: block; }
+/* From 1.21.0 the drawing starts level with the first line of the text (before, the logo stood beside the middle of the
+   text). An empty margin stands above the drawing: 8% of the logo's field, and in the picture, which is 84% as high as
+   the field, the share --logo-top, measured for each logo. The 0.25rem are the space above the capitals of the first
+   line. The field reaches up to the page links there: it takes no clicks, and on a page with this logo the top bar stands
+   above it, so its glow does not lie over the words. At 600 px and below nothing changes. */
+.hero-art { --logo-top: 0.115; }
+.site-opfiles .hero-art { --logo-top: 0.139; } .site-auditthis .hero-art { --logo-top: 0.084; } .site-cleanlanguage .hero-art { --logo-top: 0.088; }
+.site-aiqt .hero-art { --logo-top: 0.092; } .site-grclibrary .hero-art { --logo-top: 0.193; } .site-nodekeeper .hero-art { --logo-top: 0.178; }
+@media (min-width: 601px) {
+  body:has(.hero-art) .mast { z-index: 1; }
+  .hero { align-items: start; }
+  .hero-art { align-self: start; transform: translateY(calc(0.25rem - 8% - 84% * var(--logo-top))); pointer-events: none; }
+}
 @keyframes field-in { from { opacity: 0; } to { opacity: 1; } }
 /* The statement sits on 1 line whenever it fits the text column at 2.6rem or more (--sw is the statement's
    1-line width in em, measured per site and scheme); the size scales between the floor and 5rem to achieve that. Below
@@ -215,7 +228,7 @@ a:hover { color: var(--link-hover); text-decoration-color: currentColor; }
 .statement em { font-style: italic; font-weight: 300; color: var(--statement-em-fg); white-space: nowrap; }
 .site-secureconfig .statement { --sw: 13.712; } .site-opfiles .statement { --sw: 15.070; } .site-auditthis .statement { --sw: 12.562; }
 .site-cleanlanguage .statement { --sw: 12.824; } .site-aiqt .statement { --sw: 19.868; } .site-grclibrary .statement { --sw: 13.069; }
-/* The dark widths apply in system dark mode (sites never set data-scheme) and under a forced dark scheme. */
+/* The dark widths apply in system dark mode (no page sets data-scheme in its markup) and under a forced dark scheme. */
 @media (prefers-color-scheme: dark) {
   .site-secureconfig:not([data-scheme="light"]) .statement { --sw: 14.612; } .site-opfiles:not([data-scheme="light"]) .statement { --sw: 16.070; } .site-auditthis:not([data-scheme="light"]) .statement { --sw: 13.337; }
   .site-cleanlanguage:not([data-scheme="light"]) .statement { --sw: 13.724; } .site-aiqt:not([data-scheme="light"]) .statement { --sw: 21.218; } .site-grclibrary:not([data-scheme="light"]) .statement { --sw: 13.894; }
@@ -223,7 +236,7 @@ a:hover { color: var(--link-hover); text-decoration-color: currentColor; }
 .site-secureconfig[data-scheme="dark"] .statement { --sw: 14.612; } .site-opfiles[data-scheme="dark"] .statement { --sw: 16.070; } .site-auditthis[data-scheme="dark"] .statement { --sw: 13.337; }
 .site-cleanlanguage[data-scheme="dark"] .statement { --sw: 13.724; } .site-aiqt[data-scheme="dark"] .statement { --sw: 21.218; } .site-grclibrary[data-scheme="dark"] .statement { --sw: 13.894; }
 .hero .intro { grid-area: intro; font-size: clamp(1.35rem, 1.35vw, 1.8rem); line-height: 1.5; margin: 0 0 1.4rem; }
-.hero .intro .ordering { font-size: 1.2rem; margin: 0.6rem 0 0; }
+.hero .intro .ordering { margin: 0.6rem 0 0; }
 .lead { font-size: 1.333rem; line-height: 1.5; margin: 0 0 2rem; }
 .start { grid-area: start; justify-self: start; display: inline-flex; align-items: baseline; gap: 1rem; font: 500 0.78rem/1 "Public Sans", system-ui, sans-serif; letter-spacing: 0.18em; text-transform: uppercase; color: var(--text); text-decoration: none; border-bottom: 2px solid var(--brand); padding: 0.4rem 0 0.55rem; }
 .start:hover { color: var(--text); }
@@ -631,17 +644,11 @@ dl.record:not(.entry-card) + p:where(:not(.lbl)), dl.record:not(.entry-card) + u
 :is(.doc, .doc > section, .doc > article) > :where(dl.record:not(.entry-card)) + h2 { margin-top: max(0px, min(var(--para-gap, 1.1rem), 1.1rem)); }
 /* Entry card (from 1.17.3, prepared as 1.17.1): a record list in a card, for disclosure entries,
    on the card-grid tokens, so each theme reads the colours from its own palette. The card carries its own text
-   colour, and inside a dark band its links keep the page's link, hover and focus colours, and its .lbl and .meta
-   lines keep the card's muted colour, because the card paints the raised surface, not the band: the band's
-   inverted colours would sit on it unreadably. From 1.17.3 the card's h2 and h3 read --heading-fg, as every
-   heading on a raised card surface does (as prepared for 1.17.1 and 1.17.2, they kept the card's --text inside a dark band). The gate
+   colour. Inside a dark band everything in it looks as in a card on the page, because the card paints the raised
+   surface, not the band: the band's inverted colours would sit on it unreadably. From 1.21.0 the rules of the band
+   end at the card (Bands, below); before, rules here gave some of the page's colours back. The gate
    checks --text, --text-muted, --link and --heading-fg on --box-bg (check_palette.py, COMPONENT_PAIRS). */
 dl.record.entry-card { padding: 1.1rem 1.2rem; margin: 0.4rem 0 1.6rem; color: var(--text); background: var(--box-bg); border: 1px solid var(--box-border); border-radius: 0.5rem; }
-.band-dark dl.record.entry-card a { color: var(--link); }
-.band-dark dl.record.entry-card a:hover { color: var(--link-hover); }
-.band-dark dl.record.entry-card a:focus-visible { outline-color: var(--focus); }
-.band-dark dl.record.entry-card :is(h2, h3) { color: var(--heading-fg, var(--text)); }
-.band-dark dl.record.entry-card :is(.lbl, .meta) { color: var(--text-muted); }
 
 /* Before and after */
 .pair { display: grid; grid-template-columns: 1fr; gap: 1rem; margin: 0.4rem 0 1.6rem; }
@@ -724,8 +731,8 @@ dl.record.entry-card { padding: 1.1rem 1.2rem; margin: 0.4rem 0 1.6rem; color: v
 .chips [aria-pressed="true"], .chips [aria-current="true"] { color: var(--chip-pressed-fg); border-color: var(--chip-pressed-border); box-shadow: inset 0 0 0 1px var(--chip-pressed-border); }
 .plan li[hidden] { display: none; }
 /* A chip that would show no documents (from 1.7.0, search.js with data-filter-empty="disable"): aria-disabled="true",
-   still focusable. A dashed border in place of the solid one and the not-allowed cursor, with no hover change; the
-   text and border keep the chip's colours (--text-muted, --rule-strong), with no fading and no transition. */
+   still focusable. A dashed border in place of the solid one, the word struck through and the not-allowed cursor,
+   with no hover change; the colours are the --chip-unavailable-* tokens at the top of this file. */
 .chips a[aria-disabled="true"], .chips button[aria-disabled="true"] { color: var(--chip-unavailable-fg); background: var(--chip-unavailable-bg); border-color: var(--chip-unavailable-border); border-style: dashed; cursor: not-allowed; text-decoration: line-through; text-decoration-thickness: 1px; }
 .chips [aria-disabled="true"] .n { display: inline-block; text-decoration: none; }
 .chips a[aria-disabled="true"]:hover, .chips button[aria-disabled="true"]:hover { color: var(--chip-unavailable-fg); background: var(--chip-unavailable-bg); border-color: var(--chip-unavailable-border); }
@@ -778,8 +785,9 @@ dl.record.entry-card { padding: 1.1rem 1.2rem; margin: 0.4rem 0 1.6rem; color: v
    direct child of <main> and holds its own .wrap: <section class="band band-tint"><div class="wrap">...</div></section>.
    .band is plain (the page background), .band-tint sits on --band-tint-bg (by default --surface-sunken), and
    .band-dark inverts the colours: in light mode --text becomes the ground and --bg the text, in dark mode the band
-   sits below the page on --surface-sunken in the page's own colours. A dark band holds headings, paragraphs, lists and
-   links only; its colours are component tokens the palette gate checks on every site.
+   sits below the page on --surface-sunken in the page's own colours. What may stand
+   directly on a dark band is a closed list from 1.21.0 (specification, section 7.37). The
+   band's colours are component tokens the palette gate checks on every site.
    Colours a site may set in site-palette.css with no template change (from 1.11.0), each checked
    by the palette gate: the bands (--band-tint-bg, --band-dark-* except --band-dark-heading, which from 1.17.3 is
    fixed fleet branding), the banner frame (--banner-from, --banner-to), the before-and-after
@@ -791,34 +799,60 @@ dl.record.entry-card { padding: 1.1rem 1.2rem; margin: 0.4rem 0 1.6rem; color: v
 /* From 1.17.0 a hairline separates adjacent bands, so each full-width section is bounded, not only spaced. */
 .band + .band { border-top: 1px solid var(--rule); }
 .band-tint { background: var(--band-tint-bg); }
+/* From 1.21.0 the colours of a dark band are for the screen only. On paper the band prints as a plain band, dark words on
+   the paper, whether the reader prints backgrounds or not. Before, its words printed pale on white without them. */
+@media screen {
 .band-dark { background: var(--band-dark-bg); color: var(--band-dark-fg); }
+/* From 1.21.0 every rule for what stands on a dark band ends at a part that paints a ground of its own: an entry card, the
+   view of a source view, the line "About this project", a block of code (pre, .code) and inline code. In them the page's own
+   rules hold. The guard that says so,
+   :where(:not(:is(...) *)), adds no weight. Whoever adds a rule for a dark band gives it the same guard. */
 /* From 1.17.3 every heading level a dark band can carry keeps the band's own heading ink: h1 and .doc h4 join
    h2 and h3 (through 1.17.0 only h2 and h3 were recoloured, the levels section 7.37 allows a
-   dark band, so an h1 or .doc h4 there fell back to the band's body colour). The entry-card rule above, with
-   higher specificity, keeps a card's h2 and h3 on --heading-fg over the card's own raised surface. */
-.band-dark :is(h1, h2, h3), .doc h4:is(.band-dark *) { color: var(--band-dark-heading, #fff); }
-/* From 1.17.3 a source view's h4 inside a dark band keeps --heading-fg: the view paints --surface-raised, not the
-   band, so the band's heading ink would sit on it unreadably (1.70:1 for aiqt in light mode). The band rule above
-   ties with the source-view rule and comes later, so this rule names the view and outweighs it. A region label
+   dark band, so an h1 or .doc h4 there fell back to the band's body colour). A region label
    inside a dark band takes the band's heading ink, as the band's other headings do. */
-.band-dark .srcview .view h4 { color: var(--heading-fg, var(--text)); }
-.band-dark .region > .lbl { color: var(--band-dark-heading, #fff); }
-.band-dark .lbl, .band-dark .meta { color: var(--band-dark-fg); }
-.band-dark a { color: var(--band-dark-link); }
-.band-dark a:focus-visible { outline-color: var(--band-dark-focus); }
+.band-dark :is(h1, h2, h3):where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *)), .doc h4:is(.band-dark *):where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *)) { color: var(--band-dark-heading, #fff); }
+.band-dark .region > .lbl:where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *)) { color: var(--band-dark-heading, #fff); }
+.band-dark :is(.lbl, .meta):where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *)) { color: var(--band-dark-fg); }
+.band-dark a:where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *)) { color: var(--band-dark-link); }
+.band-dark a:where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *)):focus-visible { outline-color: var(--band-dark-focus); }
+/* From 1.21.0 the view of a source view starts from the page's text colour, as the entry card does. */
+.band-dark .srcview .view { color: var(--text); }
+}
+/* From 1.21.0, in light mode only, for the parts that the list in section 7.37 of the specification allows on a dark band: inline
+   code keeps the page's text colour on its own ground; the entries of a .plan index with their numbers and small lines, the arrow
+   of a start link and the numbers of lists and steps take the band's text colour; a button, and a link in a label or in an index
+   and a start link under the pointer, take the band's link colour. Before, these had as little as 1.00 to 1 on their ground, now
+   4.5 to 1 or more in every palette (measured). In dark mode the page's own colours can be read on the band, and stay. The rules
+   stand twice: for a light device on which nobody has chosen, and for the light mode that a reader has chosen. Change both. */
+@media screen and (prefers-color-scheme: light) {
+:where(:root:not([data-scheme="dark"])) .band-dark code:where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *)) { color: var(--text); }
+:where(:root:not([data-scheme="dark"])) .band-dark :is(.plan li :is(a, .n, .t, small), .start .arrow):where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *)) { color: var(--band-dark-fg); }
+:where(:root:not([data-scheme="dark"])) .band-dark .btn:where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *)) { color: var(--band-dark-link); border-color: currentcolor; }
+:where(:root:not([data-scheme="dark"])) .band-dark :is(ol.num > li, .steps li):where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *))::before { color: var(--band-dark-fg); }
+:where(:root:not([data-scheme="dark"])) .band-dark :is(.plan li a, .lbl a, .start, .btn):where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *)):hover { color: var(--band-dark-link); }
+}
+@media screen {
+:where(:root[data-scheme="light"]) .band-dark code:where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *)) { color: var(--text); }
+:where(:root[data-scheme="light"]) .band-dark :is(.plan li :is(a, .n, .t, small), .start .arrow):where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *)) { color: var(--band-dark-fg); }
+:where(:root[data-scheme="light"]) .band-dark .btn:where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *)) { color: var(--band-dark-link); border-color: currentcolor; }
+:where(:root[data-scheme="light"]) .band-dark :is(ol.num > li, .steps li):where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *))::before { color: var(--band-dark-fg); }
+:where(:root[data-scheme="light"]) .band-dark :is(.plan li a, .lbl a, .start, .btn):where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *)):hover { color: var(--band-dark-link); }
+}
+@media print { .band-dark :is(h1, h2, h3):where(:not(.banner-text *)), .doc h4:is(.band-dark *) { color: var(--heading-fg, var(--text)); } }
 /* From 1.11.3 the h2 and h3 headings of plain and tinted bands
    read --heading-fg. From 1.17.3 every page title and section heading reads it: h1, h2, h3 and
-   .doc h4, on plain pages, on plain and tinted bands and on the raised card surfaces (.boxes h3, the entry card
-   and the source view's h4, each named in its own rule), in the gold every site block of palettes.css declares
+   .doc h4, on plain pages, on plain and tinted bands and on the raised card surfaces (.boxes h3 and the source
+   view's h4, each named in its own rule, and the entry card), in the gold every site block of palettes.css declares
    (one pair for every site), distinct from body text. :where() keeps the specificity at
    zero, so every deliberate heading colour still wins the cascade. The two guards defer to explicit rules
    elsewhere: the :not(.band-dark *) guard leaves every heading of a dark band (h1, h2, h3 and .doc h4) to the
-   .band-dark rules above, which set --band-dark-heading, the band's own gate-checked ink, while the entry-card
-   rule keeps a card's h2 and h3 on --heading-fg over the card's own surface; the :not(.banner-text *) guard leaves
+   .band-dark rules above, which set --band-dark-heading, the band's own gate-checked ink, but for the headings in an
+   entry card or in the view of a source view, which stand on a ground of their own; the :not(.banner-text *) guard leaves
    the banner title to the banner rules below, which set it on the --banner-scrim backing in --banner-ink over the
    picture (gate-checked, section 7.36, in every variant, .banner-fill included) and to --heading-fg on the narrow
    layout's --surface-raised panel. */
-:where(h1, h2, h3, .doc h4):where(:not(.band-dark *)):where(:not(.banner-text *)) { color: var(--heading-fg, var(--text)); }
+:where(h1, h2, h3, .doc h4):where(:not(.band-dark *), :is(dl.record.entry-card, .srcview .view) *):where(:not(.banner-text *)) { color: var(--heading-fg, var(--text)); }
 /* Clear space above section headings. The :where() rules give a heading in ordinary flow,
    outside a document grid, at least a 1.5rem top margin and never less than the browser's own (the rule must
    never reduce a larger margin): max() keeps the default 0.83em of an h2 and 1em of an h3 where
@@ -865,9 +899,20 @@ dl.record.entry-card { padding: 1.1rem 1.2rem; margin: 0.4rem 0 1.6rem; color: v
    not fit side by side. */
 .choices .oneline { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0 0 0.5rem; padding: 0.55rem 0.9rem; font-size: clamp(0.7rem, calc((100cqw - 1.8rem) / 24.2), 0.84rem); }
 .choices .oneline .copy { position: static; margin-left: auto; }
-/* A text to paste: it scrolls inside its box, and its copy button stands under it. */
+/* A text to paste: it scrolls inside its box, and its copy button stands under it. From 1.21.0 the box shows 12 whole
+   lines (12 x the line height of 1.4; 15rem cut the 13th line), and a shadow at its lower edge says that more text
+   follows. It is the device of the tables: the second gradient is the shadow and stays at the edge of the box; the
+   first has the colour of the box, moves with the text and covers the shadow at the end of the text. It is 1 line
+   high, so the shadow stays until the last line comes into view, and it reaches 1 px below the text, because the
+   browser rounds the 2 layers to whole pixels in different ways, which left a thin line. The margin and the padding of 0.9rem let the shadow
+   reach both sides of the box; the text stays where it was. No script. Not on paper, where the whole text prints. */
 .choices .asktext { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 0.6rem; margin: 0; padding: 0.8rem 0.9rem; font-size: 0.84rem; }
-.choices .asktext code { display: block; max-height: 15rem; overflow-y: auto; }
+.choices .asktext code { display: block; max-height: calc(12 * 1.4em); overflow-y: auto; }
+@media screen {
+  .choices .asktext code { margin-inline: -0.9rem; padding-inline: 0.9rem; border-radius: 0; background:
+    linear-gradient(0deg, var(--code-bg) 85%, transparent) left 0 bottom -1px / 100% calc(1.4em + 1px) no-repeat local,
+    linear-gradient(0deg, color-mix(in srgb, var(--rule-strong) 40%, transparent), transparent) bottom / 100% 1.15em no-repeat scroll; }
+}
 .choices .asktext .copy { position: static; align-self: flex-end; }
 .choices .btn.inline { flex: 1 0 auto; display: flex; align-items: center; justify-content: center; min-height: 4.5rem; margin: 0; padding: 1rem 1.2rem; border-color: var(--accent); border-radius: 0.5rem; background: var(--accent); color: var(--on-accent); font-size: 1.15rem; font-weight: 600; line-height: 1.3; letter-spacing: 0; text-transform: none; text-align: center; }
 .choices .btn.inline:hover { background: var(--text); border-color: var(--text); color: var(--bg); }
@@ -886,10 +931,10 @@ dl.record.entry-card { padding: 1.1rem 1.2rem; margin: 0.4rem 0 1.6rem; color: v
        <div class="banner-text"><h1>Title</h1><p class="banner-tagline">Tagline</p></div></header>
    The picture is framed by a band in --banner-from and --banner-to (component tokens, by default the site's --brand
    and --accent; a site may set its own in site-palette.css). The text sits over the picture in the third that
-   data-text names (start by default). From 1.17.3 (the heading rule allows no banner exception)
-   the title and the tagline each sit on a solid --banner-scrim backing, the title in --banner-ink (from 1.17.3 the
-   pale gold #d8c384, one value for every site, declared in every site block of palettes.css; this file declares
-   no value for it, and the title's colour declaration falls back
+   data-text names (start by default). From 1.17.3 (on every site; from 1.20.1 an approved title area may
+   differ, SPECIFICATION.md section 4, item 4) the title and the tagline each sit on a solid --banner-scrim
+   backing, the title in --banner-ink (from 1.17.3 the pale gold #d8c384, one value for every site,
+   declared in every site block of palettes.css; this file declares no value for it, and the title's colour declaration falls back
    to #fff, var(--banner-ink, #fff)) and the tagline in --banner-tagline, a softer,
    still readable tint, so the title is visibly distinct from the tagline by colour as well as by scale and weight
    (800 at up to 4.6rem against 600 at up to 1.6rem), in both schemes. The gate checks each ink at 4.5:1 on
@@ -911,11 +956,13 @@ dl.record.entry-card { padding: 1.1rem 1.2rem; margin: 0.4rem 0 1.6rem; color: v
 .banner-text :is(h1, h2) { margin: 0; font: 800 clamp(2.2rem, 6vw, 4.6rem)/1.02 "Public Sans", system-ui, sans-serif; letter-spacing: -0.02em; }
 /* From 1.17.3 the wide layout's title and tagline sit on the --banner-scrim backing: the title in --banner-ink,
    the tagline in --banner-tagline, each gate-checked at 4.5:1 on the backing, so both read on any picture, and
-   the title is visibly distinct from the tagline by colour. The rule reaches every banner variant: through 1.17.0
+   the title is visibly distinct from the tagline by colour. The rule reaches every banner variant but an
+   approved title area (SPECIFICATION.md section 4, item 4): through 1.17.0
    .banner-fill (vendorreplies.ai's look) filled the title with the frame's gradient over the bare picture, a
    ground the gate cannot check and one a permitted --banner-from and --banner-to override could paint in the
    tagline's own colour, so from 1.17.3 the filled title takes the same checked --banner-ink on the same backing
-   and the class stays as an accepted no-op. :where() keeps the title rule at the specificity of
+   and the class stays as an accepted no-op; vendorreplies.ai keeps its approved title area in its own site.css
+   (section 4, item 4). :where() keeps the title rule at the specificity of
    .banner-text :is(h1, h2), so the narrow-layout rules below still win. width: fit-content shrinks each backing to its
    text, placed by the flex alignment that data-text sets. */
 :where(.banner) .banner-text :is(h1, h2) { width: fit-content; padding: 0.12em 0.45em; border-radius: 0.45rem; background: var(--banner-scrim); }
@@ -936,8 +983,8 @@ dl.record.entry-card { padding: 1.1rem 1.2rem; margin: 0.4rem 0 1.6rem; color: v
    stage A (>= 1160 px of content width, from 1.11.1; >= 1500 in 1.11.0; >= 1400 until 1.10.0) names shown, the 3 marks
    grouped beside the signature, the signature without "A" and "Project" below 1240; stage C (< 1160) names visually
    hidden, equal tiles that shrink to fit; the signature shrinks below 750,
-   loses "A" and "Project" below 650, and shrinks again below 450. Below 600 the marks and the signature drop to a
-   second line under the grey band (phones). The bar is contiguous: no gaps between tiles. */
+   loses "A" and "Project" below 650, and scales again below 600. Below 600 the marks and the signature drop to a
+   second line under the grey band (phones), where "A" and "Project" are back from 420 up. The bar is contiguous: no gaps between tiles. */
 .family { padding: 1.6rem var(--pad) 2.2rem; font: 400 0.9rem/1.4 "Public Sans", system-ui, sans-serif; color: var(--text-muted); container: footer / inline-size; }
 .site-secureconfig .family { --tail-from: var(--rainbow-6); } .site-opfiles .family { --tail-from: var(--rainbow-1); } .site-auditthis .family { --tail-from: var(--rainbow-2); }
 .site-cleanlanguage .family { --tail-from: var(--rainbow-3); } .site-aiqt .family { --tail-from: var(--rainbow-4); } .site-grclibrary .family { --tail-from: var(--rainbow-5); }
@@ -958,7 +1005,7 @@ dl.record.entry-card { padding: 1.1rem 1.2rem; margin: 0.4rem 0 1.6rem; color: v
 .family .slice-5:first-child { background: linear-gradient(90deg, var(--rainbow-5) 0%, var(--rainbow-5) 80%, var(--rainbow-join-5) 100%); } .family .slice-5:last-child { background: linear-gradient(90deg, var(--rainbow-join-4) 0%, var(--rainbow-5) 20%, var(--rainbow-5) 100%); }
 .family .slice-6:first-child { background: linear-gradient(90deg, var(--rainbow-6) 0%, var(--rainbow-6) 80%, var(--rainbow-join-6) 100%); } .family .slice-6:last-child { background: linear-gradient(90deg, var(--rainbow-join-5) 0%, var(--rainbow-6) 20%, var(--rainbow-6) 100%); }
 /* The seventh card (from 1.11.0): vendorreplies.ai, <li class="slice slice-vr">, is always the last
-   project card, after the 6 rotated rainbow cards, on every site including its own. Its band is CONAN's silver: the
+   project card, after the 6 rotated rainbow cards, on every site including its own. Its band is the silver of armour: the
    last rainbow card fades into it, it carries a highlight, and the grey tail starts from it. The :has() rules need
    Chromium 105, Safari 15.4 or Firefox 121; an older browser keeps the 1.10.0 colours, with the seventh card's band in
    plain silver. */
@@ -977,7 +1024,7 @@ dl.record.entry-card { padding: 1.1rem 1.2rem; margin: 0.4rem 0 1.6rem; color: v
 .family .card .tld { color: var(--gold); }
 /* The current site's tile carries the gold line under its whole width at every stage (from 1.11.1;
    until 1.11.0 a 2 px line under the name alone while the names showed). */
-.family .card[aria-current="page"] { box-shadow: inset 0 -3px 0 var(--gold-rule); }
+.family .card[aria-current] { box-shadow: inset 0 -3px 0 var(--gold-rule); }
 .family .tail .card { width: var(--tile); justify-content: center; padding: 0.3rem; }
 .family .tail .card img { width: var(--mark); height: var(--mark); object-fit: contain; }
 .sig { margin: 0; font: 400 1.5rem/1 "Dancing Script", cursive; color: var(--silver); white-space: nowrap; }
@@ -987,7 +1034,7 @@ dl.record.entry-card { padding: 1.1rem 1.2rem; margin: 0.4rem 0 1.6rem; color: v
 /* Stage B (1.0.0 to 1.10.0: names kept at scaled sizes from 1040 to 1399 px) is removed in 1.11.0: 7 names clip at
    every scaled size below 1493 px of content width. From 1.11.1 the bar is compact (2.75rem tiles, so every target stays
    44 px tall; 1.9rem logos; 0.85rem names) and stage A starts at 1160 px, which a 1280 px window gives even with a
-   scroll bar (owner, 2026-11-06: names on desktop screens from 1280 px). From 1.15.1 the 3 marks are
+   scroll bar, so that desktop screens from 1280 px show the names. From 1.15.1 the 3 marks are
    var(--mark) at every stage (measured for 1.15.1: the names fit from a 1125 px footer, 34 px to spare at the
    1159 px threshold). In stage A the 3 marks sit close together
    beside the signature under 1 band that fades from the last project card's colour to grey, and the signature drops
@@ -1010,7 +1057,7 @@ dl.record.entry-card { padding: 1.1rem 1.2rem; margin: 0.4rem 0 1.6rem; color: v
   .family .slice, .family .tail .tile { flex: 1 1 0; }
   .family .card { justify-content: center; padding: 0.3rem 0.2rem; gap: 0; }
   .family .cards .cname { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; }
-  .family .card[aria-current="page"] { box-shadow: inset 0 -3px 0 var(--gold-rule); }
+  .family .card[aria-current] { box-shadow: inset 0 -3px 0 var(--gold-rule); }
   .family .cards .card img { width: 100%; max-width: var(--tile-logo); height: auto; aspect-ratio: 1 / 1; }
   .family .tail .card { width: auto; padding: 0.3rem 0.2rem; }
   .family .tail .card img { width: 72%; max-width: var(--mark); height: auto; aspect-ratio: 1 / 1; }
@@ -1018,7 +1065,6 @@ dl.record.entry-card { padding: 1.1rem 1.2rem; margin: 0.4rem 0 1.6rem; color: v
 }
 @container footer (max-width: 749px) { .family .sig { font-size: clamp(1.05rem, 7.2cqw - 30px, 1.5rem); } }
 @container footer (max-width: 649px) { .family .sig .pre, .family .sig .post { display: none; } .family .sig { padding: 0 0.4rem; } }
-@container footer (max-width: 449px) { .family .sig { font-size: clamp(0.85rem, 4.6cqw - 4px, 1.05rem); padding: 0 0.3rem; } .family .card { padding: 0.3rem 0.1rem; } }
 /* Phones (< 600 px of content width): the 3 marks and the signature drop to a second line, under a solid grey
    band that separates them from the project cards; logos and marks return to full size. */
 @container footer (max-width: 599px) {
@@ -1097,6 +1143,30 @@ hr.space { border: 0; margin: 0; height: 2.4rem; }
 .entries:has(li:nth-child(5)) .d { font-size: 0.95rem; }
 .entries a:hover { border-color: var(--rule-strong); }
 .entries a:hover .t { color: var(--link-hover); }
+/* On a dark band (from 1.20.1) the text of the cards takes the band's own colours, because those of the page are too weak
+   there. Not on paper, where the band has no ground (Bands, above). */
+@media screen {
+  :where(.band-dark) .entries .t:where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *)) { color: var(--band-dark-heading, #fff); }
+  :where(.band-dark) .entries :is(.n, .d):where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *)) { color: var(--band-dark-fg); }
+  :where(.band-dark) .entries a:hover .t:where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *)) { color: var(--band-dark-link); }
+}
+/* The card under the pointer, or with the keyboard's focus, lights up (from 1.21.0): a gold edge, a ground with 15% gold, and
+   a lift of 2px. Its description and facts take the text colour, because the muted one is too weak on that ground in light mode. On a dark band
+   the gold and the colours are the band's own. Nothing on paper or in forced colours, and no lift for a reader who asks for less motion.
+   An empty box below the lifted card holds the pointer: without it the card would leave a pointer at its lower edge, fall back and rise again. */
+@media screen and (forced-colors: none) {
+  .entries a:is(:hover, :focus-visible) { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 15%, transparent); }
+  .entries a:is(:hover, :focus-visible) .t { color: var(--link-hover); }
+  .entries a:is(:hover, :focus-visible) :is(.n, .d) { color: var(--text); }
+  :where(.band-dark) .entries a:is(:hover, :focus-visible):where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *)) { border-color: var(--band-dark-heading, #fff); background: color-mix(in srgb, var(--band-dark-heading, #fff) 15%, transparent); }
+  :where(.band-dark) .entries a:is(:hover, :focus-visible) .t:where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *)) { color: var(--band-dark-link); }
+  :where(.band-dark) .entries a:is(:hover, :focus-visible) :is(.n, .d):where(:not(:is(dl.record.entry-card, .srcview .view, .region .about, pre, code, .code) *)) { color: var(--band-dark-fg); }
+}
+@media screen and (forced-colors: none) and (prefers-reduced-motion: no-preference) {
+  .entries a { transition: border-color 0.15s, background-color 0.15s, transform 0.15s; }
+  .entries a:is(:hover, :focus-visible) { transform: translateY(-2px); }
+  .entries a:is(:hover, :focus-visible)::after { content: ""; position: absolute; inset: 100% 0 auto; height: 3px; }
+}
 /* A paragraph straight after the list keeps its distance from the cards, at every width. */
 .entries:has(+ p) { margin-bottom: 1.4rem; }
 
@@ -1125,7 +1195,7 @@ hr.space { border: 0; margin: 0; height: 2.4rem; }
    so no meaning depends on colour (WCAG 2.2, 1.4.1). Markup: <span class="accent">28</span>. */
 span.accent { color: var(--accent); font-variant-numeric: lining-nums; }
 
-/* Warm ink (1.11.2, requested by vendorreplies.ai): as span.accent, in the component token --ink-warm
+/* Warm ink (1.11.2): as span.accent, in the component token --ink-warm
    (section 6.4), which a site may override in its site-palette.css; tools/check_palette.py holds it at
    4.5:1 as text on every surface and tint it lists. Emphasis only: the sentence reads the same without
    it (WCAG 2.2, 1.4.1). Markup: <span class="warm">28</span>. */
@@ -1305,7 +1375,7 @@ mark.marker { color: inherit; padding: 0 0.08em; background: linear-gradient(tra
   /* From 1.20.0 a long prompt prints whole: on paper nothing scrolls. */
   .prompt-block { max-height: none; overflow: visible; }
   .navmenu-panel { display: none; }
-  .navmenu > summary::after { content: none; }
+  .navmenu > summary::after, .navmenu[open] > summary::after { content: none; }
   .tablewrap, .tablewrap.bounded, .tablewrap:has(> table.sticky) { max-height: none; overflow: visible; }
   table.sticky thead th, table.sticky-col :is(th, td):first-child { position: static; }
   table thead { display: table-header-group; }

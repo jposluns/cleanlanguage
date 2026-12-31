@@ -1,0 +1,43 @@
+Move the site to shared template 1.21.0 (#418)
+
+tools/copy-baseline.py copied baseline 1.21.0 and wrote the pin: 34
+served files and 6 build tool files, with check_palette.py,
+build_card.js and SPECIFICATION.md. Both NOTICE files name 1.21.0, and
+each page names the template files with ?v=1.21.0. No binary file
+changes. The share image is not built anew.
+
+Pages:
+- Every page: the footer card of this site carries aria-current
+  "page" on Home and "true" elsewhere. The signature link has the
+  aria-label of 1.21.0.
+- /install/, /use/, /details/: each box that scrolls round a table
+  has role="region" and an aria-label that names the table.
+- /install/: a project with both CLAUDE.md and AGENTS.md gets the
+  text in both. The hash fold names sha256sum where shasum is
+  missing, and tells a check that did not run from a failed one. The
+  flat zip is not online, so the page has no check for it.
+- /license/: the scope sentence starts "These are under the Apache
+  License 2.0:" and no longer says "except the parts listed below".
+- Home: the link "Set it up in your AI" is gone.
+
+tools/build-site.py: footer() takes the home flag. validate() no
+longer refuses every static aria-current="true": it holds the footer
+card of this site to exactly 1 place in its form for the page, and
+refuses aria-current="true" anywhere else. card_address() adds ?v=
+and the first 12 hex digits of the SHA-256 of the share image to
+og:image and twitter:image, so a changed image gets a new address.
+scripts/card/TAGS.md shows the new address.
+
+tools/check-install-page.py takes role and aria-label on a div, and
+its HEAD_PIN holds the new address of the share image.
+tools/install-page-outline.txt holds the new page, and
+tools/install-page-rules.txt the rules of baseline.css 1.21.0; none
+of the new rules hides or moves content of the install page.
+
+Pins renewed: VERIFY_PAGE_PINS in both states, LICENCE_PAGE_SHA256S,
+LICENCE_SIGNATURE, INSTALL_FOLD, INSTALL_IDS and GATE_SHA256.
+Tests: test-build-site.py gains check_own_card() with 11 cases, and
+its licence flip restores the earlier scope sentence.
+test-install-page.py gains a case for a table box without its name.
+tools/licence-names-allowlist.tsv claims the 2 lines of the new
+SPECIFICATION.md that quote the callout of the licence page.

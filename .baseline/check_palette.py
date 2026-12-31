@@ -18,7 +18,7 @@ independent of --heading-fg) is checked as text (4.5:1) on --band-dark-bg and mu
 --band-dark-fg in OKLab (x 100), so the band's heading is obviously not its text. A palette without its own heading
 colours (palettes.css before 1.17.3, where --heading-fg falls back to var(--text)) fails: replace palettes.css and
 this gate together. Also from 1.17.3 the wide banner's text, in every banner variant (.banner and .banner-fill
-alike; through 1.17.0 a filled title's gradient sat on the bare picture, a ground this gate cannot check), sits on the
+alike, but not an approved title area, SPECIFICATION.md section 4, item 4; through 1.17.0 a filled title's gradient sat on the bare picture, a ground this gate cannot check), sits on the
 --banner-scrim backing: --banner-ink (the title, declared in every site block of palettes.css, one pale gold for
 every site) and --banner-tagline are each checked as text (4.5:1) on --banner-scrim. Each state requires its site's
 --banner-ink in palettes.css, and the resolved ink must be at least 5.0 apart from --text in OKLab (x 100). The
@@ -45,14 +45,22 @@ which from 1.17.3 no site may override; this gate resolves each component token 
 baseline.css also declares the statement's emphasis --statement-em-fg (.statement em), by default var(--accent); a
 site may set it to var(--heading-fg), the heading colour, and the gate checks it as text (4.5:1) on --bg.
 
+From 1.21.0 it also looks in the site's own site.css, for a declaration of a gold ink (FIXED_INKS) and for nothing
+else: the file that --site-css names, or without that option the site.css beside the site palette, if there is one.
+A line says which file was read, or that none was. A site with a site.css and no site palette gives --site-css. An
+@property rule with the name of a gold ink fails too, and so do an @import, a comment that does not end and a name with a backslash directly before "(", also in a comment or a string. A gold
+ink also fails where it changes nothing, in the condition of an @supports or a @container rule or in a selector: this check does not tell these apart. For a site with an approved
+title area of its own (OWN_TITLE_AREA below) the lines on the wide banner are left out, because no visitor sees that
+banner; a value of it that misses its threshold still fails and is still printed.
+
 Usage (from the repository root; Python 3 standard library only, no network):
   python3 .baseline/check_palette.py --site grclibrary \
-      --palettes assets/baseline/palettes.css --site-palette assets/site-palette.css
+      --palettes assets/baseline/palettes.css --site-palette assets/site-palette.css [--site-css assets/site.css]
 --site may be repeated; without it every site in palettes.css is checked. Without --palettes the tool reads
 the palettes.css of the package it sits in (../palettes.css).
 
 Exit status: 0 when every check passes; 1 when any pairing misses its threshold, the states of a scheme disagree, a
-site palette declares a gold ink (FIXED_INKS below), or an input cannot be read or evaluated (the gate fails
+site palette or a site.css declares a gold ink (FIXED_INKS below), or an input cannot be read or evaluated (the gate fails
 closed); 2 for a usage error. site-palette.css may hold only palette tokens (custom properties named in TOKENS,
 RAINBOW, FAMILY or COMPONENT below, except FIXED_INKS) in rules whose selector targets the <html> element; anything
 else is reported as a failure.
@@ -127,10 +135,16 @@ COMPONENT_PAIRS = (
     # callout (--callout-bg). A dark band's headings keep --band-dark-heading, checked on --band-dark-bg above.
     + [("heading-fg", ["bg", "band-tint-bg", "box-bg", "surface-raised", "callout-bg"], 4.5)]
     # from 1.17.3 the wide banner's title (--banner-ink) and tagline (--banner-tagline) sit on the solid
-    # --banner-scrim backing over the picture in every banner variant (.banner and .banner-fill alike), so each
+    # --banner-scrim backing over the picture in every banner variant (.banner and .banner-fill alike; an approved
+    # title area, OWN_TITLE_AREA below, has its own colours, which this gate does not judge), so each
     # is checked as text on that actual backing, with any permitted site override resolved. The checks below
     # also enforce title/tagline separation on both layouts and hold --banner-ink apart from --text.
     + [("banner-ink", ["banner-scrim"], 4.5), ("banner-tagline", ["banner-scrim"], 4.5)])
+# A linked card that is lit (from 1.21.0): each text on every ground where such a card stands, with LIT_SHARE of the gold over it,
+# as baseline.css draws it: (texts, the gold, the grounds).
+LIT_SHARE = 0.15
+LIT_CARDS = [(["link-hover", "text"], "gold", ["bg", "band-tint-bg", "box-bg", "surface-raised", "surface-sunken", "callout-bg"]),
+             (["band-dark-link", "band-dark-fg"], "band-dark-heading", ["band-dark-bg"])]
 FAMILY_PAIRS = [(t, ["bg"], 4.5) for t in ["gold", "silver", "ord-progress", "ord-speed", "ord-cost"]]
 RAINBOW = (["rainbow-%d" % i for i in range(1, 7)] + ["rainbow-join-%d" % i for i in range(1, 7)]
            + ["rainbow-ink-%d" % i for i in range(1, 7)] + ["band-grey"])
@@ -160,10 +174,13 @@ INK_MIN_DISTANCE = 0.05  # 5.0 on the reported OKLab x 100 scale
 DARK_BAND_MIN_DISTANCE = 0.15  # 15.0: a dark band's heading must be obviously not its text
 # Inks whose bundled values must come from the generator's per-site blocks.
 SITE_INKS = ("heading-fg", "banner-ink")
-# The gold inks (from 1.17.3): fixed fleet branding, not site-owned, so a site-palette.css that declares any of them
-# fails, whatever the value.
+# The gold inks (from 1.17.3): fixed fleet branding, not site-owned, so a site-palette.css or a site.css that declares any of
+# them fails, whatever the value.
 FIXED_INKS = ("heading-fg", "banner-ink", "band-dark-heading")
 FIXED_INK_RULING = "every heading ink is gold on every site, and no site may override it"
+# The sites whose title area the owner approved by eye (SPECIFICATION.md section 4, item 4): their visitors do not see
+# the wide banner of the template, so its lines are printed only when they fail.
+OWN_TITLE_AREA = ("vendorreplies",)
 # The 6 states: (device prefers dark, data-scheme attribute or None) and the scheme each shows.
 STATES = [(False, None, "light"), (False, "light", "light"), (True, "light", "light"),
           (True, None, "dark"), (False, "dark", "dark"), (True, "dark", "dark")]
@@ -607,6 +624,15 @@ CSS_ESCAPE = re.compile(r"\\(?:([0-9a-fA-F]{1,6})(?:\r\n|[ \t\n\r\f])?|([^\n\r\f
 HIDDEN_TEXT = re.compile(r"""/\*.*?\*/|"(?:\\.|[^"\\\n\r\f])*"|'(?:\\.|[^'\\\n\r\f])*'""", re.S)
 
 
+# What a declaration in site.css cannot stand in: a comment, a string, and an address without quotes, in which "/*" opens no comment.
+# A string without its closing quote ends with its line. An escaped character comes first and stays: no string begins at \".
+SITE_CSS_HIDDEN = re.compile(r"""\\.|/\*.*?\*/|"(?:\\(?:\r\n|.)|[^"\\\n\r\f])*"?|'(?:\\(?:\r\n|.)|[^'\\\n\r\f])*'?|(?:(?<=<!--)|(?<![\w\x00\x80-\U0010ffff@#-]))(?i:url)\([ \t\n\r\f]*(?!["' \t\n\r\f])(?:\\.|[^)\\])*\)""", re.S)
+# A whole name. One with a backslash directly before "(" can hide where an address begins, so it fails. It is looked for in the text as it is
+# written, comments and strings included, because the pattern above may take too much for an address.
+CSS_NAME = re.compile(r"""(?:[a-zA-Z0-9_-]|[^\x00-\x7f]|\\(?:[0-9a-fA-F]{1,6}(?:\r\n|[ \t\n\r\f])?|[^\n\r\f0-9a-fA-F]))+""")
+SITE_CSS_AT = re.compile(r"""@(NAME)[ \t\n\r\f]*(NAME)?""".replace("NAME", r"""(?:[a-zA-Z0-9_-]|[^\x00-\x7f]|\\(?:[0-9a-fA-F]{1,6}(?:\r\n|[ \t\n\r\f])?|[^\n\r\f0-9a-fA-F]))+"""))
+
+
 def css_unescape(ident):
     def one(m):
         if m.group(1) is None:
@@ -643,7 +669,7 @@ def declaration_end(masked, i):
 
 
 def fixed_ink_declarations(path, raw, out):
-    """Fail each gold ink that a site palette declares, under any spelling and with any value. Returns the inks
+    """Fail each gold ink that a site palette or a site.css declares, under any spelling and with any value. Returns the inks
     named and the (start, end) offsets of their declarations, or None for the offsets when the extent of one
     cannot be told."""
     masked = HIDDEN_TEXT.sub(lambda h: " " * len(h[0]), raw)
@@ -659,6 +685,32 @@ def fixed_ink_declarations(path, raw, out):
     return set(found), spans
 
 
+def site_css_faults(path, raw, out):
+    """Fail each gold ink that site.css declares or registers with @property. An @import, a comment that does not end
+    and a name with a backslash directly before "(" fail too, because what they hold is not read. Returns the number of failures and of gold inks."""
+    masked, name = SITE_CSS_HIDDEN.sub(lambda h: h[0] if h[0][0] == "\\" else " " * len(h[0]), raw), os.path.basename(path)
+    failures = 0
+    if "/*" in masked:
+        failures += 1
+        masked = masked[:masked.index("/*")]
+        out.append("FAIL %s: a comment does not end, so the rest of the file is not read" % name)
+    for m in CSS_NAME.finditer(raw):
+        if "\\" in m[0] and raw[m.end():m.end() + 1] == "(":
+            failures += 1
+            out.append("FAIL %s line %d: write the name %s( without a backslash, also in a comment or a string; this check cannot tell what it hides"
+                       % (name, raw.count("\n", 0, m.start()) + 1, " ".join(m[0].split())))
+    found, _ = fixed_ink_declarations(path, masked, out)
+    for m in SITE_CSS_AT.finditer(masked):
+        rule, ink = css_unescape(m[1]).lower(), css_unescape(m[2] or "")
+        if rule == "import":
+            failures += 1
+            out.append("FAIL %s: @import: this check does not read the file that it names; put its rules into %s" % (name, name))
+        elif rule == "property" and ink.startswith("--") and ink[2:].lower() in FIXED_INKS and ink[2:].lower() not in found:
+            found.add(ink[2:].lower())
+            out.append(fixed_ink_failure(path, ink[2:].lower(), ["@property " + m[2]]))
+    return failures + len(found), len(found)
+
+
 def without_spans(raw, spans):
     """raw with each span blanked, line breaks kept, so offsets and line numbers stay as they were."""
     text = list(raw)
@@ -669,6 +721,7 @@ def without_spans(raw, spans):
 
 def check_site(sheets, shipped, auxiliary, site, out, site_path=None):
     failures = 0
+    own_title = site in OWN_TITLE_AREA
     per_state = {}
     for dark, attr, scheme in STATES:
         bundled_values = resolve(shipped, site, dark, attr)
@@ -788,8 +841,17 @@ def check_site(sheets, shipped, auxiliary, site, out, site_path=None):
             r, on = min((contrast(rgb[fg], rgb[g]), g) for g in grounds)
             bad = r < thr
             failures += bad
-            if bad or fg in changed or site_path is None:
+            if bad or ((fg in changed or site_path is None) and not (own_title and on == "banner-scrim")):
                 out.append("  %-34s %6.2f:1  needs %.1f%s" % ("%s on %s (lowest)" % (fg, on), r, thr, "  FAIL" if bad else ""))
+        for texts, gold, grounds in LIT_CARDS:
+            for fg in texts:
+                if any(t not in rgb for t in [fg, gold] + grounds):
+                    continue
+                r, on = min((contrast(rgb[fg], tuple(x + (y - x) * LIT_SHARE for x, y in zip(rgb[g], rgb[gold]))), g) for g in grounds)
+                bad = r < 4.5
+                failures += bad
+                if bad or fg in changed or gold in changed or site_path is None:
+                    out.append("  %-34s %6.2f:1  needs 4.5%s" % ("%s, lit card on %s" % (fg, on), r, "  FAIL" if bad else ""))
         # The narrow banner uses the same heading and body inks as the other ordinary surfaces.
         ink_pairs = [
             ("wide banner title vs tagline", "banner-ink", "banner-tagline", INK_MIN_DISTANCE),
@@ -797,11 +859,15 @@ def check_site(sheets, shipped, auxiliary, site, out, site_path=None):
             ("heading vs body, narrow title", "heading-fg", "text", INK_MIN_DISTANCE),
             ("dark-band heading vs body", "band-dark-heading", "band-dark-fg", DARK_BAND_MIN_DISTANCE),
         ]
+        if own_title:
+            out.append("  wide banner: this site has its own approved title area, so a line stands here only for a failure")
         for label, fg, body, minimum in ink_pairs:
             if fg in rgb and body in rgb:
                 distance = sum((a - b) ** 2 for a, b in zip(oklab(rgb[fg]), oklab(rgb[body]))) ** 0.5
                 bad = distance < minimum
                 failures += bad
+                if own_title and not bad and label.startswith("wide banner"):
+                    continue
                 out.append("  %-47s %5.2f  needs %.1f%s" % (label + " (OKLab x 100)",
                                                             100 * distance, 100 * minimum,
                                                             "  FAIL" if bad else ""))
@@ -822,6 +888,7 @@ def main(argv=None):
     ap.add_argument("--palettes", default=os.path.join(HERE, os.pardir, "palettes.css"),
                     help="the baseline's palettes.css (default: the package's own)")
     ap.add_argument("--site-palette", help="the site's site-palette.css, loaded after palettes.css")
+    ap.add_argument("--site-css", help="the site's site.css, read for the gold inks only (default: the site.css beside --site-palette)")
     ap.add_argument("--baseline", help="the package's baseline.css, loaded last (default: the baseline.css beside --palettes)")
     ap.add_argument("--site", action="append", help="site name without the site- prefix, for example grclibrary; repeatable")
     args = ap.parse_args(argv)
@@ -865,6 +932,16 @@ def main(argv=None):
                 left_out = len(spans)
             rejected = len(inks) + check_fixed_inks(site_path, site_rules, out, inks)
             sheets.insert(-1, (site_path, site_rules))
+        site_css = args.site_css
+        if site_css is None and args.site_palette:
+            beside = os.path.join(os.path.dirname(os.path.abspath(args.site_palette)), "site.css")
+            site_css = beside if os.path.lexists(beside) else None
+        if site_css is not None:
+            bad, inks = site_css_faults(site_css, read_text(site_css), out)
+            rejected += bad
+            out.append("%s: read for the %d gold inks only, %d declared" % (os.path.basename(site_css), len(FIXED_INKS), inks))
+        else:
+            out.append("site.css: not read; a site that has one names it with --site-css")
         known = sites_in(palette[1])
         if not known:
             raise CheckError("%s: no .site-<name> palette found" % args.palettes)
