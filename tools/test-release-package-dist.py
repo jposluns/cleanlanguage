@@ -696,11 +696,11 @@ admits the 2 paths, and the expected entry list drops them from the
 entries of the git tree. 7 serve the wrapped layout: zip runs in the
 folder that holds cleanlanguage/, and the expected entry list, the layout
 checks and the map from each entry to its git blob name each entry with
-its cleanlanguage/ folder. 3 serve the short skill, which the reference
-predates and which ships in the plugin zip only: the allowlist admits its
-SKILL.md, the expected entry list drops it from the entries of the git
-tree, and the layout removes it and its folder before the rmdir of
-skills/. The reference still writes the root LICENSE
+its cleanlanguage/ folder. 3 serve the short skill and the files of
+cleanlanguage/updates/, which the reference predates and which ship in the
+plugin zip only: the allowlist admits them, the expected entry list drops
+them from the entries of the git tree, and the layout removes them, the
+short skill and its folder before the rmdir of skills/. The reference still writes the root LICENSE
 and NOTICE.md into its layout, over the copies that git archive laid out
 there, and the packager under test refuses a copy whose git blob differs
 from its root file's. Case 1 checks that both builds zip the same bytes
@@ -752,11 +752,12 @@ REFERENCE_COMMIT = "8d6de113182691d313c7cb6bdfb01df7423d280c"
 # cleanlanguage/; and the ninth maps each entry under cleanlanguage/ to its
 # git blob, the root LICENSE and NOTICE.md for the licence entries, as
 # before.
-# The last 3 serve the short skill, which ships in the plugin zip only:
-# the tenth admits its SKILL.md to the allowlist; the eleventh drops it
-# from the entries of the git tree in the expected entry list; and the
-# twelfth removes it and its folder from the layout before the rmdir of
-# skills/, which fails on a folder that is not empty.
+# The last 3 serve the short skill and the files of cleanlanguage/updates/,
+# which ship in the plugin zip only: the tenth admits them to the
+# allowlist; the eleventh drops them from the entries of the git tree in
+# the expected entry list; and the twelfth removes them from the layout,
+# the short skill and its folder before the rmdir of skills/, which fails
+# on a folder that is not empty.
 REFERENCE_EDITS = (
     (b"'^cleanlanguage/(plugin\\.json|", b"'^cleanlanguage/(LICENSE|NOTICE\\.md|plugin\\.json|"),
     (b"      | grep -Fvx 'cleanlanguage/plugin.json' \\\n",
@@ -796,11 +797,13 @@ REFERENCE_EDITS = (
      b"    cleanlanguage/references/*) blob=\"HEAD:cleanlanguage/skills/cleanlanguage/${entry#cleanlanguage/}\" ;;\n"
      b"    *) blob=\"HEAD:${entry}\" ;;\n"),
     (b"'^cleanlanguage/(LICENSE|NOTICE\\.md|plugin\\.json|",
-     b"'^cleanlanguage/(LICENSE|NOTICE\\.md|plugin\\.json|skills/cleanlanguage-8k/SKILL\\.md|"),
+     b"'^cleanlanguage/(LICENSE|NOTICE\\.md|plugin\\.json|skills/cleanlanguage-8k/SKILL\\.md|updates/[^/]+|"),
     (b"      | grep -Fvx 'cleanlanguage/NOTICE.md' \\\n",
      b"      | grep -Fvx 'cleanlanguage/NOTICE.md' \\\n"
-     b"      | grep -Fvx 'cleanlanguage/skills/cleanlanguage-8k/SKILL.md' \\\n"),
+     b"      | grep -Fvx 'cleanlanguage/skills/cleanlanguage-8k/SKILL.md' \\\n"
+     b"      | grep -v '^cleanlanguage/updates/' \\\n"),
     (b"rmdir \"${staging}/cleanlanguage/skills\"\n",
+     b"rm -r \"${staging}/cleanlanguage/updates\"\n"
      b"rm \"${staging}/cleanlanguage/skills/cleanlanguage-8k/SKILL.md\"\n"
      b"rmdir \"${staging}/cleanlanguage/skills/cleanlanguage-8k\"\n"
      b"rmdir \"${staging}/cleanlanguage/skills\"\n"),
@@ -2165,15 +2168,16 @@ class DistTests(DistBuilds, unittest.TestCase):
         describes: the only first path part is cleanlanguage, no name has an
         empty, . or .. part or a backslash, the only SKILL.md entry is
         cleanlanguage/SKILL.md, and the file entries are the git tree under
-        cleanlanguage/ less both manifests and the short skill, with
-        skills/cleanlanguage/ flattened."""
+        cleanlanguage/ less both manifests, the short skill and the files of
+        updates/, with skills/cleanlanguage/ flattened."""
         self.good_build()
         expected = sorted(
             "cleanlanguage/" + name[len("cleanlanguage/skills/cleanlanguage/"):]
             if name.startswith("cleanlanguage/skills/cleanlanguage/") else name
             for name in self.tree_files
             if name not in ("cleanlanguage/.claude-plugin/plugin.json", "cleanlanguage/plugin.json",
-                            "cleanlanguage/skills/cleanlanguage-8k/SKILL.md"))
+                            "cleanlanguage/skills/cleanlanguage-8k/SKILL.md")
+            and not name.startswith("cleanlanguage/updates/"))
         for zip_name in ("cleanlanguage.zip", "cleanlanguage-%s.zip" % self.version):
             with self.subTest(zip_name), zipfile.ZipFile(self.dist / zip_name) as archive:
                 names = archive.namelist()

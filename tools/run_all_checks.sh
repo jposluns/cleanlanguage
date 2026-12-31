@@ -414,6 +414,8 @@ run bash tools/pages-build.sh
 # plugin-distribution.yml
 run python3 -I tools/test-check-plugin-distribution.py
 run python3 -I tools/check-plugin-distribution.py
+run python3 -I tools/test-plugin-updates.py
+run python3 -I tools/check-plugin-updates.py
 # plugin-validate.yml
 run bash tools/plugin-manifests.sh
 # portable-text-sync.yml, after tools/check-python-version.py above

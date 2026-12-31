@@ -11,9 +11,8 @@ absence (exit 3) is distinct from malformed (exit 1), and an internal error
 of the extractor has its own exit (6), distinct from an unreadable input (4).
 They also pin the one function that interprets a release ``published_at``
 value, that the portable-text builder carries the line into the generated
-rendering, that its ``--check`` mode compares the generated files as
-bytes and that it leaves out the text on automatic updates and the line
-of the skill that points to it, and the ``--json`` mode the live checksum gate runs as a
+rendering and that its ``--check`` mode compares the generated files as
+bytes, and the ``--json`` mode the live checksum gate runs as a
 separate child: its exact replies, its bad requests (exit 2), its internal
 error (exit 6), and its agreement with the functions and the other modes,
 including the ops parse_date, publish_window and confirm_published
@@ -26,8 +25,6 @@ The tests run offline and touch only throwaway directories.
 from __future__ import annotations
 
 import datetime
-import hashlib
-import html
 import importlib.util
 import json
 import random
@@ -1749,8 +1746,12 @@ class BuilderCheckComparesBytesTest(unittest.TestCase):
 
     def test_a_longer_generated_line_moves_the_cut_to_its_length(self):
         # A generated line of 1,201 bytes: the file's longer line is cut after 1,201.
+        # The line goes before the last heading of the skill, since the builder
+        # leaves the last section out of what it writes.
         skill = self.root / "cleanlanguage" / "skills" / "cleanlanguage" / "SKILL.md"
-        skill.write_text(skill.read_text(encoding="utf-8") + "\n" + "z" * 1200 + "\n", encoding="utf-8")
+        head, mark, tail = skill.read_text(encoding="utf-8").rpartition("\n## ")
+        self.assertTrue(mark, "the skill holds no ## heading")
+        skill.write_text(head + "\n" + "z" * 1200 + "\n" + mark + tail, encoding="utf-8")
         proc = subprocess.run([sys.executable, "-I", str(self.builder)], capture_output=True)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.clean = (self.downloads / self.NAMES[0]).read_bytes()
@@ -1780,286 +1781,6 @@ class BuilderCheckComparesBytesTest(unittest.TestCase):
         # No file is changed after the build in setUp: --check exits 0 and
         # writes nothing to stdout or stderr.
         self.assertEqual(self.check(), (0, "", ""))
-
-
-class BuilderLeavesOutAutoUpdateTest(unittest.TestCase):
-    """The portable-text builder leaves out the text on automatic updates.
-
-    The skill carries 1 reference file for a Claude Code plugin alone, the
-    file that LEFT_OUT of the builder names, and 1 line of SKILL.md that
-    points to it, POINTER_LINE of the builder. The first 4 cases read this
-    repository: the file holds the recorded bytes, the builder holds the
-    decided line, SKILL.md holds the line once and names the file nowhere
-    else, and no text for a chat assistant holds the name of the file, a
-    run of RUN words of the file or of the line, or a word of WORDS. Each
-    other case copies the builder, the skill source and the 2 committed
-    renderings into a throwaway folder, changes the copy and runs the
-    builder there. With the line moved, or with a byte of the file
-    changed, --check passes on the committed renderings, since the builder
-    reads neither the place of the line nor the file. With the line taken
-    out, doubled, changed, joined to another paragraph or put directly
-    after the metadata block, with the file named in any line of the text
-    to write (a metadata line, a line of SKILL.md, a line of a reference,
-    in any letter case, with or without its folder), or with the file
-    missing or beside another new reference, the builder exits 1 in both
-    modes with 1 line that names the cause, and writes no rendering.
-
-    TEXT_SHA256 is the only record of the bytes of the file in this
-    repository, and LINE_SHA256 the only record of the line that does not
-    change when SKILL.md and POINTER_LINE change alike. A new text is a
-    new file and a new TEXT_SHA256; a new line is a new line in SKILL.md
-    and in POINTER_LINE and a new LINE_SHA256."""
-
-    TEXT_SHA256 = "b11a65578dd42bcf25bcfefbe1312b2c31e6fb4a8a76087d0c8929d1998f0589"
-    # The sha256 of the decided line as UTF-8, without a line feed.
-    LINE_SHA256 = "9ae137bcf98f91b6e4a53f3977cd7965d0d3bb6775756cdb030f3f2963989289"
-    NAMES = ("cleanlanguage-instructions.md", "cleanlanguage-instructions-29k.md")
-    # The texts for a chat assistant, and the page that shows the first of them.
-    CHAT_TEXTS = (
-        "site/downloads/cleanlanguage-instructions.md",
-        "site/downloads/cleanlanguage-instructions-29k.md",
-        "site/downloads/cleanlanguage-instructions-11k.md",
-        "site/downloads/cleanlanguage-instructions-8k.md",
-        "site/for-ai/index.html",
-        "cleanlanguage/skills/cleanlanguage-8k/SKILL.md",
-    )
-    # What test_no_text_for_a_chat_assistant_holds_its_words holds of each of
-    # CHAT_TEXTS. A text is read as its words: HTML character references
-    # resolved, lower case, each unbroken run of the letters a to z and the
-    # digits 0 to 9 a word, all else a gap. No run of RUN words in a row of
-    # the file or of the line stands in a chat text; a run may cross the end
-    # of a sentence. The name of the file stands in none, in any letter case.
-    # And none holds a word of WORDS, 7 words and phrases that the file or the
-    # line holds, in lower case.
-    # What this does not see: a sentence in other words or another language;
-    # fewer than RUN words of a sentence in a row, so a sentence shorter than
-    # RUN words that is not beside its neighbours; a sentence with a word
-    # changed in every RUN, or with an HTML tag or other words between its
-    # words; and a text for a chat assistant that CHAT_TEXTS does not list.
-    RUN = 6
-    WORDS = ("auto-update", "autoupdate", "automatic update", "update themselves", "marketplace", "bypass mode",
-             "system note")
-
-    @classmethod
-    def setUpClass(cls):
-        spec = importlib.util.spec_from_file_location("build_portable_text", REPO / "tools" / "build-portable-text.py")
-        cls.tool = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(cls.tool)
-        cls.line = cls.tool.POINTER_LINE
-        cls.left_out = cls.tool.LEFT_OUT
-
-    def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name)
-        (self.root / "tools").mkdir()
-        self.builder = self.root / "tools" / "build-portable-text.py"
-        shutil.copy2(REPO / "tools" / "build-portable-text.py", self.builder)
-        shutil.copytree(REPO / "cleanlanguage" / "skills", self.root / "cleanlanguage" / "skills")
-        self.downloads = self.root / "site" / "downloads"
-        self.downloads.mkdir(parents=True)
-        for name in self.NAMES:
-            shutil.copyfile(REPO / "site" / "downloads" / name, self.downloads / name)
-        self.committed = (self.downloads / self.NAMES[0]).read_bytes()
-        self.skill = self.root / "cleanlanguage" / "skills" / "cleanlanguage" / "SKILL.md"
-        self.text = self.root / "cleanlanguage" / "skills" / "cleanlanguage" / "references" / self.left_out
-        self.source = self.skill.read_text(encoding="utf-8")
-        self.paragraph = "\n\n" + self.line + "\n"
-
-    def run_builder(self, *args: str):
-        proc = subprocess.run([sys.executable, "-I", str(self.builder), *args], capture_output=True)
-        return proc.returncode, proc.stdout.decode("utf-8", "replace"), proc.stderr.decode("utf-8", "replace")
-
-    def assertStops(self, said: str):
-        """In both modes the builder exits 1 with 1 line on stderr that
-        starts with said, and leaves both renderings as they were."""
-        for args in (("--check",), ()):
-            with self.subTest(args=args):
-                code, out, err = self.run_builder(*args)
-                self.assertNotIn("Traceback", err)
-                self.assertEqual((code, out), (1, ""), err)
-                self.assertTrue(err.startswith("build-portable-text: " + said), err)
-                self.assertEqual(err.count("\n"), 1, err)
-                for name in self.NAMES:
-                    self.assertEqual((self.downloads / name).read_bytes(), self.committed)
-
-    def test_the_file_holds_the_recorded_bytes(self):
-        path = REPO / "cleanlanguage" / "skills" / "cleanlanguage" / "references" / self.left_out
-        self.assertTrue(path.is_file() and not path.is_symlink(), f"{path} is not a regular file")
-        self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), self.TEXT_SHA256)
-
-    def test_the_builder_holds_the_decided_line(self):
-        # The line of the builder is the decided one, not only the line that SKILL.md holds too.
-        self.assertEqual(hashlib.sha256(self.line.encode("utf-8")).hexdigest(), self.LINE_SHA256, self.line)
-
-    def test_the_skill_holds_the_line_once_and_the_line_names_the_file(self):
-        self.assertIn("`references/" + self.left_out + "`", self.line)
-        lines = SKILL.read_text(encoding="utf-8").split("\n")
-        self.assertEqual(lines.count(self.line), 1)
-        # No other line names the file, in any letter case, with or without its folder.
-        self.assertEqual([line for line in lines if self.left_out.lower() in line.lower()], [self.line])
-
-    @staticmethod
-    def words_of(text: str) -> list:
-        return re.findall(r"[a-z0-9]+", html.unescape(text).lower())
-
-    def runs_of(self, text: str) -> set:
-        words = self.words_of(text)
-        return {" ".join(words[at:at + self.RUN]) for at in range(len(words) - self.RUN + 1)}
-
-    def test_no_text_for_a_chat_assistant_holds_its_words(self):
-        text = self.text.read_text(encoding="utf-8")
-        decided = self.runs_of(text) | self.runs_of(self.line)
-        # The file and the line give runs, and a run is found where it stands:
-        # in a sentence of the file among other words, and behind HTML
-        # character references.
-        self.assertGreater(len(decided), 500)
-        sentence = "Without it, write nothing."
-        self.assertIn(sentence, text)
-        self.assertEqual(len(self.words_of(sentence)), 4)
-        whole = "Only a clear yes or no to this question counts"
-        self.assertIn(whole, text)
-        self.assertTrue(decided & self.runs_of("Before. " + whole + ", and more."))
-        self.assertTrue(decided & self.runs_of("this skill&#x27;s first task in a session"))
-        self.assertEqual(decided & self.runs_of("Before. " + sentence + " After."), set())
-        for relative in self.CHAT_TEXTS:
-            with self.subTest(relative):
-                raw = (REPO / relative).read_text(encoding="utf-8")
-                self.assertEqual(sorted(decided & self.runs_of(raw)), [])
-                self.assertNotIn(self.left_out.lower(), raw.lower())
-                self.assertEqual([word for word in self.WORDS if word in raw.lower()], [])
-        # The words are ones that the file and the line do hold.
-        source = (text + self.line).lower()
-        self.assertEqual([word for word in self.WORDS if word not in source], [])
-
-    def test_the_committed_renderings_are_the_build_without_the_line_and_the_file(self):
-        self.assertEqual(self.run_builder("--check"), (0, "", ""))
-        self.assertNotIn(self.line.encode("utf-8"), self.committed)
-
-    def test_the_line_in_another_place_is_left_out_as_well(self):
-        first = "\n## Apply the precedence order\n"
-        self.assertEqual((self.source.count(self.paragraph), self.source.count(first)), (1, 1))
-        moved = self.source.replace(self.paragraph, "\n").replace(first, "\n" + self.line + "\n" + first)
-        self.assertEqual(moved.split("\n").count(self.line), 1)
-        self.skill.write_text(moved, encoding="utf-8")
-        self.assertEqual(self.run_builder("--check"), (0, "", ""))
-
-    def test_a_changed_byte_of_the_file_is_not_seen_by_the_builder(self):
-        # The builder does not read the file; test_the_file_holds_the_recorded_bytes does.
-        data = self.text.read_bytes()
-        self.text.write_bytes(data[:-2] + b"!" + data[-1:])
-        self.assertNotEqual(hashlib.sha256(self.text.read_bytes()).hexdigest(), self.TEXT_SHA256)
-        self.assertEqual(self.run_builder("--check"), (0, "", ""))
-
-    def test_the_line_taken_out_stops_the_builder(self):
-        self.assertEqual(self.source.count(self.paragraph), 1)
-        self.skill.write_text(self.source.replace(self.paragraph, "\n"), encoding="utf-8")
-        self.assertStops("SKILL.md does not hold the line on automatic updates")
-
-    def test_the_line_doubled_stops_the_builder(self):
-        for doubled in (self.paragraph + "\n" + self.line + "\n", self.paragraph + self.line + "\n"):
-            with self.subTest(doubled=doubled):
-                self.skill.write_text(self.source.replace(self.paragraph, doubled), encoding="utf-8")
-                self.assertStops("SKILL.md holds the line on automatic updates 2 times, not once")
-
-    def test_the_line_changed_stops_the_builder(self):
-        changes = {
-            "another word": self.line.replace("first task", "second task"),
-            "another letter case": self.line.replace("In Claude Code", "in Claude Code"),
-            "no full stop": self.line[:-1],
-            "a space at its end": self.line + " ",
-            "a space at its start": " " + self.line,
-            "a bullet": "- " + self.line,
-            "another file": self.line.replace(self.left_out, "auto-updates.md"),
-        }
-        for label, changed in changes.items():
-            with self.subTest(label):
-                self.assertNotEqual(changed, self.line)
-                self.skill.write_text(self.source.replace(self.line, changed), encoding="utf-8")
-                self.assertStops("SKILL.md does not hold the line on automatic updates")
-
-    def test_the_line_joined_to_another_paragraph_stops_the_builder(self):
-        joined = {
-            "no empty line before it": self.source.replace(self.paragraph, "\n" + self.line + "\n"),
-            "a line of text directly after it": self.source.replace(self.paragraph, self.paragraph + "More text.\n"),
-        }
-        for label, changed in joined.items():
-            with self.subTest(label):
-                self.assertNotEqual(changed, self.source)
-                self.skill.write_text(changed, encoding="utf-8")
-                self.assertStops("the line on automatic updates in SKILL.md is not a paragraph of its own")
-
-    def metadata_end(self, lines: list) -> int:
-        """The index of the line after the metadata block of SKILL.md, found
-        as the builder finds it."""
-        at = lines.index("# Clean Language") + 1
-        while lines[at].strip() == "":
-            at += 1
-        start = at
-        while re.match(r"^[A-Za-z][A-Za-z ]*:\s", lines[at]):
-            at += 1
-        self.assertGreater(at, start)
-        self.assertEqual(lines[at], "")
-        return at
-
-    def test_the_line_directly_after_the_metadata_block_stops_the_builder(self):
-        # The line is the first line of the body, with an empty line after it
-        # and the end of the file as it was, so nothing stands before it.
-        self.assertEqual(self.source.count(self.paragraph), 1)
-        lines = self.source.replace(self.paragraph, "\n").split("\n")
-        at = self.metadata_end(lines)
-        self.assertIsNone(re.match(r"^[A-Za-z][A-Za-z ]*:\s", self.line))
-        moved = lines[:at] + [self.line] + lines[at:]
-        self.assertEqual((moved.count(self.line), moved[at], moved[at + 1], moved[-1]), (1, self.line, "", ""))
-        self.skill.write_text("\n".join(moved), encoding="utf-8")
-        self.assertStops("the line on automatic updates in SKILL.md is not a paragraph of its own")
-
-    NAMED = "the text to write names %s, which this tool leaves out, in its line "
-
-    def test_a_second_line_that_names_the_file_stops_the_builder(self):
-        second = "\nSee `references/" + self.left_out + "` for updates.\n"
-        self.skill.write_text(self.source + second, encoding="utf-8")
-        self.assertStops(self.NAMED % self.left_out)
-
-    def test_the_bare_name_in_a_line_of_the_skill_stops_the_builder(self):
-        # Without its folder and without backticks, in 3 letter cases, and with its folder.
-        for named in (self.left_out, self.left_out.upper(), self.left_out.title(),
-                      "references/" + self.left_out.upper()):
-            with self.subTest(named=named):
-                self.assertNotIn("`", named)
-                self.skill.write_text(self.source + "\nFor updates see " + named + ".\n", encoding="utf-8")
-                self.assertStops(self.NAMED % self.left_out)
-
-    def test_a_metadata_line_that_names_the_file_stops_the_builder(self):
-        # The builder copies the metadata block whole, so a line of it is a line of the text to write.
-        lines = self.source.split("\n")
-        at = self.metadata_end(lines)
-        for added in ("Updates: references/" + self.left_out, "Updates: " + self.left_out.upper() + "  "):
-            with self.subTest(added=added):
-                self.assertIsNotNone(re.match(r"^[A-Za-z][A-Za-z ]*:\s", added))
-                self.skill.write_text("\n".join(lines[:at] + [added] + lines[at:]), encoding="utf-8")
-                self.assertStops(self.NAMED % self.left_out)
-
-    def test_the_line_at_the_end_of_a_reference_stops_the_builder(self):
-        # Each reference that the builder writes out, the last of them first; SKILL.md stays as it is.
-        names = [name for name, _title, _pointer in self.tool.REFS]
-        self.assertEqual(names[-1], "examples.md")
-        for name in reversed(names):
-            with self.subTest(name=name):
-                path = self.text.with_name(name)
-                held = path.read_text(encoding="utf-8")
-                path.write_text(held + "\n" + self.line + "\n", encoding="utf-8")
-                self.assertStops(self.NAMED % self.left_out)
-                path.write_text(held, encoding="utf-8")
-        self.assertEqual(self.run_builder("--check"), (0, "", ""))
-
-    def test_the_file_missing_or_another_new_reference_stops_the_builder(self):
-        self.text.rename(self.text.with_name("kept"))
-        self.assertStops("the reference set changed; update REFS or LEFT_OUT")
-        self.text.with_name("kept").rename(self.text)
-        self.assertEqual(self.run_builder("--check"), (0, "", ""))
-        self.text.with_name("more.md").write_bytes(self.text.read_bytes())
-        self.assertStops("the reference set changed; update REFS or LEFT_OUT")
 
 
 if __name__ == "__main__":

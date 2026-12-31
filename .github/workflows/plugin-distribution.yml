@@ -6,6 +6,14 @@ name: Plugin distribution
 # manifests and the skill agree, and every dependency names a plugin of the same
 # marketplace. Stdlib only, no network.
 #
+# The last 2 steps hold the files of the plugin's option on automatic
+# updates: the test of the check, of the section of the skill and of the
+# packager, which builds in repositories that it plants in a temporary folder
+# and so needs git, zip, unzip and PyYAML, and then the check itself, which
+# fails when a file of cleanlanguage/updates/ differs from the table of names
+# and digests, when one is missing, when a further file lies in that folder,
+# and when a program lies anywhere else under cleanlanguage/.
+#
 # This is not a required check. The required checks are named in the root
 # CLAUDE.md, and adding this one to them is the maintainer's decision alone.
 #
@@ -14,7 +22,7 @@ name: Plugin distribution
 # each push to main. The triggers do not guarantee a run: for example, GitHub
 # starts no run for a head commit whose message carries a skip marker, and no
 # new run for a pull request whose merge with main has conflicts.
-# tools/run_all_checks.sh runs the same 2 commands, and
+# tools/run_all_checks.sh runs the same 4 commands, and
 # tools/test-run-all-checks.py requires that it does.
 
 on:
@@ -40,3 +48,9 @@ jobs:
       - name: Check the plugin distribution
         shell: bash
         run: python3 -I tools/check-plugin-distribution.py
+      - name: Run the tests of the files for automatic updates
+        shell: bash
+        run: python3 -I tools/test-plugin-updates.py
+      - name: Check the files for automatic updates
+        shell: bash
+        run: python3 -I tools/check-plugin-updates.py

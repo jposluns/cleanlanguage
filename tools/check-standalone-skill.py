@@ -66,7 +66,9 @@ The checks, each named by the word that starts its message:
                 its section of the full skill fails here until the short skill
                 and this list follow. The last section of the full skill is
                 LAST_SECTION, which the short skill names in its rule for a
-                session that holds both skills. The wording of that rule ends
+                session that holds both skills; 1 further section may follow
+                it, PLUGIN_SECTION, which is for the Claude Code plugin alone
+                and is no part of the standard. The wording of that rule ends
                 with the sentence that the short form omits rules. This check
                 runs only when the front matter check passes.
 
@@ -150,7 +152,14 @@ TOOL_TIMEOUT = 60
 # section is there, because a client that cuts the full skill gives the model
 # no other sign of the cut.
 LAST_SECTION = "## Defer to AIQT on conduct"
-TITLE = "# Clean Language"
+# The 1 section that may stand after LAST_SECTION, as the very last: the
+# section for the Claude Code plugin, which tools/build-portable-text.py
+# leaves out of the texts for chat assistants by this heading line, its
+# LEFT_OUT_HEADING. It holds no rule of the standard, and the short skill
+# does not name it, so a full skill that is cut before it loses no rule;
+# tools/test-plugin-updates.py fails when the 2 heading lines differ.
+PLUGIN_SECTION = "## Offer automatic updates once"
+TITLE ="# Clean Language"
 PRECEDENCE = "## Apply the precedence order"
 MODES = "## Select the operating mode"
 STYLE = "## Use the core style"
@@ -445,6 +454,8 @@ def check_rules(root: Path, body: str) -> list:
     if FULL_SKILL not in sources:
         sources[FULL_SKILL] = sections_of(read_text(root, FULL_SKILL, "rule"))
     headings = sources[FULL_SKILL][0]
+    if headings and headings[-1] == PLUGIN_SECTION:
+        headings = headings[:-1]
     if not headings or headings[-1] != LAST_SECTION:
         last = repr(headings[-1]) if headings else "missing"
         problems.append(f"rule: the last section of {FULL_SKILL} is {last}, not {LAST_SECTION!r}, which the short "

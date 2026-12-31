@@ -57,8 +57,6 @@ The install command installs the plugin from the exact commit of release 1.0.19 
 
 Plugin releases after version 1.0.19 also hold a short skill, `cleanlanguage-8k`: a short form of the standard in 1 file of at most 8,000 bytes, with no reference files. It leaves out some rules of the full skill and, of what the reference files hold, all but 1 rule of the quality checklist. Codex CLI 0.172.0 and 0.180.0 pass only the first 8,000 bytes of a skill of this plugin that is called by name, so call the short skill by name there. The full skill, `cleanlanguage`, stays the standard and the default.
 
-Plugin releases after version 1.0.19 also hold a reference file on automatic updates, `auto-update.md`, to which the full skill points. In Claude Code's auto and bypass modes, this plugin may ask whether all plugins from jposluns/plugins should update themselves, and saves a yes or a no in your Claude Code settings. After an answer it does not ask again; without one, it can ask in a later session. You can choose it yourself at any time: type /plugin, open Marketplaces, then jposluns, and turn auto-update on or off. A session that has loaded only the short skill is not asked. Your answer stays in your Claude Code settings when you uninstall the plugin. It goes when you remove the marketplace.
-
 Releases from the one that added the plugin zip on also publish it with a checksum list; the releases page shows which releases carry it. The zip is the copy of a release that you can verify:
 
 1. Download the plugin zip, `cleanlanguage-plugin-<version>.zip`, and the checksum list, `SHA256SUMS`, from the [releases page](https://github.com/jposluns/cleanlanguage/releases) into the same folder.
@@ -188,4 +186,4 @@ This builds `dist/cleanlanguage.zip` in the clone, whatever your working directo
 
 ## Package contents and assurance
 
-`cleanlanguage.zip` contains `SKILL.md`, the reference material, the agent configuration, the icons, and the licence and notice files, all inside 1 `cleanlanguage/` folder. It contains no executable code and makes no network calls. In releases after version 1.0.19, the reference material includes `auto-update.md`, which is for the Claude Code plugin alone; anywhere else that file tells the assistant to stop at its first paragraph.
+`cleanlanguage.zip` contains `SKILL.md`, the reference material, the agent configuration, the icons, and the licence and notice files, all inside 1 `cleanlanguage/` folder. It contains no executable code and makes no network calls.

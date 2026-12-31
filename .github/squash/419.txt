@@ -1,102 +1,55 @@
-Let the plugin ask about automatic updates (#419)
+Let the plugin offer automatic updates once (#419)
 
-The skill gains 1 reference file and 1 line. Version 1.0.19 stays,
-and no release text changes.
+cleanlanguage/updates/ is new and holds 2 files, auto-update.md and
+auto_update.py, each with mode 100644.
+cleanlanguage/skills/cleanlanguage/SKILL.md gains a last section,
+"Offer automatic updates once", that points to them. The skill zip
+and the flat zip hold the section and neither file; the plugin zip
+holds both.
 
-cleanlanguage/skills/cleanlanguage/references/auto-update.md, new:
-instructions for Claude Code alone. When the first task of a session
-is done, in auto or bypass mode, the assistant may ask whether all
-plugins from jposluns/plugins should update themselves. Before it
-asks, it looks at the entry of that marketplace in the settings
-files of the person and of the project, and for managed settings
-files. After a clear yes or no it adds 1 key to settings.json in
-the person's Claude Code settings folder. Without an answer it
-writes nothing and can ask again in a later session. The file tells
-an assistant anywhere else to stop at its first paragraph. The
-package gains no program.
-cleanlanguage/skills/cleanlanguage/SKILL.md: 1 line at its end, a
-paragraph of its own under the section on conduct, tells the
-assistant to read the file in a step of its own, before it opens
-any settings file. It stands after every writing rule, so no rule
-moves and the last section keeps its heading, which the short skill
-names.
+tools/plugin-updates.sha256, new, is the 1 place that names the
+files of that folder, each with its sha256. No other code names
+them, so other bytes or further files there are the files and their
+lines in that table.
+tools/check-plugin-updates.py, new, fails when a file of the table
+is missing or differs by a byte, when the folder holds a further
+entry, and when a program lies elsewhere under cleanlanguage/, read
+by the ending of its name or by its first bytes. It and its suite
+run in tools/run_all_checks.sh, in the plugin-distribution workflow
+and in .fleetcheck.toml.
 
-tools/build-portable-text.py leaves both out by name: the file
-LEFT_OUT and the line POINTER_LINE. It exits 1 when the references
-folder lacks the file or holds another new one, and when SKILL.md
-does not hold the line exactly once as a paragraph of its own. It
-then looks once at the whole text that it would write, in both
-modes, and exits 1 when any line of it holds the name
-auto-update.md, in any letter case: a metadata line, a line of
-SKILL.md or a line of a reference. That look sees the bare name
-alone, not the name written in another way and not a sentence of
-the file under another name. The 2 generated instruction files, the
-11k and 8k files, the instructions page and the short skill are
-unchanged, byte for byte.
-tools/portable-text-skill-source.sha256 holds the new hash of the
-skill source, recorded with --update --force, since the 3
-hand-maintained files need no change.
-tools/test-skill-release-date.py gains 17 tests, 111 from 94, in 1
-class. It holds the sha256 of the file, the only record of it, and
-the sha256 of the line, so a line changed in SKILL.md and in
-POINTER_LINE alike fails. The cases: the file holds those bytes;
-the builder holds the decided line; SKILL.md holds the line once
-and names the file in no other line; the committed renderings are
-the build; the line in another place is left out as well; a changed
-byte of the file is not seen by the builder; and the line taken
-out, doubled, changed, joined to another paragraph or put directly
-after the metadata block, the file named in a second line, in a
-metadata line, at the end of a reference or by its bare name in
-another letter case, and the file missing or beside another new
-reference each stop the builder in both modes.
-1 more case reads the 6 texts for a chat assistant: the 4
-instruction files, the instructions page and the short skill. It
-proves that none holds 6 words in a row of the file or of the line,
-the name of the file, or 1 of 7 words and phrases of the 2. It does
-not prove that none says the same: it does not see a sentence in
-other words or in another language, fewer than 6 words in a row, a
-sentence with an HTML tag between its words, or a text that the
-test does not list.
+tools/build-portable-text.py leaves the section out of what it
+writes, by its heading, and stops when SKILL.md holds the heading
+not at all or more than once, or when a text to write holds it. The
+texts for chat assistants keep their bytes.
+tools/check-standalone-skill.py lets that 1 section follow "Defer to
+AIQT on conduct" in the full skill.
+tools/release-package.sh reads the table at HEAD, refuses a named
+file that is missing or differs, admits those exact paths and no
+other path under updates/, takes them out of the layout of the skill
+zip, requires them in the plugin zip, and refuses a skill zip or a
+flat zip with an entry under updates/ or a name that ends in .py,
+.sh or .ps1.
 
-Each zip that holds the full skill carries the file: the skill zip
-under both its names, the plugin zip and, from version 1.0.20 on,
-the flat zip. tools/release-package.sh does not change, since it
-takes each flat Markdown reference. The packager itself does not
-notice when the file is missing: it asks only that the folder holds
-a Markdown reference. The tests do: without the file,
-tools/test-skill-release-date.py fails and
-tools/build-portable-text.py exits 1.
+tools/test-plugin-updates.py, new, 34 tests: the check, the section
+and the builder, the packager in planted repositories, and a swap
+with made-up files. tools/test-skill-release-date.py: the case on a
+long generated line puts its line before the last heading of the
+skill. tools/test-release-package-dist.py: its reference packager
+admits the folder and removes it; the 2 classes that build with it
+were not run, since they read the history of the repository.
 
-README.md and INSTALL.md say what the plugin may ask, where the
-answer is saved and how to choose by hand, for releases after
-version 1.0.19, and that the zips hold the file. README.md adds
-what holds in an organization; INSTALL.md adds that a session with
-only the short skill is not asked, and that the answer stays in the
-settings when the plugin is uninstalled and goes when the
-marketplace is removed, as tested with Claude Code 2.1.355 on
-Linux. The disclosure page gains 4 sentences after its claim that
-the skill contains no program: the question, the look at the
-settings files before it, the look for settings files with which an
-organization manages Claude Code, and the 1 value saved after a yes
-or a no. Its limitation gains 1 sentence: the steps for the
-question are written instructions that an assistant follows, and no
-program holds the assistant to them. The about page no longer says
-that nothing runs on your computer: it says so of the writing
-rules, and names the question. Both pages carry the date of this
-change, and site/sitemap.xml follows.
+Words that a visitor reads change in README.md and in the sources
+of the pages about and disclosure: the only code capable of running
+is the option to change auto-update in the plugin, and the claims on
+scripts and network name the skill.
 
-Known limits. People in manual or accept-edits mode are not asked,
-nor is anyone whose settings hold no plain entry for the
-marketplace; they choose in the /plugin menu. Whoever does not
-answer can be asked again in a later session, and whoever installed
-the plugin before gets the text only after 1 update by hand. The
-text is an instruction that an assistant follows, not a program: an
-assistant can open the settings file whole although the text
-forbids it. An assistant that the prompt of the use page sends to
-the repository reads the line and the file from the merge on; the
-file tells it to stop at its first paragraph.
-
-To change the text later: replace the file, set TEXT_SHA256 in the
-test, and record the source hash again. For a new line, change it
-in SKILL.md and in POINTER_LINE as well, and set LINE_SHA256 in the
-test.
+Run on Linux only: the suites of the changed tools pass, apart from
+the 2 classes named above. The program was run with check in a
+made-up home folder whose record of the plugin lists was unreadable
+by intent; it printed SILENT and changed nothing. Its way to ASK was
+not run, and it was not tried on macOS or Windows.
+Not done: site/ is not regenerated and
+tools/portable-text-skill-source.sha256 is not recorded anew, so
+tools/build-site.py --check, tools/check-portable-text-sync.sh and
+tools/test-gensrc-regenerate.py fail until both are done.
