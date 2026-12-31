@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test that every checker in tools/ refuses an argument that it does not know.
+"""Test that each checker in tools/ refuses an unknown argument or does what its row says.
 
 A checker that ignores an unknown argument runs its check, so a mistyped
 option reads as a pass. This test is a guard against a checker written
@@ -345,12 +345,15 @@ def python_text_problems(data: bytes) -> list[str]:
         return ["its text starts with a byte order mark, which this test does not take: write the file without it"]
     try:
         encoding = tokenize.detect_encoding(io.BytesIO(data).readline)[0]
+    except (SyntaxError, LookupError) as error:
+        return [f"the encoding of its text could not be told: {error}"]
+    if codecs.lookup(encoding).name != "utf-8":
+        return [f"its coding line gives the encoding {encoding}: Python does not read it as UTF-8, and this test does"]
+    try:
         source = data.decode("utf-8")
         body = ast.parse(source).body
     except (SyntaxError, ValueError) as error:
         return [f"its text cannot be read as Python in UTF-8: {error}"]
-    if codecs.lookup(encoding).name != "utf-8":
-        return [f"its coding line gives the encoding {encoding}: Python does not read it as UTF-8, and this test does"]
     texts = [ast.get_source_segment(source, node) if isinstance(node, ast.If) else None for node in body]
     if texts[-1:] in ([LAST], [LAST_EMIT]):
         forms = texts[-1:]

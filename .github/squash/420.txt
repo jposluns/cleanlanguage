@@ -68,8 +68,9 @@ New: tools/test-checker-arguments.py, 5 tests.
   fails in the empty folder gives as well.
 - 1 table names the 6 checkers that read their arguments, 3 with an
   operand, 2 with argparse and 1, check-pr-text.py, with a parser of
-  its own for options with values, with what each does today. The
-  test holds them to that. They do not change here.
+  its own for options with values, each with a row: what it does
+  today for a word that it does not know. The test holds them to
+  those rows, not to all that they do. They do not change here.
 - The test is a guard against a checker written without the refusal,
   with another one, or with a condition put into it, and no guard
   against a text made to deceive it. Nothing is held of what code
@@ -85,31 +86,28 @@ and run_all_checks.sh are recorded anew in the tests that hold them.
 
 Run on the final state, in a scratch copy with a git index and no
 commit:
-- The new test passes on this tree, in 22 to 41 seconds at niceness
+- The new test passes on this tree, in 19 to 41 seconds at niceness
   19. With the refusal taken out of each of the 17 on a copy, it
   fails with 36 failures that name the 17: 17 of the text, 17 of the
   starts, and 2 where standard error takes no line.
-- It fails on each of 8 more changed copies, each with 1 fault. On 4
-  only the test of the text fails: a carriage return before a coding
-  line of unicode_escape, with code hidden in a comment; a byte
-  order mark; a line of code before the refusal of the shell
-  checker; and a new check-new.sh that holds the refusal of the
-  shell checker. The other 4: a carriage return in a comment; a new
-  check-new.py without the refusal; a sum of 200000 terms, on which
-  the test of the text ends with an error; and check-flow-mode.py
+- It fails on each changed copy with 1 of these faults. In a text: a
+  carriage return; a byte order mark; a line of code before the
+  refusal of the shell checker; a sum of 200000 terms, where the
+  test of the text ends with an error. A new checker: check-new.py
+  without the refusal, or check-new.sh with that of the shell
+  checker. A checker of the table off its row: check-flow-mode.py
   ending with exit 0 for a word that it does not know.
-- It passes on 11 changed copies. 1 is a right checker with the
-  coding line utf8. 7 run code before the refusal: argparse running
-  main() for --verbose; --verbose taken out of the arguments, once
-  through getattr and once with the name in full-width letters; the
-  arguments emptied when standard error is closed, or when os.pread
-  gives no byte; a file written into the empty folder, whose mode is
-  then set to 0; and a checker of the table that reads standard
-  input and adds a line to its own copy. 3 lie outside what is
-  tested: a first line that names /usr/bin/true; a folder named
-  check-folder.py; and checkers with no refusal named check-new.bash
-  and check_new.py, in a folder below tools/, and behind a symbolic
-  link.
+- It passes on a right checker with the coding line utf8, and on
+  each changed copy of these kinds. Code before the refusal:
+  argparse running main() for --verbose; --verbose taken out of the
+  arguments; the arguments emptied when standard error is closed or
+  when os.pread gives no byte; a file written into the empty folder,
+  whose mode is then set to 0. A checker of the table beyond its
+  row, which reads standard input and adds a line to its own copy.
+  Outside what is tested: a first line that names /usr/bin/true; a
+  folder named check-folder.py; checkers with no refusal named
+  check-new.bash and check_new.py, in a folder below tools/, and
+  behind a symbolic link.
 - check-python-version.py and the shell checker gave the exits named
   above with standard error closed, on /dev/full and on a pipe whose
   reading end is closed. With a full pipe whose reader stays open,
@@ -119,9 +117,9 @@ commit:
   shell checker itself, and the scans for launches, labels and
   private references.
 
-Run before the last change to the test, which changed how it reads a
-Python text and what it prints for a second shell checker and gave
-it its present docstring, and not again since:
+Run before an earlier change to the test, which changed how it reads
+a Python text and what it prints for a second shell checker and
+rewrote its docstring, and not again since:
 - It failed on each of 38 changed copies, each with 1 fault: on 28
   through the text alone, on 7 through the text and the starts, on 2
   through the starts alone, and on 1 through its count of the
