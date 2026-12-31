@@ -1,0 +1,110 @@
+Keep 5 tests from failing on a busy host (#416)
+
+Beside this file, the change touches 4 test files, not what they test,
+and adds 3 test methods to tools/test-release-skill-workflow.py, which
+then has 169. Run for each of the 5 tests on 1 host at niceness 19: the
+old test failed under a planted delay; the new one passed 10 times in a
+row under it and 10 without; each planted fault below failed it or the
+test named with it. For the 2 cases of HarnessTest those runs were on
+earlier states of that file. On the final state the 3 Python test files
+passed whole; tools/test-ci-status.sh passed whole on an earlier tree
+and was not run again. No run was under real load: a pass on a busy
+host is inferred.
+
+tools/test-release-skill-workflow.py, in HarnessTest, the case on a wait
+that counts from the exit of the step. Its first child holds the pipe
+until it has closed its descriptors, and its late start fell inside the
+wait; the step now waits at a FIFO until then, and at a FIFO of its own
+for the second child. The wait is 3 seconds, not 1, and the first run
+holds the pipe for 5.2 and the output for 6. Planted delays: an
+interpreter that starts 1.3 seconds late, and the note of the exit, the
+bash before its exit and the end of the second child each 2 seconds
+late. Planted faults: a wait counted from the end of the output, one
+from the start of the step, one that takes any end of file as in time,
+and one that ends at 2 times its limit. Margins that stay, inferred from
+the times: 2.2 seconds in the first run and 2.1 in the other 2; a wait
+that ends up to 2.2 seconds late passes the first run.
+The wait is now 1 function, pipe_ended_within_wait, which run_step calls
+with the real parts. 3 new cases: a table of 13 rows on a scripted
+clock, the 2 small functions for its threads, and the call in run_step.
+The table has waits of 0, 1, 3 and 60 seconds. With 60, the wait that
+the steps use, 2 rows have the end at the limit and 1 just after it, and
+their step exits at a moment that no rounding to eighths keeps. Each of
+15 faults, planted 1 by 1 in the function, those 2 and the call, failed
+the file when the table had 9 rows. With 12 rows each of 44
+faults, planted 1 by 1 in the function, failed the table, and each row
+was the only row that 1 of them failed. Among the 44: a limit capped at
+3 or at 30 seconds, a second wait capped at 3 or at 50, a wait above 3
+seconds made 10 times as long, a limit rounded to eighths, an end
+rounded up to eighths, a piece of 3 bytes taken as the end, True with
+no end stored, a wait 0.1 seconds shorter or longer, less than for at
+most, a limit counted from the end of the output, and a moment stored
+after the close. 17 of the 44 passed the table of 9 rows. The 13th row
+has the wait of 60 seconds, the end at the limit and an output that
+ends between the exit and the limit: a second wait capped at 3 seconds
+when it is shorter than the whole wait passed the 12 rows and failed
+only the 13th. The 3 cases
+passed 10 times in a row, and the 2 in real time, this one and the
+next, 5 times. Open: a moment that a thread notes late, and a process
+that closes the pipe but lives on.
+The same class, the case on a process that still holds the pipe after
+the wait. The bound of 2.5 seconds round the whole run is gone, as it
+held the set-up and the start of the step. The child now writes 9 times,
+not 10, and leaves a file after its last write, about 2.4 seconds after
+its start; the failure must come while that file does not exist. Planted
+delay: a bash that starts the step 2 seconds late. Planted faults: a
+wait that starts its limit anew at each read, one that ends at 3 times
+its limit, and one that gives its verdict only once the process has
+exited. What stays and was run: with the exit noted 1.8 seconds late
+the case failed, with no failure raised, in 2 of 3 runs. What stays,
+inferred from the times, not run: a host that holds the test process
+over 1.4 seconds after the wait ends, while the child runs on, fails
+the case, and one that starts the child over 0.6 seconds late hides the
+fault of 3 times the limit.
+tools/test-ci-status.sh: the case on a timeout with a leading zero
+passes 0800, not 08, so the window is 800 seconds, not 8. The 2 equal
+readings end the wait, so a sound run takes no longer. Planted delay: a
+fake gh that starts 4.5 seconds late. Planted faults: a gate that reads
+such a number as octal, and one that refuses a leading zero. A gate that
+never confirms would hold the case for 800 seconds, not 8; that is
+inferred, not run. A gate that drops the value of --interval failed the
+old case and passes this one, and so does a gate that divides its
+timeout by 100. In a run each, 5 other cases failed the first and 25
+others the second.
+tools/test-check-pr-text.py: the case on a child over its CPU limit
+takes the wall timeout of 60 seconds, not 10. Its child ends on SIGXCPU,
+so a sound run takes no longer. Planted delay: a child that starts 10.5
+seconds late. Planted faults: a suite that sets no CPU limit, which now
+fails after 60 seconds where it took 10, and a suite that does not name
+SIGXCPU. A suite that gives the child a CPU limit of at least 20 seconds
+failed the old case and passes this one, after 20 seconds. So
+test_child_reads_its_cpu_limit now also reads the limits of a child
+started with cpu=1 and wants 1 and 6 seconds, or the inherited hard
+limit where that is lower: it failed that suite, one with a limit of at
+least 2 seconds and one with no limit, without a wait. Each child of the
+suite now gets a soft core limit of 1 byte, not 0, and that case reads
+it too: a suite that sets 0 or sets none failed it, in 1 run each. Under
+a hard limit of 0 the soft limit stays 0; the case passed 3 times so.
+tools/test-release-checksum-live.py, in ModuleLoadTest, the case on an
+extractor that signals its own process, in 2 parts. First, the timeout
+of the gate for its child now starts once the child says it is ready or
+has ended, or after 60 seconds when it does neither. Planted delay: an
+extract child that starts 21 seconds late; the first part alone passed
+under it, and the second alone failed. A child that hangs before it is
+ready fails the case after 161 seconds, in 1 run: each of its 2 runs of
+the gate, 1 for each signal, waits those 60 seconds and then the 20 of
+the timeout. The outer timeout of each run of a gate copy in the class
+is 240 seconds, not 120, a chosen limit that a gate that hangs now
+costs. Second, the child sets its soft core limit to 1 byte, or to 0
+under a hard limit of 0, before it signals itself. In 10 runs each, the
+parent saw its end by SIGSEGV 0.17 to 0.20 seconds after the signal
+under a soft limit of 0 and at most 0.003 under 1; in 10 later runs
+under a hard limit of 0, 0.27 to 0.32, and the case passed 3 times so.
+Planted faults: a gate that does not read an end by signal as a kill,
+and one that names the signal by its number. A gate with a child timeout
+of 0.01 seconds failed the old case and passes this one;
+test_the_child_bounds_keep_their_shipped_values fails it. A gate that
+keeps the 20 seconds and waits a 1000th of them does the same and passes
+that case too; test_extractor_that_calls_os_exit_exits_3 failed it. No
+record shows that this case failed before, and a late start is 1 way in
+which it can fail.
