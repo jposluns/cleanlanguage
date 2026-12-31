@@ -1,149 +1,98 @@
 #!/usr/bin/env python3
 """Test that every checker in tools/ refuses an argument that it does not know.
 
-A checker that ignores an unknown argument runs its check and ends with its
-success line, so a mistyped option reads as a pass. This test holds every
-checker to 1 refusal in 2 ways: it reads the text of the refusal in the
-checker, and it starts the checker with words that it does not know.
-
-The table of checkers is the listing of this folder: every regular file named
-check-*.py or check-*.sh. This test keeps no list of their names, so a checker
-that is added later under such a name is tested as soon as it is in the
-folder, and fails here until it holds the refusal.
+A checker that ignores an unknown argument runs its check, so a mistyped
+option reads as a pass. This test is a guard against a checker written
+without the refusal, with another one, or with a condition put into it, and
+no guard against a text made to deceive it: see the rule below. The checkers
+are the listing of this folder: each regular file named check-*.py or
+check-*.sh that is no symbolic link.
 
 What it verifies
 ----------------
 
-The text, for each checker that OTHERS does not name:
+The text, for each checker that OTHERS does not name: the refusal stands in
+it whole, letter for letter, as its last statement or in the place of its
+form, with no condition added. It does not show what those lines do when run.
 
-- A Python checker is read as UTF-8 and with ast. The body of its module
-  holds the refusal as a statement of its own, and the source of that
-  statement is, letter for letter, 1 of 3 forms: LAST as the last statement;
-  LAST_EMIT as the last statement, which writes the line through the emit of
-  the checker; or EARLY, with only the docstring and import statements before
-  it, and RUN as the last statement. Outside its form the file holds the name
-  argv nowhere and __main__ nowhere, a comment or a string included.
+- A Python checker is read as UTF-8 with the ast of the interpreter of this
+  test. The test does not pass when that cannot be done, and fails on a
+  carriage return, a byte order mark at the start, and a coding line whose
+  encoding Python does not read as UTF-8. A statement of its module body is
+  1 of 3 forms: LAST or LAST_EMIT as the last statement, or EARLY after only
+  the docstring and import statements, with RUN as the last statement. Its
+  form apart, the file holds the characters argv and __main__ nowhere.
 - tools/check-portable-text-sync.sh: its first line of code is SHELL_SET, and
-  the next one opens SHELL_REFUSAL, whose 7 lines follow each other letter for
-  letter. A line of code is a line that is not empty and does not start
-  with #. This test holds the text of that 1 shell checker, so another shell
-  checker fails here until its text is added.
-- A checker with another text fails, and the failure prints the text that is
-  wanted, to copy. The test counts that each checker of the listing was read
-  in this way or stands in OTHERS.
-
-The text shows that the refusal stands in the checker, whole and with no
-condition added to it. It does not show what those lines do when they run:
-the starts show that, for the words and the conditions that they have.
+  at the next one stand the 7 lines of SHELL_REFUSAL with no line between
+  them. A line of code is not empty and does not start with #.
+- A checker with another text fails, and the failure prints the text to copy;
+  another shell checker fails with none, since this test holds no text for
+  it. Each checker of the listing is read so or stands in OTHERS.
 
 The starts. Each checker is copied alone into a new folder, alone/, beside 1
-empty folder, and started in alone/: a Python checker with the interpreter
-that runs this test and -I, the shell checker with bash, with a PATH that
-names the empty folder and no other variable. So no file that a checker reads
-is there, and no program that it starts by name alone is found; a program
-that it names by a full path, such as the interpreter, is found. A checker
-that needs such a file or such a program before it refuses fails on that and
-does not meet the refusal below. Standard input is a file of 1 line, and
-standard output and standard error are pipes that this test reads.
-
-For each checker that OTHERS does not name, for the word no-such-word and
-for each row of WORDS:
+empty folder, and started in alone/: a Python checker with the interpreter of
+this test and -I, a shell checker with bash. PATH names the empty folder and
+is the only variable. Standard input is a file of 1 line; the other 2 streams
+are pipes that this test reads. For each checker that OTHERS does not name, a
+start with no-such-word or with a row of WORDS shows 6 points, for the words
+and the conditions of that start and for no other:
 
 1. the exit status is 2;
 2. standard output is empty;
 3. standard error is exactly 1 line, which holds the first word that the
-   checker does not know: for a Python checker as repr() writes it, for the
-   shell checker as the %q of bash's printf writes it, so a word that holds a
-   line feed still gives 1 line;
-4. that line is the line for no-such-word with the word exchanged, and the
-   line for no-such-word holds it once, so each word stands at 1 place of
-   the line, which the other words of the line cannot fill;
-5. the offset of the file that is standard input is 0 afterwards, so no byte
-   was read through the descriptor that the checker was given;
-6. afterwards alone/ holds the copy, with the bytes that it had, and nothing
-   else, and the folder above holds alone/, the empty folder and no more.
+   checker does not know, as repr() writes it or, for the shell checker, as
+   the %q of bash's printf writes it;
+4. that line is the line for no-such-word, which holds that word, so written,
+   once, with the word exchanged;
+5. the offset of the file that is standard input is 0 afterwards;
+6. afterwards this test lists 3 names and no other in the folder of the
+   start: alone, in it the checker's name with the checker's bytes, and empty.
 
-The words -h, -v and -- are rows, as --help is: a checker that OTHERS does
-not name has no option and no help. The rows hold 1, 2, 3 and 5 words. No row
-holds a capital letter, an equals sign or a word of more than 16 characters.
-A refusal that is left out for a word that no row has, such as --verbose, or
-that names such a word in another way, passes every start; the text holds it.
+Among the rows are -h, -v, -- and --help, and rows of 1, 2, 3 and 5 words.
+SHELL_WORDS holds more for the shell checker, whose forms are no argument,
+--update, and --update --force: words near those, such as --updat and
+--forced, an unknown word at each of its 3 places, --force alone, and the 2
+known words as 1 argument. The rows of CI_WORDS and SHELL_CI_WORDS run once
+more with CI=true and GITHUB_ACTIONS=true beside PATH and are held to the
+same 6. Those of UNWRITABLE_WORDS and SHELL_UNWRITABLE_WORDS run 3 more times
+with a standard error that takes no line: closed, on /dev/full, and a pipe
+whose reading end is closed. There the shell checker is held to exit 2 and an
+empty standard output, another checker to an exit that is not 0, and both to
+5 and 6. For a Python checker these starts do not show that the refusal gave
+the exit: a check that fails without the files of the repository gives one too.
 
-tools/check-portable-text-sync.sh knows 3 forms: no argument, --update, and
---update --force. The rows of SHELL_WORDS are for it alone: --updat, which
-is 1 letter short of --update and which a parser that takes a shortened
-option would read as it; --updates, which only starts with --update; a word
-after --update that is not --force, among them --forc and --forced in the
-same 2 ways; a word after --update --force, alone and with 1 or 2 words
-after it; --force without --update; and the 2 known words written as 1
-argument.
-
-Each row of CI_WORDS is started once more with CI=true and
-GITHUB_ACTIONS=true beside PATH, as a runner of GitHub sets them, and held to
-the same 6.
-
-Each row of UNWRITABLE_WORDS is started 3 more times with a standard error
-that takes no line: closed, on /dev/full, and a pipe that nothing reads. The
-shell checker is held to exit 2 and an empty standard output there, a Python
-checker to an exit that is not 0, and both to 5 and 6 above. A Python checker
-is not held to exit 2 there. On Python 3.14, with standard error closed,
-print() writes the line to standard output and the exit is 2; on /dev/full
-and on the pipe the exit is 120. So these rows show that no checker ends with
-exit 0 there. For a Python checker they do not show that the refusal gave
-the exit: a check that fails in the empty folder gives such an exit too, with
-the refusal left out. The text holds that the refusal has no such condition.
-The start on /dev/full needs a host that has /dev/full, as Linux has; on
-another host this test ends with an error.
-
-OTHERS names the 6 checkers that read their arguments today, the 3 that take
-an operand, the 2 that use argparse and the 1 with a parser of its own for
-options with values, each with what it does today with 1 word that it does
-not know. They are not held to the refusal above. Each is held to its row,
-so a change to what one of them does changes its row in the same commit, and
-a row that names no checker fails.
+OTHERS names the 6 checkers that read their arguments today. Each is held not
+to the refusal but, for each of the 2 words of OTHER_WORDS, to its row: the
+exit status, the stream that names the word, its count of lines, an empty
+other stream, and the 3 names of point 6.
 
 What it does not verify
 -----------------------
 
-Code of a Python checker that runs before its refusal: the statements of the
-module before LAST, the import statements before EARLY, and each module that
-they read. The text does not read that code, and it passes the starts where
-it does 1 of these:
+The rule: nothing is held of what code does that runs before the refusal, nor
+of code that such code reads. It can end the program, take a word away or
+change the arguments, and pass the text and every start. 4 examples, not a
+whole list: a parser such as argparse, which reads the arguments itself, that
+runs the check for a word that no row has; such a word, as --verbose is,
+taken out of the arguments; the arguments emptied where standard error is
+closed; and standard input read with os.pread, which leaves the offset at 0.
 
-- It ends the program, changes sys.argv without that name, or gives a name
-  that the refusal uses, such as print, another meaning, and does so under a
-  condition that no start meets: a child process that fails, a start
-  without -I, a path or a working folder, a terminal, a user, a variable
-  other than CI and GITHUB_ACTIONS or another value of them.
-- It reads the checker's own file or folder: both exist.
-- It makes a read that succeeds where nothing is there, such as a test for
-  whether a file exists, or the listing of a folder that may be absent.
-- It writes a file outside the 2 folders above, writes a file and removes it
-  again, or changes the mode of the copy or of a folder.
-- It reads standard input in a way that leaves the offset at 0, as os.pread
-  does, or a second opening through /dev/stdin.
+Beside that rule: the first line of a checker, as each start names the
+interpreter; a full pipe as standard error whose reader stays open, where the
+refusal waits to write its line; what a checker does without an argument, and
+the shell checker with --update or --update --force alone; a checker outside
+tools/, in a folder below it, with a name such as check-new.bash or
+check_new.py, or behind a symbolic link; and the 6 of OTHERS beyond their rows.
 
-Beside that:
-
-- The first line of a checker, which names its interpreter: each start names
-  the interpreter itself.
-- A standard error that is a full pipe whose reader stays open: there a
-  checker waits, as each program does.
-- What a checker does with the arguments that it knows. This test starts no
-  checker without an argument, and it does not start the shell checker with
-  --update: tools/test-portable-text-release-date.sh does that.
-- A checker outside tools/, in a folder below it, with another name, such as
-  check-new.bash or check_new.py, or behind a symbolic link, and the 6
-  checkers of OTHERS beyond their rows.
-
-Exit codes:
+Exit codes, when started without an argument:
   0  every case passes
-  1  a case fails; each failure names its checker, and a start the words given
+  1  a case fails or ends with an error, as it does on a host without /dev/full
 """
 
 from __future__ import annotations
 
 import ast
+import codecs
 import contextlib
 import io
 import os
@@ -389,14 +338,19 @@ def unwritable_problems(name: str, words: tuple[str, ...], error: str) -> list[s
 
 def python_text_problems(data: bytes) -> list[str]:
     """What the text of a Python checker lacks of the refusal; empty when it lacks nothing."""
+    # Python ends a line at a carriage return too, and detect_encoding below does not: the 2 may read other lines.
+    if b"\r" in data:
+        return ["its text holds a carriage return, so Python and this test may read it as different lines"]
+    if data.startswith(codecs.BOM_UTF8):
+        return ["its text starts with a byte order mark, which this test does not take: write the file without it"]
     try:
         encoding = tokenize.detect_encoding(io.BytesIO(data).readline)[0]
         source = data.decode("utf-8")
         body = ast.parse(source).body
     except (SyntaxError, ValueError) as error:
         return [f"its text cannot be read as Python in UTF-8: {error}"]
-    if encoding != "utf-8":
-        return [f"its text names the encoding {encoding}, so Python reads other letters in it than this test does"]
+    if codecs.lookup(encoding).name != "utf-8":
+        return [f"its coding line gives the encoding {encoding}: Python does not read it as UTF-8, and this test does"]
     texts = [ast.get_source_segment(source, node) if isinstance(node, ast.If) else None for node in body]
     if texts[-1:] in ([LAST], [LAST_EMIT]):
         forms = texts[-1:]
@@ -429,6 +383,8 @@ def shell_text_problems(name: str, data: bytes) -> list[str]:
 
 def wanted(name: str) -> str:
     """The text that a checker with this name is to hold, for the failure to print."""
+    if name.endswith(".sh") and name != SHELL_CHECKER:
+        return f"No text to copy stands here for {name}."
     if name.endswith(".sh"):
         return ("The text that is wanted, before every other line of code:\n"
                 + b"\n".join([SHELL_SET, *SHELL_REFUSAL]).decode())

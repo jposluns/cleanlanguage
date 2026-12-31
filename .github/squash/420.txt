@@ -47,16 +47,20 @@ New: tools/test-checker-arguments.py, 5 tests.
   it letter for letter: in a Python checker as a statement of the
   module body in 1 of the 3 forms of today, with argv and __main__
   nowhere else; in the shell checker as its first lines of code.
-  Another text fails, and the failure prints the one to copy.
+  Another text fails, and the failure prints the one to copy. A
+  Python checker also fails when it holds a carriage return, starts
+  with a byte order mark or has a coding line whose encoding Python
+  does not read as UTF-8. A second shell checker fails, and no text
+  is printed for it to copy.
 - The other tests copy each alone into an empty folder and start it
   with a PATH that names an empty folder and 11 rows of words; the
   shell checker gets 13 more. Among the rows are -h, -v and --, and
   rows of 1, 2, 3 and 5 words. 1 row, 3 for the shell checker, runs
   once more with CI set.
 - Beside exit 2 and the 1 line, they hold the place of the word in
-  that line, that the offset of standard input stays at 0, and that
-  afterwards the copy holds its bytes and the 2 folders hold no
-  other name.
+  that line, that the offset of standard input is 0 afterwards, and
+  that the test then lists the copy, with its bytes, and no other
+  name in the 2 folders.
 - 1 row, 3 for the shell checker, runs 3 more times with a standard
   error that takes no line: closed, on /dev/full, and a pipe that
   nothing reads. There the shell checker must end with exit 2, and a
@@ -66,13 +70,13 @@ New: tools/test-checker-arguments.py, 5 tests.
   operand, 2 with argparse and 1, check-pr-text.py, with a parser of
   its own for options with values, with what each does today. The
   test holds them to that. They do not change here.
-- The text and the starts both pass code that runs before the
-  refusal of a Python checker, at the top of its module or in a
-  module that it reads, where that code ends the program, or changes
-  sys.argv without that name, under a condition that no start meets,
-  such as a child process that fails; reads the checker's own file
-  or folder; or makes a read that succeeds where nothing is there.
-  The docstring lists these and the rest.
+- The test is a guard against a checker written without the refusal,
+  with another one, or with a condition put into it, and no guard
+  against a text made to deceive it. Nothing is held of what code
+  does that runs before the refusal, nor of code that such code
+  reads: it can end the program, take a word away or change the
+  arguments, and pass. The docstring says so as 1 rule, with 4
+  examples that are no whole list.
 - Its run line, its entry in .fleetcheck.toml and its step in
   workflow-isolation.yml stand before those of GateTest, whose step
   must stay the last of that workflow.
@@ -81,42 +85,50 @@ and run_all_checks.sh are recorded anew in the tests that hold them.
 
 Run on the final state, in a scratch copy with a git index and no
 commit:
-- The new test passes on this tree, in 23 to 26 seconds at niceness
+- The new test passes on this tree, in 22 to 41 seconds at niceness
   19. With the refusal taken out of each of the 17 on a copy, it
   fails with 36 failures that name the 17: 17 of the text, 17 of the
   starts, and 2 where standard error takes no line.
-- It fails on each of 38 more changed copies, each with 1 fault. On
-  28 of them only the test of the text fails. Among these: a refusal
-  left out where the path lies in a folder tools, where the working
-  folder is another, on a terminal, for user 0, with standard error
-  closed, when a read through /dev/stdin or os.pread gives no byte,
-  when a child process fails, or without -I; a word with an equals
-  sign, --verbose or --UPDATE accepted; the word named lower-cased
-  and cut at 16 characters; the 5 lines inside try; sys.argv emptied
-  before them; a coding line of unicode_escape; a line of code
-  before the refusal of the shell checker; and a new check-new.sh or
-  check-new.py that refuses in other statements.
-- On 7 the text and the starts fail: 3 or more words accepted; -h,
-  -v and -- accepted; no refusal when CI is set; and in the shell
-  checker a 4th word accepted, --forced accepted after --update, and
-  another word named for --updat and --force, or for the second
-  --update. On 2 only the starts fail: a file written in the folder
-  above, and standard input read, before the refusal. On 1 the test
-  itself passes over a checker, and its count fails.
-- It passes on 11 changed copies, which its docstring names. 8 run
-  code at the top of a module, before the refusal: main() run when a
-  child process fails, or without -I; len given another meaning, or
-  sys.argv emptied without that name, under a variable; the own file
-  read and the own folder listed; 2 modes changed; a file written
-  and removed in the folder above; and os.pread of standard input. 3
-  are a checker with no refusal that is named check-new.bash, named
-  check_new.py, or behind a symbolic link.
-- With a full pipe whose reader stays open as standard error, the
-  shell checker and check-python-version.py did not end in 8 seconds.
+- It fails on each of 8 more changed copies, each with 1 fault. On 4
+  only the test of the text fails: a carriage return before a coding
+  line of unicode_escape, with code hidden in a comment; a byte
+  order mark; a line of code before the refusal of the shell
+  checker; and a new check-new.sh that holds the refusal of the
+  shell checker. The other 4: a carriage return in a comment; a new
+  check-new.py without the refusal; a sum of 200000 terms, on which
+  the test of the text ends with an error; and check-flow-mode.py
+  ending with exit 0 for a word that it does not know.
+- It passes on 11 changed copies. 1 is a right checker with the
+  coding line utf8. 7 run code before the refusal: argparse running
+  main() for --verbose; --verbose taken out of the arguments, once
+  through getattr and once with the name in full-width letters; the
+  arguments emptied when standard error is closed, or when os.pread
+  gives no byte; a file written into the empty folder, whose mode is
+  then set to 0; and a checker of the table that reads standard
+  input and adds a line to its own copy. 3 lie outside what is
+  tested: a first line that names /usr/bin/true; a folder named
+  check-folder.py; and checkers with no refusal named check-new.bash
+  and check_new.py, in a folder below tools/, and behind a symbolic
+  link.
+- check-python-version.py and the shell checker gave the exits named
+  above with standard error closed, on /dev/full and on a pipe whose
+  reading end is closed. With a full pipe whose reader stays open,
+  neither ended in 8 seconds.
 - These pass: test-run-all-checks.py, test-fleetcheck-table.py,
   test-gensrc-regenerate.py, test-portable-text-release-date.sh, the
   shell checker itself, and the scans for launches, labels and
   private references.
+
+Run before the last change to the test, which changed how it reads a
+Python text and what it prints for a second shell checker and gave
+it its present docstring, and not again since:
+- It failed on each of 38 changed copies, each with 1 fault: on 28
+  through the text alone, on 7 through the text and the starts, on 2
+  through the starts alone, and on 1 through its count of the
+  checkers. It passed on 11 changed copies: 8 ran code at the top of
+  a module, before the refusal, and 3 were a checker with no refusal
+  that was named check-new.bash, named check_new.py, or behind a
+  symbolic link.
 
 Run before the test of the text and the 1 comment line of the shell
 checker were added, and not again since:
