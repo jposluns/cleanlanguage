@@ -345,6 +345,11 @@ READY_TIMEOUT_WRAPPER = (
     "gate._wait_unreaped = wait_when_ready\n"
     "sys.exit(gate.main())\n"
 )
+# The outer timeout, in seconds, of each run of a gate copy in
+# ModuleLoadTest (run_with_extractor): a chosen limit. The case that needs
+# the most of it, test_extractor_that_signals_its_own_process_exits_3, has
+# the reckoning. A gate that hangs now costs 240 s in place of 120.
+GATE_RUN_SECONDS = 240
 
 # The source a fake extractor runs to say it is ready (see
 # READY_TIMEOUT_WRAPPER), indented for the body of a function.
@@ -5953,7 +5958,7 @@ class ModuleLoadTest(unittest.TestCase):
         script, with the path of the gate copy as its first argument;
         ``inspect``, when given, is called with the tools directory after the
         run, before it is removed, and its result is returned third. An outer
-        timeout of 120 seconds makes a gate that hangs fail the test. The gate
+        timeout of GATE_RUN_SECONDS makes a gate that hangs fail the test. The gate
         runs with only PATH, an empty directory, and TMPDIR, a directory inside
         the temporary directory of the test."""
         with tempfile.TemporaryDirectory() as tmp:
@@ -5997,7 +6002,8 @@ class ModuleLoadTest(unittest.TestCase):
             else:
                 command = [sys.executable, "-I", "-c", wrapper, str(tools / MODULE_PATH.name)]
             proc = subprocess.run(
-                command, capture_output=True, text=True, env={"PATH": str(empty), "TMPDIR": str(scratch)}, timeout=120,
+                command, capture_output=True, text=True, env={"PATH": str(empty), "TMPDIR": str(scratch)},
+                timeout=GATE_RUN_SECONDS,
             )
             inspected = inspect(tools) if inspect is not None else None
         if inspect is not None:
@@ -6166,12 +6172,52 @@ class ModuleLoadTest(unittest.TestCase):
     # --- What extractor code does to its own process ends only the child
 
     def test_extractor_that_signals_its_own_process_exits_3(self):
-        # Without the child the gate itself would end by that signal.
+        # Without the child the gate itself would end by that signal. The
+        # wrapper is READY_TIMEOUT_WRAPPER without the line that lowers the
+        # child timeout to 1 second: the gate keeps its own timeout, which
+        # starts once the child has said it is ready or has ended, or after
+        # READY_SECONDS when it has done neither, so a late start of a
+        # child, of up to READY_SECONDS, does not count against it.
+        # The outer timeout of a run of the gate, GATE_RUN_SECONDS, is 240 s
+        # where it was 120 s. This case needs the most of it: with a load of
+        # 61 s of the extractor module in each child, it failed after 240 s
+        # under 120 s and passed after 245 s under 240 s, in 1 run each.
+        # The child says that it is ready just before it signals itself,
+        # and it first sets its soft core limit to 1 byte, or to 0 where
+        # the hard limit is 0, so that on a host that passes each core to a
+        # program its end by SIGSEGV does not wait for that program. That
+        # was seen on 1 host:
+        # in 10 runs each, the parent saw the end of a child that SIGSEGV
+        # ended 0.17 to 0.20 s after the signal under a soft limit of 0 and
+        # at most 0.003 s after it under 1. That no program is started
+        # under 1 byte is inferred from those times. Under a hard limit of
+        # 0 the soft limit stays 0: in 10 runs so, the parent saw that end
+        # 0.27 to 0.32 s after the signal, and this case passed 3 times.
+        # That those times are a wait for the program is inferred too.
+        # A child that hangs before it is ready is seen after READY_SECONDS
+        # and that timeout, 80 s, not after the timeout alone, and that in
+        # each of the 2 runs of the gate that this case makes, 1 for each
+        # signal: with such a child the case failed after 161 s, in 1 run.
+        # Since the timeout no longer holds the start of the child, a gate
+        # whose child timeout is far too short, such as 0.01 s, can pass
+        # here when the child is ready within READY_SECONDS, where it
+        # failed before; that fault is left to
+        # test_the_child_bounds_keep_their_shipped_values, which pins the
+        # timeout at 20 s. A gate that keeps the 20 s and waits for a
+        # 1000th of them passed that case and this one, in 1 run;
+        # test_extractor_that_calls_os_exit_exits_3 failed it in that run.
+        wrapper = READY_TIMEOUT_WRAPPER.replace("gate.CHILD_TIMEOUT_SECONDS = 1\n", "")
+        self.assertNotIn("CHILD_TIMEOUT_SECONDS", wrapper)
         for name in ("SIGKILL", "SIGSEGV"):
             with self.subTest(name):
-                code, err = self.run_with_extractor(extractor_with(
-                    f"def extract(text):\n    import os, signal\n    os.kill(os.getpid(), signal.{name})\n"
-                ))
+                code, err, ready = self.run_with_extractor(extractor_with(
+                    "def extract(text):\n    import os, resource, signal\n"
+                    "    hard = resource.getrlimit(resource.RLIMIT_CORE)[1]\n"
+                    "    resource.setrlimit(resource.RLIMIT_CORE, (1 if hard else 0, hard))\n"
+                    + SAY_READY +
+                    f"    os.kill(os.getpid(), signal.{name})\n"
+                ), wrapper=wrapper, inspect=lambda tools: (tools / "ready").exists())
+                self.assertTrue(ready, "the extract child did not get ready")
                 self.assertEqual(code, 3, err)
                 self.assertIn(f"skill-release-date.py was killed by signal {name} in extract, "
                               f"so the extractor is unavailable", err)
@@ -6179,9 +6225,12 @@ class ModuleLoadTest(unittest.TestCase):
 
     def test_extractor_that_never_returns_exits_3(self):
         # The wrapper sets a 1 second child timeout; without the child the gate
-        # hangs and the outer timeout fails the test. The timeout starts only
-        # once the probe has ended and the extract child is ready, so a busy
-        # host cannot make it fire in the probe.
+        # hangs and the outer timeout fails the test. The timeout for a child
+        # starts once that child has ended or the extract child has said it
+        # is ready, or after READY_SECONDS when neither has happened by then.
+        # So a busy host makes it fire in the probe, or before the extract
+        # child is ready, only when it holds that child up for longer than
+        # READY_SECONDS.
         code, err, ready = self.run_with_extractor(
             extractor_with("def extract(text):\n    import time\n" + SAY_READY + "    time.sleep(300)\n"),
             wrapper=READY_TIMEOUT_WRAPPER, inspect=lambda tools: (tools / "ready").exists(),
