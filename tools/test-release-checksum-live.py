@@ -345,12 +345,10 @@ READY_TIMEOUT_WRAPPER = (
     "gate._wait_unreaped = wait_when_ready\n"
     "sys.exit(gate.main())\n"
 )
-# The outer timeout, in seconds, of 1 run of a gate copy in ModuleLoadTest
-# (run_with_extractor). It holds both children of the gate, the probe and
-# the extract child. Under READY_TIMEOUT_WRAPPER each child may take up to
-# READY_SECONDS before its timeout starts, and then at most the 20 s of the
-# timeout of the gate: 160 s for the 2. The other 80 s are for the gate
-# itself, a number that was chosen, not measured.
+# The outer timeout, in seconds, of each run of a gate copy in
+# ModuleLoadTest (run_with_extractor): a chosen limit. The case that needs
+# the most of it, test_extractor_that_signals_its_own_process_exits_3, has
+# the reckoning. A gate that hangs now costs 240 s in place of 120.
 GATE_RUN_SECONDS = 240
 
 # The source a fake extractor runs to say it is ready (see
@@ -6179,13 +6177,11 @@ class ModuleLoadTest(unittest.TestCase):
         # child timeout to 1 second: the gate keeps its own timeout, which
         # starts once the child has said it is ready or has ended, or after
         # READY_SECONDS when it has done neither, so a late start of a
-        # child, of up to READY_SECONDS, does not count against it. The
-        # outer timeout of a run of the gate holds both of its children, so
-        # it is GATE_RUN_SECONDS, 240 s, where it was 120 s: with a load of
-        # the extractor module of 61 s in each child, this case failed
-        # after 240 s under 120 s, by that timeout in both of its runs of
-        # the gate, and passed after 245 s under 240 s, in 1 run each. A
-        # sound run does not come to that timeout, so it takes no longer.
+        # child, of up to READY_SECONDS, does not count against it.
+        # The outer timeout of a run of the gate, GATE_RUN_SECONDS, is 240 s
+        # where it was 120 s. This case needs the most of it: with a load of
+        # 61 s of the extractor module in each child, it failed after 240 s
+        # under 120 s and passed after 245 s under 240 s, in 1 run each.
         # The child says that it is ready just before it signals itself,
         # and it first sets its soft core limit to 1 byte, or to 0 where
         # the hard limit is 0, so that on a host that passes each core to a
