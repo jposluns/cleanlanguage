@@ -17,9 +17,14 @@ The rendering leaves out 2 parts of the skill by name, since both are for a
 Claude Code plugin alone: the reference file LEFT_OUT, on automatic updates,
 and the line of SKILL.md that points to it, POINTER_LINE. The tool does not
 read the file. It stops when the references folder does not hold LEFT_OUT
-beside the files of REFS, when SKILL.md does not hold POINTER_LINE exactly
-once, as a paragraph of its own, and when another line of SKILL.md still names
-the file.
+beside the files of REFS, and when SKILL.md does not hold POINTER_LINE exactly
+once, as a paragraph of its own. It then looks once at the whole text that it
+would write, in both modes, and stops when any line of it holds the name
+LEFT_OUT, in any letter case: a metadata line, a line of SKILL.md or a line of
+a reference of REFS. That look sees the bare name alone. It does not see the
+name written in another way, such as without its ending, nor a sentence of the
+file under another name, nor the front matter of SKILL.md, which is not
+written.
 
 Modes:
   (default)   write site/downloads/cleanlanguage-instructions.md and its byte-equal
@@ -55,7 +60,9 @@ REFS = [
 
 # The 2 parts of the skill that the rendering leaves out: a reference file, by
 # its name, and the line of SKILL.md that points to it, whole and exact. A chat
-# assistant has no plugin to update, so its text carries neither.
+# assistant has no plugin to update, so its text carries neither, and no line
+# of the text that is written may hold the name LEFT_OUT, in any letter case:
+# stop_if_named() looks at that whole text once, in both modes.
 LEFT_OUT = "auto-update.md"
 POINTER_LINE = ("In Claude Code, if the latest system note on modes says auto or bypass mode is active: "
                 "after this skill's first task in a session, read `references/auto-update.md` in a step of its "
@@ -112,8 +119,8 @@ def demote_headings(text):
 def leave_out_pointer(lines):
     """The lines without POINTER_LINE and the empty line before it. The line
     must stand exactly once, whole, with an empty line before it and an empty
-    line or the end of the file after it, and no other line may name the file
-    that it points to."""
+    line or the end of the file after it. Whether another line names the file
+    that it points to is for stop_if_named(), which reads the whole text."""
     places = [i for i, line in enumerate(lines) if line == POINTER_LINE]
     if not places:
         fail("SKILL.md does not hold the line on automatic updates, which this tool leaves out by its exact "
@@ -124,12 +131,18 @@ def leave_out_pointer(lines):
     if at == 0 or lines[at - 1] != "" or lines[at + 1:at + 2] not in ([], [""]):
         fail("the line on automatic updates in SKILL.md is not a paragraph of its own, with an empty line "
              "before it and an empty line or the end of the file after it")
-    kept = lines[:at - 1] + lines[at + 1:]
-    named = [line for line in kept if "references/" + LEFT_OUT in line]
-    if named:
-        fail("a line of SKILL.md other than the line on automatic updates names references/%s: %r"
-             % (LEFT_OUT, named[0]))
-    return kept
+    return lines[:at - 1] + lines[at + 1:]
+
+
+def stop_if_named(text):
+    """Stop when a line of the text to write holds the name LEFT_OUT, in any
+    letter case. The text is the whole rendering, so the metadata block, the
+    body of SKILL.md and each reference of REFS are all read, once."""
+    name = LEFT_OUT.lower()
+    for number, line in enumerate(text.split("\n"), start=1):
+        if name in line.lower():
+            fail("the text to write names %s, which this tool leaves out, in its line %d: %r"
+                 % (LEFT_OUT, number, line))
 
 
 def generate():
@@ -182,7 +195,9 @@ def generate():
         "",
         "\n\n".join(appendix),
     ]
-    return "\n".join(parts).rstrip("\n") + "\n"
+    text = "\n".join(parts).rstrip("\n") + "\n"
+    stop_if_named(text)
+    return text
 
 
 def write_atomic(path, text):

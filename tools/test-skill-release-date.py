@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import datetime
 import hashlib
+import html
 import importlib.util
 import json
 import random
@@ -1786,24 +1787,32 @@ class BuilderLeavesOutAutoUpdateTest(unittest.TestCase):
 
     The skill carries 1 reference file for a Claude Code plugin alone, the
     file that LEFT_OUT of the builder names, and 1 line of SKILL.md that
-    points to it, POINTER_LINE of the builder. The first 3 cases read this
-    repository: the file holds the recorded bytes, SKILL.md holds the line
-    once, and no text for a chat assistant holds a word of either. Each
+    points to it, POINTER_LINE of the builder. The first 4 cases read this
+    repository: the file holds the recorded bytes, the builder holds the
+    decided line, SKILL.md holds the line once and names the file nowhere
+    else, and no text for a chat assistant holds the name of the file, a
+    run of RUN words of the file or of the line, or a word of WORDS. Each
     other case copies the builder, the skill source and the 2 committed
     renderings into a throwaway folder, changes the copy and runs the
     builder there. With the line moved, or with a byte of the file
     changed, --check passes on the committed renderings, since the builder
     reads neither the place of the line nor the file. With the line taken
-    out, doubled, changed or joined to another paragraph, with the file
-    named in a second line, or with the file missing or beside another new
-    reference, the builder exits 1 in both modes with 1 line that names
-    the cause, and writes no rendering.
+    out, doubled, changed, joined to another paragraph or put directly
+    after the metadata block, with the file named in any line of the text
+    to write (a metadata line, a line of SKILL.md, a line of a reference,
+    in any letter case, with or without its folder), or with the file
+    missing or beside another new reference, the builder exits 1 in both
+    modes with 1 line that names the cause, and writes no rendering.
 
     TEXT_SHA256 is the only record of the bytes of the file in this
-    repository. A new text is a new file and a new value here; a new line
-    is a new line in SKILL.md and in POINTER_LINE."""
+    repository, and LINE_SHA256 the only record of the line that does not
+    change when SKILL.md and POINTER_LINE change alike. A new text is a
+    new file and a new TEXT_SHA256; a new line is a new line in SKILL.md
+    and in POINTER_LINE and a new LINE_SHA256."""
 
     TEXT_SHA256 = "b11a65578dd42bcf25bcfefbe1312b2c31e6fb4a8a76087d0c8929d1998f0589"
+    # The sha256 of the decided line as UTF-8, without a line feed.
+    LINE_SHA256 = "9ae137bcf98f91b6e4a53f3977cd7965d0d3bb6775756cdb030f3f2963989289"
     NAMES = ("cleanlanguage-instructions.md", "cleanlanguage-instructions-29k.md")
     # The texts for a chat assistant, and the page that shows the first of them.
     CHAT_TEXTS = (
@@ -1814,7 +1823,20 @@ class BuilderLeavesOutAutoUpdateTest(unittest.TestCase):
         "site/for-ai/index.html",
         "cleanlanguage/skills/cleanlanguage-8k/SKILL.md",
     )
-    # Words that only the file and the line hold, in lower case.
+    # What test_no_text_for_a_chat_assistant_holds_its_words holds of each of
+    # CHAT_TEXTS. A text is read as its words: HTML character references
+    # resolved, lower case, each unbroken run of the letters a to z and the
+    # digits 0 to 9 a word, all else a gap. No run of RUN words in a row of
+    # the file or of the line stands in a chat text; a run may cross the end
+    # of a sentence. The name of the file stands in none, in any letter case.
+    # And none holds a word of WORDS, 7 words and phrases that the file or the
+    # line holds, in lower case.
+    # What this does not see: a sentence in other words or another language;
+    # fewer than RUN words of a sentence in a row, so a sentence shorter than
+    # RUN words that is not beside its neighbours; a sentence with a word
+    # changed in every RUN, or with an HTML tag or other words between its
+    # words; and a text for a chat assistant that CHAT_TEXTS does not list.
+    RUN = 6
     WORDS = ("auto-update", "autoupdate", "automatic update", "update themselves", "marketplace", "bypass mode",
              "system note")
 
@@ -1866,19 +1888,48 @@ class BuilderLeavesOutAutoUpdateTest(unittest.TestCase):
         self.assertTrue(path.is_file() and not path.is_symlink(), f"{path} is not a regular file")
         self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), self.TEXT_SHA256)
 
+    def test_the_builder_holds_the_decided_line(self):
+        # The line of the builder is the decided one, not only the line that SKILL.md holds too.
+        self.assertEqual(hashlib.sha256(self.line.encode("utf-8")).hexdigest(), self.LINE_SHA256, self.line)
+
     def test_the_skill_holds_the_line_once_and_the_line_names_the_file(self):
         self.assertIn("`references/" + self.left_out + "`", self.line)
         lines = SKILL.read_text(encoding="utf-8").split("\n")
         self.assertEqual(lines.count(self.line), 1)
-        self.assertEqual([line for line in lines if self.left_out in line], [self.line])
+        # No other line names the file, in any letter case, with or without its folder.
+        self.assertEqual([line for line in lines if self.left_out.lower() in line.lower()], [self.line])
 
-    def test_no_text_for_a_chat_assistant_holds_a_word_of_it(self):
+    @staticmethod
+    def words_of(text: str) -> list:
+        return re.findall(r"[a-z0-9]+", html.unescape(text).lower())
+
+    def runs_of(self, text: str) -> set:
+        words = self.words_of(text)
+        return {" ".join(words[at:at + self.RUN]) for at in range(len(words) - self.RUN + 1)}
+
+    def test_no_text_for_a_chat_assistant_holds_its_words(self):
+        text = self.text.read_text(encoding="utf-8")
+        decided = self.runs_of(text) | self.runs_of(self.line)
+        # The file and the line give runs, and a run is found where it stands:
+        # in a sentence of the file among other words, and behind HTML
+        # character references.
+        self.assertGreater(len(decided), 500)
+        sentence = "Without it, write nothing."
+        self.assertIn(sentence, text)
+        self.assertEqual(len(self.words_of(sentence)), 4)
+        whole = "Only a clear yes or no to this question counts"
+        self.assertIn(whole, text)
+        self.assertTrue(decided & self.runs_of("Before. " + whole + ", and more."))
+        self.assertTrue(decided & self.runs_of("this skill&#x27;s first task in a session"))
+        self.assertEqual(decided & self.runs_of("Before. " + sentence + " After."), set())
         for relative in self.CHAT_TEXTS:
             with self.subTest(relative):
-                held = (REPO / relative).read_text(encoding="utf-8").lower()
-                self.assertEqual([word for word in self.WORDS if word in held], [])
+                raw = (REPO / relative).read_text(encoding="utf-8")
+                self.assertEqual(sorted(decided & self.runs_of(raw)), [])
+                self.assertNotIn(self.left_out.lower(), raw.lower())
+                self.assertEqual([word for word in self.WORDS if word in raw.lower()], [])
         # The words are ones that the file and the line do hold.
-        source = (self.text.read_text(encoding="utf-8") + self.line).lower()
+        source = (text + self.line).lower()
         self.assertEqual([word for word in self.WORDS if word not in source], [])
 
     def test_the_committed_renderings_are_the_build_without_the_line_and_the_file(self):
@@ -1938,11 +1989,69 @@ class BuilderLeavesOutAutoUpdateTest(unittest.TestCase):
                 self.skill.write_text(changed, encoding="utf-8")
                 self.assertStops("the line on automatic updates in SKILL.md is not a paragraph of its own")
 
+    def metadata_end(self, lines: list) -> int:
+        """The index of the line after the metadata block of SKILL.md, found
+        as the builder finds it."""
+        at = lines.index("# Clean Language") + 1
+        while lines[at].strip() == "":
+            at += 1
+        start = at
+        while re.match(r"^[A-Za-z][A-Za-z ]*:\s", lines[at]):
+            at += 1
+        self.assertGreater(at, start)
+        self.assertEqual(lines[at], "")
+        return at
+
+    def test_the_line_directly_after_the_metadata_block_stops_the_builder(self):
+        # The line is the first line of the body, with an empty line after it
+        # and the end of the file as it was, so nothing stands before it.
+        self.assertEqual(self.source.count(self.paragraph), 1)
+        lines = self.source.replace(self.paragraph, "\n").split("\n")
+        at = self.metadata_end(lines)
+        self.assertIsNone(re.match(r"^[A-Za-z][A-Za-z ]*:\s", self.line))
+        moved = lines[:at] + [self.line] + lines[at:]
+        self.assertEqual((moved.count(self.line), moved[at], moved[at + 1], moved[-1]), (1, self.line, "", ""))
+        self.skill.write_text("\n".join(moved), encoding="utf-8")
+        self.assertStops("the line on automatic updates in SKILL.md is not a paragraph of its own")
+
+    NAMED = "the text to write names %s, which this tool leaves out, in its line "
+
     def test_a_second_line_that_names_the_file_stops_the_builder(self):
         second = "\nSee `references/" + self.left_out + "` for updates.\n"
         self.skill.write_text(self.source + second, encoding="utf-8")
-        self.assertStops("a line of SKILL.md other than the line on automatic updates names references/"
-                         + self.left_out)
+        self.assertStops(self.NAMED % self.left_out)
+
+    def test_the_bare_name_in_a_line_of_the_skill_stops_the_builder(self):
+        # Without its folder and without backticks, in 3 letter cases, and with its folder.
+        for named in (self.left_out, self.left_out.upper(), self.left_out.title(),
+                      "references/" + self.left_out.upper()):
+            with self.subTest(named=named):
+                self.assertNotIn("`", named)
+                self.skill.write_text(self.source + "\nFor updates see " + named + ".\n", encoding="utf-8")
+                self.assertStops(self.NAMED % self.left_out)
+
+    def test_a_metadata_line_that_names_the_file_stops_the_builder(self):
+        # The builder copies the metadata block whole, so a line of it is a line of the text to write.
+        lines = self.source.split("\n")
+        at = self.metadata_end(lines)
+        for added in ("Updates: references/" + self.left_out, "Updates: " + self.left_out.upper() + "  "):
+            with self.subTest(added=added):
+                self.assertIsNotNone(re.match(r"^[A-Za-z][A-Za-z ]*:\s", added))
+                self.skill.write_text("\n".join(lines[:at] + [added] + lines[at:]), encoding="utf-8")
+                self.assertStops(self.NAMED % self.left_out)
+
+    def test_the_line_at_the_end_of_a_reference_stops_the_builder(self):
+        # Each reference that the builder writes out, the last of them first; SKILL.md stays as it is.
+        names = [name for name, _title, _pointer in self.tool.REFS]
+        self.assertEqual(names[-1], "examples.md")
+        for name in reversed(names):
+            with self.subTest(name=name):
+                path = self.text.with_name(name)
+                held = path.read_text(encoding="utf-8")
+                path.write_text(held + "\n" + self.line + "\n", encoding="utf-8")
+                self.assertStops(self.NAMED % self.left_out)
+                path.write_text(held, encoding="utf-8")
+        self.assertEqual(self.run_builder("--check"), (0, "", ""))
 
     def test_the_file_missing_or_another_new_reference_stops_the_builder(self):
         self.text.rename(self.text.with_name("kept"))

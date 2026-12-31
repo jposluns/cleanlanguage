@@ -23,38 +23,67 @@ names.
 
 tools/build-portable-text.py leaves both out by name: the file
 LEFT_OUT and the line POINTER_LINE. It exits 1 when the references
-folder lacks the file or holds another new one, when SKILL.md does
-not hold the line exactly once as a paragraph of its own, and when
-another line names the file. The 2 generated instruction files, the
+folder lacks the file or holds another new one, and when SKILL.md
+does not hold the line exactly once as a paragraph of its own. It
+then looks once at the whole text that it would write, in both
+modes, and exits 1 when any line of it holds the name
+auto-update.md, in any letter case: a metadata line, a line of
+SKILL.md or a line of a reference. That look sees the bare name
+alone, not the name written in another way and not a sentence of
+the file under another name. The 2 generated instruction files, the
 11k and 8k files, the instructions page and the short skill are
 unchanged, byte for byte.
 tools/portable-text-skill-source.sha256 holds the new hash of the
 skill source, recorded with --update --force, since the 3
 hand-maintained files need no change.
-tools/test-skill-release-date.py gains 12 tests, 106 from 94, in 1
-class. It holds the sha256 of the file, the only record of it. The
-cases: the file holds those bytes; SKILL.md holds the line once; no
-text for a chat assistant holds a word of either; the committed
-renderings are the build; the line in another place is left out as
-well; and the line taken out, doubled, changed or joined to another
-paragraph, a second line that names the file, and the file missing
-or beside another new reference each stop the builder in both modes.
+tools/test-skill-release-date.py gains 17 tests, 111 from 94, in 1
+class. It holds the sha256 of the file, the only record of it, and
+the sha256 of the line, so a line changed in SKILL.md and in
+POINTER_LINE alike fails. The cases: the file holds those bytes;
+the builder holds the decided line; SKILL.md holds the line once
+and names the file in no other line; the committed renderings are
+the build; the line in another place is left out as well; a changed
+byte of the file is not seen by the builder; and the line taken
+out, doubled, changed, joined to another paragraph or put directly
+after the metadata block, the file named in a second line, in a
+metadata line, at the end of a reference or by its bare name in
+another letter case, and the file missing or beside another new
+reference each stop the builder in both modes.
+1 more case reads the 6 texts for a chat assistant: the 4
+instruction files, the instructions page and the short skill. It
+proves that none holds 6 words in a row of the file or of the line,
+the name of the file, or 1 of 7 words and phrases of the 2. It does
+not prove that none says the same: it does not see a sentence in
+other words or in another language, fewer than 6 words in a row, a
+sentence with an HTML tag between its words, or a text that the
+test does not list.
 
-The skill zip and the plugin zip carry the file with no change to
-tools/release-package.sh, which takes each flat Markdown reference.
+Each zip that holds the full skill carries the file: the skill zip
+under both its names, the plugin zip and, from version 1.0.20 on,
+the flat zip. tools/release-package.sh does not change, since it
+takes each flat Markdown reference. The packager itself does not
+notice when the file is missing: it asks only that the folder holds
+a Markdown reference. The tests do: without the file,
+tools/test-skill-release-date.py fails and
+tools/build-portable-text.py exits 1.
 
 README.md and INSTALL.md say what the plugin may ask, where the
 answer is saved and how to choose by hand, for releases after
 version 1.0.19, and that the zips hold the file. README.md adds
 what holds in an organization; INSTALL.md adds that a session with
-only the short skill is not asked, and that a saved answer stays
-after the plugin is removed. The disclosure page gains 3 sentences
-after its claim that the skill contains no program: the question,
-the look at the settings files before it, and the 1 value saved
-after a yes or a no. The about page no longer says that nothing
-runs on your computer: it says so of the writing rules, and names
-the question. Both pages carry the date of this change, and
-site/sitemap.xml follows.
+only the short skill is not asked, and that the answer stays in the
+settings when the plugin is uninstalled and goes when the
+marketplace is removed, as tested with Claude Code 2.1.355 on
+Linux. The disclosure page gains 4 sentences after its claim that
+the skill contains no program: the question, the look at the
+settings files before it, the look for settings files with which an
+organization manages Claude Code, and the 1 value saved after a yes
+or a no. Its limitation gains 1 sentence: the steps for the
+question are written instructions that an assistant follows, and no
+program holds the assistant to them. The about page no longer says
+that nothing runs on your computer: it says so of the writing
+rules, and names the question. Both pages carry the date of this
+change, and site/sitemap.xml follows.
 
 Known limits. People in manual or accept-edits mode are not asked,
 nor is anyone whose settings hold no plain entry for the
@@ -63,8 +92,11 @@ answer can be asked again in a later session, and whoever installed
 the plugin before gets the text only after 1 update by hand. The
 text is an instruction that an assistant follows, not a program: an
 assistant can open the settings file whole although the text
-forbids it.
+forbids it. An assistant that the prompt of the use page sends to
+the repository reads the line and the file from the merge on; the
+file tells it to stop at its first paragraph.
 
 To change the text later: replace the file, set TEXT_SHA256 in the
 test, and record the source hash again. For a new line, change it
-in SKILL.md and in POINTER_LINE as well.
+in SKILL.md and in POINTER_LINE as well, and set LINE_SHA256 in the
+test.
