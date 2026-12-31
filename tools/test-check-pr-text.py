@@ -170,8 +170,8 @@ DEEP_STACK = 1024 * 1024
 # that sets RLIMIT_AS, its address space, to the memory limit given as its first argument;
 # when its second argument is not "-", the soft stack limit given there; RLIMIT_CPU to a soft
 # limit of the seconds given as its third argument, which sends SIGXCPU, and a hard limit
-# CPU_GRACE s above it, which sends SIGKILL; and RLIMIT_CORE to a soft limit of 1 byte, so
-# that a child that SIGXCPU ends writes no core file. What was seen of that, on 1 host: in 10
+# CPU_GRACE s above it, which sends SIGKILL; and RLIMIT_CORE to a soft limit of 1 byte, meant to
+# keep a child that SIGXCPU ends from writing a core file. What was seen of that, on 1 host: in 10
 # runs under 1 byte the wait status of such a child had no core flag, in 10 runs under a soft
 # limit of 0 it had the flag, and in all 20 the folder of the child held no file after its
 # end. That no core file is written in another place is inferred from the flag, not seen.

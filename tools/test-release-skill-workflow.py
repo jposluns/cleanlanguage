@@ -1979,17 +1979,25 @@ class HarnessTest(WorkflowStepTest):
         # the close, by the reader at the end of file, or none when the
         # reader is left at a read. Beside the table: a read of the pipe
         # that fails, and a read of the output that fails.
-        # 2 rows have the wait of 60 s that the steps use, 1 with the end
+        # 3 rows have the wait of 60 s that the steps use, 2 with the end
         # at the limit and 1 with it just after. Their step exits at
         # 10.3017, a moment that no rounding to eighths of a second, or to
         # any part of it down to a thousandth, keeps. Such a moment is no
         # exact binary fraction, so no sum of fractions written out here
         # decides these rows. Their limit is the sum that the function
         # takes, of the exit that the clock of the script gives and the
-        # wait; the seconds of their second wait are the difference that
-        # it takes, of that limit and the moment that the clock gives the
-        # caller; and the script takes that same difference to tell
-        # whether a thread is back.
+        # wait. In the 2 rows with the end at the limit, the seconds of
+        # the second wait are the difference that it takes, of that limit
+        # and the moment that the clock gives the caller, and the script
+        # takes that same difference to tell whether a thread is back. In
+        # 1 of the 2 the output ends at the exit and that difference is
+        # the whole wait. In the other the output ends at 12.6, between
+        # the exit and the limit, and that difference is shorter than the
+        # whole wait and longer than 3 s: a second wait that is capped at
+        # 3 s when it is shorter than the whole wait fails that row and
+        # no other. In the row with the end just after the limit that
+        # difference is below 0, as its output ends at 74.6, after the
+        # limit, and the second wait is 0 s.
         # The table does not drive the real threads, the real pipe or the
         # host clock.
         never = float("inf")
@@ -2085,6 +2093,8 @@ class HarnessTest(WorkflowStepTest):
              True, limit_60 - exit_60),
             ("wait of 60, end just after the limit, output ends later", 60, exit_60, (),
              math.nextafter(limit_60, never), 0, 74.6, False, 0),
+            ("wait of 60, end at the limit, output ends between exit and limit", 60, exit_60, (), limit_60, 0,
+             12.6, True, limit_60 - 12.6),
         ]
         for label, wait, exit_at, pieces, end_at, close_takes, output_at, verdict, asked in rows:
             with self.subTest(label):

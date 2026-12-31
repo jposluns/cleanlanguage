@@ -25,13 +25,13 @@ and one that ends at 2 times its limit. Margins that stay, inferred from
 the times: 2.2 seconds in the first run and 2.1 in the other 2; a wait
 that ends up to 2.2 seconds late passes the first run.
 The wait is now 1 function, pipe_ended_within_wait, which run_step calls
-with the real parts. 3 new cases: a table of 12 rows on a scripted
+with the real parts. 3 new cases: a table of 13 rows on a scripted
 clock, the 2 small functions for its threads, and the call in run_step.
 The table has waits of 0, 1, 3 and 60 seconds. With 60, the wait that
-the steps use, 1 row has the end at the limit and 1 just after it, and
+the steps use, 2 rows have the end at the limit and 1 just after it, and
 their step exits at a moment that no rounding to eighths keeps. Each of
 15 faults, planted 1 by 1 in the function, those 2 and the call, failed
-the file when the table had 9 rows. On the final state each of 44
+the file when the table had 9 rows. With 12 rows each of 44
 faults, planted 1 by 1 in the function, failed the table, and each row
 was the only row that 1 of them failed. Among the 44: a limit capped at
 3 or at 30 seconds, a second wait capped at 3 or at 50, a wait above 3
@@ -39,7 +39,11 @@ seconds made 10 times as long, a limit rounded to eighths, an end
 rounded up to eighths, a piece of 3 bytes taken as the end, True with
 no end stored, a wait 0.1 seconds shorter or longer, less than for at
 most, a limit counted from the end of the output, and a moment stored
-after the close. 17 of the 44 passed the table of 9 rows. The 3 cases
+after the close. 17 of the 44 passed the table of 9 rows. The 13th row
+has the wait of 60 seconds, the end at the limit and an output that
+ends between the exit and the limit: a second wait capped at 3 seconds
+when it is shorter than the whole wait passed the 12 rows and failed
+only the 13th. The 3 cases
 passed 10 times in a row, and the 2 in real time, this one and the
 next, 5 times. Open: a moment that a thread notes late, and a process
 that closes the pipe but lives on.
@@ -101,6 +105,6 @@ and one that names the signal by its number. A gate with a child timeout
 of 0.01 seconds failed the old case and passes this one;
 test_the_child_bounds_keep_their_shipped_values fails it. A gate that
 keeps the 20 seconds and waits a 1000th of them does the same and passes
-that case too; test_extractor_that_calls_os_exit_exits_3 failed it. Why
-this case failed before is not known: a late start is 1 way to fail it,
-and no record shows that it was the way.
+that case too; test_extractor_that_calls_os_exit_exits_3 failed it. No
+record shows that this case failed before, and a late start is 1 way in
+which it can fail.
