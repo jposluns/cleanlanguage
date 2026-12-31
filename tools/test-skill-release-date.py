@@ -11,8 +11,9 @@ absence (exit 3) is distinct from malformed (exit 1), and an internal error
 of the extractor has its own exit (6), distinct from an unreadable input (4).
 They also pin the one function that interprets a release ``published_at``
 value, that the portable-text builder carries the line into the generated
-rendering and that its ``--check`` mode compares the generated files as
-bytes, and the ``--json`` mode the live checksum gate runs as a
+rendering, that its ``--check`` mode compares the generated files as
+bytes and that it leaves out the text on automatic updates and the line
+of the skill that points to it, and the ``--json`` mode the live checksum gate runs as a
 separate child: its exact replies, its bad requests (exit 2), its internal
 error (exit 6), and its agreement with the functions and the other modes,
 including the ops parse_date, publish_window and confirm_published
@@ -25,6 +26,7 @@ The tests run offline and touch only throwaway directories.
 from __future__ import annotations
 
 import datetime
+import hashlib
 import importlib.util
 import json
 import random
@@ -1777,6 +1779,178 @@ class BuilderCheckComparesBytesTest(unittest.TestCase):
         # No file is changed after the build in setUp: --check exits 0 and
         # writes nothing to stdout or stderr.
         self.assertEqual(self.check(), (0, "", ""))
+
+
+class BuilderLeavesOutAutoUpdateTest(unittest.TestCase):
+    """The portable-text builder leaves out the text on automatic updates.
+
+    The skill carries 1 reference file for a Claude Code plugin alone, the
+    file that LEFT_OUT of the builder names, and 1 line of SKILL.md that
+    points to it, POINTER_LINE of the builder. The first 3 cases read this
+    repository: the file holds the recorded bytes, SKILL.md holds the line
+    once, and no text for a chat assistant holds a word of either. Each
+    other case copies the builder, the skill source and the 2 committed
+    renderings into a throwaway folder, changes the copy and runs the
+    builder there. With the line moved, or with a byte of the file
+    changed, --check passes on the committed renderings, since the builder
+    reads neither the place of the line nor the file. With the line taken
+    out, doubled, changed or joined to another paragraph, with the file
+    named in a second line, or with the file missing or beside another new
+    reference, the builder exits 1 in both modes with 1 line that names
+    the cause, and writes no rendering.
+
+    TEXT_SHA256 is the only record of the bytes of the file in this
+    repository. A new text is a new file and a new value here; a new line
+    is a new line in SKILL.md and in POINTER_LINE."""
+
+    TEXT_SHA256 = "b11a65578dd42bcf25bcfefbe1312b2c31e6fb4a8a76087d0c8929d1998f0589"
+    NAMES = ("cleanlanguage-instructions.md", "cleanlanguage-instructions-29k.md")
+    # The texts for a chat assistant, and the page that shows the first of them.
+    CHAT_TEXTS = (
+        "site/downloads/cleanlanguage-instructions.md",
+        "site/downloads/cleanlanguage-instructions-29k.md",
+        "site/downloads/cleanlanguage-instructions-11k.md",
+        "site/downloads/cleanlanguage-instructions-8k.md",
+        "site/for-ai/index.html",
+        "cleanlanguage/skills/cleanlanguage-8k/SKILL.md",
+    )
+    # Words that only the file and the line hold, in lower case.
+    WORDS = ("auto-update", "autoupdate", "automatic update", "update themselves", "marketplace", "bypass mode",
+             "system note")
+
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location("build_portable_text", REPO / "tools" / "build-portable-text.py")
+        cls.tool = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.tool)
+        cls.line = cls.tool.POINTER_LINE
+        cls.left_out = cls.tool.LEFT_OUT
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        (self.root / "tools").mkdir()
+        self.builder = self.root / "tools" / "build-portable-text.py"
+        shutil.copy2(REPO / "tools" / "build-portable-text.py", self.builder)
+        shutil.copytree(REPO / "cleanlanguage" / "skills", self.root / "cleanlanguage" / "skills")
+        self.downloads = self.root / "site" / "downloads"
+        self.downloads.mkdir(parents=True)
+        for name in self.NAMES:
+            shutil.copyfile(REPO / "site" / "downloads" / name, self.downloads / name)
+        self.committed = (self.downloads / self.NAMES[0]).read_bytes()
+        self.skill = self.root / "cleanlanguage" / "skills" / "cleanlanguage" / "SKILL.md"
+        self.text = self.root / "cleanlanguage" / "skills" / "cleanlanguage" / "references" / self.left_out
+        self.source = self.skill.read_text(encoding="utf-8")
+        self.paragraph = "\n\n" + self.line + "\n"
+
+    def run_builder(self, *args: str):
+        proc = subprocess.run([sys.executable, "-I", str(self.builder), *args], capture_output=True)
+        return proc.returncode, proc.stdout.decode("utf-8", "replace"), proc.stderr.decode("utf-8", "replace")
+
+    def assertStops(self, said: str):
+        """In both modes the builder exits 1 with 1 line on stderr that
+        starts with said, and leaves both renderings as they were."""
+        for args in (("--check",), ()):
+            with self.subTest(args=args):
+                code, out, err = self.run_builder(*args)
+                self.assertNotIn("Traceback", err)
+                self.assertEqual((code, out), (1, ""), err)
+                self.assertTrue(err.startswith("build-portable-text: " + said), err)
+                self.assertEqual(err.count("\n"), 1, err)
+                for name in self.NAMES:
+                    self.assertEqual((self.downloads / name).read_bytes(), self.committed)
+
+    def test_the_file_holds_the_recorded_bytes(self):
+        path = REPO / "cleanlanguage" / "skills" / "cleanlanguage" / "references" / self.left_out
+        self.assertTrue(path.is_file() and not path.is_symlink(), f"{path} is not a regular file")
+        self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), self.TEXT_SHA256)
+
+    def test_the_skill_holds_the_line_once_and_the_line_names_the_file(self):
+        self.assertIn("`references/" + self.left_out + "`", self.line)
+        lines = SKILL.read_text(encoding="utf-8").split("\n")
+        self.assertEqual(lines.count(self.line), 1)
+        self.assertEqual([line for line in lines if self.left_out in line], [self.line])
+
+    def test_no_text_for_a_chat_assistant_holds_a_word_of_it(self):
+        for relative in self.CHAT_TEXTS:
+            with self.subTest(relative):
+                held = (REPO / relative).read_text(encoding="utf-8").lower()
+                self.assertEqual([word for word in self.WORDS if word in held], [])
+        # The words are ones that the file and the line do hold.
+        source = (self.text.read_text(encoding="utf-8") + self.line).lower()
+        self.assertEqual([word for word in self.WORDS if word not in source], [])
+
+    def test_the_committed_renderings_are_the_build_without_the_line_and_the_file(self):
+        self.assertEqual(self.run_builder("--check"), (0, "", ""))
+        self.assertNotIn(self.line.encode("utf-8"), self.committed)
+
+    def test_the_line_in_another_place_is_left_out_as_well(self):
+        first = "\n## Apply the precedence order\n"
+        self.assertEqual((self.source.count(self.paragraph), self.source.count(first)), (1, 1))
+        moved = self.source.replace(self.paragraph, "\n").replace(first, "\n" + self.line + "\n" + first)
+        self.assertEqual(moved.split("\n").count(self.line), 1)
+        self.skill.write_text(moved, encoding="utf-8")
+        self.assertEqual(self.run_builder("--check"), (0, "", ""))
+
+    def test_a_changed_byte_of_the_file_is_not_seen_by_the_builder(self):
+        # The builder does not read the file; test_the_file_holds_the_recorded_bytes does.
+        data = self.text.read_bytes()
+        self.text.write_bytes(data[:-2] + b"!" + data[-1:])
+        self.assertNotEqual(hashlib.sha256(self.text.read_bytes()).hexdigest(), self.TEXT_SHA256)
+        self.assertEqual(self.run_builder("--check"), (0, "", ""))
+
+    def test_the_line_taken_out_stops_the_builder(self):
+        self.assertEqual(self.source.count(self.paragraph), 1)
+        self.skill.write_text(self.source.replace(self.paragraph, "\n"), encoding="utf-8")
+        self.assertStops("SKILL.md does not hold the line on automatic updates")
+
+    def test_the_line_doubled_stops_the_builder(self):
+        for doubled in (self.paragraph + "\n" + self.line + "\n", self.paragraph + self.line + "\n"):
+            with self.subTest(doubled=doubled):
+                self.skill.write_text(self.source.replace(self.paragraph, doubled), encoding="utf-8")
+                self.assertStops("SKILL.md holds the line on automatic updates 2 times, not once")
+
+    def test_the_line_changed_stops_the_builder(self):
+        changes = {
+            "another word": self.line.replace("first task", "second task"),
+            "another letter case": self.line.replace("In Claude Code", "in Claude Code"),
+            "no full stop": self.line[:-1],
+            "a space at its end": self.line + " ",
+            "a space at its start": " " + self.line,
+            "a bullet": "- " + self.line,
+            "another file": self.line.replace(self.left_out, "auto-updates.md"),
+        }
+        for label, changed in changes.items():
+            with self.subTest(label):
+                self.assertNotEqual(changed, self.line)
+                self.skill.write_text(self.source.replace(self.line, changed), encoding="utf-8")
+                self.assertStops("SKILL.md does not hold the line on automatic updates")
+
+    def test_the_line_joined_to_another_paragraph_stops_the_builder(self):
+        joined = {
+            "no empty line before it": self.source.replace(self.paragraph, "\n" + self.line + "\n"),
+            "a line of text directly after it": self.source.replace(self.paragraph, self.paragraph + "More text.\n"),
+        }
+        for label, changed in joined.items():
+            with self.subTest(label):
+                self.assertNotEqual(changed, self.source)
+                self.skill.write_text(changed, encoding="utf-8")
+                self.assertStops("the line on automatic updates in SKILL.md is not a paragraph of its own")
+
+    def test_a_second_line_that_names_the_file_stops_the_builder(self):
+        second = "\nSee `references/" + self.left_out + "` for updates.\n"
+        self.skill.write_text(self.source + second, encoding="utf-8")
+        self.assertStops("a line of SKILL.md other than the line on automatic updates names references/"
+                         + self.left_out)
+
+    def test_the_file_missing_or_another_new_reference_stops_the_builder(self):
+        self.text.rename(self.text.with_name("kept"))
+        self.assertStops("the reference set changed; update REFS or LEFT_OUT")
+        self.text.with_name("kept").rename(self.text)
+        self.assertEqual(self.run_builder("--check"), (0, "", ""))
+        self.text.with_name("more.md").write_bytes(self.text.read_bytes())
+        self.assertStops("the reference set changed; update REFS or LEFT_OUT")
 
 
 if __name__ == "__main__":

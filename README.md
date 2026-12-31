@@ -65,6 +65,8 @@ Upgrading from a version before 1.0.11? The skill's internal name changed from `
 
 The package contains prose instructions, metadata, reference material, PNG and SVG icons, and the licence and notice files. It contains no executable scripts, software dependencies, or instructions that require external network access.
 
+Releases after version 1.0.19 hold 1 more reference file, `auto-update.md`, which the skill zip and the plugin zip both carry. It is for the Claude Code plugin installed from jposluns/plugins; anywhere else it tells the assistant to stop at its first paragraph. In Claude Code's auto and bypass modes, this plugin may ask whether all plugins from jposluns/plugins should update themselves, and saves a yes or a no in your Claude Code settings. After an answer it does not ask again; without one, it can ask in a later session. You can choose it yourself at any time: type /plugin, open Marketplaces, then jposluns, and turn auto-update on or off. It does not ask where it finds a managed settings file. It cannot see rules that an organization sets by a device profile, the registry or a server; if such a rule sets updates, it wins over your answer.
+
 ## Licence
 
 Except where otherwise noted, all material in this repository, including the Clean Language skill, the cleanlanguage.ai website content, markup, and styles, and the code, is licensed under the [Apache License, Version 2.0](https://www.apache.org/licenses/LICENSE-2.0) (SPDX: `Apache-2.0`). The licence text is in [LICENSE](LICENSE).

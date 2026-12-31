@@ -1,0 +1,70 @@
+Let the plugin ask about automatic updates (#419)
+
+The skill gains 1 reference file and 1 line. Version 1.0.19 stays,
+and no release text changes.
+
+cleanlanguage/skills/cleanlanguage/references/auto-update.md, new:
+instructions for Claude Code alone. When the first task of a session
+is done, in auto or bypass mode, the assistant may ask whether all
+plugins from jposluns/plugins should update themselves. Before it
+asks, it looks at the entry of that marketplace in the settings
+files of the person and of the project, and for managed settings
+files. After a clear yes or no it adds 1 key to settings.json in
+the person's Claude Code settings folder. Without an answer it
+writes nothing and can ask again in a later session. The file tells
+an assistant anywhere else to stop at its first paragraph. The
+package gains no program.
+cleanlanguage/skills/cleanlanguage/SKILL.md: 1 line at its end, a
+paragraph of its own under the section on conduct, tells the
+assistant to read the file in a step of its own, before it opens
+any settings file. It stands after every writing rule, so no rule
+moves and the last section keeps its heading, which the short skill
+names.
+
+tools/build-portable-text.py leaves both out by name: the file
+LEFT_OUT and the line POINTER_LINE. It exits 1 when the references
+folder lacks the file or holds another new one, when SKILL.md does
+not hold the line exactly once as a paragraph of its own, and when
+another line names the file. The 2 generated instruction files, the
+11k and 8k files, the instructions page and the short skill are
+unchanged, byte for byte.
+tools/portable-text-skill-source.sha256 holds the new hash of the
+skill source, recorded with --update --force, since the 3
+hand-maintained files need no change.
+tools/test-skill-release-date.py gains 12 tests, 106 from 94, in 1
+class. It holds the sha256 of the file, the only record of it. The
+cases: the file holds those bytes; SKILL.md holds the line once; no
+text for a chat assistant holds a word of either; the committed
+renderings are the build; the line in another place is left out as
+well; and the line taken out, doubled, changed or joined to another
+paragraph, a second line that names the file, and the file missing
+or beside another new reference each stop the builder in both modes.
+
+The skill zip and the plugin zip carry the file with no change to
+tools/release-package.sh, which takes each flat Markdown reference.
+
+README.md and INSTALL.md say what the plugin may ask, where the
+answer is saved and how to choose by hand, for releases after
+version 1.0.19, and that the zips hold the file. README.md adds
+what holds in an organization; INSTALL.md adds that a session with
+only the short skill is not asked, and that a saved answer stays
+after the plugin is removed. The disclosure page gains 3 sentences
+after its claim that the skill contains no program: the question,
+the look at the settings files before it, and the 1 value saved
+after a yes or a no. The about page no longer says that nothing
+runs on your computer: it says so of the writing rules, and names
+the question. Both pages carry the date of this change, and
+site/sitemap.xml follows.
+
+Known limits. People in manual or accept-edits mode are not asked,
+nor is anyone whose settings hold no plain entry for the
+marketplace; they choose in the /plugin menu. Whoever does not
+answer can be asked again in a later session, and whoever installed
+the plugin before gets the text only after 1 update by hand. The
+text is an instruction that an assistant follows, not a program: an
+assistant can open the settings file whole although the text
+forbids it.
+
+To change the text later: replace the file, set TEXT_SHA256 in the
+test, and record the source hash again. For a new line, change it
+in SKILL.md and in POINTER_LINE as well.
