@@ -14,6 +14,9 @@ Two passes, both deterministic and offline:
 External links (http, https, mailto, tel), pure anchors, and data URIs are out
 of scope: this gate proves internal references resolve, not that remote URLs are
 live. It exits non-zero and lists every broken link when it finds one.
+
+The gate takes no argument. It refuses any argument with exit 2 and 1 line on
+standard error, before it reads a file that it checks.
 """
 
 from __future__ import annotations
@@ -158,4 +161,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        print(f"{sys.argv[0]}: unknown argument {sys.argv[1]!r}; this check takes no argument", file=sys.stderr)
+        sys.exit(2)
     sys.exit(main())

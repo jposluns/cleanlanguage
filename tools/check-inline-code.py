@@ -182,6 +182,8 @@ another extension is outside it.
 Exit codes:
   0  no file carries inline code
   1  a file carries inline code or refused markup, the parser and a text count disagree, or the XML parser refuses an SVG file
+  2  an argument was given; the check takes none and refuses it before it
+     reads any file that it checks
   3  site/ or a file could not be read, a file is not UTF-8, no HTML page was found, or the Python
      version is 3.7 or later and not a supported one
 """
@@ -626,4 +628,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        print(f"{sys.argv[0]}: unknown argument {sys.argv[1]!r}; this check takes no argument", file=sys.stderr)
+        sys.exit(2)
     sys.exit(main())

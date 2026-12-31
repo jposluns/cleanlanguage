@@ -189,6 +189,8 @@ only fail closed.
 Exit codes:
   0  every check passes
   1  1 or more checks fail; each problem is listed
+  2  an argument was given; the check takes none and refuses it before it
+     reads any file that it checks
   3  site/ could not be read or is not a folder (a symbolic link included),
      site/_headers could not be read, is not a regular file (a symbolic link
      included) or holds a malformed line, or site/downloads/ is there but is
@@ -784,4 +786,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        print(f"{sys.argv[0]}: unknown argument {sys.argv[1]!r}; this check takes no argument", file=sys.stderr)
+        sys.exit(2)
     sys.exit(main())

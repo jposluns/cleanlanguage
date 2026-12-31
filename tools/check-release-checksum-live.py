@@ -340,7 +340,9 @@ Exit codes:
      skill line, or, when the page's release is due (flat_due), the hosted
      flat zip does not hash to the digest of the published flat ``.sha256``
      or the hosted flat sidecar is not byte-equal to it
-  2  could not verify: a gh call that cannot be run or whose status or value
+  2  an argument was given: the check takes none and refuses it before it
+     reads any file that it checks and before any gh call. Otherwise, could
+     not verify: a gh call that cannot be run or whose status or value
      the gate cannot read; a status other than 200 or 404 for a release or a
      tag the gate reads; a tag the gate reads that exists with no published
      release; for the release the site names, when it is published, a zip or
@@ -2475,4 +2477,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        print(f"{sys.argv[0]}: unknown argument {sys.argv[1]!r}; this check takes no argument", file=sys.stderr)
+        sys.exit(2)
     sys.exit(main())

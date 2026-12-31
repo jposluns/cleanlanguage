@@ -1,0 +1,71 @@
+Refuse an unknown argument in 17 checkers (#420)
+
+Of the 23 programs tools/check-*.py and tools/check-*.sh, 17 ignored
+an argument that they did not know: each ran its check and ended with
+its success line, so a mistyped option read as a pass.
+
+The 16 Python checkers among them:
+- Each refuses any argument in its __main__ block, before main() and
+  before it reads a file that it checks: exit 2, 1 line on standard
+  error that names the first argument as repr() writes it, and
+  nothing on standard output. main() does not change.
+- 2 variants. check-plugin-distribution.py writes the line through
+  its emit. check-page-metadata.py refuses right after its imports,
+  since it loads 2 sibling modules while it is imported.
+- The Exit codes list of 14 docstrings gains the entry for 2, or
+  widens it: in check-palette.py and check-release-checksum-live.py
+  exit 2 had a meaning, which stays beside the new one.
+  check-plugin-distribution.py and check-links.py have no such list
+  and say the same in their own words.
+
+tools/check-portable-text-sync.sh keeps its 3 forms: no argument,
+--update, and --update --force. It refuses every other argument the
+same way, an empty one included, before its first command, and names
+it as the %q of printf writes it.
+
+3 test files ran a gate as __main__ with words of their own left in
+sys.argv: the version probes of test-inline-code.py,
+test-install-page.py and test-instructions-page.py. Each probe now
+leaves the gate's path as the only word.
+
+New: tools/test-checker-arguments.py, 3 tests.
+- It takes the checkers from the listing of tools/, so a new checker
+  cannot escape it. It copies each alone into an empty folder and
+  starts it with an empty PATH and 6 rows of words; the shell checker
+  gets 8 more.
+- 1 table names the 6 checkers that read their arguments, 4 with an
+  operand and 2 with argparse, with what each does today. The test
+  holds them to that. They do not change here.
+- It does not see a refusal that stands after a read which succeeds
+  where nothing is there, such as a test for whether a file exists.
+- Its run line, its entry in .fleetcheck.toml and its step in
+  workflow-isolation.yml stand before those of GateTest, whose step
+  must stay the last of that workflow.
+The digests of check-install-page.py, check-plugin-distribution.py
+and run_all_checks.sh are recorded anew in the tests that hold them.
+
+Run, in a scratch copy with a git index and no commit:
+- The new test fails on the tree before this change, with 17
+  failures that name the 17, and passes on this one.
+- It fails on each of 7 changed copies. In check-python-version.py:
+  the refusal taken out, exit 1 in place of 2, the line on standard
+  output, and the refusal after the first read. In the shell
+  checker: the refusal taken out, and put after the lines that find
+  the repository root. And a new checker with no refusal.
+- With the 3 probes as they were, each of the 3 test files fails.
+- With no argument, 22 checkers end with the same status and the
+  same 2 streams before and after; check-release-checksum-live.py
+  was not started, since it reads the network.
+- These pass: the 3 test files above, test-run-all-checks.py,
+  test-fleetcheck-table.py, test-gensrc-regenerate.py, the suites of
+  the other changed checkers, among them the 3 parts of
+  test-release-links.py and test-release-checksum-live.py, and the
+  scans for launches, labels and private references.
+
+Not run: tools/run_all_checks.sh as a whole, the workflow step on
+GitHub and test-release-dry-run-refs.py. test-build-site.py was
+stopped at a limit of 570 seconds and gave no result.
+Inferred from a search of the tree, not from a run: no workflow,
+script or hook gives a word to one of the 16 Python checkers, and
+--update reaches the shell checker only from .aiqt/gensrc.json and
+from 2 test files.

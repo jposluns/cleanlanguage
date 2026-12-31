@@ -342,6 +342,8 @@ Exit codes:
      manifest that is not valid JSON or repeats a key in one object, or a
      symlink that the tree walk lists as a directory, except a top-level .git,
      which is pruned
+  2  an argument was given; the check takes none and refuses it before it
+     reads any file that it checks
   3  a manifest, directory, or icon that could not be read, inspected, resolved, or
      decoded
 
@@ -1072,4 +1074,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        print(f"{sys.argv[0]}: unknown argument {sys.argv[1]!r}; this check takes no argument", file=sys.stderr)
+        sys.exit(2)
     sys.exit(main())

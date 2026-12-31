@@ -78,8 +78,20 @@
 #   tools/check-portable-text-sync.sh --update   Regenerate, verify, record the hash.
 #   tools/check-portable-text-sync.sh --update --force
 #                                                The same, without the question to git.
+# Any other argument, an empty one included, is refused with exit 2 and 1 line
+# on standard error that names it, before anything is read.
 
 set -euo pipefail
+# An argument that this script does not know is refused here, before anything
+# is read. The line names the first such argument as the %q of printf writes
+# it, so it stays 1 line whatever the argument holds.
+refuse() {
+  printf 'check-portable-text-sync: unknown argument %q; the forms are no argument, --update, and --update --force\n' "$1" >&2
+  exit 2
+}
+[ "$#" -lt 1 ] || [ "$1" = "--update" ] || refuse "$1"
+[ "$#" -lt 2 ] || [ "$2" = "--force" ] || refuse "$2"
+[ "$#" -lt 3 ] || refuse "$3"
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${repo_root}"
 

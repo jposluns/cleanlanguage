@@ -362,6 +362,8 @@ Exit codes:
      checksum appears after that version is published, once a separate site
      update adds it
   1  something disagrees
+  2  an argument was given; the check takes none and refuses it before it
+     reads any file that it checks
   3  a required file is missing or not a regular file (a symbolic link, at
      the file or at a folder of its path, included), ``tools/build-site.py``
      is there but is not a regular file, an entry under ``site/`` is a symbolic
@@ -1828,4 +1830,7 @@ def download_block_problems(text: str, block: str, redirects: str) -> list[str]:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        print(f"{sys.argv[0]}: unknown argument {sys.argv[1]!r}; this check takes no argument", file=sys.stderr)
+        sys.exit(2)
     sys.exit(main())

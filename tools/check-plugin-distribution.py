@@ -51,6 +51,9 @@ Output and exit status:
   1: an inconsistency; 1 line "FAIL <tag>: ..." for each, a line of counts,
      and a last line "FAIL: <n> inconsistencies" ("FAIL: 1 inconsistency" for
      1).
+  2: an argument was given; the gate takes none. On standard error, 1 line
+     that names the argument as repr() writes it, and nothing on standard
+     output. The gate refuses before it reads any input file.
   3: the gate could not make its checks: on standard error, 1 cause line and
      a last line "UNREADABLE: exit 3". The causes: an input file that is
      missing, that the walk rules refuse, that is not a regular file or not
@@ -613,4 +616,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        emit(f"{PROG}: unknown argument {sys.argv[1]!r}; this check takes no argument", sys.stderr)
+        sys.exit(2)
     sys.exit(main())
