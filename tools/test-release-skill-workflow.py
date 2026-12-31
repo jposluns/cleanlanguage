@@ -791,8 +791,8 @@ STEP_RUN_LIMIT = 60
 # output of the step. Bytes written to the pipe do not end the wait; only
 # its end of file does. A process that closes the descriptors it inherited
 # no longer holds the pipe, so it is not waited for, and a change it makes
-# after the step exits is missed (see run_step). A case may lower it through
-# step_process_wait.
+# after the step exits is missed (see pipe_ended_within_wait). A case may
+# lower it through step_process_wait.
 STEP_PROCESS_WAIT = 60
 
 
@@ -1858,7 +1858,7 @@ class HarnessTest(WorkflowStepTest):
         # the wait ends, not when the process exits. It does not show how
         # long the wait is: the table in
         # test_the_whole_wait_on_a_scripted_clock_gives_its_exact_verdict
-        # does, in no real time.
+        # does, for waits of 0, 1, 3 and 60 s, in no real time.
         self.step_process_wait = 1
         writer = ("import os, time\n"
                   "for turn in range(9):\n"
@@ -1930,7 +1930,7 @@ class HarnessTest(WorkflowStepTest):
         # fails the run. With its margins it does not show how long the wait
         # is: the table in
         # test_the_whole_wait_on_a_scripted_clock_gives_its_exact_verdict
-        # does, in no real time.
+        # does, for waits of 0, 1, 3 and 60 s, in no real time.
         # A run that fails at the step limit can leave a child at its open
         # of a FIFO, which no step will open again. So, however the case
         # ends, it opens both FIFOs to read, without a wait, and closes them
@@ -1963,20 +1963,33 @@ class HarnessTest(WorkflowStepTest):
 
     def test_the_whole_wait_on_a_scripted_clock_gives_its_exact_verdict(self):
         # Each row runs pipe_ended_within_wait 1 time on a script, in no
-        # real time. The script gives the pieces on the pipe and their
-        # moments, the moment of its end of file, the seconds that the
-        # close takes and the moment at which the output ends. The step
-        # starts at 8.0 and exits at 10.375. The clock is the script: a
-        # wait for the exit, a read, a close and the read of the output
+        # real time. The script gives the moment at which the step exits,
+        # the pieces on the pipe and their moments, the moment of its end
+        # of file, the seconds that the close takes and the moment at which
+        # the output ends. The step starts at 8.0. The clock is the script:
+        # a wait for the exit, a read, a close and the read of the output
         # each move it for the 1 that waits. A thread starts at the moment
         # of its start and runs when it is waited for; when it is not back
         # as that wait ends, it is left where it is, with what it stored.
+        # It is back when its moment comes no longer after the start of
+        # that wait than the wait lasts.
         # A row holds the verdict; the seconds asked for in the 2 waits;
         # each reading of the clock, by whom and at which moment; that
         # thread 1 waits for the exit and the caller reads the output; and
         # the close, by the reader at the end of file, or none when the
         # reader is left at a read. Beside the table: a read of the pipe
         # that fails, and a read of the output that fails.
+        # 2 rows have the wait of 60 s that the steps use, 1 with the end
+        # at the limit and 1 with it just after. Their step exits at
+        # 10.3017, a moment that no rounding to eighths of a second, or to
+        # any part of it down to a thousandth, keeps. Such a moment is no
+        # exact binary fraction, so no sum of fractions written out here
+        # decides these rows. Their limit is the sum that the function
+        # takes, of the exit that the clock of the script gives and the
+        # wait; the seconds of their second wait are the difference that
+        # it takes, of that limit and the moment that the clock gives the
+        # caller; and the script takes that same difference to tell
+        # whether a thread is back.
         # The table does not drive the real threads, the real pipe or the
         # host clock.
         never = float("inf")
@@ -1988,9 +2001,10 @@ class HarnessTest(WorkflowStepTest):
             pass
 
         class Script:
-            def __init__(self, reads, close_takes, output_at):
-                self.at, self.who, self.until, self.left = 8.0, "caller", never, False
-                self.reads, self.close_takes, self.output_at = list(reads), close_takes, output_at
+            def __init__(self, exit_at, reads, close_takes, output_at):
+                self.at, self.who, self.since, self.lasts, self.left = 8.0, "caller", 8.0, never, False
+                self.exit_at, self.reads = exit_at, list(reads)
+                self.close_takes, self.output_at = close_takes, output_at
                 self.threads, self.readings, self.asked, self.closed = [], [], [], []
                 self.waited, self.output_read = [], []
 
@@ -1999,14 +2013,14 @@ class HarnessTest(WorkflowStepTest):
                 return self.at
 
             def move(self, moment):
-                if moment > self.until:
+                if moment - self.since > self.lasts:
                     self.left = True
                     raise NotBack()
                 self.at = max(self.at, moment)
 
             def wait_for_exit(self):
                 self.waited.append(self.who)
-                self.move(10.375)
+                self.move(self.exit_at)
 
             def read_piece(self):
                 moment, piece = self.reads.pop(0)
@@ -2035,49 +2049,60 @@ class HarnessTest(WorkflowStepTest):
                 work, started = self.threads[thread - 1]
                 back = self.at
                 self.who, self.at, self.left = f"thread {thread}", started, False
-                self.until = never if seconds is None else back + seconds
+                self.since, self.lasts = back, never if seconds is None else seconds
                 try:
                     work()
                 except NotBack:
-                    self.at = self.until
+                    self.at = back + seconds
                 except OSError:
                     pass
-                self.who, self.at, self.until = "caller", max(back, self.at), never
+                self.who, self.at, self.lasts = "caller", max(back, self.at), never
 
             def run(self, wait):
                 return pipe_ended_within_wait(self.wait_for_exit, self.read_piece, self.close_pipe,
                                               self.read_output, wait, self.clock, self.start, self.join)
 
-        # label, wait, pieces, end, seconds of the close, end of the output;
-        # then the verdict and the seconds asked for in the second wait.
+        # label, wait, exit, pieces, end, seconds of the close, end of the
+        # output; then the verdict and the seconds asked for in the second
+        # wait. The 3 pieces of 1 row are 2, 3 and 4096 bytes long, the
+        # last as long as the longest read of run_step.
+        exit_60 = 10.3017
+        limit_60 = exit_60 + 60
+        three = ((11.0, b"xy"), (11.5, b"xyz"), (12.0, b"x" * 4096))
         rows = [
-            ("end at the limit", 3, (), 13.375, 0, 10.375, True, 3),
-            ("end just after the limit, output ends later", 3, (), math.nextafter(13.375, never), 0, 14.5, False, 0),
-            ("1 byte, then the end in time", 3, ((12.0, b"x"),), 13.25, 0, 10.375, True, 3),
-            ("2 bytes in time, the end late", 3, ((12.0, b"xy"),), 13.875, 0, 10.375, False, 3),
-            ("end in time, close held past the limit", 1, (), 11.25, 0.8, 10.375, True, 1),
-            ("end before the exit", 3, (), 9.0, 0, 10.375, True, 3),
-            ("end in time, output ends after the limit", 3, (), 10.875, 0, 14.5, True, 0),
-            ("0.125 s left when the output ends", 3, (), 13.3125, 0, 13.25, True, 0.125),
-            ("wait of 0, end after the exit", 0, (), 10.5, 0, 10.375, False, 0),
+            ("end at the limit", 3, 10.375, (), 13.375, 0, 10.375, True, 3),
+            ("end just after the limit, output ends later", 3, 10.375, (), math.nextafter(13.375, never), 0, 14.5,
+             False, 0),
+            ("1 byte, then the end in time", 3, 10.375, ((12.0, b"x"),), 13.25, 0, 10.375, True, 3),
+            ("pieces of 2, 3 and 4096 bytes in time, the end late", 3, 10.375, three, 13.875, 0, 10.375, False, 3),
+            ("end in time, close held past the limit", 1, 10.375, (), 11.25, 0.8, 10.375, True, 1),
+            ("end before the exit", 3, 10.375, (), 9.0, 0, 10.375, True, 3),
+            ("end in time, output ends after the limit", 3, 10.375, (), 10.875, 0, 14.5, True, 0),
+            ("0.125 s left when the output ends", 3, 10.375, (), 13.3125, 0, 13.25, True, 0.125),
+            ("wait of 0, end after the exit", 0, 10.375, (), 10.5, 0, 10.375, False, 0),
+            ("output ends after the limit, no end by then", 3, 10.375, (), 15.0, 0, 14.5, False, 0),
+            ("wait of 60, end at the limit", 60, exit_60, (), limit_60, 0, exit_60,
+             True, limit_60 - exit_60),
+            ("wait of 60, end just after the limit, output ends later", 60, exit_60, (),
+             math.nextafter(limit_60, never), 0, 74.6, False, 0),
         ]
-        for label, wait, pieces, end_at, close_takes, output_at, verdict, asked in rows:
+        for label, wait, exit_at, pieces, end_at, close_takes, output_at, verdict, asked in rows:
             with self.subTest(label):
-                script = Script(pieces + ((end_at, b""),), close_takes, output_at)
+                script = Script(exit_at, pieces + ((end_at, b""),), close_takes, output_at)
                 self.assertIs(script.run(wait), verdict)
                 self.assertEqual(script.asked, [(1, None), (2, asked)])
-                ended = [("thread 2", end_at)] if end_at <= output_at + asked else []
-                self.assertEqual(script.readings, [("thread 1", 10.375), ("caller", output_at)] + ended)
+                ended = [("thread 2", end_at)] if end_at - output_at <= asked else []
+                self.assertEqual(script.readings, [("thread 1", exit_at), ("caller", output_at)] + ended)
                 self.assertEqual(script.closed, ended)
                 self.assertEqual((script.waited, script.output_read), (["thread 1"], ["caller"]))
         with self.subTest("a read of the pipe that fails"):
-            script = Script([(10.5, b"x"), (11.0, None)], 0, 10.375)
+            script = Script(10.375, [(10.5, b"x"), (11.0, None)], 0, 10.375)
             self.assertIs(script.run(3), False)
             self.assertEqual(script.asked, [(1, None), (2, 3)])
             self.assertEqual(script.readings, [("thread 1", 10.375), ("caller", 10.375)])
             self.assertEqual(script.closed, [("thread 2", 11.0)])
         with self.subTest("a read of the output that fails"):
-            script = Script([(10.5, b"")], 0, None)
+            script = Script(10.375, [(10.5, b"")], 0, None)
             with self.assertRaises(OutputFails):
                 script.run(3)
             self.assertEqual((len(script.threads), script.asked), (2, []))
@@ -2116,9 +2141,13 @@ class HarnessTest(WorkflowStepTest):
         # A stand-in takes the place of pipe_ended_within_wait while
         # run_step runs a step 2 times. The step starts a Python child that
         # writes the 4 bytes "mark" to each descriptor from 3 to 254 that it
-        # can write, waits for it and exits with 3. The stand-in calls each
-        # part that it is handed and notes what it gave, then returns the
-        # verdict of that run: True the first time, False the second. So
+        # can write, waits for it and exits with 3. The stand-in calls 4 of
+        # the parts that it is handed, the read of the output, the wait for
+        # the exit and the read and the close of the pipe, and notes what
+        # they gave. The other 3, the clock and the 2 functions for the
+        # threads, it does not call: it notes them and the wait as they
+        # are, and the case compares them. Then it returns the verdict of
+        # that run: True the first time, False the second. So
         # run_step must hand over, in this order and with no other
         # argument: the wait of the process of the step itself, which gives
         # its exit code of 3; a read that gives the bytes of the child and

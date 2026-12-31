@@ -5,8 +5,11 @@ and adds 3 test methods to tools/test-release-skill-workflow.py, which
 then has 169. Run for each of the 5 tests on 1 host at niceness 19: the
 old test failed under a planted delay; the new one passed 10 times in a
 row under it and 10 without; each planted fault below failed it or the
-test named with it. The 4 files passed whole. No run was under real
-load: a pass on a busy host is inferred.
+test named with it. For the 2 cases of HarnessTest those runs were on
+earlier states of that file. On the final state the 3 Python test files
+passed whole; tools/test-ci-status.sh passed whole on an earlier tree
+and was not run again. No run was under real load: a pass on a busy
+host is inferred.
 
 tools/test-release-skill-workflow.py, in HarnessTest, the case on a wait
 that counts from the exit of the step. Its first child holds the pipe
@@ -22,12 +25,24 @@ and one that ends at 2 times its limit. Margins that stay, inferred from
 the times: 2.2 seconds in the first run and 2.1 in the other 2; a wait
 that ends up to 2.2 seconds late passes the first run.
 The wait is now 1 function, pipe_ended_within_wait, which run_step calls
-with the real parts. 3 new cases: a table of 9 rows on a scripted clock,
-the 2 small functions for its threads, and the call in run_step. Each of
+with the real parts. 3 new cases: a table of 12 rows on a scripted
+clock, the 2 small functions for its threads, and the call in run_step.
+The table has waits of 0, 1, 3 and 60 seconds. With 60, the wait that
+the steps use, 1 row has the end at the limit and 1 just after it, and
+their step exits at a moment that no rounding to eighths keeps. Each of
 15 faults, planted 1 by 1 in the function, those 2 and the call, failed
-the file. The 3 cases passed 10 times in a row, and the 2 in real time,
-this one and the next, 5 times. Open: a moment that a thread notes late,
-and a process that closes the pipe but lives on.
+the file when the table had 9 rows. On the final state each of 44
+faults, planted 1 by 1 in the function, failed the table, and each row
+was the only row that 1 of them failed. Among the 44: a limit capped at
+3 or at 30 seconds, a second wait capped at 3 or at 50, a wait above 3
+seconds made 10 times as long, a limit rounded to eighths, an end
+rounded up to eighths, a piece of 3 bytes taken as the end, True with
+no end stored, a wait 0.1 seconds shorter or longer, less than for at
+most, a limit counted from the end of the output, and a moment stored
+after the close. 17 of the 44 passed the table of 9 rows. The 3 cases
+passed 10 times in a row, and the 2 in real time, this one and the
+next, 5 times. Open: a moment that a thread notes late, and a process
+that closes the pipe but lives on.
 The same class, the case on a process that still holds the pipe after
 the wait. The bound of 2.5 seconds round the whole run is gone, as it
 held the set-up and the start of the step. The child now writes 9 times,
@@ -36,11 +51,12 @@ its start; the failure must come while that file does not exist. Planted
 delay: a bash that starts the step 2 seconds late. Planted faults: a
 wait that starts its limit anew at each read, one that ends at 3 times
 its limit, and one that gives its verdict only once the process has
-exited. What stays, inferred from the times, not run: a host that holds
-the test process over 1.4 seconds after the wait ends, while the child
-runs on, fails the case, and one that starts the child over 0.6 seconds
-late hides the fault of 3 times the limit. An exit noted 1.8 seconds
-late fails it too, with no failure raised, in 2 of 3 runs.
+exited. What stays and was run: with the exit noted 1.8 seconds late
+the case failed, with no failure raised, in 2 of 3 runs. What stays,
+inferred from the times, not run: a host that holds the test process
+over 1.4 seconds after the wait ends, while the child runs on, fails
+the case, and one that starts the child over 0.6 seconds late hides the
+fault of 3 times the limit.
 tools/test-ci-status.sh: the case on a timeout with a leading zero
 passes 0800, not 08, so the window is 800 seconds, not 8. The 2 equal
 readings end the wait, so a sound run takes no longer. Planted delay: a
@@ -50,7 +66,7 @@ never confirms would hold the case for 800 seconds, not 8; that is
 inferred, not run. A gate that drops the value of --interval failed the
 old case and passes this one, and so does a gate that divides its
 timeout by 100. In a run each, 5 other cases failed the first and 25
-others the second; the comment of the case names the 5.
+others the second.
 tools/test-check-pr-text.py: the case on a child over its CPU limit
 takes the wall timeout of 60 seconds, not 10. Its child ends on SIGXCPU,
 so a sound run takes no longer. Planted delay: a child that starts 10.5
