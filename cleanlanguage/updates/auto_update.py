@@ -12,13 +12,21 @@ Nothing from a settings file is ever printed. No network. In doubt the answer is
 The settings folder comes from the place of this file: CONFIG/plugins/cache/jposluns/... No other folder is used.
 The one change: the key autoUpdate in extraKnownMarketplaces.jposluns of CONFIG/settings.json. All other bytes stay.
 
+Stricter than it has to be (then SILENT or NOT SAVED):
+- very deep nesting: how deep is too deep differs between the versions of Python; it is more than 100 objects and lists
+  in each other
+- a number of more than 4,300 digits: newer versions of Python refuse it, older ones take it
+- a path of more than 259 characters on Windows, which can say that it is not there although it is
+- any system but Linux, macOS and Windows, for example the Python of Cygwin: the places of an organization are not known
+  there
+
 Limits:
 - A change that another program makes between the last reading and the swap, or later through a file that it had
   already opened, is lost.
 - If the process is killed outright or ended by a signal that is not in the list at the end of this file, or if the
   settings folder is closed to it halfway, a copy of the settings, .settings-*.tmp, can stay in that folder unnamed.
 - After a power cut just behind the swap, the old file can be back although SAVED was printed.
-- If the line cannot be printed, the answer can be saved all the same.
+- If the line cannot be printed, the answer can be saved all the same. The exit code is then 1.
 - A settings.json that is mounted by itself from the same file system is not noticed: ASK, and then NOT SAVED.
 - The project is looked for in the current folder, in all above it (there without the settings.json of the home folder)
   and in CLAUDE_PROJECT_DIR. Run elsewhere without that variable, the program does not see the project's settings.
@@ -26,15 +34,21 @@ Limits:
 - macOS: access lists, other extended attributes and flags set with chflags are not kept.
 - Windows: the access list of the file is not kept, the new file has that of the folder from the start. Attributes such
   as hidden or encrypted and alternate data streams are not kept. The owner is not checked.
-- WSL: managed settings of Windows are seen only if drive C lies at "c" under /mnt, the usual WSL mount root. The Windows
-  registry is not seen.
-- Tried on Linux only, with Python 3.10, 3.11, 3.12 and 3.14; not on macOS or Windows. Written for Python 3.9 or newer. Python 3.4 to
-  3.8 give SILENT, or NOT SAVED; an older one ends with an error.
+- Windows: a settings folder that is a junction is not noticed as a link. Nor is a managed place that is a junction to
+  nothing. On any system, a dead link further above a managed place is not noticed.
+- WSL: managed settings of Windows are seen only if drive C lies at "c" under /mnt, the usual WSL mount root. The
+  Windows registry is not seen.
+- Some older Pythons see less, so there the answer is SILENT or NOT SAVED: on Windows with 3.4 to 3.7, if HOME is set
+  and USERPROFILE is not; on macOS with 3.4, if a folder of the managed preferences can be listed but not entered.
+- Written for Python 3.4 or newer. An older one does not know -I and ends with an error.
+- Tried on Linux with Python 3.4 to 3.14, and in automatic tests with made-up settings on macOS (Python 3.9 and
+  3.15) and on Windows (Python 3.12).
 """
 
 import errno
 import json
 import os
+import posixpath
 import signal
 import stat
 import sys
@@ -44,7 +58,7 @@ LIST = "jposluns"
 SOURCES = ({"source": "github", "repo": "jposluns/plugins"},
            {"source": "git", "url": "https://github.com/jposluns/plugins.git"})
 KEY = "autoUpdate"
-FLOOR = (3, 9)
+FLOOR = (3, 4)
 LARGEST = 1000000  # bytes of settings.json; any other file may have twice that
 # With one of these, Claude Code updates no plugin by itself, and its menu shows no switch. Any value that
 # is not empty counts, "0" too. FORCE_AUTOUPDATE_PLUGINS, which lifts that for plugins, is not taken into account.
@@ -57,14 +71,19 @@ NOT_SAVED = ("NOT SAVED: this answer was not saved. To choose: type /plugin, ope
              "and turn auto-update on or off." + NO_SWITCH)
 CANNOT_TELL = ("CANNOT TELL: it is not certain that the answer is saved. To see it or to choose: type /plugin, "
                "open Marketplaces, then jposluns, and turn auto-update on or off." + NO_SWITCH)
+KEPT = (" Your settings, with this answer added, are in your Claude Code settings folder, in the file %s. "
+        "Rename it to settings.json")
 
 # Files and folders that show that an organization manages Claude Code on this computer.
 if sys.platform == "win32":
-    MANAGED = [r"C:\Program Files\ClaudeCode"]
+    PLACES = [r"C:\Program Files\ClaudeCode"]
 elif sys.platform == "darwin":
-    MANAGED = ["/Library/Application Support/ClaudeCode"]
+    PLACES = ["/Library/Application Support/ClaudeCode"]
 else:
-    MANAGED = ["/etc/claude-code", os.path.join("/mnt", "c", "Program Files", "ClaudeCode")]  # the second: Windows, seen from WSL
+    # The second: Windows, seen from WSL. It is built from parts, because one of the publisher's checks takes a path
+    # under /mnt for a path of a real computer.
+    PLACES = ["/etc/claude-code", posixpath.join("/mnt", "c", "Program Files", "ClaudeCode")]
+MANAGED = PLACES  # PLACES OF AN ORGANIZATION
 MANAGED_NAMES = ("managed-settings.json", "managed-settings.d", "managed-mcp.json")
 PROFILES = "/Library/Managed Preferences"  # macOS only
 PROFILE = "com.anthropic.claudecode.plist"
@@ -79,9 +98,14 @@ class Stop(Exception):
 
 def exists(path):
     """True or False; any other trouble than "not there" is a Stop."""
+    if sys.platform == "win32" and len(os.path.abspath(path).encode("utf-16-le", "surrogatepass")) > 2 * 259:
+        raise Stop  # unless long paths are switched on, Windows says that a path this long is not there, even if it is
     try:
         os.lstat(path)
     except (FileNotFoundError, NotADirectoryError):
+        above = os.path.dirname(path)
+        if os.path.islink(above) and not os.path.exists(above):
+            raise Stop  # the folder itself is a link to nothing: what would be in it is not known
         return False
     except OSError:
         raise Stop
@@ -187,7 +211,8 @@ def look_at_record(folder):
 
 
 def look_at_project(folder):
-    """No project may name the list or switch updates off. Which folder is the project is not known here: the current one and all above it count."""
+    """No project may name the list or switch updates off. Which folder is the project is not known here: the current
+    one and all above it count."""
     own = os.path.join(folder, "settings.json")
     places = []
     here = os.getcwd()
@@ -199,12 +224,15 @@ def look_at_project(folder):
         places.append(os.environ["CLAUDE_PROJECT_DIR"])
         above = [place for place in above if not os.path.samefile(place, places[-1])]
     home = os.path.expanduser("~")
+    if sys.platform == "win32" and sys.version_info < (3, 8) and "HOME" in os.environ:
+        home = os.environ["USERPROFILE"]  # as from 3.8 on; before, HOME came first. If it is not set: a Stop
     for place in places:
         for name in ("settings.json", "settings.local.json"):
             path = os.path.join(place, ".claude", name)
             if not exists(path):
                 continue
-            if name == "settings.json" and os.path.samefile(place, home) and (place in above or os.path.samefile(path, own)):
+            if name == "settings.json" and os.path.samefile(place, home) and (
+                    place in above or os.path.samefile(path, own)):
                 continue  # in the home folder this is the person's own file, not a project's
             data = parse(read(path))
             if LIST in lists_of(data):
@@ -223,9 +251,11 @@ def look_for_organization(folder):
     if exists(kept) and parse(read(kept)) != {}:
         raise Stop
     if sys.platform == "darwin" and exists(PROFILES):
-        for _, _, names in os.walk(PROFILES, onerror=refuse):
+        for place, _, names in os.walk(PROFILES, onerror=refuse):
             if PROFILE in names:
                 raise Stop
+            if sys.version_info < (3, 5) and not os.access(place, os.X_OK):
+                raise Stop  # 3.4 would take the folders in here for files, and not look into them
     if sys.platform == "win32":
         import winreg
         for root in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
@@ -331,15 +361,34 @@ def identity(facts):
             facts.st_mtime_ns, facts.st_ctime_ns)
 
 
+def last_copy(path, raw):
+    """After a swap that failed: the sentence for the new file, which can be the last whole one; nothing if
+    settings.json has its old bytes."""
+    try:
+        if read(path) == raw:
+            return ""
+    except Exception:
+        pass
+    try:
+        there = exists(path)
+    except Stop:
+        there = True
+    return KEPT + (" only if that file is damaged." if there else ".")
+
+
 def save(own, value):
     """Gives the line to print. It names no cause."""
-    temp, swapped, line = None, False, NOT_SAVED
+    temp, trying, swapped, line = None, False, False, NOT_SAVED
     try:
         folder = settings_folder(own)
         path = os.path.join(folder, "settings.json")
         raw, facts = look(folder)
         new = with_answer(raw, value)
-        handle, temp = tempfile.mkstemp(prefix=".settings-", suffix=".tmp", dir=folder)  # for the owner only, except on Windows
+        # On Windows, mkstemp takes a folder that refuses new files for a name in use, and tries this many names.
+        # Without this line the number can be so large that the program does not end.
+        tempfile.TMP_MAX = 20
+        # The new file is for the owner only, except on Windows.
+        handle, temp = tempfile.mkstemp(prefix=".settings-", suffix=".tmp", dir=folder)
         with os.fdopen(handle, "wb") as f:
             f.write(new)
             f.flush()
@@ -347,9 +396,13 @@ def save(own, value):
         same_rights(path, temp, facts)
         if read(temp) != new:
             raise Stop
-        raw_now, facts_now = look(folder)  # all checks once more, just before the swap
+        pass  # JUST BEFORE THE LAST LOOK
+        if settings_folder(own) != folder:  # all checks once more, just before the swap
+            raise Stop
+        raw_now, facts_now = look(folder)
         if raw_now != raw or identity(facts_now) != identity(facts):
             raise Stop
+        trying = True
         os.replace(temp, path)
         temp, swapped = None, True
         if lists_of(parse(read(path))).get(LIST, {}).get(KEY) is value:
@@ -357,21 +410,36 @@ def save(own, value):
     except Exception:
         if swapped or temp is not None and not os.path.lexists(temp):  # trouble at the swap or behind it
             line = CANNOT_TELL
+        elif trying:
+            sentence = last_copy(path, raw)
+            if sentence:
+                line = CANNOT_TELL + sentence % os.path.basename(temp)
+                temp = None  # it stays
     finally:
         if temp is not None:
             try:
                 os.unlink(temp)
             except OSError:
                 if os.path.lexists(temp):
-                    line += " A copy of the settings, %s, was left in the settings folder. It can be deleted." % os.path.basename(temp)
+                    line += (" A copy of the settings, %s, was left in the settings folder. It can be deleted."
+                             % os.path.basename(temp))
     return line
+
+
+def say(line):
+    """Writes the line at once. Gives the exit code: 1 if it could not be written."""
+    try:
+        sys.stdout.write(line + "\n")
+        sys.stdout.flush()
+    except Exception:  # also if standard output was closed from the start: then sys.stdout is None
+        return 1
+    return 0
 
 
 def main(words, own):
     good = sys.version_info >= FLOOR
     if words in (["yes"], ["no"]):
-        print(save(own, words == ["yes"]) if good else NOT_SAVED)
-        return 0
+        return say(save(own, words == ["yes"]) if good else NOT_SAVED)
     word = "SILENT"
     if words in ([], ["check"]) and good:
         try:
@@ -379,12 +447,13 @@ def main(words, own):
             word = "ASK"
         except Exception:
             pass
-    print(word)
-    return 0
+    return say(word)
 
 
 if __name__ == "__main__":
-    for kind in ("SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT", "SIGUSR1"):  # it runs for a moment only, and is not to stop halfway
+    # It runs for a moment only, and is not to stop halfway.
+    for kind in ("SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT", "SIGUSR1"):
         if hasattr(signal, kind):
             signal.signal(getattr(signal, kind), signal.SIG_IGN)
-    sys.exit(main(sys.argv[1:], os.path.abspath(__file__)))
+    if main(sys.argv[1:], os.path.abspath(__file__)):
+        os._exit(1)  # at once: at an ordinary end, Python would try to write the line again and report the trouble

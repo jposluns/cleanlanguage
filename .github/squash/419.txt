@@ -1,55 +1,82 @@
-Let the plugin offer automatic updates once (#419)
+Let the plugin offer automatic updates (#419)
 
-cleanlanguage/updates/ is new and holds 2 files, auto-update.md and
-auto_update.py, each with mode 100644.
+cleanlanguage/updates/ is new and holds 4 files, each with mode
+100644: auto-update.md, which an assistant reads, and 3 programs that
+do the same thing on different computers, auto_update.py,
+auto_update.sh and auto_update.ps1.
 cleanlanguage/skills/cleanlanguage/SKILL.md gains a last section,
-"Offer automatic updates once", that points to them. The skill zip
-and the flat zip hold the section and neither file; the plugin zip
-holds both.
+"Offer automatic updates", that points to them. The skill zip and the
+flat zip hold the section and none of the 4 files; the plugin zip
+holds all 4.
+.gitattributes, new, holds 1 line, /cleanlanguage/updates/* -text, so
+that no checkout changes the line ends of the 4 files. The line
+covers auto-update.md too: with core.autocrlf=true git would write it
+with carriage returns, and its bytes would differ from the table.
 
-tools/plugin-updates.sha256, new, is the 1 place that names the
-files of that folder, each with its sha256. No other code names
-them, so other bytes or further files there are the files and their
-lines in that table.
-tools/check-plugin-updates.py, new, fails when a file of the table
-is missing or differs by a byte, when the folder holds a further
-entry, and when a program lies elsewhere under cleanlanguage/, read
-by the ending of its name or by its first bytes. It and its suite
-run in tools/run_all_checks.sh, in the plugin-distribution workflow
-and in .fleetcheck.toml.
+tools/plugin-updates.sha256, new, names the 4 files, each with its
+sha256. The check and the packager read the names from it, and
+tools/test-plugin-updates.py holds it to the 4 names.
+tools/check-plugin-updates.py, new, fails when a file of the table is
+missing or differs by a byte, when the folder holds a further entry,
+and when a program lies elsewhere under cleanlanguage/, read by the
+ending of its name or by its first bytes. It and its suite run in
+tools/run_all_checks.sh, in the plugin-distribution workflow and in
+.fleetcheck.toml.
 
 tools/build-portable-text.py leaves the section out of what it
-writes, by its heading, and stops when SKILL.md holds the heading
-not at all or more than once, or when a text to write holds it. The
-texts for chat assistants keep their bytes.
-tools/check-standalone-skill.py lets that 1 section follow "Defer to
-AIQT on conduct" in the full skill.
+writes, by its heading, and stops when SKILL.md holds the heading not
+at all or more than once, or when a text to write holds it. The texts
+for chat assistants keep their bytes.
+The short skill no longer calls "Defer to AIQT on conduct" the last
+section of the full skill. tools/check-standalone-skill.py reads its
+rule without that word and lets the 1 section follow.
+tools/portable-text-skill-source.sha256 is recorded anew.
 tools/release-package.sh reads the table at HEAD, refuses a named
 file that is missing or differs, admits those exact paths and no
 other path under updates/, takes them out of the layout of the skill
 zip, requires them in the plugin zip, and refuses a skill zip or a
-flat zip with an entry under updates/ or a name that ends in .py,
-.sh or .ps1.
+flat zip with an entry under updates/ or a name that ends in .py, .sh
+or .ps1.
+tools/test-no-private-references.py gains exemptions by line: 4 lines
+of auto_update.sh hold a word of the refused set as the name of a
+state of its reader of JSON. Every other line of that file is read.
 
-tools/test-plugin-updates.py, new, 34 tests: the check, the section
-and the builder, the packager in planted repositories, and a swap
-with made-up files. tools/test-skill-release-date.py: the case on a
-long generated line puts its line before the last heading of the
-skill. tools/test-release-package-dist.py: its reference packager
-admits the folder and removes it; the 2 classes that build with it
-were not run, since they read the history of the repository.
+The flat zip comes with version 1.0.21, not 1.0.20: the 6 carriers of
+the first flat version, the case that pins it, README.md and
+site-src/README.md say 1.0.21.
+Open, for the owner: in tools/test-release-links.py the case
+test_an_armed_latch_is_reached_or_next fails while SKILL.md says
+1.0.19, since it allows no value above the next patch version. Its
+rule is unchanged. In a copy whose SKILL.md says 1.0.20 it passes.
 
-Words that a visitor reads change in README.md and in the sources
-of the pages about and disclosure: the only code capable of running
-is the option to change auto-update in the plugin, and the claims on
-scripts and network name the skill.
+Words that a visitor reads: the paragraph on the option in section 1
+of the disclosure page now names the 3 programs, that 1 of them can
+run before and after an answer, and the settings of the project
+folder and the folders above it. tools/build-site.py wrote site/
+anew; tools/generate-sitemap.py --write left the sitemap as it was.
+The sentences are a draft that the owner has still to see.
 
-Run on Linux only: the suites of the changed tools pass, apart from
-the 2 classes named above. The program was run with check in a
-made-up home folder whose record of the plugin lists was unreadable
-by intent; it printed SILENT and changed nothing. Its way to ASK was
-not run, and it was not tried on macOS or Windows.
-Not done: site/ is not regenerated and
-tools/portable-text-skill-source.sha256 is not recorded anew, so
-tools/build-site.py --check, tools/check-portable-text-sync.sh and
-tools/test-gensrc-regenerate.py fail until both are done.
+Run on Linux only:
+- tools/check-plugin-updates.py and tools/test-plugin-updates.py, 34
+  tests, pass. 18 planted faults each made a run fail: 1 byte changed
+  in each file, each file missing, a fifth file, a .sh and a .ps1
+  elsewhere, the section missing, doubled, in a reference and in 3
+  texts for chat assistants.
+- tools/release-package.sh, in a copy whose version lines say 1.0.20,
+  built the skill zip under its 2 names, 10 files, and the plugin
+  zip, 17 files with the 4, and no flat zip.
+- auto_update.py and auto_update.sh, with check, in made-up home
+  folders: each printed SILENT for every made-up settings file and
+  changed nothing. A copy of each, whose 1 line on the places of an
+  organization named an empty made-up folder, printed ASK for
+  settings without an answer and SILENT for 3 others. That a place of
+  the host is the cause of the first result is inferred. MENU was not
+  seen. auto_update.ps1 was not run: the host has no PowerShell.
+- Not finished or not run: tools/test-build-site.py gave no result
+  within 590 seconds; WriterTest of tools/test-release-links.py and
+  2 classes of tools/test-release-dry-run-refs.py were not run to
+  their end; DistTests and DistSignalTests of
+  tools/test-release-package-dist.py need a commit that the copy
+  does not hold. In the dry run suite 5 cases fail in the copy on
+  page dates against its history of that day; 1 of them was run in
+  the unchanged tree and fails there in the same way.

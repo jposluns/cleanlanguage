@@ -57,7 +57,7 @@ REFS = [
 # The heading line of the 1 section of SKILL.md that the rendering leaves out,
 # whole and exact. leave_out_section() takes the section out by this line, and
 # stop_if_named() refuses a text to write that still holds its words.
-LEFT_OUT_HEADING = "## Offer automatic updates once"
+LEFT_OUT_HEADING = "## Offer automatic updates"
 
 # One line of a file read as bytes, with the line feed that ends it; the last
 # line may have none. --check shows the first line that differs in this form:

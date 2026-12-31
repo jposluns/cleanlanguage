@@ -49,7 +49,7 @@ SKILL_8K = gate.SKILL_8K
 FULL = gate.FULL_SKILL
 NAME_LINE = gate.FRONT_MATTER[1].encode("ascii") + b"\n"
 DESCRIPTION_LINE = gate.FRONT_MATTER[2].encode("ascii") + b"\n"
-BOTH_LOADED = (b"If the full cleanlanguage skill is also loaded and its last section, Defer to AIQT on conduct, is "
+BOTH_LOADED = (b"If the full cleanlanguage skill is also loaded and its section, Defer to AIQT on conduct, is "
                b"there, follow the full skill; otherwise follow this short form. It omits rules.\n")
 # The 2nd sentence of that line, with the space before it.
 OMITS_RULES = b" It omits rules."

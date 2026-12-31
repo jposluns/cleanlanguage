@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 """Check the files of the plugin's option on automatic updates.
 
-The Claude Code plugin, cleanlanguage/, carries 1 folder that holds a program:
-cleanlanguage/updates/. TABLE is the 1 place that names the files of that
-folder and records the sha256 of each. This gate reads the work tree, offline,
+The Claude Code plugin, cleanlanguage/, carries 1 folder that holds programs:
+cleanlanguage/updates/, with 1 text that an assistant reads and 3 programs
+that do the same thing on different computers. TABLE is the 1 place that
+names the files of that folder and records the sha256 of each;
+tools/test-plugin-updates.py holds TABLE to those 4 names. The root
+.gitattributes keeps git from changing the line ends of these files in a
+checkout, so that their bytes stay those of TABLE. This gate reads the work tree, offline,
 with the standard library, and makes 3 checks; the tag starts each FAIL line.
 
   PU1  bytes     each file that TABLE names stands in cleanlanguage/updates/
@@ -42,7 +46,7 @@ that git records for a file; tools/release-package.sh requires mode 100644
 for every file under cleanlanguage/ at HEAD. It does not judge what a file
 does: a program under a name and with first bytes that PU3 does not list is
 not seen, and neither is a change of a file that TABLE names when the digest
-of its line changes with it. It does not run the program.
+of its line changes with it. It does not run the programs.
 
 Usage: python3 -I tools/check-plugin-updates.py
 """

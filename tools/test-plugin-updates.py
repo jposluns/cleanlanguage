@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tests of the plugin's option on automatic updates: where its files may be.
 
-The Claude Code plugin holds 1 folder with a program, cleanlanguage/updates/.
+The Claude Code plugin holds 1 folder with programs, cleanlanguage/updates/.
 tools/plugin-updates.sha256, the table, is the 1 place that names the files of
 that folder and records the sha256 of each. The full skill holds 1 section
 that points to the folder, under the heading line LEFT_OUT_HEADING of
@@ -36,9 +36,11 @@ tools/build-portable-text.py. These tests hold 4 things:
                 build, the plugin zip holding each of them and the skill zip
                 none.
 
-No case names a file of the table: each reads the names from the table. No
-case holds words of the section or of a public page. The program of the
-folder is never run and never imported here.
+NAMES holds the 4 names that the table must name, 1 text and 3 programs, so a
+line that leaves the table together with its file fails here; every other
+case reads the names from the table. No case holds words of the section or of
+a public page. The programs of the folder are never run and never imported
+here.
 
 What these tests do not show. They do not judge what the files say or do.
 SectionTest reads the texts that CHAT_TEXTS lists and no other, and sees a
@@ -72,7 +74,11 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 TABLE = "tools/plugin-updates.sha256"
 UPDATES = "cleanlanguage/updates"
-SKILL = "cleanlanguage/skills/cleanlanguage/SKILL.md"
+# The files that the table must name, in its order: the text that an assistant reads and the 3 programs
+# beside it, 1 for each kind of computer. The plugin zip holds all 4; the skill zip and the flat zip hold none.
+NAMES = ("auto-update.md", "auto_update.ps1", "auto_update.py", "auto_update.sh")
+PROGRAMS = tuple(name for name in NAMES if not name.endswith(".md"))
+SKILL ="cleanlanguage/skills/cleanlanguage/SKILL.md"
 CHECK = "tools/check-plugin-updates.py"
 BUILDER = "tools/build-portable-text.py"
 PACKAGER = "tools/release-package.sh"
@@ -193,9 +199,11 @@ class CheckTest(unittest.TestCase):
         self.assertEqual((code, err), (0, ""), out)
         self.assertTrue(out.startswith("OK: "), out)
 
-    def test_the_table_names_at_least_2_files_and_each_holds_its_bytes(self):
-        self.assertGreaterEqual(len(self.rows), 2)
-        self.assertEqual(sorted(os.listdir(REPO / UPDATES)), sorted(name for _, name in self.rows))
+    def test_the_table_names_the_4_files_and_each_holds_its_bytes(self):
+        self.assertEqual(tuple(name for _, name in self.rows), NAMES)
+        self.assertEqual(len(PROGRAMS), 3)
+        self.assertEqual(sorted(name.rsplit(".", 1)[1] for name in PROGRAMS), ["ps1", "py", "sh"])
+        self.assertEqual(sorted(os.listdir(REPO / UPDATES)), sorted(NAMES))
         for digest, name in self.rows:
             with self.subTest(name=name):
                 path = REPO / UPDATES / name
@@ -579,6 +587,9 @@ class PackagerTest(Planted, unittest.TestCase):
                 self.assertEqual(hashlib.sha256(plugin["%s/%s" % (UPDATES, name)]).hexdigest(), digest)
         self.assertEqual(sorted(name for name in plugin if name.startswith(UPDATES + "/")),
                          sorted("%s/%s" % (UPDATES, name) for name in self.names))
+        self.assertEqual(tuple(self.names), NAMES)
+        self.assertEqual(sorted(name for name in plugin if name.lower().endswith((".py", ".sh", ".ps1"))),
+                         sorted("%s/%s" % (UPDATES, name) for name in PROGRAMS))
         self.assertEqual(plugin["cleanlanguage/skills/cleanlanguage/SKILL.md"], skill["cleanlanguage/SKILL.md"])
 
     def test_a_changed_byte_of_each_file_is_refused(self):
@@ -610,11 +621,14 @@ class PackagerTest(Planted, unittest.TestCase):
                                     "%s/%s\n" % (UPDATES, further))
 
     def test_a_program_elsewhere_under_the_plugin_is_refused(self):
-        program = next(name for name in self.names if not name.endswith(".md"))
-        for place in ("skills/cleanlanguage/" + program, "skills/cleanlanguage/references/" + program,
-                      "agents/" + program, program):
+        programs = [name for name in self.names if not name.endswith(".md")]
+        self.assertEqual(tuple(programs), PROGRAMS)
+        folders = ("skills/cleanlanguage/", "skills/cleanlanguage/references/", "agents/", "")
+        # Each program in 2 of the 4 places, so that each ending and each place is tried.
+        for place, program in [(folders[(at + step) % len(folders)] + program, program)
+                               for at, program in enumerate(programs) for step in (0, 1)]:
             with self.subTest(place=place):
-                def change(root: Path, place=place):
+                def change(root: Path, place=place, program=program):
                     shutil.copyfile(root / UPDATES / program, root / "cleanlanguage" / place)
                 root = self.plant("elsewhere-" + place.replace("/", "-"), change)
                 self.assert_refused(self.package(root), root, "release-package: paths outside the package allowlist:\n"

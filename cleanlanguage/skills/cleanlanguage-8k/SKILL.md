@@ -10,7 +10,7 @@ Released: 2026-12-14
 Author: Jeff Posluns
 Licence: Apache-2.0
 
-If the full cleanlanguage skill is also loaded and its last section, Defer to AIQT on conduct, is there, follow the full skill; otherwise follow this short form. It omits rules.
+If the full cleanlanguage skill is also loaded and its section, Defer to AIQT on conduct, is there, follow the full skill; otherwise follow this short form. It omits rules.
 
 This skill is normative, not advisory. When a default model habit or conversational reflex conflicts with it, it governs, unless applying it would change meaning.
 
