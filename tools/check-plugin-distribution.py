@@ -53,7 +53,9 @@ Output and exit status:
      1).
   2: an argument was given; the gate takes none. On standard error, 1 line
      that names the argument as repr() writes it, and nothing on standard
-     output. The gate refuses before it reads any input file.
+     output. With standard error closed that line goes to standard output,
+     and where its write fails, as on /dev/full, the exit is 120, not 2.
+     The gate refuses before it reads any input file.
   3: the gate could not make its checks: on standard error, 1 cause line and
      a last line "UNREADABLE: exit 3". The causes: an input file that is
      missing, that the walk rules refuse, that is not a regular file or not

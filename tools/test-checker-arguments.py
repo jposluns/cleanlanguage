@@ -7,20 +7,23 @@ checker with words that it does not know and holds it to 1 refusal.
 
 The table of checkers is the listing of this folder: every regular file named
 check-*.py or check-*.sh. This test keeps no list of their names, so a checker
-that is added later is tested as soon as it is in the folder, and fails here
-until it refuses.
+that is added later under such a name is tested as soon as it is in the
+folder, and fails here until it refuses.
 
 What it verifies
 ----------------
 
-Each checker is copied alone into a new empty folder and started there, a
-Python checker with the interpreter that runs this test and -I, the shell
-checker with bash, with a PATH that names 1 empty folder and no other
-variable. So no file that a checker reads is there, and no program that it
-starts can be found: a checker that needs a file or a program before it
-refuses fails on that and does not meet the refusal below.
+Each checker is copied alone into a new folder, alone/, beside 1 empty
+folder, and started in alone/: a Python checker with the interpreter that
+runs this test and -I, the shell checker with bash, with a PATH that names
+the empty folder and no other variable. So no file that a checker reads is
+there, and no program that it starts can be found: a checker that needs a
+file or a program before it refuses fails on that and does not meet the
+refusal below. Standard input is a file of 1 line, and standard output and
+standard error are pipes that this test reads.
 
-For each checker that OTHERS does not name, and for each row of WORDS:
+For each checker that OTHERS does not name, for the word no-such-word and
+for each row of WORDS:
 
 1. the exit status is 2;
 2. standard output is empty;
@@ -28,31 +31,64 @@ For each checker that OTHERS does not name, and for each row of WORDS:
    checker does not know: for a Python checker as repr() writes it, for the
    shell checker as the %q of bash's printf writes it, so a word that holds a
    line feed still gives 1 line;
-4. afterwards the folder holds the copy and nothing else.
+4. that line is the line for no-such-word with the word exchanged, and the
+   line for no-such-word holds it once, so each word stands at 1 place of
+   the line, which the other words of the line cannot fill;
+5. no byte of standard input was read;
+6. afterwards alone/ holds the copy, with the bytes that it had, and nothing
+   else, and the folder above holds alone/, the empty folder and no more.
+
+The words -h, -v and -- are rows, as --help is: a checker that OTHERS does
+not name has no option and no help. The rows hold 1, 2, 3 and 5 words.
 
 tools/check-portable-text-sync.sh knows 3 forms: no argument, --update, and
---update --force. The rows of SHELL_WORDS are for it alone: a word after
---update that is not --force, a word after --update --force, --force without
---update, and the 2 known words written as 1 argument.
+--update --force. The rows of SHELL_WORDS are for it alone: --updat, which
+is 1 letter short of --update and which a parser that takes a shortened
+option would read as it; --updates, which only starts with --update; a word
+after --update that is not --force, among them --forc and --forced in the
+same 2 ways; a word after --update --force, alone and with 1 or 2 words
+after it; --force without --update; and the 2 known words written as 1
+argument.
 
-OTHERS names the 6 checkers that read their arguments today, the 4 that take
-an operand and the 2 that use argparse, each with what it does today with 1
-word that it does not know. They are not held to the refusal above. Each is
-held to its row, so a change to what one of them does changes its row in the
-same commit, and a row that names no checker fails.
+Each row of CI_WORDS is started once more with CI=true and
+GITHUB_ACTIONS=true beside PATH, as a runner of GitHub sets them, and held to
+the same 6.
+
+Each row of UNWRITABLE_WORDS is started 3 more times with a standard error
+that takes no line: closed, on /dev/full, and a pipe that nothing reads. The
+shell checker is held to exit 2 and an empty standard output there, a Python
+checker to an exit that is not 0, and both to 5 and 6 above. A Python checker
+is not held to exit 2 there. On Python 3.14, with standard error closed,
+print() writes the line to standard output and the exit is 2; on /dev/full
+and on the pipe the exit is 120.
+
+OTHERS names the 6 checkers that read their arguments today, the 3 that take
+an operand, the 2 that use argparse and the 1 with a parser of its own for
+options with values, each with what it does today with 1 word that it does
+not know. They are not held to the refusal above. Each is held to its row,
+so a change to what one of them does changes its row in the same commit, and
+a row that names no checker fails.
 
 What it does not verify
 -----------------------
 
+- A refusal that a checker gives under -I only: no start here is without -I.
+- A read of the checker's own file or folder before the refusal: both exist.
 - A read that succeeds where nothing is there, such as a test for whether a
   file exists, or the listing of a folder that may be absent. A refusal that
   stands after such a read passes.
+- A refusal that is left out for a count of words that no row has, or under a
+  variable other than CI and GITHUB_ACTIONS, or under another value of them.
+- A file written outside the 2 folders above, and a read of standard input
+  that takes no byte.
 - What a checker does with the arguments that it knows. This test starts no
   checker without an argument, and it does not start the shell checker with
   --update: tools/test-portable-text-release-date.sh does that.
-- The words of a refusal, beyond the word that it names.
-- A checker outside tools/, in a folder below it, or with another name, and
-  the 6 checkers of OTHERS beyond their rows.
+- The words of a refusal, beyond the word that it names and that they are the
+  same in every row.
+- A checker outside tools/, in a folder below it, with another name, such as
+  check-new.bash or check_new.py, or behind a symbolic link, and the 6
+  checkers of OTHERS beyond their rows.
 
 Exit codes:
   0  every case passes
@@ -61,39 +97,65 @@ Exit codes:
 
 from __future__ import annotations
 
+import contextlib
+import os
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import NamedTuple
 
 TOOLS = Path(__file__).resolve().parent
 SHELL_CHECKER = "check-portable-text-sync.sh"
 BASH = shutil.which("bash")
 # The seconds that 1 start of a checker may take.
 TIMEOUT = 60
-# The words given to each checker that OTHERS does not name, each row with the index of the first
-# word that the checker does not know.
+# The line that standard input holds at each start.
+GIVEN = b"a line of standard input\n"
+# The word of the first start of each checker that OTHERS does not name. The line of its refusal,
+# less the word, is the frame that the line of every other row must fill with its own word.
+FRAME_WORD = "no-such-word"
+# The other words given to each checker that OTHERS does not name, each row with the index of the
+# first word that the checker does not know.
 WORDS = (
     (("--no-such-option",), 0),
-    (("no-such-word",), 0),
     (("--help",), 0),
+    (("-h",), 0),
+    (("-v",), 0),
+    (("--",), 0),
     (("",), 0),
     (("line\nfeed",), 0),
     (("first", "second"), 0),
+    (("first", "second", "third"), 0),
+    (("first", "second", "third", "fourth", "fifth"), 0),
 )
 # More rows for SHELL_CHECKER, which knows --update, and --force after it.
 SHELL_WORDS = (
     (("--updat",), 0),
+    (("--updates",), 0),
     (("--force",), 0),
     (("--update --force",), 0),
     (("--update", "no-such-word"), 1),
     (("--update", ""), 1),
     (("--update", "--update"), 1),
+    (("--update", "--forc"), 1),
+    (("--update", "--forced"), 1),
     (("--update", "--force", "no-such-word"), 2),
     (("--update", "--force", ""), 2),
+    (("--update", "--force", "no-such-word", "second"), 2),
+    (("--update", "--force", "no-such-word", "second", "third"), 2),
 )
+# The rows that are started once more with CI beside PATH, and what CI adds. The 3 rows of
+# SHELL_CHECKER meet the refusal of its first, of its second and of its third word.
+CI = {"CI": "true", "GITHUB_ACTIONS": "true"}
+CI_WORDS = ((("--no-such-option",), 0),)
+SHELL_CI_WORDS = ((("--update", "no-such-word"), 1), (("--update", "--force", "no-such-word"), 2))
+# The rows that are started with each standard error of UNWRITABLE, where no line can be written.
+UNWRITABLE = ("closed", "on /dev/full", "a pipe that nothing reads")
+UNWRITABLE_WORDS = CI_WORDS
+SHELL_UNWRITABLE_WORDS = SHELL_CI_WORDS
 # How the %q of bash's printf writes the words above that it does not write as they are.
 SHELL_QUOTED = {"": "''", "line\nfeed": "$'line\\nfeed'", "--update --force": "--update\\ --force"}
 # The 6 checkers that read their arguments today. Each row: the exit status after 1 word that the
@@ -108,12 +170,23 @@ OTHERS = {
     "check-licence-names.py": (2, "stderr", 2),
     # The word is the registry to read; an operand that starts with - or names no file is refused.
     "check-orchestration-registry.py": (1, "stderr", 1),
-    # Its own parser, which writes the refusal to standard output.
+    # Its own parser of options with values, which writes the refusal to standard output.
     "check-pr-text.py": (2, "stdout", 1),
     # argparse, as above.
     "check-skill-consistency.py": (2, "stderr", 2),
 }
 OTHER_WORDS = (("--no-such-option",), ("no-such-word",))
+
+
+class Started(NamedTuple):
+    """What 1 start of a checker gave. The 2 streams are written without the path of the folder
+    that the start made, so the same line reads the same at every start."""
+    status: int
+    out: str
+    err: str
+    left: list[str]
+    same: bool
+    read: int
 
 
 def checkers() -> list[str]:
@@ -123,23 +196,46 @@ def checkers() -> list[str]:
                   and path.is_file() and not path.is_symlink())
 
 
-def start(name: str, words: tuple[str, ...]) -> tuple[int | None, str, str, list[str]]:
-    """Start a copy of the checker, alone in a new folder, with words: its exit status, or None
-    when it did not end in TIMEOUT seconds, its 2 streams, and the names that the folder then holds."""
-    with tempfile.TemporaryDirectory() as folder:
+def whole(name: str) -> list[str]:
+    """The names that the folder of a start holds when the checker wrote nothing."""
+    return ["alone", os.path.join("alone", name), "empty"]
+
+
+def start(name: str, words: tuple[str, ...], more: dict[str, str] | None = None, error: str = "") -> Started | None:
+    """Start a copy of the checker, alone in a new folder, with words, with more beside PATH, and
+    with the standard error that error names in UNWRITABLE or, without error, a pipe that is read.
+    None when the checker did not end in TIMEOUT seconds."""
+    with tempfile.TemporaryDirectory() as folder, tempfile.TemporaryFile() as given, contextlib.ExitStack() as opened:
         alone, empty = Path(folder) / "alone", Path(folder) / "empty"
         alone.mkdir()
         empty.mkdir()
         copy = alone / name
         shutil.copyfile(TOOLS / name, copy)
+        os.write(given.fileno(), GIVEN)
+        os.lseek(given.fileno(), 0, os.SEEK_SET)
+        how: dict = {"stderr": subprocess.PIPE}
+        if error == "closed":
+            # The child closes its descriptor 2 after subprocess has set it, just before the launch.
+            how = {"stderr": subprocess.DEVNULL, "preexec_fn": lambda: os.close(2)}
+        elif error == "on /dev/full":
+            how = {"stderr": opened.enter_context(open("/dev/full", "wb"))}
+        elif error:
+            reader, writer = os.pipe()
+            os.close(reader)
+            opened.callback(os.close, writer)
+            how = {"stderr": writer}
         launch = [BASH] if name.endswith(".sh") else [sys.executable, "-I"]
         try:
-            done = subprocess.run([*launch, str(copy), *words], cwd=str(alone), env={"PATH": str(empty)},
-                                  stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8",
-                                  errors="backslashreplace", timeout=TIMEOUT)
+            done = subprocess.run([*launch, str(copy), *words], cwd=str(alone), env={"PATH": str(empty), **(more or {})},
+                                  stdin=given, stdout=subprocess.PIPE, encoding="utf-8", errors="backslashreplace",
+                                  timeout=TIMEOUT, **how)
         except subprocess.TimeoutExpired:
-            return None, "", "", []
-        return done.returncode, done.stdout, done.stderr, sorted(entry.name for entry in alone.iterdir())
+            return None
+        left = sorted(os.path.relpath(os.path.join(top, entry), folder)
+                      for top, folders, files in os.walk(folder) for entry in folders + files)
+        same = left == whole(name) and copy.read_bytes() == (TOOLS / name).read_bytes()
+        return Started(done.returncode, done.stdout.replace(folder, ""), (done.stderr or "").replace(folder, ""),
+                       left, same, os.lseek(given.fileno(), 0, os.SEEK_CUR))
 
 
 def named(name: str, word: str) -> str:
@@ -147,23 +243,64 @@ def named(name: str, word: str) -> str:
     return SHELL_QUOTED.get(word, word) if name.endswith(".sh") else repr(word)
 
 
-def refusal_problems(name: str, words: tuple[str, ...], unknown: int) -> list[str]:
-    """What the start of the checker with words lacks of the refusal; empty when it lacks nothing."""
-    status, out, err, left = start(name, words)
-    if status is None:
-        return [f"{words!r}: did not end in {TIMEOUT} seconds"]
+def frame_of(name: str, got: Started | None) -> list[str] | None:
+    """The 2 parts of the line that the start with FRAME_WORD wrote, before the word and after it;
+    None when that standard error is not 1 line that holds the word exactly once."""
+    if got is None or got.err.count("\n") != 1 or not got.err.endswith("\n") or got.err.count(named(name, FRAME_WORD)) != 1:
+        return None
+    return got.err.split(named(name, FRAME_WORD))
+
+
+def folder_problems(name: str, got: Started) -> list[str]:
+    """What a start left behind or took that it may not: conditions 5 and 6 of the docstring."""
     problems = []
-    if status != 2:
-        problems.append(f"exit status {status}, not 2")
-    if out:
-        problems.append(f"standard output holds {out!r}, not nothing")
-    if err.count("\n") != 1 or not err.endswith("\n"):
-        problems.append(f"standard error holds {err!r}, not exactly 1 line")
-    elif named(name, words[unknown]) not in err:
-        problems.append(f"standard error holds {err!r}, which does not name {named(name, words[unknown])}")
-    if left != [name]:
-        problems.append(f"the folder holds {left!r} afterwards, not the copy alone")
-    return [f"{words!r}: {problem}" for problem in problems]
+    if got.read:
+        problems.append(f"{got.read} bytes of standard input were read, not none")
+    if got.left != whole(name):
+        problems.append(f"the folder of the start holds {got.left!r} afterwards, not {whole(name)!r}")
+    elif not got.same:
+        problems.append("the copy does not hold the bytes that it had")
+    return problems
+
+
+def refusal_problems(name: str, words: tuple[str, ...], unknown: int, got: Started | None, frame: list[str] | None,
+                     label: str = "") -> list[str]:
+    """What the start of the checker with words lacks of the refusal; empty when it lacks nothing."""
+    if got is None:
+        return [f"{words!r}{label}: did not end in {TIMEOUT} seconds"]
+    problems = []
+    if got.status != 2:
+        problems.append(f"exit status {got.status}, not 2")
+    if got.out:
+        problems.append(f"standard output holds {got.out!r}, not nothing")
+    word = named(name, words[unknown])
+    if got.err.count("\n") != 1 or not got.err.endswith("\n"):
+        problems.append(f"standard error holds {got.err!r}, not exactly 1 line")
+    elif frame is None:
+        problems.append(f"standard error holds {got.err!r}, and the place of {word} in it is not held, since the line "
+                        f"for {FRAME_WORD} is not 1 line that holds {named(name, FRAME_WORD)} once")
+    elif got.err != word.join(frame):
+        problems.append(f"standard error holds {got.err!r}, not {word.join(frame)!r}, which names {word}")
+    problems += folder_problems(name, got)
+    return [f"{words!r}{label}: {problem}" for problem in problems]
+
+
+def unwritable_problems(name: str, words: tuple[str, ...], error: str) -> list[str]:
+    """What the start of the checker with words lacks where standard error takes no line."""
+    got = start(name, words, error=error)
+    label = f" with standard error {error}"
+    if got is None:
+        return [f"{words!r}{label}: did not end in {TIMEOUT} seconds"]
+    problems = []
+    if name == SHELL_CHECKER:
+        if got.status != 2:
+            problems.append(f"exit status {got.status}, not 2")
+        if got.out:
+            problems.append(f"standard output holds {got.out!r}, not nothing")
+    elif got.status == 0:
+        problems.append("exit status 0, which reads as a pass")
+    problems += folder_problems(name, got)
+    return [f"{words!r}{label}: {problem}" for problem in problems]
 
 
 class CheckerArguments(unittest.TestCase):
@@ -182,23 +319,42 @@ class CheckerArguments(unittest.TestCase):
         for name in checkers():
             if name in OTHERS:
                 continue
-            rows = WORDS + SHELL_WORDS if name == SHELL_CHECKER else WORDS
+            shell = name == SHELL_CHECKER
             with self.subTest(checker=name):
-                problems = [problem for words, unknown in rows for problem in refusal_problems(name, words, unknown)]
+                first = start(name, (FRAME_WORD,))
+                frame = frame_of(name, first)
+                problems = refusal_problems(name, (FRAME_WORD,), 0, first, frame)
+                for words, unknown in WORDS + SHELL_WORDS if shell else WORDS:
+                    problems += refusal_problems(name, words, unknown, start(name, words), frame)
+                for words, unknown in CI_WORDS + SHELL_CI_WORDS if shell else CI_WORDS:
+                    problems += refusal_problems(name, words, unknown, start(name, words, more=CI), frame, " with CI set")
                 if problems:
                     self.fail(f"{name} does not refuse an argument that it does not know:\n  " + "\n  ".join(problems))
+
+    def test_each_checker_refuses_where_standard_error_takes_no_line(self) -> None:
+        self.assertIsNotNone(BASH, "bash was not found on PATH")
+        for name in checkers():
+            if name in OTHERS:
+                continue
+            rows = UNWRITABLE_WORDS + SHELL_UNWRITABLE_WORDS if name == SHELL_CHECKER else UNWRITABLE_WORDS
+            with self.subTest(checker=name):
+                problems = [problem for words, _ in rows for error in UNWRITABLE
+                            for problem in unwritable_problems(name, words, error)]
+                if problems:
+                    self.fail(f"{name} does not refuse where standard error takes no line:\n  " + "\n  ".join(problems))
 
     def test_each_other_checker_does_what_its_row_says(self) -> None:
         for name, (want_status, stream, lines) in OTHERS.items():
             for words in OTHER_WORDS:
                 with self.subTest(checker=name, words=words):
-                    status, out, err, left = start(name, words)
-                    told, quiet = (err, out) if stream == "stderr" else (out, err)
-                    self.assertEqual(status, want_status, out + err)
+                    got = start(name, words)
+                    self.assertIsNotNone(got, f"did not end in {TIMEOUT} seconds")
+                    told, quiet = (got.err, got.out) if stream == "stderr" else (got.out, got.err)
+                    self.assertEqual(got.status, want_status, got.out + got.err)
                     self.assertEqual(len(told.splitlines()), lines, told)
                     self.assertIn(words[0], told)
                     self.assertEqual(quiet, "")
-                    self.assertEqual(left, [name])
+                    self.assertEqual(got.left, whole(name))
 
 
 if __name__ == "__main__":

@@ -44,7 +44,9 @@ Exit codes:
   1  the pinned gate's digest differs, a site-palette.css exists, or a contrast check fails
   2  an argument was given, which the check refuses before it reads any file
      that it checks; or the pinned gate reports a usage error
-  3  the pin, the pinned gate, site-src/site.json or the output root could not be read
+  3  the pin, the pinned gate, site-src/site.json or the output root could not be read; or the
+     Python is older than 3.11, which has no tomllib: the import ends the run before an
+     argument is refused, so an argument gives 3 there, not 2
 """
 
 from __future__ import annotations

@@ -78,9 +78,11 @@ name: Workflow launch isolation
 # tools/check-*.py and tools/check-*.sh, copied alone into an empty folder,
 # with words that it does not know, and fails unless it refuses them with
 # exit 2 and 1 line on standard error. The test finds the checkers by
-# listing tools/, so a new checker is held to this from its first pull
-# request. Its docstring names the 6 checkers that read their arguments,
-# which it holds to what they do today, and what it does not verify.
+# listing tools/, so a new regular file with such a name is held to this
+# from its first pull request; a checker with another name, or behind a
+# symbolic link, is not. Its docstring names the 6 checkers that read their
+# arguments, which it holds to what they do today, and what it does not
+# verify.
 
 on:
   pull_request:

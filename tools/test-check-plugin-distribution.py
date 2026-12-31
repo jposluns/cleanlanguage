@@ -183,7 +183,7 @@ def _made(make, stand_in: str) -> str:
 # The sha256 of each file of the repository that the gate's command executes, the gate and the extractor,
 # as a reviewer accepted it. Renew a digest only after reading the diff of its file since its last reviewed
 # revision.
-GATE_SHA256 = "ebcc2e0cb0bd451d292a5365f15347714a74a942186aaf7c979c8e13a5ceb0db"
+GATE_SHA256 = "c33aa6f6c0a786a52c2ba9fccc46df8faab3229626a7e43b6cb7b2aa9599f11b"
 EXTRACTOR_SHA256 = "fccacdc6aa7e8ed29eae127defd79f3a7c96b7c7e21fdb323d4540ed6725012d"
 EXECUTED_SHA256 = {MODULE_PATH: GATE_SHA256, REAL_EXTRACTOR: EXTRACTOR_SHA256}
 # The digest check. It must stay before the load below, so that no byte of either file runs in this process
