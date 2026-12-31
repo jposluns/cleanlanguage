@@ -82,6 +82,7 @@
 # on standard error that names it, before anything is read. The exit is 2 also
 # where that line cannot be written: with standard error closed, full or a
 # pipe that nothing reads.
+# A full pipe whose reader stays open makes it wait, as it makes each program.
 
 set -euo pipefail
 # An argument that this script does not know is refused here, before anything
