@@ -46,6 +46,8 @@ the Encryption or Policy URLs. Those stay a manual check after deploy.
 Exit codes:
   0  every check passes
   1  1 or more checks fail; each problem is listed
+  2  an argument was given; the check takes none and refuses it before it
+     reads any file that it checks
   3  the file could not be read or holds a malformed line
 """
 
@@ -178,4 +180,7 @@ def main(now: datetime | None = None) -> int:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        print(f"{sys.argv[0]}: unknown argument {sys.argv[1]!r}; this check takes no argument", file=sys.stderr)
+        sys.exit(2)
     sys.exit(main())

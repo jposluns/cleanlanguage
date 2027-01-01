@@ -68,6 +68,8 @@ Exit codes:
   0  the manifest is valid and consistent, and the licence copies equal the root files
   1  the manifest is invalid or inconsistent, or a licence copy is missing, is not a
      regular file or differs from its root file
+  2  an argument was given; the check takes none and refuses it before it
+     reads any file that it checks
   3  a required file could not be read
 """
 from __future__ import annotations
@@ -220,4 +222,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        print(f"{sys.argv[0]}: unknown argument {sys.argv[1]!r}; this check takes no argument", file=sys.stderr)
+        sys.exit(2)
     sys.exit(main())

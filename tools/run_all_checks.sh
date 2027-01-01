@@ -477,6 +477,7 @@ run python3 -I tools/test-tools-sys-path.py
 run python3 -I tools/test-action-pins.py
 run python3 -I tools/test-run-all-checks.py
 run python3 -I tools/test-fleetcheck-table.py
+run python3 -I tools/test-checker-arguments.py
 run python3 -I tools/test-gensrc-regenerate.py GateTest
 
 if [ "$self_run_lines" -ne "${#declared[@]}" ]; then

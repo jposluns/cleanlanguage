@@ -72,6 +72,8 @@ Exit codes:
   1  every check was evaluated, and the embedded text drifted, the copy button
      is missing or not first in the block, the stated count is wrong, or inline
      code was reintroduced
+  2  an argument was given; the check takes none and refuses it before it
+     reads any file that it checks
   3  a check could not be evaluated. Before any check runs, the gate stops on
      2 conditions: the download or the page is missing, could not be read
      or is not a regular file, or the download or the page could not be read
@@ -393,4 +395,7 @@ def check_page(page: Path, button: str | None, page_text: str, expected: str,
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        print(f"{sys.argv[0]}: unknown argument {sys.argv[1]!r}; this check takes no argument", file=sys.stderr)
+        sys.exit(2)
     sys.exit(main())

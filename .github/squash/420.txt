@@ -1,0 +1,149 @@
+Refuse an unknown argument in 17 checkers (#420)
+
+Of the 23 programs tools/check-*.py and tools/check-*.sh, 17 ignored
+an argument that they did not know: each ran its check and ended with
+its success line, so a mistyped option read as a pass.
+
+The 16 Python checkers among them:
+- Each refuses any argument in its __main__ block, before main() and
+  before it reads a file that it checks: exit 2, 1 line on standard
+  error that names the first argument as repr() writes it, and
+  nothing on standard output. main() does not change.
+- That holds where standard error takes the line. With standard
+  error closed, Python writes the line to standard output and the
+  exit is 2. On /dev/full, and on a pipe that nothing reads, the
+  exit is 120. Neither exit reads as a pass.
+- 2 variants. check-plugin-distribution.py writes the line through
+  its emit. check-page-metadata.py refuses right after its imports,
+  since it loads 2 sibling modules while it is imported.
+- The Exit codes list of 14 docstrings gains the entry for 2, or
+  widens it: in check-palette.py and check-release-checksum-live.py
+  exit 2 had a meaning, which stays beside the new one.
+  check-plugin-distribution.py and check-links.py have no such list
+  and say the same in their own words, with the 2 cases above.
+- check-palette.py on a Python older than 3.11 ends with exit 3 at
+  its import of tomllib, before the refusal. Its docstring says so.
+
+tools/check-portable-text-sync.sh keeps its 3 forms: no argument,
+--update, and --update --force. It refuses every other argument the
+same way, an empty one included, right after its set line and before
+any other command, and names it as the %q of printf writes it. Its
+exit is 2 also where the line cannot be written: with standard error
+closed, on /dev/full, or on a pipe that nothing reads. A full pipe
+whose reader stays open makes it wait, as it makes each program; 1
+line of its comment says so.
+
+3 test files ran a gate as __main__ with words of their own left in
+sys.argv: the version probes of test-inline-code.py,
+test-install-page.py and test-instructions-page.py. Each probe now
+leaves the gate's path as the only word.
+
+New: tools/test-checker-arguments.py, 5 tests.
+- It takes the checkers from the listing of tools/: each regular
+  file named check-*.py or check-*.sh. A checker with another name,
+  such as check-new.bash or check_new.py, or behind a symbolic link,
+  is not tested.
+- 1 test reads the text of each of the 17. The refusal must stand in
+  it letter for letter: in a Python checker as a statement of the
+  module body in 1 of the 3 forms of today, with argv and __main__
+  nowhere else; in the shell checker as its first lines of code.
+  Another text fails, and the failure prints the one to copy. A
+  Python checker also fails when it holds a carriage return, starts
+  with a byte order mark or has a coding line whose encoding Python
+  does not read as UTF-8. A second shell checker fails, and no text
+  is printed for it to copy.
+- The other tests copy each alone into an empty folder and start it
+  with a PATH that names an empty folder and 11 rows of words; the
+  shell checker gets 13 more. Among the rows are -h, -v and --, and
+  rows of 1, 2, 3 and 5 words. 1 row, 3 for the shell checker, runs
+  once more with CI set.
+- Beside exit 2 and the 1 line, they hold the place of the word in
+  that line, that the offset of standard input is 0 afterwards, and
+  that the test then lists the copy, with its bytes, and no other
+  name in the 2 folders.
+- 1 row, 3 for the shell checker, runs 3 more times with a standard
+  error that takes no line: closed, on /dev/full, and a pipe that
+  nothing reads. There the shell checker must end with exit 2, and a
+  Python checker with an exit that is not 0, which a check that
+  fails in the empty folder gives as well.
+- 1 table names the 6 checkers that read their arguments, 3 with an
+  operand, 2 with argparse and 1, check-pr-text.py, with a parser of
+  its own for options with values, each with a row: what it does
+  today for a word that it does not know. The test holds them to
+  those rows, not to all that they do. They do not change here.
+- The test is a guard against a checker written without the refusal,
+  with another one, or with a condition put into it, and no guard
+  against a text made to deceive it. Nothing is held of what code
+  does that runs before the refusal, nor of code that such code
+  reads: it can end the program, take a word away or change the
+  arguments, and pass. The docstring says so as 1 rule, with 4
+  examples that are no whole list.
+- Its run line, its entry in .fleetcheck.toml and its step in
+  workflow-isolation.yml stand before those of GateTest, whose step
+  must stay the last of that workflow.
+The digests of check-install-page.py, check-plugin-distribution.py
+and run_all_checks.sh are recorded anew in the tests that hold them.
+
+Run on the final state, in a scratch copy with a git index and no
+commit:
+- The new test passes on this tree, in 19 to 41 seconds at niceness
+  19. With the refusal taken out of each of the 17 on a copy, it
+  fails with 36 failures that name the 17: 17 of the text, 17 of the
+  starts, and 2 where standard error takes no line.
+- It fails on each changed copy with 1 of these faults. In a text: a
+  carriage return; a byte order mark; a line of code before the
+  refusal of the shell checker; a sum of 200000 terms, where the
+  test of the text ends with an error. A new checker: check-new.py
+  without the refusal, or check-new.sh with that of the shell
+  checker. A checker of the table off its row: check-flow-mode.py
+  ending with exit 0 for a word that it does not know.
+- It passes on a right checker with the coding line utf8. A change of
+  these kinds can pass, as 1 copy of each did. Code before the refusal:
+  argparse running main() for --verbose; --verbose taken out of the
+  arguments; the arguments emptied when standard error is closed or when
+  os.pread gives no byte; a file written into the empty folder, whose
+  mode is then set to 0. A checker of the table beyond its row, which
+  reads standard input and adds a line to its own copy. Outside what is
+  tested: a first line that names /usr/bin/true; a folder named
+  check-folder.py; checkers with no refusal named check-new.bash and
+  check_new.py, in a folder below tools/, and behind a symbolic link.
+- check-python-version.py and the shell checker gave the exits named
+  above with standard error closed, on /dev/full and on a pipe whose
+  reading end is closed. With a full pipe whose reader stays open,
+  neither ended in 8 seconds.
+- These pass: test-run-all-checks.py, test-fleetcheck-table.py,
+  test-gensrc-regenerate.py, test-portable-text-release-date.sh, the
+  shell checker itself, and the scans for launches, labels and
+  private references.
+
+Run before an earlier change to the test, which changed how it reads
+a Python text and what it prints for a second shell checker and
+rewrote its docstring, and not again since:
+- It failed on each of 38 changed copies, each with 1 fault: on 28
+  through the text alone, on 7 through the text and the starts, on 2
+  through the starts alone, and on 1 through its count of the
+  checkers. It passed on 11 changed copies: 8 ran code at the top of
+  a module, before the refusal, and 3 were a checker with no refusal
+  that was named check-new.bash, named check_new.py, or behind a
+  symbolic link.
+
+Run before the test of the text and the 1 comment line of the shell
+checker were added, and not again since:
+- With the 3 probes as they were, each of the 3 test files failed.
+- With no argument, 22 checkers ended with the same status and the
+  same 2 streams before and after; check-release-checksum-live.py
+  was not started, since it reads the network.
+- These passed: the 3 test files above and the suites of the other
+  changed checkers, among them the 3 parts of test-release-links.py
+  and test-release-checksum-live.py.
+
+Not run: tools/run_all_checks.sh as a whole, the workflow step on
+GitHub and test-release-dry-run-refs.py. test-build-site.py was
+stopped at a limit of 570 seconds and gave no result.
+check-palette.py was not run on a Python older than 3.11: its exit 3
+there is read from its source, and seen on a copy whose import names
+a module that is absent.
+Inferred from a search of the tree, not from a run: no workflow,
+script or hook gives a word to one of the 16 Python checkers, and
+--update reaches the shell checker only from .aiqt/gensrc.json and
+from 2 test files.

@@ -27,6 +27,8 @@ nothing about any other interpreter, such as that of a Pages build image.
 
 Exit codes, on Python 3.7 or later:
   0  the interpreter is the release that .python-version names
+  2  an argument was given; the check takes none and refuses it before it
+     reads any file that it checks
   3  .python-version is missing, unreadable or malformed, or names another release
 """
 
@@ -64,4 +66,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        print(f"{sys.argv[0]}: unknown argument {sys.argv[1]!r}; this check takes no argument", file=sys.stderr)
+        sys.exit(2)
     sys.exit(main())

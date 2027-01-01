@@ -947,6 +947,8 @@ Exit codes:
      a file under site/downloads/ whose size this gate reads is missing, is not a regular file or could not be
      read (size_problems), site/downloads/ could not be listed (row_kind_problems), or a
      folder under site/ could not be listed (occupied): each is reported as a problem, failing closed
+  2  an argument was given; the check takes none and refuses it before it
+     reads any file that it checks
   3  site/install/index.html, site/_headers, site/_redirects, site-src/release.json or tools/install-page-outline.txt
      is missing or could not be read, site-src/release.json is not in the form that release_record() holds, the
      outline is not in the form that load_outline() holds,
@@ -3306,4 +3308,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        print(f"{sys.argv[0]}: unknown argument {sys.argv[1]!r}; this check takes no argument", file=sys.stderr)
+        sys.exit(2)
     sys.exit(main())
