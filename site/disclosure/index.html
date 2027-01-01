@@ -15,7 +15,7 @@
 <meta property="og:image" content="https://cleanlanguage.ai/images/cleanlanguage-card.png">
 <meta property="og:image:alt" content="CleanLanguage.ai: Precise, direct, natural AI writing. A skill you install in your AI assistant.">
 <meta property="article:published_time" content="2026-11-03">
-<meta property="article:modified_time" content="2026-12-29">
+<meta property="article:modified_time" content="2026-12-31">
 <meta property="article:author" content="https://linkedin.com/in/jposluns">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Disclosure | CleanLanguage.ai">
@@ -31,7 +31,7 @@
   "description": "What the CleanLanguage project claims, the limit of each claim, and the evidence.",
   "license": "https://www.apache.org/licenses/LICENSE-2.0",
   "datePublished": "2026-11-03",
-  "dateModified": "2026-12-29",
+  "dateModified": "2026-12-31",
   "author": {
     "@type": "Person",
     "@id": "https://cleanlanguage.ai/#jeffposluns",
@@ -74,7 +74,7 @@
 <p class="meta">This page sets out what the project claims, the limit of each claim, and the evidence. Each section covers 1 thing the project does.</p>
 <p class="lbl sec">Section 1</p>
 <h2 id="d-1">What the skill is made of</h2>
-<p><strong>Claim:</strong> The skill is a zip file of Markdown instructions and references, 1 YAML configuration file, PNG and SVG icons, and the licence and notice files. It contains no program and makes no network calls. The release packager refuses to build the zip if any file in the skill folder is executable or a link, or falls outside its list of allowed paths.</p>
+<p><strong>Claim:</strong> The skill is a zip file of Markdown instructions and references, 1 YAML configuration file, PNG and SVG icons, and the licence and notice files. The skill contains no program and makes no network calls. The only code capable of running is the option to change auto-update in the plugin. The release packager refuses to build the zip if any file in the skill folder is executable or a link, or falls outside its list of allowed paths.</p>
 <p><strong>Limitation:</strong> The packager&rsquo;s allowlist step checks each file&rsquo;s path and mode, not its content. Its other checks include the version, name and release-date lines of SKILL.md, the version and name in the Claude plugin manifest, the name and source of the first plugin the marketplace manifest lists, the icons the YAML file names, the archive&rsquo;s entry list and layout, and that each archived byte equals its git blob. These are structural checks; none of them judges what the instructions say. The repository that publishes the skill also holds code that is not in the zip. That code includes Python and shell tools, GitHub workflows, the site&rsquo;s JavaScript, and the AIQT Guardrails hooks used while maintaining the repository. Some of those tools read release data from GitHub.</p>
 <p><strong>Evidence:</strong> <a href="/about/#assurance">Trust and assurance</a> <a href="/about/#how-it-works">How the rules work</a> <a href="https://github.com/jposluns/cleanlanguage/blob/main/tools/release-package.sh" target="_blank" rel="noopener noreferrer">The release packager<span class="vh"> (opens in a new tab)</span></a> <a href="https://github.com/jposluns/cleanlanguage#distribution-and-assurance" target="_blank" rel="noopener noreferrer">Distribution and assurance<span class="vh"> (opens in a new tab)</span></a></p>
 <p class="lbl sec">Section 2</p>

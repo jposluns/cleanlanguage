@@ -44,10 +44,17 @@
 #      .claude-plugin/plugin.json, the Agent Plugins manifest at plugin.json,
 #      agent configuration in agents/, the CL_icon files in assets/, Markdown
 #      references in skills/cleanlanguage/references/, and the licence files
-#      LICENSE and NOTICE.md. This checks path shape and git mode, not file
+#      LICENSE and NOTICE.md, and the files of updates/ that
+#      tools/plugin-updates.sha256 at HEAD names, each of which must be at
+#      HEAD with the sha256 that the table records; any other path under
+#      updates/ fails. Apart from those files, this checks path shape and git mode, not file
 #      content: a new flat Markdown reference under
 #      skills/cleanlanguage/references/ is allowed, while a new directory, a
-#      script extension, or any other nested path fails. Then requires
+#      script extension, or any other nested path fails. So the bytes of a
+#      program pass under an allowed name, such as a .md file in references/
+#      or a .yaml file in agents/, and so do a table and a folder that change
+#      together, with fewer or more files: tools/test-plugin-updates.py alone
+#      holds the table to its 4 names. Then requires
 #      cleanlanguage/LICENSE and cleanlanguage/NOTICE.md to exist at HEAD with
 #      the same git blob as the root LICENSE and NOTICE.md, so the copies that
 #      the skill zip and the plugin, which installs the cleanlanguage/ tree,
@@ -58,30 +65,32 @@
 #      quotes, single quotes, or none.
 #   5. Lays out the package from git archive in src/ of its work folder,
 #      removes both plugin manifests, which ship through the marketplace
-#      rather than the zip, removes the short skill, which ships in the
-#      plugin zip only, moves SKILL.md and references/ from
+#      rather than the zip, removes the short skill and the files of
+#      updates/, which ship in the plugin zip only, moves SKILL.md and references/ from
 #      skills/cleanlanguage/ up to cleanlanguage/, and zips the files under
 #      1 top-level cleanlanguage/ folder (cleanlanguage/SKILL.md,
 #      cleanlanguage/agents/, cleanlanguage/assets/,
 #      cleanlanguage/references/, cleanlanguage/LICENSE,
 #      cleanlanguage/NOTICE.md), the skill folder named as the skill, so the
 #      zip holds exactly what git records under cleanlanguage/, licence files
-#      included, minus both manifests, the short skill and the
+#      included, minus both manifests, the short skill, updates/ and the
 #      skills/cleanlanguage/ nesting,
 #      whatever state the checkout is in.
 #   6. Verifies the archive against an expected entry list derived from the
-#      same git tree, less both manifests and the short skill and with the
+#      same git tree, less both manifests, the short skill and updates/ and with the
 #      skills/cleanlanguage/ nesting removed, and verifies every
 #      archived file's bytes against its git blob under cleanlanguage/, so a
 #      git attribute such as export-subst cannot change the shipped bytes
 #      unnoticed. Then holds the skill zip to the skill-only limits:
 #      exactly 1 entry named SKILL.md, no .claude-plugin/ path component at
-#      any depth, and at most 200 file entries.
+#      any depth, no entry under updates/, no entry whose name ends in .py,
+#      .sh or .ps1, and at most 200 file entries.
 #   7. Lays out the plugin zip from a 2nd, untouched git archive extraction in
 #      plugin/ of the work folder, stamped and moded as in step 5, and zips it
 #      with the same recipe under its 1 top-level cleanlanguage/ folder, so
 #      the plugin zip holds exactly what git records under cleanlanguage/,
-#      both manifests, the skills/cleanlanguage/ nesting and, when HEAD
+#      both manifests, the skills/cleanlanguage/ nesting, the files of
+#      updates/, which the check of its structure requires, and, when HEAD
 #      holds it, the short skill included. Writes
 #      SHA256SUMS, the .sha256 files of the version-named skill zip and of
 #      the plugin zip joined in LC_ALL=C name
@@ -95,7 +104,8 @@
 #      cleanlanguage-flat-<version>.zip, the flat zip, whose files stand at
 #      its top level, and writes its .sha256. Requires its entry list to
 #      equal the skill zip's with the cleanlanguage/ folder taken off each
-#      name, no entry under a cleanlanguage/ folder, and each entry to equal
+#      name, no entry under a cleanlanguage/ folder or under updates/, no
+#      entry whose name ends in .py, .sh or .ps1, and each entry to equal
 #      its skill zip entry byte for byte. SHA256SUMS does not name the flat
 #      zip.
 #   9. Moves the 3 verified zips into dist/, then the flat zip when step 8
@@ -264,7 +274,7 @@ fail() {
 # tools/release-dry-run.sh does (tools/test-release-links.py pins their
 # value). While it is empty, flat_due fails for every version, and no build
 # writes a flat zip.
-first_flat_version="1.0.20"
+first_flat_version="1.0.21"
 # comparable_version and flat_due are the text of the functions of those
 # names in tools/release-dry-run.sh; tools/test-release-links.py holds the 2
 # texts of each equal. comparable_version VERSION: succeed only when VERSION
@@ -719,9 +729,61 @@ files="$(git ls-tree -r HEAD --name-only -- cleanlanguage)"
 [ -n "${files}" ] || fail "git records no files under cleanlanguage/"
 grep -Eq '^cleanlanguage/skills/cleanlanguage/references/[a-z0-9]([a-z0-9-]*[a-z0-9])?\.md$' <<< "${files}" \
   || fail "cleanlanguage/skills/cleanlanguage/references holds no Markdown reference at HEAD"
+# The files of cleanlanguage/updates/, the 1 folder of the plugin that holds
+# a program. tools/plugin-updates.sha256 at HEAD is the 1 place that names
+# them and records the sha256 of each, in the form that sha256sum writes: for
+# each file 1 line of 64 lower-case hexadecimal digits, 2 blanks and its bare
+# name, ended by a line feed, the names in byte order and each once. That is
+# the rule by which tools/check-plugin-updates.py reads the table of the work
+# tree, so this script refuses each table that the check refuses; 1 table of
+# faults in tools/test-plugin-updates.py is tried on both. Each named file
+# must be at HEAD under cleanlanguage/updates/ with
+# that sha256; the name test lists each character, since a
+# range in a bash =~ test follows the locale. updates_paths then holds their
+# paths, and every later step takes the files from it: the allowlist below
+# admits these exact paths and nothing else under updates/, the layout takes
+# them out of src/, and the plugin zip must hold each. So a new file for that
+# folder is the file and its line in the table, and no line here names one.
+updates_table="tools/plugin-updates.sha256"
+git cat-file -e "HEAD:${updates_table}" 2>/dev/null \
+  || fail "${updates_table} is missing at HEAD"
+updates_rows="$(git show "HEAD:${updates_table}")" \
+  || fail "could not read ${updates_table} at HEAD"
+[ -n "${updates_rows}" ] || fail "${updates_table} names no file at HEAD"
+# The command substitution drops every line feed at the end of the table, so
+# updates_rows cannot show how the table ends. The table ends with exactly 1
+# line feed when its blob is that of updates_rows and 1 line feed.
+[ "$(printf '%s\n' "${updates_rows}" | git hash-object --stdin)" = "$(git rev-parse "HEAD:${updates_table}")" ] \
+  || fail "${updates_table} at HEAD does not end with exactly 1 line feed after its last line"
+updates_letters='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+updates_row_form="^([0123456789abcdef]{64})  ([${updates_letters}][${updates_letters}._-]*)\$"
+updates_paths=()
+while IFS= read -r updates_row; do
+  [[ "${updates_row}" =~ ${updates_row_form} ]] \
+    || fail "a line of ${updates_table} at HEAD is not 64 lower-case hexadecimal digits, 2 blanks and a bare file name: ${updates_row}"
+  updates_digest="${BASH_REMATCH[1]}"
+  updates_path="cleanlanguage/updates/${BASH_REMATCH[2]}"
+  for updates_known in ${updates_paths[@]+"${updates_paths[@]}"}; do
+    [ "${updates_known}" != "${updates_path}" ] \
+      || fail "${updates_table} at HEAD names ${BASH_REMATCH[2]} more than once"
+  done
+  grep -Fqx -- "${updates_path}" <<< "${files}" \
+    || fail "${updates_path} is missing at HEAD, but ${updates_table} names it"
+  updates_held="$(git cat-file blob "HEAD:${updates_path}" | sha256sum)" \
+    || fail "could not read ${updates_path} at HEAD"
+  [ "${updates_held%% *}" = "${updates_digest}" ] \
+    || fail "${updates_path} at HEAD has sha256 ${updates_held%% *}, not the ${updates_digest} that ${updates_table} records"
+  updates_paths+=("${updates_path}")
+done <<< "${updates_rows}"
+[ "$(printf '%s\n' "${updates_paths[@]}")" = "$(printf '%s\n' "${updates_paths[@]}" | LC_ALL=C sort)" ] \
+  || fail "${updates_table} at HEAD does not name its files in byte order"
+
 unexpected="$(printf '%s\n' "${files}" | grep -Ev \
   '^cleanlanguage/(LICENSE|NOTICE\.md|plugin\.json|skills/cleanlanguage/SKILL\.md|skills/cleanlanguage-8k/SKILL\.md|\.claude-plugin/plugin\.json|agents/[a-z0-9]([a-z0-9-]*[a-z0-9])?\.yaml|assets/CL_icon\.(png|svg)|skills/cleanlanguage/references/[a-z0-9]([a-z0-9-]*[a-z0-9])?\.md)$' \
   || true)"
+# The paths of updates_paths are admitted as whole lines, so any other path
+# under cleanlanguage/updates/ stays in the list and fails below.
+unexpected="$(grep -Fvx -f <(printf '%s\n' "${updates_paths[@]}") <<< "${unexpected}" || true)"
 if [ -n "${unexpected}" ]; then
   printf 'release-package: paths outside the package allowlist:\n%s\n' "${unexpected}" >&2
   exit 1
@@ -823,6 +885,13 @@ if [ -e "${work}/src/cleanlanguage/skills/cleanlanguage-8k" ]; then
   rm "${work}/src/cleanlanguage/skills/cleanlanguage-8k/SKILL.md"
   rmdir "${work}/src/cleanlanguage/skills/cleanlanguage-8k"
 fi
+# The files of updates/ ship in the plugin zip only, so each leaves src/ here
+# by its path in updates_paths. rmdir, not rm -rf, so an entry of updates/
+# that the table does not name fails the build loudly.
+for updates_path in "${updates_paths[@]}"; do
+  rm "${work}/src/${updates_path}"
+done
+rmdir "${work}/src/cleanlanguage/updates"
 mv "${work}/src/cleanlanguage/skills/cleanlanguage/SKILL.md" "${work}/src/cleanlanguage/SKILL.md"
 mv "${work}/src/cleanlanguage/skills/cleanlanguage/references" "${work}/src/cleanlanguage/references"
 rmdir "${work}/src/cleanlanguage/skills/cleanlanguage"
@@ -880,6 +949,7 @@ expected="$(
       | grep -Fvx 'cleanlanguage/.claude-plugin/plugin.json' \
       | grep -Fvx 'cleanlanguage/plugin.json' \
       | grep -Fvx 'cleanlanguage/skills/cleanlanguage-8k/SKILL.md' \
+      | grep -Fvx -f <(printf '%s\n' "${updates_paths[@]}") \
       | sed 's#^cleanlanguage/skills/cleanlanguage/#cleanlanguage/#'
   } | LC_ALL=C sort
 )"
@@ -924,6 +994,21 @@ fi
 if grep -qx 'cleanlanguage/plugin.json' <<< "${actual}"; then
   echo "release-package: the Agent Plugins manifest (plugin.json) must not ship in the skill zip" >&2
   exit 1
+fi
+
+# The skill zip holds no program. The allowlist and the entry-list check
+# above already keep the files of updates/ out of a zip built from an allowed
+# tree; these 2 checks read the archive's own entry list, the same defence
+# against a coordinated revert of the removal in the work folder and the
+# expected-list filter that the checks above give: no entry under updates/,
+# and no entry whose name has an ending of program_ending, in any letter
+# case. The flat zip is held to the same 2 checks below.
+program_ending='\.(py|sh|ps1)$'
+if grep -q '^cleanlanguage/updates/' <<< "${actual}"; then
+  fail "the skill zip must hold no file of updates/, which ships in the plugin zip only"
+fi
+if grep -Eiq "${program_ending}" <<< "${actual}"; then
+  fail "the skill zip must hold no program, but an entry has an ending that ${program_ending} matches"
 fi
 
 # Every archived byte must equal its git blob, so a git attribute such as
@@ -1037,6 +1122,8 @@ plugin_required=(cleanlanguage/.claude-plugin/plugin.json cleanlanguage/plugin.j
 if [ "${short_declared}" = "yes" ]; then
   plugin_required+=("${short_skill}")
 fi
+# Each file of updates/ that the table names must be in the plugin zip.
+plugin_required+=("${updates_paths[@]}")
 for required in "${plugin_required[@]}"; do
   grep -Fqx "${required}" <<< "${plugin_actual}" \
     || fail "the plugin archive is missing ${required}"
@@ -1106,6 +1193,13 @@ if flat_due "${version}"; then
   # expected list, the inverse of the wrapped-layout check of the skill zip.
   if grep -q '^cleanlanguage/' <<< "${flat_actual}"; then
     fail "no flat zip entry may sit under a cleanlanguage/ folder"
+  fi
+  # The flat zip holds no program, as the skill zip holds none.
+  if grep -q '^updates/' <<< "${flat_actual}"; then
+    fail "the flat zip must hold no file of updates/, which ships in the plugin zip only"
+  fi
+  if grep -Eiq "${program_ending}" <<< "${flat_actual}"; then
+    fail "the flat zip must hold no program, but an entry has an ending that ${program_ending} matches"
   fi
   # Every flat zip entry must equal, byte for byte, the skill zip entry of
   # its name under cleanlanguage/, so the 2 archives cannot ship different

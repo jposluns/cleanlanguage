@@ -49,7 +49,7 @@ SKILL_8K = gate.SKILL_8K
 FULL = gate.FULL_SKILL
 NAME_LINE = gate.FRONT_MATTER[1].encode("ascii") + b"\n"
 DESCRIPTION_LINE = gate.FRONT_MATTER[2].encode("ascii") + b"\n"
-BOTH_LOADED = (b"If the full cleanlanguage skill is also loaded and its last section, Defer to AIQT on conduct, is "
+BOTH_LOADED = (b"If the full cleanlanguage skill is also loaded and its section, Defer to AIQT on conduct, is "
                b"there, follow the full skill; otherwise follow this short form. It omits rules.\n")
 # The 2nd sentence of that line, with the space before it.
 OMITS_RULES = b" It omits rules."
@@ -809,6 +809,27 @@ class Rules(StandaloneSkillCase):
         err = self.assert_refused("rule")
         self.assertIn(f"the last section of {FULL} is '## Afterword'", err)
         self.assertNotIn("no longer holds the rule", err)
+
+    def test_full_skill_with_the_plugin_section_in_another_place(self) -> None:
+        """The section for the plugin may follow the last section of the standard once, as the very
+        last, and nowhere else does it change what the gate reads as the last section: a second one
+        after it is a later section as any other, and one that stands earlier lets no later section
+        pass."""
+        original = self.read(FULL)
+        plugin = b"\n" + gate.PLUGIN_SECTION.encode("ascii") + b"\n"
+        last = b"\n" + gate.LAST_SECTION.encode("ascii") + b"\n"
+        self.assertEqual((original.count(plugin), original.count(last)), (1, 1))
+        self.assertLess(original.index(last), original.index(plugin))
+        moved = original[:original.index(plugin) + 1].replace(last, plugin + b"\nMore text.\n" + last)
+        for label, data, shown in (
+                ("twice at the end", original + plugin + b"\nMore text.\n", repr(gate.PLUGIN_SECTION)),
+                ("earlier, and another section at the end", moved + b"\n## Afterword\n\nMore text.\n",
+                 "'## Afterword'")):
+            with self.subTest(label):
+                self.write(FULL, data)
+                err = self.assert_refused("rule")
+                self.assertIn(f"the last section of {FULL} is {shown}", err)
+                self.assertNotIn("no longer holds the rule", err)
 
     def test_full_skill_with_a_later_heading_after_2_spaces(self) -> None:
         self.write(FULL, self.read(FULL) + b"\n##  Afterword\n\nMore text.\n")

@@ -44,6 +44,17 @@ whose stored content and name hold no form is a failure, so the list holds no st
 entry. Such a failure names the entry as any other failure names a path, so an entry whose name
 holds a form is named only as path sha256 and the digest of its name.
 
+EXEMPT_LINES is narrower: for 1 exact path it names the lines that may hold a form, each with the
+exact words of the line, and states the reason. A named line is not reported only while its text
+is those words, each character of it, so the same line with another word of the refused set,
+with a further form or with any other change is read as any line is, and so is every other line
+of that file. The words are stored with the mask character that the cases use, so that this
+file holds no form; a line that holds that character itself cannot be named. It is for a file
+that is kept byte for byte, held to its hash by a check, and whose line holds a form as a word
+of its own code. A named path that is not tracked, and a named line whose text is not the
+recorded words or holds no form, are each a failure, so that an entry does not outlive its
+line.
+
 It fails closed: a git ls-files or a git cat-file that fails or cannot be started, a reply of git
 that the test cannot read, a listing with no entry that the test reads, a checker that does not
 load or holds no PRIVATE_REFERENCE pattern, and a blob that cannot be read are each a failure.
@@ -166,6 +177,22 @@ EXEMPT = {
     "scripts/card/sizes.png": IMAGE,
     "site/favicon.ico": "a binary icon whose image data holds a run of bytes that spells a form",
     "site/images/cleanlanguage-card.png": IMAGE,
+}
+
+# Each exempt line: 1 exact path, its reason, and for each named line the exact words of the line,
+# without the line feed that ends it and with the mask character that unmask removes. The line is
+# named as a failure names it. Every other line of the file is read, and so is a named line whose
+# text is not those words.
+EXEMPT_LINES = {
+    "cleanlanguage/updates/auto_update.sh": (
+        "a program of the plugin's option on automatic updates, kept byte for byte and held to its sha256 in"
+        " tools/plugin-updates.sha256 by tools/check-plugin-updates.py; in each of these 4 lines the word is the"
+        " name of a state of the program's reader of JSON, the state in which a whole value has been read, and"
+        " no reference to a private list",
+        {"130": "    VALUE = 1; FIRST = 2; KEY = 3; FIRSTKEY = 4; COLON = 5; AFTER = 6; D_ONE = 7",
+         "176": "        if (state > D_ONE) {",
+         "289": "function ended() { state = depth ? AFTER : D_ONE }",
+         "294": '    if (bad || state != D_ONE || n > most) { print "no"; return }'}),
 }
 
 REFERENCE = "a reference to the private records of the work"
@@ -328,8 +355,12 @@ def stored_blobs(root, names, git=GIT):
     return blobs
 
 
-def scan(root, exempt, forms, git=GIT):
-    """(failures, number of entries read, number of exempt entries) for the tracked entries at root."""
+def scan(root, exempt, forms, git=GIT, exempt_lines=None):
+    """(failures, number of entries read, number of exempt entries) for the tracked entries at root.
+
+    exempt_lines has the shape of EXEMPT_LINES; a file that it names is read and counts as read.
+    """
+    exempt_lines = exempt_lines or {}
     try:
         entries = tracked_files(root, git)
     except subprocess.CalledProcessError as error:
@@ -352,10 +383,10 @@ def scan(root, exempt, forms, git=GIT):
             failures.append(f"{label}: the path name holds form {number} of the refused set of"
                             f" tools/release-notes-text.py, {REFERENCE}")
         if mode not in UNREAD_MODES:
-            read_entries.append((label, name))
+            read_entries.append((label, name, rel if stage == "0" else None))
     if not read_entries:
         return failures + ["git ls-files listed no file that this test reads"], 0, len(exempt_entries)
-    names = {name for _, name in read_entries}
+    names = {name for _, name, _ in read_entries}
     names.update(name for _, _, mode, name in exempt_entries if mode not in UNREAD_MODES)
     try:
         blobs = stored_blobs(root, sorted(names), git)
@@ -366,11 +397,27 @@ def scan(root, exempt, forms, git=GIT):
             len(exempt_entries)
     except ValueError:
         return failures + ["git cat-file gave an unexpected reply"], 0, len(exempt_entries)
-    for label, name in read_entries:
+    held_lines = set()
+    for label, name, rel in read_entries:
+        allowed = exempt_lines[rel][1] if rel in exempt_lines else {}
         for line, found in forms_by_line(blobs[name], forms):
+            if line in allowed and line.isdigit() and unmask(allowed[line]) == \
+                    blobs[name].split(b"\n")[int(line) - 1].decode("utf-8", "surrogateescape"):
+                held_lines.add((rel, line))
+                continue
             across = " across a line break" if "-" in line else ""
             failures.append(f"{label}:{line}: holds form {', '.join(str(form) for form in found)}{across} of the"
                             f" refused set of tools/release-notes-text.py, {REFERENCE}")
+    read_paths = {rel for _, _, rel in read_entries}
+    for entry in sorted(exempt_lines):
+        label = path_label(entry, "0", forms)
+        if entry not in read_paths:
+            failures.append(f"the line exemption {label} covers no tracked path that this test reads")
+            continue
+        for line in sorted(exempt_lines[entry][1]):
+            if (entry, line) not in held_lines:
+                failures.append(f"the line exemption {label}:{line} covers a line that does not hold the"
+                                " recorded words, or that holds no form")
     holding = {entry for entry, rel, mode, name in exempt_entries
                if forms_in(rel, forms) or (mode not in UNREAD_MODES and forms_by_line(blobs[name], forms))}
     for entry in sorted(exempt):
@@ -424,8 +471,60 @@ class Cases(unittest.TestCase):
         if stage:
             git(self.root, "add", "--", rel)
 
-    def scan(self, exempt=None):
-        return scan(self.root, exempt or {}, self.forms)
+    def scan(self, exempt=None, exempt_lines=None):
+        return scan(self.root, exempt or {}, self.forms, exempt_lines=exempt_lines)
+
+    def test_a_form_in_an_exempt_line_is_not_reported_and_the_same_form_in_another_line_is(self):
+        masked = MASKED_FORMS[0].rstrip("\n")
+        self.put("kept.txt", "Plain text.\n" + unmask(MASKED_FORMS[0]) + "Plain text.\n" + unmask(MASKED_FORMS[0]))
+        failures, read, skipped = self.scan(exempt_lines={"kept.txt": ("copied", {"2": masked})})
+        self.assertEqual((failures, read, skipped),
+                         ([f"kept.txt:4: holds form 1 of the refused set of tools/release-notes-text.py,"
+                           f" {REFERENCE}"], 1, 0))
+        self.assertEqual(self.scan(exempt_lines={"kept.txt": ("copied", {"2": masked, "4": masked})})[0], [])
+
+    def test_an_exempt_line_is_not_reported_only_while_it_holds_the_recorded_words(self):
+        # The recorded words of line 2, a word of the program's own code, then the same line with the
+        # other word of form 1 in its place, with a form 4 after it, 1 line lower, and with a space more.
+        recorded = "        if (state > D_ONE) {"
+        exempt = {"kept.txt": ("copied", {"2": recorded})}
+        stale = "the line exemption kept.txt:2 covers a line that does not hold the recorded words, or that holds" \
+                " no form"
+        for label, text, reported in (
+                ("the recorded words", "Plain.\n" + recorded + "\n", []),
+                ("the other word of form 1", "Plain.\n" + recorded.replace("D_ONE", "T_ODO") + "\n", ["2: holds form 1"]),
+                ("a further form", "Plain.\n" + recorded + " # i_tem 0\n", ["2: holds form 1, 4"]),
+                ("1 line lower", "Plain.\n\n" + recorded + "\n", ["3: holds form 1"]),
+                ("a space more at its end", "Plain.\n" + recorded + " \n", ["2: holds form 1"])):
+            with self.subTest(label):
+                self.put("kept.txt", unmask(text))
+                expected = [f"kept.txt:{line} of the refused set of tools/release-notes-text.py, {REFERENCE}"
+                            for line in reported] + ([stale] if reported else [])
+                self.assertEqual(self.scan(exempt_lines=exempt)[0], expected)
+
+    def test_a_stale_line_exemption_fails(self):
+        masked = MASKED_FORMS[0].rstrip("\n")
+        self.put("read.txt", "Plain text.\n" + unmask(MASKED_FORMS[0]))
+        reported = f"read.txt:2: holds form 1 of the refused set of tools/release-notes-text.py, {REFERENCE}"
+        stale = "the line exemption read.txt:{} covers a line that does not hold the recorded words, or that holds" \
+                " no form"
+        for lines, expected in (
+                ({"gone.txt": ("copied", {"1": masked})},
+                 [reported, "the line exemption gone.txt covers no tracked path that this test reads"]),
+                ({"read.txt": ("copied", {"1": "Plain text.", "2": masked})}, [stale.format(1)]),
+                ({"read.txt": ("copied", {"2": masked + " more"})}, [reported, stale.format(2)]),
+                ({"read.txt": ("copied", {"2": masked, "3": ""})}, [stale.format(3)])):
+            with self.subTest(lines=lines):
+                self.assertEqual(self.scan(exempt_lines=lines)[0], expected)
+
+    def test_the_line_exemptions_name_only_files_of_the_table_of_the_option_on_automatic_updates(self):
+        table = (ROOT / "tools" / "plugin-updates.sha256").read_text(encoding="ascii").splitlines()
+        held = {"cleanlanguage/updates/" + line.split("  ")[1] for line in table}
+        self.assertEqual(sorted(set(EXEMPT_LINES) - held), [])
+        for entry, (reason, lines) in EXEMPT_LINES.items():
+            with self.subTest(entry=entry):
+                self.assertGreater(len(reason), 40)
+                self.assertTrue(lines and all(line.isdigit() and words for line, words in lines.items()))
 
     def test_the_checker_pattern_has_4_forms(self):
         self.assertEqual(len(self.forms), 4)
@@ -600,7 +699,7 @@ def main():
     except Exception as error:
         print(f"FAIL: tools/release-notes-text.py does not give the PRIVATE_REFERENCE pattern: {type(error).__name__}")
         return 1
-    failures, read, skipped = scan(ROOT, EXEMPT, forms)
+    failures, read, skipped = scan(ROOT, EXEMPT, forms, exempt_lines=EXEMPT_LINES)
     for failure in failures:
         print(f"FAIL: {failure}")
     result = unittest.TextTestRunner(stream=sys.stderr, verbosity=1).run(

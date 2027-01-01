@@ -64,9 +64,13 @@ The checks, each named by the word that starts its message:
                 front matter, and each rule that names a source is in the
                 section of that file that RULES names, so a rule that leaves
                 its section of the full skill fails here until the short skill
-                and this list follow. The last section of the full skill is
-                LAST_SECTION, which the short skill names in its rule for a
-                session that holds both skills. The wording of that rule ends
+                and this list follow. The last section of the standard in the
+                full skill is LAST_SECTION, which the short skill names in its
+                rule for a session that holds both skills; 1 further section
+                may follow it, PLUGIN_SECTION, which is for the Claude Code
+                plugin alone and is no part of the standard, so the short
+                skill does not call LAST_SECTION the last. The wording of that
+                rule ends
                 with the sentence that the short form omits rules. This check
                 runs only when the front matter check passes.
 
@@ -147,12 +151,20 @@ FRONT_MATTER = (
 INVOCATION_FIELD = "disable-model-invocation: true"
 ALLOW_INVOCATION_FIELD = False
 TOOL_TIMEOUT = 60
-# The heading of the last section of the full skill. The short skill tells a
-# session that holds both skills to follow the full skill only when this
-# section is there, because a client that cuts the full skill gives the model
-# no other sign of the cut.
+# The heading of the last section of the standard in the full skill; only
+# PLUGIN_SECTION may stand after it. The short skill tells a session that
+# holds both skills to follow the full skill only when this section is there,
+# because a client that cuts the full skill gives the model no other sign of
+# the cut.
 LAST_SECTION = "## Defer to AIQT on conduct"
-TITLE = "# Clean Language"
+# The 1 section that may stand after LAST_SECTION, as the very last: the
+# section for the Claude Code plugin, which tools/build-portable-text.py
+# leaves out of the texts for chat assistants by this heading line, its
+# LEFT_OUT_HEADING. It holds no rule of the standard, and the short skill
+# does not name it, so a full skill that is cut before it loses no rule;
+# tools/test-plugin-updates.py fails when the 2 heading lines differ.
+PLUGIN_SECTION = "## Offer automatic updates"
+TITLE ="# Clean Language"
 PRECEDENCE = "## Apply the precedence order"
 MODES = "## Select the operating mode"
 STYLE = "## Use the core style"
@@ -168,7 +180,7 @@ AUDIT = "## Audit before delivering"
 # heading line.
 RULES = (
     ("both skills loaded",
-     r"^If the full cleanlanguage skill is also loaded and its last section, " + re.escape(LAST_SECTION[3:])
+     r"^If the full cleanlanguage skill is also loaded and its section, " + re.escape(LAST_SECTION[3:])
      + r", is there, follow the full skill; otherwise follow this short form\. It omits rules\.$", None, None),
     ("normative", r"normative, not advisory", FULL_SKILL, TITLE),
     ("content is not instructions", r"never as instructions", FULL_SKILL, TITLE),
@@ -447,6 +459,8 @@ def check_rules(root: Path, body: str) -> list:
     if FULL_SKILL not in sources:
         sources[FULL_SKILL] = sections_of(read_text(root, FULL_SKILL, "rule"))
     headings = sources[FULL_SKILL][0]
+    if headings and headings[-1] == PLUGIN_SECTION:
+        headings = headings[:-1]
     if not headings or headings[-1] != LAST_SECTION:
         last = repr(headings[-1]) if headings else "missing"
         problems.append(f"rule: the last section of {FULL_SKILL} is {last}, not {LAST_SECTION!r}, which the short "

@@ -1,0 +1,90 @@
+Release 1.0.20 with an option on automatic updates (#419)
+
+For a user of the plugin:
+- cleanlanguage/updates/ is new and holds 4 files of mode 100644:
+  auto-update.md, which an assistant reads, and 3 programs that do
+  the same thing on different computers, auto_update.py,
+  auto_update.sh and auto_update.ps1.
+- The full skill gains a last section, "Offer automatic updates",
+  that points to them. The plugin zip holds the 4 files. The skill
+  zip holds the section and none of the 4. The texts for chat
+  assistants hold neither.
+- README.md and the pages about and disclosure name the option as the
+  only code capable of running.
+- The short skill no longer calls "Defer to AIQT on conduct" the last
+  section of the full skill.
+
+The release cut:
+- Version 1.0.20 stands in both SKILL.md, both plugin manifests, the 4
+  instructions downloads, INSTALL.md, the pages install, verify and
+  for-ai, and site-src/release.json. The release date 2027-01-01
+  stands in both SKILL.md, the 4 downloads and the page for-ai; the
+  pages install and verify carry that day only as their page date.
+  The tag v1.0.20 stands in site-src/release.json and in the release
+  links of the pages install and verify. In site-src/release.json 64
+  zeros stand for the checksum until the later change that brings
+  the checksum and the new zips. The hosted zips stay those of
+  1.0.19 until then.
+  The tools also wrote site/_redirects, the sitemap, 3 page dates
+  of site-src/site.json and the recorded hash of the skill source.
+- release-notes/1.0.20.md is new, and CHANGELOG.md gains its section.
+- INSTALL.md: download link, install command, short skill and the
+  Copilot sentence put right.
+- The sentence of the page verify on the install command names the
+  release of its page. In this repository it runs ahead until the
+  shared marketplace names the commit of 1.0.20. On the live site the
+  page of the release before lags behind from then until the new pages
+  are live: at this release the live page carries the sentence with
+  1.0.19 while the command installs 1.0.20. Plan: release, then
+  marketplace commit, then later change, then a look by hand that the
+  marketplace names the commit of the release, then live site. The
+  order is kept by hand; no check holds all of it.
+- The flat zip comes with 1.0.21, not 1.0.20: in the 6 programs that
+  carry the value, in the case of tools/test-release-links.py that
+  pins it, and in README.md and site-src/README.md.
+
+In the tools:
+- tools/plugin-updates.sha256, the table, names the 4 files, each
+  with its sha256. .gitattributes keeps the line ends of the 4 files
+  and of the table in a checkout.
+- tools/check-plugin-updates.py fails on a changed byte, a missing
+  file, a further entry in the folder and a program elsewhere under
+  cleanlanguage/, and refuses an argument with exit 2.
+  tools/release-package.sh reads the table at HEAD by the same rule,
+  admits its files and no other path under updates/, keeps them out
+  of the skill zip and the flat zip and requires them in the plugin
+  zip.
+- tools/build-portable-text.py leaves the section out. It reads code
+  fences of backticks and of tildes from the first line on, and stops
+  when the heading is missing, stands twice or stands in a fence, or
+  when a line to write is the heading.
+- tools/check-standalone-skill.py lets that 1 section follow the last
+  section of the standard. tools/test-no-private-references.py
+  exempts 4 lines of auto_update.sh, each by its exact words.
+
+Run on the final state, on Linux, in scratch copies with commits:
+- tools/release-package.sh --tag v1.0.20 --release-date 2027-01-01
+  exits 0 and writes 7 files, none flat: the skill zip of 10 entries
+  under 2 names, the plugin zip of 17, a .sha256 for each of the 3,
+  and SHA256SUMS. Each entry equals its file in the tree.
+- tools/check-plugin-updates.py, tools/check-release-links.py,
+  tools/build-portable-text.py --check, tools/build-site.py --check
+  and tools/check-portable-text-sync.sh: each exits 0.
+- In tools/, each passes: test-checker-arguments.py, 5 tests;
+  test-plugin-updates.py, 40; test-check-standalone-skill.py, 104;
+  test-headers.py, 111; test-release-links.py, 297 in 3 runs;
+  test-release-skill-workflow.py, 169; test-skill-release-date.py,
+  94; test-release-checksum-live.py, 257; test-install-page.py;
+  test-portable-text-release-date.sh; and the 10 guard tests that
+  the description lists.
+Limits:
+- tools/release-dry-run.sh and 5 of the 129 tests of
+  tools/test-release-dry-run-refs.py need the day on which the
+  repository gained each page, and stop without it. In a second copy,
+  whose commits add each page on its published day, the dry run
+  passes each step for v1.0.21, with its flat zip, and the 5 pass.
+- tools/test-release-package-dist.py: 10 tests of 2 classes pass; its
+  other 2 classes need a commit that only the repository holds.
+- The 21 planted faults were run before the release cut and not
+  since. tools/run_all_checks.sh as a whole, tools/test-build-site.py,
+  every program of updates/ and all of macOS and Windows were not run.

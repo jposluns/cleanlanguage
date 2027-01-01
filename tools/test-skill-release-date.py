@@ -1746,8 +1746,12 @@ class BuilderCheckComparesBytesTest(unittest.TestCase):
 
     def test_a_longer_generated_line_moves_the_cut_to_its_length(self):
         # A generated line of 1,201 bytes: the file's longer line is cut after 1,201.
+        # The line goes before the last heading of the skill, since the builder
+        # leaves the last section out of what it writes.
         skill = self.root / "cleanlanguage" / "skills" / "cleanlanguage" / "SKILL.md"
-        skill.write_text(skill.read_text(encoding="utf-8") + "\n" + "z" * 1200 + "\n", encoding="utf-8")
+        head, mark, tail = skill.read_text(encoding="utf-8").rpartition("\n## ")
+        self.assertTrue(mark, "the skill holds no ## heading")
+        skill.write_text(head + "\n" + "z" * 1200 + "\n" + mark + tail, encoding="utf-8")
         proc = subprocess.run([sys.executable, "-I", str(self.builder)], capture_output=True)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.clean = (self.downloads / self.NAMES[0]).read_bytes()

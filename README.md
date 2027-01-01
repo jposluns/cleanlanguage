@@ -56,14 +56,14 @@ A release of the current version provides the assets below. Earlier releases dif
 
 - `cleanlanguage.zip`, containing the upload-ready Skill under a stable name, with every file inside 1 `cleanlanguage/` folder;
 - `cleanlanguage-<version>.zip`, the same bytes under a version-named copy, which the site's download buttons serve;
-- `cleanlanguage-plugin-<version>.zip`, the plugin, which holds the same skill files in the plugin layout with its manifests and, in releases after version 1.0.19, the short skill `cleanlanguage-8k`;
-- from version 1.0.20 on, `cleanlanguage-flat-<version>.zip`, the flat zip, for the tools that ask for a zip with the files at its top level: it holds the files of `cleanlanguage-<version>.zip` with no `cleanlanguage/` folder around them;
+- `cleanlanguage-plugin-<version>.zip`, the plugin, which holds the same skill files in the plugin layout with its manifests and, in releases after version 1.0.19, the short skill `cleanlanguage-8k` and the programs for automatic updates;
+- from version 1.0.21 on, `cleanlanguage-flat-<version>.zip`, the flat zip, for the tools that ask for a zip with the files at its top level: it holds the files of `cleanlanguage-<version>.zip` with no `cleanlanguage/` folder around them;
 - a `.sha256` checksum for each of those zips;
 - `SHA256SUMS`, which holds the checksums of `cleanlanguage-<version>.zip` and `cleanlanguage-plugin-<version>.zip` in 1 file, and does not name the flat zip.
 
 Upgrading from a version before 1.0.11? The skill's internal name changed from `clean-language` to `cleanlanguage`, so uploading the new file adds a second skill beside the old one. Remove the old skill, the one whose internal name is `clean-language`, first, then install the new file.
 
-The package contains prose instructions, metadata, reference material, PNG and SVG icons, and the licence and notice files. It contains no executable scripts, software dependencies, or instructions that require external network access.
+The skill contains prose instructions, metadata, reference material, PNG and SVG icons, and the licence and notice files. The only code capable of running is the option to change auto-update in the plugin. The skill contains no executable scripts, software dependencies, or instructions that require external network access.
 
 ## Licence
 

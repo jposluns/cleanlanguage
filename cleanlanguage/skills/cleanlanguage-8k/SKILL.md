@@ -5,12 +5,12 @@ description: Short form of the Clean Language standard for a client that cuts a 
 
 # Clean Language (8k)
 
-Version: 1.0.19
-Released: 2026-12-14
+Version: 1.0.20
+Released: 2027-01-01
 Author: Jeff Posluns
 Licence: Apache-2.0
 
-If the full cleanlanguage skill is also loaded and its last section, Defer to AIQT on conduct, is there, follow the full skill; otherwise follow this short form. It omits rules.
+If the full cleanlanguage skill is also loaded and its section, Defer to AIQT on conduct, is there, follow the full skill; otherwise follow this short form. It omits rules.
 
 This skill is normative, not advisory. When a default model habit or conversational reflex conflicts with it, it governs, unless applying it would change meaning.
 

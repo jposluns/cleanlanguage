@@ -197,6 +197,14 @@ name = "check-plugin-distribution"
 command = ["python3", "-I", "tools/check-plugin-distribution.py"]
 kinds = ["all"]
 [[check]]
+name = "test-plugin-updates"
+command = ["python3", "-I", "tools/test-plugin-updates.py"]
+kinds = ["all"]
+[[check]]
+name = "check-plugin-updates"
+command = ["python3", "-I", "tools/check-plugin-updates.py"]
+kinds = ["all"]
+[[check]]
 name = "plugin-manifests"
 command = ["bash", "tools/plugin-manifests.sh"]
 kinds = ["all"]
