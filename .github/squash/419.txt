@@ -15,20 +15,30 @@ For a user of the plugin:
   section of the full skill.
 
 The release cut:
-- Version 1.0.20 with release date 2027-01-01 stands in both SKILL.md,
-  both plugin manifests, the 4 instructions downloads, INSTALL.md,
-  the pages install, verify and for-ai, and site-src/release.json,
-  with tag v1.0.20 and 64 zeros for the checksum until the later
-  change that brings the checksum and the new zips. The hosted zips
-  stay those of 1.0.19 until then.
+- Version 1.0.20 stands in both SKILL.md, both plugin manifests, the 4
+  instructions downloads, INSTALL.md, the pages install, verify and
+  for-ai, and site-src/release.json. The release date 2027-01-01
+  stands in both SKILL.md, the 4 downloads and the page for-ai; the
+  pages install and verify carry that day only as their page date.
+  The tag v1.0.20 stands in site-src/release.json and in the release
+  links of the pages install and verify. The 64 zeros for the checksum
+  stand in site-src/release.json alone, until the later change that
+  brings the checksum and the new zips. The hosted zips stay those of
+  1.0.19 until then.
   The tools also wrote site/_redirects, the sitemap, 3 page dates
   of site-src/site.json and the recorded hash of the skill source.
 - release-notes/1.0.20.md is new, and CHANGELOG.md gains its section.
 - INSTALL.md: download link, install command, short skill and the
   Copilot sentence put right.
-- The sentence of the page verify on the install command runs ahead in
-  this repository. Plan: release, then marketplace commit, then later
-  change, then live site. The order is kept by hand; no check holds it.
+- The sentence of the page verify on the install command names the
+  release of its page. In this repository it runs ahead until the
+  shared marketplace names the commit of 1.0.20. On the live site the
+  page of the release before lags behind from then until the new pages
+  are live: at this release the live page carries the sentence with
+  1.0.19 while the command installs 1.0.20. Plan: release, then
+  marketplace commit, then later change, then a look by hand that the
+  marketplace names the commit of the release, then live site. The
+  order is kept by hand; no check holds it.
 - The flat zip comes with 1.0.21, not 1.0.20: in the 6 programs that
   carry the value, in the case of tools/test-release-links.py that
   pins it, and in README.md and site-src/README.md.
