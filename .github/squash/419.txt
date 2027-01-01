@@ -26,6 +26,9 @@ The release cut:
 - release-notes/1.0.20.md is new, and CHANGELOG.md gains its section.
 - INSTALL.md: download link, install command, short skill and the
   Copilot sentence put right.
+- The sentence of the page verify on the install command runs ahead in
+  this repository. Plan: release, then marketplace commit, then later
+  change, then live site. The order is kept by hand; no check holds it.
 - The flat zip comes with 1.0.21, not 1.0.20: in the 6 programs that
   carry the value, in the case of tools/test-release-links.py that
   pins it, and in README.md and site-src/README.md.
