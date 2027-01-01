@@ -335,30 +335,36 @@ What it verifies
    ``<script src="/assets/baseline/NAME?v=X.Y.Z" defer></script>``;
    ``select.js`` is refused, and the baseline's ``matrix.js`` is left out, by
    the owner's decision. Every ``src`` on the page is a path from the
-   site's root whose first segment is 1 of ``LOADED_SEGMENTS`` (``assets``,
-   in any letter case), the first segments of every file that
+   site's root whose first segment is 1 of ``LOADED_SEGMENTS`` (``assets``
+   and ``images``, in any letter case), the first segments of every file that
    ``tools/test-install-page.py`` reads the committed page as loading
    (below), so check 7 refuses each header but those of ``INSTALL_HEADERS``,
    with their values, under a header pattern that it reads as able to match
    a path under them, and every redirect rule whose source it reads so but
    1 that sends an exact, unoccupied source to a pinned logo with the
-   status 301 (``src="/images/a.png"`` and ``src="logo.svg"`` fail).
+   status 301 (``src="/downloads/a.png"`` and ``src="logo.svg"`` fail).
    Every ``src``, and every ``href`` of a ``link`` other than the canonical
    link, is also 1 of the files under ``assets/baseline/`` that
    ``tools/check-baseline-pin.py`` pins in ``.baseline/pin.toml``, read with
-   that gate's own ``load_pin()``, as a path from the site's root
+   that gate's own ``load_pin()``, or 1 of the site's 11 icons under
+   ``images/icons/`` (``ICON_FILES``), whose names and bytes
+   ``tools/test-build-site.py`` holds, as a path from the site's root
    (``load_path``): its query and fragment set aside, it starts with ``/``,
    and each of its segments is made only of ASCII letters and digits, ``.``,
    ``_``, ``~`` and ``-`` and is neither ``.`` nor ``..``. So a new
    ``/assets/install-illustration.svg``, whose bytes no pin holds,
+   ``/images/cleanlanguage-card.png``, which is neither,
    ``/assets/../images/cleanlanguage-card.png``, ``/assets/./baseline/...``
    and ``/assets/%2e%2e/...`` fail; a correct new file outside the baseline
-   fails until this check changes with it. ``tools/test-install-page.py``
+   and the icons fails until this check changes with it.
+   ``tools/test-install-page.py``
    fails unless ``LOADED_SEGMENTS`` holds
    exactly the first segments of every ``src``, every ``href`` of a ``link``
    other than the canonical link, and every ``url()`` of the 3 stylesheets,
-   read from the stylesheet's address, and unless ``load_path`` reads each of
-   them as a pinned file; the gate
+   read from the stylesheet's address, unless ``load_path`` reads each of
+   them as a pinned file or as 1 of ``ICON_FILES``, and unless
+   ``ICON_FILES`` holds exactly the files that the committed page loads
+   from ``images/``; the gate
    itself does not read the stylesheets'
    ``url()``. Each ``<script>`` and stylesheet link is read as the parsed
    element, so the gate reads no tag inside a comment as a load, and a
@@ -396,7 +402,10 @@ What it verifies
    headers and values that the committed file sets there may appear
    (``INSTALL_HEADERS``: under ``/*``, ``X-Frame-Options``,
    ``Permissions-Policy``, ``Cross-Origin-Opener-Policy`` and
-   ``Content-Security-Policy``, each with its committed value), so any other
+   ``Content-Security-Policy``, and under
+   ``/images/cleanlanguage-card.png``, a path under ``images``, where the
+   page loads its icons, ``Cache-Control``, each with its committed value),
+   so any other
    header or value there fails, and so does any detach: a ``Refresh``
    header, which can send the reader away from the page, a ``Link`` header,
    and a ``Content-Disposition`` header, which can make a browser download
@@ -437,10 +446,12 @@ What it verifies
    pattern the same way, and also as able to match a file the page loads
    when the first segment of its normalized path is 1 of ``LOADED_SEGMENTS``
    (check 6)
-   in any letter case: ``/assets/*``, ``/ASSETS/baseline/copy.js`` and
-   ``https://host/assets/baseline/baseline.css`` can. Every rule of
+   in any letter case: ``/assets/*``, ``/ASSETS/baseline/copy.js``,
+   ``https://host/assets/baseline/baseline.css``, ``/images/icons/*`` and
+   ``/images/cleanlanguage-card.png`` can. Every rule of
    ``site/_headers`` is read with ``reaches_page``, so a header rule under
-   ``/assets/`` fails, 1 for an exact path that the redirect reading below
+   ``/assets/`` fails, and so does 1 under ``/images/`` other than the
+   committed rule of the card image, 1 for an exact path that the redirect reading below
    accepts as a source included.
    ``site/_redirects`` is read by ``redirect_problems``, rule by rule,
    because a redirect of the install page can send the reader away from the
@@ -680,9 +691,12 @@ What it verifies
    text match of ``HEAD_TAG_TEXT``, a match in a comment included, is 1 that the
    committed page carries, with its attributes and values (``HEAD_PIN``). Its
    key is its tag and the first of ``KEY_ATTRIBUTES`` (``charset``,
-   ``http-equiv``, ``name``, ``property`` and ``rel``) that it carries, with
+   ``http-equiv``, ``name``, ``property``, ``sizes`` and ``rel``) that it
+   carries, with
    that attribute's value, and it carries exactly the attributes of that key's
-   entry, each with the value the entry gives. The entries leave free only the
+   entry, each with the value the entry gives. ``sizes`` stands before
+   ``rel`` so that each of the 3 tab icon links, which differ in their
+   ``sizes``, has a key and an address of its own. The entries leave free only the
    page's own text, address and dates (the ``content`` of the description,
    ``og:title``, ``og:description``, ``og:url``,
    ``article:published_time``, ``article:modified_time``, ``twitter:title``
@@ -1060,6 +1074,11 @@ INSTALL_HEADERS = {
         ("cross-origin-opener-policy", "same-origin"),
         ("content-security-policy", SHARED_CSP),
     ),
+    # The link card, which no page loads as a file: its rule lies under images, 1 of LOADED_SEGMENTS, where the
+    # page loads its icons.
+    "/images/cleanlanguage-card.png": (
+        ("cache-control", "public, max-age=604800"),
+    ),
 }
 # A first path segment that matches only itself in a URL pattern: letters, digits, ".", "_", "~" and "-" (check 7).
 LITERAL_SEGMENT = re.compile(r"[A-Za-z0-9._~-]+")
@@ -1356,7 +1375,7 @@ PAGE_ATTRIBUTES = {
     "html": ("class", "lang"),
     "img": ("alt", "class", "src"),
     "li": ("class", "id"),
-    "link": ("href", "rel", "type"),
+    "link": ("href", "rel", "sizes", "type"),
     "main": ("id",),
     "meta": ("charset", "content", "name", "property"),
     "nav": ("aria-label", "class"),
@@ -1389,7 +1408,7 @@ PAGE_TAGS = (
 # match the install page or a path under 1 of them, only the headers and values that INSTALL_HEADERS gives that pattern
 # may appear, and a rule of site/_redirects whose source lies under 1 of them passes only as redirect_problems()
 # states (check 7). tools/test-install-page.py fails unless this is exactly what the committed tree loads.
-LOADED_SEGMENTS = ("assets",)
+LOADED_SEGMENTS = ("assets", "images")
 # Check 7: a segment of an exact source of site/_redirects under 1 of LOADED_SEGMENTS (exact_path_problem()).
 EXACT_SEGMENT = re.compile(r"[A-Za-z0-9._~-]+")
 # Check 7: the files that this gate judges among those that a browser may request from the site's root without a link,
@@ -1401,6 +1420,23 @@ REQUESTED_FILES = ("favicon.ico",)
 # Check 7: the folder, as a path from the site's root, that holds every destination that a rule of site/_redirects
 # whose source lies under 1 of LOADED_SEGMENTS may have (redirect_problems()).
 REDIRECT_TARGETS = "assets/baseline/logos/"
+# Check 6: the site's icons, as paths from the site's root, the files outside the baseline pin that the page may load:
+# the medal above the rail, the 3 tab icons and the touch icon of the head, and the row picture of each of the 6 family
+# sites of the footer. tools/test-build-site.py holds their names and bytes, and tools/test-install-page.py fails
+# unless this is exactly what the committed page loads from images/.
+ICON_FILES = (
+    "images/icons/aiqt-medal-row.png",
+    "images/icons/auditthis-medal-row.png",
+    "images/icons/cleanlanguage-medal-row.png",
+    "images/icons/cleanlanguage-medal-tab-16.png",
+    "images/icons/cleanlanguage-medal-tab-32.png",
+    "images/icons/cleanlanguage-medal-tab-48.png",
+    "images/icons/cleanlanguage-medal-touch.png",
+    "images/icons/cleanlanguage-medal.webp",
+    "images/icons/grclibrary-medal-row.png",
+    "images/icons/opfiles-medal-row.png",
+    "images/icons/secureconfig-medal-row.png",
+)
 # Check 10: the server entry points that Cloudflare Pages runs when they are present, and that can redirect, rewrite or
 # replace any response: a Pages Function directory at the root of the repository that Pages builds from, and a Worker
 # in the output directory, as a file or a directory; and the Wrangler configuration files that Pages reads at that
@@ -1414,8 +1450,9 @@ SERVER_ENTRIES = (
     "requirements.txt", "Pipfile", "Gemfile",
 )
 # Check 9: the attributes that name what a meta, link or base element is, in this order; the first of them that an
-# element carries, with its value, is the element's key in HEAD_PIN (head_key).
-KEY_ATTRIBUTES = ("charset", "http-equiv", "name", "property", "rel")
+# element carries, with its value, is the element's key in HEAD_PIN (head_key). sizes stands before rel, so that each
+# of the 3 tab icon links has a key of its own.
+KEY_ATTRIBUTES = ("charset", "http-equiv", "name", "property", "sizes", "rel")
 # Check 9: each meta, link and base element that the committed page carries, by its key, with every attribute it
 # carries and that attribute's value; None where the value is free: the page's own text, address and dates, which the
 # gate treats as metadata only, and the address of a stylesheet, which check 6 holds to its exact form. Every meta,
@@ -1450,10 +1487,14 @@ HEAD_PIN = {
     ("meta", "name", "twitter:image:alt"): {
         "name": "twitter:image:alt",
         "content": "CleanLanguage.ai: Precise, direct, natural AI writing. A skill you install in your AI assistant."},
-    ("link", "rel", "icon"): {
-        "rel": "icon", "href": "/assets/baseline/logos/cleanlanguage-favicon.svg", "type": "image/svg+xml"},
+    ("link", "sizes", "16x16"): {
+        "rel": "icon", "href": "/images/icons/cleanlanguage-medal-tab-16.png", "type": "image/png", "sizes": "16x16"},
+    ("link", "sizes", "32x32"): {
+        "rel": "icon", "href": "/images/icons/cleanlanguage-medal-tab-32.png", "type": "image/png", "sizes": "32x32"},
+    ("link", "sizes", "48x48"): {
+        "rel": "icon", "href": "/images/icons/cleanlanguage-medal-tab-48.png", "type": "image/png", "sizes": "48x48"},
     ("link", "rel", "apple-touch-icon"): {
-        "rel": "apple-touch-icon", "href": "/assets/baseline/logos/cleanlanguage-touch.png"},
+        "rel": "apple-touch-icon", "href": "/images/icons/cleanlanguage-medal-touch.png"},
     ("link", "rel", "stylesheet"): {"rel": "stylesheet", "href": None},
 }
 # Check 9: a meta, link or base start tag, as a text match finds it, a tag in a comment or in text included.
@@ -1909,7 +1950,7 @@ def load_path(target: str) -> str | None:
 def page_attribute_problems(where: str, parser: PageParser) -> list[str]:
     """Check 8: each element of the page, checked or not, of a tag outside PAGE_TAGS, and each attribute that 1 carries
     outside PAGE_ATTRIBUTES; and check 6: each src that is not a path under 1 of LOADED_SEGMENTS, and each src and each
-    href of a link other than the canonical link whose load_path is not 1 of pinned_files."""
+    href of a link other than the canonical link whose load_path is neither 1 of pinned_files nor 1 of ICON_FILES."""
     problems: dict[str, None] = {}
     for element in parser.elements:
         tag = ("an " if element["tag"][:1] in "aeiou" else "a ") + element["tag"]
@@ -1920,10 +1961,10 @@ def page_attribute_problems(where: str, parser: PageParser) -> list[str]:
         if element["tag"] == "link" and element["values"].get("rel") != "canonical":
             targets.append(element["values"].get("href"))
         for target in targets:
-            if target is not None and load_path(target) not in pinned_files():
+            if target is not None and load_path(target) not in pinned_files() and load_path(target) not in ICON_FILES:
                 problems[f"{where}: {tag} may load {target!r}, which is not 1 of the files tools/check-baseline-pin.py "
-                         "pins, read as a path from the site's root with no . or .. segment (load_path); no check here "
-                         "reads what another file holds."] = None
+                         "pins or 1 of the site's icons (ICON_FILES), read as a path from the site's root with no . or "
+                         ".. segment (load_path); no check here reads what another file holds."] = None
         for name in element["attrs"]:
             if name not in PAGE_ATTRIBUTES.get(element["tag"], ()):
                 problems[f"{where}: {tag} carries the attribute {name!r}, which the committed page gives no "

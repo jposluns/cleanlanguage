@@ -447,9 +447,10 @@ state, gives an element of each tag, and its PAGE_TAGS (check 8) exactly the
 tags of the committed page's elements; unless its LOADED_SEGMENTS (checks
 6 and 7) holds exactly the first path segments of every file it loads (each
 src, each href of a link other than the canonical link, and each url() of
-the 3 stylesheets, read from the stylesheet's address), and its load_path()
+the 3 stylesheets, read from the stylesheet's address), its load_path()
 reads each of those as 1 of the files that tools/check-baseline-pin.py pins
-(check 6); unless its
+or as 1 of its ICON_FILES, and its ICON_FILES holds exactly the files that
+the committed page loads from images/ (check 6); unless its
 has_visible_text(), run in this process, reads U+034F, U+0000 and U+200B
 before U+034F as not visible, and its load_path() refuses a . or .. segment
 (reading_problems()); and unless
@@ -615,7 +616,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "179144916044e4ed4c8dbf2c2871a9d2b42d54fbfcc21f6e39db00c4d921df7e"
+GATE_SHA256 = "7ee4eb57674dac186b955a55e48829450f46b067f04f857cc58c3b6a48d318f1"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -3496,18 +3497,36 @@ CASES = [
     ("the baseline pin missing", remove(".baseline/pin.toml"), (3, PIN_UNREAD)),
     ("the baseline pin malformed", edit(".baseline/pin.toml", 'version = "', 'version = "x'), (3, PIN_UNREAD)),
     # Nor may a source, or a pattern of site/_headers, match a file the install page loads: each sits under a first
-    # segment of LOADED_SEGMENTS (assets), in any letter case.
+    # segment of LOADED_SEGMENTS (assets and images), in any letter case.
     ("a rewrite of baseline.css to fonts.css",
         append(REDIRECTS, "/assets/baseline/baseline.css /assets/baseline/fonts.css 200\n"),
         (1, "site/_redirects line 53 has the source /assets/baseline/baseline.css, " + REDIRECT)),
     ("a redirect of copy.js to rail.js", append(REDIRECTS, "/assets/baseline/copy.js /assets/baseline/rail.js 302\n"),
         (1, REDIRECT)),
     ("a redirect of every asset, in capitals", append(REDIRECTS, "/ASSETS/* / 302\n"), (1, REDIRECT)),
-    ("a redirect of the rail's img under a full URL",
+    ("a redirect of a pinned logo under a full URL",
         append(REDIRECTS, "https://cleanlanguage.ai/assets/baseline/logos/cleanlanguage.svg /x.svg 302\n"),
         (1, REDIRECT)),
-    ("a redirect of an image the install page does not load",
-        append(REDIRECTS, "/images/old.png /images/cleanlanguage-card.png 301\n"), 0),
+    ("a redirect of the rail's img under a full URL",
+        append(REDIRECTS, "https://cleanlanguage.ai/images/icons/cleanlanguage-medal.webp /x.webp 302\n"),
+        (1, REDIRECT)),
+    ("a redirect of every icon", append(REDIRECTS, "/images/icons/* /assets/baseline/logos/aiqt.svg 301\n"),
+        (1, NOT_EXACT)),
+    ("a redirect of the rail's img to the pinned logo, beside the whole unhosted site",
+        both(whole_site,
+             append(REDIRECTS, "/images/icons/cleanlanguage-medal.webp /assets/baseline/logos/cleanlanguage.svg 301\n")),
+        (1, "has the source /images/icons/cleanlanguage-medal.webp, at or above which "
+            "site/images/icons/cleanlanguage-medal.webp exists, " + OCCUPIED)),
+    # images is 1 of LOADED_SEGMENTS since the page loads its icons from it, so a rule for an unused path there passes
+    # only as 1 under assets does.
+    ("a redirect of an image the install page does not load, under images",
+        append(REDIRECTS, "/images/old.png /images/cleanlanguage-card.png 301\n"),
+        (1, "site/_redirects line 53 has the source /images/old.png, " + TARGET
+            + "its destination /images/cleanlanguage-card.png is not under /assets/baseline/logos/")),
+    ("a Cache-Control header on the icons",
+        append(HEADERS, "\n/images/icons/*\n  Cache-Control: public, max-age=604800\n"), (1, INSTALL_HEADER)),
+    ("a second header on the link card, under images",
+        append(HEADERS, "\n/images/cleanlanguage-card.png\n  X-Robots-Tag: noindex\n"), (1, INSTALL_HEADER)),
     ("a Content-Type header on the stylesheets",
         append(HEADERS, "\n/assets/baseline/*.css\n  Content-Type: text/plain\n"), (1, INSTALL_HEADER)),
     # Under LOADED_SEGMENTS a rule of site/_redirects passes only when its source is an exact path that nothing under
@@ -3548,12 +3567,12 @@ CASES = [
                          "/assets/baseline/logos/aiqt.svg 301\n"),
        (1, f"has the source /assets/baseline/{text}/dancing-script-wght-normal.ttf, " + NOT_EXACT))
       for text in (":x", ":zz", "**")],
-    ("a redirect of a logo the install page loads, beside the whole unhosted site",
+    ("a redirect of a logo that the copy holds, beside the whole unhosted site",
         both(whole_site,
              append(REDIRECTS, "/assets/baseline/logos/cleanlanguage.svg /assets/baseline/logos/aiqt.svg 301\n")),
         (1, "has the source /assets/baseline/logos/cleanlanguage.svg, at or above which "
             "site/assets/baseline/logos/cleanlanguage.svg exists, " + OCCUPIED)),
-    ("a redirect of a logo the install page loads, in another letter case, beside the whole unhosted site",
+    ("a redirect of a logo that the copy holds, in another letter case, beside the whole unhosted site",
         both(whole_site,
              append(REDIRECTS, "/Assets/Baseline/Logos/CleanLanguage.SVG /assets/baseline/logos/aiqt.svg 301\n")),
         (1, "at or above which site/assets/baseline/logos/cleanlanguage.svg exists, " + OCCUPIED)),
@@ -3703,8 +3722,11 @@ CASES = [
     # Every src on the page must be a path under LOADED_SEGMENTS, the first segments that check 7 reads in each
     # header and redirect rule.
     ("the rail's img loaded from another first segment",
-        edit(PAGE, 'src="/assets/baseline/logos/cleanlanguage.svg" alt="A document',
-             'src="/images/cleanlanguage-card.png" alt="A document'), (1, OUTSIDE_LOADS)),
+        edit(PAGE, 'src="/images/icons/cleanlanguage-medal.webp" alt="A document',
+             'src="/downloads/cleanlanguage-card.png" alt="A document'), (1, OUTSIDE_LOADS)),
+    ("the rail's img loaded from the link card, a file under images that is no icon",
+        edit(PAGE, 'src="/images/icons/cleanlanguage-medal.webp" alt="A document',
+             'src="/images/cleanlanguage-card.png" alt="A document'), (1, OUTSIDE_PIN)),
     ("copy.js loaded by a relative path", edit(PAGE, 'src="/assets/baseline/copy.js', 'src="assets/baseline/copy.js'),
         (1, OUTSIDE_LOADS)),
     # No server entry point that Cloudflare Pages runs may exist (SERVER_ENTRIES).
@@ -3745,19 +3767,25 @@ CASES = [
     ("a list written <ul><li>a<li>b</ul>", edit(PAGE, "</main>", "<ul><li>a<li>b</ul></main>"),
         (1, (AROUND, NO_DOC))),
     ("the rail's img loaded through a .. segment",
-        edit(PAGE, 'src="/assets/baseline/logos/cleanlanguage.svg" alt="A document',
+        edit(PAGE, 'src="/images/icons/cleanlanguage-medal.webp" alt="A document',
              'src="/assets/../images/cleanlanguage-card.png" alt="A document'), (1, OUTSIDE_PIN)),
     ("the rail's img loaded through a . segment",
-        edit(PAGE, 'src="/assets/baseline/logos/cleanlanguage.svg" alt="A document',
-             'src="/assets/./baseline/logos/cleanlanguage.svg" alt="A document'), (1, OUTSIDE_PIN)),
+        edit(PAGE, 'src="/images/icons/cleanlanguage-medal.webp" alt="A document',
+             'src="/images/./icons/cleanlanguage-medal.webp" alt="A document'), (1, OUTSIDE_PIN)),
     ("the rail's img loaded through an encoded .. segment",
-        edit(PAGE, 'src="/assets/baseline/logos/cleanlanguage.svg" alt="A document',
+        edit(PAGE, 'src="/images/icons/cleanlanguage-medal.webp" alt="A document',
              'src="/assets/%2e%2e/images/cleanlanguage-card.png" alt="A document'), (1, OUTSIDE_PIN)),
     ("copy.js loaded from a file outside the baseline pin",
         edit(PAGE, 'src="/assets/baseline/copy.js?v=', 'src="/assets/baseline/copy2.js?v='), (1, OUTSIDE_PIN)),
     ("the rail's img loaded from another pinned file",
-        edit(PAGE, 'src="/assets/baseline/logos/cleanlanguage.svg" alt="A document',
+        edit(PAGE, 'src="/images/icons/cleanlanguage-medal.webp" alt="A document',
              'src="/assets/baseline/logos/cleanlanguage-favicon.svg" alt="A document'), (1, OUTLINED)),
+    ("the rail's img loaded from the logo that the page loaded before",
+        edit(PAGE, 'src="/images/icons/cleanlanguage-medal.webp" alt="A document',
+             'src="/assets/baseline/logos/cleanlanguage.svg" alt="A document'), (1, OUTLINED)),
+    ("the rail's img loaded from another icon",
+        edit(PAGE, 'src="/images/icons/cleanlanguage-medal.webp" alt="A document',
+             'src="/images/icons/cleanlanguage-medal-row.png" alt="A document'), (1, OUTLINED)),
     ("a section at the end of main", edit(PAGE, "</main>", "<section></section></main>"),
         (1, "the page holds a section, " + PAGE_TAG)),
     ("a section in a hidden span at the end of main",
@@ -3797,8 +3825,21 @@ CASES = [
         (1, HEAD_PINNED)),
     ("a link with rel prerender to the home page", edit(PAGE, "</head>", '<link rel="prerender" href="/">\n</head>'),
         (1, HEAD_PINNED)),
-    ("an icon with a further attribute", edit(PAGE, 'type="image/svg+xml">', 'type="image/svg+xml" sizes="any">'),
+    ("a tab icon with a further attribute", edit(PAGE, 'sizes="16x16">', 'sizes="16x16" media="print">'),
         (1, HEAD_PINNED)),
+    ("a tab icon with another size", edit(PAGE, 'sizes="16x16">', 'sizes="any">'), (1, HEAD_PINNED)),
+    ("a tab icon of 1 size at the address of another",
+        edit(PAGE, 'href="/images/icons/cleanlanguage-medal-tab-16.png"', 'href="/images/icons/cleanlanguage-medal-tab-32.png"'),
+        (1, HEAD_PINNED)),
+    ("a tab icon at the address of the favicon that the page linked before",
+        edit(PAGE, 'href="/images/icons/cleanlanguage-medal-tab-16.png"',
+             'href="/assets/baseline/logos/cleanlanguage-favicon.svg"'), (1, HEAD_PINNED)),
+    ("the 2 icon links that the page carried before", edit(PAGE, "</head>",
+        '<link rel="icon" href="/assets/baseline/logos/cleanlanguage-favicon.svg" type="image/svg+xml">\n'
+        '<link rel="apple-touch-icon" href="/assets/baseline/logos/cleanlanguage-touch.png">\n</head>'),
+        (1, HEAD_PINNED)),
+    ("an icon link to /favicon.ico", edit(PAGE, "</head>", '<link rel="icon" href="/favicon.ico">\n</head>'),
+        (1, (HEAD_PINNED, OUTSIDE_PIN))),
     ("the install page with another description and modified date", both(
         edit(PAGE, '<meta name="description" content="', '<meta name="description" content="New. '),
         lambda root: edit(PAGE, span_of(root, PAGE, MODIFIED, '">'), MODIFIED + '2000-01-01">')(root)), 0),
@@ -4822,7 +4863,7 @@ READER_SHA256 = {
     "EXACT_SEGMENT": "8c6c96af990441a69281d416c0b374cdf4bc9351ab4cac03c0370b9b325e619d",
     "INSTALL_REDIRECTS": "50740661e318be5b14f2369fc7e5e2336e81547ff723d193f65c659bfdca0c05",
     "LITERAL_SEGMENT": "da8c981cf383c8012d57b9730ef442cf3e9af548d13489a5aef74e8a711d90fd",
-    "LOADED_SEGMENTS": "f2d981503e02ea36966dbfb4b710c5e38aacc7bcc313d4b8df38349d8de5f61a",
+    "LOADED_SEGMENTS": "ed9d57444c89d8aa4361264242ed7e2b5e098a1cd92f9c8f72e9bf4fe0001b4f",
     "Path": "bfcf7cb24e3c30ca249a994d501cee4566fcd9d61ec865d109197e5bb0639a13",
     "REDIRECT_TARGETS": "9881199e9b6f5a5d43e6faa34d3d95e874384448b5c2b138ac48b007f7e6e5fb",
     "REPO_ROOT": "90dae4f82531739655839be072cc4cf2b75dc618f2510dcc6869b7bfc451ce60",
@@ -7645,7 +7686,8 @@ def loaded_segment_problems(loader=load_gate) -> list[str]:
     """The gate's LOADED_SEGMENTS holds exactly the first path segments of the files the committed page loads: each
     src, each href of a link other than the canonical link, and each url() of STYLESHEETS, read from the address of
     its stylesheet, so that the redirect and header refusal of check 7 covers every 1 of them. Each load is 1 of the
-    files that tools/check-baseline-pin.py pins."""
+    files that tools/check-baseline-pin.py pins or 1 of the gate's ICON_FILES, and ICON_FILES holds exactly the loads
+    under images."""
     try:
         gate = loader()
         loads: set[str] = set()
@@ -7662,7 +7704,9 @@ def loaded_segment_problems(loader=load_gate) -> list[str]:
                 loads.add(urllib.parse.urljoin(address, match.group(1)))
         found = {gate.path_segment(load).lower() for load in loads}
         recorded = set(gate.LOADED_SEGMENTS)
-        unpinned = sorted(load for load in loads if gate.load_path(load) not in gate.pinned_files())
+        unpinned = sorted(load for load in loads if gate.load_path(load) not in gate.pinned_files()
+                          and gate.load_path(load) not in gate.ICON_FILES)
+        icons = sorted(gate.load_path(load) or load for load in loads if gate.path_segment(load).lower() == "images")
     except (Exception, SystemExit) as error:
         return [f"LOADED_SEGMENTS of tools/{GATE.name} could not be checked: {error!r}"]
     if any(not load.startswith("/") for load in loads):
@@ -7670,7 +7714,10 @@ def loaded_segment_problems(loader=load_gate) -> list[str]:
                 "not a path from the site's root, so LOADED_SEGMENTS cannot cover it."]
     if unpinned:
         return [f"the committed page or stylesheets load {unpinned}, which the gate's load_path() does not read as 1 "
-                "of the files tools/check-baseline-pin.py pins."]
+                "of the files tools/check-baseline-pin.py pins or as 1 of its ICON_FILES."]
+    if icons != sorted(gate.ICON_FILES) or len(set(gate.ICON_FILES)) != len(gate.ICON_FILES):
+        return [f"ICON_FILES of tools/{GATE.name} holds {sorted(gate.ICON_FILES)}; the committed page loads {icons} "
+                "from images/."]
     if recorded != found:
         return [f"LOADED_SEGMENTS of tools/{GATE.name} holds {sorted(recorded)}; the committed page loads files under "
                 f"{sorted(found)}."]

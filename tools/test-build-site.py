@@ -30,13 +30,21 @@ site, and a SHA256SUMS without that line, with that name starting
 elsewhere in its line or with a character other than a space in its 65th
 place, or with that line ended other than by a line feed, the file read
 from its bytes so that a carriage return or a CRLF is not translated to
-a line feed. Another checks
-that the logos the built pages load are exactly the pin gate's ``LOGOS``,
-loading ``tools/check-baseline-pin.py`` from its path as
-``tools/copy-baseline.py`` does, that its comparison refuses a name
-added to ``LOGOS`` or dropped from it, a page that starts or stops
-loading a logo, and either set with 1 name swapped for another, and that
-the check, run again with a name added to ``LOGOS``, reports it. Another reads this
+a line feed. Another holds the 11 icons that the pages load, each by its
+name and the SHA-256 of its bytes (``ICONS``): ``site/images/icons/`` holds
+exactly those files, ``static_files`` lists each, they are the icons that
+the generator names and that the built pages load, and the check refuses a
+changed, a missing and an added file, a link in place of a file, a missing
+folder and an unlisted icon, which the generator refuses too. Another checks
+that the logos the built pages load from the pinned copy are exactly the pin
+gate's ``PAGE_LOGOS``, and that the logos to which the rules of
+``site/_redirects`` send are exactly its ``KEPT_LOGOS``, the 2 parts of its
+``LOGOS``, loading ``tools/check-baseline-pin.py`` from its path as
+``tools/copy-baseline.py`` does, that each comparison refuses a name
+added to its list or dropped from it, a page that starts or stops
+loading a logo or a rule that starts or stops sending to one, and either
+set with 1 name swapped for another, and that the check, run again with a
+name added to either list, reports it. Another reads this
 file's own source and fails on any ``?v=`` token that starts with a digit
 apart from those KEPT_TOKENS names, since a case writes the current baseline
 version as BASELINE, read by the generator's load_pin(). Another reads the
@@ -1067,7 +1075,7 @@ SUMMARY_ORDER_RULE = "a browser shows a details' summary before the rest of its 
 # A table's children in the order a browser shows them, and at most 1 hero on a page.
 TABLE_ORDER_RULE = "a browser shows a table's caption first and its thead before its tbody"
 HEROES_RULE = "a page source carries at most 1 hero"
-LOGO = "{{base}}assets/baseline/logos/cleanlanguage.svg"
+LOGO = "{{base}}images/icons/cleanlanguage-medal.webp"
 # A page source carries no class name outside the generator's SOURCE_CLASSES, and the value paragraph's region none
 # outside VALUE_REGION_CLASSES; nor may a page source (with_about()) or a page (validate()) carry a bidi formatting
 # character, each refused by its own message.
@@ -1100,7 +1108,7 @@ HERO_ALT_RULE = "has an alt text other than site.json's logo_alt"
 RAIL_RULE = "which only the rail the generator writes at <!--rail--> carries"
 RAILS_RULE = "more than 1 <!--rail-->"
 HERO_KICKER = '<p class="lbl gold">A skill you install in your AI assistant.</p>'
-HERO_ALT = 'alt="A document with a green check mark and a pen, the CleanLanguage mark"'
+HERO_ALT = 'alt="A document with a check mark and a pen, the CleanLanguage mark"'
 HERO_STATEMENT = '<h1 class="statement">Precise, direct, natural <em>AI writing.</em></h1>'
 BIDI_RULE = "the page source holds a bidi formatting character, U+"
 PAGE_BIDI_RULE = "the page holds a bidi formatting character, U+"
@@ -1441,7 +1449,7 @@ SOURCE_REFUSALS = [
         after_value('<p class="lbl">&#x202E;tcejorp siht tuobA</p>'), BIDI_RULE),
     ("U+200F as &rlm; in prose", inject("<p>x&rlm;y</p>"), BIDI_RULE),
     ("U+2067 in an alt attribute value",
-        inject('<p><img src="{{base}}assets/baseline/logos/cleanlanguage.svg" alt="x\u2067y"></p>'), BIDI_RULE),
+        inject('<p><img src="{{base}}images/icons/cleanlanguage-medal.webp" alt="x\u2067y"></p>'), BIDI_RULE),
 ] + [(f"U+{ord(character):04X} in prose", inject(f"<p>x{character}y</p>"), BIDI_RULE) for character in BIDI] + [
     # A stylesheet rule hides or moves an element by a class that a descendant or compound selector names
     # (.figure .stack and .scheme .sun set display: none, .copy and .btn position: absolute), which the rules do not
@@ -1528,7 +1536,7 @@ SOURCE_REFUSALS = [
         HERO_ALT_RULE),
     ("a rail written in a page source", inject('<div class="rail"><p>x</p></div>'), RAIL_RULE),
     ("a rail-logo written in a page source",
-        inject('<p><img class="rail-logo" src="{{base}}assets/baseline/logos/cleanlanguage.svg" alt="x"></p>'),
+        inject('<p><img class="rail-logo" src="{{base}}images/icons/cleanlanguage-medal.webp" alt="x"></p>'),
         RAIL_RULE),
     ("a second <!--rail--> in a page source", inject("<!--rail-->"), RAILS_RULE),
     # A browser shows an img's alt text in its place when the image does not load, in upper case under .lbl; the label
@@ -1536,10 +1544,10 @@ SOURCE_REFUSALS = [
     ("the label as an img's alt text in a p.lbl after the value region in home.html",
         after_value('<p class="lbl"><img src="{{base}}instructions/" alt="About this project"></p>'), LABEL_RULE),
     ("the label in mixed case as an img's alt text in a p.lbl", inject(
-        '<p class="lbl"><img src="{{base}}assets/baseline/logos/cleanlanguage.svg" alt="About This Project"></p>'),
+        '<p class="lbl"><img src="{{base}}images/icons/cleanlanguage-medal.webp" alt="About This Project"></p>'),
         LABEL_RULE),
     ("the label split by an img's alt text in prose",
-        inject('<p>About <img src="{{base}}assets/baseline/logos/cleanlanguage.svg" alt="this"> project</p>'),
+        inject('<p>About <img src="{{base}}images/icons/cleanlanguage-medal.webp" alt="this"> project</p>'),
         LABEL_RULE),
     # Latin small capitals and fullwidth Latin letters show as the label's letters; the label rule reads text after
     # NFKD, with each Latin small capital as its capital letter.
@@ -1588,10 +1596,10 @@ SOURCE_REFUSALS = [
     # The label split by an img's alt text that only the text that shows leaves out: hidden, so a browser shows no alt
     # text; and with only aria-hidden="true", which assistive technology skips, as the second reading of it does.
     ("the label split by a hidden img's alt text and an aria-hidden span in prose", inject(
-        '<p>About <img src="{{base}}assets/baseline/logos/cleanlanguage.svg" alt="x" hidden>'
+        '<p>About <img src="{{base}}images/icons/cleanlanguage-medal.webp" alt="x" hidden>'
         '<span aria-hidden="true">this</span> project</p>'), LABEL_RULE),
     ("the label split by an aria-hidden img's alt text in prose", inject(
-        '<p>About <img src="{{base}}assets/baseline/logos/cleanlanguage.svg" alt="x" aria-hidden="true">this project'
+        '<p>About <img src="{{base}}images/icons/cleanlanguage-medal.webp" alt="x" aria-hidden="true">this project'
         "</p>"), LABEL_RULE),
     # The grammar admits ASCII whitespace around an attribute's = and before an end tag's >;
     # the attribute list still reads each name.
@@ -1781,7 +1789,7 @@ SOURCE_PASSES = [
     ("a value paragraph with $ and +", value_content("Rules cost $0 + 0")),
     ("a value paragraph with an em", value_content("Rules <em>apply</em>")),
     ("the label in mixed case as an img's alt text in prose",
-        inject('<p><img src="{{base}}assets/baseline/logos/cleanlanguage.svg" alt="About This Project"></p>')),
+        inject('<p><img src="{{base}}images/icons/cleanlanguage-medal.webp" alt="About This Project"></p>')),
     ("the label in a comment", inject(f"<!-- {LABEL} -->")),
     ("the label in an attribute value", inject(f'<p aria-label="{LABEL}">x</p>')),
     ("an attribute of SOURCE_ATTRIBUTES in upper case", inject('<p CLASS="lead" ARIA-LABEL="x">y</p>')),
@@ -2328,7 +2336,7 @@ def check_about_block(failures: list[str]) -> int:
         ("the signs of VALUE_SIGNS in the value paragraph",
             [(VALUE + content, VALUE + "Rules &copy; &reg; &trade; 20&deg; &frac14; &frac12; &frac34;")], None),
         ("the value region's label as an img with its text as alt text",
-            [(REGION_LABEL, '<p class="lbl"><img src="/assets/baseline/logos/cleanlanguage.svg" '
+            [(REGION_LABEL, '<p class="lbl"><img src="/images/icons/cleanlanguage-medal.webp" '
                             'alt="What it gives you"></p>')], region_rule),
         ("a second label split by an img's alt text in a p.lbl after the block",
             [(block, block + '<p class="lbl">About <img src="/instructions/" alt="x">this project</p>')], label_rule),
@@ -2830,7 +2838,7 @@ NAME_FAULTS = (
     ("a page source with a tag inside the second word", "site-src/pages/about.html", ABOUT_H1,
      "<h1>About Clean Lang<span>uage</span></h1>", "site-src/pages/about.html names"),
     ("a page source with the 2 words in an alt text", "site-src/pages/about.html", ABOUT_H1,
-     ABOUT_H1 + '<img src="{{base}}assets/baseline/logos/cleanlanguage.svg" alt="Clean Language">',
+     ABOUT_H1 + '<img src="{{base}}images/icons/cleanlanguage-medal.webp" alt="Clean Language">',
      "site-src/pages/about.html names"),
     ("a page source with the 2 words in the aria-label of a link", "site-src/pages/about.html", ABOUT_UP,
      ABOUT_UP.replace(">", ' aria-label="Clean Language">', 1), "site-src/pages/about.html names"),
@@ -4793,7 +4801,7 @@ def check_clean_build(failures: list[str]) -> int:
         modified = {p["id"]: p.get("modified") for p in config["pages"]}
         for page in pages:
             text = (out / page).read_text(encoding="utf-8")
-            if '<link rel="apple-touch-icon" href="/assets/baseline/logos/cleanlanguage-touch.png">' not in text:
+            if '<link rel="apple-touch-icon" href="/images/icons/cleanlanguage-medal-touch.png">' not in text:
                 failures.append(f"clean build: {page} lacks the touch icon")
             list_rail = '<nav class="rail" aria-label="On this page">' in text
             if list_rail != ('assets/baseline/rail.js?v=' in text):
@@ -5758,8 +5766,8 @@ PIN_DATE = "2000-01-02"
 COMMITTED_PREVIEW = json.loads((REPO_ROOT / "site-src/site.json").read_text(encoding="utf-8")).get("preview") is True
 VERIFY_PAGE_PINS = {
     False: {
-        "placeholder": "c429ab927ef5edc81cf315cee416abcdf957b6ea0533dfaee70a8458da126a56",
-        "published": "73987062355a4eef9ca40dd406fb75cdce24b243b39eec6ce65776ee955b1659",
+        "placeholder": "fa892fa3424e2b44802b7914d8e72d3ad17b8502f148d45fbedb4d3406c3f389",
+        "published": "102e21b083717fc76d595c2aac6dbb191fb5e154aa78b16ce546128cd01af7fe",
     },
     True: {"placeholder": None, "published": None},
 }
@@ -6049,7 +6057,7 @@ LICENCE_CALLOUT = (
 # states the licence and follows the fleet model (the Home link below the bar, heading, callout, the licence section
 # with its scope sentence, the Parts section and the closing line, with no summary of what the licence permits), replace the digest in the same commit as the change,
 # and name the update in the pull request description.
-LICENCE_PAGE_SHA256S = {False: "5839ccfc94d1efc04e47126409786f006fe13c43d7436a9e97b2f9a61b6f1eff", True: None}
+LICENCE_PAGE_SHA256S = {False: "c6210072cebd7f1da76524f709b1bb9bccd59afec9f0680d672f2ef713f7d9c1", True: None}
 LICENCE_PAGE_SHA256 = LICENCE_PAGE_SHA256S[COMMITTED_PREVIEW]
 LICENCE_ABSENT = ("CC" "0", "public " "domain", "The shared site template files", "What you may do")
 # The end of the page's scope sentence with the first word of the sentence after it, which the page source holds
@@ -6466,7 +6474,7 @@ def promotion_build_problems(failures: list[str], source: str) -> None:
             failures.append(f"promotion build from {source}: exit {result.returncode}: {result.stderr.strip()}")
             return
         home = (out / "index.html").read_text(encoding="utf-8")
-        for needed in ('<link rel="canonical" href="https://cleanlanguage.ai/">', '<link rel="apple-touch-icon" href="/assets/baseline/logos/cleanlanguage-touch.png">', '<meta name="author" content="Jeff Posluns">',
+        for needed in ('<link rel="canonical" href="https://cleanlanguage.ai/">', '<link rel="apple-touch-icon" href="/images/icons/cleanlanguage-medal-touch.png">', '<meta name="author" content="Jeff Posluns">',
                        '<meta property="article:modified_time" content="2026-11-02">', '"@type": "Person"', 'href="/install/"'):
             if needed not in home:
                 failures.append(f"promotion build from {source}: the home page lacks {needed!r}")
@@ -6645,9 +6653,149 @@ def check_favicon(failures: list[str]) -> int:
     return 3 + len(FAVICON_FAULTS) + len(faults)
 
 
-# The pin gate, whose LOGOS names the logos that tools/copy-baseline.py copies and the gate requires in the pin.
+# The 11 icons that the pages load, which the site serves from site/images/icons/ and lists in site.json's static_files:
+# the site's own medal, its 3 tab icons and its touch icon, and the row picture of each of the 6 family sites, each
+# with the SHA-256 of its bytes. The site commits those bytes, so icon_problems() compares each file's digest with its
+# entry and reads nothing inside a file; a file that the folder holds beside them fails too.
+ICON_FOLDER = "images/icons"
+ICONS = {
+    "aiqt-medal-row.png": "80a4aba0f0bab0f5a431d06bbdca3290244955f32951b257d298acaec7917d2b",
+    "auditthis-medal-row.png": "ac213cfcc0ef812f35dd9c552cdb2456c620c80c4e862ef97fa1a1d95ffe1f38",
+    "cleanlanguage-medal-row.png": "f723ef1ac55c69484195436a201a3244c042f889ad5bc7a1cb0a111501680745",
+    "cleanlanguage-medal-tab-16.png": "be0e3ec401b256010c18513418a15e0a5ce7d22dc5b20101d4972878971e34e3",
+    "cleanlanguage-medal-tab-32.png": "6a752d1c0d9116857335415784d7b06229ba4d98b9bb318333b012d0a98bedba",
+    "cleanlanguage-medal-tab-48.png": "94df46c2ddc905859e9b9b6ca7e5293a0e788bdbda62f62c370e4f88082def66",
+    "cleanlanguage-medal-touch.png": "8f0eef2ab480250b14592a0ecec2a684829d168eefe86b0260739c043aa75aec",
+    "cleanlanguage-medal.webp": "e73c75da470a11bba35bb9c77b7268c057ca26313703d24542c62e1d4f9badac",
+    "grclibrary-medal-row.png": "b0b070a7e53e1e4ff25e8be02df7ed3267b78374009421afe4a49d5e71ae202b",
+    "opfiles-medal-row.png": "2ea9c50b1625f617bfe3cabf3c18386fcb37fcce75be0d60658244f66b408de8",
+    "secureconfig-medal-row.png": "8f9885e8b2cb805c49ad2701577997196bf9960538edefec24af8547d9807bb3",
+}
+# The name of an icon in a path under images/icons/, as a built page writes it.
+ICON_PATH = re.compile(r"images/icons/([A-Za-z0-9._-]+)")
+# The generator's refusal of a build at site/ whose static_files does not list an icon that the pages load.
+ICON_UNLISTED = "the icons that the pages load"
+
+
+def icon_problems(root: Path) -> list[str]:
+    """Why the tree at root does not serve exactly the icons of ICONS (none if it does): site-src/site.json can be
+    read and parsed and site/images/icons/ can be listed; the folder holds no entry whose name is not in ICONS; and
+    each name of ICONS is listed in static_files, under the folder, and is there a regular file, neither a link nor
+    a folder, whose bytes hash to its digest."""
+    try:
+        listed = json.loads((root / "site-src/site.json").read_text(encoding="utf-8")).get("static_files", [])
+        with os.scandir(root / "site" / ICON_FOLDER) as found:
+            entries = {entry.name: entry for entry in found}
+    except (OSError, ValueError, AttributeError) as error:
+        return [f"site.json or the folder of the icons could not be read: {error}"]
+    problems = [f"site/{ICON_FOLDER}/{name} is not 1 of the icons of ICONS; the folder holds only those"
+                for name in sorted(set(entries) - set(ICONS))]
+    for name, expected in ICONS.items():
+        shown = f"{ICON_FOLDER}/{name}"
+        if not isinstance(listed, list) or shown not in listed:
+            problems.append(f"site-src/site.json static_files does not list {shown}, which the pages load")
+        if name not in entries:
+            problems.append(f"site/{shown} is missing")
+            continue
+        try:
+            if not entries[name].is_file(follow_symlinks=False):
+                problems.append(f"site/{shown} is not a regular file (a link or a folder)")
+                continue
+            actual = hashlib.sha256((root / "site" / shown).read_bytes()).hexdigest()
+        except OSError as error:
+            problems.append(f"site/{shown} could not be read: {error}")
+            continue
+        if actual != expected:
+            problems.append(f"site/{shown} hashes to {actual}, not to {expected}, the digest that ICONS holds for it")
+    return problems
+
+
+def icon_changed(root: Path) -> None:
+    """A fault that changes the last byte of the medal under a root."""
+    path = root / "site" / ICON_FOLDER / "cleanlanguage-medal.webp"
+    data = path.read_bytes()
+    path.write_bytes(data[:-1] + bytes([data[-1] ^ 0xFF]))
+
+
+def icon_linked(root: Path) -> None:
+    """A fault that puts a link to the tab icon of 32 px in the place of that of 16 px under a root."""
+    path = root / "site" / ICON_FOLDER / "cleanlanguage-medal-tab-16.png"
+    path.unlink()
+    path.symlink_to("cleanlanguage-medal-tab-32.png")
+
+
+# Faults to a copy of site-src/site.json and site/images/icons/ that icon_problems() must refuse, each with words that
+# its refusal must hold: a changed, a missing and an added file, and the ways round each.
+ICON_FAULTS = (
+    ("an icon with its last byte changed", icon_changed, "cleanlanguage-medal.webp hashes to"),
+    ("an icon missing", lambda root: (root / "site" / ICON_FOLDER / "aiqt-medal-row.png").unlink(),
+     "aiqt-medal-row.png is missing"),
+    ("a file added to the folder",
+     lambda root: (root / "site" / ICON_FOLDER / "cleanlanguage-medal-art.png").write_bytes(b"x"),
+     "cleanlanguage-medal-art.png is not 1 of the icons of ICONS"),
+    ("an icon under another name", lambda root: (root / "site" / ICON_FOLDER / "opfiles-medal-row.png").rename(
+        root / "site" / ICON_FOLDER / "opfiles-medal-row.PNG"), "opfiles-medal-row.PNG is not 1 of the icons of ICONS"),
+    ("a folder added to the folder", lambda root: (root / "site" / ICON_FOLDER / "old").mkdir(),
+     "old is not 1 of the icons of ICONS"),
+    ("a link in the place of an icon", icon_linked, "cleanlanguage-medal-tab-16.png is not a regular file"),
+    ("the folder missing", lambda root: shutil.rmtree(root / "site" / ICON_FOLDER), "could not be read"),
+    ("static_files without an icon",
+     replaced("site-src/site.json", '    "images/icons/cleanlanguage-medal-touch.png",\n', ""),
+     "does not list images/icons/cleanlanguage-medal-touch.png"),
+)
+
+
+def check_icons(failures: list[str]) -> int:
+    """icon_problems() passes this repository and an unchanged copy of site-src/site.json and site/images/icons/, and
+    refuses each of ICON_FAULTS on such a copy with its words. The names of ICONS are exactly the icons that the
+    generator names (icon_files()) and exactly the icons that the pages of a build load, so an icon that a page starts
+    or stops loading fails here; and the generator refuses, with exit 1 and its words, a build whose static_files
+    does not list an icon. --check alone passes a changed icon, so this case is what holds the bytes."""
+    failures += [f"icons: {problem}" for problem in icon_problems(REPO_ROOT)]
+    for name, fault, words in (("an unchanged copy", None, None),) + ICON_FAULTS:
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            (root / "site-src").mkdir()
+            shutil.copyfile(REPO_ROOT / "site-src/site.json", root / "site-src/site.json")
+            shutil.copytree(REPO_ROOT / "site" / ICON_FOLDER, root / "site" / ICON_FOLDER, symlinks=True)
+            if fault:
+                fault(root)
+            problems = icon_problems(root)
+        if fault is None and problems:
+            failures.append(f"icons: icon_problems() refuses {name}: {problems}")
+        elif fault is not None and not any(words in problem for problem in problems):
+            failures.append(f"icons: icon_problems() does not refuse {name} with {words!r}: {problems}")
+    config = json.loads((REPO_ROOT / "site-src/site.json").read_text(encoding="utf-8"))
+    named = sorted(load_module(GENERATOR).icon_files(config))
+    if named != sorted(f"{ICON_FOLDER}/{name}" for name in ICONS):
+        failures.append(f"icons: the generator names {named}, but ICONS holds {sorted(ICONS)} under {ICON_FOLDER}/")
+    with tempfile.TemporaryDirectory() as scratch:
+        root = make_root(Path(scratch))
+        out = Path(scratch) / "out"
+        result = run(root, "--out", str(out))
+        if result.returncode != 0:
+            failures.append(f"icons: exit {result.returncode}: {result.stderr.strip()}")
+            return 3 + len(ICON_FAULTS)
+        loaded = set()
+        for page in out.rglob("*.html"):
+            loaded.update(ICON_PATH.findall(page.read_text(encoding="utf-8")))
+        if loaded != set(ICONS):
+            failures.append(f"icons: the built pages load {sorted(loaded)}, but ICONS holds {sorted(ICONS)}; only in "
+                            f"the pages: {sorted(loaded - set(ICONS))}, only in ICONS: {sorted(set(ICONS) - loaded)}")
+        ICON_FAULTS[-1][1](root)
+        result = run(root, "--out", str(out))
+        if result.returncode != 1 or ICON_UNLISTED not in result.stderr:
+            failures.append(f"icons: a build whose static_files does not list an icon gave exit {result.returncode}, "
+                            f"expected 1 with {ICON_UNLISTED!r}: {result.stderr.strip()[:300]}")
+    return 5 + len(ICON_FAULTS)
+
+
+# The pin gate, whose LOGOS names the logos that tools/copy-baseline.py copies and the gate requires in the pin, in 2
+# parts: its PAGE_LOGOS, which the built pages load, and its KEPT_LOGOS, to which the rules of site/_redirects send.
 PIN_GATE = REPO_ROOT / "tools" / "check-baseline-pin.py"
 LOGO_PATH = re.compile(r"assets/baseline/logos/([A-Za-z0-9._-]+)")
+# The folder of the pinned logos, as the destination of a rule of site/_redirects names it.
+LOGO_TARGETS = "/assets/baseline/logos/"
 
 
 def load_pin_gate():
@@ -6660,22 +6808,43 @@ def load_pin_gate():
 
 
 def logo_set_problem(loaded: set[str], logos: set[str]) -> str | None:
-    """Why loaded, the names of the logos that the built pages load, is not exactly logos, the pin gate's LOGOS (None
-    if it is)."""
+    """Why loaded, the names of the logos that the built pages load, is not exactly logos, the pin gate's PAGE_LOGOS
+    (None if it is)."""
     if loaded != logos:
-        return (f"the built pages load {sorted(loaded)}, but the pin gate's LOGOS is {sorted(logos)}; only in the "
-                f"pages: {sorted(loaded - logos)}, only in LOGOS: {sorted(logos - loaded)}")
+        return (f"the built pages load {sorted(loaded)}, but the pin gate's PAGE_LOGOS is {sorted(logos)}; only in the "
+                f"pages: {sorted(loaded - logos)}, only in PAGE_LOGOS: {sorted(logos - loaded)}")
     return None
 
 
-def check_logo_set(failures: list[str], added: tuple[str, ...] = ()) -> int:
+def redirect_logos(redirects: str) -> set[str]:
+    """The names of the logos to which the rules of redirects, the text of a site/_redirects, send: of each line with
+    2 fields or more whose first does not start a comment, the second field, where it starts with LOGO_TARGETS,
+    without that folder."""
+    rules = (line.split() for line in redirects.split("\n"))
+    return {fields[1][len(LOGO_TARGETS):] for fields in rules
+            if len(fields) >= 2 and not fields[0].startswith("#") and fields[1].startswith(LOGO_TARGETS)}
+
+
+def kept_set_problem(targeted: set[str], kept: set[str]) -> str | None:
+    """Why targeted, the names of the logos to which the rules of site/_redirects send, is not exactly kept, the pin
+    gate's KEPT_LOGOS (None if it is)."""
+    if targeted != kept:
+        return (f"the rules of site/_redirects send to {sorted(targeted)}, but the pin gate's KEPT_LOGOS is "
+                f"{sorted(kept)}; only in the rules: {sorted(targeted - kept)}, only in KEPT_LOGOS: "
+                f"{sorted(kept - targeted)}")
+    return None
+
+
+def check_logo_set(failures: list[str], added: tuple[str, ...] = (), kept_added: tuple[str, ...] = ()) -> int:
     """The logos that the built pages load, the names of their assets/baseline/logos/ paths, are exactly the pin
-    gate's LOGOS, so a name added to the list or dropped from it, or a page that starts or stops loading a logo,
-    fails here; logo_set_problem() refuses each of those 4 changes made to what this build gives, and a page that loads
-    another logo in place of 1 of LOGOS, and LOGOS with another name in place of 1 of its own, which leave each set its
-    size. This check, run again on a new build with the names of added joined to LOGOS, must report the added name
-    (and then runs nothing more), so that its report of the built pages cannot be switched off with every case
-    passing."""
+    gate's PAGE_LOGOS, and the logos to which the rules of the committed site/_redirects send (redirect_logos()) are
+    exactly its KEPT_LOGOS, so a name added to either list or dropped from it, a page that starts or stops loading a
+    logo, or a rule that starts or stops sending to one, fails here; the gate's LOGOS is those 2 lists, each name
+    once. logo_set_problem() and kept_set_problem() each refuse those 4 changes made to what this build and the
+    committed file give, and either set with another name in place of 1 of its own, which leaves each set its size.
+    This check, run again on a new build with the names of added joined to PAGE_LOGOS, and again with those of
+    kept_added joined to KEPT_LOGOS, must report the added name (and then runs nothing more), so that neither report
+    can be switched off with every case passing."""
     with tempfile.TemporaryDirectory() as scratch:
         root = make_root(Path(scratch))
         out = Path(scratch) / "out"
@@ -6686,31 +6855,59 @@ def check_logo_set(failures: list[str], added: tuple[str, ...] = ()) -> int:
         loaded = set()
         for page in out.rglob("*.html"):
             loaded.update(LOGO_PATH.findall(page.read_text(encoding="utf-8")))
-    logos = set(load_pin_gate().LOGOS) | set(added)
-    problem = logo_set_problem(loaded, logos)
-    if problem:
-        failures.append(f"logo set: {problem}")
-    if added:
+        targeted = redirect_logos((root / "site/_redirects").read_text(encoding="utf-8"))
+    gate = load_pin_gate()
+    logos = set(gate.PAGE_LOGOS) | set(added)
+    kept = set(gate.KEPT_LOGOS) | set(kept_added)
+    for problem in (logo_set_problem(loaded, logos), kept_set_problem(targeted, kept)):
+        if problem:
+            failures.append(f"logo set: {problem}")
+    if sorted(gate.LOGOS) != sorted((*gate.PAGE_LOGOS, *gate.KEPT_LOGOS)) or len(set(gate.LOGOS)) != len(gate.LOGOS):
+        failures.append(f"logo set: the pin gate's LOGOS {sorted(gate.LOGOS)} is not its PAGE_LOGOS and its "
+                        "KEPT_LOGOS, each name once")
+    if added or kept_added:
         return 1
     reported: list[str] = []
     check_logo_set(reported, ("zz-added.svg",))
-    if not any("only in LOGOS: ['zz-added.svg']" in failure for failure in reported):
-        failures.append(f"logo set: check_logo_set() does not report a name added to LOGOS: {reported}")
-    if not loaded or not logos:
-        failures.append(f"logo set: the built pages load {sorted(loaded)} and the pin gate's LOGOS is {sorted(logos)}, "
-                        "so a logo cannot be dropped from each")
-        return 1
-    faults = (("a name added to LOGOS", loaded, logos | {"zz-added.svg"}),
-              ("a name dropped from LOGOS", loaded, logos - {min(logos)}),
-              ("a page that starts loading a logo outside LOGOS", loaded | {"zz-loaded.svg"}, logos),
+    if not any("only in PAGE_LOGOS: ['zz-added.svg']" in failure for failure in reported):
+        failures.append(f"logo set: check_logo_set() does not report a name added to PAGE_LOGOS: {reported}")
+    reported = []
+    check_logo_set(reported, (), ("zz-added.svg",))
+    if not any("only in KEPT_LOGOS: ['zz-added.svg']" in failure for failure in reported):
+        failures.append(f"logo set: check_logo_set() does not report a name added to KEPT_LOGOS: {reported}")
+    if not loaded or not logos or not targeted or not kept:
+        failures.append(f"logo set: the built pages load {sorted(loaded)}, the pin gate's PAGE_LOGOS is "
+                        f"{sorted(logos)}, the rules of site/_redirects send to {sorted(targeted)} and its KEPT_LOGOS "
+                        f"is {sorted(kept)}, so a logo cannot be dropped from each")
+        return 3
+    faults = (("a name added to PAGE_LOGOS", loaded, logos | {"zz-added.svg"}),
+              ("a name dropped from PAGE_LOGOS", loaded, logos - {min(logos)}),
+              ("a page that starts loading a logo outside PAGE_LOGOS", loaded | {"zz-loaded.svg"}, logos),
+              ("a page that loads a logo of KEPT_LOGOS again", loaded | {min(kept)}, logos),
               ("a page that stops loading a logo", loaded - {min(loaded)}, logos),
-              ("a page that loads another logo in place of 1 of LOGOS", (loaded - {min(loaded)}) | {"zz-loaded.svg"},
-               logos),
-              ("LOGOS with another name in place of 1 of its own", loaded, (logos - {min(logos)}) | {"zz-added.svg"}))
+              ("a page that loads another logo in place of 1 of PAGE_LOGOS",
+               (loaded - {min(loaded)}) | {"zz-loaded.svg"}, logos),
+              ("PAGE_LOGOS with another name in place of 1 of its own", loaded,
+               (logos - {min(logos)}) | {"zz-added.svg"}))
     for name, pages, listed in faults:
         if logo_set_problem(pages, listed) is None:
             failures.append(f"logo set: logo_set_problem() does not refuse {name}")
-    return 2 + len(faults)
+    kept_faults = (("a name added to KEPT_LOGOS", targeted, kept | {"zz-added.svg"}),
+                   ("a name dropped from KEPT_LOGOS", targeted, kept - {min(kept)}),
+                   ("a rule that starts sending to a logo outside KEPT_LOGOS", targeted | {"zz-sent.svg"}, kept),
+                   ("the rules that stop sending to a logo", targeted - {min(targeted)}, kept),
+                   ("the rules that send to another logo in place of 1 of KEPT_LOGOS",
+                    (targeted - {min(targeted)}) | {"zz-sent.svg"}, kept),
+                   ("KEPT_LOGOS with another name in place of 1 of its own", targeted,
+                    (kept - {min(kept)}) | {"zz-added.svg"}))
+    for name, rules, listed in kept_faults:
+        if kept_set_problem(rules, listed) is None:
+            failures.append(f"logo set: kept_set_problem() does not refuse {name}")
+    sample = "# /a /assets/baseline/logos/no.svg 301\n/a /assets/baseline/logos/x.svg 301\n\n/b /c 301\n/d\n"
+    if redirect_logos(sample) != {"x.svg"}:
+        failures.append(f"logo set: redirect_logos() reads {sorted(redirect_logos(sample))} from a sample whose only "
+                        "rule to a logo sends to x.svg")
+    return 5 + len(faults) + len(kept_faults)
 
 
 def check_version_literals(failures: list[str]) -> int:
@@ -8235,6 +8432,7 @@ def main() -> int:
     ran += check_stated_count(failures)
     ran += check_footer(failures)
     ran += check_favicon(failures)
+    ran += check_icons(failures)
     ran += check_logo_set(failures)
     ran += check_release_flip(failures)
     ran += check_release_placeholder(failures)

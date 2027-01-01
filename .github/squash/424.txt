@@ -1,0 +1,40 @@
+Show the new icons on the pages of the site (#424)
+
+The pages of the site now show the new icons. The 11 files lie in
+site/images/icons/ and site-src/site.json lists each in static_files.
+The head of each page has 3 tab icon lines, of 16, 32 and 48 pixels,
+and 1 touch icon line, in the place of the 2 lines that it had. Home
+shows the medal beside the headline and each other page shows it above
+the rail. The footer shows the 6 row pictures; VendorReplies keeps its
+line. The alt text of the medal is "A document with a check mark and a
+pen, the CleanLanguage mark". The addresses follow the base of the
+build.
+
+No old file changes. The copy of the template keeps its logos, and
+/favicon.ico and the redirects of /favicon.svg and /apple-touch-icon.png
+stay, for posts and other sites that load them. The link card and the
+icon of the skill and the plugin stay too. No date of a page changes,
+and neither does the sitemap: no visible word of a page changes.
+site/_headers gains no rule.
+
+tools/build-site.py writes the new lines and refuses a build into site/
+when static_files lacks 1 of the 11 icons. tools/test-build-site.py
+holds the 11 files by name and SHA-256, beside the bytes of
+favicon.ico: a changed, a missing and an added file in the folder each
+fail. The 2 digests of the verify page in VERIFY_PAGE_PINS and the
+digest of the licence page in LICENCE_PAGE_SHA256S are recorded anew,
+since the head, the rail and the footer of those pages now name the
+new icons; nothing else of their rendering changes.
+
+tools/check-install-page.py now reads /images/ as a folder that the
+install page loads from. It holds the 4 link lines of the head, each
+with its exact address, allows the 11 icons alone under /images/, and
+fails a redirect or a further header rule there. The outline of the
+install page names the medal. tools/test-install-page.py records the
+digest of the gate anew and gains rows for the icons.
+
+tools/check-baseline-pin.py splits its list of logos in 2. PAGE_LOGOS
+is the 1 logo that the pages load from the copy. KEPT_LOGOS is the 8
+that the copy keeps because a redirect of the site sends to each of
+them. tools/test-build-site.py holds both lists against the built pages
+and site/_redirects.

@@ -6,7 +6,7 @@
 . 1 h1
 . 2 "Install CleanLanguage"
 . 1 div class="rail"
-. 2 img class="rail-logo" src="/assets/baseline/logos/cleanlanguage.svg" alt="A document with a green check mark and a pen, the CleanLanguage mark"
+. 2 img class="rail-logo" src="/images/icons/cleanlanguage-medal.webp" alt="A document with a check mark and a pen, the CleanLanguage mark"
 . 1 p class="meta"
 . 2 "Add CleanLanguage to the AI assistant you already use, as a plugin or as a skill."
 . 1 ul class="boxes choices measure-full"

@@ -15,7 +15,7 @@ renders for it (the verify page fixtures carry that block), the refusal of a pag
 that mixes them, hides or moves the block, and the writer's round trip from the
 placeholder to a published checksum. They pin the writer's redirects of the
 22 logo files the site no longer serves: exactly those 22, none of them a logo
-the pages load (the pin gate's LOGOS), each sent to the logo of its own project
+of the copy (the pin gate's LOGOS), each sent to the logo of its own project
 in LOGOS, after every line the writer wrote before them. They also pin that
 every rule of the committed ``site/_redirects`` keeps the closed form that the
 docstring of RedirectHopTest states, and that no scanned file names an old
@@ -3532,13 +3532,13 @@ class WorkflowPathsTest(unittest.TestCase):
                     self.assertIn(f'      - "{relative}"\n', part)
 
 
-# The pin gate, whose LOGOS names the logos the pages load and the copy holds.
+# The pin gate, whose LOGOS names the logos that the copy holds.
 PIN_GATE_PATH = Path(__file__).resolve().parent / "check-baseline-pin.py"
 pin_gate_spec = importlib.util.spec_from_file_location("check_baseline_pin", PIN_GATE_PATH)
 pin_gate = importlib.util.module_from_spec(pin_gate_spec)
 pin_gate_spec.loader.exec_module(pin_gate)
 # The family keys whose logo files the site served at baseline 1.11.4 and stopped serving with the move to baseline
-# 1.13.0, whose copy holds only the logos the pages load: each served <key>-card.svg, -favicon.svg, -mono.svg and
+# 1.13.0, whose copy holds only the logos the pages loaded then: each served <key>-card.svg, -favicon.svg, -mono.svg and
 # -touch.png beside <key>.svg; cleanlanguage keeps its own favicon and touch icon.
 DROPPED_KEYS = ("aiqt", "auditthis", "grclibrary", "opfiles", "secureconfig")
 DROPPED_NAMES = ({f"{key}-{form}" for key in DROPPED_KEYS
@@ -3579,8 +3579,8 @@ FIXED_LINES = ("/claude/download {zip_url} 302\n"
 
 
 class DroppedLogoRedirectTest(unittest.TestCase):
-    """The writer's DROPPED_LOGOS: the 22 logo files the site no longer serves, each redirected to a logo the pages
-    load, and redirects_body() keeps the lines it wrote before them."""
+    """The writer's DROPPED_LOGOS: the 22 logo files the site no longer serves, each redirected to a logo of the
+    copy, and redirects_body() keeps the lines it wrote before them."""
 
     def test_the_constant_holds_exactly_the_22_dropped_logos(self):
         self.assertEqual(len(writer.DROPPED_LOGOS), 22)

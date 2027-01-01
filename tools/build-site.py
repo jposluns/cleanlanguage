@@ -660,7 +660,10 @@ Modes
 folder outside ``assets/baseline/``, on any file there that is neither
 generated nor listed in ``static_files`` (at ``site/`` only), on a listed static
 file that is missing, and on any internal link that does not resolve to a
-generated page, a generated anchor, a pinned baseline file or an allowlisted
+generated page, a generated anchor, a pinned baseline file, 1 of the site's
+icons (``icon_files()``: the 11 pictures under ``images/icons/`` that the
+pages load, which a build at ``site/`` refuses, exit 1, unless
+``static_files`` lists each) or an allowlisted
 root file. ``--check`` also refuses (exit 3, naming the path) the output
 folder, or any entry under it outside ``assets/baseline/``, that cannot be
 read with lstat or listed, that is a symbolic link (a broken one included),
@@ -1107,6 +1110,9 @@ ROOT_FILE = re.compile(r"(?:/[A-Za-z0-9._-]+)+")
 # The folder of the pinned baseline files under the output folder, as a page path would name it
 # (baseline_path_problem()).
 BASELINE_FOLDER = "assets/baseline/"
+# The folder of the site's icons under the output folder, and the sizes of the 3 tab icons in px (icon_files()).
+ICON_FOLDER = "images/icons/"
+TAB_ICON_SIZES = (16, 32, 48)
 # The verify page's download block in its source: steps 1 to 3, from the step 1 label to the end of the step 3 token
 # (verify_download_block()).
 VERIFY_SOURCE = SRC / "pages" / "verify.html"
@@ -2054,9 +2060,10 @@ def head(config: dict, page: dict, base: str, asset_tokens: dict, date: str | No
     lines.append(f"<title>{html.escape(title, quote=False)}</title>")
     if not draft and not page.get("noindex"):
         lines += promotion_metadata(config, page, page_date(page, date))
-    key = config["site_key"]
-    lines.append(f'<link rel="icon" href="{base}assets/baseline/logos/{key}-favicon.svg" type="image/svg+xml">')
-    lines.append(f'<link rel="apple-touch-icon" href="{base}assets/baseline/logos/{key}-touch.png">')
+    medal = f'{base}{ICON_FOLDER}{config["site_key"]}-medal'
+    for size in TAB_ICON_SIZES:
+        lines.append(f'<link rel="icon" href="{medal}-tab-{size}.png" type="image/png" sizes="{size}x{size}">')
+    lines.append(f'<link rel="apple-touch-icon" href="{medal}-touch.png">')
     lines.append(f'<script data-cfasync="false" src="{base}assets/baseline/scheme.js?v={asset_tokens["baseline"]}"></script>')
     for sheet in ("fonts.css", "palettes.css", "baseline.css"):
         lines.append(f'<link rel="stylesheet" href="{base}assets/baseline/{sheet}?v={asset_tokens["baseline"]}">')
@@ -2164,7 +2171,7 @@ def footer(config: dict, base: str) -> str:
         index = (start + offset) % SLICE_COUNT
         site = family[index]
         name = f'<span class="cname">{site["name"]}<span class="tld">.ai</span></span>'
-        image = f'<img src="{logos}/{site["key"]}.svg" alt="">'
+        image = f'<img src="{base}{ICON_FOLDER}{site["key"]}-medal-row.png" alt="">'
         if offset == 0:
             link = f'<a class="card" href="{base}" aria-current="page">{image}{name}<span class="vh"> (this site)</span></a>'
         else:
@@ -2204,7 +2211,7 @@ def rail(config: dict, page: dict, base: str, content: str) -> str:
     """The rail rail_pin() leaves room for at <!--rail-->: on a page with a list rail, 1 entry for each h2 with an id,
     as PageScan reads the source (PageScan.headings), so the rail reads the tags, attributes and end tags that other
     rules read from PageScan, such as placement_pin() (module docstring, "Page source grammar")."""
-    image = f'<img class="rail-logo" src="{base}assets/baseline/logos/{config["site_key"]}.svg" alt="{html.escape(config["logo_alt"])}">'
+    image = f'<img class="rail-logo" src="{base}{ICON_FOLDER}{config["site_key"]}-medal.webp" alt="{html.escape(config["logo_alt"])}">'
     if page.get("rail") != "list":
         return f'<div class="rail">{image}</div>'
     entries = source_shape(content, page["source"]).headings
@@ -3466,7 +3473,7 @@ def validate(page_html: str, page: dict, config: dict, base: str, vendor: Path |
         + r'assets/baseline/scheme\.js\?v=[0-9]+\.[0-9]+\.[0-9]+"></script>', page_html)}
     # Each script element that loads scheme.js, read with character references decoded and names in lower
     # case, so another spelling of a second load counts; PageScan refuses a tag that carries an attribute
-    # twice, and resolve_links refuses a root-relative src that names no generated, pinned or allowlisted
+    # twice, and resolve_links refuses a root-relative src that names no generated, pinned, icon or allowlisted
     # path, such as a percent-encoded one.
     scheme_loads = [at for at, src in scan.loads
                     if src.split("#", 1)[0].split("?", 1)[0] == base + "assets/baseline/scheme.js"]
@@ -3649,6 +3656,16 @@ def static_files(config: dict) -> list[str]:
         if name.startswith("/") or "" in parts or "." in parts or ".." in parts or name.startswith("assets/baseline/"):
             raise Unreadable(f"site-src/site.json static_files entry {name!r} is not a plain path under site/")
     return listed
+
+
+def icon_files(config: dict) -> list[str]:
+    """The icons that the pages load, as paths below the output folder: the site's own medal, its 3 tab icons and its
+    touch icon (head() and rail(); the hero of home.html names the medal itself), and the row picture of each of the
+    6 family sites (footer()). They are committed by hand, so at site/ build() requires each in static_files, where
+    --check requires the file; tools/test-build-site.py holds their names and bytes."""
+    medal = f'{ICON_FOLDER}{config["site_key"]}-medal'
+    own = [f"{medal}.webp", *(f"{medal}-tab-{size}.png" for size in TAB_ICON_SIZES), f"{medal}-touch.png"]
+    return own + [f'{ICON_FOLDER}{site["key"]}-medal-row.png' for site in config["family"]]
 
 
 def root_file_problem(entry: str) -> str | None:
@@ -3843,6 +3860,7 @@ def build(
                              "there")
     scans: dict[str, PageScan] = {}
     the_footer = footer(config, base)
+    config["icons"] = icon_files(config)
     for page in pages:
         fragment = read_text(root, SRC / "pages" / page["source"])
         # The source is read whole, as text: a reference is found wherever html.unescape() and the parser find one,
@@ -3889,15 +3907,19 @@ def build(
     clashes = sorted(set(statics) & set(outputs))
     if clashes:
         raise BuildError(f"site-src/site.json static_files names generated files {clashes}")
+    unlisted = [name for name in config["icons"] if name not in statics] if out == Path("site") else []
+    if unlisted:
+        raise BuildError(f"site-src/site.json static_files does not list {unlisted}, the icons that the pages load")
     config["static_files_in_out"] = statics
     resolve_links(root, out, base, config, outputs, scans)
     return out, outputs, config
 
 
 def resolve_links(root: Path, out: Path, base: str, config: dict, outputs: dict, scans: dict) -> None:
-    """Every internal link resolves to a generated page and anchor, a pinned baseline file or an allowlisted root
-    file. A target that root_allowlist names is held to the form of root_file_problem() here too, before the file
-    is read, so that no entry, however the list was given, resolves outside site/."""
+    """Every internal link resolves to a generated page and anchor, a pinned baseline file, 1 of the site's icons
+    (icon_files()) or an allowlisted root file. A target that root_allowlist names is held to the form of
+    root_file_problem() here too, before the file is read, so that no entry, however the list was given, resolves
+    outside site/."""
     ids_by_file = {}
     for path, scan in scans.items():
         ids_by_file[output_file(path)] = scan.live_ids
@@ -3932,6 +3954,8 @@ def resolve_links(root: Path, out: Path, base: str, config: dict, outputs: dict,
                 continue
             if name in config["pinned"]:
                 continue  # a pinned baseline file; tools/check-baseline-pin.py checks it on disk
+            if name in config["icons"]:
+                continue  # 1 of the site's icons; at site/ build() requires it in static_files
             problems.append(f"{path or 'index'}: {value} does not resolve inside {base}")
     if problems:
         raise BuildError("; ".join(problems))

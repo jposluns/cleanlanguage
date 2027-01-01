@@ -27,7 +27,8 @@ https://posluns.ca/baseline/SHA256SUMS, and refuses to copy unless:
    refuse, such as one with a carriage return in any line, is refused here too,
    and
 5. ``SHA256SUMS`` lists every logo in the gate's ``LOGOS`` under ``logos/``,
-   the logos the site's pages load, so the served files are never replaced
+   the logos the site's pages load or its redirects send to, so the served
+   files are never replaced
    by a version that lacks one; a version that lacks any is refused in 1
    line that names each one it lacks.
 
@@ -36,7 +37,8 @@ lists ("Adoption in a repository", step 2): the stylesheets, the fonts with
 their licence files, 4 of its 6 scripts (``rail.js`` from 1.3.0, ``scheme.js``
 from 1.6.0; this site leaves out ``matrix.js``, by the owner's decision, and
 ``select.js``, which no page loads: the gate's ``LEFT_OUT``), the
-logos that the site's pages load, which the gate's ``LOGOS`` names (from
+logos that the site's pages load or its redirects send to, which the gate's
+``LOGOS`` names (from
 1.12.2 the README's step 2 copies from ``logos/`` only those, where earlier
 versions copied ``logos/`` whole), the marks with ``marks/NOTICE.md``,
 ``LICENSE`` and ``NOTICE.md`` (never ``reference/`` or ``tools/``, and never a
@@ -340,8 +342,8 @@ def load_gate():
 
 def wanted(name: str, gate) -> bool:
     """Whether the version's file name is copied to the served copy folder: a top-level runtime or licence file in the
-    gate's TOP_FILES, a file under 1 of its WHOLE_FOLDERS, fonts/ and marks/, or a logo the site's pages load,
-    logos/<name> with name in the gate's LOGOS; never a top-level script in the gate's LEFT_OUT, and never a file
+    gate's TOP_FILES, a file under 1 of its WHOLE_FOLDERS, fonts/ and marks/, or a logo the site's pages load
+    or its redirects send to, logos/<name> with name in the gate's LOGOS; never a top-level script in the gate's LEFT_OUT, and never a file
     whose name ends in .ico in any letter case, in any folder. A file of a LEFT_OUT name under fonts/ or marks/ is
     copied."""
     if name.casefold().endswith(ICO) or name in gate.LEFT_OUT:
@@ -502,7 +504,7 @@ def main() -> int:
             die(1, f"SHA256SUMS does not list {tool_source}")
     missing_logos = [LOGO_FOLDER + name for name in gate.LOGOS if LOGO_FOLDER + name not in listed]
     if missing_logos:
-        die(1, f"SHA256SUMS does not list the logos the site's pages load (the gate's LOGOS): "
+        die(1, f"SHA256SUMS does not list the logos of the copy (the gate's LOGOS): "
                f"{', '.join(missing_logos)}")
     for name in DOCUMENTS:
         if name not in listed:
