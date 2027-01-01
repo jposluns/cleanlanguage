@@ -76,8 +76,8 @@
 <p class="lbl sec">How</p>
 <h2 id="how">How to verify</h2>
 <p class="lbl blk">Step 1</p>
-<p>Download the skill.</p>
-<div class="download"><p class="file"><a href="https://github.com/jposluns/cleanlanguage/releases/download/v1.0.20/cleanlanguage-1.0.20.zip" target="_blank" rel="noopener noreferrer">cleanlanguage-1.0.20.zip<span class="vh"> (opens in a new tab)</span></a></p><p class="lbl size">zip, version 1.0.20</p><p>The checksum for version 1.0.20 appears here after that version is published, once a separate site update adds it; compare the checksum of your file with it then.</p></div>
+<p>Download the skill. The published checksum is shown under the link.</p>
+<div class="download"><p class="file"><a href="https://github.com/jposluns/cleanlanguage/releases/download/v1.0.20/cleanlanguage-1.0.20.zip" target="_blank" rel="noopener noreferrer">cleanlanguage-1.0.20.zip<span class="vh"> (opens in a new tab)</span></a></p><p class="lbl size">zip, version 1.0.20, SHA-256</p><p>The published checksum for version 1.0.20 is:</p><code class="sum" id="published-checksum">b39405e7c17f688ea54d4501c0a089d203680f5dbbfb9a5c99f1fe0df8d1f701</code><p>The same value is in the <a href="https://github.com/jposluns/cleanlanguage/releases/download/v1.0.20/cleanlanguage-1.0.20.zip.sha256" target="_blank" rel="noopener noreferrer">published checksum file<span class="vh"> (opens in a new tab)</span></a>, if you would rather compare files than read.</p></div>
 <p class="lbl blk">Step 2</p>
 <p>Calculate the checksum of the file you downloaded. First open a terminal in your Downloads folder:</p>
 <ul><li>On Windows: open your Downloads folder in File Explorer, click the address bar, type <code>powershell</code>, and press Enter.</li><li>On macOS: press Command+Space, type <code>Terminal</code>, press Return, then type <code>cd Downloads</code> and press Return.</li></ul>
@@ -88,6 +88,9 @@
 <pre id="v-mac" class="hascopy"><button class="copy" type="button" data-copy="v-mac" hidden>Copy</button>shasum -a 256 cleanlanguage-1.0.20.zip</pre>
 <p class="lbl blk">Linux</p>
 <pre id="v-linux" class="hascopy"><button class="copy" type="button" data-copy="v-linux" hidden>Copy</button>sha256sum cleanlanguage-1.0.20.zip</pre>
+<p class="lbl blk">Step 3</p>
+<p>Compare the value your computer prints with the published checksum shown in step 1. Letter case does not matter: PowerShell prints the hash in upper case, while the published value is lower case, so compare the letters and digits and ignore the case. A match means your copy matches the published release.</p>
+<p>If the 2 differ, delete the file, download it again, and check once more. If the values still differ after a fresh download, do not install the file and <a href="https://github.com/jposluns/cleanlanguage/issues" target="_blank" rel="noopener noreferrer">report it on GitHub<span class="vh"> (opens in a new tab)</span></a>.</p>
 <p class="lbl sec">Plugin</p>
 <h2 id="plugin">The plugin</h2>
 <p>For Claude Code, the <a href="/install/#plugin">install page</a> gives the 2 lines that install the plugin.</p>

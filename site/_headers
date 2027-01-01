@@ -48,6 +48,28 @@
   X-Robots-Tag: noindex
   Cache-Control: public, max-age=31536000, immutable
 
+/downloads/cleanlanguage-1.0.20.zip
+  Content-Type: application/zip
+  Content-Disposition: attachment; filename="cleanlanguage-1.0.20.zip"
+  X-Robots-Tag: noindex
+  Cache-Control: public, max-age=31536000, immutable
+
+/downloads/cleanlanguage-1.0.20.zip.sha256
+  Content-Type: text/plain; charset=utf-8
+  X-Robots-Tag: noindex
+  Cache-Control: public, max-age=31536000, immutable
+
+/downloads/cleanlanguage-plugin-1.0.20.zip
+  Content-Type: application/zip
+  Content-Disposition: attachment; filename="cleanlanguage-plugin-1.0.20.zip"
+  X-Robots-Tag: noindex
+  Cache-Control: public, max-age=31536000, immutable
+
+/downloads/cleanlanguage-plugin-1.0.20.zip.sha256
+  Content-Type: text/plain; charset=utf-8
+  X-Robots-Tag: noindex
+  Cache-Control: public, max-age=31536000, immutable
+
 /downloads/SHA256SUMS
   Content-Type: text/plain; charset=utf-8
   X-Robots-Tag: noindex
