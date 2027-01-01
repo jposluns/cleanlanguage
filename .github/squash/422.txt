@@ -1,0 +1,73 @@
+Let a release go out 1 day before or after its date (#422)
+
+A release may now be first published on the UTC day that its Released
+line names, on the day before, or on the day after. A release 2 days
+off or more is refused as before. No file of the release changes and
+no Released line.
+
+tools/skill-release-date.py:
+- RELEASE_DAY_LIMIT is 1, and days_from_released counts the UTC
+  calendar days between the Released day and another day. The modes
+  --publish-window and --confirm-published are the only places that
+  hold 2 days to the limit, and both ask that function.
+- --publish-window admits an instant on each of the 3 days. The
+  margin of 10 minutes before UTC midnight stands only at the end of
+  the last admitted day: the day after the Released day, or
+  9999-12-31.
+- --confirm-published admits a published_at on each of the 3 days
+  and prints its day. Before, both modes admitted the Released day
+  alone.
+What stays: a missing, double or malformed line, a day that does not
+exist and a malformed instant end with the exit codes they had.
+tools/test-skill-release-date.py gains 4 tests, 98 from 94, and
+tools/test-skill-release-date-client.py gains 1, 49 from 48: a table
+of 36 instants, asked of both modes in the program and in the
+client; the constant; the count of days; and a test that both modes
+decide through the 1 function. Rows that refused the day before or
+the day after now refuse an instant 2 days off, or the last 10
+minutes of the day after.
+
+.github/workflows/release-skill.yml:
+- The determine step asks the client before anything is packaged:
+  publish-window with the clock for a new release, and
+  confirm-published with the published_at on a second run. A refusal
+  ends the step with exit 1. RELEASE_DATE is then the Released line
+  itself, so the packager and the dry run keep their code.
+- The window before the publication and the reading back admit the
+  same 3 days through the same 2 modes. No line of the workflow
+  compares 2 days.
+- With no Released line the step behaves as before: the clock day of
+  a new release, or the publication day, goes to the packager.
+tools/test-release-skill-workflow.py gains 10 tests, 179 from 169: a
+new release and a second run on the day before, the day, the day
+after and 2 days off on each side, in the step and in sequence; the
+margin at the end of the day after and its absence at the end of the
+2 days before it; a day that turns between the determine step and
+the window; a reading back 2 days off on each side; and a search of
+the workflow for a comparison of 2 days.
+
+tools/check-release-checksum-live.py asks confirm_published of the
+extractor after it reads the publication day, and fails only when the
+extractor refuses. Its contract gains that op and the outcome
+refused. A reply outside the contract or a program that fails still
+ends with exit 3, and a malformed value with exit 2.
+tools/test-release-checksum-live.py gains 3 tests, 260 from 257: the
+5 days around the Released day, replies that break the contract, and
+a program that fails.
+
+Comments alone change in tools/skill-release-date-client.py and
+tools/release-dry-run.sh.
+
+Run on the changed tree: the 4 test files above, whole, pass. On the
+tree before this change, the 4 test files of this change fail in 9
+tests of the extractor's file, 1 of the client's, 20 of the
+workflow's from 7 of its 18 classes, and 10 of the 31 date tests of
+the live check; each new test is among them. With the limit set to 2
+in the extractor, the rows that lie 2 days off fail in the
+extractor's file, in 4 classes of the workflow's and in the date
+tests of the live check; rows of the margin fail with a margin on
+every day and with none; rows of the day itself fail with a limit
+that refuses it.
+Not run: the 2 date tests of tools/test-release-package-dist.py,
+which need a git repository with a commit. That the packager and the
+dry run behave as before is inferred from their unchanged code.

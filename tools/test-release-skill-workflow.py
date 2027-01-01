@@ -201,7 +201,9 @@ WORKFLOW_CLIENT_MENTIONS = (
     '          baseline="$(python3 -I tools/skill-release-date-client.py baseline)" || prc=$?',
     '          released="$(python3 -I tools/skill-release-date-client.py extract-file cleanlanguage/skills/cleanlanguage/SKILL.md)" || rc=$?',
     '              requirement="$(python3 -I tools/skill-release-date-client.py requires-date "${VERSION}")" || rc=$?',
+    '                python3 -I tools/skill-release-date-client.py publish-window "${released}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >/dev/null || rc=$?',
     '              release_date="$(python3 -I tools/skill-release-date-client.py published-day "${published_at}")" || rc=$?',
+    '                python3 -I tools/skill-release-date-client.py confirm-published "${released}" "${published_at}" >/dev/null || rc=$?',
     '            python3 -I tools/skill-release-date-client.py publish-window "${RELEASE_DATE}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >/dev/null || rc=$?',
     '            python3 -I tools/skill-release-date-client.py confirm-published "${RELEASE_DATE}" "${published_at}" >/dev/null || rc=$?',
     '            baseline="$(python3 -I tools/skill-release-date-client.py baseline)" || prc=$?',
@@ -246,23 +248,26 @@ def notes_recovery(version: str, remote_tag: str = "", released: str = "2026-11-
     version that built COMMIT, with the tag on origin at remote_tag (empty
     when it is not on origin) and the Released date released (empty for an
     undated release). Each way it names works from that state: a re-run of
-    the refused run builds the same commit and cannot publish. It stops at
-    the notes check unless an earlier check stops it first, and for a dated
-    release on a later UTC day an earlier check stops it: the Released date
-    check, or, once the release is published on its Released day, the check
-    of the published release (ChainedRunTest runs these cases). So each way
+    the refused run builds the same commit and cannot publish. On a UTC day
+    that the Released line admits it stops at the notes check unless an
+    earlier check stops it first, and for a dated release on any other UTC
+    day, and once the release is published, an earlier check stops it: the
+    Released date check, or the check of the published release
+    (ChainedRunTest runs these cases). So each way
     releases a new commit on main under the same tag, and a tag that is on
     origin is first deleted or moved with the force input."""
     tag, notes = f"v{version}", f"release-notes/{version}.md"
     recover = (" To recover, first land a commit on main that adds the high-level notes for version"
                f" {version} as {notes}.")
     if released:
-        lines = [f"A re-run of this run builds the same commit {COMMIT} and cannot publish. On {released} (UTC) it"
-                 " stops at this notes check again unless an earlier check stops it first. On a later UTC day an"
-                 " earlier check stops it before this one: the Released date check, or, once the release is"
-                 f" published on {released}, the check of the published release." + recover,
-                 f"If you will publish on a UTC day other than {released}, re-stamp the Released line of SKILL.md"
-                 " and of the short skill (and the renderings) for that day in the same commit."]
+        lines = [f"A re-run of this run builds the same commit {COMMIT} and cannot publish. On a UTC day that its"
+                 f" Released line ({released}) admits it stops at this notes check again unless an earlier check"
+                 " stops it first. On any other UTC day, and once the release is published, an earlier check"
+                 " stops it before this one: the Released date check, or the check of the published release."
+                 + recover,
+                 f"If you will publish on a UTC day that the Released line ({released}) does not admit, re-stamp"
+                 " the Released line of SKILL.md and of the short skill (and the renderings) for that day in the"
+                 " same commit."]
     else:
         lines = [f"A re-run of this run builds the same commit {COMMIT} and stops at this notes check again unless"
                  " an earlier check stops it first." + recover]
@@ -1070,7 +1075,7 @@ BROKEN_MODES = {
 
 # What a step that still read the CLI would print for the broken copy.
 VERDICT_TEXTS = ("is malformed", "Could not read", "rejected the version", "unexpected answer",
-                 "not a usable UTC instant", "Refusing to publish", "IS PUBLISHED on a different UTC day")
+                 "not a usable UTC instant", "Refusing to publish", "Refusing to release", "IS PUBLISHED on")
 
 
 class WorkflowStepTest(unittest.TestCase):
@@ -1350,8 +1355,9 @@ IMMUTABILITY_CLAIM_ALLOWED = (
     " The live release checksum check compares a Released date with a publication day only for the"
     " version that cleanlanguage/skills/cleanlanguage/SKILL.md names in the checkout the check runs from,"
     " so it checks the date of ${RELEASE_TAG} only while that file names that version, and it reports a"
-    " mismatch whenever it compares the 2 days and finds them different (see the exit codes listed in the"
-    " module docstring of that check for its other outcomes).\" >" + chr(38) + "2",
+    " mismatch whenever it compares the 2 days and the Released line does not admit the publication day"
+    " (see the exit codes listed in the module docstring of that check for its other outcomes).\" >"
+    + chr(38) + "2",
     "echo \"Re-stamping the Released line cannot fix this: the published zip carries the Released line of the"
     " commit it was built from, and an immutable release cannot be republished. If the line at this commit"
     " was edited after the release, restore the value the published zip carries; otherwise the remedy is a"
@@ -1679,7 +1685,10 @@ BAD_READBACKS = (
     ("immutable missing", {"immutable": None}, "immutable field reads null"),
     ("immutable empty", {"immutable": ""}, "immutable field reads empty"),
     ("immutable unreadable", {"immutable": "FAIL"}, "immutable field could not be read back"),
-    ("wrong day", {"published_at": "2026-11-16T00:00:02Z"}, "IS PUBLISHED on a different UTC day"),
+    ("wrong day", {"published_at": "2026-11-17T00:00:02Z"},
+     "IS PUBLISHED on a UTC day that its Released line does not admit"),
+    ("wrong day, 2 days before", {"published_at": "2026-11-13T23:59:59Z"},
+     "IS PUBLISHED on a UTC day that its Released line does not admit"),
 )
 
 
@@ -1687,11 +1696,13 @@ class HarnessTest(WorkflowStepTest):
     """The harness itself is as strict as the runner."""
 
     def test_every_extractor_launch_goes_through_the_client(self):
-        # No step runs the extractor CLI; each of the 7 calls runs
-        # the client, isolated.
+        # No step runs the extractor CLI; each of the 9 calls runs
+        # the client, isolated. 2 of them are the day checks of the
+        # determine step: the clock of a new release and the published_at
+        # of an existing one, each against the Released line.
         self.assertNotIn(EXTRACTOR_NAME, "tools/skill-release-date-client.py")
         self.assertEqual(extractor_mentions(WORKFLOW_TEXT), list(WORKFLOW_MENTIONS))
-        self.assertEqual(WORKFLOW_TEXT.count("python3 -I tools/skill-release-date-client.py"), 7)
+        self.assertEqual(WORKFLOW_TEXT.count("python3 -I tools/skill-release-date-client.py"), 9)
         for probe in LAUNCH_PROBES:
             with self.subTest(probe=probe):
                 injected = WORKFLOW_TEXT + "".join("          " + line + "\n" for line in probe.split("\n"))
@@ -2357,33 +2368,74 @@ class PublishStepTest(WorkflowStepTest):
         self.assertEqual((self.state / "notes").read_text(encoding="utf-8"), NOTES_TEXT)
         self.assertNotIn("generate-notes", WORKFLOW_TEXT)
 
+    # The Released day of these cases is 2026-11-15, so the last day that it
+    # admits is 2026-11-16: the margin stands at the end of that day, and the
+    # first day after it is refused.
     def test_rollover_during_the_tag_push_is_refused_before_create(self):
-        self.set_state(clock="2026-11-15T23:45:00Z 2026-11-16T00:00:05Z")
+        self.set_state(clock="2026-11-16T23:45:00Z 2026-11-17T00:00:05Z")
         code, _out, err = self.run_step(PUBLISH)
         self.assertEqual(code, 1, err)
         calls = self.calls()
         self.assertTrue(any(is_push(c) for c in calls), calls)
         self.assertFalse(any(is_create(c) for c in calls), calls)
-        self.assertIn("the UTC day is now 2026-11-16", err)
+        self.assertIn("the UTC day is now 2026-11-17", err)
         self.assertIn("No release was created", err)
 
     def test_fewer_than_ten_minutes_left_is_refused_before_create(self):
-        self.set_state(clock="2026-11-15T23:45:00Z 2026-11-15T23:55:00Z")
+        self.set_state(clock="2026-11-16T23:45:00Z 2026-11-16T23:55:00Z")
         code, _out, err = self.run_step(PUBLISH)
         self.assertEqual(code, 1, err)
         self.assertFalse(any(is_create(c) for c in self.calls()))
-        self.assertIn("only 300 seconds remain in the UTC day 2026-11-15", err)
+        self.assertIn("only 300 seconds remain in the UTC day 2026-11-16", err)
         self.assertIn("skill-release-date: refusing to start publishing: only 300 seconds remain", err)
 
     def test_one_second_left_is_refused_in_the_singular(self):
-        self.set_state(clock="2026-11-15T23:59:59Z")
+        self.set_state(clock="2026-11-16T23:59:59Z")
         code, _out, err = self.run_step(PUBLISH)
         self.assertEqual(code, 1, err)
-        self.assertIn("only 1 second remains in the UTC day 2026-11-15", err)
+        self.assertIn("only 1 second remains in the UTC day 2026-11-16", err)
+
+    def test_the_window_admits_the_day_before_the_day_and_the_day_after(self):
+        # The window check of the publish step alone, at the first and the
+        # last second it admits on each of the 3 days and at the seconds
+        # next to them. The margin stands at the end of the day after the
+        # Released day only: the last second of the day before and of the
+        # day itself pass, and a creation that slips past that midnight
+        # lands on a day the line admits (the published_at of each row).
+        for label, clock, published_at, expected in (
+            ("2 days before, last second", "2026-11-13T23:59:59Z", "2026-11-13T23:59:59Z", 1),
+            ("1 day before, first second", "2026-11-14T00:00:00Z", "2026-11-14T00:00:03Z", 0),
+            ("1 day before, last second", "2026-11-14T23:59:59Z", "2026-11-15T00:00:02Z", 0),
+            ("the day, first second", "2026-11-15T00:00:00Z", "2026-11-15T00:00:03Z", 0),
+            ("the day, last second", "2026-11-15T23:59:59Z", "2026-11-16T00:00:02Z", 0),
+            ("1 day after, first second", "2026-11-16T00:00:00Z", "2026-11-16T00:00:03Z", 0),
+            ("1 day after, 600 seconds left", "2026-11-16T23:50:00Z", "2026-11-16T23:50:03Z", 0),
+            ("1 day after, 599 seconds left", "2026-11-16T23:50:01Z", "2026-11-16T23:50:04Z", 1),
+            ("2 days after, first second", "2026-11-17T00:00:00Z", "2026-11-17T00:00:03Z", 1),
+        ):
+            with self.subTest(label):
+                self.reset_calls()
+                self.set_state(clock=clock, published_at=published_at, local_tag=None, remote_tag=None,
+                               gh_writes=None)
+                shutil.rmtree(self.state / "published", ignore_errors=True)
+                code, out, err = self.run_step(PUBLISH)
+                self.assertEqual(code, expected, err)
+                calls = self.calls()
+                self.assertEqual(any(is_create(c) for c in calls), expected == 0, calls)
+                if expected == 0:
+                    self.assertIn("Release v1.0.15 was published on a UTC day that its Released line admits: "
+                                  f"Released 2026-11-15, published_at {published_at}.", out)
+                else:
+                    # The early window check refuses before any tag operation.
+                    self.assertFalse(any(is_tag_operation(c) for c in calls), calls)
+                    self.assertIn("Refusing to publish v1.0.15: its Released line (2026-11-15) would not admit "
+                                  "the UTC day the release is published (see the reason above). No release was "
+                                  "created.", err)
+                    self.assertNotIn("was published on", out)
 
     def test_refusal_names_the_recovery_for_both_paths(self):
         self.runner["GITHUB_EVENT_NAME"] = "push"
-        self.set_state(remote_tag=COMMIT, clock="2026-11-15T23:55:00Z")
+        self.set_state(remote_tag=COMMIT, clock="2026-11-16T23:55:00Z")
         code, _out, err = self.run_step(PUBLISH)
         self.assertEqual(code, 1, err)
         self.assertIn(VCS + " push origin --delete refs/tags/v1.0.15", err)
@@ -2394,26 +2446,63 @@ class PublishStepTest(WorkflowStepTest):
         self.assert_superseded_advice(err, 0)
 
     def test_readback_of_a_different_day_fails_loudly_naming_both_days(self):
+        # Published 2 days after the Released day: the clock was on the day
+        # after it, and the creation landed past the next midnight.
         self.runner["GITHUB_EVENT_NAME"] = "push"
-        self.set_state(remote_tag=COMMIT, published_at="2026-11-16T00:00:02Z")
+        self.set_state(remote_tag=COMMIT, published_at="2026-11-17T00:00:02Z")
         code, _out, err = self.run_step(PUBLISH)
         self.assertEqual(code, 1, err)
         self.assertTrue(any(is_create(c) for c in self.calls()))
-        self.assertIn("published on 2026-11-16", err)
+        self.assertIn("published on 2026-11-17", err)
         self.assertIn("names 2026-11-15", err)
-        self.assertIn("IS PUBLISHED on a different UTC day", err)
-        self.assertIn("skill-release-date: the release was published on 2026-11-16 (UTC; published_at "
-                      "2026-11-16T00:00:02Z), but its Released line names 2026-11-15", err)
+        self.assertIn("::error::Release v1.0.15 IS PUBLISHED on a UTC day that its Released line does not admit: "
+                      "Released 2026-11-15, published_at 2026-11-17T00:00:02Z (see the days above).", err)
+        self.assertIn("skill-release-date: the release was published on 2026-11-17 (UTC; published_at "
+                      "2026-11-17T00:00:02Z), but its Released line names 2026-11-15, more than 1 day away", err)
         self.assertIn("The live release checksum check compares a Released date with a publication day only for "
                       "the version that cleanlanguage/skills/cleanlanguage/SKILL.md names in the checkout the check "
                       "runs from, so it checks the date of v1.0.15 only while that file names that version, and it "
-                      "reports a mismatch whenever it compares the 2 days and finds them different (see the exit "
-                      "codes listed in the module docstring of that check for its other outcomes).",
+                      "reports a mismatch whenever it compares the 2 days and the Released line does not admit the "
+                      "publication day (see the exit codes listed in the module docstring of that check for its "
+                      "other outcomes).",
                       err)
+
+    def test_the_readback_admits_the_day_before_and_the_day_after_and_no_day_further(self):
+        # The first-publication readback against Released 2026-11-15, with
+        # the clock on that day: a published_at on the day before, on the
+        # day or on the day after ends the run green, and one 2 days off, on
+        # either side, fails it after the release was created.
+        for published_at, expected in (
+            ("2026-11-13T23:59:59Z", 1), ("2026-11-14T00:00:00Z", 0), ("2026-11-15T12:00:03Z", 0),
+            ("2026-11-16T23:59:59Z", 0), ("2026-11-17T00:00:00Z", 1),
+        ):
+            for event, remote_tag in (("workflow_dispatch", None), ("push", COMMIT)):
+                with self.subTest(published_at=published_at, event=event):
+                    self.reset_calls()
+                    self.runner["GITHUB_EVENT_NAME"] = event
+                    self.set_state(published_at=published_at, local_tag=None, remote_tag=remote_tag, gh_writes=None)
+                    shutil.rmtree(self.state / "published", ignore_errors=True)
+                    code, out, err = self.run_step(PUBLISH)
+                    self.assertEqual(code, expected, err)
+                    self.assertTrue(any(is_create(c) for c in self.calls()), self.calls())
+                    self.assertIn(f"First-publication readback: release v1.0.15 published_at {published_at}.", out)
+                    admitted = ("Release v1.0.15 was published on a UTC day that its Released line admits: "
+                                f"Released 2026-11-15, published_at {published_at}.")
+                    refused = ("::error::Release v1.0.15 IS PUBLISHED on a UTC day that its Released line does not "
+                               f"admit: Released 2026-11-15, published_at {published_at} (see the days above).")
+                    if expected == 0:
+                        self.assertIn(admitted, out)
+                        self.assertNotIn("IS PUBLISHED on", err)
+                        self.assert_superseded_advice(err, 0)
+                    else:
+                        self.assertNotIn("was published on", out)
+                        self.assertIn(refused, err)
+                        self.assertIn("more than 1 day away", err)
+                        self.assert_superseded_advice(err)
 
     def test_readback_mismatch_names_a_corrective_new_version_and_no_republish(self):
         # An immutable release cannot be republished.
-        self.set_state(published_at="2026-11-16T00:00:02Z")
+        self.set_state(published_at="2026-11-17T00:00:02Z")
         code, _out, err = self.run_step(PUBLISH)
         self.assertEqual(code, 1, err)
         self.assertIn("the remedy is a corrective new version", err)
@@ -2449,7 +2538,7 @@ class PublishStepTest(WorkflowStepTest):
                         self.assertIn(REMEDY_NOT_IMMUTABLE, err)
                         self.assertNotIn(REMEDY_UNREADABLE, err)
                         self.assert_superseded_advice(err)
-                    self.assertNotIn("the day its Released line names", out)
+                    self.assertNotIn("a UTC day that its Released line admits", out)
                     calls = self.calls()
                     self.assertLess(self.index_of(calls, is_create), self.index_of(calls, is_field_read("immutable")))
                     self.assertFalse(any(is_field_read("published_at")(c) for c in calls), calls)
@@ -2457,7 +2546,9 @@ class PublishStepTest(WorkflowStepTest):
     def undated(self):
         self.carried["RELEASE_DATED"] = "0"
         self.carried["RELEASE_DATE"] = ""
-        self.set_state(clock="2026-11-15T23:59:59Z", published_at="2026-11-16T00:00:02Z")
+        # A clock and a published_at that a dated release at the fixture
+        # Released day, 2026-11-15, would be refused on.
+        self.set_state(clock="2026-11-16T23:59:59Z", published_at="2026-11-17T00:00:02Z")
 
     def test_undated_release_checks_no_date_but_reads_back_immutability(self):
         # An undated release checks no date, but its first
@@ -2679,7 +2770,7 @@ class RerunTest(WorkflowStepTest):
                     self.reset_calls()
                     self.carried["RELEASE_DATED"] = "0"
                     self.carried["RELEASE_DATE"] = ""
-                    self.set_state(immutable=value, published_at="2026-11-16T00:00:02Z")
+                    self.set_state(immutable=value, published_at="2026-11-17T00:00:02Z")
                     self.rerun(event)
                     code, out, err = self.run_step(PUBLISH)
                     self.assertEqual(code, expected, err)
@@ -4584,7 +4675,8 @@ class DetermineStepTest(WorkflowStepTest):
         # line, and a published release. The determine step must not refuse
         # it with the day mismatch (the line is absent, not wrong); the
         # packager refuses the absent line. The mutant that drops the
-        # non-empty guard reads the absent line as a wrong day.
+        # non-empty guard asks the extractor to hold the publication day to
+        # an empty day, which it answers as malformed, so the step stops.
         self.skill("Version: 1.0.15  \nAuthor: x\n")
         self.set_state(status="200", published_at="2026-11-14T08:00:00Z")
         code, _out, err = self.run_step(DETERMINE)
@@ -4595,27 +4687,163 @@ class DetermineStepTest(WorkflowStepTest):
         self.assertEqual(code, 0, err)
         self.assertIn(["--tag", "v1.0.15", "--release-date", "2026-11-14"],
                       [c[1] for c in self.calls() if c[0] == "release-package.sh"])
-        guard = "[ -n \"${released}\" ] " + chr(38) + chr(38) + " "
+        guard = "if [ -n \"${released}\" ]; then"
         script = step_script(DETERMINE)
         self.assertEqual(script.count(guard), 1)
-        code, _out, err = self.run_step(DETERMINE, script.replace(guard, ""))
+        code, _out, err = self.run_step(DETERMINE, script.replace(guard, "if true; then"))
         self.assertEqual(code, 1, err)
-        self.assertIn("IS PUBLISHED on 2026-11-14", err)
+        self.assertIn("skill-release-date: not a bare YYYY-MM-DD date: ''", err)
+        self.assertIn("The Released line  or the published_at of v1.0.15 (2026-11-14T08:00:00Z) is malformed", err)
+        self.assertEqual(self.env_values(), {})
+
+    def test_a_new_release_with_no_released_line_reads_the_clock_day_alone(self):
+        # The same absent line, and no published release: there is no day to
+        # hold to the clock, so the step asks the extractor for no window and
+        # reads the clock for its day only, whatever that day is, and the
+        # packager refuses the absent line. The mutant that drops the empty
+        # guard holds the clock to an empty day, which stops the step.
+        self.skill("Version: 1.0.15  \nAuthor: x\n")
+        self.set_state(status="404", clock="2026-11-19T23:59:59Z")
+        code, _out, err = self.run_step(DETERMINE)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.env_values(), {"RELEASE_DATED": "1", "RELEASE_DATE": "2026-11-19"})
+        self.assertEqual([c[1] for c in self.calls() if is_date(c)], [["-u", "+%F"]])
+        guard = "if [ -z \"${released}\" ]; then"
+        script = step_script(DETERMINE)
+        self.assertEqual(script.count(guard), 1)
+        code, _out, err = self.run_step(DETERMINE, script.replace(guard, "if false; then"))
+        self.assertEqual(code, 1, err)
+        self.assertIn("skill-release-date: not a bare YYYY-MM-DD date: ''", err)
+        self.assertEqual(self.env_values(), {})
 
     def test_published_release_on_another_day_names_a_corrective_new_version(self):
         # The UTC day rolled over between the window check and
-        # publication, so published_at names the next day. The verifying run
+        # publication, past the last day that the Released line admits, so
+        # published_at names a day 2 days after it. The verifying run
         # must name the remedy, not the packager re-stamp advice, which would
         # lead back to this same run.
-        self.set_state(status="200", published_at="2026-11-16T00:00:02Z")
+        self.set_state(status="200", published_at="2026-11-17T00:00:02Z")
         code, _out, err = self.run_step(DETERMINE)
         self.assertEqual(code, 1, err)
-        self.assertIn("Release v1.0.15 IS PUBLISHED on 2026-11-16 (UTC, published_at 2026-11-16T00:00:02Z),"
+        self.assertIn("Release v1.0.15 IS PUBLISHED on 2026-11-17 (UTC, published_at 2026-11-17T00:00:02Z),"
                       " but the Released line at this commit names 2026-11-15.", err)
         self.assertIn(PUBLISHED_ON_ANOTHER_DAY, err)
         self.assert_superseded_advice(err)
         self.assertNotIn("dispatch this workflow", err)
         self.assertEqual(self.env_values(), {})
+
+    # The refusal of a new release whose Released line does not admit the
+    # UTC day now, for the fixture line 2026-11-15 and tag v1.0.15.
+    DETERMINE_REFUSAL = (
+        "Refusing to release v1.0.15: its Released line (2026-11-15) does not admit the UTC day now (see the"
+        " reason above). Nothing was packaged and no release was created.",
+        "A re-run of this run on a UTC day that the line admits passes this check. To release on another day,"
+        " first land a commit on main that re-stamps the Released line of SKILL.md and of the short skill (and"
+        " the renderings) for the UTC day you will publish on. The tag v1.0.15 may already be on origin: a tag"
+        " push started this run, or an earlier run pushed it. So then do 1 of these:",
+        "  - delete the remote tag if it is on origin (git push origin --delete refs/tags/v1.0.15) and release"
+        " again, either by pushing v1.0.15 at the new commit or by dispatching this workflow from main with tag"
+        " v1.0.15;",
+        "  - or dispatch this workflow from main with tag v1.0.15 and the force input; with no published"
+        " release, force only moves the unpublished tag to the new commit.",
+    )
+
+    def test_a_new_release_is_held_to_the_clock_before_anything_is_packaged(self):
+        # A new release (HTTP 404) with Released 2026-11-15: on the day
+        # before, on the day and on the day after, the expected date is the
+        # day the line names, whatever the clock day, so the packager holds
+        # the line at HEAD to it. 2 days off, on either side, and inside the
+        # margin at the end of the day after, the step refuses, writes
+        # nothing to GITHUB_ENV and names the re-stamp. No margin stands at
+        # the end of the day before or of the day itself. The clock is read
+        # once, as an instant.
+        for label, clock, reason in (
+            ("2 days before, last second", "2026-11-13T23:59:59Z",
+             "the UTC day is now 2026-11-13 (2026-11-13T23:59:59Z), more than 1 day from 2026-11-15"),
+            ("1 day before, first second", "2026-11-14T00:00:00Z", None),
+            ("1 day before, last second", "2026-11-14T23:59:59Z", None),
+            ("the day", "2026-11-15T10:00:00Z", None),
+            ("the day, last second", "2026-11-15T23:59:59Z", None),
+            ("1 day after, first second", "2026-11-16T00:00:00Z", None),
+            ("1 day after, 600 seconds left", "2026-11-16T23:50:00Z", None),
+            ("1 day after, 599 seconds left", "2026-11-16T23:50:01Z",
+             "only 599 seconds remain in the UTC day 2026-11-16 (2026-11-16T23:50:01Z)"),
+            ("1 day after, last second", "2026-11-16T23:59:59Z",
+             "only 1 second remains in the UTC day 2026-11-16 (2026-11-16T23:59:59Z)"),
+            ("2 days after, first second", "2026-11-17T00:00:00Z",
+             "the UTC day is now 2026-11-17 (2026-11-17T00:00:00Z), more than 1 day from 2026-11-15"),
+        ):
+            with self.subTest(label):
+                self.reset_calls()
+                self.set_state(status="404", clock=clock)
+                code, out, err = self.run_step(DETERMINE)
+                calls = self.calls()
+                self.assertEqual([c[1] for c in calls if is_date(c)], [["-u", "+%Y-%m-%dT%H:%M:%SZ"]])
+                self.assertFalse(any(is_mutation(c) for c in calls), calls)
+                if reason is None:
+                    self.assertEqual(code, 0, err)
+                    self.assertEqual(self.env_values(), {"RELEASE_DATED": "1", "RELEASE_DATE": "2026-11-15"})
+                    self.assertIn("Expected release date 2026-11-15 (UTC) for v1.0.15.", out)
+                    self.assertNotIn("Refusing to release", err)
+                else:
+                    self.assertEqual(code, 1, err)
+                    self.assertEqual(self.env_values(), {})
+                    self.assertNotIn("Expected release date", out)
+                    lines = err.splitlines()
+                    self.assertTrue(
+                        lines[0].startswith(f"skill-release-date: refusing to start publishing: {reason}"), err)
+                    self.assertEqual(tuple(lines[1:]), self.DETERMINE_REFUSAL)
+                    self.assert_superseded_advice(err, 0)
+
+    def test_a_second_run_is_held_to_published_at_before_anything_is_packaged(self):
+        # An existing release (HTTP 200) with Released 2026-11-15: published
+        # on the day before, on the day or on the day after, the expected
+        # date is the day the line names; published 2 days off, on either
+        # side, the step refuses and names the corrective new version. The
+        # clock is not read.
+        for published_at, published_day, admitted in (
+            ("2026-11-13T23:59:59Z", "2026-11-13", False),
+            ("2026-11-14T00:00:00Z", "2026-11-14", True),
+            ("2026-11-15T12:00:03Z", "2026-11-15", True),
+            ("2026-11-16T23:59:59Z", "2026-11-16", True),
+            ("2026-11-17T00:00:00Z", "2026-11-17", False),
+        ):
+            with self.subTest(published_at):
+                self.reset_calls()
+                self.set_state(status="200", published_at=published_at, clock="2026-11-30T12:00:00Z")
+                code, out, err = self.run_step(DETERMINE)
+                self.assertFalse(any(is_date(c) for c in self.calls()), self.calls())
+                if admitted:
+                    self.assertEqual(code, 0, err)
+                    self.assertEqual(self.env_values(), {"RELEASE_DATED": "1", "RELEASE_DATE": "2026-11-15"})
+                    self.assertNotIn("IS PUBLISHED on", err)
+                else:
+                    self.assertEqual(code, 1, err)
+                    self.assertEqual(self.env_values(), {})
+                    self.assertIn(f"skill-release-date: the release was published on {published_day} (UTC; "
+                                  f"published_at {published_at}), but its Released line names 2026-11-15, more "
+                                  "than 1 day away", err)
+                    self.assertIn(f"Release v1.0.15 IS PUBLISHED on {published_day} (UTC, published_at "
+                                  f"{published_at}), but the Released line at this commit names 2026-11-15.", err)
+                    self.assertIn(PUBLISHED_ON_ANOTHER_DAY, err)
+                    self.assert_superseded_advice(err)
+
+    def test_no_line_of_the_workflow_compares_two_days(self):
+        # The extractor alone holds 2 days to the limit: no step script
+        # compares the Released day with the clock day or the publication
+        # day in the shell, and the expected date is set from the Released
+        # line at exactly the 2 places that follow a verdict of the
+        # extractor. The 2 mutants restore the comparison that stood here.
+        equal = re.compile(r"\[\s+\"\$\{(released|release_date|RELEASE_DATE)\}\"\s+!?=\s+\"\$\{")
+        for name in MODELLED:
+            with self.subTest(name):
+                self.assertIsNone(equal.search(step_script(name)))
+        script = step_script(DETERMINE)
+        self.assertEqual(script.count("0) release_date=\"${released}\" ;;"), 2)
+        for mutant in ("if [ \"${released}\" != \"${release_date}\" ]; then exit 1; fi",
+                       "[ \"${RELEASE_DATE}\" = \"${today}\" ] || exit 1"):
+            with self.subTest(mutant=mutant):
+                self.assertIsNotNone(equal.search(script + mutant + "\n"))
 
     def test_broken_extractor_is_unavailable_not_malformed(self):
         (self.work / "tools" / "skill-release-date.py").write_text("def broken(:\n", encoding="utf-8")
@@ -4652,9 +4880,17 @@ class DetermineStepTest(WorkflowStepTest):
              "Version: 1.0.14  \nAuthor: x\n", "1.0.14", {"status": "404"}),
             ("release_day_from_published_at", "reading the published_at of v1.0.15",
              "Version: 1.0.15  \nReleased: 2026-11-15  \n", "1.0.15", {"status": "200"}),
+            ("publish_window", "checking the Released line against the UTC clock",
+             "Version: 1.0.15  \nReleased: 2026-11-15  \n", "1.0.15", {"status": "404"}),
+            ("confirm_published", "checking the published_at of v1.0.15 against the Released line",
+             "Version: 1.0.15  \nReleased: 2026-11-15  \n", "1.0.15", {"status": "200"}),
         )
         for op, what, skill, version, state in sites:
             for mode in BROKEN_MODES:
+                if mode == "refused" and op in ("publish_window", "confirm_published"):
+                    # A refusal is a reply of the 2 day checks, so it is a
+                    # verdict there, not a breach of the contract.
+                    continue
                 with self.subTest(op=op, mode=mode):
                     self.reset_calls()
                     self.skill(skill)
@@ -4734,7 +4970,7 @@ class InheritedErrexitStepTest(WorkflowStepTest):
                 self.assertEqual(code, 0, err)
             with self.subTest(label, case="the window refusal is named"):
                 self.reset_calls()
-                self.set_state(clock="2026-11-15T23:55:00Z")
+                self.set_state(clock="2026-11-16T23:55:00Z")
                 code, _out, err = self.run_step(PUBLISH, bash_options=options)
                 self.assertEqual(code, 1, err)
                 self.assertIn("Refusing to publish v1.0.15", err)
@@ -4854,7 +5090,7 @@ class ChainedRunTest(WorkflowStepTest):
     def test_rerun_in_sequence_stops_before_the_packager_on_another_day(self):
         # The determine step refuses, so the packager re-stamp
         # advice is never reached.
-        self.set_state(status="200", remote_tag=COMMIT, published_at="2026-11-16T00:00:02Z")
+        self.set_state(status="200", remote_tag=COMMIT, published_at="2026-11-17T00:00:02Z")
         results = self.chain()
         self.assertEqual([r[1] for r in results], [1], results)
         self.assertIn(PUBLISHED_ON_ANOTHER_DAY, results[0][3])
@@ -4870,37 +5106,181 @@ class ChainedRunTest(WorkflowStepTest):
         self.assertEqual(results[-1][3].count(SUPERSEDED_RELEASE_ADVICE), 1, results)
 
     def test_a_later_day_rerun_of_a_refused_run_stops_before_the_notes_check(self):
-        # The first line of the notes recovery: a re-run, on a later UTC day,
-        # of a run that the notes check refused (Released 2026-11-15, built
-        # COMMIT, no notes file) stops at an earlier check. While the release
-        # is not published, the determine step expects the later day, and
-        # the packager is asked to check the Released line against it (the
-        # real packager refuses a line that names another day; the fake here
-        # records the call). Once the recovery has published the release on
-        # the Released day from a new commit, the published-release branch of
-        # the publish step stops it; published on another day, the determine
+        # The first line of the notes recovery: a re-run, on a UTC day that
+        # the Released line does not admit, of a run that the notes check
+        # refused (Released 2026-11-15, built COMMIT, no notes file) stops
+        # at an earlier check. While the release is not published, the
+        # determine step refuses the day, here 2 days after the Released
+        # day, before the packager runs. Once the recovery has published
+        # the release on a day that the line admits from a new commit, the
+        # published-release branch of the publish step stops it, on any
+        # day; published on a day that the line does not admit, the determine
         # step does (test_rerun_in_sequence_stops_before_the_packager_on_another_day).
         self.notes("1.0.15", None)
-        self.set_state(status="404", clock="2026-11-16T12:00:00Z")
-        results = []
-        for name in (DETERMINE, PACKAGE):
-            code, out, err = self.run_step(name)
-            results.append((name, code, out, err))
-        self.assertEqual([r[1] for r in results], [0, 0], results)
-        self.assertEqual(self.carried["RELEASE_DATE"], "2026-11-16")
-        calls = self.calls()
-        package = self.index_of(calls, lambda c: c[0] == "release-package.sh")
-        self.assertEqual(calls[package][1], ["--tag", "v1.0.15", "--release-date", "2026-11-16"])
-        self.reset_calls()
-        self.carried = {"VERSION": "1.0.15"}
-        self.set_state(status="200", remote_tag=OTHER_COMMIT, published_at="2026-11-15T12:00:03Z",
-                       clock="2026-11-16T12:00:00Z")
+        self.set_state(status="404", clock="2026-11-17T12:00:00Z")
         results = self.chain()
-        self.assertEqual([r[1] for r in results], [0, 0, 1], results)
-        self.assertIn(f"Release v1.0.15 is already published, but its tag now resolves to {OTHER_COMMIT}, not"
-                      f" {COMMIT}.", results[-1][3])
-        self.assertNotIn(NOTES_REFUSAL, results[-1][3])
-        self.assertFalse(any(is_mutation(c) for c in self.calls()), self.calls())
+        self.assertEqual([r[1] for r in results], [1], results)
+        self.assertIn("the UTC day is now 2026-11-17 (2026-11-17T12:00:00Z), more than 1 day from 2026-11-15",
+                      results[0][3])
+        self.assertIn("Refusing to release v1.0.15", results[0][3])
+        self.assertNotIn("RELEASE_DATE", self.carried)
+        self.assertFalse(any(c[0] == "release-package.sh" for c in self.calls()), self.calls())
+        for published_at in ("2026-11-14T12:00:03Z", "2026-11-15T12:00:03Z", "2026-11-16T12:00:03Z"):
+            with self.subTest(published_at=published_at):
+                self.reset_calls()
+                self.carried = {"VERSION": "1.0.15"}
+                self.set_state(status="200", remote_tag=OTHER_COMMIT, published_at=published_at,
+                               clock="2026-11-17T12:00:00Z")
+                results = self.chain()
+                self.assertEqual([r[1] for r in results], [0, 0, 1], results)
+                self.assertIn(f"Release v1.0.15 is already published, but its tag now resolves to {OTHER_COMMIT},"
+                              f" not {COMMIT}.", results[-1][3])
+                self.assertNotIn(NOTES_REFUSAL, results[-1][3])
+                self.assertFalse(any(is_mutation(c) for c in self.calls()), self.calls())
+
+    def test_a_rerun_on_an_admitted_day_of_a_refused_run_stops_at_the_notes_check_again(self):
+        # The other half of that line: on the day before the Released day,
+        # on the day and on the day after, a re-run of the run that the
+        # notes check refused passes the date checks with the day the
+        # Released line names and stops at the notes check again, before
+        # any tag operation.
+        self.notes("1.0.15", None)
+        for clock in ("2026-11-14T12:00:00Z", "2026-11-15T12:00:00Z", "2026-11-16T12:00:00Z"):
+            with self.subTest(clock=clock):
+                self.reset_calls()
+                self.carried = {"VERSION": "1.0.15"}
+                self.set_state(status="404", clock=clock)
+                results = self.chain()
+                self.assertEqual([r[1] for r in results], [0, 0, 1], results)
+                self.assertEqual(self.carried["RELEASE_DATE"], "2026-11-15")
+                calls = self.calls()
+                package = self.index_of(calls, lambda c: c[0] == "release-package.sh")
+                self.assertEqual(calls[package][1], ["--tag", "v1.0.15", "--release-date", "2026-11-15"])
+                self.assertIn(NOTES_REFUSAL, results[-1][3])
+                self.assertFalse(any(is_mutation(c) for c in calls), calls)
+
+    def test_a_new_release_in_sequence_on_each_day_around_the_released_day(self):
+        # Released 2026-11-15, no release yet. On the day before, on the day
+        # and on the day after, the 3 steps end green: the packager is asked
+        # to hold the line at HEAD to the day it names, whatever the clock
+        # day, the release is created, and the readback accepts the
+        # published_at of that clock day. 2 days off, on either side, the
+        # determine step refuses before the packager runs and before any
+        # call that changes a tag or a release. At the end of the day after,
+        # the margin refuses in the same place, and at the end of the day
+        # before and of the day itself no margin stands, although the
+        # creation then lands on the next day.
+        for label, clock, published_at, exits in (
+            ("2 days before", "2026-11-13T12:00:00Z", "2026-11-13T12:00:03Z", [1]),
+            ("1 day before", "2026-11-14T12:00:00Z", "2026-11-14T12:00:03Z", [0, 0, 0]),
+            ("1 day before, last second", "2026-11-14T23:59:59Z", "2026-11-15T00:00:02Z", [0, 0, 0]),
+            ("the day", "2026-11-15T12:00:00Z", "2026-11-15T12:00:03Z", [0, 0, 0]),
+            ("the day, last second", "2026-11-15T23:59:59Z", "2026-11-16T00:00:02Z", [0, 0, 0]),
+            ("1 day after", "2026-11-16T12:00:00Z", "2026-11-16T12:00:03Z", [0, 0, 0]),
+            ("1 day after, 600 seconds left", "2026-11-16T23:50:00Z", "2026-11-16T23:50:03Z", [0, 0, 0]),
+            ("1 day after, 599 seconds left", "2026-11-16T23:50:01Z", "2026-11-16T23:50:04Z", [1]),
+            ("2 days after", "2026-11-17T12:00:00Z", "2026-11-17T12:00:03Z", [1]),
+        ):
+            with self.subTest(label):
+                self.reset_calls()
+                self.carried = {"VERSION": "1.0.15"}
+                self.set_state(status="404", clock=clock, published_at=published_at, local_tag=None,
+                               remote_tag=None, gh_writes=None)
+                shutil.rmtree(self.state / "published", ignore_errors=True)
+                results = self.chain()
+                self.assertEqual([r[1] for r in results], exits, results)
+                calls = self.calls()
+                packager = [c[1] for c in calls if c[0] == "release-package.sh"]
+                if exits == [1]:
+                    self.assertIn("Refusing to release v1.0.15", results[0][3])
+                    self.assertEqual(packager, [])
+                    self.assertFalse(any(is_mutation(c) for c in calls), calls)
+                    self.assertNotIn("RELEASE_DATE", self.carried)
+                else:
+                    self.assertEqual(self.carried["RELEASE_DATE"], "2026-11-15")
+                    self.assertEqual(packager, [["--tag", "v1.0.15", "--release-date", "2026-11-15"]])
+                    self.assertLess(self.index_of(calls, lambda c: c[0] == "release-package.sh"),
+                                    self.index_of(calls, is_create))
+                    self.assertIn(f"First-publication readback: release v1.0.15 published_at {published_at}.",
+                                  results[-1][2])
+                    self.assertIn("Release v1.0.15 was published on a UTC day that its Released line admits: "
+                                  f"Released 2026-11-15, published_at {published_at}.", results[-1][2])
+
+    def test_a_second_run_in_sequence_on_each_publication_day_around_the_released_day(self):
+        # Released 2026-11-15, and the release exists at this commit.
+        # Published on the day before, on the day or on the day after, a
+        # second run ends green on the asset verification and the same
+        # readback, on any later clock day, and changes nothing. Published 2
+        # days off, on either side, the determine step refuses it before
+        # the packager runs.
+        for published_at, exits in (
+            ("2026-11-13T23:59:59Z", [1]), ("2026-11-14T00:00:00Z", [0, 0, 0]), ("2026-11-15T12:00:03Z", [0, 0, 0]),
+            ("2026-11-16T23:59:59Z", [0, 0, 0]), ("2026-11-17T00:00:00Z", [1]),
+        ):
+            for event in RERUN_EVENTS:
+                with self.subTest(published_at=published_at, event=event):
+                    self.reset_calls()
+                    self.carried = {"VERSION": "1.0.15"}
+                    self.runner["GITHUB_EVENT_NAME"] = event
+                    self.set_state(status="200", remote_tag=COMMIT, published_at=published_at,
+                                   clock="2026-11-30T12:00:00Z")
+                    results = self.chain()
+                    self.assertEqual([r[1] for r in results], exits, results)
+                    calls = self.calls()
+                    self.assertFalse(any(is_mutation(c) for c in calls), calls)
+                    self.assertFalse(any(is_date(c) for c in calls), calls)
+                    if exits == [1]:
+                        self.assertIn(PUBLISHED_ON_ANOTHER_DAY, results[0][3])
+                        self.assertFalse(any(c[0] == "release-package.sh" for c in calls), calls)
+                    else:
+                        self.assertEqual(self.carried["RELEASE_DATE"], "2026-11-15")
+                        self.assertIn(["--tag", "v1.0.15", "--release-date", "2026-11-15"],
+                                      [c[1] for c in calls if c[0] == "release-package.sh"])
+                        self.assertIn(f"Re-run readback: release v1.0.15 published_at {published_at}.",
+                                      results[-1][2])
+                        self.assertIn("Release v1.0.15 was published on a UTC day that its Released line admits: "
+                                      f"Released 2026-11-15, published_at {published_at}.", results[-1][2])
+                        self.assertIn("kept its assets", results[-1][2])
+
+    def test_a_day_that_turns_between_the_determine_step_and_the_window(self):
+        # The determine step reads the clock once and each window check of
+        # the publish step reads it again, so the UTC day can turn between
+        # them. Each row: the 3 readings, the exits of the 3 steps, and
+        # whether the release is created. A turn onto a day that the
+        # Released line (2026-11-15) admits changes nothing: the expected
+        # date stays the day the line names. A turn past the last admitted
+        # day is refused by the window, before a tag operation when the
+        # early check reads it and after the tag push when only the binding
+        # check does, and never after the create call.
+        for label, clock, exits, created in (
+            ("from the day before onto the day", "2026-11-14T23:59:59Z 2026-11-15T00:00:01Z", [0, 0, 0], True),
+            ("from the day onto the day after", "2026-11-15T23:59:59Z 2026-11-16T00:00:01Z", [0, 0, 0], True),
+            ("onto the day after, between the 2 windows",
+             "2026-11-15T23:59:58Z 2026-11-15T23:59:59Z 2026-11-16T00:00:01Z", [0, 0, 0], True),
+            ("from the day after onto the day 2 days after", "2026-11-16T23:49:59Z 2026-11-17T00:00:01Z",
+             [0, 0, 1], False),
+            ("onto the day 2 days after, between the 2 windows",
+             "2026-11-16T23:49:58Z 2026-11-16T23:49:59Z 2026-11-17T00:00:01Z", [0, 0, 1], False),
+            ("into the margin of the day after", "2026-11-16T23:49:59Z 2026-11-16T23:50:01Z", [0, 0, 1], False),
+        ):
+            with self.subTest(label):
+                self.reset_calls()
+                self.carried = {"VERSION": "1.0.15"}
+                self.set_state(status="404", clock=clock, published_at=clock.split()[-1], local_tag=None,
+                               remote_tag=None, gh_writes=None)
+                shutil.rmtree(self.state / "published", ignore_errors=True)
+                results = self.chain()
+                self.assertEqual([r[1] for r in results], exits, results)
+                self.assertEqual(self.carried["RELEASE_DATE"], "2026-11-15")
+                calls = self.calls()
+                self.assertEqual([c[1] for c in calls if c[0] == "release-package.sh"],
+                                 [["--tag", "v1.0.15", "--release-date", "2026-11-15"]])
+                self.assertEqual(any(is_create(c) for c in calls), created, calls)
+                if not created:
+                    self.assertIn("Refusing to publish v1.0.15: its Released line (2026-11-15) would not admit",
+                                  results[-1][3])
+                    self.assertEqual(any(is_tag_operation(c) for c in calls), "between the 2 windows" in label,
+                                     calls)
 
     def test_verifying_a_published_release_needs_no_notes_file(self):
         # A dispatch at the tag of a published release, or a re-run of its

@@ -12,8 +12,12 @@ The field is one meta line, directly after the ``Version:`` line:
 
     Released: YYYY-MM-DD
 
-meaning the UTC calendar day on which the matching GitHub Release was first
-published. The rules, all enforced here so every caller agrees:
+naming the UTC calendar day of the matching GitHub Release. The release may
+be first published on that day or at most ``RELEASE_DAY_LIMIT`` UTC calendar
+days before or after it; ``days_from_released`` counts that distance, and
+``--publish-window`` and ``--confirm-published`` are the only modes that hold
+2 days to the limit, so no caller compares 2 days itself. The rules, all
+enforced here so every caller agrees:
 
   - A line looks like a ``Released:`` key when, once every Unicode format
     character (category ``Cf``, for example a zero-width space or a byte
@@ -60,14 +64,18 @@ Input modes:
   prints it.
   ``--published-day VALUE`` prints the UTC day of a release ``published_at``
   value; see ``release_day_from_published_at`` for the assumption it carries.
-  ``--publish-window EXPECTED NOW`` checks, immediately before a release is
-  created, that the UTC instant ``NOW`` (``YYYY-MM-DDTHH:MM:SSZ``, read from
-  the clock by the caller) falls on the day ``EXPECTED`` with at least
-  ``PUBLISH_MARGIN_SECONDS`` left before UTC midnight, and prints
+  ``--publish-window EXPECTED NOW`` checks, before a release is packaged and
+  again immediately before it is created, that the UTC instant ``NOW``
+  (``YYYY-MM-DDTHH:MM:SSZ``, read from the clock by the caller) falls on a
+  day at most ``RELEASE_DAY_LIMIT`` days from ``EXPECTED``, the day the
+  Released line names, and that on the last such day at least
+  ``PUBLISH_MARGIN_SECONDS`` are left before UTC midnight, and prints
   ``EXPECTED``; otherwise it refuses with exit 5.
   ``--confirm-published EXPECTED PUBLISHED_AT`` checks, after a release is
-  created, that its ``published_at`` falls on the day ``EXPECTED`` and prints
-  that day; a different day is refused with exit 5, naming both days.
+  created, that its ``published_at`` falls on a day at most
+  ``RELEASE_DAY_LIMIT`` days from ``EXPECTED`` and prints the day of
+  ``published_at``; a day further away is refused with exit 5, naming both
+  days.
   ``--json`` reads one JSON request object from stdin and prints one JSON
   reply object. Its callers are ``tools/check-release-checksum-live.py`` and
   ``tools/skill-release-date-client.py``, which every shell caller runs; each
@@ -101,7 +109,7 @@ Exit codes:
   2  usage error
   3  absent: no ``Released:`` line
   4  could not evaluate: the input file could not be read
-  5  refused: a well-formed value that names the wrong day
+  5  refused: a well-formed instant that the Released day does not admit
      (``--publish-window``, ``--confirm-published``)
   6  the extractor itself failed unexpectedly (an internal error); every
      caller reports this as the extractor failing, never as a content verdict
@@ -126,10 +134,20 @@ PROG = "skill-release-date"
 # when the skill version sorts above this and accepted absent at or below it.
 BASELINE_VERSION = "1.0.14"
 
+# A release may be first published at most this many UTC calendar days before
+# or after the day its Released line names. The count is in calendar days, not
+# in hours, so each admitted day is admitted whole. days_from_released counts
+# the distance, and publish_window_problem and confirm_published_verdict are
+# the only 2 places that hold it to this limit.
+RELEASE_DAY_LIMIT = 1
+
 # G3: the release workflow refuses to start publishing when fewer
-# than this many seconds remain in the UTC day, so the creation of the release
-# and its asset uploads cannot slip past midnight onto a later day than the
-# Released line names.
+# than this many seconds remain in the last UTC day that the Released line
+# admits (the day RELEASE_DAY_LIMIT days after the one it names, or
+# 9999-12-31, which has no next day), so the creation of the release and its
+# asset uploads cannot slip past that midnight onto a day the line does not
+# admit. On an earlier admitted day a slip past midnight lands on a day that
+# is admitted too, so no margin stands there.
 PUBLISH_MARGIN_SECONDS = 600
 
 # Any line that looks like the key, whatever its case, leading whitespace or
@@ -155,8 +173,8 @@ class Malformed(ValueError):
 
 
 class Refused(ValueError):
-    """A well-formed value that names the wrong day: exit 5 in the CLI, the
-    ``refused`` outcome under ``--json``. Not a ``Malformed``."""
+    """A well-formed instant that the Released day does not admit: exit 5 in
+    the CLI, the ``refused`` outcome under ``--json``. Not a ``Malformed``."""
 
 
 def looks_like_key(line: str) -> bool:
@@ -284,27 +302,49 @@ def parse_instant(value: str, what: str) -> datetime.datetime:
     return instant.replace(tzinfo=datetime.timezone.utc)
 
 
-def publish_window_problem(expected: str, now: datetime.datetime) -> str | None:
-    """Why publishing must not start at ``now`` for a release dated ``expected``.
+def days_from_released(released: str, day: str) -> int:
+    """How many UTC calendar days ``day`` lies after the day ``released``
+    that a Released line names; negative when it lies before it. Both are
+    days that ``parse_date`` accepts. The count is in day ordinals, so the
+    turn of a month or a year and a leap day count as any other day."""
+    return datetime.date.fromisoformat(day).toordinal() - datetime.date.fromisoformat(released).toordinal()
 
-    None when ``now`` falls on the UTC day ``expected`` with at least
-    ``PUBLISH_MARGIN_SECONDS`` left before the next UTC midnight."""
+
+def day_limit_text() -> str:
+    """RELEASE_DAY_LIMIT as the messages name it: ``1 day``, or ``N days``."""
+    return f"{RELEASE_DAY_LIMIT} day" + ("" if RELEASE_DAY_LIMIT == 1 else "s")
+
+
+def publish_window_problem(expected: str, now: datetime.datetime) -> str | None:
+    """Why publishing must not start at ``now`` for a release whose Released
+    line names ``expected``.
+
+    None when the UTC day of ``now`` is at most ``RELEASE_DAY_LIMIT`` days
+    from ``expected`` and, on the last such day, at least
+    ``PUBLISH_MARGIN_SECONDS`` are left before the next UTC midnight."""
     today = now.date().isoformat()
-    if today != expected:
+    distance = days_from_released(expected, today)
+    if abs(distance) > RELEASE_DAY_LIMIT:
         return (
-            f"the UTC day is now {today} ({now:%Y-%m-%dT%H:%M:%SZ}), not {expected}, "
-            f"the day the Released line names"
+            f"the UTC day is now {today} ({now:%Y-%m-%dT%H:%M:%SZ}), more than {day_limit_text()} "
+            f"from {expected}, the day the Released line names"
         )
+    # The margin stands only at the end of the last admitted day: the day
+    # RELEASE_DAY_LIMIT days after the Released day, or 9999-12-31, which
+    # has no next day. A slip past the midnight of an earlier admitted day
+    # lands on a day that is admitted too.
+    if distance < RELEASE_DAY_LIMIT and now.date() != datetime.date.max:
+        return None
     # Counted from the time of day, never from the next date, which does not
     # exist after 9999-12-31. Exact because parse_instant yields whole seconds.
     remaining = 86400 - (now.hour * 3600 + now.minute * 60 + now.second)
     if remaining < PUBLISH_MARGIN_SECONDS:
         left = "1 second remains" if remaining == 1 else f"{remaining} seconds remain"
         return (
-            f"only {left} in the UTC day {expected} "
+            f"only {left} in the UTC day {today} "
             f"({now:%Y-%m-%dT%H:%M:%SZ}); publishing is refused within "
-            f"{PUBLISH_MARGIN_SECONDS // 60} minutes of UTC midnight, so the release "
-            f"cannot land on a later day than its Released line names"
+            f"{PUBLISH_MARGIN_SECONDS // 60} minutes of the UTC midnight that ends the last day "
+            f"on which a release with Released: {expected} may be published"
         )
     return None
 
@@ -321,14 +361,15 @@ def publish_window_verdict(expected_text: str, now_text: str) -> str:
 
 
 def confirm_published_verdict(expected_text: str, published_at: str) -> str:
-    """Return the UTC day of ``published_at`` once it is ``expected_text``;
-    raise ``Malformed`` for a bad value and ``Refused`` for another day."""
+    """Return the UTC day of ``published_at`` once it is at most
+    ``RELEASE_DAY_LIMIT`` days from ``expected_text``; raise ``Malformed``
+    for a bad value and ``Refused`` for a day further away."""
     expected = parse_date(expected_text)
     day = release_day_from_published_at(published_at)
-    if day != expected:
+    if abs(days_from_released(expected, day)) > RELEASE_DAY_LIMIT:
         raise Refused(
             f"the release was published on {day} (UTC; published_at {published_at}), "
-            f"but its Released line names {expected}"
+            f"but its Released line names {expected}, more than {day_limit_text()} away"
         )
     return day
 
@@ -365,7 +406,8 @@ USAGE = (
 # The ops of the --json mode, named after the functions they run, each
 # with the exact keys of its request beside "op". parse_date,
 # publish_window and confirm_published serve the shell callers through
-# their client.
+# their client, and confirm_published also serves the live release checksum
+# check, which runs this file itself.
 JSON_REQUEST_KEYS = {
     "extract": ("arg",),
     "requires_release_date": ("arg",),
