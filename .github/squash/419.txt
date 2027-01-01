@@ -18,11 +18,13 @@ The release cut:
 - Version 1.0.20 with release date 2027-01-01 stands in both SKILL.md,
   both plugin manifests, the 4 instructions downloads, INSTALL.md,
   the pages install, verify and for-ai, and site-src/release.json,
-  with tag v1.0.20 and 64 zeros for the checksum until the release
-  is published. The hosted zips stay those of 1.0.19 until then.
+  with tag v1.0.20 and 64 zeros for the checksum until the later
+  change that brings the checksum and the new zips. The hosted zips
+  stay those of 1.0.19 until then.
   The tools also wrote site/_redirects, the sitemap, 3 page dates
   of site-src/site.json and the recorded hash of the skill source.
 - release-notes/1.0.20.md is new, and CHANGELOG.md gains its section.
+- INSTALL.md: download link, install command and short skill put right.
 - The flat zip comes with 1.0.21, not 1.0.20: in the 6 programs that
   carry the value, in the case of tools/test-release-links.py that
   pins it, and in README.md and site-src/README.md.
@@ -55,7 +57,7 @@ Run on the final state, on Linux, in scratch copies with commits:
   tools/build-portable-text.py --check, tools/build-site.py --check
   and tools/check-portable-text-sync.sh: each exits 0.
 - In tools/, each passes: test-checker-arguments.py, 5 tests;
-  test-plugin-updates.py, 39; test-check-standalone-skill.py, 104;
+  test-plugin-updates.py, 40; test-check-standalone-skill.py, 104;
   test-headers.py, 111; test-release-links.py, 297 in 3 runs;
   test-release-skill-workflow.py, 169; test-skill-release-date.py,
   94; test-release-checksum-live.py, 257; test-install-page.py;

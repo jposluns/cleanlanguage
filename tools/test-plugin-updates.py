@@ -32,7 +32,10 @@ tools/build-portable-text.py. These tests hold 4 things:
                 file lies in cleanlanguage/updates/ or a program lies
                 elsewhere under cleanlanguage/, and each table that the
                 check refuses, from 1 list of such tables; no git setting
-                of the host reaches the planted repository; and with the
+                of the host reaches the planted repository; a clone of it
+                that turns line ends on checkout, with the .gitattributes
+                of this checkout, holds the table and each of its files
+                byte for byte; and with the
                 lines reverted that keep the files out of the skill zip and
                 the flat zip, or that put them in the plugin zip, its checks
                 of the built archives refuse the build, the check for a
@@ -539,6 +542,13 @@ class SectionTest(unittest.TestCase):
                     self.skill.write_text(text.replace(first, fence + first), encoding="utf-8")
                     self.assert_stops("SKILL.md holds the heading of the section that this tool leaves out inside "
                                       "a code fence")
+        # A fence that opens on the first line after the front matter, before the first heading, and is
+        # never closed holds the section itself.
+        with self.subTest("a fence that opens before the first heading"):
+            self.assertTrue(self.source.startswith("---\n"))
+            self.skill.write_text(self.source.replace("\n---\n", "\n---\n```\n", 1), encoding="utf-8")
+            self.assert_stops("SKILL.md holds the heading of the section that this tool leaves out inside "
+                              "a code fence")
 
     def test_the_section_runs_to_the_next_heading_of_level_1_or_2_outside_a_code_fence(self):
         # Lines that stand in the section and do not end it: with each, the renderings keep their bytes.
@@ -549,6 +559,10 @@ class SectionTest(unittest.TestCase):
             "a heading in 4 backticks that 3 do not close": "````\n```\n## Not a heading\n````",
             "a heading in tildes that backticks do not close": "~~~\n```\n## Not a heading\n~~~",
             "a heading in a fence that is never closed": "```\n## Not a heading",
+            "a heading in a fence behind backticks that open none, since a backtick follows them":
+                "```a`b\n```\n## Not a heading\n```",
+            "a heading in a fence behind backticks with words and an empty line, which close none":
+                "```\n``` words\n\n## Not a heading\n```",
         }
         for label, lines in inside.items():
             with self.subTest(label):
@@ -783,6 +797,31 @@ class PackagerTest(Planted, unittest.TestCase):
             os.environ.update(HOME=str(home), GIT_CONFIG_SYSTEM=str(home / "system"))
             self.assertEqual(run(command, home, dict(os.environ)), (0, "false\ninput\ntrue\n", ""))
             self.assertEqual(run(command, home, self.env()), (1, "", ""))
+            # Each of the 3 settings of env() alone, in the environment of this process, and what git
+            # still reads with it: the system, or the 2 places of the user.
+            for name, left in (("HOME", "false\n"), ("GIT_CONFIG_GLOBAL", "false\n"),
+                               ("GIT_CONFIG_NOSYSTEM", "input\ntrue\n")):
+                with self.subTest(name=name):
+                    self.assertEqual(run(command, home, dict(os.environ, **{name: self.env()[name]})),
+                                     (0, left, ""))
+
+    def test_a_clone_that_turns_line_ends_keeps_each_byte_of_the_table_and_of_its_files(self):
+        """The .gitattributes of this checkout holds 1 line for the folder and 1 for the table. With
+        it, a clone that turns line ends on checkout (core.autocrlf=true) holds the table and each of
+        its files byte for byte; without the line of a file, each line feed of that file comes out
+        behind a carriage return."""
+        root = self.plant("line-ends",
+                          lambda root: shutil.copyfile(REPO / ".gitattributes", root / ".gitattributes"))
+        clone = Path(self.tmp.name) / "line-ends-clone"
+        code, out, err = run(["git", "clone", "-q", "-c", "core.autocrlf=true", str(root), str(clone)], root,
+                             self.env())
+        self.assertEqual(code, 0, out + err)
+        # The clone does turn line ends: a file that .gitattributes does not name gains carriage returns.
+        self.assertNotIn(b"\r", (REPO / "LICENSE").read_bytes())
+        self.assertIn(b"\r\n", (clone / "LICENSE").read_bytes())
+        for rel in [TABLE] + ["%s/%s" % (UPDATES, name) for name in self.names]:
+            with self.subTest(rel=rel):
+                self.assertEqual((clone / rel).read_bytes(), (REPO / rel).read_bytes())
 
     def test_the_files_in_the_skill_zip_are_refused_by_its_own_checks(self):
         """With the removal from the layout and the filter of the expected list reverted, the files of
