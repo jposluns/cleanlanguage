@@ -1,0 +1,33 @@
+Host the zips of release 1.0.20 and show its checksum (#421)
+
+Release v1.0.20 is published. This change records the SHA-256 of its
+skill zip, taken from the published file, in site-src/release.json. It
+hosts the published skill zip and plugin zip with their .sha256 files
+under site/downloads/, beside those of 1.0.19. SHA256SUMS, the short
+download links and the links to the latest zips now name 1.0.20, and
+site/_headers has a rule for each new file. The short link
+/download/checksum now leads to the .sha256 file of the release on
+GitHub; until this change it led to the one of 1.0.19 on the site.
+
+The install page shows the size of the zip and how to check the
+download. The verify page shows the checksum and the step that compares
+it.
+
+2 sentences of the disclosure page change, and with them its date in
+site-src/site.json, on the page and in the sitemap. The first now says
+that Cloudflare may set cookies and a session storage entry for its
+check for automated visitors. The second says that the site itself
+stores nothing until the reader presses the light and dark switch.
+
+The verify page names 1.0.20 as the release that the install command
+installs. That becomes true when the main branch of the marketplace
+repository names the commit of 1.0.20. So the site goes live only after
+a look at that branch. No check of this repository holds that order.
+From 1.0.21 on the sentence is to carry no number.
+
+tools/test-no-private-references.py gains the 2 new zips in its table
+of exempt files, each with its reason: in compressed data some bytes
+spell, by chance, what the test looks for, and 1 program in the plugin
+zip holds the 4 lines that the test already exempts in the tree. The
+reasons for the 2 zips of 1.0.19 now point to their .sha256 files,
+since SHA256SUMS lists the newest pair alone.
