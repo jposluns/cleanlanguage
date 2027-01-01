@@ -78,8 +78,25 @@
 #   tools/check-portable-text-sync.sh --update   Regenerate, verify, record the hash.
 #   tools/check-portable-text-sync.sh --update --force
 #                                                The same, without the question to git.
+# Any other argument, an empty one included, is refused with exit 2 and 1 line
+# on standard error that names it, before anything is read. The exit is 2 also
+# where that line cannot be written: with standard error closed, full or a
+# pipe that nothing reads.
+# A full pipe whose reader stays open makes it wait, as it makes each program.
 
 set -euo pipefail
+# An argument that this script does not know is refused here, before anything
+# is read. The line names the first such argument as the %q of printf writes
+# it, so it stays 1 line whatever the argument holds. The line is written in a
+# subshell that ignores SIGPIPE, and a write that fails there is passed over,
+# so no failed write changes the exit.
+refuse() {
+  (trap "" PIPE; printf 'check-portable-text-sync: unknown argument %q; the forms are no argument, --update, and --update --force\n' "$1" >&2) || :
+  exit 2
+}
+[ "$#" -lt 1 ] || [ "$1" = "--update" ] || refuse "$1"
+[ "$#" -lt 2 ] || [ "$2" = "--force" ] || refuse "$2"
+[ "$#" -lt 3 ] || refuse "$3"
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${repo_root}"
 

@@ -61,7 +61,8 @@ VERSION_PROBES = [(3, 13, 9, "final", 0), (3, 15, 0, "final", 0)]
 # attributes and calls it, fails the case. The probe installs the trap by rebinding these attributes in the gate's
 # own process, to catch a version guard placed too late by mistake. It makes no claim about a call made in any other
 # process, about a gate written to stop the trap (for example by rebinding os._exit or changing the trap), or about
-# any other file access.
+# any other file access. Before it runs the gate, the probe leaves the gate's path as the only word of sys.argv, as
+# in a run with no argument, since the gate refuses an argument.
 VERSION_PROBE = (
     "import __future__, _io, builtins, io, os, pathlib, platform, posix, re, sys, html.parser, xml.parsers.expat\n"
     "def trap(*args, **kwargs):\n"
@@ -76,7 +77,8 @@ VERSION_PROBE = (
     "posix.scandir = posix.listdir = posix.open = trap\n"
     "pathlib.Path.read_text = pathlib.Path.read_bytes = pathlib.Path.open = trap\n"
     "sys.version_info = tuple(int(part) if part.isdigit() else part for part in sys.argv[1].split())\n"
-    "exec(code, {'__name__': '__main__', '__file__': sys.argv[2], '__builtins__': builtins})\n"
+    "sys.argv = sys.argv[2:]\n"
+    "exec(code, {'__name__': '__main__', '__file__': sys.argv[0], '__builtins__': builtins})\n"
 )
 # Reads put before the version check in the gate's main(); the probe must stop each with exit 97.
 READ_MUTANTS = [

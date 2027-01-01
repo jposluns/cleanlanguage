@@ -42,8 +42,11 @@ boundary. It judges the palette only, not the rendered pages.
 Exit codes:
   0  the pin holds and every contrast check passes
   1  the pinned gate's digest differs, a site-palette.css exists, or a contrast check fails
-  2  the pinned gate reports a usage error
-  3  the pin, the pinned gate, site-src/site.json or the output root could not be read
+  2  an argument was given, which the check refuses before it reads any file
+     that it checks; or the pinned gate reports a usage error
+  3  the pin, the pinned gate, site-src/site.json or the output root could not be read; or the
+     Python is older than 3.11, which has no tomllib: the import ends the run before an
+     argument is refused, so an argument gives 3 there, not 2
 """
 
 from __future__ import annotations
@@ -156,4 +159,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        print(f"{sys.argv[0]}: unknown argument {sys.argv[1]!r}; this check takes no argument", file=sys.stderr)
+        sys.exit(2)
     sys.exit(main())

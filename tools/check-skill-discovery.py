@@ -56,6 +56,8 @@ case outside CI.
 Exit codes:
   0  the skills are discoverable and consistent
   1  an inconsistency, including a declared skill or file that is absent
+  2  an argument was given; the check takes none and refuses it before it
+     reads any file that it checks
   3  a required input could not be read or decoded
 """
 from __future__ import annotations
@@ -394,4 +396,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        print(f"{sys.argv[0]}: unknown argument {sys.argv[1]!r}; this check takes no argument", file=sys.stderr)
+        sys.exit(2)
     sys.exit(main())

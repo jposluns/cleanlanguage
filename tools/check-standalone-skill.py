@@ -110,6 +110,8 @@ tree at HEAD.
 Exit codes:
   0  the short skill passes every check
   1  1 or more checks failed
+  2  an argument was given; the check takes none and refuses it before it
+     reads any file that it checks
   3  an input could not be read (the short skill or a folder on its path, the
      full skill, or its references folder or a file of it), that folder lacks
      the shape that the pointer check needs, or an extractor could not be run
@@ -506,4 +508,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        print(f"{sys.argv[0]}: unknown argument {sys.argv[1]!r}; this check takes no argument", file=sys.stderr)
+        sys.exit(2)
     sys.exit(main())

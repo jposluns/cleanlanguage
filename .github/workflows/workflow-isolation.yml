@@ -42,7 +42,7 @@ name: Workflow launch isolation
 # path-filtered required check never reports on a pull request outside its
 # paths. The scan also reads the launch lines below.
 #
-# The tenth step runs GateTest of tools/test-gensrc-regenerate.py, which
+# The eleventh step runs GateTest of tools/test-gensrc-regenerate.py, which
 # checks the shape of gensrc-regenerate.yml and that its paths filters cover
 # the inputs that the test can name without running a command, the workflow
 # itself among them. gensrc-regenerate.yml runs the whole test, but a pull
@@ -73,6 +73,16 @@ name: Workflow launch isolation
 # here as well. release-dry-run.yml does not run the test, so this run and
 # the one in portable-text-sync.yml catch a filter, a changed time limit or
 # such a key there.
+#
+# The tenth step runs tools/test-checker-arguments.py, which starts each
+# tools/check-*.py and tools/check-*.sh, copied alone into an empty folder,
+# with words that it does not know. It fails unless the checker refuses them
+# with exit 2 and 1 line on standard error or, for the 6 checkers that read
+# their arguments today, does what its row in the test says, which is all
+# that those 6 are held to. The test finds the checkers by listing tools/,
+# so a new regular file with such a name is held to this from its first pull
+# request; a checker with another name, or behind a symbolic link, is not.
+# Its docstring says what it does not verify.
 
 on:
   pull_request:
@@ -121,6 +131,10 @@ jobs:
       - name: Run the parity run and the self-test of the guard of .fleetcheck.toml
         shell: bash
         run: python3 -I tools/test-fleetcheck-table.py
+
+      - name: Check that each checker in tools/ refuses an unknown argument or does what its row says
+        shell: bash
+        run: python3 -I tools/test-checker-arguments.py
 
       - name: Check the shape and the static paths of the generated-source regenerate workflow
         shell: bash

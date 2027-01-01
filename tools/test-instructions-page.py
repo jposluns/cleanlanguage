@@ -125,11 +125,12 @@ SUITE_TIMEOUT = 600
 PAGE = "site/for-ai/index.html"
 FILES = ["site/downloads/cleanlanguage-instructions.md", PAGE, "tools/check-inline-code.py"]
 BUTTON = '<button class="copy" type="button" data-copy="instructions-text" hidden>Copy</button>'
-# Runs the gate under a faked version tuple outside SUPPORTED_PYTHONS of tools/check-inline-code.py.
+# Runs the gate under a faked version tuple outside SUPPORTED_PYTHONS of tools/check-inline-code.py, with the gate's
+# path as the only word of sys.argv, as in a run with no argument, since the gate refuses an argument.
 VERSION_PROBE = (
     "import sys, runpy; "
     "sys.version_info = (3, 13, 9, 'final', 0); "
-    "runpy.run_path(sys.argv[1], run_name='__main__')"
+    "sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name='__main__')"
 )
 # The start of the gate's refusal under that version, in the words of tools/check-inline-code.py.
 VERSION_WORDS = "check-instructions-page: tools/check-inline-code.py runs only on Python "

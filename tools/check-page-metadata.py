@@ -103,6 +103,8 @@ move the added date, the adding commit's parent or the last change date.
 Exit codes:
   0  every page passed
   1  at least one page has a problem
+  2  an argument was given; the check takes none and refuses it before it
+     reads any file that it checks
   3  the check could not run: a shallow clone, whose history is
      incomplete; git could not be run, such as when it is not on PATH; a
      failed git call, such as git merge-base when ``PROTECTED_REF`` shares
@@ -128,6 +130,11 @@ import subprocess
 import sys
 import types
 from pathlib import Path
+
+# An argument is refused here, before the sibling modules below are read.
+if __name__ == "__main__" and len(sys.argv) > 1:
+    print(f"{sys.argv[0]}: unknown argument {sys.argv[1]!r}; this check takes no argument", file=sys.stderr)
+    sys.exit(2)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SITE_ROOT = REPO_ROOT / "site"

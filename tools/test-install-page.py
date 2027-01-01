@@ -615,7 +615,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "42bc7522011a68504383927b03bf52447e9deeeafb9eaea80482421002d85826"
+GATE_SHA256 = "179144916044e4ed4c8dbf2c2871a9d2b42d54fbfcc21f6e39db00c4d921df7e"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -1185,12 +1185,13 @@ SHEET_CASES = (
 )
 # Runs the gate under a faked version tuple outside SUPPORTED_PYTHONS, 1 on each side of 3.14: 3.13.3, the
 # Cloudflare Pages image default, and 3.15.0. Only the gate's own guard prints OWN_REFUSAL; the catch of
-# UnsupportedPython prints its line after the page is read.
+# UnsupportedPython prints its line after the page is read. The probe leaves the gate's path as the only word of
+# sys.argv, as in a run with no argument, since the gate refuses an argument.
 FAKED_VERSIONS = ((3, 13, 3), (3, 15, 0))
 VERSION_PROBE = (
     "import sys, runpy; "
     "sys.version_info = ({}, {}, {}, 'final', 0); "
-    "runpy.run_path(sys.argv[1], run_name='__main__')"
+    "sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name='__main__')"
 )
 OWN_REFUSAL = "check-install-page: runs only on Python 3.14, the version it is tested on; this is Python {}.{}"
 INLINE_GATE = "tools/check-inline-code.py"
