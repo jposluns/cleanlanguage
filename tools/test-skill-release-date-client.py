@@ -309,12 +309,6 @@ class ParityTest(unittest.TestCase):
                         self.assertIn(fragment, err)
                     self.assertParity((word, released, instant), (flag, released, instant))
 
-    def test_the_day_rule_table_is_the_table_of_the_extractor_test(self):
-        # RELEASE_DAY_CASES here and in tools/test-skill-release-date.py are
-        # 2 copies of 1 table: the same rows, in the same order.
-        other = _load("srd_test", REPO / "tools" / "test-skill-release-date.py")
-        self.assertEqual(RELEASE_DAY_CASES, other.RELEASE_DAY_CASES)
-
     def test_the_last_representable_day_is_a_verdict(self):
         # On 9999-12-31 the publish window gives a value or a
         # refusal (exit 15), never the unavailable exit 16.

@@ -19,8 +19,8 @@ tools/skill-release-date.py:
   alone.
 What stays: a missing, double or malformed line, a day that does not
 exist and a malformed instant end with the exit codes they had.
-tools/test-skill-release-date.py, 99 tests, and
-tools/test-skill-release-date-client.py, 50 tests, hold: a table of
+tools/test-skill-release-date.py, 100 tests, and
+tools/test-skill-release-date-client.py, 49 tests, hold: a table of
 38 instants, asked of both modes in the program and in the client,
 and a test that the 2 copies of the table are equal; the constant;
 the count of days; a test that both modes decide through the 1

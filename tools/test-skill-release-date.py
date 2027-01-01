@@ -746,6 +746,17 @@ class FunctionTest(unittest.TestCase):
         self.assertEqual(srd.RELEASE_DAY_LIMIT, 1)
         self.assertEqual(srd.day_limit_text(), "1 day")
 
+    def test_the_day_rule_table_is_the_table_of_the_client_test(self):
+        # RELEASE_DAY_CASES here and in tools/test-skill-release-date-client.py
+        # are 2 copies of 1 table: the same rows, in the same order. The
+        # comparison stands here, since that test may read only the files
+        # that .fleetcheck.toml lists for it.
+        path = REPO / "tools" / "test-skill-release-date-client.py"
+        other_spec = importlib.util.spec_from_file_location("srd_client_test", path)
+        other = importlib.util.module_from_spec(other_spec)
+        other_spec.loader.exec_module(other)
+        self.assertEqual(RELEASE_DAY_CASES, other.RELEASE_DAY_CASES)
+
     def test_days_from_released_counts_calendar_days(self):
         # The distance is signed, counts calendar days whatever the time of
         # day, and crosses a month, a year and a leap day as any other day.
