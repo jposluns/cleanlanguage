@@ -7,18 +7,17 @@ under site/downloads/, beside those of 1.0.19. SHA256SUMS, the short
 download links and the links to the latest zips now name 1.0.20, and
 site/_headers has a rule for each new file. The short link
 /download/checksum now leads to the .sha256 file of the release on
-GitHub; before the publication it led to the one of 1.0.19 on the site.
+GitHub; until this change it led to the one of 1.0.19 on the site.
 
 The install page shows the size of the zip and how to check the
 download. The verify page shows the checksum and the step that compares
-it. tools/set-release-links.py wrote the record, the links, the headers
-and these parts of the 2 pages. tools/generate-sitemap.py wrote the
-sitemap, in which the date of the disclosure page changes.
+it.
 
-2 sentences of the disclosure page change. The first now says that
-Cloudflare may set cookies and a session storage entry for its check
-for automated visitors. The second says that the site itself stores
-nothing until the reader presses the light and dark switch.
+2 sentences of the disclosure page change, and with them its date in
+site-src/site.json, on the page and in the sitemap. The first now says
+that Cloudflare may set cookies and a session storage entry for its
+check for automated visitors. The second says that the site itself
+stores nothing until the reader presses the light and dark switch.
 
 The verify page names 1.0.20 as the release that the install command
 installs. That becomes true when the main branch of the marketplace
