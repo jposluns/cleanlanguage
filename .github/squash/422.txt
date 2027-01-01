@@ -58,16 +58,14 @@ a program that fails.
 Comments alone change in tools/skill-release-date-client.py and
 tools/release-dry-run.sh.
 
-Run on the changed tree: the 4 test files above, whole, pass. On the
-tree before this change, the 4 test files of this change fail in 9
-tests of the extractor's file, 1 of the client's, 20 of the
-workflow's from 7 of its 18 classes, and 10 of the 31 date tests of
-the live check; each new test is among them. With the limit set to 2
-in the extractor, the rows that lie 2 days off fail in the
-extractor's file, in 4 classes of the workflow's and in the date
-tests of the live check; rows of the margin fail with a margin on
-every day and with none; rows of the day itself fail with a limit
-that refuses it.
-Not run: the 2 date tests of tools/test-release-package-dist.py,
-which need a git repository with a commit. That the packager and the
-dry run behave as before is inferred from their unchanged code.
+Run on the changed tree: the 4 test files above, whole, and the 2
+date tests of tools/test-release-package-dist.py pass. On the tree
+before this change, the 4 test files of this change fail in 9 tests
+of the extractor's file, 1 of the client's, 20 of the workflow's
+from 7 of its 18 classes, and 10 of the 31 date tests of the live
+check; each new test is among them. With the limit set to 2 in the
+extractor, the rows that lie 2 days off fail in the extractor's
+file, in 4 classes of the workflow's and in the date tests of the
+live check; rows of the margin fail with a margin on every day and
+with none; rows of the day itself fail with a limit that refuses
+it. The code of the packager and of the dry run does not change.
