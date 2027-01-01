@@ -633,7 +633,7 @@ class ConditionalPassTest(unittest.TestCase):
         self.assertNotIn("has no Released: line", out)
         self.assertNotIn("inconsistency", out)
 
-    def test_released_date_differing_from_published_day_fails(self):
+    def test_released_date_2_days_from_the_published_day_fails(self):
         self.fixtures(AHEAD, ZIP_SUM, AHEAD, "Released: 2026-11-15  ")
         self.published("2026-11-17T00:00:01Z")
         self.assertEqual(gate.main(), 1)
@@ -3737,6 +3737,29 @@ class ConditionalPassTest(unittest.TestCase):
                     self.assertEqual(result[0], ("exit", 3), result[1])
                     self.assertEqual(result[1].splitlines(), [self.unavailable(
                         f"printed more than {limit} bytes", "extract"
+                    )])
+                else:
+                    self.assertEqual(result, expected)
+
+    def test_the_stdout_bound_of_a_day_check_grows_with_both_of_its_values(self):
+        # The bound of a call with named values is RESULT_LIMIT plus 12 bytes
+        # for each character of each value, not of an arg alone: a reply to
+        # confirm_published of exactly that size is accepted and 1 byte more
+        # is refused, naming the bound.
+        valid = b'{"op": "confirm_published", "outcome": "value", "value": "2026-11-15"}'
+        limit = gate.RESULT_LIMIT + 12 * sum(len(value) for value in self.DAY_CHECK.values())
+        padded = valid + b" " * (limit - len(valid))
+        for label, output, expected in (
+            ("a reply of exactly the bound", padded, (("value", "2026-11-15"), "")),
+            ("a reply 1 byte over the bound", padded + b" ", None),
+        ):
+            with self.subTest(label):
+                self.fake_extractor(forging({"confirm_published": output}))
+                result = self.call_reports("confirm_published", **self.DAY_CHECK)
+                if expected is None:
+                    self.assertEqual(result[0], ("exit", 3), result[1])
+                    self.assertEqual(result[1].splitlines(), [self.unavailable(
+                        f"printed more than {limit} bytes", "confirm_published"
                     )])
                 else:
                     self.assertEqual(result, expected)

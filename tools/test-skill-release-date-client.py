@@ -165,6 +165,8 @@ RELEASE_DAY_CASES = (
     ("an instant that does not exist", "2027-01-01", "2027-02-29T12:00:00Z", "malformed", "malformed"),
     ("an empty day", "", "2027-01-01T12:00:00Z", "malformed", "malformed"),
     ("a malformed day", "2027-1-1", "2027-01-01T12:00:00Z", "malformed", "malformed"),
+    ("leap year, 2 days before 1 March", "2028-03-01", "2028-02-28T23:59:59Z", "far", "far"),
+    ("3 days after, first second", "2027-01-01", "2027-01-04T00:00:00Z", "far", "far"),
 )
 
 # Reads all of standard input, then fails the read.
@@ -306,6 +308,12 @@ class ParityTest(unittest.TestCase):
                             fragment = f"but its Released line names {released}, more than 1 day away"
                         self.assertIn(fragment, err)
                     self.assertParity((word, released, instant), (flag, released, instant))
+
+    def test_the_day_rule_table_is_the_table_of_the_extractor_test(self):
+        # RELEASE_DAY_CASES here and in tools/test-skill-release-date.py are
+        # 2 copies of 1 table: the same rows, in the same order.
+        other = _load("srd_test", REPO / "tools" / "test-skill-release-date.py")
+        self.assertEqual(RELEASE_DAY_CASES, other.RELEASE_DAY_CASES)
 
     def test_the_last_representable_day_is_a_verdict(self):
         # On 9999-12-31 the publish window gives a value or a

@@ -16,7 +16,11 @@ naming the UTC calendar day of the matching GitHub Release. The release may
 be first published on that day or at most ``RELEASE_DAY_LIMIT`` UTC calendar
 days before or after it; ``days_from_released`` counts that distance, and
 ``--publish-window`` and ``--confirm-published`` are the only modes that hold
-2 days to the limit, so no caller compares 2 days itself. The rules, all
+2 days to the limit. No other program holds 2 days to the limit; the packager
+compares the Released day with the day that it is given. The clock that
+decides is the UTC clock of the runner, read in the window check directly
+before the release is created, and after that the ``published_at`` that
+GitHub gives back for the release. The rules, all
 enforced here so every caller agrees:
 
   - A line looks like a ``Released:`` key when, once every Unicode format
@@ -321,7 +325,7 @@ def publish_window_problem(expected: str, now: datetime.datetime) -> str | None:
 
     None when the UTC day of ``now`` is at most ``RELEASE_DAY_LIMIT`` days
     from ``expected`` and, on the last such day, at least
-    ``PUBLISH_MARGIN_SECONDS`` are left before the next UTC midnight."""
+    ``PUBLISH_MARGIN_SECONDS`` are left of that UTC day."""
     today = now.date().isoformat()
     distance = days_from_released(expected, today)
     if abs(distance) > RELEASE_DAY_LIMIT:

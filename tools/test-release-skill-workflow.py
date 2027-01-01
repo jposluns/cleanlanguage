@@ -2428,9 +2428,8 @@ class PublishStepTest(WorkflowStepTest):
                 else:
                     # The early window check refuses before any tag operation.
                     self.assertFalse(any(is_tag_operation(c) for c in calls), calls)
-                    self.assertIn("Refusing to publish v1.0.15: its Released line (2026-11-15) would not admit "
-                                  "the UTC day the release is published (see the reason above). No release was "
-                                  "created.", err)
+                    self.assertIn("Refusing to publish v1.0.15 with its Released line (2026-11-15) at this UTC time "
+                                  "(see the reason above). No release was created.", err)
                     self.assertNotIn("was published on", out)
 
     def test_refusal_names_the_recovery_for_both_paths(self):
@@ -2517,6 +2516,43 @@ class PublishStepTest(WorkflowStepTest):
         self.assertIn("could not be read back", err)
         self.assertIn(REMEDY_UNREADABLE, err)
         self.assert_superseded_advice(err, 0)
+
+    def test_an_unusable_published_at_fails_the_first_publication_readback(self):
+        # A published_at that is no UTC instant is the malformed verdict of
+        # the reading back (exit 11): the run fails after the release was
+        # created and names the value, and never ends green.
+        for value in ("null", "2026-11-15T12:00:03"):
+            with self.subTest(value):
+                self.reset_calls()
+                self.set_state(published_at=value, local_tag=None, remote_tag=None, gh_writes=None)
+                shutil.rmtree(self.state / "published", ignore_errors=True)
+                code, out, err = self.run_step(PUBLISH)
+                self.assertEqual(code, 1, err)
+                self.assertTrue(any(is_create(c) for c in self.calls()), self.calls())
+                self.assertIn(f"::error::Release v1.0.15 is published, but its published_at ({value}) is not a "
+                              "usable UTC instant, so its publication day is unconfirmed against Released: "
+                              "2026-11-15.", err)
+                self.assertNotIn("unavailable or crashed", err)
+                self.assertNotIn("was published on", out)
+
+    def test_a_malformed_clock_reading_is_refused_before_create(self):
+        # A clock reading that is no UTC instant is the malformed verdict of
+        # the window check (exit 11), at the early check and at the binding
+        # one: the step stops, names the reading and creates no release.
+        for label, clock in (("the early check", "2026-11-15T12:00:00"),
+                             ("the binding check", "2026-11-15T12:00:00Z 2026-11-15T12:00:05")):
+            with self.subTest(label):
+                self.reset_calls()
+                self.set_state(clock=clock, local_tag=None, remote_tag=None, gh_writes=None)
+                shutil.rmtree(self.state / "published", ignore_errors=True)
+                code, _out, err = self.run_step(PUBLISH)
+                self.assertEqual(code, 1, err)
+                self.assertFalse(any(is_create(c) for c in self.calls()), self.calls())
+                self.assertIn("skill-release-date: the current instant is not a YYYY-MM-DDTHH:MM:SSZ instant: "
+                              + repr(clock.split()[-1]), err)
+                self.assertIn("The expected release date 2026-11-15 or the clock reading is malformed (see the "
+                              "error above).", err)
+                self.assertNotIn("unavailable or crashed", err)
 
     def test_a_release_that_is_not_immutable_fails(self):
         # With no pre-check, the first-publication readback is the only
@@ -4628,6 +4664,18 @@ class DetermineStepTest(WorkflowStepTest):
         self.assertIn("skill-release-date: published_at is not a YYYY-MM-DDTHH:MM:SSZ instant: " + repr("null"), err)
         self.assert_superseded_advice(err, 0)
 
+    def test_a_malformed_clock_reading_is_named_as_such(self):
+        # A clock reading that is no UTC instant is the malformed verdict of
+        # the window check (exit 11), never a crashed extractor.
+        self.set_state(status="404", clock="2026-11-15T12:00:00")
+        code, _out, err = self.run_step(DETERMINE)
+        self.assertEqual(code, 1, err)
+        self.assertIn("skill-release-date: the current instant is not a YYYY-MM-DDTHH:MM:SSZ instant: "
+                      + repr("2026-11-15T12:00:00"), err)
+        self.assertIn("The Released line 2026-11-15 or the clock reading is malformed (see the error above).", err)
+        self.assertNotIn("unavailable or crashed", err)
+        self.assertEqual(self.env_values(), {})
+
     def test_unreadable_published_at_names_the_verifying_dispatch(self):
         # Like the publish-step readback refusals, the refusal names
         # the next step.
@@ -4732,15 +4780,18 @@ class DetermineStepTest(WorkflowStepTest):
         self.assertNotIn("dispatch this workflow", err)
         self.assertEqual(self.env_values(), {})
 
-    # The refusal of a new release whose Released line does not admit the
-    # UTC day now, for the fixture line 2026-11-15 and tag v1.0.15.
+    # The refusal of a new release at an instant that the window check
+    # refuses, for the fixture line 2026-11-15 and tag v1.0.15. The reason
+    # stands on the line above it, so these lines are the same before the
+    # first admitted day, in the margin of the last one and after it.
     DETERMINE_REFUSAL = (
-        "Refusing to release v1.0.15: its Released line (2026-11-15) does not admit the UTC day now (see the"
-        " reason above). Nothing was packaged and no release was created.",
-        "A re-run of this run on a UTC day that the line admits passes this check. To release on another day,"
-        " first land a commit on main that re-stamps the Released line of SKILL.md and of the short skill (and"
-        " the renderings) for the UTC day you will publish on. The tag v1.0.15 may already be on origin: a tag"
-        " push started this run, or an earlier run pushed it. So then do 1 of these:",
+        "Refusing to release v1.0.15 with its Released line (2026-11-15) at this UTC time (see the reason"
+        " above). Nothing was packaged and no release was created.",
+        "A re-run of this run passes this check only if the reason above no longer holds then. To release"
+        " after the last UTC day that the line admits, first land a commit on main that re-stamps the Released"
+        " line of SKILL.md and of the short skill (and the renderings) for the UTC day you will publish on."
+        " The tag v1.0.15 may already be on origin: a tag push started this run, or an earlier run pushed it."
+        " So then do 1 of these:",
         "  - delete the remote tag if it is on origin (git push origin --delete refs/tags/v1.0.15) and release"
         " again, either by pushing v1.0.15 at the new commit or by dispatching this workflow from main with tag"
         " v1.0.15;",
@@ -4756,22 +4807,29 @@ class DetermineStepTest(WorkflowStepTest):
         # margin at the end of the day after, the step refuses, writes
         # nothing to GITHUB_ENV and names the re-stamp. No margin stands at
         # the end of the day before or of the day itself. The clock is read
-        # once, as an instant.
+        # once, as an instant. Each row gives the UTC clock itself, and the
+        # whole of stderr is held in each of the 3 situations that refuse:
+        # before the first admitted day, in the margin of the last one and
+        # after it.
+        far = ", more than 1 day from 2026-11-15, the day the Released line names"
+        margin = ("; publishing is refused within 10 minutes of the UTC midnight that ends the last day on which"
+                  " a release with Released: 2026-11-15 may be published")
         for label, clock, reason in (
             ("2 days before, last second", "2026-11-13T23:59:59Z",
-             "the UTC day is now 2026-11-13 (2026-11-13T23:59:59Z), more than 1 day from 2026-11-15"),
+             "the UTC day is now 2026-11-13 (2026-11-13T23:59:59Z)" + far),
             ("1 day before, first second", "2026-11-14T00:00:00Z", None),
             ("1 day before, last second", "2026-11-14T23:59:59Z", None),
             ("the day", "2026-11-15T10:00:00Z", None),
             ("the day, last second", "2026-11-15T23:59:59Z", None),
             ("1 day after, first second", "2026-11-16T00:00:00Z", None),
+            ("1 day after, 601 seconds left", "2026-11-16T23:49:59Z", None),
             ("1 day after, 600 seconds left", "2026-11-16T23:50:00Z", None),
             ("1 day after, 599 seconds left", "2026-11-16T23:50:01Z",
-             "only 599 seconds remain in the UTC day 2026-11-16 (2026-11-16T23:50:01Z)"),
+             "only 599 seconds remain in the UTC day 2026-11-16 (2026-11-16T23:50:01Z)" + margin),
             ("1 day after, last second", "2026-11-16T23:59:59Z",
-             "only 1 second remains in the UTC day 2026-11-16 (2026-11-16T23:59:59Z)"),
+             "only 1 second remains in the UTC day 2026-11-16 (2026-11-16T23:59:59Z)" + margin),
             ("2 days after, first second", "2026-11-17T00:00:00Z",
-             "the UTC day is now 2026-11-17 (2026-11-17T00:00:00Z), more than 1 day from 2026-11-15"),
+             "the UTC day is now 2026-11-17 (2026-11-17T00:00:00Z)" + far),
         ):
             with self.subTest(label):
                 self.reset_calls()
@@ -4789,10 +4847,10 @@ class DetermineStepTest(WorkflowStepTest):
                     self.assertEqual(code, 1, err)
                     self.assertEqual(self.env_values(), {})
                     self.assertNotIn("Expected release date", out)
-                    lines = err.splitlines()
-                    self.assertTrue(
-                        lines[0].startswith(f"skill-release-date: refusing to start publishing: {reason}"), err)
-                    self.assertEqual(tuple(lines[1:]), self.DETERMINE_REFUSAL)
+                    self.assertEqual(
+                        err,
+                        "\n".join((f"skill-release-date: refusing to start publishing: {reason}",
+                                   *self.DETERMINE_REFUSAL)) + "\n")
                     self.assert_superseded_advice(err, 0)
 
     def test_a_second_run_is_held_to_published_at_before_anything_is_packaged(self):
@@ -4828,22 +4886,58 @@ class DetermineStepTest(WorkflowStepTest):
                     self.assertIn(PUBLISHED_ON_ANOTHER_DAY, err)
                     self.assert_superseded_advice(err)
 
-    def test_no_line_of_the_workflow_compares_two_days(self):
-        # The extractor alone holds 2 days to the limit: no step script
-        # compares the Released day with the clock day or the publication
-        # day in the shell, and the expected date is set from the Released
-        # line at exactly the 2 places that follow a verdict of the
-        # extractor. The 2 mutants restore the comparison that stood here.
-        equal = re.compile(r"\[\s+\"\$\{(released|release_date|RELEASE_DATE)\}\"\s+!?=\s+\"\$\{")
+    def test_no_bracket_test_of_a_step_compares_a_day_variable(self):
+        # The extractor alone holds 2 days to the limit, and the expected
+        # date is set from the Released line at exactly the 2 places that
+        # follow a verdict of the extractor. This search reads 1 form and
+        # no other: a test that opens with a single or a double bracket,
+        # read up to its first closing bracket, in which released,
+        # release_date or RELEASE_DATE, written as $name or ${name} with or
+        # without double quotes, stands directly before or directly after
+        # 1 of the signs =, ==, !=, <, >, \< and \> or 1 of the words -eq,
+        # -ne, -lt, -le, -gt and -ge. A comparison made in
+        # any other way is not seen: by the test command, by case, in
+        # arithmetic, through another variable or an expansion that changes
+        # the value, or in a program that the step runs. The first 2 mutants
+        # restore the comparison that stood here; the others give the other
+        # order, the double brackets and each sign and word. The 4 lines
+        # after them are no comparison of a day and must not be taken for 1.
+        var = r"(?:released|release_date|RELEASE_DATE)"
+        day = r"\"?\$(?:\{" + var + r"\}|" + var + r"\b)\"?"
+        sign = r"(?:==|!=|=|\\?[<>]|-(?:eq|ne|lt|le|gt|ge))"
+        compares = re.compile(
+            r"\[\[?\s[^\]]*?(?:(?<=\s)" + day + r"\s+" + sign + r"\s|\s" + sign + r"\s+" + day + r"(?=\s))")
         for name in MODELLED:
             with self.subTest(name):
-                self.assertIsNone(equal.search(step_script(name)))
+                self.assertIsNone(compares.search(step_script(name)))
         script = step_script(DETERMINE)
         self.assertEqual(script.count("0) release_date=\"${released}\" ;;"), 2)
         for mutant in ("if [ \"${released}\" != \"${release_date}\" ]; then exit 1; fi",
-                       "[ \"${RELEASE_DATE}\" = \"${today}\" ] || exit 1"):
+                       "[ \"${RELEASE_DATE}\" = \"${today}\" ] || exit 1",
+                       "[ \"${today}\" = \"${RELEASE_DATE}\" ] || exit 1",
+                       "if [ \"${published_day}\" != \"${released}\" ]; then exit 1; fi",
+                       "[[ \"${released}\" == \"${published_day}\" ]] || exit 1",
+                       "[[ \"${published_day}\" == \"${released}\" ]] || exit 1",
+                       "[[ ${today} != ${RELEASE_DATE} ]] || exit 1",
+                       "[[ $release_date = $today ]] || exit 1",
+                       "[[ \"${RELEASE_DATE}\" < \"${today}\" ]] && exit 1",
+                       "[[ \"${today}\" > \"${RELEASE_DATE}\" ]] && exit 1",
+                       "[ \"${released}\" \\< \"${today}\" ] && exit 1",
+                       "[ \"${today}\" \\> \"${released}\" ] && exit 1",
+                       "[ \"${release_date}\" -eq \"${day_number}\" ] || exit 1",
+                       "[ \"${day_number}\" -ne \"${release_date}\" ] && exit 1",
+                       "[ \"${release_date}\" -lt \"${day_number}\" ] && exit 1",
+                       "[ \"${day_number}\" -le \"${release_date}\" ] || exit 1",
+                       "[[ \"${release_date}\" -gt \"${day_number}\" ]] && exit 1",
+                       "[[ \"${day_number}\" -ge \"${release_date}\" ]] || exit 1"):
             with self.subTest(mutant=mutant):
-                self.assertIsNotNone(equal.search(script + mutant + "\n"))
+                self.assertIsNotNone(compares.search(script + mutant + "\n"))
+        for line in ("if [ \"${RELEASE_DATED}\" = \"1\" ]; then",
+                     "if ! [[ \"${release_date}\" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then",
+                     "if [ -n \"${released}\" ]; then",
+                     "0) release_date=\"${released}\" ;;"):
+            with self.subTest(line=line):
+                self.assertIsNone(compares.search(line + "\n"))
 
     def test_broken_extractor_is_unavailable_not_malformed(self):
         (self.work / "tools" / "skill-release-date.py").write_text("def broken(:\n", encoding="utf-8")
@@ -5277,7 +5371,7 @@ class ChainedRunTest(WorkflowStepTest):
                                  [["--tag", "v1.0.15", "--release-date", "2026-11-15"]])
                 self.assertEqual(any(is_create(c) for c in calls), created, calls)
                 if not created:
-                    self.assertIn("Refusing to publish v1.0.15: its Released line (2026-11-15) would not admit",
+                    self.assertIn("Refusing to publish v1.0.15 with its Released line (2026-11-15) at this UTC time",
                                   results[-1][3])
                     self.assertEqual(any(is_tag_operation(c) for c in calls), "between the 2 windows" in label,
                                      calls)

@@ -232,6 +232,8 @@ RELEASE_DAY_CASES = (
     ("an instant that does not exist", "2027-01-01", "2027-02-29T12:00:00Z", "malformed", "malformed"),
     ("an empty day", "", "2027-01-01T12:00:00Z", "malformed", "malformed"),
     ("a malformed day", "2027-1-1", "2027-01-01T12:00:00Z", "malformed", "malformed"),
+    ("leap year, 2 days before 1 March", "2028-03-01", "2028-02-28T23:59:59Z", "far", "far"),
+    ("3 days after, first second", "2027-01-01", "2027-01-04T00:00:00Z", "far", "far"),
 )
 
 
@@ -539,6 +541,31 @@ class ExtractorCliTest(unittest.TestCase):
             with self.subTest(args):
                 self.assertEqual(run(None, "--publish-window", *args)[0], 1)
         self.assertEqual(run(None, "--publish-window", "2026-11-15")[0], 2)
+
+    def test_the_whole_text_of_the_window_check_at_the_edges_of_its_days(self):
+        # All that --publish-window prints for Released 2026-11-15, whose
+        # first admitted day is 2026-11-14 and whose last is 2026-11-16: at
+        # 23:49:59, 23:50:00 and 23:59:59 of the last day, and at 00:00:00
+        # of the first day, of a day between and of the day after the last
+        # one. Each instant is given as the NOW argument, in UTC, so the
+        # program and this test read no clock.
+        released = "2026-11-15"
+        passes = (0, released + "\n", "")
+        for now, expected in (
+            ("2026-11-16T23:49:59Z", passes),
+            ("2026-11-16T23:50:00Z", passes),
+            ("2026-11-16T23:59:59Z", (
+                5, "", "skill-release-date: refusing to start publishing: only 1 second remains in the UTC day "
+                "2026-11-16 (2026-11-16T23:59:59Z); publishing is refused within 10 minutes of the UTC midnight "
+                "that ends the last day on which a release with Released: 2026-11-15 may be published\n")),
+            ("2026-11-14T00:00:00Z", passes),
+            ("2026-11-15T00:00:00Z", passes),
+            ("2026-11-17T00:00:00Z", (
+                5, "", "skill-release-date: refusing to start publishing: the UTC day is now 2026-11-17 "
+                "(2026-11-17T00:00:00Z), more than 1 day from 2026-11-15, the day the Released line names\n")),
+        ):
+            with self.subTest(now):
+                self.assertEqual(run(None, "--publish-window", released, now), expected)
 
     def test_publish_window_on_the_last_representable_day(self):
         # The margin is counted without building the next date, so

@@ -19,13 +19,14 @@ tools/skill-release-date.py:
   alone.
 What stays: a missing, double or malformed line, a day that does not
 exist and a malformed instant end with the exit codes they had.
-tools/test-skill-release-date.py gains 4 tests, 98 from 94, and
-tools/test-skill-release-date-client.py gains 1, 49 from 48: a table
-of 36 instants, asked of both modes in the program and in the
-client; the constant; the count of days; and a test that both modes
-decide through the 1 function. Rows that refused the day before or
-the day after now refuse an instant 2 days off, or the last 10
-minutes of the day after.
+tools/test-skill-release-date.py, 99 tests, and
+tools/test-skill-release-date-client.py, 50 tests, hold: a table of
+38 instants, asked of both modes in the program and in the client,
+and a test that the 2 copies of the table are equal; the constant;
+the count of days; a test that both modes decide through the 1
+function; and all that the window check prints at the edges of the
+3 days. Rows that refused the day before or the day after now refuse
+an instant 2 days off, or the last 10 minutes of the day after.
 
 .github/workflows/release-skill.yml:
 - The determine step asks the client before anything is packaged:
@@ -33,39 +34,57 @@ minutes of the day after.
   confirm-published with the published_at on a second run. A refusal
   ends the step with exit 1. RELEASE_DATE is then the Released line
   itself, so the packager and the dry run keep their code.
+- A refusal of the window prints the reason of the program and then
+  only what holds for every reason. In the determine step: nothing
+  was packaged and no release was created; a run again passes the
+  check only if that reason no longer holds then; and a release
+  after the last admitted day needs a commit with a new Released
+  line first.
 - The window before the publication and the reading back admit the
   same 3 days through the same 2 modes. No line of the workflow
   compares 2 days.
 - With no Released line the step behaves as before: the clock day of
   a new release, or the publication day, goes to the packager.
-tools/test-release-skill-workflow.py gains 10 tests, 179 from 169: a
-new release and a second run on the day before, the day, the day
-after and 2 days off on each side, in the step and in sequence; the
-margin at the end of the day after and its absence at the end of the
-2 days before it; a day that turns between the determine step and
-the window; a reading back 2 days off on each side; and a search of
-the workflow for a comparison of 2 days.
+tools/test-release-skill-workflow.py, 182 tests, holds: a new release
+and a second run on the day before, the day, the day after and 2
+days off on each side, in the step and in sequence; the margin at
+the end of the day after and its absence at the end of the 2 days
+before it; the whole text of the refusal before the first admitted
+day, in the margin of the last one and after it; a day that turns
+between the determine step and the window; a reading back 2 days off
+on each side; a malformed clock reading in both steps and an
+unusable published_at at the reading back; and a search of the step
+scripts for a test in single or double brackets that compares a day
+variable, in either order, which reads no other form.
 
 tools/check-release-checksum-live.py asks confirm_published of the
 extractor after it reads the publication day, and fails only when the
 extractor refuses. Its contract gains that op and the outcome
 refused. A reply outside the contract or a program that fails still
 ends with exit 3, and a malformed value with exit 2.
-tools/test-release-checksum-live.py gains 3 tests, 260 from 257: the
-5 days around the Released day, replies that break the contract, and
-a program that fails.
+tools/test-release-checksum-live.py, 261 tests, holds: the 5 days
+around the Released day, replies that break the contract, a program
+that fails, and the bound on a reply to the day check, which grows
+with both of its values.
 
 Comments alone change in tools/skill-release-date-client.py and
 tools/release-dry-run.sh.
 
 Run on the changed tree: the 4 test files above, whole, and the 2
-date tests of tools/test-release-package-dist.py pass. On the tree
-before this change, the 4 test files of this change fail in 9 tests
-of the extractor's file, 1 of the client's, 20 of the workflow's
-from 7 of its 18 classes, and 10 of the 31 date tests of the live
-check; each new test is among them. With the limit set to 2 in the
-extractor, the rows that lie 2 days off fail in the extractor's
-file, in 4 classes of the workflow's and in the date tests of the
-live check; rows of the margin fail with a margin on every day and
-with none; rows of the day itself fail with a limit that refuses
-it. The code of the packager and of the dry run does not change.
+date tests of tools/test-release-package-dist.py pass. Run with a
+fault in the extractor: with the limit set to 2, rows that lie 2
+days off fail in each of the 4 files; with the limit set to 0, so
+that the Released day alone is admitted, rows of the day before and
+of the day after fail in each of the 4 files; rows of the margin
+fail with a margin on every day and with none; rows of the day
+itself fail with a limit that refuses it. Each of these tests fails
+with the fault that it was made for and passes without it: a
+malformed verdict of the window check that the determine step
+reports as a failed program, or that passes the window of the
+publish step; an unusable published_at that ends the reading back
+green; a bound that counts 1 value of the day check alone; a reading
+back that admits 2028-02-28 for Released 2028-03-01; a window that
+admits the first second of the third day after; the former text of
+the refusal; a comparison in double brackets with the names in the
+other order; and a row that differs between the 2 tables. The code
+of the packager and of the dry run does not change.
