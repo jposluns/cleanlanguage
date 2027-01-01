@@ -31,9 +31,9 @@ tools/build-portable-text.py. These tests hold 4 things:
                 byte, is missing or has git mode 100755, in which a further
                 file lies in cleanlanguage/updates/ or a program lies
                 elsewhere under cleanlanguage/, and each table that the
-                check refuses, from 1 list of such tables; no git setting
-                and no attributes file of the host reaches the planted
-                repository; a clone of it
+                check refuses, from 1 list of such tables; no git setting,
+                no attributes file and no template of the host reaches the
+                planted repository; a clone of it
                 that turns line ends on checkout, with the .gitattributes
                 of this checkout, holds the table and each of its files
                 byte for byte; and with the
@@ -575,10 +575,11 @@ class SectionTest(unittest.TestCase):
                                       encoding="utf-8")
                 self.assertEqual(self.build("--check"), (0, "", ""))
         # A heading of level 1 or 2 after the section ends it: the build holds that heading and its text.
-        for heading in ("# Afterword", "## Afterword"):
-            with self.subTest(heading=heading):
+        # So does 1 behind a fence in the section that a run of equal length closed.
+        for fence, heading in (("", "# Afterword"), ("", "## Afterword"), ("\n```\nwords\n```\n", "## Afterword")):
+            with self.subTest(fence=fence, heading=heading):
                 kept = "\n" + heading + "\n\nKept words.\n"
-                self.skill.write_text(self.source + kept, encoding="utf-8")
+                self.skill.write_text(self.source + fence + kept, encoding="utf-8")
                 code, out, err = self.build()
                 self.assertEqual((code, err), (0, ""), out)
                 written = (self.downloads / RENDERINGS[0]).read_text(encoding="utf-8")
@@ -640,13 +641,17 @@ class Planted:
         """The environment of each git and of the packager: no GIT_ variable of the caller, and no git
         setting and no attributes file of the host, neither of its user, whose home is an empty made-up
         folder here and whose XDG_CONFIG_HOME is not passed on, nor of its system, whose attributes file
-        GIT_ATTR_NOSYSTEM switches off."""
+        GIT_ATTR_NOSYSTEM switches off; and no template of the host, since GIT_TEMPLATE_DIR names an
+        empty made-up folder here, from which init and clone copy nothing into a new repository."""
         env = {key: value for key, value in os.environ.items()
                if not key.startswith("GIT_") and key not in SHELL_VARIABLES and key != "XDG_CONFIG_HOME"}
         env["TMPDIR"] = self.tmp.name
         home = Path(self.tmp.name) / "empty-home"
         home.mkdir(exist_ok=True)
-        env.update(HOME=str(home), GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_ATTR_NOSYSTEM="1")
+        template = Path(self.tmp.name) / "empty-template"
+        template.mkdir(exist_ok=True)
+        env.update(HOME=str(home), GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_ATTR_NOSYSTEM="1",
+                   GIT_TEMPLATE_DIR=str(template))
         return env
 
     def package(self, root: Path, edits: tuple = (), latch: str = None) -> tuple:
@@ -795,7 +800,11 @@ class PackagerTest(Planted, unittest.TestCase):
         git 2.32 or later, for GIT_CONFIG_GLOBAL. Nor does it read an attributes file of the host: git
         var names that of the system, and names none under env(); a made-up one of the user, in the
         folder that XDG_CONFIG_HOME names, marks each path, and a git that takes env() reads no mark.
-        The rows of git var need a git that knows GIT_ATTR_SYSTEM."""
+        The rows of git var need a git that knows GIT_ATTR_SYSTEM. Nor does a template reach it: the
+        environment of this process names a made-up template folder with info/attributes, and a
+        repository that a git under env() makes holds no entry of a template. And env() passes on no
+        GIT_ variable of the caller: 3 of them carry a made-up setting, which a git under env() does
+        not read."""
         home = Path(self.tmp.name) / "host-home"
         (home / ".config" / "git").mkdir(parents=True)
         for place, value in (("system", "false"), (".config/git/config", "input"), (".gitconfig", "true")):
@@ -832,6 +841,25 @@ class PackagerTest(Planted, unittest.TestCase):
             self.assertEqual(run(command, home, self.env()), (0, "LICENSE: made-up: unspecified\n", ""))
             self.assertEqual(run(command, home, dict(self.env(), XDG_CONFIG_HOME=os.environ["XDG_CONFIG_HOME"])),
                              (0, "LICENSE: made-up: set\n", ""))
+            # The template folder, from which init and clone copy into a new repository: a made-up one
+            # holds info/attributes, and the environment of this process names it. A repository that a
+            # git under env() makes holds no entry of a template; with that 1 variable kept, it holds
+            # info, from the made-up folder, and no other entry more.
+            (home / "template" / "info").mkdir(parents=True)
+            (home / "template" / "info" / "attributes").write_text("* made-up\n", encoding="ascii")
+            os.environ["GIT_TEMPLATE_DIR"] = str(home / "template")
+            kept = dict(self.env(), GIT_TEMPLATE_DIR=os.environ["GIT_TEMPLATE_DIR"])
+            for name, given in (("untouched", self.env()), ("templated", kept)):
+                self.assertEqual(run(["git", "init", "-q", name], home, given)[0], 0)
+            self.assertEqual(sorted(os.listdir(home / "templated" / ".git")),
+                             sorted(os.listdir(home / "untouched" / ".git") + ["info"]))
+            # The GIT_ variables of the caller that no setting of env() replaces: 3 of them carry a
+            # made-up setting, which a git that takes the environment of this process reads, and a git
+            # under env() does not.
+            os.environ.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="made.up", GIT_CONFIG_VALUE_0="carried")
+            command = ["git", "config", "--get", "made.up"]
+            self.assertEqual(run(command, home, dict(os.environ)), (0, "carried\n", ""))
+            self.assertEqual(run(command, home, self.env()), (1, "", ""))
 
     def test_a_clone_that_turns_line_ends_keeps_each_byte_of_the_table_and_of_its_files(self):
         """The .gitattributes of this checkout holds 1 line for the folder and 1 for the table. With
