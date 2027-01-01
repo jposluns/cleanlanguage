@@ -50,7 +50,11 @@
 #      updates/ fails. Apart from those files, this checks path shape and git mode, not file
 #      content: a new flat Markdown reference under
 #      skills/cleanlanguage/references/ is allowed, while a new directory, a
-#      script extension, or any other nested path fails. Then requires
+#      script extension, or any other nested path fails. So the bytes of a
+#      program pass under an allowed name, such as a .md file in references/
+#      or a .yaml file in agents/, and so do a table and a folder that change
+#      together, with fewer or more files: tools/test-plugin-updates.py alone
+#      holds the table to its 4 names. Then requires
 #      cleanlanguage/LICENSE and cleanlanguage/NOTICE.md to exist at HEAD with
 #      the same git blob as the root LICENSE and NOTICE.md, so the copies that
 #      the skill zip and the plugin, which installs the cleanlanguage/ tree,
@@ -729,8 +733,12 @@ grep -Eq '^cleanlanguage/skills/cleanlanguage/references/[a-z0-9]([a-z0-9-]*[a-z
 # a program. tools/plugin-updates.sha256 at HEAD is the 1 place that names
 # them and records the sha256 of each, in the form that sha256sum writes: for
 # each file 1 line of 64 lower-case hexadecimal digits, 2 blanks and its bare
-# name. Each named file must be at HEAD under cleanlanguage/updates/ with
-# that sha256, each name once; the name test lists each character, since a
+# name, ended by a line feed, the names in byte order and each once. That is
+# the rule by which tools/check-plugin-updates.py reads the table of the work
+# tree, so this script refuses each table that the check refuses; 1 table of
+# faults in tools/test-plugin-updates.py is tried on both. Each named file
+# must be at HEAD under cleanlanguage/updates/ with
+# that sha256; the name test lists each character, since a
 # range in a bash =~ test follows the locale. updates_paths then holds their
 # paths, and every later step takes the files from it: the allowlist below
 # admits these exact paths and nothing else under updates/, the layout takes
@@ -742,6 +750,11 @@ git cat-file -e "HEAD:${updates_table}" 2>/dev/null \
 updates_rows="$(git show "HEAD:${updates_table}")" \
   || fail "could not read ${updates_table} at HEAD"
 [ -n "${updates_rows}" ] || fail "${updates_table} names no file at HEAD"
+# The command substitution drops every line feed at the end of the table, so
+# updates_rows cannot show how the table ends. The table ends with exactly 1
+# line feed when its blob is that of updates_rows and 1 line feed.
+[ "$(printf '%s\n' "${updates_rows}" | git hash-object --stdin)" = "$(git rev-parse "HEAD:${updates_table}")" ] \
+  || fail "${updates_table} at HEAD does not end with exactly 1 line feed after its last line"
 updates_letters='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
 updates_row_form="^([0123456789abcdef]{64})  ([${updates_letters}][${updates_letters}._-]*)\$"
 updates_paths=()
@@ -762,6 +775,8 @@ while IFS= read -r updates_row; do
     || fail "${updates_path} at HEAD has sha256 ${updates_held%% *}, not the ${updates_digest} that ${updates_table} records"
   updates_paths+=("${updates_path}")
 done <<< "${updates_rows}"
+[ "$(printf '%s\n' "${updates_paths[@]}")" = "$(printf '%s\n' "${updates_paths[@]}" | LC_ALL=C sort)" ] \
+  || fail "${updates_table} at HEAD does not name its files in byte order"
 
 unexpected="$(printf '%s\n' "${files}" | grep -Ev \
   '^cleanlanguage/(LICENSE|NOTICE\.md|plugin\.json|skills/cleanlanguage/SKILL\.md|skills/cleanlanguage-8k/SKILL\.md|\.claude-plugin/plugin\.json|agents/[a-z0-9]([a-z0-9-]*[a-z0-9])?\.yaml|assets/CL_icon\.(png|svg)|skills/cleanlanguage/references/[a-z0-9]([a-z0-9-]*[a-z0-9])?\.md)$' \

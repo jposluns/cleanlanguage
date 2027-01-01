@@ -6,8 +6,9 @@ cleanlanguage/updates/, with 1 text that an assistant reads and 3 programs
 that do the same thing on different computers. TABLE is the 1 place that
 names the files of that folder and records the sha256 of each;
 tools/test-plugin-updates.py holds TABLE to those 4 names. The root
-.gitattributes keeps git from changing the line ends of these files in a
-checkout, so that their bytes stay those of TABLE. This gate reads the work tree, offline,
+.gitattributes keeps git from changing the line ends of these files and of
+TABLE in a checkout, so that their bytes stay those of TABLE and TABLE keeps
+its form. This gate reads the work tree, offline,
 with the standard library, and makes 3 checks; the tag starts each FAIL line.
 
   PU1  bytes     each file that TABLE names stands in cleanlanguage/updates/
@@ -46,7 +47,11 @@ that git records for a file; tools/release-package.sh requires mode 100644
 for every file under cleanlanguage/ at HEAD. It does not judge what a file
 does: a program under a name and with first bytes that PU3 does not list is
 not seen, and neither is a change of a file that TABLE names when the digest
-of its line changes with it. It does not run the programs.
+of its line changes with it. So the bytes of a program that starts with no
+mark of PROGRAM_STARTS pass under a name such as run.md or run.yaml, and a
+TABLE and a folder that change together pass with fewer or more files:
+tools/test-plugin-updates.py alone holds TABLE to its 4 names. It does not
+run the programs.
 
 Usage: python3 -I tools/check-plugin-updates.py
 """

@@ -16,11 +16,16 @@ or reads the page.
 The rendering leaves out 1 section of SKILL.md, the one whose heading line is
 LEFT_OUT_HEADING: it is for the Claude Code plugin alone, and a chat assistant
 has no plugin. The section runs from that line to the line before the next
-heading of level 1 or 2 outside a code fence, or to the end of the file. The
-tool stops when SKILL.md does not hold that heading line exactly once, and
-when the text that it would write still holds the words of the heading, in
-any letter case. It does not read the body of the section, so that body can
-change without a change here; a new heading is a new LEFT_OUT_HEADING.
+heading of level 1 or 2 outside a code fence, or to the end of the file. A
+code fence, of backticks or of tildes, is read from the first line after the
+front matter on, so the tool knows for each line whether it lies in one. The
+tool stops when SKILL.md does not hold that heading line exactly once, when
+it holds it inside a code fence, where it starts no section, and when a line
+of the text that it would write holds the words of the heading and no other
+word, in any letter case: the heading at another level or in another place.
+A sentence that holds those words among others does not stop it. It does not
+read the body of the section, so that body can change without a change here;
+a new heading is a new LEFT_OUT_HEADING.
 
 Modes:
   (default)   write site/downloads/cleanlanguage-instructions.md and its byte-equal
@@ -56,8 +61,14 @@ REFS = [
 
 # The heading line of the 1 section of SKILL.md that the rendering leaves out,
 # whole and exact. leave_out_section() takes the section out by this line, and
-# stop_if_named() refuses a text to write that still holds its words.
+# stop_if_named() refuses a text to write in which a line is this heading.
 LEFT_OUT_HEADING = "## Offer automatic updates"
+# The start of a line that opens or closes a code fence: at most 3 spaces,
+# then 3 or more backticks or 3 or more tildes.
+FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+# A word, for names_heading(): an unbroken run of the letters a to z and the
+# digits 0 to 9, read in a line in lower case.
+WORD = re.compile(r"[a-z0-9]+")
 
 # One line of a file read as bytes, with the line feed that ends it; the last
 # line may have none. --check shows the first line that differs in this form:
@@ -107,12 +118,40 @@ def demote_headings(text):
     return "\n".join(out)
 
 
+def fenced(lines):
+    """For each line, whether it lies in a code fence, the line that opens the
+    fence and the line that closes it included. A fence opens on a line that
+    FENCE matches, unless a backtick follows a run of backticks in it, and
+    closes on the next line of at most 3 spaces and at least as many of the
+    same character, with only spaces and tabs after them; a fence that is
+    never closed runs to the last line."""
+    held, opener = [], None
+    for line in lines:
+        run = FENCE.match(line)
+        if opener is None:
+            if run and not (run.group(1)[0] == "`" and "`" in line[run.end():]):
+                opener = run.group(1)
+            held.append(opener is not None)
+        else:
+            held.append(True)
+            if (run and run.group(1)[0] == opener[0] and len(run.group(1)) >= len(opener)
+                    and not line[run.end():].strip(" \t")):
+                opener = None
+    return held
+
+
 def leave_out_section(lines):
-    """The lines without the section that LEFT_OUT_HEADING starts. That line
-    must stand exactly once, whole, anywhere in the lines, a code fence
-    included, or the tool stops. The section ends before the next heading of
-    level 1 or 2 outside a code fence, or with the last line."""
+    """The lines without the section that LEFT_OUT_HEADING starts. lines are
+    all the lines of SKILL.md after its front matter, so that fenced() reads
+    each code fence from the first line on. The heading line must stand
+    exactly once, whole, and never inside a code fence, where it would start
+    no section, or the tool stops. The section ends before the next heading
+    of level 1 or 2 outside a code fence, or with the last line."""
+    in_fence = fenced(lines)
     places = [i for i, line in enumerate(lines) if line == LEFT_OUT_HEADING]
+    if any(in_fence[i] for i in places):
+        fail("SKILL.md holds the heading of the section that this tool leaves out inside a code fence, where "
+             "it starts no section: %r" % LEFT_OUT_HEADING)
     if not places:
         fail("SKILL.md does not hold the heading of the section that this tool leaves out, as a line of "
              "its own: %r" % LEFT_OUT_HEADING)
@@ -120,24 +159,26 @@ def leave_out_section(lines):
         fail("SKILL.md holds the heading of the section that this tool leaves out %d times, not once: %r"
              % (len(places), LEFT_OUT_HEADING))
     start = places[0]
-    end = len(lines)
-    in_fence = False
-    for i in range(start + 1, len(lines)):
-        if re.match(r"^```", lines[i]):
-            in_fence = not in_fence
-        elif not in_fence and re.match(r"^#{1,2} ", lines[i]):
-            end = i
-            break
+    end = next((i for i in range(start + 1, len(lines))
+                if not in_fence[i] and re.match(r"^#{1,2} ", lines[i])), len(lines))
     return lines[:start] + lines[end:]
 
 
+def names_heading(line):
+    """Whether the words of line are the words of LEFT_OUT_HEADING and no
+    others, in any letter case: the heading at any level, in capitals, in
+    bold or in a code fence. A sentence that holds those words among others
+    is not the heading."""
+    return WORD.findall(line.lower()) == WORD.findall(LEFT_OUT_HEADING.lower())
+
+
 def stop_if_named(text):
-    """Stop when a line of the text to write holds the words of
-    LEFT_OUT_HEADING, in any letter case: the section in another place, such
-    as a reference, or under a heading of another level."""
-    words = LEFT_OUT_HEADING.lstrip("#").strip().lower()
+    """Stop when a line of the text to write is the heading of the section
+    that the tool leaves out, as names_heading() reads it: the section in
+    another place, such as a reference, or under a heading of another
+    level."""
     for number, line in enumerate(text.split("\n"), start=1):
-        if words in line.lower():
+        if names_heading(line):
             fail("the text to write holds the heading of the section that this tool leaves out, in its "
                  "line %d: %r" % (number, line))
 
@@ -149,7 +190,9 @@ def generate():
         fail("the reference set changed; update REFS: on disk %s, REFS %s" % (disk_refs, known_refs))
     skill = read(SKILL)
     body = strip_frontmatter(skill)
-    lines = body.split("\n")
+    # Less the section that LEFT_OUT_HEADING starts, taken out of the whole
+    # body so that each code fence is read from its first line on.
+    lines = leave_out_section(body.split("\n"))
     # The metadata block: the contiguous run of "Key: value" lines after the H1.
     # Body starts with "# Clean Language"; find it and the metadata that follows.
     try:
@@ -165,9 +208,8 @@ def generate():
         j += 1
     if not meta:
         fail("SKILL.md metadata block not found after the heading")
-    # The rest of the body after the metadata block is the skill proper, less
-    # the section that LEFT_OUT_HEADING starts.
-    rest = "\n".join(leave_out_section(lines[j:])).lstrip("\n")
+    # The rest of the body after the metadata block is the skill proper.
+    rest = "\n".join(lines[j:]).lstrip("\n")
     # Rewrite the inline reference links to prose pointers.
     for fname, _title, pointer in REFS:
         rest = rest.replace("[references/%s](references/%s)" % (fname, fname), pointer)

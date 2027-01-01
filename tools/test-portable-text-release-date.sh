@@ -600,11 +600,16 @@ set_meta "${eight}" Released 2026-11-15 ""
 expect_fail "a dated rendering beside an undated skill fails" "Released disagreement: SKILL.md=absent, ${eight}=2026-11-15"
 
 # 10. The 29k label: the generated full file, and so its byte-equal twin, may
-#     hold at most 29000 characters by wc -m. pad_full TARGET appends a line
+#     hold at most 29000 characters by wc -m. pad_full TARGET adds a line
 #     of U+00E9 (e with an acute accent, 1 character and 2 bytes in UTF-8)
-#     after a blank line at the end of the fixture skill, which adds its
-#     length plus 2 characters to the full file, regenerates, and fails the
-#     case unless the full file then holds exactly TARGET characters. The
+#     and a blank line to the fixture skill, before the heading line of the
+#     section that tools/build-portable-text.py leaves out, its
+#     LEFT_OUT_HEADING, written out below: a line after that heading would be
+#     left out with the section, and pad_full fails the case unless the
+#     fixture skill holds that heading line exactly once. The line adds its
+#     length plus 2 characters to the full file; pad_full regenerates, and
+#     fails the case unless the full file then holds exactly TARGET
+#     characters. The
 #     padded file then holds more bytes than characters, so a gate that
 #     counted bytes would refuse it at 29000 and print another count at 29001.
 #     At 29000 the case expects record to succeed and the gate to pass; at
@@ -625,8 +630,13 @@ import sys
 path, count = sys.argv[1], int(sys.argv[2])
 if count < 1:
     sys.exit("pad_full: the full file is already too long to pad to the target")
-with open(path, "a", encoding="utf-8", newline="") as fh:
-    fh.write("\n" + chr(0xE9) * count + "\n")
+heading = "\n## Offer automatic updates\n"
+with open(path, encoding="utf-8", newline="") as fh:
+    text = fh.read()
+if text.count(heading) != 1:
+    sys.exit("pad_full: the fixture skill does not hold the heading line of the left-out section once")
+with open(path, "w", encoding="utf-8", newline="") as fh:
+    fh.write(text.replace(heading, "\n" + chr(0xE9) * count + "\n" + heading))
 PYPAD
   regen
   after="$(wc -m < "${work}/${full}")"

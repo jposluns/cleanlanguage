@@ -10,25 +10,33 @@ tools/build-portable-text.py. These tests hold 4 things:
   CheckTest     tools/check-plugin-updates.py passes on this repository, and in
                 a throwaway copy it fails when 1 byte of a file of the table
                 changes, when such a file is missing, when a further entry
-                lies in cleanlanguage/updates/, and when a program lies
-                anywhere else under cleanlanguage/; a table that breaks its
-                form is unreadable (exit 3).
+                lies in cleanlanguage/updates/, a name that starts with a
+                dot included, and when a program lies anywhere else under
+                cleanlanguage/, by each ending of ENDINGS; a table that
+                breaks its form is unreadable (exit 3).
   SectionTest   SKILL.md holds the section once, as its last section;
-                tools/build-portable-text.py leaves it out and stops when its
-                heading line is missing or stands twice; and no text for a
-                chat assistant (CHAT_TEXTS) holds the words of the heading or
-                RUN words in a row of the section.
+                tools/build-portable-text.py leaves it out, to the next
+                heading of level 1 or 2 outside a code fence of backticks or
+                tildes, and stops when its heading line is missing, stands
+                twice or stands in a code fence, and when a line of a text to
+                write is the heading in another form; a sentence with the
+                words of the heading among others does not stop it; and no
+                text for a chat assistant (CHAT_TEXTS) holds a line that is
+                the heading or RUN words in a row of the section.
   PackagerTest  tools/release-package.sh, run in a repository that the test
                 plants in a throwaway folder, builds a skill zip and a flat
                 zip with the section and without a file of the table or any
                 program, and a plugin zip with each file of the table; it
                 refuses a tree in which a file of the table has another
-                byte or is missing, in which a further file lies in
-                cleanlanguage/updates/ or a program lies elsewhere under
-                cleanlanguage/; and with the lines reverted that keep the
-                files out of the skill zip and the flat zip, or that put
-                them in the plugin zip, its checks of the built archives
-                refuse the build.
+                byte, is missing or has git mode 100755, in which a further
+                file lies in cleanlanguage/updates/ or a program lies
+                elsewhere under cleanlanguage/, and each table that the
+                check refuses, from 1 list of such tables; no git setting
+                of the host reaches the planted repository; and with the
+                lines reverted that keep the files out of the skill zip and
+                the flat zip, or that put them in the plugin zip, its checks
+                of the built archives refuse the build, the check for a
+                program for each of its 3 endings alone.
   SwapTest      new files are new files and new lines of the table, and
                 nothing else: in a throwaway copy with made-up bytes for
                 each file of the table and 2 made-up further files, a table
@@ -70,6 +78,7 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parent.parent
 TABLE = "tools/plugin-updates.sha256"
@@ -78,6 +87,10 @@ UPDATES = "cleanlanguage/updates"
 # beside it, 1 for each kind of computer. The plugin zip holds all 4; the skill zip and the flat zip hold none.
 NAMES = ("auto-update.md", "auto_update.ps1", "auto_update.py", "auto_update.sh")
 PROGRAMS = tuple(name for name in NAMES if not name.endswith(".md"))
+# The endings by which the check reads a file as a program, its PROGRAM_ENDINGS. A case plants a file of
+# each, so an ending that leaves the list of the check fails here.
+ENDINGS = (".py", ".pyc", ".pyw", ".sh", ".bash", ".zsh", ".ps1", ".psm1", ".bat", ".cmd", ".js", ".mjs", ".cjs",
+           ".ts", ".rb", ".pl", ".php", ".lua", ".vbs", ".exe", ".dll", ".so", ".dylib", ".jar", ".wasm")
 SKILL ="cleanlanguage/skills/cleanlanguage/SKILL.md"
 CHECK = "tools/check-plugin-updates.py"
 BUILDER = "tools/build-portable-text.py"
@@ -134,6 +147,37 @@ def write_table(root: Path, files: dict) -> None:
     lines = ["%s  %s\n" % (hashlib.sha256(files[name]).hexdigest(), name)
              for name in sorted(files, key=lambda name: name.encode("ascii"))]
     (root / TABLE).write_bytes("".join(lines).encode("ascii"))
+
+
+def table_faults(good: bytes) -> dict:
+    """Each table that breaks its form, by a label: its bytes, made from good, the table as it should be,
+    then a part of what the check says of it, then the start of what the packager says of it. The check
+    and the packager read the table by 1 rule, so CheckTest and PackagerTest each try every row."""
+    first = good.split(b"\n")[0]
+    none = "%s names no file at HEAD" % TABLE
+    row = "a line of %s at HEAD is not 64 lower-case hexadecimal digits, 2 blanks and a bare file name" % TABLE
+    end = "%s at HEAD does not end with exactly 1 line feed after its last line" % TABLE
+    order = "does not name each file once, in byte order"
+    return {
+        "empty": (b"", "is empty", none),
+        "a line feed alone": (b"\n", "line 1 is not", none),
+        "no last line feed": (good[:-1], "does not end with a line feed", end),
+        "an empty line at the end": (good + b"\n", "line %d is not" % (good.count(b"\n") + 1), end),
+        "2 empty lines at the end": (good + b"\n\n", "line %d is not" % (good.count(b"\n") + 1), end),
+        "an empty line in the middle": (good.replace(b"\n", b"\n\n", 1), "line 2 is not", row),
+        "1 blank": (good.replace(b"  ", b" ", 1), "line 1 is not", row),
+        "upper case": (good[:64].upper() + good[64:], "line 1 is not", row),
+        "63 digits": (good[1:], "line 1 is not", row),
+        "a star": (good.replace(b"  ", b" *", 1), "line 1 is not", row),
+        "a folder in the name": (good.replace(b"  ", b"  ../", 1), "line 1 is not", row),
+        "a dot first": (good.replace(b"  ", b"  .", 1), "line 1 is not", row),
+        "a carriage return": (good.replace(b"\n", b"\r\n"), "line 1 is not", row),
+        "a name twice": (good + first + b"\n", order,
+                         "%s at HEAD names %s more than once" % (TABLE, first.split(b"  ")[1].decode("ascii"))),
+        "another order": (b"\n".join(reversed(good.split(b"\n")[:-1])) + b"\n", order,
+                          "%s at HEAD does not name its files in byte order" % TABLE),
+        "a byte outside ASCII": (good.replace(b"  ", b"  \xc3\xa9", 1), "holds a byte outside ASCII", row),
+    }
 
 
 def run(command: list, cwd: Path, env: dict = None) -> tuple:
@@ -252,23 +296,29 @@ class CheckTest(unittest.TestCase):
         self.assert_fails("FAIL PU1: %s/%s is not a regular file" % (UPDATES, name))
 
     def test_a_further_entry_in_the_folder_fails(self):
-        for label, plant in (("a text", lambda path: path.write_bytes(b"more\n")),
-                             ("a program", lambda path: path.write_bytes(b"#!/bin/sh\n")),
-                             ("an empty file", lambda path: path.write_bytes(b"")),
-                             ("a folder", lambda path: path.mkdir())):
+        for label, name, plant in (("a text", "further", lambda path: path.write_bytes(b"more\n")),
+                                   ("a program", "further", lambda path: path.write_bytes(b"#!/bin/sh\n")),
+                                   ("an empty file", "further", lambda path: path.write_bytes(b"")),
+                                   ("a folder", "further", lambda path: path.mkdir()),
+                                   ("a name that starts with a dot", ".further", lambda path: path.write_bytes(b"")),
+                                   ("a folder whose name starts with a dot", ".further", lambda path: path.mkdir())):
             with self.subTest(label):
-                path = self.root / UPDATES / "further"
+                path = self.root / UPDATES / name
                 plant(path)
-                self.assert_fails("FAIL PU2: %s/further is not named" % UPDATES)
+                self.assert_fails("FAIL PU2: %s/%s is not named" % (UPDATES, name))
                 if path.is_dir():
                     path.rmdir()
                 else:
                     path.unlink()
 
     def test_a_program_elsewhere_under_the_plugin_fails(self):
-        places = ("further.py", "agents/further.PY", "assets/further.sh", "skills/further.ps1",
-                  "skills/cleanlanguage/further.js", "skills/cleanlanguage/references/further.bat",
-                  "skills/cleanlanguage-8k/further.exe", "new/deep/further.py")
+        self.assertEqual(load(CHECK, "check_plugin_updates").PROGRAM_ENDINGS, ENDINGS)
+        # Each ending of ENDINGS at the top of the plugin, then other places and another letter case, and
+        # 2 places whose paths start with the path of the folder and lie outside it.
+        places = tuple("further" + ending for ending in ENDINGS) + (
+            "agents/further.PY", "assets/further.sh", "skills/further.ps1",
+            "skills/cleanlanguage/further.js", "skills/cleanlanguage/references/further.bat",
+            "skills/cleanlanguage-8k/further.exe", "new/deep/further.py", "updates-more/further.py", "updates.py")
         for place in places:
             with self.subTest(place=place):
                 path = self.root / "cleanlanguage" / place
@@ -306,25 +356,8 @@ class CheckTest(unittest.TestCase):
         self.assert_fails("FAIL PU3: cleanlanguage/agents/linked is neither a regular file nor a folder")
 
     def test_a_table_that_breaks_its_form_is_unreadable(self):
-        good = (self.root / TABLE).read_bytes()
-        first = good.split(b"\n")[0]
-        faults = {
-            "empty": (b"", "is empty"),
-            "no last line feed": (good[:-1], "does not end with a line feed"),
-            "1 blank": (good.replace(b"  ", b" ", 1), "line 1 is not"),
-            "upper case": (good[:64].upper() + good[64:], "line 1 is not"),
-            "63 digits": (good[1:], "line 1 is not"),
-            "a star": (good.replace(b"  ", b" *", 1), "line 1 is not"),
-            "a folder in the name": (good.replace(b"  ", b"  x/", 1), "line 1 is not"),
-            "a dot first": (good.replace(b"  ", b"  .", 1), "line 1 is not"),
-            "an empty line": (good + b"\n", "is not"),
-            "a carriage return": (good.replace(b"\n", b"\r\n"), "line 1 is not"),
-            "a name twice": (good + first + b"\n", "does not name each file once, in byte order"),
-            "another order": (b"\n".join(reversed(good.split(b"\n")[:-1])) + b"\n",
-                              "does not name each file once, in byte order"),
-            "a byte outside ASCII": (good.replace(b"  ", b"  \xc3\xa9", 1), "holds a byte outside ASCII"),
-        }
-        for label, (data, needle) in faults.items():
+        # Each table that the packager refuses, which PackagerTest tries from the same rows.
+        for label, (data, needle, _) in table_faults((self.root / TABLE).read_bytes()).items():
             with self.subTest(label):
                 (self.root / TABLE).write_bytes(data)
                 self.assert_unreadable(needle)
@@ -452,20 +485,94 @@ class SectionTest(unittest.TestCase):
                 path.write_text(held, encoding="utf-8")
         self.assertEqual(self.build("--check"), (0, "", ""))
 
-    def test_the_words_of_the_heading_in_another_line_stop_the_builder(self):
+    def in_the_skill_and_in_a_reference(self, added: str) -> list:
+        """(place, file, its text with the line added in a paragraph of its own, its text as it was), for the
+        skill, before the section, and for the first reference, at its end."""
+        reference = self.skill.parent / "references" / self.tool.REFS[0][0]
+        held = reference.read_text(encoding="utf-8")
+        return [("the skill", self.skill, self.source.replace("\n" + self.section, "\n" + added + "\n\n" + self.section),
+                 self.source), ("a reference", reference, held + "\n" + added + "\n", held)]
+
+    def test_a_line_that_is_the_heading_in_another_form_stops_the_builder(self):
         words = self.heading.lstrip("#").strip()
-        for added in ("See the step " + words + ".", "### " + words.upper()):
-            with self.subTest(added=added):
-                self.skill.write_text(self.source.replace("\n" + self.section, "\n" + added + "\n\n" + self.section),
+        for added in ("### " + words.upper(), "#### " + words, "**" + words + "**", "> " + words + ":",
+                      words + "\n" + "-" * len(words)):
+            for place, path, text, original in self.in_the_skill_and_in_a_reference(added):
+                with self.subTest(added=added, place=place):
+                    path.write_text(text, encoding="utf-8")
+                    self.assert_stops("the text to write holds the heading of the section that this tool leaves out")
+                    path.write_text(original, encoding="utf-8")
+
+    def test_a_sentence_with_the_words_of_the_heading_does_not_stop_the_builder(self):
+        words = self.heading.lstrip("#").strip()
+        for added in ("See the step " + words + ".", "Do not " + words.lower() + " in an email.",
+                      "- " + words.upper() + ", when the user asks"):
+            for place, path, text, original in self.in_the_skill_and_in_a_reference(added):
+                with self.subTest(added=added, place=place):
+                    path.write_text(text, encoding="utf-8")
+                    code, out, err = self.build()
+                    self.assertEqual((code, err), (0, ""), out)
+                    written = (self.downloads / RENDERINGS[0]).read_text(encoding="utf-8")
+                    self.assertIn("\n" + added + "\n", written)
+                    self.assertEqual(runs_of(self.section) & runs_of(written), set())
+                    path.write_text(original, encoding="utf-8")
+
+    def test_the_heading_in_a_code_fence_stops_the_builder(self):
+        """The heading line in a code fence starts no section. Each fence is tried beside the section and
+        without it; without it, a builder that took the line for the heading would leave out every line
+        from it to the end of the file."""
+        first = "\n## Apply the precedence order\n"
+        self.assertEqual(self.source.count(first), 1)
+        fences = {
+            "backticks": ("```", "```"),
+            "tildes": ("~~~", "~~~"),
+            "backticks after 3 spaces": ("   ```", "   ```"),
+            "4 backticks that 3 do not close": ("````\n```", "````"),
+            "tildes that backticks do not close": ("~~~\n```", "~~~"),
+            "a fence that is never closed": ("```", ""),
+        }
+        without = self.source.replace("\n" + self.section, "")
+        for label, (opener, closer) in fences.items():
+            fence = "\n%s\n%s\n%s\n" % (opener, self.heading, closer)
+            for where, text in (("beside the section", self.source), ("without the section", without)):
+                with self.subTest(label, where=where):
+                    self.skill.write_text(text.replace(first, fence + first), encoding="utf-8")
+                    self.assert_stops("SKILL.md holds the heading of the section that this tool leaves out inside "
+                                      "a code fence")
+
+    def test_the_section_runs_to_the_next_heading_of_level_1_or_2_outside_a_code_fence(self):
+        # Lines that stand in the section and do not end it: with each, the renderings keep their bytes.
+        inside = {
+            "a heading of level 3": "### Deeper",
+            "a heading of level 1 in a fence of backticks": "```\n# Not a heading\n```",
+            "a heading of level 2 in a fence of tildes": "~~~\n## Not a heading\n~~~",
+            "a heading in 4 backticks that 3 do not close": "````\n```\n## Not a heading\n````",
+            "a heading in tildes that backticks do not close": "~~~\n```\n## Not a heading\n~~~",
+            "a heading in a fence that is never closed": "```\n## Not a heading",
+        }
+        for label, lines in inside.items():
+            with self.subTest(label):
+                self.skill.write_text(self.source + "\n" + lines + "\n\nMore words of the section.\n",
                                       encoding="utf-8")
-                self.assert_stops("the text to write holds the heading of the section that this tool leaves out")
+                self.assertEqual(self.build("--check"), (0, "", ""))
+        # A heading of level 1 or 2 after the section ends it: the build holds that heading and its text.
+        for heading in ("# Afterword", "## Afterword"):
+            with self.subTest(heading=heading):
+                kept = "\n" + heading + "\n\nKept words.\n"
+                self.skill.write_text(self.source + kept, encoding="utf-8")
+                code, out, err = self.build()
+                self.assertEqual((code, err), (0, ""), out)
+                written = (self.downloads / RENDERINGS[0]).read_text(encoding="utf-8")
+                self.assertIn(kept, written)
+                self.assertEqual(runs_of(self.section) & runs_of(written), set())
 
     def held_by(self, raw: str) -> list:
-        """What raw, a text for a chat assistant, holds of the section: the words of its heading, in any
-        letter case, and each run of RUN words of it."""
+        """What raw, a text for a chat assistant, holds of the section: a line that is its heading, as
+        names_heading of the builder reads one, in raw with its character references resolved, and each
+        run of RUN words of it."""
         found = sorted(runs_of(self.section) & runs_of(raw))
-        if self.heading.lstrip("#").strip().lower() in raw.lower():
-            found.append("the words of the heading")
+        if any(self.tool.names_heading(line) for line in html.unescape(raw).split("\n")):
+            found.append("a line that is the heading")
         return found
 
     def test_no_text_for_a_chat_assistant_holds_the_section(self):
@@ -475,8 +582,13 @@ class SectionTest(unittest.TestCase):
                 raw = (REPO / relative).read_text(encoding="utf-8")
                 self.assertEqual(self.held_by(raw), [])
                 # The same text with the section in it is seen, whole or as 1 sentence of it, and behind
-                # HTML character references.
+                # HTML character references; so is its heading line alone, and a sentence with the words
+                # of the heading among others is not, as in the builder.
                 self.assertNotEqual(self.held_by(raw + "\n" + self.section), [])
+                self.assertEqual(self.held_by(raw + "\n" + html.escape(self.heading) + "\n"),
+                                 ["a line that is the heading"])
+                words = self.heading.lstrip("#").strip()
+                self.assertEqual(self.held_by(raw + "\nDo not " + words.lower() + " in an email.\n"), [])
                 sentence = max(re.split(r"(?<=\.) ", self.section.split("\n", 2)[2]), key=len)
                 self.assertGreaterEqual(len(words_of(sentence)), RUN)
                 self.assertNotEqual(self.held_by(raw + "\n<p>" + html.escape(sentence, quote=True) + "</p>\n"), [])
@@ -506,9 +618,15 @@ class Planted:
         return root
 
     def env(self) -> dict:
+        """The environment of each git and of the packager: no GIT_ variable of the caller, and no git
+        setting of the host, neither of its user, whose home is an empty made-up folder here, nor of its
+        system."""
         env = {key: value for key, value in os.environ.items()
-               if not key.startswith("GIT_") and key not in SHELL_VARIABLES}
+               if not key.startswith("GIT_") and key not in SHELL_VARIABLES and key != "XDG_CONFIG_HOME"}
         env["TMPDIR"] = self.tmp.name
+        home = Path(self.tmp.name) / "empty-home"
+        home.mkdir(exist_ok=True)
+        env.update(HOME=str(home), GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
         return env
 
     def package(self, root: Path, edits: tuple = (), latch: str = None) -> tuple:
@@ -637,20 +755,34 @@ class PackagerTest(Planted, unittest.TestCase):
     def test_a_table_that_is_missing_or_breaks_its_form_is_refused(self):
         root = self.plant("no-table", lambda root: (root / TABLE).unlink())
         self.assert_refused(self.package(root), root, "release-package: %s is missing at HEAD" % TABLE)
-        faults = {
-            "empty": (lambda data: b"", "names no file at HEAD"),
-            "upper case": (lambda data: data[:64].upper() + data[64:], "is not 64 lower-case hexadecimal digits"),
-            "1 blank": (lambda data: data.replace(b"  ", b" ", 1), "is not 64 lower-case hexadecimal digits"),
-            "a folder in the name": (lambda data: data.replace(b"  ", b"  ../", 1),
-                                     "is not 64 lower-case hexadecimal digits"),
-            "a name twice": (lambda data: data + data.split(b"\n")[0] + b"\n", "more than once"),
-        }
-        for label, (change, reason) in faults.items():
+        # Each table that the check refuses, which CheckTest tries from the same rows.
+        for label, (data, _, reason) in table_faults((REPO / TABLE).read_bytes()).items():
             with self.subTest(label):
-                def write(root: Path, change=change):
-                    (root / TABLE).write_bytes(change((root / TABLE).read_bytes()))
-                root = self.plant("table-" + label.replace(" ", "-"), write)
-                self.assert_refused(self.package(root), root, reason)
+                root = self.plant("table-" + label.replace(" ", "-"),
+                                  lambda root, data=data: (root / TABLE).write_bytes(data))
+                self.assert_refused(self.package(root), root, "release-package: " + reason)
+
+    def test_a_file_of_the_table_with_the_mode_of_a_program_is_refused(self):
+        """Git mode 100755 on a file of the folder: the packager admits mode 100644 alone."""
+        root = self.plant("mode", lambda root: os.chmod(root / UPDATES / PROGRAMS[-1], 0o755))
+        self.assert_refused(self.package(root), root, "release-package: every packaged file must be a regular, "
+                            "non-executable file (git mode 100644); found:\n100755 blob ")
+
+    def test_no_git_setting_of_the_host_reaches_the_planted_repository(self):
+        """A made-up home sets core.autocrlf in the 2 places of a user, and a made-up file sets it for the
+        system. A git that takes the environment of this process reads all 3; a git that takes env()
+        reads none, so a planted repository stores and checks out each byte as it is."""
+        home = Path(self.tmp.name) / "host-home"
+        (home / ".config" / "git").mkdir(parents=True)
+        for place, value in (("system", "false"), (".config/git/config", "input"), (".gitconfig", "true")):
+            (home / place).write_text("[core]\n\tautocrlf = %s\n" % value, encoding="ascii")
+        command = ["git", "config", "--get-all", "core.autocrlf"]
+        with mock.patch.dict(os.environ):
+            for name in [name for name in os.environ if name.startswith("GIT_") or name == "XDG_CONFIG_HOME"]:
+                del os.environ[name]
+            os.environ.update(HOME=str(home), GIT_CONFIG_SYSTEM=str(home / "system"))
+            self.assertEqual(run(command, home, dict(os.environ)), (0, "false\ninput\ntrue\n", ""))
+            self.assertEqual(run(command, home, self.env()), (1, "", ""))
 
     def test_the_files_in_the_skill_zip_are_refused_by_its_own_checks(self):
         """With the removal from the layout and the filter of the expected list reverted, the files of
@@ -667,6 +799,18 @@ class PackagerTest(Planted, unittest.TestCase):
                             "release-package: the archive entry list does not match the git tree")
         self.assert_refused(self.package(root, ((REMOVAL, ""),)), root,
                             "release-package: the archive entry list does not match the git tree")
+        # Each ending of a program alone: with the files of 1 ending kept in the layout and in the
+        # expected list, and the check for the folder reverted, the check for a program refuses.
+        for ending in sorted(name.rsplit(".", 1)[1] for name in PROGRAMS):
+            with self.subTest(ending=ending):
+                kept = ((REMOVAL, REMOVAL.replace("  rm ", '  case "${updates_path}" in *.%s) continue ;; esac\n'
+                                                  "  rm " % ending).replace(REMOVAL.splitlines(True)[-1], "")),
+                        (FILTER, FILTER.replace('"${updates_paths[@]}")',
+                                                '"${updates_paths[@]}" | grep -v \'\\.%s$\')' % ending)),
+                        (SKILL_FOLDER_PROOF, "if false; then\n"))
+                self.assertEqual([old == new for old, new in kept], [False] * 3)
+                self.assert_refused(self.package(root, kept), root,
+                                    "release-package: the skill zip must hold no program")
 
     def test_the_files_in_the_flat_zip_are_refused_by_its_own_checks(self):
         """With the same 2 reverts and both checks of the skill zip reverted, the files reach the flat
