@@ -32,7 +32,8 @@ tools/build-portable-text.py. These tests hold 4 things:
                 file lies in cleanlanguage/updates/ or a program lies
                 elsewhere under cleanlanguage/, and each table that the
                 check refuses, from 1 list of such tables; no git setting
-                of the host reaches the planted repository; a clone of it
+                and no attributes file of the host reaches the planted
+                repository; a clone of it
                 that turns line ends on checkout, with the .gitattributes
                 of this checkout, holds the table and each of its files
                 byte for byte; and with the
@@ -563,6 +564,10 @@ class SectionTest(unittest.TestCase):
                 "```a`b\n```\n## Not a heading\n```",
             "a heading in a fence behind backticks with words and an empty line, which close none":
                 "```\n``` words\n\n## Not a heading\n```",
+            "a heading in a fence of tildes whose opener has a backtick behind it":
+                "~~~a`b\n## Not a heading\n~~~",
+            "a heading in a fence behind 3 backticks that 4 close":
+                "```\n````\n```\n## Not a heading\n```",
         }
         for label, lines in inside.items():
             with self.subTest(label):
@@ -633,14 +638,15 @@ class Planted:
 
     def env(self) -> dict:
         """The environment of each git and of the packager: no GIT_ variable of the caller, and no git
-        setting of the host, neither of its user, whose home is an empty made-up folder here, nor of its
-        system."""
+        setting and no attributes file of the host, neither of its user, whose home is an empty made-up
+        folder here and whose XDG_CONFIG_HOME is not passed on, nor of its system, whose attributes file
+        GIT_ATTR_NOSYSTEM switches off."""
         env = {key: value for key, value in os.environ.items()
                if not key.startswith("GIT_") and key not in SHELL_VARIABLES and key != "XDG_CONFIG_HOME"}
         env["TMPDIR"] = self.tmp.name
         home = Path(self.tmp.name) / "empty-home"
         home.mkdir(exist_ok=True)
-        env.update(HOME=str(home), GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+        env.update(HOME=str(home), GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_ATTR_NOSYSTEM="1")
         return env
 
     def package(self, root: Path, edits: tuple = (), latch: str = None) -> tuple:
@@ -785,7 +791,11 @@ class PackagerTest(Planted, unittest.TestCase):
     def test_no_git_setting_of_the_host_reaches_the_planted_repository(self):
         """A made-up home sets core.autocrlf in the 2 places of a user, and a made-up file sets it for the
         system. A git that takes the environment of this process reads all 3; a git that takes env()
-        reads none, so a planted repository stores and checks out each byte as it is."""
+        reads none, so a planted repository stores and checks out each byte as it is; the case needs
+        git 2.32 or later, for GIT_CONFIG_GLOBAL. Nor does it read an attributes file of the host: git
+        var names that of the system, and names none under env(); a made-up one of the user, in the
+        folder that XDG_CONFIG_HOME names, marks each path, and a git that takes env() reads no mark.
+        The rows of git var need a git that knows GIT_ATTR_SYSTEM."""
         home = Path(self.tmp.name) / "host-home"
         (home / ".config" / "git").mkdir(parents=True)
         for place, value in (("system", "false"), (".config/git/config", "input"), (".gitconfig", "true")):
@@ -797,31 +807,52 @@ class PackagerTest(Planted, unittest.TestCase):
             os.environ.update(HOME=str(home), GIT_CONFIG_SYSTEM=str(home / "system"))
             self.assertEqual(run(command, home, dict(os.environ)), (0, "false\ninput\ntrue\n", ""))
             self.assertEqual(run(command, home, self.env()), (1, "", ""))
-            # Each of the 3 settings of env() alone, in the environment of this process, and what git
-            # still reads with it: the system, or the 2 places of the user.
+            # Each of the first 3 settings of env() alone, in the environment of this process, and what
+            # git still reads with it: the system, or the 2 places of the user.
             for name, left in (("HOME", "false\n"), ("GIT_CONFIG_GLOBAL", "false\n"),
                                ("GIT_CONFIG_NOSYSTEM", "input\ntrue\n")):
                 with self.subTest(name=name):
                     self.assertEqual(run(command, home, dict(os.environ, **{name: self.env()[name]})),
                                      (0, left, ""))
+            # The attributes file of the system, which none of those 3 turns off: git var names it
+            # without GIT_ATTR_NOSYSTEM, and names none with env().
+            command = ["git", "var", "GIT_ATTR_SYSTEM"]
+            code, out, err = run(command, home, {key: value for key, value in self.env().items()
+                                                 if key != "GIT_ATTR_NOSYSTEM"})
+            self.assertEqual((code, out.strip() == "", err), (0, False, ""))
+            self.assertEqual(run(command, home, self.env()), (1, "", ""))
+            # The attributes file of the user, which GIT_CONFIG_GLOBAL leaves alone: a made-up one marks
+            # each path, in the folder that XDG_CONFIG_HOME names in the environment of this process.
+            # In a new repository a git that takes env() reads no mark; with that 1 variable kept, it
+            # reads the mark.
+            os.environ["XDG_CONFIG_HOME"] = str(home / ".config")
+            (home / ".config" / "git" / "attributes").write_text("* made-up\n", encoding="ascii")
+            self.assertEqual(run(["git", "init", "-q"], home, self.env())[0], 0)
+            command = ["git", "check-attr", "made-up", "--", "LICENSE"]
+            self.assertEqual(run(command, home, self.env()), (0, "LICENSE: made-up: unspecified\n", ""))
+            self.assertEqual(run(command, home, dict(self.env(), XDG_CONFIG_HOME=os.environ["XDG_CONFIG_HOME"])),
+                             (0, "LICENSE: made-up: set\n", ""))
 
     def test_a_clone_that_turns_line_ends_keeps_each_byte_of_the_table_and_of_its_files(self):
         """The .gitattributes of this checkout holds 1 line for the folder and 1 for the table. With
         it, a clone that turns line ends on checkout (core.autocrlf=true) holds the table and each of
         its files byte for byte; without the line of a file, each line feed of that file comes out
         behind a carriage return."""
-        root = self.plant("line-ends",
-                          lambda root: shutil.copyfile(REPO / ".gitattributes", root / ".gitattributes"))
+        def change(root: Path):
+            shutil.copyfile(REPO / ".gitattributes", root / ".gitattributes")
+            (root / "plain.txt").write_bytes(b"2 lines with\nplain line ends\n")
+
+        root = self.plant("line-ends", change)
         clone = Path(self.tmp.name) / "line-ends-clone"
         code, out, err = run(["git", "clone", "-q", "-c", "core.autocrlf=true", str(root), str(clone)], root,
                              self.env())
         self.assertEqual(code, 0, out + err)
-        # The clone does turn line ends: a file that .gitattributes does not name gains carriage returns.
-        self.assertNotIn(b"\r", (REPO / "LICENSE").read_bytes())
-        self.assertIn(b"\r\n", (clone / "LICENSE").read_bytes())
+        # The clone does turn line ends: a file that the case writes with plain line ends, and that
+        # .gitattributes does not name, gains carriage returns.
+        self.assertEqual((clone / "plain.txt").read_bytes(), b"2 lines with\r\nplain line ends\r\n")
         for rel in [TABLE] + ["%s/%s" % (UPDATES, name) for name in self.names]:
             with self.subTest(rel=rel):
-                self.assertEqual((clone / rel).read_bytes(), (REPO / rel).read_bytes())
+                self.assertEqual((clone / rel).read_bytes(), (root / rel).read_bytes())
 
     def test_the_files_in_the_skill_zip_are_refused_by_its_own_checks(self):
         """With the removal from the layout and the filter of the expected list reverted, the files of

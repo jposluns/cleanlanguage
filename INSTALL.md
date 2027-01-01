@@ -112,7 +112,7 @@ On a computer, open gemini.google.com, then click **Customize**, then **Skills**
 
 ## Copilot
 
-Last verified 1 September 2026. There are 2 ways to set up CleanLanguage in Copilot. Copilot Studio loads the full skill, the same zip Claude and ChatGPT use, so it is the better choice where you have it. A Microsoft 365 Copilot agent cannot load a skill, so it takes the standard as pasted instructions.
+Last verified 1 September 2026. There are 2 ways to set up CleanLanguage in Copilot. Copilot Studio loads the full skill from a zip, as Claude and ChatGPT do, so it is the better choice where you have it. A Microsoft 365 Copilot agent cannot load a skill, so it takes the standard as pasted instructions.
 
 ### Copilot Studio (recommended)
 

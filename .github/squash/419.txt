@@ -24,7 +24,8 @@ The release cut:
   The tools also wrote site/_redirects, the sitemap, 3 page dates
   of site-src/site.json and the recorded hash of the skill source.
 - release-notes/1.0.20.md is new, and CHANGELOG.md gains its section.
-- INSTALL.md: download link, install command and short skill put right.
+- INSTALL.md: download link, install command, short skill and the
+  Copilot sentence put right.
 - The flat zip comes with 1.0.21, not 1.0.20: in the 6 programs that
   carry the value, in the case of tools/test-release-links.py that
   pins it, and in README.md and site-src/README.md.
