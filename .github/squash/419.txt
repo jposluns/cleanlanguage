@@ -41,30 +41,67 @@ tools/test-no-private-references.py gains exemptions by line: 4 lines
 of auto_update.sh hold a word of the refused set as the name of a
 state of its reader of JSON. Every other line of that file is read.
 
-The flat zip comes with version 1.0.21, not 1.0.20: the 6 carriers of
-the first flat version, the case that pins it, README.md and
-site-src/README.md say 1.0.21.
-Open, for the owner: in tools/test-release-links.py the case
-test_an_armed_latch_is_reached_or_next fails while SKILL.md says
-1.0.19, since it allows no value above the next patch version. Its
-rule is unchanged. In a copy whose SKILL.md says 1.0.20 it passes.
+Words that a visitor reads, each approved by the owner:
+- README.md, Distribution and assurance: the plugin zip holds the
+  short skill and "the programs for automatic updates". The paragraph
+  on contents begins "The skill contains" and gains the sentence "The
+  only code capable of running is the option to change auto-update in
+  the plugin."
+- The page about says that sentence too, then "nothing else runs on
+  your computer, and the skill connects to nothing on the internet."
+- The page disclosure, section 1, the claim: "The skill contains no
+  program and makes no network calls." The sentence on the only code
+  capable of running follows it. The section holds no paragraph of
+  its own on the option.
+- INSTALL.md keeps every word.
+tools/build-site.py wrote site/ and tools/generate-sitemap.py --write
+wrote the sitemap. The pages about and disclosure carry 2026-12-31 as
+the date of their last change.
 
-Words that a visitor reads: the paragraph on the option in section 1
-of the disclosure page now names the 3 programs, that 1 of them can
-run before and after an answer, and the settings of the project
-folder and the folders above it. tools/build-site.py wrote site/
-anew; tools/generate-sitemap.py --write left the sitemap as it was.
-The sentences are a draft that the owner has still to see.
+The first version with a flat zip stays 1.0.20 in the 6 programs that
+carry it, in the case that pins it, in README.md and in
+site-src/README.md. The flat zip is to come with 1.0.21. That value
+moves in the change that raises the version of the skill, since
+test_an_armed_latch_is_reached_or_next of tools/test-release-links.py
+allows no value above the next patch version of SKILL.md, which says
+1.0.19.
 
-Run on Linux only:
-- tools/check-plugin-updates.py and tools/test-plugin-updates.py, 34
-  tests, pass. 18 planted faults each made a run fail: 1 byte changed
-  in each file, each file missing, a fifth file, a .sh and a .ps1
-  elsewhere, the section missing, doubled, in a reference and in 3
-  texts for chat assistants.
+Run on the final state, on Linux only, in a copy with no commit:
+- tools/check-plugin-updates.py, tools/build-portable-text.py
+  --check, tools/build-site.py --check and
+  tools/check-portable-text-sync.sh each exit 0.
+- tools/test-check-standalone-skill.py, 103 tests,
+  tools/test-skill-release-date.py, 94, and
+  tools/test-gensrc-regenerate.py, 55, pass.
+  tools/test-skill-version-consumers.py stops at its start, since it
+  reads SKILL.md at HEAD and the copy holds no commit.
+The 6 suites of the next 3 entries ran before the last edit of this
+message, which they do not name:
+- tools/test-release-links.py, 297 tests, tools/test-headers.py, 111,
+  tools/test-release-checksum-live.py, 257, and
+  tools/test-plugin-updates.py, 34, pass.
+- tools/test-release-dry-run-refs.py, 129 tests: 122 pass, 2 are
+  skipped and 5 fail, 2 of FlatHostedCases and 3 of HostedStateCases,
+  each on a page date before the first commit of the test's own
+  tree, made on the day of the run. The same 5 fail in the same way
+  in such a copy of the tree before this change. Whether the 5 pass
+  in a checkout with the history of the repository was not tried.
+- tools/test-release-package-dist.py: 10 tests of 2 classes pass.
+  DistTests and DistSignalTests stop in their setup, since they
+  clone the repository and the copy holds no commit.
+
+Run on an earlier state of this change and not repeated:
+- tools/test-skill-version-consumers.py, 80 tests, passed in a copy
+  with 1 commit.
+- 18 planted faults each made a run fail: 1 byte changed in each
+  file, each file missing, a fifth file, a .sh and a .ps1 elsewhere,
+  the section missing, doubled, in a reference and in 3 texts for
+  chat assistants.
 - tools/release-package.sh, in a copy whose version lines say 1.0.20,
-  built the skill zip under its 2 names, 10 files, and the plugin
-  zip, 17 files with the 4, and no flat zip.
+  while the first flat version was 1.0.21, built the skill zip under
+  its 2 names, 10 files, and the plugin zip, 17 files with the 4.
+  With the first flat version at 1.0.20 such a build is due a flat
+  zip too; that build was not run.
 - auto_update.py and auto_update.sh, with check, in made-up home
   folders: each printed SILENT for every made-up settings file and
   changed nothing. A copy of each, whose 1 line on the places of an
@@ -72,11 +109,4 @@ Run on Linux only:
   settings without an answer and SILENT for 3 others. That a place of
   the host is the cause of the first result is inferred. MENU was not
   seen. auto_update.ps1 was not run: the host has no PowerShell.
-- Not finished or not run: tools/test-build-site.py gave no result
-  within 590 seconds; WriterTest of tools/test-release-links.py and
-  2 classes of tools/test-release-dry-run-refs.py were not run to
-  their end; DistTests and DistSignalTests of
-  tools/test-release-package-dist.py need a commit that the copy
-  does not hold. In the dry run suite 5 cases fail in the copy on
-  page dates against its history of that day; 1 of them was run in
-  the unchanged tree and fails there in the same way.
+- tools/test-build-site.py gave no result within 590 seconds.

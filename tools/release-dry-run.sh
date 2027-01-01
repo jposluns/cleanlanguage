@@ -771,7 +771,7 @@ comparable_version() {
 }
 # The first version for which flat_due succeeds; mirrors FIRST_FLAT_VERSION of tools/set-release-links.py and the 3
 # gates (tools/test-release-links.py pins their value). While it is empty, flat_due fails for every version.
-first_flat_version="1.0.21"
+first_flat_version="1.0.20"
 # flat_due VERSION: succeed only when VERSION and first_flat_version are each X.Y.Z with canonical components (no
 # leading zero) and VERSION is not below first_flat_version, as flat_due of the 4 Python tools reads it; a version
 # with a component longer than 18 digits, which those tools compare, is never due here.
