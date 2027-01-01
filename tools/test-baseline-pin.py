@@ -288,6 +288,10 @@ def fault_unloaded_logo_pinned(root: Path) -> None:
     pin_extra(root, "logos/cleanlanguage-mono.svg", b"<!-- logos/cleanlanguage-mono.svg -->\n")
 
 
+def fault_unloaded_png_logo_pinned(root: Path) -> None:
+    pin_extra(root, "logos/aiqt-touch.png", b"\x89PNG\r\n\x1a\n")
+
+
 def fault_ico_pinned_in_logos(root: Path) -> None:
     pin_extra(root, "logos/cleanlanguage-favicon.ico", b"\x00\x00\x01\x00icon")
 
@@ -753,6 +757,9 @@ CASES = [
     ("scheme.js dropped from the copy and the pin", fault_scheme_js_dropped, 1),
     ("a logo the pages do not load, logos/cleanlanguage-mono.svg, copied and pinned", fault_unloaded_logo_pinned, 1,
         "assets/baseline/logos/cleanlanguage-mono.svg is pinned, but it is not 1 of the logos of the copy (LOGOS), "
+        "which the site's pages load or its redirects send to"),
+    ("a PNG logo the pages do not load, logos/aiqt-touch.png, copied and pinned", fault_unloaded_png_logo_pinned, 1,
+        "assets/baseline/logos/aiqt-touch.png is pinned, but it is not 1 of the logos of the copy (LOGOS), "
         "which the site's pages load or its redirects send to"),
     ("an .ico file copied and pinned under logos/", fault_ico_pinned_in_logos, 1,
         "assets/baseline/logos/cleanlanguage-favicon.ico is an .ico file under the copy folder"),

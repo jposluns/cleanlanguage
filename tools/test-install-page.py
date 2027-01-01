@@ -3727,6 +3727,13 @@ CASES = [
     ("the rail's img loaded from the link card, a file under images that is no icon",
         edit(PAGE, 'src="/images/icons/cleanlanguage-medal.webp" alt="A document',
              'src="/images/cleanlanguage-card.png" alt="A document'), (1, OUTSIDE_PIN)),
+    # A picture of the footer, which the outline does not hold, so that only the list of the icons refuses each.
+    ("a row picture loaded from a file under images/icons/ that is no icon",
+        edit(PAGE, 'src="/images/icons/aiqt-medal-row.png"', 'src="/images/icons/aiqt-medal-art.png"'),
+        (1, "an img may load '/images/icons/aiqt-medal-art.png', " + OUTSIDE_PIN)),
+    ("a row picture loaded from an icon in another letter case",
+        edit(PAGE, 'src="/images/icons/aiqt-medal-row.png"', 'src="/images/icons/AIQT-medal-row.png"'),
+        (1, "an img may load '/images/icons/AIQT-medal-row.png', " + OUTSIDE_PIN)),
     ("copy.js loaded by a relative path", edit(PAGE, 'src="/assets/baseline/copy.js', 'src="assets/baseline/copy.js'),
         (1, OUTSIDE_LOADS)),
     # No server entry point that Cloudflare Pages runs may exist (SERVER_ENTRIES).
@@ -3834,10 +3841,15 @@ CASES = [
     ("a tab icon at the address of the favicon that the page linked before",
         edit(PAGE, 'href="/images/icons/cleanlanguage-medal-tab-16.png"',
              'href="/assets/baseline/logos/cleanlanguage-favicon.svg"'), (1, HEAD_PINNED)),
-    ("the 2 icon links that the page carried before", edit(PAGE, "</head>",
-        '<link rel="icon" href="/assets/baseline/logos/cleanlanguage-favicon.svg" type="image/svg+xml">\n'
+    # Each of the 2 icon links that the page carried before, in a case of its own, so that each fails by its own line.
+    ("the tab icon link that the page carried before", edit(PAGE, "</head>",
+        '<link rel="icon" href="/assets/baseline/logos/cleanlanguage-favicon.svg" type="image/svg+xml">\n</head>'),
+        (1, '<link rel="icon" href="/assets/baseline/logos/cleanlanguage-favicon.svg" type="image/svg+xml"> is not 1 '
+            "of the meta, link and base elements")),
+    ("the touch icon link that the page carried before", edit(PAGE, "</head>",
         '<link rel="apple-touch-icon" href="/assets/baseline/logos/cleanlanguage-touch.png">\n</head>'),
-        (1, HEAD_PINNED)),
+        (1, '<link rel="apple-touch-icon" href="/assets/baseline/logos/cleanlanguage-touch.png"> is not 1 of the '
+            "meta, link and base elements")),
     ("an icon link to /favicon.ico", edit(PAGE, "</head>", '<link rel="icon" href="/favicon.ico">\n</head>'),
         (1, (HEAD_PINNED, OUTSIDE_PIN))),
     ("the install page with another description and modified date", both(

@@ -3662,7 +3662,9 @@ def icon_files(config: dict) -> list[str]:
     """The icons that the pages load, as paths below the output folder: the site's own medal, its 3 tab icons and its
     touch icon (head() and rail(); the hero of home.html names the medal itself), and the row picture of each of the
     6 family sites (footer()). They are committed by hand, so at site/ build() requires each in static_files, where
-    --check requires the file; tools/test-build-site.py holds their names and bytes."""
+    --check requires the file; tools/test-build-site.py holds their names and bytes. A build without --check does not
+    read them, so with an icon that is listed but missing on disk it still writes its pages, and --check refuses that
+    tree."""
     medal = f'{ICON_FOLDER}{config["site_key"]}-medal'
     own = [f"{medal}.webp", *(f"{medal}-tab-{size}.png" for size in TAB_ICON_SIZES), f"{medal}-touch.png"]
     return own + [f'{ICON_FOLDER}{site["key"]}-medal-row.png' for site in config["family"]]

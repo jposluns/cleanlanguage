@@ -6,11 +6,12 @@ The head of each page has 3 tab icon lines, of 16, 32 and 48 pixels,
 and 1 touch icon line, in the place of the 2 lines that it had. Home
 shows the medal beside the headline and each other page shows it above
 the rail. The footer shows the 6 row pictures; VendorReplies keeps its
-line. The alt text of the medal is "A document with a check mark and a
-pen, the CleanLanguage mark". The addresses follow the base of the
-build.
+line. The alt text of the medal is now "A document with a check mark
+and a pen, the CleanLanguage mark", a change that a screen reader
+speaks. The addresses follow the base of the build.
 
-No old file changes. The copy of the template keeps its logos, and
+No picture or other served file that stood there before changes, the
+pages apart. The copy of the template keeps its logos, and
 /favicon.ico and the redirects of /favicon.svg and /apple-touch-icon.png
 stay, for posts and other sites that load them. The link card and the
 icon of the skill and the plugin stay too. No date of a page changes,
@@ -27,13 +28,15 @@ since the head, the rail and the footer of those pages now name the
 new icons; nothing else of their rendering changes.
 
 tools/check-install-page.py now reads /images/ as a folder that the
-install page loads from. It holds the 4 link lines of the head, each
-with its exact address, allows the 11 icons alone under /images/, and
-fails a further header rule there. A redirect there passes only from
-an address that no file has to a logo of the template copy. The
-outline of the install page names the medal.
-tools/test-install-page.py records the digest of the gate anew and
-gains rows for the icons.
+install page loads from. It passes no icon link in the head but the 4
+above, each with its exact address, allows the 11 icons alone under
+/images/, and fails a further header rule there. A redirect there
+passes only from an address that no file has to a logo of the template
+copy. That none of the 4 link lines is missing or doubled is held by
+tools/build-site.py --check, which compares the page with a fresh
+build. The outline of the install page names the medal.
+tools/test-install-page.py records the digest of the gate and the
+reader pin of LOADED_SEGMENTS anew and gains rows for the icons.
 
 tools/check-baseline-pin.py splits its list of logos in 2. PAGE_LOGOS
 is the 1 logo that the pages load from the copy. KEPT_LOGOS is the 8

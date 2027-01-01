@@ -992,6 +992,8 @@ REFUSALS = [
     ("an inner page linking the Licence page", inject('<p><a href="{{base}}license/">x</a></p>')),
     ("an inner page linking the Disclosure page", inject('<p><a href="{{base}}disclosure/#d-1">x</a></p>')),
     ("a baseline asset the pin does not list", inject('<img src="{{base}}assets/baseline/logos/missing.svg" alt="">')),
+    ("a picture under images/icons/ that is no icon of the site",
+        inject('<img src="{{base}}images/icons/cleanlanguage-medal-art.png" alt="">')),
     ("a checklist group that is not 1 bullet list", lambda root: edit(
         root, "cleanlanguage/skills/cleanlanguage/references/qa-checklist.md", "## Tone\n\n", "## Tone\n\nA paragraph.\n\n")),
     ("a list rail with fewer than 2 sections", lambda root: edit(
@@ -6750,7 +6752,8 @@ def check_icons(failures: list[str]) -> int:
     refuses each of ICON_FAULTS on such a copy with its words. The names of ICONS are exactly the icons that the
     generator names (icon_files()) and exactly the icons that the pages of a build load, so an icon that a page starts
     or stops loading fails here; and the generator refuses, with exit 1 and its words, a build whose static_files
-    does not list an icon. --check alone passes a changed icon, so this case is what holds the bytes."""
+    does not list an icon, for each icon of ICONS in turn. --check alone passes a changed icon, so this case is what
+    holds the bytes."""
     failures += [f"icons: {problem}" for problem in icon_problems(REPO_ROOT)]
     for name, fault, words in (("an unchanged copy", None, None),) + ICON_FAULTS:
         with tempfile.TemporaryDirectory() as scratch:
@@ -6782,12 +6785,15 @@ def check_icons(failures: list[str]) -> int:
         if loaded != set(ICONS):
             failures.append(f"icons: the built pages load {sorted(loaded)}, but ICONS holds {sorted(ICONS)}; only in "
                             f"the pages: {sorted(loaded - set(ICONS))}, only in ICONS: {sorted(set(ICONS) - loaded)}")
-        ICON_FAULTS[-1][1](root)
-        result = run(root, "--out", str(out))
-        if result.returncode != 1 or ICON_UNLISTED not in result.stderr:
-            failures.append(f"icons: a build whose static_files does not list an icon gave exit {result.returncode}, "
-                            f"expected 1 with {ICON_UNLISTED!r}: {result.stderr.strip()[:300]}")
-    return 5 + len(ICON_FAULTS)
+        listed = (root / "site-src/site.json").read_bytes()
+        for name in ICONS:
+            replaced("site-src/site.json", f'    "{ICON_FOLDER}/{name}",\n', "")(root)
+            result = run(root, "--out", str(out))
+            if result.returncode != 1 or f"['{ICON_FOLDER}/{name}'], {ICON_UNLISTED}" not in result.stderr:
+                failures.append(f"icons: a build whose static_files does not list {name} gave exit {result.returncode}, "
+                                f"expected 1 with that name and {ICON_UNLISTED!r}: {result.stderr.strip()[:300]}")
+            (root / "site-src/site.json").write_bytes(listed)
+    return 4 + len(ICONS) + len(ICON_FAULTS)
 
 
 # The pin gate, whose LOGOS names the logos that tools/copy-baseline.py copies and the gate requires in the pin, in 2
