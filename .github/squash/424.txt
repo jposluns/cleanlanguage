@@ -29,9 +29,11 @@ new icons; nothing else of their rendering changes.
 tools/check-install-page.py now reads /images/ as a folder that the
 install page loads from. It holds the 4 link lines of the head, each
 with its exact address, allows the 11 icons alone under /images/, and
-fails a redirect or a further header rule there. The outline of the
-install page names the medal. tools/test-install-page.py records the
-digest of the gate anew and gains rows for the icons.
+fails a further header rule there. A redirect there passes only from
+an address that no file has to a logo of the template copy. The
+outline of the install page names the medal.
+tools/test-install-page.py records the digest of the gate anew and
+gains rows for the icons.
 
 tools/check-baseline-pin.py splits its list of logos in 2. PAGE_LOGOS
 is the 1 logo that the pages load from the copy. KEPT_LOGOS is the 8
