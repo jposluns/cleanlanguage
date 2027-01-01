@@ -5,8 +5,8 @@ description: Short form of the Clean Language standard for a client that cuts a 
 
 # Clean Language (8k)
 
-Version: 1.0.19
-Released: 2026-12-14
+Version: 1.0.20
+Released: 2027-01-01
 Author: Jeff Posluns
 Licence: Apache-2.0
 

@@ -8,6 +8,14 @@ The notes of a version, and so its section here, are normally added on the pull 
 
 The [releases page](https://github.com/jposluns/cleanlanguage/releases) lists every published release with its date and files, including the releases before 1.0.16, whose notes this repository does not keep.
 
+## 1.0.20
+
+- Set the skill version to 1.0.20.
+- Added an option on automatic updates to the Claude Code plugin. The full skill gains a last section, Offer automatic updates, and the plugin gains the folder cleanlanguage/updates/ with 3 small programs and 1 text that an assistant reads. The plugin zip holds those 4 files; the skill zip holds the section and none of the files.
+- Added the short skill cleanlanguage-8k to the plugin, for clients that cut a skill at 8,000 bytes. It is 1 file with no reference files, the Claude Code manifest of the plugin lists it beside the full skill, and the skill zip does not hold it.
+- The Agent Plugins manifest of the plugin now names the skill icon as logo and as composer icon, in an extension named com.openai.
+- Updated NOTICE.md at the repository root and cleanlanguage/NOTICE.md, which ships in the skill zip and the plugin, so that the site template section names the newer baseline of the template.
+
 ## 1.0.19
 
 - Set the skill version to 1.0.19.

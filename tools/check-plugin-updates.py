@@ -38,6 +38,8 @@ Output and exit status:
   0: every check holds; 1 last line that starts "OK:".
   1: 1 line "FAIL <tag>: ..." for each fault, then a last line
      "FAIL: <n> faults" ("FAIL: 1 fault" for 1).
+  2: an argument was given: on standard error 1 line that names the first
+     one. The gate takes no argument and then makes no check.
   3: TABLE or the tree could not be read: on standard error 1 cause line and
      a last line "UNREADABLE: exit 3". A TABLE that is missing, is behind a
      link, is empty or breaks its form is such a cause.
@@ -266,4 +268,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        print(f"{sys.argv[0]}: unknown argument {sys.argv[1]!r}; this check takes no argument", file=sys.stderr)
+        sys.exit(2)
     sys.exit(main())
