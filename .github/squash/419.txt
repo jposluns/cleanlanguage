@@ -21,9 +21,9 @@ The release cut:
   stands in both SKILL.md, the 4 downloads and the page for-ai; the
   pages install and verify carry that day only as their page date.
   The tag v1.0.20 stands in site-src/release.json and in the release
-  links of the pages install and verify. The 64 zeros for the checksum
-  stand in site-src/release.json alone, until the later change that
-  brings the checksum and the new zips. The hosted zips stay those of
+  links of the pages install and verify. In site-src/release.json 64
+  zeros stand for the checksum until the later change that brings
+  the checksum and the new zips. The hosted zips stay those of
   1.0.19 until then.
   The tools also wrote site/_redirects, the sitemap, 3 page dates
   of site-src/site.json and the recorded hash of the skill source.
@@ -38,7 +38,7 @@ The release cut:
   1.0.19 while the command installs 1.0.20. Plan: release, then
   marketplace commit, then later change, then a look by hand that the
   marketplace names the commit of the release, then live site. The
-  order is kept by hand; no check holds it.
+  order is kept by hand; no check holds all of it.
 - The flat zip comes with 1.0.21, not 1.0.20: in the 6 programs that
   carry the value, in the case of tools/test-release-links.py that
   pins it, and in README.md and site-src/README.md.
