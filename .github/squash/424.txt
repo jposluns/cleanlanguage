@@ -38,3 +38,7 @@ is the 1 logo that the pages load from the copy. KEPT_LOGOS is the 8
 that the copy keeps because a redirect of the site sends to each of
 them. tools/test-build-site.py holds both lists against the built pages
 and site/_redirects.
+
+tools/test-no-private-references.py lists 7 of the 11 pictures as
+binary images whose compressed data holds, by chance, bytes that read
+as 1 of the forms it refuses.
