@@ -545,7 +545,8 @@ class ExtractorCliTest(unittest.TestCase):
     def test_the_whole_text_of_the_window_check_at_the_edges_of_its_days(self):
         # All that --publish-window prints for Released 2026-11-15, whose
         # first admitted day is 2026-11-14 and whose last is 2026-11-16: at
-        # 23:49:59, 23:50:00 and 23:59:59 of the last day, and at 00:00:00
+        # 23:49:59, 23:50:00 and 23:59:59 of the last day, at 23:59:59 of
+        # each of the 2 days before it, which have no margin, and at 00:00:00
         # of the first day, of a day between and of the day after the last
         # one. Each instant is given as the NOW argument, in UTC, so the
         # program and this test read no clock.
@@ -558,6 +559,8 @@ class ExtractorCliTest(unittest.TestCase):
                 5, "", "skill-release-date: refusing to start publishing: only 1 second remains in the UTC day "
                 "2026-11-16 (2026-11-16T23:59:59Z); publishing is refused within 10 minutes of the UTC midnight "
                 "that ends the last day on which a release with Released: 2026-11-15 may be published\n")),
+            ("2026-11-14T23:59:59Z", passes),
+            ("2026-11-15T23:59:59Z", passes),
             ("2026-11-14T00:00:00Z", passes),
             ("2026-11-15T00:00:00Z", passes),
             ("2026-11-17T00:00:00Z", (

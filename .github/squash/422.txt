@@ -37,9 +37,10 @@ an instant 2 days off, or the last 10 minutes of the day after.
 - A refusal of the window prints the reason of the program and then
   only what holds for every reason. In the determine step: nothing
   was packaged and no release was created; a run again passes the
-  check only if that reason no longer holds then; and a release
-  after the last admitted day needs a commit with a new Released
-  line first.
+  check only if that reason no longer holds then; a release after
+  the last admitted day needs a commit with a new Released line
+  first; and before the first admitted day the choice is to wait
+  for that day or to land such a commit.
 - The window before the publication and the reading back admit the
   same 3 days through the same 2 modes. No line of the workflow
   compares 2 days.
@@ -52,10 +53,13 @@ the end of the day after and its absence at the end of the 2 days
 before it; the whole text of the refusal before the first admitted
 day, in the margin of the last one and after it; a day that turns
 between the determine step and the window; a reading back 2 days off
-on each side; a malformed clock reading in both steps and an
-unusable published_at at the reading back; and a search of the step
-scripts for a test in single or double brackets that compares a day
-variable, in either order, which reads no other form.
+on each side; and a malformed clock reading in both steps and an
+unusable published_at at the reading back. Its search of the step
+scripts finds a comparison of a day variable in its plain form
+alone, a test in single or double brackets with white space inside
+the brackets and around each value and the sign; a comparison in
+any other form counts as not seen, and what the steps do on each
+day is held by the tests that run them day by day.
 
 tools/check-release-checksum-live.py asks confirm_published of the
 extractor after it reads the publication day, and fails only when the

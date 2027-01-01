@@ -2438,6 +2438,7 @@ class PublishStepTest(WorkflowStepTest):
         code, _out, err = self.run_step(PUBLISH)
         self.assertEqual(code, 1, err)
         self.assertIn(VCS + " push origin --delete refs/tags/v1.0.15", err)
+        self.assertIn("To recover now, first land a commit on main that re-stamps the Released line", err)
         self.assertIn("pushing v1.0.15 at the new commit", err)
         self.assertIn("dispatching this workflow from main with tag v1.0.15", err)
         self.assertIn("force input; with no published release, force only moves the unpublished tag", err)
@@ -4790,6 +4791,8 @@ class DetermineStepTest(WorkflowStepTest):
         "A re-run of this run passes this check only if the reason above no longer holds then. To release"
         " after the last UTC day that the line admits, first land a commit on main that re-stamps the Released"
         " line of SKILL.md and of the short skill (and the renderings) for the UTC day you will publish on."
+        " Before the first UTC day that the line admits, either wait for that day and re-run this run, or land"
+        " such a commit first."
         " The tag v1.0.15 may already be on origin: a tag push started this run, or an earlier run pushed it."
         " So then do 1 of these:",
         "  - delete the remote tag if it is on origin (git push origin --delete refs/tags/v1.0.15) and release"
@@ -4886,19 +4889,20 @@ class DetermineStepTest(WorkflowStepTest):
                     self.assertIn(PUBLISHED_ON_ANOTHER_DAY, err)
                     self.assert_superseded_advice(err)
 
-    def test_no_bracket_test_of_a_step_compares_a_day_variable(self):
+    def test_the_search_finds_no_plain_comparison_of_a_day_variable_in_a_step(self):
         # The extractor alone holds 2 days to the limit, and the expected
         # date is set from the Released line at exactly the 2 places that
-        # follow a verdict of the extractor. This search reads 1 form and
-        # no other: a test that opens with a single or a double bracket,
-        # read up to its first closing bracket, in which released,
-        # release_date or RELEASE_DATE, written as $name or ${name} with or
-        # without double quotes, stands directly before or directly after
-        # 1 of the signs =, ==, !=, <, >, \< and \> or 1 of the words -eq,
-        # -ne, -lt, -le, -gt and -ge. A comparison made in
-        # any other way is not seen: by the test command, by case, in
-        # arithmetic, through another variable or an expansion that changes
-        # the value, or in a program that the step runs. The first 2 mutants
+        # follow a verdict of the extractor. This search finds a comparison
+        # in its plain form alone: a test that opens with a single or a
+        # double bracket, read up to its first closing bracket, in which
+        # released, release_date or RELEASE_DATE, written as $name or
+        # ${name} with or without double quotes, is the value before or
+        # after 1 of the signs =, ==, !=, <, >, \< and \> or 1 of the words
+        # -eq, -ne, -lt, -le, -gt and -ge, with white space inside the
+        # brackets and around each value and the sign. A comparison written
+        # in any other form counts as not seen. What the steps do on each
+        # day is held by the tests that run them day by day, in this class,
+        # in PublishStepTest and in ChainedRunTest. The first 2 mutants
         # restore the comparison that stood here; the others give the other
         # order, the double brackets and each sign and word. The 4 lines
         # after them are no comparison of a day and must not be taken for 1.

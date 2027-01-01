@@ -225,7 +225,7 @@ jobs:
                   15)
                     echo "Refusing to release ${RELEASE_TAG} with its Released line (${released}) at this UTC time (see the reason above). Nothing was packaged and no release was created." >&2
                     echo "A re-run of this run passes this check only if the reason above no longer holds then. To release after the last UTC day that the line admits, first land a commit on main that re-stamps" \
-                      "the Released line of SKILL.md and of the short skill (and the renderings) for the UTC day you will publish on. The tag ${RELEASE_TAG} may already be on origin:" \
+                      "the Released line of SKILL.md and of the short skill (and the renderings) for the UTC day you will publish on. Before the first UTC day that the line admits, either wait for that day and re-run this run, or land such a commit first. The tag ${RELEASE_TAG} may already be on origin:" \
                       "a tag push started this run, or an earlier run pushed it. So then do 1 of these:" >&2
                     echo "  - delete the remote tag if it is on origin (git push origin --delete refs/tags/${RELEASE_TAG}) and release again, either by pushing ${RELEASE_TAG} at the new commit or by dispatching this workflow from main with tag ${RELEASE_TAG};" >&2
                     echo "  - or dispatch this workflow from main with tag ${RELEASE_TAG} and the force input; with no published release, force only moves the unpublished tag to the new commit." >&2
@@ -342,7 +342,7 @@ jobs:
           refuse_publish_window() {
             echo "Refusing to publish ${RELEASE_TAG} with its Released line (${RELEASE_DATE}) at this UTC time (see the reason above). No release was created." >&2
             echo "The tag ${RELEASE_TAG} may already be on origin at ${built_commit}: a tag push started this run," \
-              "or a dispatch pushed it before this check. To recover, first land a commit on main that re-stamps" \
+              "or a dispatch pushed it before this check. To recover now, first land a commit on main that re-stamps" \
               "the Released line of SKILL.md and of the short skill (and the renderings) for the UTC day you will publish on, then do 1 of these:" >&2
             echo "  - delete the remote tag (git push origin --delete refs/tags/${RELEASE_TAG}) and release again, either by pushing ${RELEASE_TAG} at the new commit or by dispatching this workflow from main with tag ${RELEASE_TAG};" >&2
             echo "  - or dispatch this workflow from main with tag ${RELEASE_TAG} and the force input; with no published release, force only moves the unpublished tag to the new commit." >&2
