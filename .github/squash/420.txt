@@ -97,17 +97,16 @@ commit:
   without the refusal, or check-new.sh with that of the shell
   checker. A checker of the table off its row: check-flow-mode.py
   ending with exit 0 for a word that it does not know.
-- It passes on a right checker with the coding line utf8, and on
-  each changed copy of these kinds. Code before the refusal:
+- It passes on a right checker with the coding line utf8. A change of
+  these kinds can pass, as 1 copy of each did. Code before the refusal:
   argparse running main() for --verbose; --verbose taken out of the
-  arguments; the arguments emptied when standard error is closed or
-  when os.pread gives no byte; a file written into the empty folder,
-  whose mode is then set to 0. A checker of the table beyond its
-  row, which reads standard input and adds a line to its own copy.
-  Outside what is tested: a first line that names /usr/bin/true; a
-  folder named check-folder.py; checkers with no refusal named
-  check-new.bash and check_new.py, in a folder below tools/, and
-  behind a symbolic link.
+  arguments; the arguments emptied when standard error is closed or when
+  os.pread gives no byte; a file written into the empty folder, whose
+  mode is then set to 0. A checker of the table beyond its row, which
+  reads standard input and adds a line to its own copy. Outside what is
+  tested: a first line that names /usr/bin/true; a folder named
+  check-folder.py; checkers with no refusal named check-new.bash and
+  check_new.py, in a folder below tools/, and behind a symbolic link.
 - check-python-version.py and the shell checker gave the exits named
   above with standard error closed, on /dev/full and on a pipe whose
   reading end is closed. With a full pipe whose reader stays open,

@@ -76,13 +76,13 @@ name: Workflow launch isolation
 #
 # The tenth step runs tools/test-checker-arguments.py, which starts each
 # tools/check-*.py and tools/check-*.sh, copied alone into an empty folder,
-# with words that it does not know, and fails unless it refuses them with
-# exit 2 and 1 line on standard error. The test finds the checkers by
-# listing tools/, so a new regular file with such a name is held to this
-# from its first pull request; a checker with another name, or behind a
-# symbolic link, is not. Its docstring names the 6 checkers that read their
-# arguments, which it holds to what they do today, and what it does not
-# verify.
+# with words that it does not know. It fails unless the checker refuses them
+# with exit 2 and 1 line on standard error or, for the 6 checkers that read
+# their arguments today, does what its row in the test says, which is all
+# that those 6 are held to. The test finds the checkers by listing tools/,
+# so a new regular file with such a name is held to this from its first pull
+# request; a checker with another name, or behind a symbolic link, is not.
+# Its docstring says what it does not verify.
 
 on:
   pull_request:
@@ -132,7 +132,7 @@ jobs:
         shell: bash
         run: python3 -I tools/test-fleetcheck-table.py
 
-      - name: Check that every tools/check-*.py and tools/check-*.sh refuses an argument that it does not know
+      - name: Check that each checker in tools/ refuses an unknown argument or does what its row says
         shell: bash
         run: python3 -I tools/test-checker-arguments.py
 

@@ -345,7 +345,7 @@ def python_text_problems(data: bytes) -> list[str]:
         return ["its text starts with a byte order mark, which this test does not take: write the file without it"]
     try:
         encoding = tokenize.detect_encoding(io.BytesIO(data).readline)[0]
-    except (SyntaxError, LookupError) as error:
+    except (SyntaxError, LookupError, UnicodeError) as error:
         return [f"the encoding of its text could not be told: {error}"]
     if codecs.lookup(encoding).name != "utf-8":
         return [f"its coding line gives the encoding {encoding}: Python does not read it as UTF-8, and this test does"]
