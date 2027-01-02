@@ -2,10 +2,10 @@ Check each version and checksum on the site against the record (#425)
 
 tools/check-release-values.py, new. It reads every plain file under
 site/ outside assets/baseline/ whose name does not end .zip, .png, .ico
-or .webp, and every plain file under site-src/ whatever its ending, in 3
-readings: as raw text with each character reference as white space, with
-character references decoded, and with percent escapes decoded after
-that. It refuses
+or .webp in lower case, so a name that ends .PNG in capitals is read,
+and every plain file under site-src/ whatever its ending, in 3 readings:
+as raw text with each character reference as white space, with character
+references decoded, and with percent escapes decoded too. It refuses
 - a run of 64 or more hexadecimal digits, a run of 3 or more numbers
   with dots and a downloads/ path that site-src/release.json and the
   files in site/downloads/ do not hold;
@@ -13,70 +13,68 @@ that. It refuses
   path whose whole run is not recorded;
 - a token after ?v= that is not, read whole, the baseline version of
   .baseline/pin.toml or exactly 12 hexadecimal digits in lower case, the
-  form that tools/build-site.py writes for a file of the site's own;
-  whether those digits are right is for the generator and its --check;
+  form that tools/build-site.py writes; whether those digits are right
+  is for its --check;
 - an instruction download whose Version: line is absent, stands more
   than once or holds another version.
 
 An older gate already sees 2 kinds of such values: a Version: line that
 is absent or holds another version (tools/check-portable-text-sync.sh),
-and a stale zip name in a comment of a rebuilt page source or in a
-header rule (tools/check-release-links.py). For the other kinds no run
-of every gate was made without the new check, so this text names no
-value that passed every gate before.
+and a stale zip name in a built page or a header rule
+(tools/check-release-links.py, which reads the built pages below site/
+and no page source). No run of every gate was made without the new
+check, so this text names no value that passed every gate before.
 The names and addresses come from release_tokens of tools/build-site.py,
 which runs in a process of its own with a time limit, and from the names
-in site/downloads/, so a release or a new zip name needs no edit of the
-check. 1.0.12 passes in the sentence of the instructions that names it,
-and only there.
+in site/downloads/, so a release needs no edit of the check. 1.0.12
+passes only inside the sentence of the instructions that names it as an
+example, and that sentence passes on each page that holds it.
 A run is what stands between the separators: white space, a double
-quote, <, >, a backtick and the ]( of a Markdown link. A run that holds
-.zip, .sha256, SHA256SUMS or /releases/download/ is judged whole, less
-the signs at its 2 ends that the check lists. It must be a recorded
-address, or /downloads/ or downloads/ and a recorded name, or a recorded
-name by itself. So a zip name inside 1 run with another address is
-refused.
+quote, <, >, a backtick and the ]( of a Markdown link. No other sign
+ends a run, and a {{name}} token leaves nothing in its place, so it ends
+none. A run that holds .zip, .sha256, SHA256SUMS or /releases/download/
+is judged whole, less the signs at its 2 ends that the check lists. It
+must be a recorded address, or /downloads/ or downloads/ and a recorded
+name, or a recorded name by itself. So a zip name inside 1 run with
+another address is refused.
 Exits: 0 pass, and the output says how many files were read; 1 wrong
 value; 2 an argument; 3 a file that cannot be read, is no plain file or
-is not UTF-8, a pin in another form, or a generator that fails, ends its
-process, takes longer than its limit or gives no token.
+is not UTF-8, a record or a pin in another form, or a generator that
+does not end with 0 and its tokens within its limit.
 The check catches a stale, mistaken or plainly written value. It is no
-proof against a value split on purpose: each run is judged by itself,
-and what stands in front of a separator is not seen, so a right name
-passes behind any address of another host that a separator splits. The
-docstring says so by class and names the other misses. Where a repair
-would need a list of special cases the stricter rule stands, and the
-docstring names what it refuses though it may be right: each run of 3 or
-more numbers with dots, so also the version of another product, a date
-and a network address, and a recorded name or address with other text in
-its run, as in a folder of the reader or in single quotes. Check 6 of
-tools/check-release-links.py stays as it is.
+proof against a value split on purpose: each run is judged by itself, so
+a right name passes behind any address of another host that a separator
+splits. The docstring gives the rules, the classes of what the check
+does not see and a few examples, which are cases of the test and not the
+whole list. Where a repair would need a list of special cases the
+stricter rule stands, so a value that is right can be refused, such as
+the version of another product, a date or the recorded address in single
+quotes.
 
-tools/test-release-values.py, new. Each case makes 1 copy of the tree
-anew and changes it; most call the check in the process of the test, the
-others start it as a program. It holds the Version: line; the wrong
-values that fail; the right states and the named misses that pass, among
-them the zip name behind an address of another host after each
-separator, which fails without the separator; the exit 2 and the states
-of exit 3; the time limit of the generator, lowered in the copy and
-timed on a run of its own; a table that takes each rule and each
-allowance out of the check once and sees the case beside it end the
-other way; and the time of the check on 1 MB of each of its repeated
-texts, judged against a run on the unchanged copy on the same host.
+tools/test-release-values.py, new. Each case changes a fresh copy of the
+tree and calls the check. It holds the Version: line; the wrong values
+that fail, among them the zip name behind an address of another host
+with no separator, with another sign or with a token between them; the
+right states and the misses that pass, among them that name after each
+separator; the exit 2 and the states of exit 3; the time limit of the
+generator; the examples of the docstring of the check, each a case; a
+table that takes each rule and each allowance out of the check once and
+sees the case beside it end the other way; and the time of the check on
+1 MB of each of its repeated texts.
 
 Wiring: steps and paths in .github/workflows/link-check.yml, run lines
 in tools/run_all_checks.sh, entries in .fleetcheck.toml and the new
 SCRIPT_SHA256 in tools/test-run-all-checks.py. Not in
 tools/pages-build.sh, and not in tools/release-dry-run.sh.
 
-Run in a scratch copy of this tree: the check, exit 0; its test; the
-check on 3 more copies: 1.0.21 before its publication and 1.0.21 after
-it with made-up skill, plugin and flat zips, each set by
-tools/set-release-links.py, and the pin 1.21.0 with the pages rebuilt.
-For 1.0.21 the version in the skill, the plugin manifests and the
-instruction downloads was set by hand. On each of the 2 copies for
-1.0.21 the check, tools/check-release-links.py, tools/check-headers.py
-and tools/build-site.py --check ended with 0; on the third the check and
+Run in a scratch copy of this tree: the check, exit 0; its test; and the
+check on 3 more copies: 1.0.21 before its publication and after it with
+made-up skill, plugin and flat zips, each set by
+tools/set-release-links.py once the version in the skill, the plugin
+manifests and the instruction downloads was set by hand, and the pin
+1.21.0 with the pages rebuilt. On the copies for 1.0.21
+tools/check-release-links.py, tools/check-headers.py and
+tools/build-site.py --check ended with 0 too, and on the third
 tools/build-site.py --check did. The test failed, as it must, on copies
 of the check with 1 fault each, among them a check without the
 look-behind of its version pattern and a check that waits after the time

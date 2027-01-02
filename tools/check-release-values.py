@@ -1,79 +1,64 @@
 #!/usr/bin/env python3
 """Check each version and checksum on the site against the record.
 
-A page, a page source, a header rule, a redirect or an instruction download can hold a version, a checksum, a zip name
-or a download address of its own. The other gates read only some of these files; this check reads them all.
-
 What it reads: every plain file under ``site/`` outside ``assets/baseline/`` whose name does not end ``.zip``,
-``.png``, ``.ico`` or ``.webp`` in lower case, and every plain file under ``site-src/`` whatever its name, each in 3
-readings: as raw text with each character reference as white space, with its character references decoded
-(html.unescape), and with its percent escapes decoded after that. ``{{name}}`` tokens are not read.
+``.png``, ``.ico`` or ``.webp`` in lower case after 1 or more other characters, and every plain file under
+``site-src/``, each in 3 readings: as raw text with each ``&``, 1 to 32 letters, digits or ``#`` and ``;`` as white
+space; with its character references decoded (html.unescape); and with its percent escapes decoded after that. In
+each reading a ``{{name}}`` token of lower-case letters, ``_`` and ``.`` is taken out and leaves nothing in its place.
 
 What may stand there (recorded): the version and the checksum of ``site-src/release.json``; each address and name in
 the tokens that release_tokens of ``tools/build-site.py`` writes for that record; the name and the SHA-256 of each
 file directly in ``site/downloads/``; and each ``/downloads/`` source of a ``site/_redirects`` rule of 3 fields whose
-target is ``/downloads/`` and the name of such a file. The generator runs in a process of its own with a time limit of
-60 seconds (LIMIT), and only the last line of its output is read. If it fails, ends that process early or takes
-longer, the check ends with 3, after a failure with the last 300 characters of the error text. It holds no list of
-names, so a release needs no edit here.
+target is ``/downloads/`` and the name of such a file. The check holds no list of names.
 
 What it verifies
 ----------------
 
-1. A run of 64 or more hexadecimal digits is the recorded checksum or, in a file of ``site/downloads/``, the SHA-256
-   of a file there.
+1. A run of 64 or more hexadecimal digits is exactly the recorded checksum or, in a file of ``site/downloads/``, the
+   SHA-256 of a file there in lower case. Not judged: ``site-src/site-template.sha256``.
 2. A run is what stands between the separators: white space, ``"``, ``<``, ``>``, a backtick and the ``](`` of a
-   Markdown link. Each run that holds ``.zip``, ``.sha256``, ``SHA256SUMS`` or ``/releases/download/``, in any case
-   and with or without backslashes, is judged whole, less the signs of ENDS at its 2 ends. It is a recorded address;
-   or ``/downloads/`` or ``downloads/`` and then a recorded name; or a recorded name by itself. A recorded name is the
-   last part of a recorded address, a name of the tokens, the source of such a rule or, in ``site/_headers``,
-   ``site/_redirects``, ``site-src/site.json`` and the files of ``site/downloads/``, a hosted name. So a zip name
-   inside 1 run with another address is refused. Not judged: endings by themselves in any case, as in ``.zip.sha256``.
-3. A run of 3 or more numbers with dots between them is the recorded version. 2 allowances: such a run inside a run
-   that rule 2 judges, and 1.0.12 in the sentence of the instructions that names it as an example (EXAMPLE), and only
-   there. The token after ``?v=``, read whole up to white space, ``"``, ``'``, ``<``, ``>``, a backtick or ``&`` and
-   less 1 full stop at its end, is the baseline version of ``.baseline/pin.toml`` or exactly 12 hexadecimal digits in
-   lower case, the form that ``tools/build-site.py`` writes for a file of the site's own.
-4. A ``downloads/`` path, less the dots at its end, names a hosted file or the source of such a rule. Not judged: a
-   path whose name a ``<`` ends, as in ``/downloads/cleanlanguage-<version>.zip``.
+   Markdown link; no other sign ends a run. Each run that holds ``.zip``, ``.sha256``, ``SHA256SUMS`` or
+   ``/releases/download/``, in any case and with or without backslashes, is judged whole, less the signs of ENDS at
+   its 2 ends. It is exactly a recorded address; or ``/downloads/`` or ``downloads/`` and then a recorded name; or a
+   recorded name by itself. A recorded name is the last part of a recorded address, a name of the tokens, the source
+   of such a rule or, in ``site/_headers``, ``site/_redirects``, ``site-src/site.json`` and the files of
+   ``site/downloads/``, a hosted name. Not judged: endings by themselves in any case, as in ``.zip.sha256``.
+3. A run of 3 or more numbers with dots between them is the recorded version. Not judged: ``site-src/README.md``;
+   such a run inside a run that rule 2 judges; and 1.0.12 in the sentence of the instructions that names it as an
+   example (EXAMPLE), and only there. The token after ``?v=``, read whole up to white space, ``"``, ``'``, ``<``,
+   ``>``, a backtick or ``&`` and less 1 full stop at its end, is judged by itself: it is the baseline version or
+   exactly 12 hexadecimal digits in lower case. The baseline version stands in the first line of
+   ``.baseline/pin.toml`` of exactly the form ``version = "1.2.3"``, which a line feed or the end of the file ends.
+4. A ``downloads/`` path is ``downloads/`` and the ASCII letters, digits, ``_``, ``.`` and ``-`` after it. Less the
+   dots at its end it names a hosted file or the source of such a rule. Not judged: a path whose name a ``<`` ends.
 5. Each file of ``site/downloads/`` whose name ends ``.md`` in any case holds exactly 1 line that starts ``Version:``
-   (in any case, after any white space; a carriage return also ends a line), and that line holds only the recorded
-   version.
-
-What it refuses though it may be right, since the stricter rule stands where a repair would need a list of special
-cases. With exit 1: each run of 3 or more numbers with dots, so also the version of another product (Python 3.12.4), a
-date (01.01.2027) and a network address, which are to be written in words; a checksum in upper case; a recorded
-address in another case, with ``\\/`` or with a character reference in it, unless each ``/`` and nothing else is so
-written; a recorded name or address with other text in its run, as in ``~/Downloads/<name>`` or ``href='<address>'``;
-a name that goes on after ``.zip``, as in ``notes.zipper``; any other token after ``?v=``; a ``downloads/`` path under
-a name that is not hosted, in any address or folder; a redirect rule of 2 fields as a source. With exit 3: a file that
-is not UTF-8, such as ``photo.jpg``; a pin without a line of exactly ``version = "1.2.3"`` before a line feed.
+   (in any case, after any white space; a carriage return also ends a line), with only the recorded version after it.
 
 What it does not verify
 -----------------------
 
-It catches a stale, mistaken or plainly written value. It does not show that a recorded value is the true one, and it
-is no proof against a value that is split on purpose: the text is cut at the separators of rule 2 (white space
-includes control characters such as U+0085), and a version or a checksum at each character that is no part of it; each
-piece is judged by itself, and what stands in front of a separator is not seen; so a right name passes behind any
-address of another host that a separator splits, and a wrong version or checksum passes in pieces. Also not seen, each
-a passing case of the test: a version of 2 numbers; a suffix after the recorded version, as in ``<version>-rc.1``; a
-file name with none of the 4 marks of rule 2, which is judged by its version alone, as in
-``cleanlanguage-<version>.tar.gz``; a path under ``/Downloads/``; a hosted name with none of the 4 marks under
-``downloads/`` on another host; a ``{{name}}`` token on a built page; the sentence that names 1.0.12, on any page; any
-version in ``site-src/README.md``; any checksum in ``site-src/site-template.sha256``; a redirect to another host whose
-address holds none of the 4 marks; a recorded value in the wrong place, such as the plugin name in the header rule of
-the skill zip; a redirect source of any name, and that name on a page; a new file in ``site/downloads/``, which
-records its own name and digest; 12 digits after ``?v=`` that are not the hash of the file, which is for the generator
-and its ``--check``; a generator that prints tokens by itself and then ends its process with 0; and any value in a
-file that is not read. A wrong value in the record itself is for checks 7 and 9 of ``tools/check-release-links.py``.
+It catches a stale, mistaken or plainly written value. It is no proof against a value that is split on purpose, and
+it does not show that a recorded value is the true one. Not seen, by class:
+- a value in pieces: the text is cut at the separators of rule 2 (white space includes control characters such as
+  U+0085, and a reading counts it also where a character reference or a percent escape wrote it), and a version or
+  a checksum at each character that is no part of it; each piece is judged by itself, so a right name passes behind
+  any address of another host that a separator splits, and a wrong version or checksum passes in pieces;
+- a value that no rule names: a checksum of fewer than 64 digits, such as one that lost its last digit; a version of
+  2 numbers; a name with none of the 4 marks of rule 2; and text around a right value that no rule judges;
+- a recorded value in the wrong place; what the tree records of itself, such as a new file in ``site/downloads/``;
+  what a rule names as not judged; and any value in a file that is not read.
+
+Examples, each a case of ``tools/test-release-values.py``; they are examples and not the whole list. Passing:
+``<version>-rc.1`` and ``cleanlanguage-<version>.tar.gz``. Refused by the stricter rule though it may be right:
+Python 3.12.4, 01.01.2027, the recorded checksum in upper case, ``~/Downloads/<name>`` and ``href='<address>'``.
 
 Exit codes:
   0  every value read is recorded; the output says in how many files
   1  1 or more values are not; each is listed, with its reading where only a decoded reading shows it
   2  an argument was given; the check takes none
-  3  a file is no plain file, is not UTF-8 or could not be read, the record, the pin or the hosted files among them;
-     or the generator failed, ended its process, took longer than LIMIT or gave no token
+  3  a file is no plain file, is not UTF-8 or could not be read; the record or the pin has another form; or the
+     generator, in a process of its own, does not end with 0 and a last line of tokens within 60 seconds (LIMIT)
 """
 
 from __future__ import annotations
@@ -213,8 +198,10 @@ def problems_in(name: str, text: str, known: dict) -> list[str]:
     if hosted_file and name.lower().endswith(".md") and lines != [known["version"]]:
         problems.append(f"{name}: holds {lines} on its lines that start Version:, not {known['version']} once")
     texts = (REFERENCE.sub(" ", text), html.unescape(text), unquote(html.unescape(text)))
-    for form, reading in reversed(dict(reversed(list(zip(texts, READINGS)))).items()):
-        form = TOKEN.sub(" ", form)
+    for place, (form, reading) in enumerate(zip(texts, READINGS)):
+        if form in texts[:place]:
+            continue  # A reading equal to an earlier one holds the same problems, so it is read once.
+        form = TOKEN.sub("", form)
         problems += [f"{name}: the checksum {digest} is not the recorded one" for digest in HEX.findall(form)
                      if name not in NO_HEX_RULE and digest != known["checksum"]
                      and not (hosted_file and digest in known["hosted"].values())]

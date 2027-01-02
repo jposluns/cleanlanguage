@@ -21,14 +21,16 @@ What it verifies
    ``site/sitemap.xml``, ``site-src/site.json`` and a new file, written
    plainly, with character references, with percent escapes or with 2 dots.
    Also: a file of ``site-src/`` of each of the 4 endings and a file of
-   ``site/`` whose name ends ``.PNG``; each wrong token after ``?v=``; a zip
-   name inside 1 run with another address, with a scheme, with ``//``, with
-   backslashes, with neither, after ``?f=``, in capitals (in every kind of
-   file) or with more after it; an address with 1 mark alone; endings in
-   capitals; a redirect source whose target is not a hosted file under
-   ``/downloads/``; and each right value that the check refuses by its
-   stricter rule, the recorded checksum in upper case and the recorded address
-   in another case, with the slashes of JSON or in single quotes among them.
+   ``site/`` whose name ends ``.PNG`` or is ``.png`` alone; each wrong token
+   after ``?v=``; a zip name inside 1 run with another address, with a scheme,
+   with ``//``, with backslashes, with neither, after ``?f=``, in capitals
+   (in every kind of file), with more after it, or behind a sign that ends no
+   run (NO_SEPARATORS) or a ``{{name}}`` token; a version and a checksum that
+   such a token splits; an address with 1 mark alone; endings in capitals; a
+   redirect source whose target is not a hosted file under ``/downloads/``;
+   and right values that the check refuses by its stricter rule, the recorded
+   checksum in upper case and the recorded address in another case, with the
+   slashes of JSON or in single quotes among them.
 3. Each state of RIGHT passes (exit 0): the unchanged tree, a hosted flat zip,
    an older hosted zip in ``site/_headers``, a token in a page source, a new
    zip name and address and an address with an older version that the
@@ -39,13 +41,18 @@ What it verifies
    path before a full stop or in a Markdown link, an ending by itself in
    either case, each of the 2 right tokens after ``?v=``, also before a full
    stop and before each sign that ends the token (PIN_ENDS), the recorded zip
-   name after a folder or a backslash and white space, a generator that prints
-   a line on load, and a ``json.py`` in the working folder. The output of the
-   unchanged tree says how many files were read, and the test counts them.
-4. Each miss that the docstring of the check names passes (MISSES), so that
-   text and the check agree. Among them: the zip name behind an address of
-   another host that each separator of rule 2 splits (SEPARATORS); the same
-   address with no separator before the name is a row of WRONG.
+   name after a folder or a backslash and white space, a pin whose version
+   line no line feed ends, a generator that prints a line on load, and a
+   ``json.py`` in the working folder. The output of the unchanged tree says
+   how many files were read, and the test counts them.
+4. Each miss of MISSES passes (exit 0): cases of each class that the
+   docstring of the check gives as not seen. Among them: the zip name behind
+   an address of another host that each separator of rule 2 splits
+   (SEPARATORS), also white space that a character reference or a percent
+   escape writes; the same address with no separator before the name is a row
+   of WRONG. The docstring of the check holds the words of WORDS, and its
+   examples are those of EXAMPLES and no other, each the case beside it with
+   the exit that the docstring gives it.
 5. The exits: 2 with an empty standard output and 1 line on standard error for
    an argument, and 3 (REFUSED) for a FIFO, a symbolic link, a linked image,
    a linked ``site/downloads``, a linked pin, a linked generator, a file that
@@ -61,13 +68,17 @@ What it verifies
    the check once, by 1 exact text that must stand in it once, and the case
    beside it then ends the other way: a wrong value passes without its rule,
    and a right state fails without its allowance. A row whose exit is 3
-   either way cannot stand there; test_exits holds those states.
+   either way cannot stand there; test_exits holds those states. A row whose
+   case is not the unchanged tree gives another exit on the unchanged tree
+   than on its case once edited, so the exit of its case is for that case.
 7. The time: ``problems_in`` of the check takes, on 1 MB of each text of
    SLOW_INPUTS (1 repeated character or a short repeated text), at most the
    larger of SLOW seconds and TIMES times what 1 run of the check on the
    unchanged copy takes in the same process, so a slow host moves the limit.
 8. A refusal names the reading that shows the value, if it is not the raw
    text, and for a run that holds a recorded name what ends a run.
+9. A reading that is equal to an earlier reading of the same file is not
+   read again: the test counts the readings of 4 texts.
 
 A change is made only where its anchor text stands, and a test lists every
 case that did not end as expected before it fails.
@@ -122,13 +133,15 @@ ENDINGS = (".zip", ".png", ".ico", ".webp")
 QUICK = 5
 LIMIT_CASE = "a generator that takes 3 seconds, with a limit of 1"
 # An address of another host, and each separator of rule 2 with its label: the zip name passes behind that address and
-# the separator, and fails without the separator. The row of the table takes the separator out of the check.
+# the separator, and fails without the separator. The row of the table lets the run go on over the separator there.
 OTHER = "https://example.org/"
 SEPARATORS = (("a space", " "), ("a tab", "\t"), ("a line feed", "\n"), ("a control character", "\x85"),
               ("a double quote", '"'), ("<", "<"), (">", ">"), ("a backtick", "`"), ("the end of a Markdown link", "]("))
-# The character class of a run in the check, and how the check writes each kind of white space.
+# Signs that end no run: the zip name fails behind that address and each of them, and passes if the sign ends a run.
+NO_SEPARATORS = ("#", "{", "}")
+# The character class of a run in the check, and how a pattern writes the separators that it cannot hold as they are.
 RUN_CLASS = r'[^\s\"<>`])+'
-WHITE = {" ": " ", "\t": r"\t", "\n": r"\n", "\x85": r"\x85"}
+WRITTEN = {"\t": r"\t", "\n": r"\n", "\x85": r"\x85", '"': r'\"'}
 # Each sign that ends the token after ?v=, with its label and as the check writes it in PIN_CLASS.
 PIN_CLASS = r"""[^\s\"'<>`&]*"""
 PIN_ENDS = (("a space", " ", r"\s"), ("a double quote", '"', r'\"'), ("an apostrophe", "'", "'"), ("<", "<", "<"),
@@ -139,7 +152,8 @@ SLOW = 10
 TIMES = 20
 SIZE = 1 << 20
 SLOW_INPUTS = ("z", "a", "1", ".", "/", ":", "&", "{", "-", " ", "\\", "?", "http://", "1.", "a.", "z.zip", "&a", "?v=",
-               "downloads/", "Version:", "{{", "z.zip ", "/ ", "a/ z.zip ", "](", "%", "%2E", "'", "_", "&a;", "/\\ ")
+               "downloads/", "Version:", "{{", "z.zip ", "/ ", "a/ z.zip ", "](", "%", "%2E", "'", "_", "&a;", "/\\ ",
+               "{{a}}1.")
 # What the copy of the generator gains in the case of a new name: 1 more zip name and 2 more addresses for the record,
 # 1 of them with an older version.
 NEW_NAME = '''
@@ -181,7 +195,7 @@ class Facts:
         self.short = self.downloads[0]
         self.short_sum = hashlib.sha256((tree / "site" / "downloads" / self.short).read_bytes()).hexdigest()
         self.short_upper, self.longer_pin = self.short_sum.upper(), self.pin + "5"
-        self.checksum_upper = self.checksum.upper()
+        self.checksum_upper, self.joined = self.checksum.upper(), OTHER + self.zip_name
 
 
 def add(tree: Path, name: str, text: str) -> None:
@@ -266,11 +280,17 @@ def upper_in(name: str) -> tuple:
     return (UPPER_LABEL + name, lambda t, f: add(t, name, f"\n{UPPER}{f.zip_name}\n"), name, UPPER)
 
 
-def run_class_without(sign: str) -> str:
-    """RUN_CLASS with sign no longer a separator."""
-    if sign in WHITE:
-        return RUN_CLASS.replace(r"\s", "".join(how for white, how in WHITE.items() if white != sign) + r"\r\f\v")
-    return RUN_CLASS.replace(r'\"' if sign == '"' else sign, "")
+def run_class_joined(sign: str) -> str:
+    """RUN_CLASS with sign no separator where it stands behind OTHER. Elsewhere it ends a run still, so the unchanged
+    tree passes with that class and the exit of the case is for the case."""
+    return RUN_CLASS.replace(")+", "|(?<=" + re.escape(OTHER[6:]) + ")" + WRITTEN.get(sign, sign) + ")+")
+
+
+def pin_last(tree: Path, facts: Facts) -> None:
+    """The version line of the pin becomes its last line, with no line feed after it."""
+    line = f'version = "{facts.pin}"'
+    swap(tree, ".baseline/pin.toml", line + "\n", "")
+    add(tree, ".baseline/pin.toml", line)
 
 
 def on_home(text) -> object:
@@ -449,14 +469,21 @@ WRONG = (
      on_home(lambda f: f"{f.address}\u00e9"), "site/index.html", ".zip\u00e9 is no recorded"),
     ("the recorded address with &x; and another path after it",
      on_home(lambda f: f"{f.address}&x;/../../v0/other.tgz"), "site/index.html", ".zip&x;/../../v0/other.tgz"),
-    ("the recorded address with a character reference for a /",
-     on_home(lambda f: f.address.replace(f"/{f.zip_name}", f"&#47;{f.zip_name}")), "site/index.html",
-     "/releases/download/{tag} is no recorded"),
     ("the zip name after a sign that is not taken off", on_home(lambda f: f"f={f.zip_name}"), "site/index.html", ": f="),
     ("the zip in a folder of the reader",
      on_home(lambda f: f"unzip ~/Downloads/{f.zip_name}"), "site/index.html", ": ~/Downloads/"),
     ("the zip on another host with no separator before the name",
      on_home(lambda f: f"{OTHER}{f.zip_name}"), "site/index.html", f": {OTHER}"),
+    # No other sign ends a run than the separators of rule 2.
+    *((f"the zip on another host with {sign} before the name",
+       on_home(lambda f, sign=sign: f"{OTHER}{sign}{f.zip_name}"), "site/index.html", f": {OTHER}{sign}")
+      for sign in NO_SEPARATORS),
+    # A {{name}} token leaves nothing in its place, so it splits no run, no version and no checksum.
+    ("the zip on another host with a token before the name",
+     on_home(lambda f: f"{OTHER}{{{{a}}}}{f.zip_name}"), "site/index.html", "joined"),
+    ("a version that a token splits", on_home(lambda f: f.wrong.replace(".", ".{{a}}", 1)), "site/index.html", "wrong"),
+    ("a checksum that a token splits",
+     on_home(lambda f: WRONG_SUM[:32] + "{{a}}" + WRONG_SUM[32:]), "site/index.html", WRONG_SUM),
     ("the zip on another host under ftp://",
      lambda t, f: add(t, "site/index.html", f'<a href="ftp://example.org/{f.zip_name}">zip</a>\n'),
      "site/index.html", "ftp://example.org/"),
@@ -520,6 +547,11 @@ WRONG = (
      on_home(lambda f: f"cleanlanguage-{f.wrong}.tar.gz"), "site/index.html", "wrong"),
     ("a version in a file of site/ whose name ends .PNG",
      lambda t, f: add(t, "site/images/note.PNG", f"{f.wrong}\n"), "site/images/note.PNG", "wrong"),
+    ("a version in a file of site/ whose whole name is .png",
+     lambda t, f: add(t, "site/images/.png", f"{f.wrong}\n"), "site/images/.png", "wrong"),
+    # The raw reading has white space where &lt; stands, so the name of this path ends there and is judged.
+    ("a downloads/ path whose name &lt; ends", on_home(lambda f: "/downloads/cleanlanguage-&lt;version&gt;.zip"),
+     "site/index.html", "downloads/cleanlanguage- names no hosted file"),
     ("a downloads/ path of another host under a name that is not hosted",
      lambda t, f: add(t, "site/index.html", f'<a href="{OTHER}downloads/setup.exe">other</a>\n'),
      "site/index.html", "downloads/setup.exe"),
@@ -584,8 +616,8 @@ RIGHT = (
     ("the recorded zip name after a folder and a space, as in a command",
      on_home(lambda f: f"unzip -d ~/.claude/skills/ {f.zip_name}")),
     ("the recorded zip name after a backslash and a line feed", on_home(lambda f: f"unzip \\\n  {f.zip_name}")),
-    ("the recorded address with each / as a character reference", on_home(lambda f: f.address.replace("/", "&#47;"))),
     ("a hosted path as the target of a Markdown link", on_home(lambda f: f"[the rules](/downloads/{f.short})")),
+    ("a pin whose version line is its last, with no line feed", pin_last),
     ("an older hosted zip as the target of a redirect",
      lambda t, f: (old_zip(t, f), add(t, "site/_redirects", "/download/old /downloads/cleanlanguage-0.0.1.zip 302\n"))),
     ("12 hexadecimal digits after ?v= before a full stop", on_home(lambda f: f"See /assets/site.css?v={OWN}. Then go on.")),
@@ -599,7 +631,7 @@ RIGHT = (
     ("a json.py in the working folder", lambda t, f: add(t, "json.py", "raise SystemExit(7)\n")),
 )
 
-# Each miss that the docstring of the check names: a label and the change. Each passes.
+# Cases of each class that the docstring of the check gives as not seen: a label and the change. Each passes.
 MISSES = (
     ("a version that a tag splits",
      on_home(lambda f: f"{f.wrong.rpartition('.')[0]}.<b>{f.wrong.rpartition('.')[2]}</b>")),
@@ -627,13 +659,16 @@ MISSES = (
     ("a version in a file of each of the 4 endings, in a tree whose images and zips are text", text_files),
     *((f"the zip name behind an address of another host that {label} splits",
        on_home(lambda f, sign=sign: f"{OTHER}{sign}{f.zip_name}")) for label, sign in SEPARATORS),
+    # A decoded reading has a tab here. The other readings of the second address hold no mark, as %2E writes its dot.
+    ("the zip name behind an address of another host that a tab splits, written as a character reference and as a "
+     "percent escape", on_home(lambda f: f"{OTHER}&#9;{f.zip_name} {OTHER}%09{f.stem}%2Ezip")),
     ("a path of the zip behind an address of another host that a line feed splits",
      lambda t, f: add(t, "site/index.html", f'<a href="{OTHER}\n/downloads/{f.zip_name}">zip</a>\n')),
     ("a file name with none of the 4 marks and the recorded version", on_home(lambda f: f"cleanlanguage-{f.version}.tar.gz")),
     ("a suffix after the recorded version", on_home(lambda f: f"{f.version}-rc.1")),
-    ("a path under /Downloads/",
+    ("a path under /Downloads/ whose run holds none of the 4 marks",
      lambda t, f: add(t, "site/index.html", '<a href="/Downloads/cleanlanguage-old.md">old</a>\n')),
-    ("a checksum of 63 digits", on_home(lambda f: WRONG_SUM[:63])),
+    ("the recorded checksum less its last digit", on_home(lambda f: f.checksum[:-1])),
     ("a token that ends .zip on a built page", on_home(lambda f: "{{stale.zip}}")),
     ("the sentence that names 1.0.12, on the home page", on_home(lambda f: 'dates: "3 findings", "version 1.0.12"')),
     ("hosted values in the wrong place", wrong_places),
@@ -684,6 +719,34 @@ PROGRAM = ("the unchanged tree", "a stale zip name in the built install page", "
            "a linked site/downloads", "a linked pin", "a linked generator", "a generator that raises",
            "a generator that takes 3 seconds, with a limit of 1", "a file without read permission")
 
+# Each example that the docstring of the check gives, in its order, with the label of its case: the first 2 pass and
+# the others are refused. The words after them say where the list of examples starts, turns and ends.
+EXAMPLES = (("``<version>-rc.1``", "a suffix after the recorded version"),
+            ("``cleanlanguage-<version>.tar.gz``", "a file name with none of the 4 marks and the recorded version"),
+            ("Python 3.12.4", "the version of another product"), ("01.01.2027", "a date with dots"),
+            ("the recorded checksum in upper case", "the recorded checksum in upper case"),
+            ("``~/Downloads/<name>``", "the zip in a folder of the reader"),
+            ("``href='<address>'``", "the recorded address in single quotes"))
+PASSING, TURN, END = "they are examples and not the whole list. Passing: ", ". Refused by the stricter rule though it " \
+    "may be right: ", ". Exit codes:"
+# Words of the docstring of the check that a case or a row of this test holds: what is read, the rules and what they
+# do not judge, and the classes of what is not seen.
+WORDS = ("outside ``assets/baseline/``", "``.zip``, ``.png``, ``.ico`` or ``.webp`` in lower case after 1 or more other",
+         "token of lower-case letters, ``_`` and ``.`` is taken out and leaves nothing in its place",
+         "Not judged: ``site-src/site-template.sha256``", "no other sign ends a run", "endings by themselves in any case",
+         "Not judged: ``site-src/README.md``", "and 1.0.12 in the sentence of the instructions that names it",
+         "which a line feed or the end of the file ends", "a path whose name a ``<`` ends",
+         "a carriage return also ends a line", "no proof against a value that is split on purpose",
+         "the text is cut at the separators of rule 2 (white space includes control characters such as U+0085, and a "
+         "reading counts it also where a character reference or a percent escape wrote it)",
+         "a version or a checksum at each character that is no part of it", "each piece is judged by itself",
+         "a right name passes behind any address of another host that a separator splits",
+         "a wrong version or checksum passes in pieces",
+         "a checksum of fewer than 64 digits, such as one that lost its last digit", "a version of 2 numbers",
+         "a name with none of the 4 marks of rule 2", "text around a right value that no rule judges",
+         "a recorded value in the wrong place", "such as a new file in ``site/downloads/``",
+         "what a rule names as not judged", "any value in a file that is not read", "Examples, each a case of")
+
 # The removal table: a label, the text of the check to take out, what stands in its place, the label of the case
 # that then ends the other way, and the exit that it must then give.
 ENDS_LINE = f'ENDS = "{SIGNS}"'
@@ -692,7 +755,8 @@ REMOVED = (
     ("rule 1", "for digest in HEX.findall(form)", "for digest in ()",
      "a checksum in a comment of a page source and its page", 0),
     ("rule 1, 64 digits or more", "[0-9A-Fa-f]{64,}", "[0-9A-Fa-f]{64}", "the recorded checksum with 1 more digit", 0),
-    ("rule 1, no fewer than 64 digits", "[0-9A-Fa-f]{64,}", "[0-9A-Fa-f]{63,}", "a checksum of 63 digits", 1),
+    ("rule 1, no fewer than 64 digits", "[0-9A-Fa-f]{64,}", "[0-9A-Fa-f]{63,}",
+     "the recorded checksum less its last digit", 1),
     ("rule 1, digits in upper case", "[0-9A-Fa-f]{64,}", "[0-9a-f]{64,}", "the recorded checksum in upper case", 0),
     ("rule 1, the recorded checksum in lower case only", 'digest != known["checksum"]',
      'digest.lower() != known["checksum"]', "the recorded checksum in upper case", 0),
@@ -703,8 +767,13 @@ REMOVED = (
     *(("rule 2, on " + case, 'elif last not in known["names"] and not (', "elif False and not (", case, 0)
       for case in ("the zip on another host with no separator before the name", "a name that goes on after .zip",
                    "the recorded zip name with more after it", "the zip name after a sign that is not taken off")),
-    *((f"rule 2, {label} as a separator", RUN_CLASS, run_class_without(sign),
+    *((f"rule 2, {label} as a separator", RUN_CLASS, run_class_joined(sign),
        f"the zip name behind an address of another host that {label} splits", 1) for label, sign in SEPARATORS[:-1]),
+    *((f"rule 2, {sign} ends no run", RUN_CLASS, RUN_CLASS.replace("`", "`" + sign),
+       f"the zip on another host with {sign} before the name", 0) for sign in NO_SEPARATORS),
+    *(("a token read as nothing, on " + case, 'TOKEN.sub("", form)', 'TOKEN.sub(" ", form)', case, 0)
+      for case in ("the zip on another host with a token before the name", "a version that a token splits",
+                   "a checksum that a token splits")),
     ("rule 2, the end of a Markdown link as a separator", r"(?:(?!\]\()[^\s\"<>`])+", r"[^\s\"<>`]+",
      "the zip name behind an address of another host that the end of a Markdown link splits", 1),
     ("rule 2, a recorded address with other text in its run", 'if run in known["addresses"]:',
@@ -729,12 +798,14 @@ REMOVED = (
     ("rule 2, only 1 / before downloads/", 'path = run.removeprefix("/")', 'path = run.lstrip("/")',
      "the zip on a host that is named downloads", 0),
     ("rule 3", "for version in VERSION.findall(rest)", "for version in ()", "a version in a hidden paragraph", 0),
-    ("rule 3, 3 or more numbers", r"(?:\.+[0-9]+){2,}", r"(?:\.+[0-9]+){1,}", "a version of 2 numbers", 1),
+    ("rule 3, 3 or more numbers", r"(?:\.+[0-9]+){2,}", r"(?:\.+[0-9]+){1,}", "the unchanged tree", 1),
     ("rule 3, 1 or more dots between 2 numbers", r"(?:\.+[0-9]+)", r"(?:\.[0-9]+)", "a version with 2 dots in 1 place", 0),
     ("rule 3, 1.0.12 only in its sentence", r'''r"dates: ([`\"])3 findings\1, \1version 1\.0\.12\1"''',
      r'''r"version 1\.0\.12"''', "1.0.12 outside its sentence", 0),
+    # On the built pages a double quote ends each token, so the row of that sign has the unchanged tree as its case.
     *((f"rule 3, the token after ?v= ends at {label}", PIN_CLASS, PIN_CLASS.replace(how, "", 1),
-       f"the baseline version after ?v= before {label}", 1) for label, _, how in PIN_ENDS),
+       "the unchanged tree" if sign == '"' else f"the baseline version after ?v= before {label}", 1)
+      for label, sign, how in PIN_ENDS),
     ("rule 3, the token after ?v=", "for token in PIN.findall(form)", "for token in ()",
      "the baseline version with 1 more digit after ?v= in the home page", 0),
     ("rule 3, the token read whole", r'''PIN = re.compile(r"\?v=([^\s\"'<>`&]*)")''', r'PIN = re.compile(r"\?v=([0-9.]*)")',
@@ -762,6 +833,8 @@ REMOVED = (
      "the Version: line, a second line after a carriage return", 0),
     ("the endings that are not read, in lower case only", "path.suffix in unread", "path.suffix.lower() in unread",
      "a version in a file of site/ whose name ends .PNG", 0),
+    ("the endings that are not read, after 1 or more other characters", "path.suffix in unread",
+     "path.name.endswith(unread)", "a version in a file of site/ whose whole name is .png", 0),
     ("a link that would not be read", "    if not stat.S_ISREG(mode):", "    if False:", "a linked image", 0),
     ("a link in the place of a file that is read", "if not stat.S_ISREG(os.lstat(path).st_mode):", "if False:",
      "a linked pin", 0),
@@ -769,13 +842,15 @@ REMOVED = (
      "an image whose name ends .jpg", 0),
     ("a pin line before a line feed only", """"([0-9.]+)"$',""", """"([0-9.]+)"\\r?$',""",
      "a pin whose line ends with a carriage return", 0),
+    ("a pin line that the end of the file ends", """"([0-9.]+)"$',""", """"([0-9.]+)"\\n',""",
+     "a pin whose version line is its last, with no line feed", 3),
     ("a pin line with double quotes only", '''^version = "([0-9.]+)"$''', "^version = .([0-9.]+).$",
      "a pin with single quotes", 0),
     ("the 2 readings with character references decoded",
      'texts = (REFERENCE.sub(" ", text), html.unescape(text), unquote(html.unescape(text)))',
      'texts = (REFERENCE.sub(" ", text),)', "a version written with character references", 0),
     ("the reading with character references as white space", '(REFERENCE.sub(" ", text), html', "(html",
-     "the recorded address with a character reference for a /", 0),
+     "a downloads/ path whose name &lt; ends", 0),
     ("the reading with character references decoded and percent escapes kept", "html.unescape(text), unquote(", "unquote(",
      "the zip on another host with a percent escape and a character reference", 0),
     ("the reading with percent escapes decoded", ", unquote(html.unescape(text)))", ")",
@@ -806,10 +881,11 @@ REMOVED = (
      "a redirect to the source of another redirect", 0),
     ("a redirect source as a recorded name", "for run in written} | sources,", "for run in written},",
      "the unchanged tree", 1),
-    ("a hosted name in site/_headers", '("site/_headers", ', "(", "an older hosted zip named in site/_headers", 1),
+    # The unchanged tree names an older hosted zip in site/_headers and in site-src/site.json, so it is the case of
+    # each row whose edit refuses that name there.
+    ("a hosted name in site/_headers", '("site/_headers", ', "(", "the unchanged tree", 1),
     ("a hosted name in site/_redirects", ', "site/_redirects"', "", "an older hosted zip as the target of a redirect", 1),
-    ("a hosted name in site-src/site.json", ', "site-src/site.json")', ")",
-     "a hosted flat zip with its sidecar, header rules and static_files entries", 1),
+    ("a hosted name in site-src/site.json", ', "site-src/site.json")', ")", "the unchanged tree", 1),
     ("a hosted name in the files of site/downloads/", "(hosted_file or name in HOSTED_PLACES)", "(name in HOSTED_PLACES)",
      "the unchanged tree", 1),
     ("the names of the generator", '{run.rpartition("/")[2] for run in written} | sources', "sources",
@@ -822,13 +898,12 @@ REMOVED = (
     ("the allowance for downloads/ with no / before it", 'path = run.removeprefix("/")', "path = run[1:]",
      "the unchanged tree", 1),
     ("the addresses of the generator", '{run for run in written if "/" in run}', "set()", "the unchanged tree", 1),
-    ("the hosted names", 'and last in known["hosted"]):', "and False):",
-     "an older hosted zip named in site/_headers", 1),
+    ("the hosted names", 'and last in known["hosted"]):', "and False):", "the unchanged tree", 1),
     ("the sources of redirects", '"paths": set(hosted) | sources', '"paths": set(hosted)', "the unchanged tree", 1),
-    ("the allowance for addresses in rule 3", 'return " "', "return found.group()",
+    # The first edit lets rule 3 read only a run with a scheme, which on the unchanged tree holds the recorded version.
+    ("the allowance for addresses in rule 3", 'return " "', 'return found.group() if "://" in run else " "',
      "an address with an older version that the generator of the copy writes", 1),
-    ("the allowance for names in rule 3", 'return " "', "return found.group()",
-     "an older hosted zip named in site/_headers", 1),
+    ("the allowance for names in rule 3", 'return " "', "return found.group()", "the unchanged tree", 1),
     ("the allowance for the baseline version", 'rest = PIN.sub(" ", EXAMPLE.sub(" ", rest))',
      'rest = EXAMPLE.sub(" ", rest)', "the unchanged tree", 1),
     ("the allowance for 1.0.12", 'PIN.sub(" ", EXAMPLE.sub(" ", rest))', 'PIN.sub(" ", rest)', "the unchanged tree", 1),
@@ -840,7 +915,7 @@ REMOVED = (
      'token != known["pin"]', "the baseline version after ?v= before a full stop", 1),
     ("the allowance for a run without a mark", "if MARKED.search(run) and not", "if not",
      "the unchanged tree", 1),
-    ("the allowance for an ending by itself", " and not ENDING.fullmatch(run)", "", "an ending by itself", 1),
+    ("the allowance for an ending by itself", " and not ENDING.fullmatch(run)", "", "the unchanged tree", 1),
     ("the allowance for an ending by itself in any case", r'''(?:\.?(?:zip|sha256))+", re.I)''',
      r'''(?:\.?(?:zip|sha256))+")''', "an ending by itself in capitals", 1),
     ("the allowance for the signs at the ends of a run", "found.group().strip(ENDS)", "found.group()",
@@ -857,13 +932,12 @@ REMOVED = (
      "a hosted path before a full stop", 1),
     ("the allowance for white space in the Version: line", "line.strip()[8:].strip()", "line.strip()[8:]",
      "the unchanged tree", 1),
-    ("the allowance for tokens", 'form = TOKEN.sub(" ", form)', "pass", "a token of a page source that ends .zip", 1),
-    ("the allowance for a name that a < ends", "(?![A-Za-z0-9_.<-])", "(?![A-Za-z0-9_.-])",
-     "a /downloads/ path whose name a < ends", 1),
-    ("the allowance for site-src/README.md", "name not in NO_VERSION_RULE and ", "",
-     "a version in site-src/README.md", 1),
-    ("the allowance for site-src/site-template.sha256", "name not in NO_HEX_RULE and ", "",
-     "a checksum in site-src/site-template.sha256", 1),
+    # The unchanged tree holds a token that ends .zip, a path whose name a < ends, versions in site-src/README.md and
+    # a checksum in site-src/site-template.sha256, so it is the case of the 4 rows below.
+    ("the allowance for tokens", 'form = TOKEN.sub("", form)', "pass", "the unchanged tree", 1),
+    ("the allowance for a name that a < ends", "(?![A-Za-z0-9_.<-])", "(?![A-Za-z0-9_.-])", "the unchanged tree", 1),
+    ("the allowance for site-src/README.md", "name not in NO_VERSION_RULE and ", "", "the unchanged tree", 1),
+    ("the allowance for site-src/site-template.sha256", "name not in NO_HEX_RULE and ", "", "the unchanged tree", 1),
     ("site/assets/baseline/ left unread", 'if path == REPO_ROOT / "site" / "assets" / "baseline":', "if False:",
      "a value in a new file under site/assets/baseline/", 1),
     # In the tree of this case the images and zips are text, so each row gets its exit from the new file of its ending.
@@ -940,6 +1014,15 @@ class ReleaseValuesTest(unittest.TestCase):
                 status = f"{type(problem).__name__}: {problem}"
         return status, out.getvalue(), error.getvalue()
 
+    def on_unchanged(self, old: str, new: str) -> object:
+        """The exit of the edited check on the unchanged tree. Its generator gets runs of its own: a run that a changed
+        tree has stored, such as the tree with a json.py, would give the exit of that tree."""
+        kept, self.children.done = self.children.done, {}
+        try:
+            return self.call(None, old, new)[0]
+        finally:
+            self.children.done = kept
+
     def program(self, change=None, *words: str) -> tuple:
         """The exit, the output and the error text of the check on the copy with change, started as a program."""
         tree = self.fresh(change)
@@ -1007,42 +1090,30 @@ class ReleaseValuesTest(unittest.TestCase):
         self.assertGreater(count, 0)
         self.assertIn(f" in {count} files under site/ and site-src/ ", self.outcome("the unchanged tree")[1])
 
-    def test_the_check_names_each_miss(self) -> None:
-        text = " ".join(self.source.split())
+    def test_the_docstring_of_the_check_and_the_cases_agree(self) -> None:
+        text = " ".join(self.source.partition('"""')[2].partition('"""')[0].split())
         limit = re.search(r"^LIMIT = ([0-9]+)$", self.source, re.M).group(1)
-        for words in ("no proof against a value that is split on purpose",
-                      "the text is cut at the separators of rule 2 (white space includes control characters such as U+0085)",
-                      "a version or a checksum at each character that is no part of it",
-                      "each piece is judged by itself, and what stands in front of a separator is not seen",
-                      "a right name passes behind any address of another host that a separator splits",
-                      "a wrong version or checksum passes in pieces", "a version of 2 numbers",
-                      "a suffix after the recorded version", "whose name a ``<`` ends",
-                      "a file name with none of the 4 marks of rule 2, which is judged by its version alone",
-                      "a path under ``/Downloads/``", "any version in ``site-src/README.md``",
-                      "a hosted name with none of the 4 marks under ``downloads/`` on another host",
-                      "any checksum in ``site-src/site-template.sha256``", "a new file in ``site/downloads/``",
-                      "outside ``assets/baseline/``", "``.zip``, ``.png``, ``.ico`` or ``.webp`` in lower case",
-                      "a ``{{name}}`` token on a built page", "a redirect to another host whose address holds none of the",
-                      "the sentence that names 1.0.12, on any page", "a recorded value in the wrong place",
-                      "a redirect source of any name, and that name on a page", "any value in a file that is not read",
-                      "12 digits after ``?v=`` that are not the hash of the file",
-                      "a generator that prints tokens by itself and then ends its process with 0",
-                      # What rule 2 says of a zip name beside another address, and of endings.
-                      "a zip name inside 1 run with another address is refused", "endings by themselves in any case",
-                      "a carriage return also ends a line",
-                      # What it refuses though it may be right.
-                      "the version of another product (Python 3.12.4), a date (01.01.2027) and a network address",
-                      "a checksum in upper case", "a recorded address in another case, with ``\\\\/`` or with a character",
-                      "unless each ``/`` and nothing else is so written", "as in ``notes.zipper``",
-                      "with other text in its run, as in ``~/Downloads/<name>`` or ``href='<address>'``",
-                      "any other token after ``?v=``", "a redirect rule of 2 fields", "such as ``photo.jpg``",
-                      "a ``downloads/`` path under a name that is not hosted, in any address or folder",
-                      "a pin without a line of exactly",
-                      # The generator: its limit, its last line, its early end and its error text.
-                      f"a time limit of {limit} seconds (LIMIT)", "only the last line of its output is read",
-                      "the check ends with 3", "the last 300 characters of the error text",
-                      "is for the generator and its ``--check``"):
+        for words in WORDS + (f"within {limit} seconds (LIMIT)",):
             self.assertIn(words, text)
+        # The examples of the docstring are those of EXAMPLES and no other, each a case with the exit given there.
+        self.assertEqual(1, text.count(PASSING))
+        passing, turn, refused = text.partition(PASSING)[2].partition(END)[0].partition(TURN)
+        self.assertEqual(TURN, turn)
+        named = [re.split(", | and ", part) for part in (passing, refused)]
+        self.assertEqual([[words for words, _ in EXAMPLES[:2]], [words for words, _ in EXAMPLES[2:]]], named)
+        for place, (_, label) in enumerate(EXAMPLES):
+            self.assertEqual(0 if place < 2 else 1, self.change_of(label)[1], label)
+
+    def test_equal_readings_are_read_once(self) -> None:
+        self.fresh()
+        module, seen = self.load(), []
+        known, token = module.recorded(), module.TOKEN
+        module.TOKEN = types.SimpleNamespace(sub=lambda new, form: seen.append(form) or token.sub(new, form))
+        # A text with no reference and no escape has 1 reading; a reference or an escape adds 1, and both add 2.
+        for text, count in (("plain", 1), ("a &amp; b", 2), ("a%20b", 2), ("a%20b &amp; c", 3)):
+            del seen[:]
+            module.problems_in("site/new.txt", text, known)
+            self.assertEqual(count, len(seen), f"{text!r} is read {len(seen)} times: {seen}")
 
     def test_exits(self) -> None:
         status, out, error = self.program(None, "--no-such-option")
@@ -1102,6 +1173,9 @@ class ReleaseValuesTest(unittest.TestCase):
             if (first, second) != (before, after):
                 failures.append(f"{label}, on {case}: exit {first} with the check and {second} without, "
                                 f"not {before} and {after}\n{out}{error}")
+            # An exit that the edited check gives on the unchanged tree too is not for the case of the row.
+            elif after != 0 and case != "the unchanged tree" and self.on_unchanged(old, new) == after:
+                failures.append(f"{label}: the edited check ends with {after} on the unchanged tree too, not for {case}")
         self.assertEqual([], failures, "\n".join(failures))
 
     def test_no_repeated_text_of_1_mb_is_slow(self) -> None:
