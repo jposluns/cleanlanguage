@@ -5,7 +5,7 @@ What it reads: every plain file under ``site/`` outside ``assets/baseline/`` who
 ``.png``, ``.ico`` or ``.webp`` in lower case after 1 or more other characters, and every plain file under
 ``site-src/``, each in 3 readings: as raw text with each ``&``, 1 to 32 letters, digits or ``#`` and ``;`` as white
 space; with its character references decoded (html.unescape); and with its percent escapes decoded after that. In
-each reading a ``{{name}}`` token of lower-case letters, ``_`` and ``.`` is taken out and leaves nothing in its place.
+``site-src/`` a release token is read as its value; each other token, by the pattern of the generator, as nothing.
 
 What may stand there (recorded): the version and the checksum of ``site-src/release.json``; each address and name in
 the tokens that release_tokens of ``tools/build-site.py`` writes for that record; the name and the SHA-256 of each
@@ -18,18 +18,18 @@ What it verifies
 1. A run of 64 or more hexadecimal digits is exactly the recorded checksum or, in a file of ``site/downloads/``, the
    SHA-256 of a file there in lower case. Not judged: ``site-src/site-template.sha256``.
 2. A run is what stands between the separators: white space, ``"``, ``<``, ``>``, a backtick and the ``](`` of a
-   Markdown link; no other sign ends a run. Each run that holds ``.zip``, ``.sha256``, ``SHA256SUMS`` or
-   ``/releases/download/``, in any case and with or without backslashes, is judged whole, less the signs of ENDS at
-   its 2 ends. It is exactly a recorded address; or ``/downloads/`` or ``downloads/`` and then a recorded name; or a
-   recorded name by itself. A recorded name is the last part of a recorded address, a name of the tokens, the source
-   of such a rule or, in ``site/_headers``, ``site/_redirects``, ``site-src/site.json`` and the files of
-   ``site/downloads/``, a hosted name. Not judged: endings by themselves in any case, as in ``.zip.sha256``.
-3. A run of 3 or more numbers with dots between them is the recorded version. Not judged: ``site-src/README.md``;
-   such a run inside a run that rule 2 judges; and 1.0.12 in the sentence of the instructions that names it as an
-   example (EXAMPLE), and only there. The token after ``?v=``, read whole up to white space, ``"``, ``'``, ``<``,
-   ``>``, a backtick or ``&`` and less 1 full stop at its end, is judged by itself: it is the baseline version or
-   exactly 12 hexadecimal digits in lower case. The baseline version stands in the first line of
-   ``.baseline/pin.toml`` of exactly the form ``version = "1.2.3"``, which a line feed or the end of the file ends.
+   Markdown link; no other sign ends a run, and a token only by its value. Each run that holds ``.zip``, ``.sha256``,
+   ``SHA256SUMS`` or ``/releases/download/``, in any case and with or without backslashes, is judged whole, less the
+   signs of ENDS at its 2 ends. It is exactly a recorded address; or ``/downloads/`` or ``downloads/`` and then a
+   recorded name; or a recorded name by itself. A recorded name is the last part of a recorded address, a name of the
+   tokens, the source of such a rule or, in ``site/_headers``, ``site/_redirects``, ``site-src/site.json`` and the
+   files of ``site/downloads/``, a hosted name. Not judged: endings by themselves in any case, as in ``.zip.sha256``.
+3. A run of 3 or more ASCII numbers with dots between them is the recorded version. Not judged:
+   ``site-src/README.md``; such a run inside a run that rule 2 judges; and 1.0.12 in the sentence of the instructions
+   that names it as an example (EXAMPLE), and only there. The token after ``?v=``, read whole up to white space,
+   ``"``, ``'``, ``<``, ``>``, a backtick or ``&`` and less 1 full stop at its end, is judged by itself: it is the
+   baseline version or exactly 12 hexadecimal digits in lower case. The baseline version of ``.baseline/pin.toml``
+   stands in its first line of exactly the form ``version = "1.2.3"``, which a line feed or the end of the file ends.
 4. A ``downloads/`` path is ``downloads/`` and the ASCII letters, digits, ``_``, ``.`` and ``-`` after it. Less the
    dots at its end it names a hosted file or the source of such a rule. Not judged: a path whose name a ``<`` ends.
 5. Each file of ``site/downloads/`` whose name ends ``.md`` in any case holds exactly 1 line that starts ``Version:``
@@ -45,7 +45,8 @@ it does not show that a recorded value is the true one. Not seen, by class:
   a checksum at each character that is no part of it; each piece is judged by itself, so a right name passes behind
   any address of another host that a separator splits, and a wrong version or checksum passes in pieces;
 - a value that no rule names: a checksum of fewer than 64 digits, such as one that lost its last digit; a version of
-  2 numbers; a name with none of the 4 marks of rule 2; and text around a right value that no rule judges;
+  2 numbers or in other digits; a name or an address with none of the 4 marks of rule 2; text around a right value
+  that no rule judges; and a token that is read as nothing inside a recorded value;
 - a recorded value in the wrong place; what the tree records of itself, such as a new file in ``site/downloads/``;
   what a rule names as not judged; and any value in a file that is not read.
 
@@ -91,19 +92,20 @@ PIN = re.compile(r"\?v=([^\s\"'<>`&]*)")
 OWN = re.compile(r"[0-9a-f]{12}")
 REFERENCE = re.compile(r"&[#A-Za-z0-9]{1,32};")
 READINGS = ("", " (with its character references decoded)", " (with its percent escapes decoded too)")
-TOKEN = re.compile(r"\{\{[a-z_.]+\}\}")
 # The sentence of the instructions that names 1.0.12 on purpose, in its 2 spellings.
 EXAMPLE = re.compile(r"dates: ([`\"])3 findings\1, \1version 1\.0\.12\1")
 HOSTED_PLACES = ("site/_headers", "site/_redirects", "site-src/site.json")
 NO_VERSION_RULE, NO_HEX_RULE = ("site-src/README.md",), ("site-src/site-template.sha256",)
 UNREAD = (".zip", ".png", ".ico", ".webp")
 LIMIT = 60
-# What the child runs (%r: the path and the record): it loads the generator from its input and prints the tokens last.
+# What the child runs (%r: the path and the record): it loads the generator from its input and prints last the
+# pattern with which the generator finds a token and the release tokens, each name with its value.
 LOADER = """import json, sys, types
 path, *record = %r
 module = types.ModuleType("build_site"); module.__file__ = path
 exec(compile(sys.stdin.buffer.read(), path, "exec", dont_inherit=True), module.__dict__)
-print("\\n" + json.dumps([str(value) for value in module.release_tokens(*record).values()]))
+tokens = module.release_tokens(*record)
+print("\\n" + json.dumps([module.TOKEN.pattern, {name: str(tokens[name]) for name in tokens}]))
 """
 
 
@@ -156,11 +158,12 @@ def recorded() -> dict:
         child = subprocess.run([sys.executable, "-I", "-c", LOADER % [str(generator), version, tag, checksum]],
                                input=read(generator), capture_output=True, timeout=LIMIT)
         last = child.stdout.decode("utf-8").strip().rpartition("\n")[2]
-        tokens = json.loads(last) if child.returncode == 0 and last.startswith("[") else []
+        pattern, tokens = json.loads(last) if child.returncode == 0 and last.startswith("[") else ("", {})
         if not tokens:
             raise ValueError(f"tools/build-site.py ended with {child.returncode} and gave no token: "
                              + child.stderr.decode("utf-8", "replace")[-300:])
-        written = {judged(found) for found in RUN.finditer(" ".join(tokens))} - {""}
+        token = re.compile(pattern)
+        written = {judged(found) for found in RUN.finditer(" ".join(tokens.values()))} - {""}
         folder = REPO_ROOT / "site" / "downloads"
         hosted = {name: hashlib.sha256(read(folder / name)).hexdigest() for name in sorted(os.listdir(folder))}
         rules = [line.split() for line in read(REPO_ROOT / "site" / "_redirects").decode("utf-8").split("\n")]
@@ -170,9 +173,9 @@ def recorded() -> dict:
         die(f"the record, the pin, tools/build-site.py or the hosted files could not be read: {error!r}")
     sources = {rule[0][11:] for rule in rules if len(rule) == 3 and rule[0].startswith("/downloads/")
                and rule[1].startswith("/downloads/") and rule[1][11:] in hosted}
-    return {"version": version, "checksum": checksum, "pin": pin.group(1), "hosted": hosted,
+    return {"version": version, "checksum": checksum, "pin": pin.group(1), "hosted": hosted, "token": token,
             "names": {run.rpartition("/")[2] for run in written} | sources, "paths": set(hosted) | sources,
-            "addresses": {run for run in written if "/" in run}}
+            "values": tokens, "addresses": {run for run in written if "/" in run}}
 
 
 def problems_in(name: str, text: str, known: dict) -> list[str]:
@@ -197,11 +200,13 @@ def problems_in(name: str, text: str, known: dict) -> list[str]:
     lines = [line.strip()[8:].strip() for line in text.splitlines() if line.strip().lower().startswith("version:")]
     if hosted_file and name.lower().endswith(".md") and lines != [known["version"]]:
         problems.append(f"{name}: holds {lines} on its lines that start Version:, not {known['version']} once")
+    if name.startswith("site-src/"):  # As the generator writes a page: a release token becomes its value.
+        text = known["token"].sub(lambda found: known["values"].get(found.group(1), found.group()), text)
     texts = (REFERENCE.sub(" ", text), html.unescape(text), unquote(html.unescape(text)))
     for place, (form, reading) in enumerate(zip(texts, READINGS)):
         if form in texts[:place]:
             continue  # A reading equal to an earlier one holds the same problems, so it is read once.
-        form = TOKEN.sub("", form)
+        form = known["token"].sub("", form)
         problems += [f"{name}: the checksum {digest} is not the recorded one" for digest in HEX.findall(form)
                      if name not in NO_HEX_RULE and digest != known["checksum"]
                      and not (hosted_file and digest in known["hosted"].values())]

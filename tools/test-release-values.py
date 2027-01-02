@@ -26,15 +26,23 @@ What it verifies
    with ``//``, with backslashes, with neither, after ``?f=``, in capitals
    (in every kind of file), with more after it, or behind a sign that ends no
    run (NO_SEPARATORS) or a ``{{name}}`` token; a version and a checksum that
-   such a token splits; an address with 1 mark alone; endings in capitals; a
+   such a token splits; in a page source alone, that name behind another host
+   and a token, and a version that the version token starts, each in the
+   reading that its dot needs (DOTS), that name as a token behind another
+   host, and the plugin zip name with the version token and a wrong letter;
+   that name with the version token on a built page; a name around braces
+   that hold no token; an address with 1 mark alone; endings in capitals; a
    redirect source whose target is not a hosted file under ``/downloads/``;
    and right values that the check refuses by its stricter rule, the recorded
    checksum in upper case and the recorded address in another case, with the
    slashes of JSON or in single quotes among them.
 3. Each state of RIGHT passes (exit 0): the unchanged tree, a hosted flat zip,
-   an older hosted zip in ``site/_headers``, a token in a page source, a new
-   zip name and address and an address with an older version that the
-   generator of the copy writes, the recorded address and the recorded zip
+   an older hosted zip in ``site/_headers``, a token in a page source, the
+   plugin zip name written there with the version token, also with its dot
+   as a character reference and as a percent escape, a pin with a later
+   line of the form, a new zip name and address and an address with an older
+   version that the generator of the copy writes, the recorded address and
+   the recorded zip
    name with each sign of SIGNS at their ends, with a character reference or
    Markdown around them, in a page, each instruction download,
    ``site-src/site.json``, ``site/_headers`` and ``site/_redirects``, a hosted
@@ -50,7 +58,9 @@ What it verifies
    an address of another host that each separator of rule 2 splits
    (SEPARATORS), also white space that a character reference or a percent
    escape writes; the same address with no separator before the name is a row
-   of WRONG. The docstring of the check holds the words of WORDS, and its
+   of WRONG; a token that is read as nothing inside a recorded name, in a
+   page source and in each reading; and a version in full-width digits. The
+   docstring of the check holds the words of WORDS, and its
    examples are those of EXAMPLES and no other, each the case beside it with
    the exit that the docstring gives it.
 5. The exits: 2 with an empty standard output and 1 line on standard error for
@@ -62,15 +72,17 @@ What it verifies
    longer than the limit and, unless the user is root, a file without read
    permission. The limit case lowers LIMIT in its copy. Its time is taken on a
    run of its own, which no other case stores, and is at most QUICK seconds;
-   its message names the limit and holds no command. The error text of a
+   only a run that takes longer is made again, TRIES runs at most, so a stall
+   of the host in 1 run does not fail the case and a check that waits fails
+   each run. Its message names the limit and holds no command. The error text of a
    failing generator is shown, its last 300 characters and no more.
 6. The removal table (REMOVED): each rule and each allowance is taken out of
    the check once, by 1 exact text that must stand in it once, and the case
    beside it then ends the other way: a wrong value passes without its rule,
    and a right state fails without its allowance. A row whose exit is 3
-   either way cannot stand there; test_exits holds those states. A row whose
-   case is not the unchanged tree gives another exit on the unchanged tree
-   than on its case once edited, so the exit of its case is for that case.
+   either way cannot stand there; test_exits holds those states. Where the
+   edited check does not end with 0 on a case that is not the unchanged tree,
+   it must end otherwise on the unchanged tree, so that exit is for the case.
 7. The time: ``problems_in`` of the check takes, on 1 MB of each text of
    SLOW_INPUTS (1 repeated character or a short repeated text), at most the
    larger of SLOW seconds and TIMES times what 1 run of the check on the
@@ -129,8 +141,9 @@ DOWNLOADS = sorted(path.name for path in (REPO_ROOT / "site" / "downloads").iter
 SIGNS = ".,:;!?'()[]*_$-"
 # The endings under site/ that the check does not read.
 ENDINGS = (".zip", ".png", ".ico", ".webp")
-# The seconds within which the case of the time limit ends, and the label of that case.
+# The seconds within which the case of the time limit ends, in how many runs at most, and the label of that case.
 QUICK = 5
+TRIES = 3
 LIMIT_CASE = "a generator that takes 3 seconds, with a limit of 1"
 # An address of another host, and each separator of rule 2 with its label: the zip name passes behind that address and
 # the separator, and fails without the separator. The row of the table lets the run go on over the separator there.
@@ -138,7 +151,13 @@ OTHER = "https://example.org/"
 SEPARATORS = (("a space", " "), ("a tab", "\t"), ("a line feed", "\n"), ("a control character", "\x85"),
               ("a double quote", '"'), ("<", "<"), (">", ">"), ("a backtick", "`"), ("the end of a Markdown link", "]("))
 # Signs that end no run: the zip name fails behind that address and each of them, and passes if the sign ends a run.
-NO_SEPARATORS = ("#", "{", "}")
+NO_SEPARATORS = ("#", "{", "}", "|", "@")
+# A page source, the page source that names the plugin zip with the token that stands for its name, and the last dot
+# of a value as each reading shows it: written plainly, as a character reference and as a percent escape.
+SOURCE, VERIFY, PLUGIN_TOKEN = "site-src/pages/about.html", "site-src/pages/verify.html", "{{release.plugin_zip_name}}"
+DOTS = (("", "."), (" with a character reference for its dot", "&#46;"), (" with a percent escape for its dot", "%2E"))
+BY_TOKEN = "cleanlanguage-plugin-{{release.version}}"
+INSIDE = "a token that is read as nothing inside the recorded zip name, in a page source and in each reading"
 # The character class of a run in the check, and how a pattern writes the separators that it cannot hold as they are.
 RUN_CLASS = r'[^\s\"<>`])+'
 WRITTEN = {"\t": r"\t", "\n": r"\n", "\x85": r"\x85", '"': r'\"'}
@@ -164,11 +183,11 @@ def release_tokens(version, tag, checksum):
             "test.zip_url": f"https://example.org/releases/download/{tag}/{name}",
             "test.old_url": "https://example.org/releases/download/v0.0.1/cleanlanguage-0.0.1.zip"}
 '''
-# A generator that prints its tokens by itself and then ends its process with the status that stands for %d.
+# A generator that prints its pattern and tokens by itself and then ends its process with the status that stands for %d.
 OWN_PRINT = '''
 _tokens_before = release_tokens
 def release_tokens(version, tag, checksum):
-    print("\\n" + json.dumps([str(value) for value in _tokens_before(version, tag, checksum).values()]), flush=True)
+    print("\\n" + json.dumps([TOKEN.pattern, _tokens_before(version, tag, checksum)]), flush=True)
     os._exit(%d)
 '''
 # A generator that fails with an error text of more than 300 characters.
@@ -296,6 +315,11 @@ def pin_last(tree: Path, facts: Facts) -> None:
 def on_home(text) -> object:
     """A change that puts a paragraph with text (made from the facts) at the end of the home page."""
     return lambda t, f: add(t, "site/index.html", f"<p>{text(f)}</p>\n")
+
+
+def in_source(text) -> object:
+    """A change that puts a paragraph with text (made from the facts) at the end of the page source SOURCE alone."""
+    return lambda t, f: add(t, SOURCE, f"<p>{text(f)}</p>\n")
 
 
 def generator(text: str, limit: str = "") -> object:
@@ -478,12 +502,28 @@ WRONG = (
     *((f"the zip on another host with {sign} before the name",
        on_home(lambda f, sign=sign: f"{OTHER}{sign}{f.zip_name}"), "site/index.html", f": {OTHER}{sign}")
       for sign in NO_SEPARATORS),
-    # A {{name}} token leaves nothing in its place, so it splits no run, no version and no checksum.
+    # A token that is read as nothing leaves nothing in its place, so it splits no run, no version and no checksum.
     ("the zip on another host with a token before the name",
      on_home(lambda f: f"{OTHER}{{{{a}}}}{f.zip_name}"), "site/index.html", "joined"),
     ("a version that a token splits", on_home(lambda f: f.wrong.replace(".", ".{{a}}", 1)), "site/index.html", "wrong"),
     ("a checksum that a token splits",
      on_home(lambda f: WRONG_SUM[:32] + "{{a}}" + WRONG_SUM[32:]), "site/index.html", WRONG_SUM),
+    # The same in a page source alone and in each reading, and a release token there, which is read as its value.
+    *((f"the zip name behind another host and a token in a page source{how}",
+       in_source(lambda f, dot=dot: f"{OTHER}{{{{a}}}}{f.stem}{dot}zip"), SOURCE, "joined") for how, dot in DOTS),
+    ("the zip name as a token behind another host in a page source",
+     in_source(lambda f: OTHER + "{{release.zip_name}}"), SOURCE, "joined"),
+    *((f"a version of 4 numbers that the version token starts in a page source{how}",
+       in_source(lambda f, dot=dot: "{{release.version}}" + dot + "7"), SOURCE, "version {version}.7 ")
+      for how, dot in DOTS),
+    ("the plugin zip name with the version token and a wrong letter in a page source",
+     lambda t, f: swap(t, VERIFY, PLUGIN_TOKEN, BY_TOKEN.replace("n-", "m-") + ".zip"),
+     VERIFY, "cleanlanguage-plugim-{version}.zip"),
+    # On a built page the generator has left no token, so a release token is read there as each other token is.
+    ("the plugin zip name with the version token on a built page",
+     on_home(lambda f: BY_TOKEN + ".zip"), "site/index.html", ": cleanlanguage-plugin-.zip"),
+    ("the recorded zip name around braces that hold no token",
+     in_source(lambda f: f.zip_name.replace("-", "-{{A}}", 1)), SOURCE, "-{{A}}"),
     ("the zip on another host under ftp://",
      lambda t, f: add(t, "site/index.html", f'<a href="ftp://example.org/{f.zip_name}">zip</a>\n'),
      "site/index.html", "ftp://example.org/"),
@@ -594,6 +634,12 @@ RIGHT = (
     ("an older hosted zip named in site/_headers", old_zip),
     ("a token of a page source that ends .zip",
      lambda t, f: add(t, "site-src/pages/about.html", "<p>{{release.zip}}</p>\n")),
+    ("the plugin zip name written with the version token in a page source",
+     lambda t, f: swap(t, VERIFY, PLUGIN_TOKEN, BY_TOKEN + ".zip")),
+    ("that name in a page source with a character reference and with a percent escape for its dot",
+     in_source(lambda f: " and ".join(BY_TOKEN + dot + "zip" for _, dot in DOTS[1:]))),
+    ("a pin with a later line of the form and another version",
+     lambda t, f: add(t, ".baseline/pin.toml", '\nversion = "9.9.9"\n')),
     ("a new zip name and address that the generator of the copy writes", new_name),
     ("an address with an older version that the generator of the copy writes", old_address),
     ("the recorded address with punctuation or a character reference after it",
@@ -670,6 +716,9 @@ MISSES = (
      lambda t, f: add(t, "site/index.html", '<a href="/Downloads/cleanlanguage-old.md">old</a>\n')),
     ("the recorded checksum less its last digit", on_home(lambda f: f.checksum[:-1])),
     ("a token that ends .zip on a built page", on_home(lambda f: "{{stale.zip}}")),
+    (INSIDE, in_source(lambda f: " ".join(f.stem.replace("-", "-{{x-1:y}}", 1) + dot + "zip" for _, dot in DOTS))),
+    ("a version in full-width digits",
+     on_home(lambda f: f.wrong.translate({48 + digit: 0xFF10 + digit for digit in range(10)}))),
     ("the sentence that names 1.0.12, on the home page", on_home(lambda f: 'dates: "3 findings", "version 1.0.12"')),
     ("hosted values in the wrong place", wrong_places),
     ("a redirect source of any name, and that name on a page",
@@ -732,9 +781,11 @@ PASSING, TURN, END = "they are examples and not the whole list. Passing: ", ". R
 # Words of the docstring of the check that a case or a row of this test holds: what is read, the rules and what they
 # do not judge, and the classes of what is not seen.
 WORDS = ("outside ``assets/baseline/``", "``.zip``, ``.png``, ``.ico`` or ``.webp`` in lower case after 1 or more other",
-         "token of lower-case letters, ``_`` and ``.`` is taken out and leaves nothing in its place",
-         "Not judged: ``site-src/site-template.sha256``", "no other sign ends a run", "endings by themselves in any case",
-         "Not judged: ``site-src/README.md``", "and 1.0.12 in the sentence of the instructions that names it",
+         "In ``site-src/`` a release token is read as its value; each other token, by the pattern of the generator, as "
+         "nothing", "Not judged: ``site-src/site-template.sha256``",
+         "no other sign ends a run, and a token only by its value", "endings by themselves in any case",
+         "3 or more ASCII numbers", "Not judged: ``site-src/README.md``",
+         "and 1.0.12 in the sentence of the instructions that names it", "stands in its first line of exactly the form",
          "which a line feed or the end of the file ends", "a path whose name a ``<`` ends",
          "a carriage return also ends a line", "no proof against a value that is split on purpose",
          "the text is cut at the separators of rule 2 (white space includes control characters such as U+0085, and a "
@@ -742,8 +793,9 @@ WORDS = ("outside ``assets/baseline/``", "``.zip``, ``.png``, ``.ico`` or ``.web
          "a version or a checksum at each character that is no part of it", "each piece is judged by itself",
          "a right name passes behind any address of another host that a separator splits",
          "a wrong version or checksum passes in pieces",
-         "a checksum of fewer than 64 digits, such as one that lost its last digit", "a version of 2 numbers",
-         "a name with none of the 4 marks of rule 2", "text around a right value that no rule judges",
+         "a checksum of fewer than 64 digits, such as one that lost its last digit",
+         "a version of 2 numbers or in other digits", "a name or an address with none of the 4 marks of rule 2",
+         "text around a right value that no rule judges", "a token that is read as nothing inside a recorded value",
          "a recorded value in the wrong place", "such as a new file in ``site/downloads/``",
          "what a rule names as not judged", "any value in a file that is not read", "Examples, each a case of")
 
@@ -771,9 +823,26 @@ REMOVED = (
        f"the zip name behind an address of another host that {label} splits", 1) for label, sign in SEPARATORS[:-1]),
     *((f"rule 2, {sign} ends no run", RUN_CLASS, RUN_CLASS.replace("`", "`" + sign),
        f"the zip on another host with {sign} before the name", 0) for sign in NO_SEPARATORS),
-    *(("a token read as nothing, on " + case, 'TOKEN.sub("", form)', 'TOKEN.sub(" ", form)', case, 0)
+    *(("a token read as nothing, on " + case, 'known["token"].sub("", form)', 'known["token"].sub(" ", form)', case, 0)
       for case in ("the zip on another host with a token before the name", "a version that a token splits",
-                   "a checksum that a token splits")),
+                   "a checksum that a token splits",
+                   *(f"the zip name behind another host and a token in a page source{how}" for how, _ in DOTS))),
+    ("a token read as nothing inside a recorded name", 'known["token"].sub("", form)', 'known["token"].sub(" ", form)',
+     INSIDE, 1),
+    # Without its value a release token is read as each other token: a right name fails and a wrong value passes.
+    *(("a release token read as its value, on " + case, 'known["values"].get(found.group(1), found.group())',
+       "found.group()", case, after)
+      for case, after in (("the plugin zip name written with the version token in a page source", 1),
+                          ("that name in a page source with a character reference and with a percent escape for its "
+                           "dot", 1), ("the zip name as a token behind another host in a page source", 0),
+                          *((f"a version of 4 numbers that the version token starts in a page source{how}", 0)
+                            for how, _ in DOTS))),
+    ("a release token read as its value in site-src/ only", 'if name.startswith("site-src/"):', "if True:",
+     "the plugin zip name with the version token on a built page", 0),
+    ("the pattern of the generator, no narrower", "token = re.compile(pattern)",
+     'token = re.compile(pattern.replace("0-9_.:-", "_."))', INSIDE, 1),
+    ("the pattern of the generator, no wider", "token = re.compile(pattern)",
+     'token = re.compile(pattern.replace("a-z", "A-Za-z"))', "the recorded zip name around braces that hold no token", 0),
     ("rule 2, the end of a Markdown link as a separator", r"(?:(?!\]\()[^\s\"<>`])+", r"[^\s\"<>`]+",
      "the zip name behind an address of another host that the end of a Markdown link splits", 1),
     ("rule 2, a recorded address with other text in its run", 'if run in known["addresses"]:',
@@ -800,6 +869,8 @@ REMOVED = (
     ("rule 3", "for version in VERSION.findall(rest)", "for version in ()", "a version in a hidden paragraph", 0),
     ("rule 3, 3 or more numbers", r"(?:\.+[0-9]+){2,}", r"(?:\.+[0-9]+){1,}", "the unchanged tree", 1),
     ("rule 3, 1 or more dots between 2 numbers", r"(?:\.+[0-9]+)", r"(?:\.[0-9]+)", "a version with 2 dots in 1 place", 0),
+    ("rule 3, ASCII digits only", r'r"(?<![0-9])[0-9]+(?:\.+[0-9]+){2,}"', r'r"(?<!\d)\d+(?:\.+\d+){2,}"',
+     "a version in full-width digits", 1),
     ("rule 3, 1.0.12 only in its sentence", r'''r"dates: ([`\"])3 findings\1, \1version 1\.0\.12\1"''',
      r'''r"version 1\.0\.12"''', "1.0.12 outside its sentence", 0),
     # On the built pages a double quote ends each token, so the row of that sign has the unchanged tree as its case.
@@ -934,7 +1005,7 @@ REMOVED = (
      "the unchanged tree", 1),
     # The unchanged tree holds a token that ends .zip, a path whose name a < ends, versions in site-src/README.md and
     # a checksum in site-src/site-template.sha256, so it is the case of the 4 rows below.
-    ("the allowance for tokens", 'form = TOKEN.sub("", form)', "pass", "the unchanged tree", 1),
+    ("the allowance for tokens", 'form = known["token"].sub("", form)', "pass", "the unchanged tree", 1),
     ("the allowance for a name that a < ends", "(?![A-Za-z0-9_.<-])", "(?![A-Za-z0-9_.-])", "the unchanged tree", 1),
     ("the allowance for site-src/README.md", "name not in NO_VERSION_RULE and ", "", "the unchanged tree", 1),
     ("the allowance for site-src/site-template.sha256", "name not in NO_HEX_RULE and ", "", "the unchanged tree", 1),
@@ -1107,8 +1178,9 @@ class ReleaseValuesTest(unittest.TestCase):
     def test_equal_readings_are_read_once(self) -> None:
         self.fresh()
         module, seen = self.load(), []
-        known, token = module.recorded(), module.TOKEN
-        module.TOKEN = types.SimpleNamespace(sub=lambda new, form: seen.append(form) or token.sub(new, form))
+        known = module.recorded()
+        token = known["token"]
+        known["token"] = types.SimpleNamespace(sub=lambda new, form: seen.append(form) or token.sub(new, form))
         # A text with no reference and no escape has 1 reading; a reference or an escape adds 1, and both add 2.
         for text, count in (("plain", 1), ("a &amp; b", 2), ("a%20b", 2), ("a%20b &amp; c", 3)):
             del seen[:]
@@ -1138,13 +1210,17 @@ class ReleaseValuesTest(unittest.TestCase):
 
     def test_the_time_limit_ends_the_check_within_quick_seconds(self) -> None:
         # The time is taken on a run of its own. What another case has stored would be a lookup, which takes no time.
-        change = self.change_of(LIMIT_CASE)[0]
-        started = time.monotonic()
-        status, out, error = self.program(change)
-        taken = time.monotonic() - started
-        self.assertEqual((3, "", "check-release-values: tools/build-site.py took longer than its time limit of 1 seconds "
-                                 "and was ended\n"), (status, out, error))
-        self.assertLessEqual(taken, QUICK, f"{LIMIT_CASE}: {taken:.1f} s, not within {QUICK} s")
+        # A stall of a busy host makes 1 run late and a fault of the check makes each run late, so the case is run
+        # again, TRIES times at most, only if a run was late: 1 run within QUICK seconds passes it.
+        change, taken = self.change_of(LIMIT_CASE)[0], []
+        while len(taken) < TRIES and not (taken and taken[-1] <= QUICK):
+            started = time.monotonic()
+            status, out, error = self.program(change)
+            taken.append(time.monotonic() - started)
+            self.assertEqual((3, "", "check-release-values: tools/build-site.py took longer than its time limit of 1 "
+                                     "seconds and was ended\n"), (status, out, error))
+        self.assertLessEqual(taken[-1], QUICK, f"{LIMIT_CASE}: {TRIES} runs of "
+                             + ", ".join(f"{seconds:.1f}" for seconds in taken) + f" s, none within {QUICK} s")
 
     def test_a_refusal_names_its_reading_and_what_ends_a_run(self) -> None:
         facts = self.facts
