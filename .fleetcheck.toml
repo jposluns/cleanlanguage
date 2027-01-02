@@ -95,6 +95,14 @@ name = "check-release-links"
 command = ["python3", "-I", "tools/check-release-links.py"]
 kinds = ["all"]
 [[check]]
+name = "test-release-values"
+command = ["python3", "-I", "tools/test-release-values.py"]
+kinds = ["all"]
+[[check]]
+name = "check-release-values"
+command = ["python3", "-I", "tools/check-release-values.py"]
+kinds = ["all"]
+[[check]]
 name = "test-manifest-icon"
 command = ["python3", "-I", "tools/test-manifest-icon.py"]
 kinds = ["all"]

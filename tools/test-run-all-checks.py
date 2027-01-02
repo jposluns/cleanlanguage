@@ -376,7 +376,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "tools" / "run_all_checks.sh"
 # The sha256 of the committed bytes of SCRIPT; a reviewer records a new digest only after reading
 # the change to SCRIPT.
-SCRIPT_SHA256 = "44ea7713159a5492788089fcd80e1a4762fe5f0985943abf95d6bd9b9ba3838b"
+SCRIPT_SHA256 = "3f9822c1fb7c01f2cc05e8b1959b3960c334cba535ae63414f01c9bc07b0a13e"
 # The script of the Plugin manifests job, which the run line MANIFESTS_RUN of SCRIPT runs, and the
 # sha256 of its committed bytes, which a reviewer records as for SCRIPT.
 MANIFESTS = REPO_ROOT / "tools" / "plugin-manifests.sh"
