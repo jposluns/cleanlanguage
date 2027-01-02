@@ -23,11 +23,15 @@ name: Link check
 # runs), tools/check-release-checksum-live.py (texts held equal to the writer's)
 # and tools/check-baseline-pin.py, so a change to any of them runs this workflow.
 #
-# A further check, tools/check-release-values.py, reads every file under site/
-# and site-src/ and refuses each version, checksum, zip name and download
-# address that site-src/release.json and the files in site/downloads/ do not
-# hold. It catches a stale, mistaken or plainly written value and is no proof
-# against a value that is split on purpose; its docstring names what passes.
+# A further check, tools/check-release-values.py, reads what the site serves,
+# the files under site/ that its docstring names, and refuses each version,
+# checksum, zip name and download address that site-src/release.json and the
+# files in site/downloads/ do not hold. It does not read the sources in
+# site-src/: tools/build-site.py --check holds site/ equal to them, and the
+# test of the check builds 1 page from the inputs of the generator, which the
+# paths below name. It catches a stale, mistaken or plainly written value and
+# is no proof against a value that is split on purpose; its docstring names
+# what passes.
 
 on:
   pull_request:

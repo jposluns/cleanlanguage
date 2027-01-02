@@ -1,16 +1,17 @@
 Check each version and checksum on the site against the record (#425)
 
-tools/check-release-values.py, new. It reads every plain file under
-site/ outside assets/baseline/ whose name does not end .zip, .png, .ico
-or .webp in lower case after 1 or more other characters, so a name that
-ends .PNG or is .png alone is read, and every plain file under
-site-src/, in 3 readings: as raw text with each character reference as
+tools/check-release-values.py, new. It reads what the site serves: every
+plain file under site/ outside assets/baseline/ whose name does not end
+.zip, .png, .ico or .webp in lower case after 1 or more other
+characters, in 3 readings: as raw text with each character reference as
 white space, with character references decoded, and with percent escapes
-decoded too. It refuses
+decoded too. It does not read the sources in site-src/: another gate,
+tools/build-site.py --check, holds site/ equal to its sources, so a
+wrong value in a page source is refused on the page that it makes. What
+stands between braces is text as any other. It refuses
 - a run of 64 or more hexadecimal digits, a run of 3 or more numbers
   with dots and a downloads/ path that site-src/release.json and the
-  files in site/downloads/ do not hold, but no digits in
-  site-src/site-template.sha256 and no numbers in site-src/README.md;
+  files in site/downloads/ do not hold;
 - a zip name, a .sha256 or SHA256SUMS name and a /releases/download/
   path whose whole run is not recorded;
 - a token after ?v= that is not, read whole, the baseline version of
@@ -27,23 +28,18 @@ a stale zip name in a built page or a header rule
 the new check, so this text names no value that passed each gate before.
 The names and addresses come from release_tokens of tools/build-site.py,
 which runs in a process of its own with a time limit, and from the names
-in site/downloads/, so a release needs no edit of the check. That
-process gives the pattern with which the generator finds a {{name}}
-token and the value of each release token: in site-src/ a release token
-is read as its value, as on the built page, so
-cleanlanguage-plugin-{{release.version}}.zip passes, and each other
-token as nothing. 1.0.12 passes only inside the sentence of the
-instructions that names it as an example, on each page that holds it.
+in site/downloads/, so a release needs no edit of the check. 1.0.12
+passes only inside the sentence of the instructions that names it as an
+example, on each page that holds it.
 A run is what stands between the separators: white space, a double
 quote, <, >, a backtick and the ]( of a Markdown link. No other sign
-ends a run, and a token only by its value. A run that holds .zip,
-.sha256, SHA256SUMS or /releases/download/ is judged whole, less the
-signs at its 2 ends that the check lists. It must be a recorded address,
-or /downloads/ or downloads/ and a recorded name, or such a name alone.
-Exits: 0 pass, and the output says how many files were read; 1 wrong
-value; 2 an argument; 3 a file that cannot be read, is no plain file or
-is not UTF-8, a record or a pin in another form, or a generator that
-does not end with 0 and its tokens within its limit.
+ends a run. A run that holds .zip, .sha256, SHA256SUMS or
+/releases/download/ is judged whole, less the signs at its 2 ends that
+the check lists. It must be a recorded address, or /downloads/ or
+downloads/ and a recorded name, or such a name alone.
+Exits: 0 pass, with the number of files read; 1 a wrong value; 2 an
+argument; 3 a state that the check cannot judge, such as a file that is
+no plain file or a generator without tokens within its limit.
 The check catches a stale, mistaken or plainly written value. It is no
 proof against a value split on purpose: each run is judged by itself, so
 a right name passes behind any address of another host that a separator
@@ -52,16 +48,19 @@ does not see and a few examples, cases of the test and not the whole
 list. The stricter rule can refuse a right value, such as the version of
 another product, a date or the recorded address in single quotes.
 
-tools/test-release-values.py, new. Each case changes a fresh copy of the
-tree and calls the check. It holds the Version: line; the wrong values
-that fail, among them the zip name behind an address of another host
-with no separator, with another sign or with a token between them, also
-in a page source in each reading; the right states and the misses that
-pass, among them that name after each separator; the exit 2 and the
-states of exit 3; the time limit of the generator; the examples of the
-check, each a case; a table that takes each rule and each allowance out
-of the check once and sees the case beside it end the other way; and the
-time of the check on 1 MB of each of its repeated texts.
+tools/test-release-values.py, new. Each case changes a fresh copy of
+site/, the record, the pin, the generator and the check. It holds the
+Version: line; the wrong values that fail, among them the zip name
+behind an address of another host with no separator or with another sign
+between them, and a wrong version, zip name and checksum between double
+braces; the right states and the misses that pass, among them that name
+after each separator; the exit 2 and the states of exit 3; the time
+limit of the generator; the examples of the check, each a case; a table
+that takes each rule and each allowance out of the check once and sees
+the case beside it end the other way; the time of the check on 1 MB of
+each of its repeated texts; and 1 case that builds a page: a wrong
+version in a page source passes the check and fails tools/build-site.py
+--check, and fails the check once the page is built.
 
 Wiring: steps and paths in .github/workflows/link-check.yml, run lines
 in tools/run_all_checks.sh, entries in .fleetcheck.toml and the
@@ -69,20 +68,18 @@ SCRIPT_SHA256 in tools/test-run-all-checks.py. Not in
 tools/pages-build.sh or tools/release-dry-run.sh.
 
 Run in a scratch copy of this tree: the check, exit 0; its test; the
-check on 30 right page sources with release tokens, each built; and on 3
-more copies: 1.0.21 before its publication and after it with made-up
-zips, each set by tools/set-release-links.py once the version was set by
-hand, and the pin 1.21.0 with the pages rebuilt. There
-tools/build-site.py --check ended with 0, and for 1.0.21 also
-tools/check-release-links.py and tools/check-headers.py. The test
-failed, as it must, on copies of the check with 1 fault each, among them
-a token read as white space, no look-behind in the version pattern and a
-wait after the time limit.
-Also run: tools/check-release-links.py and the tests run-all-checks,
-fleetcheck-table, checker-arguments, shell-launch-isolation,
-workflow-launch-isolation, helper-conventions-guard, tools-sys-path,
-gate-weakening-probes, no-qa-labels, no-worker-identifiers and
-no-private-references.
+check on 30 wrong and 30 right states of site/ and on 10 right page
+sources with release tokens, each built and none refused; and on 3 more
+copies: 1.0.21 before its publication and after it with 3 made-up zips,
+each set by tools/set-release-links.py once the version was set by hand,
+and the pin 1.21.0 with the pages rebuilt. There tools/build-site.py
+--check and tools/check-release-links.py ended with 0. The test failed,
+as it must, on copies of the check with 1 fault each: a ^ that ends a
+run, text between double braces taken out, and site-src/ read too.
+Also run: tools/build-site.py --check, tools/check-release-links.py and
+the tests run-all-checks, fleetcheck-table, checker-arguments,
+shell-launch-isolation, workflow-launch-isolation, no-worker-identifiers
+and no-private-references.
 Not run: tools/run_all_checks.sh whole, tools/test-release-links.py,
 tools/test-release-dry-run-refs.py, and the workflow steps, which ran
 only as the same commands here. Inferred, not run: that

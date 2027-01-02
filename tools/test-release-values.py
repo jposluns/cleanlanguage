@@ -2,9 +2,10 @@
 """Test tools/check-release-values.py on a copy of the site with 1 value changed.
 
 Each case makes 1 folder anew from a copy of ``site/`` (less the copied
-baseline), ``site-src/``, ``.baseline/pin.toml``, ``tools/build-site.py`` and
-the check, and changes it. Most cases then load the check of that folder into
-this process and call its ``main``; the generator still runs in a process of
+baseline), ``site-src/release.json``, ``.baseline/pin.toml``,
+``tools/build-site.py`` and the check, with no page source, and changes it.
+Most cases then load the check of that folder into this process and call
+its ``main``; the generator still runs in a process of
 its own, and 1 run of it serves every case with the same command and the same
 input. The cases of PROGRAM start the check as a program with ``-I``: 1 or more
 for each exit and 1 for each kind of file. The wrong values are made from the
@@ -16,36 +17,31 @@ What it verifies
 1. The ``Version:`` line of each instruction download: each state of LINES
    fails (exit 1) and names the file.
 2. Each wrong value of WRONG fails (exit 1), and the output names the file and
-   the value: in a built page, a page source, a comment, a hidden element, a
-   closed ``details``, a ``noscript``, ``site/_headers``, ``site/_redirects``,
-   ``site/sitemap.xml``, ``site-src/site.json`` and a new file, written
-   plainly, with character references, with percent escapes or with 2 dots.
-   Also: a file of ``site-src/`` of each of the 4 endings and a file of
-   ``site/`` whose name ends ``.PNG`` or is ``.png`` alone; each wrong token
-   after ``?v=``; a zip name inside 1 run with another address, with a scheme,
-   with ``//``, with backslashes, with neither, after ``?f=``, in capitals
-   (in every kind of file), with more after it, or behind a sign that ends no
-   run (NO_SEPARATORS) or a ``{{name}}`` token; a version and a checksum that
-   such a token splits; in a page source alone, that name behind another host
-   and a token, and a version that the version token starts, each in the
-   reading that its dot needs (DOTS), that name as a token behind another
-   host, and the plugin zip name with the version token and a wrong letter;
-   that name with the version token on a built page; a name around braces
-   that hold no token; an address with 1 mark alone; endings in capitals; a
+   the value: in a built page, a comment, a hidden element, a closed
+   ``details``, a ``noscript``, ``site/_headers``, ``site/_redirects``,
+   ``site/sitemap.xml`` and a new file, written plainly, with character
+   references, with percent escapes or with 2 dots. Also: a file of ``site/``
+   whose name ends ``.PNG`` or is ``.png`` alone; each wrong token after
+   ``?v=``; a zip name inside 1 run with another address, with a scheme, with
+   ``//``, with backslashes, with neither, after ``?f=``, in capitals (in
+   every kind of file), with more after it, or behind a sign that ends no run
+   (NO_SEPARATORS) or text between double braces; what stands between double
+   braces, read as text (BRACES): a wrong version, also at the end of an
+   instruction download, a wrong zip name, a wrong checksum and a name that
+   ends ``.zip``; a zip name that holds a token which the generator left, or
+   braces with other text; an address with 1 mark alone; endings in capitals; a
    redirect source whose target is not a hosted file under ``/downloads/``;
    and right values that the check refuses by its stricter rule, the recorded
    checksum in upper case and the recorded address in another case, with the
    slashes of JSON or in single quotes among them.
 3. Each state of RIGHT passes (exit 0): the unchanged tree, a hosted flat zip,
-   an older hosted zip in ``site/_headers``, a token in a page source, the
-   plugin zip name written there with the version token, also with its dot
-   as a character reference and as a percent escape, a pin with a later
-   line of the form, a new zip name and address and an address with an older
-   version that the generator of the copy writes, the recorded address and
-   the recorded zip
-   name with each sign of SIGNS at their ends, with a character reference or
-   Markdown around them, in a page, each instruction download,
-   ``site-src/site.json``, ``site/_headers`` and ``site/_redirects``, a hosted
+   an older hosted zip in ``site/_headers``, also after ``downloads/`` with
+   no ``/`` before it, a pin with a later line of the form, a new zip name
+   and address and an address with an older version that the generator of
+   the copy writes, the recorded address and the recorded zip name with each
+   sign of SIGNS at their ends, with a character reference or Markdown around
+   them, in a page, each instruction download, ``site/_headers`` and
+   ``site/_redirects``, a hosted
    path before a full stop or in a Markdown link, an ending by itself in
    either case, each of the 2 right tokens after ``?v=``, also before a full
    stop and before each sign that ends the token (PIN_ENDS), the recorded zip
@@ -58,8 +54,9 @@ What it verifies
    an address of another host that each separator of rule 2 splits
    (SEPARATORS), also white space that a character reference or a percent
    escape writes; the same address with no separator before the name is a row
-   of WRONG; a token that is read as nothing inside a recorded name, in a
-   page source and in each reading; and a version in full-width digits. The
+   of WRONG; a version and a checksum that text between double braces
+   splits; wrong values in files of ``site-src/``, which the check does not
+   read; and a version in full-width digits. The
    docstring of the check holds the words of WORDS, and its
    examples are those of EXAMPLES and no other, each the case beside it with
    the exit that the docstring gives it.
@@ -91,6 +88,11 @@ What it verifies
    text, and for a run that holds a recorded name what ends a run.
 9. A reading that is equal to an earlier reading of the same file is not
    read again: the test counts the readings of 4 texts.
+10. The division of work with ``tools/build-site.py --check``, on a copy
+    with the inputs of the generator (BUILT_FROM): a wrong version written
+    into a page source, with ``site/`` unchanged, passes the check and fails
+    that gate, which names the page; with ``site/`` built anew the check
+    fails and names the built page.
 
 A change is made only where its anchor text stands, and a test lists every
 case that did not end as expected before it fails.
@@ -98,8 +100,8 @@ case that did not end as expected before it fails.
 What it does not verify
 -----------------------
 
-It does not build a page: a value "in a page source" is put into the source
-and into the built page by hand. It does not run the release writer; the
+Outside the case of rule 10 it builds no page: a value on a page is put into
+the built page by hand. It does not run the release writer; the
 states of a release are copies made outside this test. It does not time 1
 pattern alone: the limit bounds ``problems_in``, far below what a pattern that
 is not linear takes on 1 MB. A generator that reads another file of the tree
@@ -130,7 +132,12 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CHECK = "tools/check-release-values.py"
-COPIED = ("site", "site-src", ".baseline/pin.toml", "tools/build-site.py", CHECK)
+COPIED = ("site", "site-src/release.json", ".baseline/pin.toml", "tools/build-site.py", CHECK)
+# What the generator builds the pages from, beside site/: the copy of the case that builds a page holds them too.
+BUILT_FROM = ("site-src", "cleanlanguage/skills/cleanlanguage/SKILL.md", "cleanlanguage/skills/cleanlanguage/references",
+              "tools/sitemap-config.json", "tools/check-install-page.py", "tools/vendor")
+# The page source that the case changes, the page built from it, and what the gate of the generator says of that page.
+SOURCE, BUILT, STALE_PAGE = "site-src/pages/about.html", "site/about/index.html", " differs from a fresh build"
 TIMEOUT = 60
 WRONG_SUM = "ab" * 32
 OWN = "0123456789ab"
@@ -151,13 +158,15 @@ OTHER = "https://example.org/"
 SEPARATORS = (("a space", " "), ("a tab", "\t"), ("a line feed", "\n"), ("a control character", "\x85"),
               ("a double quote", '"'), ("<", "<"), (">", ">"), ("a backtick", "`"), ("the end of a Markdown link", "]("))
 # Signs that end no run: the zip name fails behind that address and each of them, and passes if the sign ends a run.
-NO_SEPARATORS = ("#", "{", "}", "|", "@")
-# A page source, the page source that names the plugin zip with the token that stands for its name, and the last dot
-# of a value as each reading shows it: written plainly, as a character reference and as a percent escape.
-SOURCE, VERIFY, PLUGIN_TOKEN = "site-src/pages/about.html", "site-src/pages/verify.html", "{{release.plugin_zip_name}}"
-DOTS = (("", "."), (" with a character reference for its dot", "&#46;"), (" with a percent escape for its dot", "%2E"))
+NO_SEPARATORS = ("#", "{", "}", "|", "@", "^")
+# The plugin zip name as a page source writes it with the version token: on a built page it is a token left over.
 BY_TOKEN = "cleanlanguage-plugin-{{release.version}}"
-INSIDE = "a token that is read as nothing inside the recorded zip name, in a page source and in each reading"
+# What stands between double braces is text as any other. Each row: a label, the text and the value that the output
+# must name; the text stands at the end of the home page, and the first also at the end of an instruction download.
+BRACES = (("a wrong version", lambda f: "Since {{" + f.wrong + "}}.", lambda f: f"the version {f.wrong} is not"),
+          ("a wrong zip name", lambda f: "{{" + f.stale + "}}", lambda f: ": {{" + f.stale + "}} is no recorded"),
+          ("a wrong checksum", lambda f: "{{" + WRONG_SUM + "}}", lambda f: f"the checksum {WRONG_SUM} is not"),
+          ("a name that ends .zip", lambda f: "{{stale.zip}}", lambda f: ": {{stale.zip}} is no recorded"))
 # The character class of a run in the check, and how a pattern writes the separators that it cannot hold as they are.
 RUN_CLASS = r'[^\s\"<>`])+'
 WRITTEN = {"\t": r"\t", "\n": r"\n", "\x85": r"\x85", '"': r'\"'}
@@ -183,11 +192,11 @@ def release_tokens(version, tag, checksum):
             "test.zip_url": f"https://example.org/releases/download/{tag}/{name}",
             "test.old_url": "https://example.org/releases/download/v0.0.1/cleanlanguage-0.0.1.zip"}
 '''
-# A generator that prints its pattern and tokens by itself and then ends its process with the status that stands for %d.
+# A generator that prints its tokens by itself and then ends its process with the status that stands for %d.
 OWN_PRINT = '''
 _tokens_before = release_tokens
 def release_tokens(version, tag, checksum):
-    print("\\n" + json.dumps([TOKEN.pattern, _tokens_before(version, tag, checksum)]), flush=True)
+    print("\\n" + json.dumps(_tokens_before(version, tag, checksum)), flush=True)
     os._exit(%d)
 '''
 # A generator that fails with an error text of more than 300 characters.
@@ -245,7 +254,6 @@ def flat_zip(tree: Path, facts: Facts) -> None:
     add(tree, f"site/downloads/{name}.sha256", f"{hashlib.sha256(b'made-up' + bytes([10])).hexdigest()}  {name}\n")
     add(tree, "site/_headers", f"\n/downloads/{name}\n  Content-Type: application/zip\n\n/downloads/{name}.sha256\n"
                                f"  Content-Type: text/plain; charset=utf-8\n")
-    swap(tree, "site-src/site.json", '"downloads/', f'"downloads/{name}", "downloads/{name}.sha256", "downloads/')
 
 
 def new_name(tree: Path, facts: Facts) -> None:
@@ -317,11 +325,6 @@ def on_home(text) -> object:
     return lambda t, f: add(t, "site/index.html", f"<p>{text(f)}</p>\n")
 
 
-def in_source(text) -> object:
-    """A change that puts a paragraph with text (made from the facts) at the end of the page source SOURCE alone."""
-    return lambda t, f: add(t, SOURCE, f"<p>{text(f)}</p>\n")
-
-
 def generator(text: str, limit: str = "") -> object:
     """A change that puts text at the end of the generator of the copy and, if limit is given, that number in the
     place of the time limit of the check of the copy."""
@@ -340,12 +343,9 @@ def linked(name: str):
     return change
 
 
-def both(name: str, text) -> object:
-    """A change that puts text into the page source name and into the page built from it."""
-    def change(tree: Path, facts: Facts) -> None:
-        add(tree, f"site-src/pages/{name}.html", text(facts))
-        add(tree, f"site/{name}/index.html", text(facts))
-    return change
+def on_page(name: str, text) -> object:
+    """A change that puts text (made from the facts) at the end of the built page name."""
+    return lambda t, f: add(t, f"site/{name}/index.html", text(f))
 
 
 def line_change(name: str, new) -> object:
@@ -371,16 +371,16 @@ LINES = (
 WRONG = (
     ("a stale zip name in the built install page",
      lambda t, f: swap(t, "site/install/index.html", f.zip_name, f.stale), "site/install/index.html", "stale"),
-    ("a checksum sentence in a page source and its page",
-     both("about", lambda f: f"<p>The checksum of version {f.version} is {WRONG_SUM}.</p>\n"),
-     "site-src/pages/about.html", WRONG_SUM),
-    ("a checksum in a comment of a page source and its page",
-     both("patterns", lambda f: f"<!-- {WRONG_SUM} -->\n"), "site/patterns/index.html", WRONG_SUM),
+    ("a checksum sentence on a built page",
+     on_page("about", lambda f: f"<p>The checksum of version {f.version} is {WRONG_SUM}.</p>\n"),
+     "site/about/index.html", WRONG_SUM),
+    ("a checksum in a comment of a built page",
+     on_page("patterns", lambda f: f"<!-- {WRONG_SUM} -->\n"), "site/patterns/index.html", WRONG_SUM),
     ("the zip on another host in a link",
-     both("license", lambda f: f'<a href="https://example.org/{f.zip_name}">zip</a>\n'),
+     on_page("license", lambda f: f'<a href="https://example.org/{f.zip_name}">zip</a>\n'),
      "site/license/index.html", "https://example.org/"),
     ("a version in a hidden paragraph",
-     both("checklist", lambda f: f"<p hidden>version {f.wrong}</p>\n"), "site/checklist/index.html", "wrong"),
+     on_page("checklist", lambda f: f"<p hidden>version {f.wrong}</p>\n"), "site/checklist/index.html", "wrong"),
     ("a checksum header in a new rule of site/_headers",
      lambda t, f: add(t, "site/_headers", f"\n/verify/\n  X-Checksum-Sha256: {WRONG_SUM}\n"),
      "site/_headers", WRONG_SUM),
@@ -392,13 +392,6 @@ WRONG = (
     ("a new file in site/downloads with a checksum of its own",
      lambda t, f: add(t, "site/downloads/CHECKSUMS.txt", f"{WRONG_SUM}  {f.zip_name}\n"),
      "site/downloads/CHECKSUMS.txt", WRONG_SUM),
-    ("that file, listed in static_files",
-     lambda t, f: (add(t, "site/downloads/CHECKSUMS.txt", f"{WRONG_SUM}  {f.zip_name}\n"),
-                   swap(t, "site-src/site.json", '"downloads/', '"downloads/CHECKSUMS.txt", "downloads/')),
-     "site/downloads/CHECKSUMS.txt", WRONG_SUM),
-    ("a version in a description of site-src/site.json",
-     lambda t, f: swap(t, "site-src/site.json", '"description": "', f'"description": "Version {f.wrong}. '),
-     "site-src/site.json", "wrong"),
     ("a version written with character references",
      on_home(lambda f: f.wrong.replace(".", "&#46;")), "site/index.html", "wrong"),
     ("a version written with percent escapes", on_home(lambda f: f.wrong.replace(".", "%2E")), "site/index.html", "wrong"),
@@ -425,12 +418,6 @@ WRONG = (
     ("1.0.12 outside its sentence", on_home(lambda f: "version 1.0.12"), "site/index.html", "1.0.12"),
     ("the baseline version outside a ?v= token", on_home(lambda f: f.pin), "site/index.html", "pin"),
     ("a new zip name that the generator does not write", new_name_on_a_page, "site/index.html", "cleanlanguage-skill-"),
-    ("a version in a page source alone",
-     lambda t, f: add(t, "site-src/pages/about.html", f"<p>{f.wrong}</p>\n"), "site-src/pages/about.html", "wrong"),
-    # Every file under site-src/ is read, whatever its ending.
-    *((f"a version in a file of site-src/ whose name ends {ending}",
-       lambda t, f, ending=ending: add(t, f"site-src/pages/note{ending}", f"{f.wrong}\n"),
-       f"site-src/pages/note{ending}", "wrong") for ending in ENDINGS),
     # The token after ?v= is read whole: the baseline version or exactly 12 hexadecimal digits in lower case.
     ("the baseline version with 1 more digit after ?v= in the home page",
      lambda t, f: add(t, "site/index.html", f'<link rel="stylesheet" href="/x.css?v={f.longer_pin}">\n'),
@@ -502,28 +489,22 @@ WRONG = (
     *((f"the zip on another host with {sign} before the name",
        on_home(lambda f, sign=sign: f"{OTHER}{sign}{f.zip_name}"), "site/index.html", f": {OTHER}{sign}")
       for sign in NO_SEPARATORS),
-    # A token that is read as nothing leaves nothing in its place, so it splits no run, no version and no checksum.
-    ("the zip on another host with a token before the name",
-     on_home(lambda f: f"{OTHER}{{{{a}}}}{f.zip_name}"), "site/index.html", "joined"),
-    ("a version that a token splits", on_home(lambda f: f.wrong.replace(".", ".{{a}}", 1)), "site/index.html", "wrong"),
-    ("a checksum that a token splits",
-     on_home(lambda f: WRONG_SUM[:32] + "{{a}}" + WRONG_SUM[32:]), "site/index.html", WRONG_SUM),
-    # The same in a page source alone and in each reading, and a release token there, which is read as its value.
-    *((f"the zip name behind another host and a token in a page source{how}",
-       in_source(lambda f, dot=dot: f"{OTHER}{{{{a}}}}{f.stem}{dot}zip"), SOURCE, "joined") for how, dot in DOTS),
-    ("the zip name as a token behind another host in a page source",
-     in_source(lambda f: OTHER + "{{release.zip_name}}"), SOURCE, "joined"),
-    *((f"a version of 4 numbers that the version token starts in a page source{how}",
-       in_source(lambda f, dot=dot: "{{release.version}}" + dot + "7"), SOURCE, "version {version}.7 ")
-      for how, dot in DOTS),
-    ("the plugin zip name with the version token and a wrong letter in a page source",
-     lambda t, f: swap(t, VERIFY, PLUGIN_TOKEN, BY_TOKEN.replace("n-", "m-") + ".zip"),
-     VERIFY, "cleanlanguage-plugim-{version}.zip"),
-    # On a built page the generator has left no token, so a release token is read there as each other token is.
+    # What stands between double braces is text as any other: it ends no run, and it is judged as it stands.
+    ("the zip on another host with text between double braces before the name",
+     on_home(lambda f: f"{OTHER}{{{{a}}}}{f.zip_name}"), "site/index.html", f": {OTHER}{{{{a}}}}"),
+    *((f"{label} between double braces on a built page", on_home(text), "site/index.html", value)
+      for label, text, value in BRACES),
+    ("a wrong version between double braces at the end of an instruction download",
+     lambda t, f: add(t, f"site/downloads/{DOWNLOADS[0]}", "\n" + BRACES[0][1](f) + "\n"),
+     f"site/downloads/{DOWNLOADS[0]}", BRACES[0][2]),
+    # A token that the generator left on a built page is text too, so the name that holds it is not the recorded one.
     ("the plugin zip name with the version token on a built page",
-     on_home(lambda f: BY_TOKEN + ".zip"), "site/index.html", ": cleanlanguage-plugin-.zip"),
+     on_home(lambda f: BY_TOKEN + ".zip"), "site/index.html", f": {BY_TOKEN}.zip is no recorded"),
+    ("the zip name with the version token in a sentence of the home page",
+     on_home(lambda f: "Get cleanlanguage-{{release.version}}.zip."), "site/index.html",
+     ": cleanlanguage-{{release.version}}.zip is no recorded"),
     ("the recorded zip name around braces that hold no token",
-     in_source(lambda f: f.zip_name.replace("-", "-{{A}}", 1)), SOURCE, "-{{A}}"),
+     on_home(lambda f: f.zip_name.replace("-", "-{{A}}", 1)), "site/index.html", "-{{A}}"),
     ("the zip on another host under ftp://",
      lambda t, f: add(t, "site/index.html", f'<a href="ftp://example.org/{f.zip_name}">zip</a>\n'),
      "site/index.html", "ftp://example.org/"),
@@ -534,15 +515,9 @@ WRONG = (
     ("the zip on another host after a tab and a /",
      lambda t, f: add(t, "site/index.html", f'<a href="https://example.org/a\t/{f.zip_name}">zip</a>\n'),
      "site/index.html", ": /cleanlanguage-"),
-    *(upper_in(name) for name in ("site/index.html", "site-src/pages/about.html", "site/_headers", "site/_redirects",
-                                  "site/sitemap.xml", "site/robots.txt", "site/new.txt")),
+    *(upper_in(name) for name in ("site/index.html", "site/_headers", "site/_redirects", "site/sitemap.xml",
+                                  "site/robots.txt", "site/new.txt")),
     *(upper_in(f"site/downloads/{name}") for name in DOWNLOADS),
-    (UPPER_LABEL + "site-src/site.json",
-     lambda t, f: swap(t, "site-src/site.json", '"description": "', f'"description": "{UPPER}{f.zip_name} '),
-     "site-src/site.json", UPPER),
-    (UPPER_LABEL + "site-src/release.json",
-     lambda t, f: swap(t, "site-src/release.json", "{", '{"note": "' + UPPER + f.zip_name + '", '),
-     "site-src/release.json", UPPER),
     ("an address with /releases/download/ alone",
      lambda t, f: add(t, "site/index.html", '<a href="https://example.org/releases/download/v9/notes.txt">n</a>\n'),
      "site/index.html", "https://example.org/releases/download/v9/notes.txt"),
@@ -622,22 +597,15 @@ WRONG = (
      lambda t, f: (add(t, "site/_redirects", f"/elsewhere/cleanlanguage-old.md /downloads/{f.short} 302\n"),
                    add(t, "site/index.html", '<a href="/downloads/cleanlanguage-old.md">old</a>\n')),
      "site/index.html", "downloads/cleanlanguage-old.md"),
-    ("a version written with character references in a page source alone",
-     lambda t, f: add(t, "site-src/pages/about.html", f"<p>{f.wrong.replace('.', '&#46;')}</p>\n"),
-     "site-src/pages/about.html", "wrong"),
 )
 
 # Each right state: a label and the change.
 RIGHT = (
     ("the unchanged tree", lambda t, f: None),
-    ("a hosted flat zip with its sidecar, header rules and static_files entries", flat_zip),
+    ("a hosted flat zip with its sidecar and header rules", flat_zip),
     ("an older hosted zip named in site/_headers", old_zip),
-    ("a token of a page source that ends .zip",
-     lambda t, f: add(t, "site-src/pages/about.html", "<p>{{release.zip}}</p>\n")),
-    ("the plugin zip name written with the version token in a page source",
-     lambda t, f: swap(t, VERIFY, PLUGIN_TOKEN, BY_TOKEN + ".zip")),
-    ("that name in a page source with a character reference and with a percent escape for its dot",
-     in_source(lambda f: " and ".join(BY_TOKEN + dot + "zip" for _, dot in DOTS[1:]))),
+    ("an older hosted zip after downloads/ with no / before it, in a comment of site/_headers",
+     lambda t, f: (old_zip(t, f), add(t, "site/_headers", "\n# downloads/cleanlanguage-0.0.1.zip stays for older links\n"))),
     ("a pin with a later line of the form and another version",
      lambda t, f: add(t, ".baseline/pin.toml", '\nversion = "9.9.9"\n')),
     ("a new zip name and address that the generator of the copy writes", new_name),
@@ -648,9 +616,8 @@ RIGHT = (
     ("the recorded address in Markdown in each instruction download",
      lambda t, f: [add(t, f"site/downloads/{name}", f"\nGet `{f.address}` or [the zip]({f.address}) or "
                                                     f"<{f.address}>! Or _{f.address}_.\n") for name in f.downloads]),
-    ("the recorded address in site-src/site.json, site/_headers and site/_redirects",
-     lambda t, f: (swap(t, "site-src/site.json", '"description": "', f'"description": "{f.address}. '),
-                   add(t, "site/_headers", f"\n/verify/\n  Link: <{f.address}>; rel=preload\n"),
+    ("the recorded address in site/_headers and site/_redirects",
+     lambda t, f: (add(t, "site/_headers", f"\n/verify/\n  Link: <{f.address}>; rel=preload\n"),
                    add(t, "site/_redirects", f"/download/zip {f.address} 302\n"))),
     ("a hosted path before a full stop", on_home(lambda f: f"Get /downloads/{f.short}. Then read it.")),
     ("the recorded zip name before a full stop and after a hyphen",
@@ -686,9 +653,13 @@ MISSES = (
     ("a checksum in groups of 8", on_home(lambda f: " ".join([WRONG_SUM[:8]] * 8))),
     ("a version of 2 numbers", on_home(lambda f: f"version {f.wrong.rpartition('.')[0]}")),
     ("a /downloads/ path whose name a < ends", on_home(lambda f: "/downloads/cleanlanguage-<b>old</b>.md")),
-    ("a version in site-src/README.md", lambda t, f: add(t, "site-src/README.md", f"\nVersion {f.wrong}.\n")),
-    ("a checksum in site-src/site-template.sha256",
-     lambda t, f: add(t, "site-src/site-template.sha256", f"{WRONG_SUM}  other\n")),
+    # A file that is not read: the sources are for tools/build-site.py --check, as the case of rule 10 shows.
+    ("a version, a checksum and a zip on another host in files of site-src/",
+     lambda t, f: [add(t, f"site-src/{name}", f"\n{f.wrong} {WRONG_SUM} {OTHER}{f.zip_name}\n")
+                   for name in ("README.md", "site.json", "site-template.sha256", "pages/about.html", "release.md")]),
+    # Text between double braces is no part of a version or a checksum, so it splits them as any other text does.
+    ("a version that text between double braces splits", on_home(lambda f: f.wrong.replace(".", ".{{a}}", 1))),
+    ("a checksum that text between double braces splits", on_home(lambda f: WRONG_SUM[:32] + "{{a}}" + WRONG_SUM[32:])),
     ("a redirect to another host with none of the 4 marks",
      lambda t, f: add(t, "site/_redirects", "/download/other https://example.org/get 302\n")),
     ("a hosted file with none of the 4 marks under downloads/ on another host",
@@ -715,8 +686,6 @@ MISSES = (
     ("a path under /Downloads/ whose run holds none of the 4 marks",
      lambda t, f: add(t, "site/index.html", '<a href="/Downloads/cleanlanguage-old.md">old</a>\n')),
     ("the recorded checksum less its last digit", on_home(lambda f: f.checksum[:-1])),
-    ("a token that ends .zip on a built page", on_home(lambda f: "{{stale.zip}}")),
-    (INSIDE, in_source(lambda f: " ".join(f.stem.replace("-", "-{{x-1:y}}", 1) + dot + "zip" for _, dot in DOTS))),
     ("a version in full-width digits",
      on_home(lambda f: f.wrong.translate({48 + digit: 0xFF10 + digit for digit in range(10)}))),
     ("the sentence that names 1.0.12, on the home page", on_home(lambda f: 'dates: "3 findings", "version 1.0.12"')),
@@ -781,10 +750,8 @@ PASSING, TURN, END = "they are examples and not the whole list. Passing: ", ". R
 # Words of the docstring of the check that a case or a row of this test holds: what is read, the rules and what they
 # do not judge, and the classes of what is not seen.
 WORDS = ("outside ``assets/baseline/``", "``.zip``, ``.png``, ``.ico`` or ``.webp`` in lower case after 1 or more other",
-         "In ``site-src/`` a release token is read as its value; each other token, by the pattern of the generator, as "
-         "nothing", "Not judged: ``site-src/site-template.sha256``",
-         "no other sign ends a run, and a token only by its value", "endings by themselves in any case",
-         "3 or more ASCII numbers", "Not judged: ``site-src/README.md``",
+         "no other sign ends a run, and braces are text as any other", "endings by themselves in any case",
+         "3 or more ASCII numbers", "Not judged: such a run inside a run that rule 2 judges",
          "and 1.0.12 in the sentence of the instructions that names it", "stands in its first line of exactly the form",
          "which a line feed or the end of the file ends", "a path whose name a ``<`` ends",
          "a carriage return also ends a line", "no proof against a value that is split on purpose",
@@ -795,9 +762,10 @@ WORDS = ("outside ``assets/baseline/``", "``.zip``, ``.png``, ``.ico`` or ``.web
          "a wrong version or checksum passes in pieces",
          "a checksum of fewer than 64 digits, such as one that lost its last digit",
          "a version of 2 numbers or in other digits", "a name or an address with none of the 4 marks of rule 2",
-         "text around a right value that no rule judges", "a token that is read as nothing inside a recorded value",
+         "text around a right value that no rule judges",
          "a recorded value in the wrong place", "such as a new file in ``site/downloads/``",
-         "what a rule names as not judged", "any value in a file that is not read", "Examples, each a case of")
+         "what a rule names as not judged", "any value in a file that is not read: the check does not read the sources in "
+         "``site-src/``, and ``tools/build-site.py --check`` holds the pages equal to them", "Examples, each a case of")
 
 # The removal table: a label, the text of the check to take out, what stands in its place, the label of the case
 # that then ends the other way, and the exit that it must then give.
@@ -805,7 +773,7 @@ ENDS_LINE = f'ENDS = "{SIGNS}"'
 UNREAD_LINE = 'UNREAD = (".zip", ".png", ".ico", ".webp")'
 REMOVED = (
     ("rule 1", "for digest in HEX.findall(form)", "for digest in ()",
-     "a checksum in a comment of a page source and its page", 0),
+     "a checksum in a comment of a built page", 0),
     ("rule 1, 64 digits or more", "[0-9A-Fa-f]{64,}", "[0-9A-Fa-f]{64}", "the recorded checksum with 1 more digit", 0),
     ("rule 1, no fewer than 64 digits", "[0-9A-Fa-f]{64,}", "[0-9A-Fa-f]{63,}",
      "the recorded checksum less its last digit", 1),
@@ -823,26 +791,12 @@ REMOVED = (
        f"the zip name behind an address of another host that {label} splits", 1) for label, sign in SEPARATORS[:-1]),
     *((f"rule 2, {sign} ends no run", RUN_CLASS, RUN_CLASS.replace("`", "`" + sign),
        f"the zip on another host with {sign} before the name", 0) for sign in NO_SEPARATORS),
-    *(("a token read as nothing, on " + case, 'known["token"].sub("", form)', 'known["token"].sub(" ", form)', case, 0)
-      for case in ("the zip on another host with a token before the name", "a version that a token splits",
-                   "a checksum that a token splits",
-                   *(f"the zip name behind another host and a token in a page source{how}" for how, _ in DOTS))),
-    ("a token read as nothing inside a recorded name", 'known["token"].sub("", form)', 'known["token"].sub(" ", form)',
-     INSIDE, 1),
-    # Without its value a release token is read as each other token: a right name fails and a wrong value passes.
-    *(("a release token read as its value, on " + case, 'known["values"].get(found.group(1), found.group())',
-       "found.group()", case, after)
-      for case, after in (("the plugin zip name written with the version token in a page source", 1),
-                          ("that name in a page source with a character reference and with a percent escape for its "
-                           "dot", 1), ("the zip name as a token behind another host in a page source", 0),
-                          *((f"a version of 4 numbers that the version token starts in a page source{how}", 0)
-                            for how, _ in DOTS))),
-    ("a release token read as its value in site-src/ only", 'if name.startswith("site-src/"):', "if True:",
-     "the plugin zip name with the version token on a built page", 0),
-    ("the pattern of the generator, no narrower", "token = re.compile(pattern)",
-     'token = re.compile(pattern.replace("0-9_.:-", "_."))', INSIDE, 1),
-    ("the pattern of the generator, no wider", "token = re.compile(pattern)",
-     'token = re.compile(pattern.replace("a-z", "A-Za-z"))', "the recorded zip name around braces that hold no token", 0),
+    # Text between double braces is read as it stands: taken out as a token was, each of these wrong values would pass.
+    *(("text between double braces read as it stands, on " + case, "for place, (form, reading) in enumerate(zip(texts, "
+       "READINGS)):", 'for place, (form, reading) in enumerate(zip([re.sub(r"\\{\\{[^{}]*\\}\\}", "", form) for form in '
+       "texts], READINGS)):", case, 0)
+      for case in (*(f"{label} between double braces on a built page" for label, _, _ in BRACES),
+                   "a wrong version between double braces at the end of an instruction download")),
     ("rule 2, the end of a Markdown link as a separator", r"(?:(?!\]\()[^\s\"<>`])+", r"[^\s\"<>`]+",
      "the zip name behind an address of another host that the end of a Markdown link splits", 1),
     ("rule 2, a recorded address with other text in its run", 'if run in known["addresses"]:',
@@ -926,9 +880,9 @@ REMOVED = (
      "the zip on another host with a percent escape and a character reference", 0),
     ("the reading with percent escapes decoded", ", unquote(html.unescape(text)))", ")",
      "the zip on another host with a percent escape for its dot", 0),
-    ("the reading of site-src/", ' + plain_files(REPO_ROOT / "site-src")', "", "a version in a page source alone", 0),
-    ("the reading of every ending under site-src/", '+ plain_files(REPO_ROOT / "site-src")',
-     '+ plain_files(REPO_ROOT / "site-src", UNREAD)', "a version in a file of site-src/ whose name ends .png", 0),
+    ("site-src/ left unread", 'plain_files(REPO_ROOT / "site", UNREAD)',
+     'plain_files(REPO_ROOT / "site", UNREAD) + plain_files(REPO_ROOT / "site-src")',
+     "a version, a checksum and a zip on another host in files of site-src/", 1),
     ("only the last line of the output of the generator", '.strip().rpartition("\\n")[2]', ".strip()",
      "a generator that prints a line when it is loaded", 3),
     ("the end with 3 when the generator gives no token", "if not tokens:", "if False:",
@@ -952,11 +906,12 @@ REMOVED = (
      "a redirect to the source of another redirect", 0),
     ("a redirect source as a recorded name", "for run in written} | sources,", "for run in written},",
      "the unchanged tree", 1),
-    # The unchanged tree names an older hosted zip in site/_headers and in site-src/site.json, so it is the case of
-    # each row whose edit refuses that name there.
-    ("a hosted name in site/_headers", '("site/_headers", ', "(", "the unchanged tree", 1),
-    ("a hosted name in site/_redirects", ', "site/_redirects"', "", "an older hosted zip as the target of a redirect", 1),
-    ("a hosted name in site-src/site.json", ', "site-src/site.json")', ")", "the unchanged tree", 1),
+    # The unchanged tree names an older hosted zip in site/_headers, so it is the case of the row whose edit refuses
+    # that name there.
+    ("a hosted name in site/_headers", '("site/_headers", "site/_redirects")', '("site/_redirects",)',
+     "the unchanged tree", 1),
+    ("a hosted name in site/_redirects", '("site/_headers", "site/_redirects")', '("site/_headers",)',
+     "an older hosted zip as the target of a redirect", 1),
     ("a hosted name in the files of site/downloads/", "(hosted_file or name in HOSTED_PLACES)", "(name in HOSTED_PLACES)",
      "the unchanged tree", 1),
     ("the names of the generator", '{run.rpartition("/")[2] for run in written} | sources', "sources",
@@ -967,7 +922,7 @@ REMOVED = (
     ("the allowance for a name after downloads/", 'last = path[10:] if path.startswith("downloads/") else run',
      "last = run", "the unchanged tree", 1),
     ("the allowance for downloads/ with no / before it", 'path = run.removeprefix("/")', "path = run[1:]",
-     "the unchanged tree", 1),
+     "an older hosted zip after downloads/ with no / before it, in a comment of site/_headers", 1),
     ("the addresses of the generator", '{run for run in written if "/" in run}', "set()", "the unchanged tree", 1),
     ("the hosted names", 'and last in known["hosted"]):', "and False):", "the unchanged tree", 1),
     ("the sources of redirects", '"paths": set(hosted) | sources', '"paths": set(hosted)', "the unchanged tree", 1),
@@ -975,9 +930,9 @@ REMOVED = (
     ("the allowance for addresses in rule 3", 'return " "', 'return found.group() if "://" in run else " "',
      "an address with an older version that the generator of the copy writes", 1),
     ("the allowance for names in rule 3", 'return " "', "return found.group()", "the unchanged tree", 1),
-    ("the allowance for the baseline version", 'rest = PIN.sub(" ", EXAMPLE.sub(" ", rest))',
-     'rest = EXAMPLE.sub(" ", rest)', "the unchanged tree", 1),
-    ("the allowance for 1.0.12", 'PIN.sub(" ", EXAMPLE.sub(" ", rest))', 'PIN.sub(" ", rest)', "the unchanged tree", 1),
+    ("the allowance for the baseline version", 'rest = PIN.sub(" ", EXAMPLE.sub(" ", ', 'rest = (EXAMPLE.sub(" ", ',
+     "the unchanged tree", 1),
+    ("the allowance for 1.0.12", 'PIN.sub(" ", EXAMPLE.sub(" ", ', 'PIN.sub(" ", (', "the unchanged tree", 1),
     ("the allowance for 12 hexadecimal digits after ?v=", ' and not OWN.fullmatch(token.removesuffix("."))', "",
      "12 hexadecimal digits in lower case after ?v=", 1),
     ("the allowance for a full stop after 12 hexadecimal digits", ' and not OWN.fullmatch(token.removesuffix("."))',
@@ -986,7 +941,7 @@ REMOVED = (
      'token != known["pin"]', "the baseline version after ?v= before a full stop", 1),
     ("the allowance for a run without a mark", "if MARKED.search(run) and not", "if not",
      "the unchanged tree", 1),
-    ("the allowance for an ending by itself", " and not ENDING.fullmatch(run)", "", "the unchanged tree", 1),
+    ("the allowance for an ending by itself", " and not ENDING.fullmatch(run)", "", "an ending by itself", 1),
     ("the allowance for an ending by itself in any case", r'''(?:\.?(?:zip|sha256))+", re.I)''',
      r'''(?:\.?(?:zip|sha256))+")''', "an ending by itself in capitals", 1),
     ("the allowance for the signs at the ends of a run", "found.group().strip(ENDS)", "found.group()",
@@ -1003,12 +958,8 @@ REMOVED = (
      "a hosted path before a full stop", 1),
     ("the allowance for white space in the Version: line", "line.strip()[8:].strip()", "line.strip()[8:]",
      "the unchanged tree", 1),
-    # The unchanged tree holds a token that ends .zip, a path whose name a < ends, versions in site-src/README.md and
-    # a checksum in site-src/site-template.sha256, so it is the case of the 4 rows below.
-    ("the allowance for tokens", 'form = known["token"].sub("", form)', "pass", "the unchanged tree", 1),
-    ("the allowance for a name that a < ends", "(?![A-Za-z0-9_.<-])", "(?![A-Za-z0-9_.-])", "the unchanged tree", 1),
-    ("the allowance for site-src/README.md", "name not in NO_VERSION_RULE and ", "", "the unchanged tree", 1),
-    ("the allowance for site-src/site-template.sha256", "name not in NO_HEX_RULE and ", "", "the unchanged tree", 1),
+    ("the allowance for a name that a < ends", "(?![A-Za-z0-9_.<-])", "(?![A-Za-z0-9_.-])",
+     "a /downloads/ path whose name a < ends", 1),
     ("site/assets/baseline/ left unread", 'if path == REPO_ROOT / "site" / "assets" / "baseline":', "if False:",
      "a value in a new file under site/assets/baseline/", 1),
     # In the tree of this case the images and zips are text, so each row gets its exit from the new file of its ending.
@@ -1101,8 +1052,11 @@ class ReleaseValuesTest(unittest.TestCase):
                               capture_output=True, text=True, timeout=TIMEOUT)
         return done.returncode, done.stdout, done.stderr
 
-    def value(self, word: str) -> str:
-        """The value that a row of WRONG names: a member of the facts, or the word itself with the recorded values."""
+    def value(self, word) -> str:
+        """The value that a row of WRONG names: what the row makes from the facts, a member of the facts, or the word
+        itself with the recorded values."""
+        if callable(word):
+            return word(self.facts)
         return getattr(self.facts, word, word.replace("{version}", self.facts.version).replace("{tag}", self.facts.tag))
 
     def change_of(self, label: str):
@@ -1156,10 +1110,9 @@ class ReleaseValuesTest(unittest.TestCase):
                 failures.append(f"{label}: exit {status}\n{out}{error}")
         self.assertEqual([], failures, "\n".join(failures))
         # The output says how many files were read: each plain file of the copy, less the 4 endings under site/.
-        count = sum(1 for top, unread in (("site", ENDINGS), ("site-src", ())) for path in (self.base / top).rglob("*")
-                    if path.is_file() and path.suffix not in unread)
+        count = sum(1 for path in (self.base / "site").rglob("*") if path.is_file() and path.suffix not in ENDINGS)
         self.assertGreater(count, 0)
-        self.assertIn(f" in {count} files under site/ and site-src/ ", self.outcome("the unchanged tree")[1])
+        self.assertIn(f" in {count} files under site/ is ", self.outcome("the unchanged tree")[1])
 
     def test_the_docstring_of_the_check_and_the_cases_agree(self) -> None:
         text = " ".join(self.source.partition('"""')[2].partition('"""')[0].split())
@@ -1178,14 +1131,47 @@ class ReleaseValuesTest(unittest.TestCase):
     def test_equal_readings_are_read_once(self) -> None:
         self.fresh()
         module, seen = self.load(), []
-        known = module.recorded()
-        token = known["token"]
-        known["token"] = types.SimpleNamespace(sub=lambda new, form: seen.append(form) or token.sub(new, form))
+        known, digits = module.recorded(), module.HEX
+        # Rule 1 searches each reading that is read once, so its searches are the readings.
+        module.HEX = types.SimpleNamespace(findall=lambda form: seen.append(form) or digits.findall(form))
         # A text with no reference and no escape has 1 reading; a reference or an escape adds 1, and both add 2.
         for text, count in (("plain", 1), ("a &amp; b", 2), ("a%20b", 2), ("a%20b &amp; c", 3)):
             del seen[:]
             module.problems_in("site/new.txt", text, known)
             self.assertEqual(count, len(seen), f"{text!r} is read {len(seen)} times: {seen}")
+
+    def test_a_wrong_value_in_a_page_source_is_for_the_gate_of_the_generator_until_the_page_is_built(self) -> None:
+        wrong = f"the version {self.facts.wrong} is not the recorded version"
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "copy"
+            for name in COPIED + BUILT_FROM:
+                source, target = REPO_ROOT / name, root / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                if source.is_dir():
+                    shutil.copytree(source, target, symlinks=True, dirs_exist_ok=True)
+                else:
+                    shutil.copyfile(source, target)
+
+            def run(*words: str) -> tuple:
+                done = subprocess.run([sys.executable, "-I", str(root / words[0]), *words[1:]], cwd=root,
+                                      stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=TIMEOUT)
+                return done.returncode, done.stdout + done.stderr
+
+            # The copy as it stands passes both gates, so each exit below is for the change.
+            self.assertEqual([0, 0], [run(CHECK)[0], run("tools/build-site.py", "--check")[0]])
+            swap(root, SOURCE, "<p>", f"<p>Since {self.facts.wrong}. ")
+            # With site/ unchanged the check sees no wrong value, and the gate of the generator names the page.
+            status, out = run(CHECK)
+            self.assertEqual(0, status, out)
+            status, out = run("tools/build-site.py", "--check")
+            self.assertEqual(1, status, out)
+            self.assertIn(BUILT + STALE_PAGE, out)
+            # With site/ built anew that gate passes, and the check names the wrong value on the built page.
+            self.assertEqual(0, run("tools/build-site.py")[0])
+            self.assertEqual(0, run("tools/build-site.py", "--check")[0])
+            status, out = run(CHECK)
+            self.assertEqual(1, status, out)
+            self.assertEqual(1, len([line for line in out.split("\n") if f"- {BUILT}: " in line and wrong in line]), out)
 
     def test_exits(self) -> None:
         status, out, error = self.program(None, "--no-such-option")
