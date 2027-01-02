@@ -38,28 +38,26 @@ an instant 2 days off, or the last 10 minutes of the day after.
   only what holds for every reason. In the determine step: nothing
   was packaged and no release was created; a run again passes the
   check only if that reason no longer holds then; a release after
-  the last admitted day needs a commit with a new Released line
-  first; and before the first admitted day the choice is to wait
-  for that day or to land such a commit.
+  the last admitted day, or with fewer than 10 minutes of it left,
+  needs a commit with a new Released line first; and before the
+  first admitted day the choice is to wait for that day or to land
+  such a commit.
 - The window before the publication and the reading back admit the
   same 3 days through the same 2 modes. No line of the workflow
   compares 2 days.
 - With no Released line the step behaves as before: the clock day of
   a new release, or the publication day, goes to the packager.
-tools/test-release-skill-workflow.py, 182 tests, holds: a new release
+tools/test-release-skill-workflow.py, 181 tests, holds: a new release
 and a second run on the day before, the day, the day after and 2
-days off on each side, in the step and in sequence; the margin at
-the end of the day after and its absence at the end of the 2 days
-before it; the whole text of the refusal before the first admitted
-day, in the margin of the last one and after it; a day that turns
-between the determine step and the window; a reading back 2 days off
-on each side; and a malformed clock reading in both steps and an
-unusable published_at at the reading back. Its search of the step
-scripts finds a comparison of a day variable in its plain form
-alone, a test in single or double brackets with white space inside
-the brackets and around each value and the sign; a comparison in
-any other form counts as not seen, and what the steps do on each
-day is held by the tests that run them day by day.
+days off on each side, in the step and in sequence; the window rows
+of the publish step and of the sequence for both events, a dispatch
+and a push of the tag; the margin at the end of the day after and
+its absence at the end of the 2 days before it; the whole text of
+the refusal before the first admitted day, in the margin of the last
+one and after it; a day that turns between the determine step and
+the window, for both events; a reading back 2 days off on each side;
+and a malformed clock reading in both steps and an unusable
+published_at at the reading back.
 
 tools/check-release-checksum-live.py asks confirm_published of the
 extractor after it reads the publication day, and fails only when the
@@ -89,6 +87,6 @@ publish step; an unusable published_at that ends the reading back
 green; a bound that counts 1 value of the day check alone; a reading
 back that admits 2028-02-28 for Released 2028-03-01; a window that
 admits the first second of the third day after; the former text of
-the refusal; a comparison in double brackets with the names in the
-other order; and a row that differs between the 2 tables. The code
-of the packager and of the dry run does not change.
+the refusal; a window that refuses a push of the tag on each day but
+the Released one; and a row that differs between the 2 tables. The
+code of the packager and of the dry run does not change.

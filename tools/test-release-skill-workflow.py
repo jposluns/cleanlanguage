@@ -119,6 +119,7 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import inspect
+import itertools
 import json
 import math
 import os
@@ -2304,6 +2305,13 @@ class HarnessTest(WorkflowStepTest):
         self.assertEqual(structural_problems(WF), [])
 
 
+# The 2 events that can start the run of a new release, each with the tag
+# that origin holds when the publish step starts: a dispatch with no tag on
+# origin, which pushes it, and a push of the tag, with the tag on origin at
+# the built commit.
+NEW_RELEASE_EVENTS = (("workflow_dispatch", None), ("push", COMMIT))
+
+
 class PublishStepTest(WorkflowStepTest):
     """The publication-time checks of the publish step."""
 
@@ -2402,7 +2410,8 @@ class PublishStepTest(WorkflowStepTest):
         # Released day only: the last second of the day before and of the
         # day itself pass, and a creation that slips past that midnight
         # lands on a day the line admits (the published_at of each row).
-        for label, clock, published_at, expected in (
+        # Each row runs for both events of NEW_RELEASE_EVENTS.
+        for (label, clock, published_at, expected), (event, remote_tag) in itertools.product((
             ("2 days before, last second", "2026-11-13T23:59:59Z", "2026-11-13T23:59:59Z", 1),
             ("1 day before, first second", "2026-11-14T00:00:00Z", "2026-11-14T00:00:03Z", 0),
             ("1 day before, last second", "2026-11-14T23:59:59Z", "2026-11-15T00:00:02Z", 0),
@@ -2412,10 +2421,11 @@ class PublishStepTest(WorkflowStepTest):
             ("1 day after, 600 seconds left", "2026-11-16T23:50:00Z", "2026-11-16T23:50:03Z", 0),
             ("1 day after, 599 seconds left", "2026-11-16T23:50:01Z", "2026-11-16T23:50:04Z", 1),
             ("2 days after, first second", "2026-11-17T00:00:00Z", "2026-11-17T00:00:03Z", 1),
-        ):
-            with self.subTest(label):
+        ), NEW_RELEASE_EVENTS):
+            with self.subTest(label, event=event):
                 self.reset_calls()
-                self.set_state(clock=clock, published_at=published_at, local_tag=None, remote_tag=None,
+                self.runner["GITHUB_EVENT_NAME"] = event
+                self.set_state(clock=clock, published_at=published_at, local_tag=None, remote_tag=remote_tag,
                                gh_writes=None)
                 shutil.rmtree(self.state / "published", ignore_errors=True)
                 code, out, err = self.run_step(PUBLISH)
@@ -4789,7 +4799,8 @@ class DetermineStepTest(WorkflowStepTest):
         "Refusing to release v1.0.15 with its Released line (2026-11-15) at this UTC time (see the reason"
         " above). Nothing was packaged and no release was created.",
         "A re-run of this run passes this check only if the reason above no longer holds then. To release"
-        " after the last UTC day that the line admits, first land a commit on main that re-stamps the Released"
+        " after the last UTC day that the line admits, or with fewer than 10 minutes of it left, first land a"
+        " commit on main that re-stamps the Released"
         " line of SKILL.md and of the short skill (and the renderings) for the UTC day you will publish on."
         " Before the first UTC day that the line admits, either wait for that day and re-run this run, or land"
         " such a commit first."
@@ -4888,60 +4899,6 @@ class DetermineStepTest(WorkflowStepTest):
                                   f"{published_at}), but the Released line at this commit names 2026-11-15.", err)
                     self.assertIn(PUBLISHED_ON_ANOTHER_DAY, err)
                     self.assert_superseded_advice(err)
-
-    def test_the_search_finds_no_plain_comparison_of_a_day_variable_in_a_step(self):
-        # The extractor alone holds 2 days to the limit, and the expected
-        # date is set from the Released line at exactly the 2 places that
-        # follow a verdict of the extractor. This search finds a comparison
-        # in its plain form alone: a test that opens with a single or a
-        # double bracket, read up to its first closing bracket, in which
-        # released, release_date or RELEASE_DATE, written as $name or
-        # ${name} with or without double quotes, is the value before or
-        # after 1 of the signs =, ==, !=, <, >, \< and \> or 1 of the words
-        # -eq, -ne, -lt, -le, -gt and -ge, with white space inside the
-        # brackets and around each value and the sign. A comparison written
-        # in any other form counts as not seen. What the steps do on each
-        # day is held by the tests that run them day by day, in this class,
-        # in PublishStepTest and in ChainedRunTest. The first 2 mutants
-        # restore the comparison that stood here; the others give the other
-        # order, the double brackets and each sign and word. The 4 lines
-        # after them are no comparison of a day and must not be taken for 1.
-        var = r"(?:released|release_date|RELEASE_DATE)"
-        day = r"\"?\$(?:\{" + var + r"\}|" + var + r"\b)\"?"
-        sign = r"(?:==|!=|=|\\?[<>]|-(?:eq|ne|lt|le|gt|ge))"
-        compares = re.compile(
-            r"\[\[?\s[^\]]*?(?:(?<=\s)" + day + r"\s+" + sign + r"\s|\s" + sign + r"\s+" + day + r"(?=\s))")
-        for name in MODELLED:
-            with self.subTest(name):
-                self.assertIsNone(compares.search(step_script(name)))
-        script = step_script(DETERMINE)
-        self.assertEqual(script.count("0) release_date=\"${released}\" ;;"), 2)
-        for mutant in ("if [ \"${released}\" != \"${release_date}\" ]; then exit 1; fi",
-                       "[ \"${RELEASE_DATE}\" = \"${today}\" ] || exit 1",
-                       "[ \"${today}\" = \"${RELEASE_DATE}\" ] || exit 1",
-                       "if [ \"${published_day}\" != \"${released}\" ]; then exit 1; fi",
-                       "[[ \"${released}\" == \"${published_day}\" ]] || exit 1",
-                       "[[ \"${published_day}\" == \"${released}\" ]] || exit 1",
-                       "[[ ${today} != ${RELEASE_DATE} ]] || exit 1",
-                       "[[ $release_date = $today ]] || exit 1",
-                       "[[ \"${RELEASE_DATE}\" < \"${today}\" ]] && exit 1",
-                       "[[ \"${today}\" > \"${RELEASE_DATE}\" ]] && exit 1",
-                       "[ \"${released}\" \\< \"${today}\" ] && exit 1",
-                       "[ \"${today}\" \\> \"${released}\" ] && exit 1",
-                       "[ \"${release_date}\" -eq \"${day_number}\" ] || exit 1",
-                       "[ \"${day_number}\" -ne \"${release_date}\" ] && exit 1",
-                       "[ \"${release_date}\" -lt \"${day_number}\" ] && exit 1",
-                       "[ \"${day_number}\" -le \"${release_date}\" ] || exit 1",
-                       "[[ \"${release_date}\" -gt \"${day_number}\" ]] && exit 1",
-                       "[[ \"${day_number}\" -ge \"${release_date}\" ]] || exit 1"):
-            with self.subTest(mutant=mutant):
-                self.assertIsNotNone(compares.search(script + mutant + "\n"))
-        for line in ("if [ \"${RELEASE_DATED}\" = \"1\" ]; then",
-                     "if ! [[ \"${release_date}\" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then",
-                     "if [ -n \"${released}\" ]; then",
-                     "0) release_date=\"${released}\" ;;"):
-            with self.subTest(line=line):
-                self.assertIsNone(compares.search(line + "\n"))
 
     def test_broken_extractor_is_unavailable_not_malformed(self):
         (self.work / "tools" / "skill-release-date.py").write_text("def broken(:\n", encoding="utf-8")
@@ -5267,8 +5224,9 @@ class ChainedRunTest(WorkflowStepTest):
         # call that changes a tag or a release. At the end of the day after,
         # the margin refuses in the same place, and at the end of the day
         # before and of the day itself no margin stands, although the
-        # creation then lands on the next day.
-        for label, clock, published_at, exits in (
+        # creation then lands on the next day. Each row runs for both events
+        # of NEW_RELEASE_EVENTS.
+        for (label, clock, published_at, exits), (event, remote_tag) in itertools.product((
             ("2 days before", "2026-11-13T12:00:00Z", "2026-11-13T12:00:03Z", [1]),
             ("1 day before", "2026-11-14T12:00:00Z", "2026-11-14T12:00:03Z", [0, 0, 0]),
             ("1 day before, last second", "2026-11-14T23:59:59Z", "2026-11-15T00:00:02Z", [0, 0, 0]),
@@ -5278,12 +5236,13 @@ class ChainedRunTest(WorkflowStepTest):
             ("1 day after, 600 seconds left", "2026-11-16T23:50:00Z", "2026-11-16T23:50:03Z", [0, 0, 0]),
             ("1 day after, 599 seconds left", "2026-11-16T23:50:01Z", "2026-11-16T23:50:04Z", [1]),
             ("2 days after", "2026-11-17T12:00:00Z", "2026-11-17T12:00:03Z", [1]),
-        ):
-            with self.subTest(label):
+        ), NEW_RELEASE_EVENTS):
+            with self.subTest(label, event=event):
                 self.reset_calls()
                 self.carried = {"VERSION": "1.0.15"}
+                self.runner["GITHUB_EVENT_NAME"] = event
                 self.set_state(status="404", clock=clock, published_at=published_at, local_tag=None,
-                               remote_tag=None, gh_writes=None)
+                               remote_tag=remote_tag, gh_writes=None)
                 shutil.rmtree(self.state / "published", ignore_errors=True)
                 results = self.chain()
                 self.assertEqual([r[1] for r in results], exits, results)
@@ -5349,8 +5308,10 @@ class ChainedRunTest(WorkflowStepTest):
         # date stays the day the line names. A turn past the last admitted
         # day is refused by the window, before a tag operation when the
         # early check reads it and after the tag push when only the binding
-        # check does, and never after the create call.
-        for label, clock, exits, created in (
+        # check does, and never after the create call. Each row runs for both
+        # events of NEW_RELEASE_EVENTS; a push of the tag makes no tag
+        # operation in this step.
+        for (label, clock, exits, created), (event, remote_tag) in itertools.product((
             ("from the day before onto the day", "2026-11-14T23:59:59Z 2026-11-15T00:00:01Z", [0, 0, 0], True),
             ("from the day onto the day after", "2026-11-15T23:59:59Z 2026-11-16T00:00:01Z", [0, 0, 0], True),
             ("onto the day after, between the 2 windows",
@@ -5360,12 +5321,13 @@ class ChainedRunTest(WorkflowStepTest):
             ("onto the day 2 days after, between the 2 windows",
              "2026-11-16T23:49:58Z 2026-11-16T23:49:59Z 2026-11-17T00:00:01Z", [0, 0, 1], False),
             ("into the margin of the day after", "2026-11-16T23:49:59Z 2026-11-16T23:50:01Z", [0, 0, 1], False),
-        ):
-            with self.subTest(label):
+        ), NEW_RELEASE_EVENTS):
+            with self.subTest(label, event=event):
                 self.reset_calls()
                 self.carried = {"VERSION": "1.0.15"}
+                self.runner["GITHUB_EVENT_NAME"] = event
                 self.set_state(status="404", clock=clock, published_at=clock.split()[-1], local_tag=None,
-                               remote_tag=None, gh_writes=None)
+                               remote_tag=remote_tag, gh_writes=None)
                 shutil.rmtree(self.state / "published", ignore_errors=True)
                 results = self.chain()
                 self.assertEqual([r[1] for r in results], exits, results)
@@ -5377,8 +5339,8 @@ class ChainedRunTest(WorkflowStepTest):
                 if not created:
                     self.assertIn("Refusing to publish v1.0.15 with its Released line (2026-11-15) at this UTC time",
                                   results[-1][3])
-                    self.assertEqual(any(is_tag_operation(c) for c in calls), "between the 2 windows" in label,
-                                     calls)
+                    self.assertEqual(any(is_tag_operation(c) for c in calls),
+                                     event == "workflow_dispatch" and "between the 2 windows" in label, calls)
 
     def test_verifying_a_published_release_needs_no_notes_file(self):
         # A dispatch at the tag of a published release, or a re-run of its

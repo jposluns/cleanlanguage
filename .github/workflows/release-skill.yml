@@ -224,7 +224,7 @@ jobs:
                   0) release_date="${released}" ;;
                   15)
                     echo "Refusing to release ${RELEASE_TAG} with its Released line (${released}) at this UTC time (see the reason above). Nothing was packaged and no release was created." >&2
-                    echo "A re-run of this run passes this check only if the reason above no longer holds then. To release after the last UTC day that the line admits, first land a commit on main that re-stamps" \
+                    echo "A re-run of this run passes this check only if the reason above no longer holds then. To release after the last UTC day that the line admits, or with fewer than 10 minutes of it left, first land a commit on main that re-stamps" \
                       "the Released line of SKILL.md and of the short skill (and the renderings) for the UTC day you will publish on. Before the first UTC day that the line admits, either wait for that day and re-run this run, or land such a commit first. The tag ${RELEASE_TAG} may already be on origin:" \
                       "a tag push started this run, or an earlier run pushed it. So then do 1 of these:" >&2
                     echo "  - delete the remote tag if it is on origin (git push origin --delete refs/tags/${RELEASE_TAG}) and release again, either by pushing ${RELEASE_TAG} at the new commit or by dispatching this workflow from main with tag ${RELEASE_TAG};" >&2
