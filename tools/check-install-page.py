@@ -1074,8 +1074,8 @@ INSTALL_HEADERS = {
         ("cross-origin-opener-policy", "same-origin"),
         ("content-security-policy", SHARED_CSP),
     ),
-    # The link card, which no page loads as a file: its rule lies under images, 1 of LOADED_SEGMENTS, where the
-    # page loads its icons.
+    # The link card of before 2027-01-02, which shared links still name and no page loads as a file: its rule lies under
+    # images, 1 of LOADED_SEGMENTS, where the page loads its icons.
     "/images/cleanlanguage-card.png": (
         ("cache-control", "public, max-age=604800"),
     ),
@@ -1471,7 +1471,7 @@ HEAD_PIN = {
     ("meta", "property", "og:url"): {"property": "og:url", "content": None},
     ("meta", "property", "og:site_name"): {"property": "og:site_name", "content": "CleanLanguage.ai"},
     ("meta", "property", "og:image"): {
-        "property": "og:image", "content": "https://cleanlanguage.ai/images/cleanlanguage-card.png"},
+        "property": "og:image", "content": "https://cleanlanguage.ai/images/cleanlanguage-card-2027-01-02.png"},
     ("meta", "property", "og:image:alt"): {
         "property": "og:image:alt",
         "content": "CleanLanguage.ai: Precise, direct, natural AI writing. A skill you install in your AI assistant."},
@@ -1483,7 +1483,7 @@ HEAD_PIN = {
     ("meta", "name", "twitter:title"): {"name": "twitter:title", "content": None},
     ("meta", "name", "twitter:description"): {"name": "twitter:description", "content": None},
     ("meta", "name", "twitter:image"): {
-        "name": "twitter:image", "content": "https://cleanlanguage.ai/images/cleanlanguage-card.png"},
+        "name": "twitter:image", "content": "https://cleanlanguage.ai/images/cleanlanguage-card-2027-01-02.png"},
     ("meta", "name", "twitter:image:alt"): {
         "name": "twitter:image:alt",
         "content": "CleanLanguage.ai: Precise, direct, natural AI writing. A skill you install in your AI assistant."},
