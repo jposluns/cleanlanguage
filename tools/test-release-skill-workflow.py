@@ -4961,16 +4961,21 @@ class DetermineStepTest(WorkflowStepTest):
                 " lines) and confirm that no step compares 2 days by itself: the publish_window and confirm_published"
                 " ops of the release-date extractor are the only places that do.")))
 
-    def test_a_script_is_held_to_its_last_byte(self):
-        # bash reads a line of U+00A0 alone as a command that does not exist,
-        # so nothing may be cut before the digest is made.
-        for name, recorded in STEP_SCRIPT_SHA256:
+    def test_a_script_is_held_as_yaml_gives_it(self):
+        # A helper that cut a part would hide that part from the digests and from each run.
+        for name in MODELLED:
             with self.subTest(step=name):
-                block = re.sub(r"(?m)^(?=.)", " " * 10, step_script(name))
-                self.assertEqual(WORKFLOW_TEXT.count(block), 1)
-                longer = WORKFLOW_TEXT.replace(block, block + " " * 10 + "\u00a0\n")
-                digest = hashlib.sha256(Workflow(longer).step_script(name).encode("utf-8")).hexdigest()
-                self.assertNotEqual(digest, recorded)
+                runs = [step["run"] for step in yaml.safe_load(WORKFLOW_TEXT)["jobs"][JOB]["steps"]
+                        if step.get("name") == name]
+                self.assertEqual([step_script(name)], runs)
+
+    def test_the_workflow_holds_printable_ascii_and_line_feeds_alone(self):
+        # Readers of YAML differ on whether U+0085, U+2028 and U+2029 end a line, bash takes U+00A0 for a
+        # command, and a diff shows none of them.
+        found = re.search(rb"[^\n -~]", WORKFLOW.read_bytes())
+        if found:
+            line = found.string.count(b"\n", 0, found.start()) + 1
+            self.fail(f"release-skill.yml line {line} holds the byte 0x{found.group().hex()}")
 
     def test_broken_extractor_is_unavailable_not_malformed(self):
         (self.work / "tools" / "skill-release-date.py").write_text("def broken(:\n", encoding="utf-8")
