@@ -6200,6 +6200,28 @@ def check_check_mode(failures: list[str]) -> int:
             ran += 1
             if code != 1:
                 failures.append(f"check mode '{name}': exit {code}, expected 1")
+    # The install page whose head has lost 1 of its 4 icon link lines, or holds that line 2 times, fails --check with
+    # exit 1, and --check names that page alone, so each unchanged page beside it passes: each of the 4 lines in turn.
+    page = "site/install/index.html"
+    listed = f"Generated site problems found:\n  - {page} differs from a fresh build; run tools/build-site.py\n"
+    links = [f'<link rel="icon" href="/images/icons/cleanlanguage-medal-tab-{size}.png" type="image/png" '
+             f'sizes="{size}x{size}">\n' for size in (16, 32, 48)]
+    links.append('<link rel="apple-touch-icon" href="/images/icons/cleanlanguage-medal-touch.png">\n')
+    with tempfile.TemporaryDirectory() as scratch:
+        root = make_root(Path(scratch))
+        if run(root).returncode != 0 or run(root, "--check").returncode != 0:
+            failures.append("check mode 'an icon link line': the clean tree did not build and check")
+            links = []
+        for link in links:
+            built = (root / page).read_bytes()
+            for name, new in (("lost", ""), ("written 2 times", link + link)):
+                edit(root, page, link, new)
+                result = run(root, "--check")
+                ran += 1
+                if result.returncode != 1 or result.stdout != listed:
+                    failures.append(f"check mode 'the icon link line {link.strip()} {name}': --check exit "
+                                    f"{result.returncode}, expected 1 naming {page} alone; stdout {result.stdout!r}")
+                (root / page).write_bytes(built)
     # A committed output whose bytes cannot be read is refused in 1 line that names its repository path (exit 3).
     with tempfile.TemporaryDirectory() as scratch:
         root = make_root(Path(scratch))
@@ -6778,7 +6800,7 @@ def check_icons(failures: list[str]) -> int:
         result = run(root, "--out", str(out))
         if result.returncode != 0:
             failures.append(f"icons: exit {result.returncode}: {result.stderr.strip()}")
-            return 3 + len(ICON_FAULTS)
+            return 4 + len(ICON_FAULTS)
         loaded = set()
         for page in out.rglob("*.html"):
             loaded.update(ICON_PATH.findall(page.read_text(encoding="utf-8")))
@@ -6793,7 +6815,7 @@ def check_icons(failures: list[str]) -> int:
                 failures.append(f"icons: a build whose static_files does not list {name} gave exit {result.returncode}, "
                                 f"expected 1 with that name and {ICON_UNLISTED!r}: {result.stderr.strip()[:300]}")
             (root / "site-src/site.json").write_bytes(listed)
-    return 4 + len(ICONS) + len(ICON_FAULTS)
+    return 5 + len(ICONS) + len(ICON_FAULTS)
 
 
 # The pin gate, whose LOGOS names the logos that tools/copy-baseline.py copies and the gate requires in the pin, in 2

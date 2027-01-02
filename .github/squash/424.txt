@@ -34,7 +34,9 @@ above, each with its exact address, allows the 11 icons alone under
 passes only from an address that no file has to a logo of the template
 copy. That none of the 4 link lines is missing or doubled is held by
 tools/build-site.py --check, which compares the page with a fresh
-build. The outline of the install page names the medal.
+build. tools/test-build-site.py runs 8 cases of that: the install page
+with each of the 4 lines lost, or written 2 times, fails --check, which
+names that page alone. The outline of the install page names the medal.
 tools/test-install-page.py records the digest of the gate and the
 reader pin of LOADED_SEGMENTS anew and gains rows for the icons.
 
