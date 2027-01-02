@@ -193,6 +193,13 @@ EXEMPT = {
     "scripts/card/sizes.png": IMAGE,
     "site/favicon.ico": "a binary icon whose image data holds a run of bytes that spells a form",
     "site/images/cleanlanguage-card.png": IMAGE,
+    "site/images/icons/auditthis-medal-row.png": IMAGE,
+    "site/images/icons/cleanlanguage-medal-row.png": IMAGE,
+    "site/images/icons/cleanlanguage-medal-touch.png": IMAGE,
+    "site/images/icons/cleanlanguage-medal.webp": IMAGE,
+    "site/images/icons/grclibrary-medal-row.png": IMAGE,
+    "site/images/icons/opfiles-medal-row.png": IMAGE,
+    "site/images/icons/secureconfig-medal-row.png": IMAGE,
 }
 
 # Each exempt line: 1 exact path, its reason, and for each named line the exact words of the line,

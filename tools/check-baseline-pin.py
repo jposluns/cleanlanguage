@@ -111,16 +111,23 @@ What it verifies
    ``<blockquote``, or if that form's line directly follows the entry. The
    README is read only when it matches its digest, and a README that holds
    a carriage return anywhere is refused (exit 3).
-8. The copy holds only the logos the site's pages load and no ``.ico`` file.
+8. The copy holds only the logos in ``LOGOS`` and no ``.ico`` file.
    From baseline 1.12.2 the README's step 2 copies from ``logos/`` only the
    files the site's pages load and those its card builder reads, and never
    an ``.ico`` file: the site builds its own ``favicon.ico`` with the card
-   builder and serves it at its root. ``LOGOS`` names those files for this
-   site: the 6 full-colour family logos and ``vendorreplies.png`` that the
-   footer loads, and the site's own ``cleanlanguage-favicon.svg`` and
-   ``cleanlanguage-touch.png`` that the head links; the card builder's
-   ``favicon`` key reads the first. ``tools/test-build-site.py`` holds the list equal
-   to the logos the built pages load. A pinned key under
+   builder and serves it at its root. ``LOGOS`` names the logos of this
+   site's copy, in 2 parts. ``PAGE_LOGOS`` is the 1 logo that the built
+   pages load, ``vendorreplies.png`` of the footer. ``KEPT_LOGOS`` is the 6
+   full-colour family logos and the site's own
+   ``cleanlanguage-favicon.svg`` and ``cleanlanguage-touch.png``: the pages
+   loaded them until they changed to the site's icons under
+   ``images/icons/``, which lie outside the copy, and the site still
+   serves them, since posts and other sites load them at their addresses
+   and each is the destination of a rule of ``site/_redirects`` for an old
+   icon path; the card builder's ``favicon`` key reads the first of the 2.
+   ``tools/test-build-site.py`` holds ``PAGE_LOGOS`` equal to the logos the
+   built pages load, and ``KEPT_LOGOS`` equal to the logos that the rules
+   of ``site/_redirects`` send to. A pinned key under
    ``assets/baseline/logos/`` whose name is not in ``LOGOS``, and a pinned
    key or a copied file under ``assets/baseline/`` whose name ends in
    ``.ico`` in any letter case, in any folder, fails.
@@ -224,11 +231,16 @@ TOOLS = {
     ".baseline/card-fonts/Inter-Regular.otf": "tools/card-fonts/Inter-Regular.otf",
     ".baseline/card-fonts/inter-LICENSE.txt": "tools/card-fonts/inter-LICENSE.txt",
 }
-# The logos the site's pages load, by their names under logos/ in the version and under assets/baseline/logos/ in the
-# copy (check 8): the 6 full-colour family logos and vendorreplies.png of the footer, and the site's own favicon and
-# touch icon of the head; the card builder's favicon key also reads the favicon. tools/copy-baseline.py copies exactly
-# these from logos/, and tools/test-build-site.py fails unless they are exactly the logos the built pages load.
-LOGOS = (
+# The logos of the copy, by their names under logos/ in the version and under assets/baseline/logos/ in the copy
+# (check 8), in 2 parts. PAGE_LOGOS: the 1 logo that the built pages load, vendorreplies.png of the footer.
+# KEPT_LOGOS: the 6 full-colour family logos and the site's own favicon and touch icon, which the pages loaded until
+# they changed to the site's icons under images/icons/ and which the site still serves: posts and other sites load
+# them at their addresses, and each is the destination of a rule of site/_redirects for an old icon path; the card
+# builder's favicon key also reads the favicon. tools/copy-baseline.py copies exactly LOGOS from logos/, and
+# tools/test-build-site.py fails unless PAGE_LOGOS is exactly the logos the built pages load and KEPT_LOGOS exactly
+# the logos that the rules of site/_redirects send to.
+PAGE_LOGOS = ("vendorreplies.png",)
+KEPT_LOGOS = (
     "aiqt.svg",
     "auditthis.svg",
     "cleanlanguage-favicon.svg",
@@ -237,8 +249,8 @@ LOGOS = (
     "grclibrary.svg",
     "opfiles.svg",
     "secureconfig.svg",
-    "vendorreplies.png",
 )
+LOGOS = (*KEPT_LOGOS, *PAGE_LOGOS)
 LOGO_PREFIX = PREFIX + "logos/"
 # The suffix of a file that the copy never holds, in any letter case and any folder (check 8).
 ICO = ".ico"
@@ -519,8 +531,8 @@ def check(root: Path) -> list[str]:
                             "the copy never holds it.")
     for path in sorted(files):
         if path.startswith(LOGO_PREFIX) and path[len(LOGO_PREFIX):] not in LOGOS:
-            problems.append(f"{path} is pinned, but it is not 1 of the logos the site's pages load (LOGOS); copy "
-                            "only those from logos/.")
+            problems.append(f"{path} is pinned, but it is not 1 of the logos of the copy (LOGOS), which the "
+                            "site's pages load or its redirects send to; copy only those from logos/.")
 
     copied = out / PREFIX
     if not copied.is_dir():

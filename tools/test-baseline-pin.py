@@ -7,8 +7,8 @@ Each gate case but the last builds a small pinned tree in a temporary folder
 clean tree, runs the gate on that tree as a separate process and asserts its
 exit code, and for some cases a line of its output. Among the faults: a logo
 the pages do not load, copied and pinned; an .ico file copied and pinned under
-``logos/``, and 1 with an upper-case suffix under ``marks/``; a logo the
-pages load dropped from the copy and the pin; a font, and a mark, that
+``logos/``, and 1 with an upper-case suffix under ``marks/``; a logo of
+the gate's ``LOGOS`` dropped from the copy and the pin; a font, and a mark, that
 ``SHA256SUMS`` lists dropped from the copy and the pin together; ``select.js``
 listed, copied and pinned, and listed and copied only; ``matrix.js`` listed
 and copied only; and a file of the
@@ -171,8 +171,8 @@ for _name in ("palettes.css", "fonts.css", "copy.js", "search.js", "rail.js", "s
 # folder (its LEFT_OUT) and which the copy tool never copies. They are written out here and in the gate cases that
 # plant each in the copy folder, not read from the gate, so that a name taken out of the gate's list fails a case.
 LEFT_OUT_NAMES = ("matrix.js", "select.js")
-# The logos the site's pages load, which the gate requires in the pin (its LOGOS) and which the copy tool alone copies
-# from logos/. They are written out here, not read from the gate, so that a change to the gate's list fails a case.
+# The logos of the copy, which the site's pages load or its redirects send to, which the gate requires in the pin
+# (its LOGOS) and which the copy tool alone copies from logos/. They are written out here, not read from the gate, so that a change to the gate's list fails a case.
 LOGO_NAMES = ("aiqt.svg", "auditthis.svg", "cleanlanguage-favicon.svg", "cleanlanguage-touch.png", "cleanlanguage.svg",
               "grclibrary.svg", "opfiles.svg", "secureconfig.svg", "vendorreplies.png")
 for _name in LOGO_NAMES:
@@ -286,6 +286,10 @@ def pin_extra(root: Path, name: str, data: bytes) -> None:
 
 def fault_unloaded_logo_pinned(root: Path) -> None:
     pin_extra(root, "logos/cleanlanguage-mono.svg", b"<!-- logos/cleanlanguage-mono.svg -->\n")
+
+
+def fault_unloaded_png_logo_pinned(root: Path) -> None:
+    pin_extra(root, "logos/aiqt-touch.png", b"\x89PNG\r\n\x1a\n")
 
 
 def fault_ico_pinned_in_logos(root: Path) -> None:
@@ -752,7 +756,11 @@ CASES = [
     ("rail.js dropped from the copy and the pin", fault_rail_js_dropped, 1),
     ("scheme.js dropped from the copy and the pin", fault_scheme_js_dropped, 1),
     ("a logo the pages do not load, logos/cleanlanguage-mono.svg, copied and pinned", fault_unloaded_logo_pinned, 1,
-        "assets/baseline/logos/cleanlanguage-mono.svg is pinned, but it is not 1 of the logos the site's pages load"),
+        "assets/baseline/logos/cleanlanguage-mono.svg is pinned, but it is not 1 of the logos of the copy (LOGOS), "
+        "which the site's pages load or its redirects send to"),
+    ("a PNG logo the pages do not load, logos/aiqt-touch.png, copied and pinned", fault_unloaded_png_logo_pinned, 1,
+        "assets/baseline/logos/aiqt-touch.png is pinned, but it is not 1 of the logos of the copy (LOGOS), "
+        "which the site's pages load or its redirects send to"),
     ("an .ico file copied and pinned under logos/", fault_ico_pinned_in_logos, 1,
         "assets/baseline/logos/cleanlanguage-favicon.ico is an .ico file under the copy folder"),
     ("an .ico file with an upper-case suffix copied and pinned under marks/", fault_ico_pinned_in_marks, 1,
@@ -1065,7 +1073,7 @@ COPY_REFUSALS = [
         f"SHA256SUMS does not list {package_name(CARD_KEY)}"),
     ("a version without logos/vendorreplies.png, a logo the pages load",
         lambda package: package.pop("logos/vendorreplies.png"),
-        "SHA256SUMS does not list the logos the site's pages load (the gate's LOGOS): logos/vendorreplies.png"),
+        "SHA256SUMS does not list the logos of the copy (the gate's LOGOS): logos/vendorreplies.png"),
     ("a version without README.md", lambda package: package.pop("README.md"),
         "SHA256SUMS does not list the document README.md"),
     ("a version without SPECIFICATION.md", lambda package: package.pop("SPECIFICATION.md"),
@@ -1936,8 +1944,8 @@ def copy_problems() -> list[str]:
     return problems
 
 
-# Files of a version that copy-baseline copies nowhere and pins nowhere, beside the logos the pages load: a logo the
-# pages do not load, an .ico under logos/, the icon maker (from 1.12.1), the card data template (which step 2 of the
+# Files of a version that copy-baseline copies nowhere and pins nowhere, beside the logos of the gate's LOGOS: a
+# logo outside them, an .ico under logos/, the icon maker (from 1.12.1), the card data template (which step 2 of the
 # baseline README names among the files never copied from 1.12.3) and, in its own case, an .ico with an upper-case
 # suffix under marks/, a folder otherwise copied whole.
 LOGO_EXTRAS = {"logos/cleanlanguage-mono.svg": b"<!-- logos/cleanlanguage-mono.svg -->\n",
@@ -1948,7 +1956,7 @@ MARKS_ICO = {"marks/orcid-id.ICO": b"\x00\x00\x01\x00icon"}
 
 
 def logo_copy_problems() -> list[str]:
-    """copy-baseline copies from logos/ only the logos the pages load and no .ico in any folder: on a version that also
+    """copy-baseline copies from logos/ only the logos of the gate's LOGOS and no .ico in any folder: on a version that also
     holds LOGO_EXTRAS, or MARKS_ICO, it exits 0, the served copy folder holds exactly FILES, and the pin names none of
     the extras."""
     problems = []
@@ -1964,7 +1972,7 @@ def logo_copy_problems() -> list[str]:
             named = [extra for extra in extras if Path(extra).name in pin]
             if result.returncode != 0 or served != sorted(FILES) or named:
                 problems.append(f"copy-baseline: {name} exits {result.returncode}, serves {served} and pins {named}; "
-                                f"expected 0, exactly the runtime and licence files with the logos the pages load, "
+                                f"expected 0, exactly the runtime and licence files with the logos of LOGOS, "
                                 f"and none of {sorted(extras)} pinned: {result.stderr.strip()[-200:]!r}")
     return problems
 
