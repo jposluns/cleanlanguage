@@ -17,7 +17,7 @@ What it updates
   version-named assets, the fixed redirects (the old download names and
   page addresses, ``/privacy`` and the old icon paths), and the 22 logo files
   that the site stopped serving with the move to baseline 1.13.0, whose copy
-  holds only the logos the pages load (``DROPPED_LOGOS``), each sent to the
+  holds only the logos the pages loaded then (``DROPPED_LOGOS``), each sent to the
   full-colour logo of its own project, so a release never drops them.
 * ``site-src/release.json``: the version, tag and checksum that every version
   string of the generated pages comes from.
@@ -303,9 +303,9 @@ OWNED_RULE_PATH = re.compile(r"/downloads/(?:SHA256SUMS|cleanlanguage-plugin.*|"
 HOSTED_STATIC = re.compile(r"downloads/(?:SHA256SUMS|cleanlanguage-plugin.*|"
                            r"cleanlanguage(?!-instructions(?:-(?:8|11|29)k)?\.md\Z).*)", re.S)
 # The logo files under /assets/baseline/logos/ that the site served at baseline 1.11.4 and stopped serving with the
-# move to baseline 1.13.0, whose copy holds only the logos the pages load (LOGOS in tools/check-baseline-pin.py). Each
-# is redirected (301) to the full-colour logo of its own project, <key>.svg, which the pages still load, so an outside
-# link to it still answers.
+# move to baseline 1.13.0, whose copy holds only the logos the pages loaded then (LOGOS in
+# tools/check-baseline-pin.py). Each is redirected (301) to the full-colour logo of its own project, <key>.svg, which
+# the copy still holds, so an outside link to it still answers.
 DROPPED_LOGOS = {
     "aiqt-card.svg": "aiqt.svg",
     "aiqt-favicon.svg": "aiqt.svg",
