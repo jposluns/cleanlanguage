@@ -385,6 +385,8 @@ run python3 -I tools/test-release-links.py WriterGuardTest StrayEntryTest
 run python3 -I tools/test-release-links.py WriterTest PairedWriterTest
 run python3 -I tools/test-release-links.py ReleaseSourceTest PluginSentenceTest VersionParseTest OwnedPathPatternTest RedirectHopTest OldNameTest WholePageTest WorkflowPathsTest DroppedLogoRedirectTest GeneratorLoadTest HostedPluginTest HostedPairTest HostedFlatStatesTest EveryFileTest LatchTest WriterLatchTest SiteEntryTypeTest FlipAdviceTest SharedTextTest PreTagBoundTest FlatWriterTest
 run python3 -I tools/check-release-links.py
+run python3 -I tools/test-release-values.py
+run python3 -I tools/check-release-values.py
 # manifest-icon.yml
 run python3 -I tools/test-manifest-icon.py
 run python3 -I tools/check-manifest-icon.py

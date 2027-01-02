@@ -22,6 +22,16 @@ name: Link check
 # The gate tests also load tools/check-headers.py (check 7, which the writer
 # runs), tools/check-release-checksum-live.py (texts held equal to the writer's)
 # and tools/check-baseline-pin.py, so a change to any of them runs this workflow.
+#
+# A further check, tools/check-release-values.py, reads what the site serves,
+# the files under site/ that its docstring names, and refuses each version,
+# checksum, zip name and download address that site-src/release.json and the
+# files in site/downloads/ do not hold. It does not read the sources in
+# site-src/: tools/build-site.py --check holds site/ equal to them, and the
+# test of the check builds 1 page from the inputs of the generator, which the
+# paths below name. It catches a stale, mistaken or plainly written value and
+# is no proof against a value that is split on purpose; its docstring names
+# what passes.
 
 on:
   pull_request:
@@ -43,6 +53,8 @@ on:
       - "tools/check-headers.py"
       - "tools/check-release-checksum-live.py"
       - "tools/check-baseline-pin.py"
+      - "tools/check-release-values.py"
+      - "tools/test-release-values.py"
       - ".github/workflows/link-check.yml"
   push:
     branches:
@@ -65,6 +77,8 @@ on:
       - "tools/check-headers.py"
       - "tools/check-release-checksum-live.py"
       - "tools/check-baseline-pin.py"
+      - "tools/check-release-values.py"
+      - "tools/test-release-values.py"
       - ".github/workflows/link-check.yml"
 
 permissions:
@@ -101,3 +115,11 @@ jobs:
       - name: Check release links name the current version
         shell: bash
         run: python3 -I tools/check-release-links.py
+
+      - name: Run the release-values check tests
+        shell: bash
+        run: python3 -I tools/test-release-values.py
+
+      - name: Check each version and checksum on the site against the record
+        shell: bash
+        run: python3 -I tools/check-release-values.py
