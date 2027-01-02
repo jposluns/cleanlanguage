@@ -120,6 +120,55 @@ WORDS = {
     "confirm_published": ("confirm-published", "2026-11-15", "2026-11-15T12:00:00Z"),
 }
 
+# The cases of the day rule, the rows of RELEASE_DAY_CASES in
+# tools/test-skill-release-date.py. Each row: a label, the day a Released
+# line names, an instant, and what the window check (publish-window, the
+# instant as the clock) and the reading back (confirm-published, the instant
+# as published_at) answer for them. "ok" is exit 0. "far" is exit 15 for a
+# day more than 1 day from the Released day. A text that starts with "only"
+# is exit 15 for the margin at the end of the last admitted day, and is the
+# start of its message. "malformed" is exit 11.
+RELEASE_DAY_CASES = (
+    ("1 day after", "2027-01-01", "2027-01-02T15:00:00Z", "ok", "ok"),
+    ("1 day before, in its last 10 minutes", "2027-01-01", "2026-12-31T23:55:00Z", "ok", "ok"),
+    ("1 day before, first second", "2027-01-01", "2026-12-31T00:00:00Z", "ok", "ok"),
+    ("2 days before, last second", "2027-01-01", "2026-12-30T23:59:59Z", "far", "far"),
+    ("1 day after, 600 seconds left", "2027-01-01", "2027-01-02T23:50:00Z", "ok", "ok"),
+    ("1 day after, 599 seconds left", "2027-01-01", "2027-01-02T23:50:01Z", "only 599 seconds remain", "ok"),
+    ("1 day after, last second", "2027-01-01", "2027-01-02T23:59:59Z", "only 1 second remains", "ok"),
+    ("2 days after, first second", "2027-01-01", "2027-01-03T00:00:00Z", "far", "far"),
+    ("the day itself, first second", "2027-01-01", "2027-01-01T00:00:00Z", "ok", "ok"),
+    ("the day itself, last second", "2027-01-01", "2027-01-01T23:59:59Z", "ok", "ok"),
+    ("month turn, 1 day after", "2026-11-30", "2026-12-01T23:59:59Z", "only 1 second remains", "ok"),
+    ("month turn, 2 days after", "2026-11-30", "2026-12-02T00:00:00Z", "far", "far"),
+    ("month turn, 1 day before", "2026-12-01", "2026-11-30T00:00:00Z", "ok", "ok"),
+    ("month turn, 2 days before", "2026-12-01", "2026-11-29T23:59:59Z", "far", "far"),
+    ("year turn, 1 day after", "2026-12-31", "2027-01-01T23:59:59Z", "only 1 second remains", "ok"),
+    ("year turn, 2 days after", "2026-12-31", "2027-01-02T00:00:00Z", "far", "far"),
+    ("leap day, 1 day before", "2028-02-29", "2028-02-28T00:00:00Z", "ok", "ok"),
+    ("leap day, 2 days before", "2028-02-29", "2028-02-27T23:59:59Z", "far", "far"),
+    ("leap day, 1 day after", "2028-02-29", "2028-03-01T23:59:59Z", "only 1 second remains", "ok"),
+    ("leap day, 2 days after", "2028-02-29", "2028-03-02T00:00:00Z", "far", "far"),
+    ("non-leap February, 1 day after", "2027-02-28", "2027-03-01T23:59:59Z", "only 1 second remains", "ok"),
+    ("non-leap February, 2 days after", "2027-02-28", "2027-03-02T00:00:00Z", "far", "far"),
+    ("a day that does not exist", "2027-02-29", "2027-02-28T12:00:00Z", "malformed", "malformed"),
+    ("year 9999, 600 seconds left", "9999-12-31", "9999-12-31T23:50:00Z", "ok", "ok"),
+    ("year 9999, 300 seconds left", "9999-12-31", "9999-12-31T23:55:00Z", "only 300 seconds remain", "ok"),
+    ("year 9999, 1 day before", "9999-12-31", "9999-12-30T23:55:00Z", "ok", "ok"),
+    ("year 9999, 1 day after", "9999-12-30", "9999-12-31T23:50:01Z", "only 599 seconds remain", "ok"),
+    ("year 1, 1 day after", "0001-01-01", "0001-01-02T23:50:00Z", "ok", "ok"),
+    ("year 1, 2 days after", "0001-01-01", "0001-01-03T00:00:00Z", "far", "far"),
+    ("year 1, 2 days before", "0001-01-03", "0001-01-01T23:59:59Z", "far", "far"),
+    ("an empty instant", "2027-01-01", "", "malformed", "malformed"),
+    ("an offset other than Z", "2027-01-01", "2027-01-01T12:00:00+00:00", "malformed", "malformed"),
+    ("a null instant", "2027-01-01", "null", "malformed", "malformed"),
+    ("an instant that does not exist", "2027-01-01", "2027-02-29T12:00:00Z", "malformed", "malformed"),
+    ("an empty day", "", "2027-01-01T12:00:00Z", "malformed", "malformed"),
+    ("a malformed day", "2027-1-1", "2027-01-01T12:00:00Z", "malformed", "malformed"),
+    ("leap year, 2 days before 1 March", "2028-03-01", "2028-02-28T23:59:59Z", "far", "far"),
+    ("3 days after, first second", "2027-01-01", "2027-01-04T00:00:00Z", "far", "far"),
+)
+
 # Reads all of standard input, then fails the read.
 UNREADABLE_STDIN_HOOK = (
     "class _UnreadableStdin:\n"
@@ -215,18 +264,50 @@ class ParityTest(unittest.TestCase):
                  ("2026-11-15", "2026-02-30", "", "15 November 2026", "-")]
         rows += [("published-day", "--published-day", (v,)) for v in
                  ("2026-11-15T23:59:59Z", "null", "", "2026-11-15T00:00:00", "2026-13-01T00:00:00Z")]
+        # The 2nd and 3rd pair of each word are refusals: the window in the
+        # margin at the end of the day after the Released day and on a day 2
+        # days off, the reading back on a day 2 days off.
         rows += [("publish-window", "--publish-window", pair) for pair in (
-            ("2026-11-15", "2026-11-15T12:00:00Z"), ("2026-11-15", "2026-11-15T23:55:00Z"),
-            ("2026-11-15", "2026-11-16T00:00:01Z"), ("soon", "2026-11-15T12:00:00Z"), ("2026-11-15", "now"),
+            ("2026-11-15", "2026-11-15T12:00:00Z"), ("2026-11-15", "2026-11-16T23:55:00Z"),
+            ("2026-11-15", "2026-11-17T00:00:01Z"), ("soon", "2026-11-15T12:00:00Z"), ("2026-11-15", "now"),
         )]
         rows += [("confirm-published", "--confirm-published", pair) for pair in (
-            ("2026-11-15", "2026-11-15T12:00:00Z"), ("2026-11-15", "2026-11-16T00:00:02Z"),
+            ("2026-11-15", "2026-11-15T12:00:00Z"), ("2026-11-15", "2026-11-17T00:00:02Z"),
             ("2026-11-15", "null"), ("15/11/2026", "2026-11-15T12:00:00Z"),
         )]
         rows += [("baseline", "--baseline", ())]
         for word, flag, values in rows:
             with self.subTest(word=word, values=values):
                 self.assertParity((word, *values), (flag, *values))
+
+    def test_the_day_rule_cases_in_both_words(self):
+        # Each row of RELEASE_DAY_CASES through the client: exit 0 with the
+        # day on stdout, exit 15 with the refusal, or exit 11, and the same
+        # streams as the CLI.
+        for label, released, instant, window, confirm in RELEASE_DAY_CASES:
+            for word, flag, verdict in (
+                ("publish-window", "--publish-window", window),
+                ("confirm-published", "--confirm-published", confirm),
+            ):
+                with self.subTest(label, word=word, released=released, instant=instant):
+                    code, out, err = run_client(word, released, instant)
+                    if verdict == "ok":
+                        printed = released if word == "publish-window" else instant[:10]
+                        self.assertEqual((code, out, err), (0, printed + "\n", ""))
+                    elif verdict == "malformed":
+                        self.assertEqual((code, out), (11, ""), err)
+                    else:
+                        self.assertEqual((code, out), (15, ""), err)
+                        if verdict != "far":
+                            fragment = (f"refusing to start publishing: {verdict} in the UTC day {instant[:10]}"
+                                        f" ({instant}); ")
+                        elif word == "publish-window":
+                            fragment = (f"the UTC day is now {instant[:10]} ({instant}), more than 1 day from "
+                                        f"{released}, the day the Released line names")
+                        else:
+                            fragment = f"but its Released line names {released}, more than 1 day away"
+                        self.assertIn(fragment, err)
+                    self.assertParity((word, released, instant), (flag, released, instant))
 
     def test_the_last_representable_day_is_a_verdict(self):
         # On 9999-12-31 the publish window gives a value or a

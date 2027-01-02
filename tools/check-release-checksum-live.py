@@ -175,8 +175,12 @@ Behaviour:
     check below still runs.
   - Separately, and whatever version the site names, checks the release for
     the version SKILL.md names on its own terms: it probes that
-    release; on 200 it requires the SKILL.md ``Released:`` line to name the
-    UTC day of the release ``published_at`` record and requires the release
+    release; on 200 it requires the SKILL.md ``Released:`` line to admit the
+    UTC day of the release ``published_at`` record (that day, or a day as
+    close to it as ``tools/skill-release-date.py`` allows; its
+    ``confirm_published`` op decides that alone, for this gate as for the
+    release workflow, and the gate compares no 2 days itself) and requires
+    the release
     record to be immutable (``immutable`` exactly true, so its assets and
     record cannot have been replaced since publication); on 404 it checks the
     tag exactly as the same-version path does, so only a confirmed absent tag
@@ -306,7 +310,7 @@ Exit codes:
      published, once a separate site update adds it, or the site names an
      unreleased version that is not the current skill version, or it shows a
      checksum as published while the release the site names and its tag do
-     not exist, or the SKILL.md Released date disagrees with the UTC day of
+     not exist, or the SKILL.md Released date does not admit the UTC day of
      the ``published_at`` record of the release SKILL.md names, or the
      Released line is missing above the undated baseline (also in the pre-tag
      window),
@@ -679,13 +683,17 @@ RELEASE_DATE_CONTRACT = {
     "requires_release_date": (_is_flag, "a JSON true or false", ("value", "malformed")),
     "release_day_from_published_at": (_is_day, "a YYYY-MM-DD string", ("value", "malformed")),
     "baseline": (_is_version, "a bare X.Y.Z version string", ("value",)),
+    "confirm_published": (_is_day, "a YYYY-MM-DD string", ("value", "malformed", "refused")),
 }
 
-# The exact key set of a reply with each outcome.
+# The exact key set of a reply with each outcome. refused is a reply of
+# confirm_published only: a publication day that the Released line does not
+# admit.
 REPLY_KEYS = {
     "value": frozenset({"op", "outcome", "value"}),
     "absent": frozenset({"op", "outcome"}),
     "malformed": frozenset({"op", "outcome", "message"}),
+    "refused": frozenset({"op", "outcome", "message"}),
 }
 
 
@@ -697,6 +705,11 @@ def _unavailable(message: str) -> None:
 class ReleaseDateMalformed(Exception):
     """The extractor's ``Malformed`` verdict on content, re-raised under a
     class this gate owns, so no caller looks the extractor class up."""
+
+
+class ReleaseDateRefused(Exception):
+    """The extractor's ``Refused`` verdict, re-raised in the same way: a
+    well-formed publication day that the Released line does not admit."""
 
 
 class _RepeatedKey(Exception):
@@ -793,11 +806,12 @@ def applied_cap(cap: int) -> int:
     return cap
 
 
-def run_release_date_child(op: str, arg: str | None = None) -> dict:
+def run_release_date_child(op: str, arg: str | None = None, **fields: str) -> dict:
     """Run the extractor once, as ``skill-release-date.py --json`` under
-    ``sys.executable -I``, for the op ``op`` with ``arg``, and return its
-    reply, checked against the contract (RELEASE_DATE_CONTRACT and
-    REPLY_KEYS).
+    ``sys.executable -I``, for the op ``op`` with ``arg``, or with the named
+    values ``fields`` for an op whose request names its values (``expected``
+    and ``published_at`` for confirm_published), and return its reply,
+    checked against the contract (RELEASE_DATE_CONTRACT and REPLY_KEYS).
 
     The child gets an empty environment, the tool directory as its working
     directory, and its own session, so it leads a process group of its own.
@@ -853,8 +867,9 @@ def run_release_date_child(op: str, arg: str | None = None) -> dict:
     executable = sys.executable
     if not executable or not os.path.isabs(executable):
         fail(f"could not run (the interpreter path {executable!r} is not absolute)")
-    request = {"op": op} if arg is None else {"op": op, "arg": arg}
-    limit = RESULT_LIMIT + ECHO_BYTES_PER_CHARACTER * (0 if arg is None else len(arg))
+    values = dict(fields) if arg is None else {"arg": arg, **fields}
+    request = {"op": op, **values}
+    limit = RESULT_LIMIT + ECHO_BYTES_PER_CHARACTER * sum(len(value) for value in values.values())
     try:
         cap = applied_cap(output_cap(limit))
 
@@ -941,7 +956,7 @@ def run_release_date_child(op: str, arg: str | None = None) -> dict:
         breach("not a JSON object")
     outcome = reply.get("outcome")
     if type(outcome) is not str or outcome not in REPLY_KEYS:
-        breach("its outcome is not value, absent, or malformed")
+        breach("its outcome is not value, absent, malformed, or refused")
     if set(reply) != REPLY_KEYS[outcome]:
         breach(f"a result with outcome {outcome} has exactly the keys {', '.join(sorted(REPLY_KEYS[outcome]))}")
     if type(reply["op"]) is not str or reply["op"] != op:
@@ -951,23 +966,27 @@ def run_release_date_child(op: str, arg: str | None = None) -> dict:
         breach(f"{outcome} is not a result of {op}")
     if outcome == "value" and not check(reply["value"]):
         breach(f"the value is not {expected}")
-    if outcome == "malformed" and type(reply["message"]) is not str:
+    if outcome in ("malformed", "refused") and type(reply["message"]) is not str:
         breach("the message is not a string")
     return reply
 
 
-def release_date_call(name: str, *args):
-    """Run the extractor op ``name`` with ``args`` in a child of its own (see
-    run_release_date_child) and map its reply: a ``value`` reply returns the
-    value, an ``absent`` reply returns None, and a ``malformed`` reply, the
-    extractor's ``Malformed`` verdict on content, is raised as
-    ``ReleaseDateMalformed`` with its message. run_release_date_child
+def release_date_call(name: str, *args, **fields):
+    """Run the extractor op ``name`` with ``args``, or with the named values
+    ``fields``, in a child of its own (see run_release_date_child) and map
+    its reply: a ``value`` reply returns the value, an ``absent`` reply
+    returns None, a ``malformed`` reply, the extractor's ``Malformed``
+    verdict on content, is raised as ``ReleaseDateMalformed`` with its
+    message, and a ``refused`` reply, its ``Refused`` verdict, as
+    ``ReleaseDateRefused`` with its message. run_release_date_child
     returns only a reply that matches the contract, so no other outcome of
     a child reaches this mapping (see run_release_date_child for what it
     does instead)."""
-    reply = run_release_date_child(name, *args)
+    reply = run_release_date_child(name, *args, **fields)
     if reply["outcome"] == "malformed":
         raise ReleaseDateMalformed(reply["message"])
+    if reply["outcome"] == "refused":
+        raise ReleaseDateRefused(reply["message"])
     if reply["outcome"] == "absent":
         return None
     return reply["value"]
@@ -1205,8 +1224,9 @@ def tag_status(tag: str) -> int:
 def release_published_at(tag: str) -> str:
     """Return the raw ``published_at`` value of release ``tag``, as gh prints it.
 
-    The value is interpreted only by the extractor ``release_day_from_published_at``,
-    which states the assumption it rests on. A gh failure, including an
+    The value is interpreted only by the extractor, whose
+    ``release_day_from_published_at`` states the assumption it rests on and
+    whose ``confirm_published`` op reads the value through it. A gh failure, including an
     OSError or output that does not decode, is unverifiable.
     """
     try:
@@ -1398,13 +1418,25 @@ def check_release_date(site_version: str, site_status: int | None) -> bool:
         published_day = release_date_call("release_day_from_published_at", raw)
     except ReleaseDateMalformed as error:
         cannot_verify(f"the published_at of release {tag} is unusable: {error}")
-    if released != published_day:
+    # Whether the Released line admits that day is decided by the extractor
+    # alone, through the confirm_published op that the release workflow asks
+    # at its readback, so this gate and the workflow cannot disagree and the
+    # gate compares no 2 days itself.
+    try:
+        release_date_call("confirm_published", expected=released, published_at=raw)
+    except ReleaseDateMalformed as error:
+        cannot_verify(
+            f"the Released date {released} could not be held against the published_at of release {tag}: {error}"
+        )
+    except ReleaseDateRefused as refusal:
         print("Release date inconsistency found:")
         print(f"  - cleanlanguage/skills/cleanlanguage/SKILL.md says Released: {released}")
         print(f"  - release {tag} published_at reads {raw} (UTC day {published_day})")
+        print(f"  - {refusal}")
         print(
-            "\nThe Released line must name the UTC day the release was first "
-            "published. The release is immutable, so neither its published zip "
+            "\nThe Released line must name a UTC day that admits the day the "
+            "release was first published (the last line above gives the limit). "
+            "The release is immutable, so neither its published zip "
             "nor its record can be replaced. If the line was edited after the "
             "release, restore the value the published zip carries; if the "
             "published zip itself names the wrong day, the remedy is a corrective "
@@ -1413,7 +1445,9 @@ def check_release_date(site_version: str, site_status: int | None) -> bool:
             "created the release (its run log) records the day GitHub recorded."
         )
         return False
-    print(f"The SKILL.md Released date {released} matches the publication day of release {tag}.")
+    print(
+        f"The SKILL.md Released date {released} admits the publication day {published_day} of release {tag}."
+    )
     return True
 
 
@@ -2414,9 +2448,9 @@ def check_site_checksum(load_code: int = 0) -> int:
 
     # The release SKILL.md names is checked on its own terms,
     # regardless of the version the site names (see check_release_date). A date
-    # edited after release goes red here; a release that slipped past UTC
-    # midnight is refused or caught by the release workflow itself, and goes
-    # red here too. Both checks run, and each reports any failure it finds,
+    # edited after release goes red here; a release that slipped past the
+    # last UTC midnight that its Released line admits is refused or caught by
+    # the release workflow itself, and goes red here too. Both checks run, and each reports any failure it finds,
     # before the gate exits with the more severe code, so a date failure cannot
     # hide checksum drift.
     date_code = release_date_code(version, status)

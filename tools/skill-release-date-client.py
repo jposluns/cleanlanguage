@@ -124,9 +124,9 @@ the file system and on a signal that ends the client while it waits, do not
 depend on what the extractor does.
 
 The contract (CONTRACT, REQUEST_KEYS, REPLY_KEYS) extends the one in
-``tools/check-release-checksum-live.py``, rule for rule, with the ops and the
-``refused`` outcome the shell callers need; tests pin the two equal on the
-ops they share and REQUEST_KEYS equal to the extractor's JSON_REQUEST_KEYS.
+``tools/check-release-checksum-live.py``, rule for rule, with the ops that
+only the shell callers need; tests pin the two equal on the ops and the
+outcomes they share and REQUEST_KEYS equal to the extractor's JSON_REQUEST_KEYS.
 
 The client runs on Python 3.9 and later and uses only the standard library.
 """

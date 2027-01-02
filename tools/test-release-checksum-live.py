@@ -25,8 +25,9 @@ the real generator on a copy of its inputs, on each page form that its cases
 list and on a page source that carries the earlier note in an attribute or,
 with a hair space in a word or split between 2 paragraphs, in its text; a
 page source with a soft hyphen there is refused by the generator. Once
-the release SKILL.md names is published, its Released line must name
-the UTC day of the release published_at record, checked for the release
+the release SKILL.md names is published, its Released line must admit
+the UTC day of the release published_at record (that day, the day before it
+or the day after it, as the extractor decides), checked for the release
 SKILL.md names whatever version the site names, and that release must be
 immutable; an unpublished release SKILL.md names counts as not yet published
 only when its tag is confirmed absent, and an undated release at or below the
@@ -628,23 +629,56 @@ class ConditionalPassTest(unittest.TestCase):
         self.assertEqual(self.asked, [f"v{AHEAD}"])
         # A correctly dated published release prints no missing-line report and
         # no inconsistency.
-        self.assertIn(f"matches the publication day of release v{AHEAD}", out)
+        self.assertIn(f"admits the publication day 2026-11-15 of release v{AHEAD}", out)
         self.assertNotIn("has no Released: line", out)
         self.assertNotIn("inconsistency", out)
 
-    def test_released_date_differing_from_published_day_fails(self):
+    def test_released_date_2_days_from_the_published_day_fails(self):
         self.fixtures(AHEAD, ZIP_SUM, AHEAD, "Released: 2026-11-15  ")
-        self.published("2026-11-16T00:00:01Z")
+        self.published("2026-11-17T00:00:01Z")
         self.assertEqual(gate.main(), 1)
+
+    def test_the_publication_days_around_the_released_day(self):
+        # The release SKILL.md names is published, and its Released line
+        # names 2026-11-15. A published_at on the day before, on the day or
+        # on the day after passes, at the first and at the last second of
+        # each, and one 2 days off, on either side, is an inconsistency
+        # (exit 1) that gives both values, both days and the limit.
+        for published_at, day, expected in (
+            ("2026-11-13T23:59:59Z", "2026-11-13", 1),
+            ("2026-11-14T00:00:00Z", "2026-11-14", 0),
+            ("2026-11-14T23:59:59Z", "2026-11-14", 0),
+            ("2026-11-15T00:00:00Z", "2026-11-15", 0),
+            ("2026-11-15T23:59:59Z", "2026-11-15", 0),
+            ("2026-11-16T00:00:00Z", "2026-11-16", 0),
+            ("2026-11-16T23:59:59Z", "2026-11-16", 0),
+            ("2026-11-17T00:00:00Z", "2026-11-17", 1),
+        ):
+            with self.subTest(published_at):
+                self.fixtures(AHEAD, ZIP_SUM, AHEAD, "Released: 2026-11-15  ")
+                self.published(published_at)
+                code, out, err = self.main_reports()
+                self.assertEqual((code, err), (expected, ""), out)
+                self.assertEqual(self.asked, [f"v{AHEAD}"])
+                lines = out.splitlines()
+                if expected == 0:
+                    self.assertEqual(lines[0], f"The SKILL.md Released date 2026-11-15 admits the publication day "
+                                               f"{day} of release v{AHEAD}.")
+                    self.assertNotIn("inconsistency", out)
+                else:
+                    self.assertEqual(lines[:6], self.date_mismatch("2026-11-15", f"v{AHEAD}", published_at, day))
+                    self.assertNotIn("admits the publication day", out)
 
     def test_mismatch_message_states_both_values_and_defers_to_the_readback(self):
         # Never tell the maintainer to copy a record that may have moved.
         self.fixtures(AHEAD, ZIP_SUM, AHEAD, "Released: 2026-11-15  ")
-        self.published("2026-11-16T00:00:01Z")
+        self.published("2026-11-17T00:00:01Z")
         code, out = self.main_output()
         self.assertEqual(code, 1)
         self.assertIn("says Released: 2026-11-15", out)
-        self.assertIn("published_at reads 2026-11-16T00:00:01Z (UTC day 2026-11-16)", out)
+        self.assertIn("published_at reads 2026-11-17T00:00:01Z (UTC day 2026-11-17)", out)
+        self.assertIn("  - the release was published on 2026-11-17 (UTC; published_at 2026-11-17T00:00:01Z), but "
+                      "its Released line names 2026-11-15, more than 1 day away", out)
         self.assertIn("first-publication readback", out)
         self.assertNotIn("Correct the line to match the release record", out)
         # The release is immutable, so the remedy is a corrective new version;
@@ -671,7 +705,8 @@ class ConditionalPassTest(unittest.TestCase):
     CV = "check-release-checksum-live: could not verify: "
     SHOWN = "cleanlanguage/skills/cleanlanguage/SKILL.md"
     REMEDY = (
-        "The Released line must name the UTC day the release was first published. The release is "
+        "The Released line must name a UTC day that admits the day the release was first published "
+        "(the last line above gives the limit). The release is "
         "immutable, so neither its published zip nor its record can be replaced. If the line was "
         "edited after the release, restore the value the published zip carries; if the published "
         "zip itself names the wrong day, the remedy is a corrective new version whose Released line "
@@ -711,6 +746,8 @@ class ConditionalPassTest(unittest.TestCase):
             "Release date inconsistency found:",
             f"  - {self.SHOWN} says Released: {released}",
             f"  - release {tag} published_at reads {published_at} (UTC day {day})",
+            f"  - the release was published on {day} (UTC; published_at {published_at}), but its Released line "
+            f"names {released}, more than 1 day away",
             "",
             self.REMEDY,
         ]
@@ -718,7 +755,7 @@ class ConditionalPassTest(unittest.TestCase):
     def test_date_failure_does_not_hide_checksum_drift(self):
         # Both checks run and both are reported, and the more severe code wins.
         for label, released, published, immutable, expected, reason in (
-            ("date mismatch", "Released: 2026-11-15  ", "2026-11-16T00:00:01Z", "true", 1,
+            ("date mismatch", "Released: 2026-11-15  ", "2026-11-17T00:00:01Z", "true", 1,
              "Release date inconsistency found"),
             ("record not immutable", "Released: 2026-11-15  ", "2026-11-15T09:30:00Z", "false", 2,
              "could not verify: the immutable field of release"),
@@ -735,7 +772,7 @@ class ConditionalPassTest(unittest.TestCase):
 
     def test_date_failure_beside_a_matching_checksum_still_fails(self):
         self.fixtures(AHEAD, ZIP_SUM, AHEAD, "Released: 2026-11-15  ")
-        self.published("2026-11-16T00:00:01Z")
+        self.published("2026-11-17T00:00:01Z")
         code, out, err = self.main_reports()
         self.assertEqual(code, 1, (out, err))
         self.assertIn("Release date inconsistency found", out)
@@ -750,7 +787,7 @@ class ConditionalPassTest(unittest.TestCase):
 
     def test_dated_baseline_mismatched_fails(self):
         self.fixtures(CURRENT, ZIP_SUM, CURRENT, "Released: 2026-11-15  ")
-        self.published("2026-11-16T09:30:00Z")
+        self.published("2026-11-17T09:30:00Z")
         self.assertEqual(gate.main(), 1)
 
     def test_release_that_is_not_immutable_is_unverifiable(self):
@@ -902,9 +939,10 @@ class ConditionalPassTest(unittest.TestCase):
     # --- The release SKILL.md names is checked on its own terms -------------
 
     def test_site_naming_an_older_release_still_checks_the_newer_date(self):
-        # The site still names 1.0.14; v1.0.15 is published on another day.
+        # The site still names 1.0.14; v1.0.15 is published on a day that
+        # its Released line does not admit, 2 days after it.
         self.fixtures(CURRENT, ZIP_SUM, AHEAD, "Released: 2026-11-15  ")
-        self.published("2026-11-16T00:00:05Z")
+        self.published("2026-11-17T00:00:05Z")
         self.assertEqual(gate.main(), 1)
         self.assertEqual(self.asked, [f"v{AHEAD}"])
         self.assertEqual(self.probed, [f"v{CURRENT}", f"v{AHEAD}"])
@@ -1175,7 +1213,7 @@ class ConditionalPassTest(unittest.TestCase):
         # the date check of the release SKILL.md names, which is still checked
         # on its own terms, and the more severe code wins.
         for label, published, immutable, expected, reason in (
-            ("date mismatch", "2026-11-16T00:00:01Z", "true", 1, "Release date inconsistency found"),
+            ("date mismatch", "2026-11-17T00:00:01Z", "true", 1, "Release date inconsistency found"),
             ("record not immutable", "2026-11-15T09:30:00Z", "false", 2,
              "could not verify: the immutable field of release"),
         ):
@@ -1213,7 +1251,7 @@ class ConditionalPassTest(unittest.TestCase):
         ):
             with self.subTest(label):
                 self.fixtures(AHEAD, OTHER_SUM, AHEAD, released)
-                self.published("2026-11-16T00:00:01Z")
+                self.published("2026-11-17T00:00:01Z")
                 gate.gh = download
                 code, out, err = self.main_reports()
                 self.assertEqual(code, expected, (out, err))
@@ -1316,7 +1354,7 @@ class ConditionalPassTest(unittest.TestCase):
         self.assertEqual(code, 2, (out, err))
         self.assertIn(f"could not verify: could not download or read cleanlanguage-{AHEAD}.zip", err)
         self.assertIn("UnicodeDecodeError", err)
-        self.assertIn("matches the publication day", out)
+        self.assertIn("admits the publication day", out)
         self.assertNotIn("Release checksum drift found", out)
 
     def test_unexpected_status_of_the_site_release_does_not_hide_the_date_check(self):
@@ -1327,14 +1365,14 @@ class ConditionalPassTest(unittest.TestCase):
         status = f"{self.CV}unexpected HTTP 503 reading release v{CURRENT}"
         for label, released, expected, out_lines, err_lines, probed in (
             ("date mismatch", "Released: 2026-11-15  ", 2,
-             self.date_mismatch("2026-11-15", f"v{AHEAD}", "2026-11-16T00:00:01Z", "2026-11-16"),
+             self.date_mismatch("2026-11-15", f"v{AHEAD}", "2026-11-17T00:00:01Z", "2026-11-17"),
              [status], [f"v{CURRENT}", f"v{AHEAD}"]),
             ("malformed Released line", "Released: soon", 3, [], [status, self.malformed_line()],
              [f"v{CURRENT}"]),
         ):
             with self.subTest(label):
                 self.fixtures(CURRENT, ZIP_SUM, AHEAD, released)
-                self.published("2026-11-16T00:00:01Z", statuses={f"v{CURRENT}": 503})
+                self.published("2026-11-17T00:00:01Z", statuses={f"v{CURRENT}": 503})
                 code, out, err = self.main_reports()
                 self.assertEqual(code, expected, (out, err))
                 # Claim 6: the gate output is fully determined, so the exact stdout and
@@ -1359,7 +1397,7 @@ class ConditionalPassTest(unittest.TestCase):
             return subprocess.CompletedProcess(args, 0, "", "")
 
         self.fixtures(AHEAD, OTHER_SUM, AHEAD, "Released: 2026-11-15  ")
-        self.published("2026-11-16T00:00:01Z")
+        self.published("2026-11-17T00:00:01Z")
         gate.gh = undecodable_manifest
         code, out, err = self.main_reports()
         self.assertEqual(code, 2, (out, err))
@@ -1797,11 +1835,11 @@ class ConditionalPassTest(unittest.TestCase):
         mismatch = "Release date inconsistency found:"
         for label, site_sum, published_at, flaky_load, expected, reports in (
             ("failed load beside checksum drift", OTHER_SUM, "2026-11-15T09:30:00Z", True, 3, [drift]),
-            ("failed load beside a date mismatch", ZIP_SUM, "2026-11-16T00:00:01Z", True, 3, [mismatch]),
-            ("failed load beside drift and a date mismatch", OTHER_SUM, "2026-11-16T00:00:01Z", True, 3,
+            ("failed load beside a date mismatch", ZIP_SUM, "2026-11-17T00:00:01Z", True, 3, [mismatch]),
+            ("failed load beside drift and a date mismatch", OTHER_SUM, "2026-11-17T00:00:01Z", True, 3,
              [mismatch, drift]),
             ("clean load beside checksum drift", OTHER_SUM, "2026-11-15T09:30:00Z", False, 1, [drift]),
-            ("clean load beside a date mismatch", ZIP_SUM, "2026-11-16T00:00:01Z", False, 1, [mismatch]),
+            ("clean load beside a date mismatch", ZIP_SUM, "2026-11-17T00:00:01Z", False, 1, [mismatch]),
         ):
             with self.subTest(label):
                 self.fixtures(AHEAD, site_sum, AHEAD, "Released: 2026-11-15  ")
@@ -1809,15 +1847,16 @@ class ConditionalPassTest(unittest.TestCase):
                 tool = self.fake_extractor(logging_extractor(fail_first=flaky_load))
                 code, out, err = self.main_reports()
                 self.assertEqual(code, expected, (out, err))
-                self.assertEqual(logged_runs(tool), ["baseline", "extract", "release_day_from_published_at"])
+                self.assertEqual(logged_runs(tool), ["baseline", "extract", "release_day_from_published_at",
+                                                     "confirm_published"])
                 self.assertEqual(err.splitlines(), [PROBE_FAILED] if flaky_load else [], err)
                 lines = out.splitlines()
                 self.assertEqual([line for line in lines if line in (drift, mismatch)], reports, out)
                 if mismatch in reports:
                     start = lines.index(mismatch)
                     self.assertEqual(
-                        lines[start:start + 5],
-                        self.date_mismatch("2026-11-15", f"v{AHEAD}", "2026-11-16T00:00:01Z", "2026-11-16"),
+                        lines[start:start + 6],
+                        self.date_mismatch("2026-11-15", f"v{AHEAD}", "2026-11-17T00:00:01Z", "2026-11-17"),
                         out,
                     )
                 if drift in reports:
@@ -2124,7 +2163,7 @@ class ConditionalPassTest(unittest.TestCase):
              self.date_mismatch("2026-11-01", f"v{AHEAD}", "2026-11-15T09:30:00Z", "2026-11-15"), [],
              [f"v{AHEAD}"]),
             ("matching date", "Released: 2026-11-15  ", 200, "true", 2,
-             [f"The SKILL.md Released date 2026-11-15 matches the publication day of release v{AHEAD}."], [],
+             [f"The SKILL.md Released date 2026-11-15 admits the publication day 2026-11-15 of release v{AHEAD}."], [],
              [f"v{AHEAD}"]),
             ("line missing above the baseline", None, 200, "true", 2,
              self.missing_line(f"release v{AHEAD} is published"), [], []),
@@ -2295,7 +2334,7 @@ class ConditionalPassTest(unittest.TestCase):
             return subprocess.CompletedProcess(args, 0, "", "")
 
         self.fixtures(AHEAD, OTHER_SUM, AHEAD, "Released: 2026-11-15  ")
-        self.published("2026-11-16T00:00:01Z")
+        self.published("2026-11-17T00:00:01Z")
         gate.gh = unreadable_zip
         code, out, err = self.main_reports()
         self.assertEqual(code, 2, (out, err))
@@ -2424,21 +2463,24 @@ class ConditionalPassTest(unittest.TestCase):
         self.assertEqual(code, 2, (out, err))
         self.assertIn(f"could not verify: could not read cleanlanguage-{AHEAD}.zip from v{AHEAD}: PermissionError", err)
         self.assertNotIn("is missing", err)
-        self.assertIn("matches the publication day", out)
+        self.assertIn("admits the publication day", out)
 
     # --- The child contract, run in-process -----------------------------------
 
-    def call_reports(self, op, arg=None):
-        """Run release_date_call for ``op`` (with ``arg``) and return its
-        result, ("value", value), ("malformed", message), or ("exit", code),
+    def call_reports(self, op, arg=None, **fields):
+        """Run release_date_call for ``op`` (with ``arg``, or with the named
+        values ``fields``) and return its result, ("value", value),
+        ("malformed", message), ("refused", message), or ("exit", code),
         with the stderr it printed."""
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
             try:
                 args = () if arg is None else (arg,)
-                result = ("value", gate.release_date_call(op, *args))
+                result = ("value", gate.release_date_call(op, *args, **fields))
             except gate.ReleaseDateMalformed as error:
                 result = ("malformed", str(error))
+            except gate.ReleaseDateRefused as error:
+                result = ("refused", str(error))
             except SystemExit as stop:
                 result = ("exit", stop.code)
         return result, err.getvalue()
@@ -2467,6 +2509,104 @@ class ConditionalPassTest(unittest.TestCase):
         ):
             with self.subTest(op=op, arg=arg):
                 self.assertEqual(self.call_reports(op, arg), (expected, ""))
+        # confirm_published, the day check, against Released 2026-11-15: the
+        # day of published_at on the day before, on the day and on the day
+        # after, a refusal 2 days off on either side, and a malformed value.
+        def refusal(day, published_at):
+            return (f"the release was published on {day} (UTC; published_at {published_at}), but its Released "
+                    f"line names 2026-11-15, more than 1 day away")
+
+        for published_at, expected in (
+            ("2026-11-13T23:59:59Z", ("refused", refusal("2026-11-13", "2026-11-13T23:59:59Z"))),
+            ("2026-11-14T00:00:00Z", ("value", "2026-11-14")),
+            ("2026-11-15T23:59:59Z", ("value", "2026-11-15")),
+            ("2026-11-16T23:59:59Z", ("value", "2026-11-16")),
+            ("2026-11-17T00:00:00Z", ("refused", refusal("2026-11-17", "2026-11-17T00:00:00Z"))),
+            ("null", ("malformed", "published_at is not a YYYY-MM-DDTHH:MM:SSZ instant: 'null'")),
+        ):
+            with self.subTest(op="confirm_published", published_at=published_at):
+                self.assertEqual(
+                    self.call_reports("confirm_published", expected="2026-11-15", published_at=published_at),
+                    (expected, ""))
+
+    def test_a_day_check_reply_that_breaks_the_contract_exits_3(self):
+        # The rules of the contract for confirm_published and for the
+        # refused outcome: refused is a reply of that op alone, it carries a
+        # message that is a string and no other key, and the value of the op
+        # is a day. A breach exits 3 naming the rule, never a verdict.
+        refused_keys = "a result with outcome refused has exactly the keys message, op, outcome"
+        cases = (
+            ("refused for extract", "extract", {"arg": self.ARGS["extract"]},
+             {"op": "extract", "outcome": "refused", "message": "x"}, "refused is not a result of extract"),
+            ("refused for release_day_from_published_at", "release_day_from_published_at",
+             {"arg": self.ARGS["release_day_from_published_at"]},
+             {"op": "release_day_from_published_at", "outcome": "refused", "message": "x"},
+             "refused is not a result of release_day_from_published_at"),
+            ("a refused result with no message", "confirm_published", self.DAY_CHECK,
+             {"op": "confirm_published", "outcome": "refused"}, refused_keys),
+            ("a refused result with a value", "confirm_published", self.DAY_CHECK,
+             {"op": "confirm_published", "outcome": "refused", "message": "x", "value": "2026-11-15"}, refused_keys),
+            ("a refused message that is not a string", "confirm_published", self.DAY_CHECK,
+             {"op": "confirm_published", "outcome": "refused", "message": 5}, "the message is not a string"),
+            ("absent for confirm_published", "confirm_published", self.DAY_CHECK,
+             {"op": "confirm_published", "outcome": "absent"}, "absent is not a result of confirm_published"),
+            ("a day check value that is not a day", "confirm_published", self.DAY_CHECK,
+             {"op": "confirm_published", "outcome": "value", "value": True}, "the value is not a YYYY-MM-DD string"),
+            ("the wrong op echoed", "confirm_published", self.DAY_CHECK,
+             {"op": "release_day_from_published_at", "outcome": "value", "value": "2026-11-15"},
+             "it answers an op other than confirm_published"),
+        )
+        for label, op, fields, reply, rule in cases:
+            with self.subTest(label):
+                self.fake_extractor(forging({op: json.dumps(reply).encode("ascii") + b"\n"}))
+                result, err = self.call_reports(op, **fields)
+                self.assertEqual(result, ("exit", 3), err)
+                self.assertEqual(err.splitlines(), [self.unavailable(
+                    f"printed a result that does not match the contract ({rule})", op
+                )], err)
+        # A day check that the extractor does not answer is the program
+        # failing, whatever the 2 days are: exit 3, never a pass or a refusal.
+        for label, body, reason in (
+            ("exits 1", forging({"confirm_published": b""}, code=1), "exited 1"),
+            ("exits 5, the refusal code of its CLI", forging({"confirm_published": b""}, code=5), "exited 5"),
+            ("prints no JSON", forging({"confirm_published": b"refused\n"}), "did not print a JSON result"),
+            ("fails inside the day count", extractor_with(
+                "def days_from_released(released, day):\n    raise RuntimeError(\"injected\")\n"),
+             "failed unexpectedly (internal error)"),
+        ):
+            for published_at in ("2026-11-15T12:00:00Z", "2026-11-17T12:00:00Z"):
+                with self.subTest(label, published_at=published_at):
+                    self.fake_extractor(body)
+                    result, err = self.call_reports("confirm_published", expected="2026-11-15",
+                                                    published_at=published_at)
+                    self.assertEqual(result, ("exit", 3), err)
+                    self.assertTrue(err.startswith(self.unavailable(reason, "confirm_published")), err)
+
+    # The named values of a day check that the real extractor accepts.
+    DAY_CHECK = {"expected": "2026-11-15", "published_at": "2026-11-15T09:30:00Z"}
+
+    def test_a_failing_day_check_stops_the_gate_with_exit_3(self):
+        # Through the whole gate, with the release published on the Released
+        # day, on the day after it and 2 days after it: an extractor that
+        # fails in the day check gives exit 3 each time, and the gate prints
+        # neither a pass nor an inconsistency for the date.
+        for label, body, reason in (
+            ("exits 1", forging({"confirm_published": b""}, code=1), "exited 1"),
+            ("fails inside the day count", extractor_with(
+                "def days_from_released(released, day):\n    raise RuntimeError(\"injected\")\n"),
+             "failed unexpectedly (internal error)"),
+        ):
+            for published_at in ("2026-11-15T12:00:00Z", "2026-11-16T12:00:00Z", "2026-11-17T12:00:00Z"):
+                with self.subTest(label, published_at=published_at):
+                    self.fixtures(AHEAD, ZIP_SUM, AHEAD, "Released: 2026-11-15  ")
+                    self.published(published_at)
+                    self.fake_extractor(body)
+                    code, out, err = self.main_reports()
+                    self.assertEqual(code, 3, (out, err))
+                    self.assertIn(f"skill-release-date.py {reason} in confirm_published, so the extractor is "
+                                  "unavailable", err)
+                    self.assertNotIn("admits the publication day", out)
+                    self.assertNotIn("inconsistency", out)
 
     def test_a_reply_that_breaks_the_contract_exits_3(self):
         # Each rule of the contract is checked, by exact type and
@@ -2488,13 +2628,13 @@ class ConditionalPassTest(unittest.TestCase):
              "a result with outcome absent has exactly the keys op, outcome"),
             ("a malformed result with no message", "extract", {"op": "extract", "outcome": "malformed"},
              "a result with outcome malformed has exactly the keys message, op, outcome"),
-            ("no outcome", "extract", {"op": "extract", "value": day}, "its outcome is not value, absent, or malformed"),
+            ("no outcome", "extract", {"op": "extract", "value": day}, "its outcome is not value, absent, malformed, or refused"),
             ("an unknown outcome", "extract", {"op": "extract", "outcome": "maybe"},
-             "its outcome is not value, absent, or malformed"),
+             "its outcome is not value, absent, malformed, or refused"),
             ("an outcome that is not a string", "extract", {"op": "extract", "outcome": 1},
-             "its outcome is not value, absent, or malformed"),
+             "its outcome is not value, absent, malformed, or refused"),
             ("an outcome that is a list", "extract", {"op": "extract", "outcome": ["value"]},
-             "its outcome is not value, absent, or malformed"),
+             "its outcome is not value, absent, malformed, or refused"),
             ("the wrong op echoed", "extract", {"op": "baseline", "outcome": "value", "value": day},
              "it answers an op other than extract"),
             ("an op that is not a string", "extract", {"op": 1, "outcome": "value", "value": day},
@@ -2984,7 +3124,7 @@ class ConditionalPassTest(unittest.TestCase):
         code, out, err = self.main_reports()
         self.assertEqual(code, 0, (out, err))
         self.assertEqual(gate.REPO, "jposluns/cleanlanguage")
-        self.assertIn(f"matches the publication day of release v{AHEAD}", out)
+        self.assertIn(f"admits the publication day 2026-11-15 of release v{AHEAD}", out)
 
     def test_the_child_runs_isolated_under_this_interpreter(self):
         # The child is this interpreter with -I, the extractor, and
@@ -3601,6 +3741,29 @@ class ConditionalPassTest(unittest.TestCase):
                 else:
                     self.assertEqual(result, expected)
 
+    def test_the_stdout_bound_of_a_day_check_grows_with_both_of_its_values(self):
+        # The bound of a call with named values is RESULT_LIMIT plus 12 bytes
+        # for each character of each value, not of an arg alone: a reply to
+        # confirm_published of exactly that size is accepted and 1 byte more
+        # is refused, naming the bound.
+        valid = b'{"op": "confirm_published", "outcome": "value", "value": "2026-11-15"}'
+        limit = gate.RESULT_LIMIT + 12 * sum(len(value) for value in self.DAY_CHECK.values())
+        padded = valid + b" " * (limit - len(valid))
+        for label, output, expected in (
+            ("a reply of exactly the bound", padded, (("value", "2026-11-15"), "")),
+            ("a reply 1 byte over the bound", padded + b" ", None),
+        ):
+            with self.subTest(label):
+                self.fake_extractor(forging({"confirm_published": output}))
+                result = self.call_reports("confirm_published", **self.DAY_CHECK)
+                if expected is None:
+                    self.assertEqual(result[0], ("exit", 3), result[1])
+                    self.assertEqual(result[1].splitlines(), [self.unavailable(
+                        f"printed more than {limit} bytes", "confirm_published"
+                    )])
+                else:
+                    self.assertEqual(result, expected)
+
     def test_a_reply_with_a_repeated_key_exits_3(self):
         # A reply is exactly 1 JSON object that matches the contract, so a key
         # given twice is refused, never read with the last value winning.
@@ -3823,7 +3986,7 @@ class ConditionalPassTest(unittest.TestCase):
             ("baseline unavailable: the probe contributes 3 and the checks still run",
              forging({"baseline": b""}, code=1), OTHER_SUM, AHEAD, "Released: 2026-11-15", "2026-11-15T09:30:00Z",
              (3, [
-                 f"The SKILL.md Released date 2026-11-15 matches the publication day of release v{AHEAD}.",
+                 f"The SKILL.md Released date 2026-11-15 admits the publication day 2026-11-15 of release v{AHEAD}.",
                  "Release checksum drift found:",
                  f"  - the verify page shows {OTHER_SUM} for version {AHEAD}",
                  f"  - the published cleanlanguage-{AHEAD}.zip is {ZIP_SUM}",
@@ -3851,16 +4014,58 @@ class ConditionalPassTest(unittest.TestCase):
             ("a baseline other than today's: a version at or below it needs no line", other_baseline, ZIP_SUM,
              AHEAD, None, "2026-11-15T09:30:00Z",
              (0, [matches], [])),
+            # The 2 days of each of the next 2 rows are 3 and 2 days apart as
+            # today's extractor reads them, so the gate passes them only by
+            # taking both the day and the verdict from the changed extractor.
             ("a published day other than today's reading of published_at", extractor_with(
-                "def release_day_from_published_at(value):\n    return \"2026-11-16\"\n"
-            ), ZIP_SUM, AHEAD, "Released: 2026-11-16", "2026-11-15T09:30:00Z",
-             (0, [f"The SKILL.md Released date 2026-11-16 matches the publication day of release v{AHEAD}.",
-                  matches], [])),
+                "def release_day_from_published_at(value):\n    return \"2026-11-18\"\n"
+            ), ZIP_SUM, AHEAD, "Released: 2026-11-18", "2026-11-15T09:30:00Z",
+             (0, [f"The SKILL.md Released date 2026-11-18 admits the publication day 2026-11-18 of release "
+                  f"v{AHEAD}.", matches], [])),
             ("an extracted day other than today's reading of the line", extractor_with(
                 "def extract(text):\n    return \"2026-11-17\"\n"
             ), ZIP_SUM, AHEAD, "Released: 2026-11-15", "2026-11-17T09:30:00Z",
-             (0, [f"The SKILL.md Released date 2026-11-17 matches the publication day of release v{AHEAD}.",
-                  matches], [])),
+             (0, [f"The SKILL.md Released date 2026-11-17 admits the publication day 2026-11-17 of release "
+                  f"v{AHEAD}.", matches], [])),
+            ("a day limit other than today's: 3 days apart pass", extractor_with("RELEASE_DAY_LIMIT = 3\n"),
+             ZIP_SUM, AHEAD, "Released: 2026-11-15", "2026-11-18T09:30:00Z",
+             (0, [f"The SKILL.md Released date 2026-11-15 admits the publication day 2026-11-18 of release "
+                  f"v{AHEAD}.", matches], [])),
+            ("a day limit other than today's: the day after fails", extractor_with("RELEASE_DAY_LIMIT = 0\n"),
+             ZIP_SUM, AHEAD, "Released: 2026-11-15", "2026-11-16T09:30:00Z",
+             (1, [
+                 "Release date inconsistency found:",
+                 "  - cleanlanguage/skills/cleanlanguage/SKILL.md says Released: 2026-11-15",
+                 f"  - release v{AHEAD} published_at reads 2026-11-16T09:30:00Z (UTC day 2026-11-16)",
+                 "  - the release was published on 2026-11-16 (UTC; published_at 2026-11-16T09:30:00Z), but its "
+                 "Released line names 2026-11-15, more than 0 days away",
+                 "",
+                 self.REMEDY,
+                 matches,
+             ], [])),
+            ("confirm_published malformed: check_release_date exits 2",
+             forging({"confirm_published":
+                      b'{"message": "a forged verdict", "op": "confirm_published", "outcome": "malformed"}\n'}),
+             ZIP_SUM, AHEAD, "Released: 2026-11-15", "2026-11-15T09:30:00Z",
+             (2, [matches], [
+                 f"check-release-checksum-live: could not verify: the Released date 2026-11-15 could not be held "
+                 f"against the published_at of release v{AHEAD}: a forged verdict"
+             ])),
+            ("confirm_published absent: a reply outside the contract exits 3",
+             forging({"confirm_published": b'{"op": "confirm_published", "outcome": "absent"}\n'}),
+             ZIP_SUM, AHEAD, "Released: 2026-11-15", "2026-11-15T09:30:00Z",
+             (3, [matches], [
+                 "check-release-checksum-live: skill-release-date.py printed a result that does not match the "
+                 "contract (absent is not a result of confirm_published) in confirm_published, so the extractor "
+                 "is unavailable"
+             ])),
+            ("confirm_published that exits 1: the program fails, and no day is judged",
+             forging({"confirm_published": b""}, code=1),
+             ZIP_SUM, AHEAD, "Released: 2026-11-15", "2026-11-15T09:30:00Z",
+             (3, [matches], [
+                 "check-release-checksum-live: skill-release-date.py exited 1 in confirm_published, so the "
+                 "extractor is unavailable"
+             ])),
         ):
             with self.subTest(label):
                 if extractor is None:
@@ -6565,13 +6770,18 @@ class ControlConstantTest(unittest.TestCase):
             "value": frozenset({"op", "outcome", "value"}),
             "absent": frozenset({"op", "outcome"}),
             "malformed": frozenset({"op", "outcome", "message"}),
+            "refused": frozenset({"op", "outcome", "message"}),
         })
         self.assertEqual(gate.RELEASE_DATE_CONTRACT, {
             "extract": (gate._is_day, "a YYYY-MM-DD string", ("value", "absent", "malformed")),
             "requires_release_date": (gate._is_flag, "a JSON true or false", ("value", "malformed")),
             "release_day_from_published_at": (gate._is_day, "a YYYY-MM-DD string", ("value", "malformed")),
             "baseline": (gate._is_version, "a bare X.Y.Z version string", ("value",)),
+            "confirm_published": (gate._is_day, "a YYYY-MM-DD string", ("value", "malformed", "refused")),
         })
+        # refused is a reply of the day check alone.
+        self.assertEqual([op for op, (_check, _expected, outcomes) in gate.RELEASE_DATE_CONTRACT.items()
+                          if "refused" in outcomes], ["confirm_published"])
 
 
 class ContractRoutingTest(unittest.TestCase):

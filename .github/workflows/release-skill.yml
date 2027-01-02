@@ -119,22 +119,28 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # The SKILL.md Released line must name the UTC day the
-          # release is first published. Before anything is published, it is
-          # checked against the UTC day on the runner's clock; the day GitHub
-          # records is read back only after the release is created, so a
-          # mismatch found then is reported on a release that already
-          # exists. A new release (HTTP 404) is published today, so the
-          # expected date is the UTC day now, read once here. An existing
-          # release (HTTP 200: a re-run) keeps its first publication day, so
-          # the expected date is the UTC day of its published_at, interpreted
-          # only by the release_day_from_published_at op of the release-date
+          # The SKILL.md Released line names the UTC day of the release. The
+          # release may be first published on that day or on a UTC day close
+          # enough to it: the release-date extractor holds that limit, and
+          # its publish_window and confirm_published ops are the only places
+          # that compare 2 days, so no line of this workflow does. Before
+          # anything is packaged, a new release (HTTP 404) is held to the
+          # runner's UTC clock, read once here, by the publish_window op,
+          # and an existing release (HTTP 200: a re-run), which keeps its
+          # first publication day, to its published_at by the
+          # confirm_published op. published_at is interpreted only by the
           # extractor, the 1 place that states the assumption about that
-          # field. Any other status fails closed. The packager compares this
-          # date with the Released line at HEAD. This probe duplicates the one
-          # in the publish step on purpose (1 purpose each), and the publish
-          # step re-checks the UTC day immediately before it creates a release
-          # and reads the publication day back afterwards.
+          # field. Any other status fails closed. The expected date is then
+          # the day the Released line names, and the packager compares it
+          # with the Released line at HEAD. A release whose line is required
+          # but absent has no such day: its expected date is the UTC day
+          # now, or the UTC day of its published_at, and the packager
+          # refuses the absent line. The day GitHub records is read back
+          # only after the release is created, so a mismatch found then is
+          # reported on a release that already exists. This probe duplicates
+          # the one in the publish step on purpose (1 purpose each), and the
+          # publish step re-checks the UTC clock immediately before it
+          # creates a release and reads the publication day back afterwards.
           #
           # An undated release (no Released line, at or below the undated
           # baseline) checks no date at all, exactly as before releases were dated:
@@ -207,7 +213,28 @@ jobs:
           rm -f "${response}"
           case "${status}" in
             404)
-              release_date="$(date -u +%F)"
+              if [ -z "${released}" ]; then
+                # The line is required but absent, so there is no day to
+                # hold to the clock; the packager refuses the absence.
+                release_date="$(date -u +%F)"
+              else
+                rc=0
+                python3 -I tools/skill-release-date-client.py publish-window "${released}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >/dev/null || rc=$?
+                case "${rc}" in
+                  0) release_date="${released}" ;;
+                  15)
+                    echo "Refusing to release ${RELEASE_TAG} with its Released line (${released}) at this UTC time (see the reason above). Nothing was packaged and no release was created." >&2
+                    echo "A re-run of this run passes this check only if the reason above no longer holds then. To release after the last UTC day that the line admits, or with fewer than 10 minutes of it left, first land a commit on main that re-stamps" \
+                      "the Released line of SKILL.md and of the short skill (and the renderings) for the UTC day you will publish on. Before the first UTC day that the line admits, either wait for that day and re-run this run, or land such a commit first. The tag ${RELEASE_TAG} may already be on origin:" \
+                      "a tag push started this run, or an earlier run pushed it. So then do 1 of these:" >&2
+                    echo "  - delete the remote tag if it is on origin (git push origin --delete refs/tags/${RELEASE_TAG}) and release again, either by pushing ${RELEASE_TAG} at the new commit or by dispatching this workflow from main with tag ${RELEASE_TAG};" >&2
+                    echo "  - or dispatch this workflow from main with tag ${RELEASE_TAG} and the force input; with no published release, force only moves the unpublished tag to the new commit." >&2
+                    exit 1
+                    ;;
+                  11) echo "The Released line ${released} or the clock reading is malformed (see the error above)." >&2; exit 1 ;;
+                  *) release_date_tool_failed "${rc}" "checking the Released line against the UTC clock" ;;
+                esac
+              fi
               ;;
             200)
               if ! published_at="$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${RELEASE_TAG}" --jq .published_at)"; then
@@ -244,14 +271,29 @@ jobs:
                   ;;
                 *) release_date_tool_failed "${rc}" "reading the published_at of ${RELEASE_TAG}" ;;
               esac
-              # The packager would refuse this mismatch with its re-stamp
+              # The confirm_published op of the extractor decides whether
+              # the Released line admits the publication day. The packager
+              # would refuse a day the line does not admit with its re-stamp
               # advice, which cannot help a published release, so the right
-              # remedy is named here, before the packager runs.
-              if [ -n "${released}" ] && [ "${released}" != "${release_date}" ]; then
-                echo "Release ${RELEASE_TAG} IS PUBLISHED on ${release_date} (UTC, published_at ${published_at}), but the Released line at this commit names ${released}." >&2
-                echo "Re-stamping the Released line cannot fix this: the published zip carries the Released line of the commit it was built from, and an immutable release cannot be republished. If the line at this commit was edited after the release, restore the value the published zip carries; otherwise the remedy is a corrective new version whose Released line names its own publication day." >&2
-                echo "${SUPERSEDED_RELEASE_ADVICE}" >&2
-                exit 1
+              # remedy is named here, before the packager runs. An absent
+              # line has no day to check: release_date stays the publication
+              # day, and the packager refuses the absence.
+              if [ -n "${released}" ]; then
+                rc=0
+                python3 -I tools/skill-release-date-client.py confirm-published "${released}" "${published_at}" >/dev/null || rc=$?
+                case "${rc}" in
+                  # The expected date is the day the line names, which the
+                  # packager compares with the Released line at HEAD.
+                  0) release_date="${released}" ;;
+                  15)
+                    echo "Release ${RELEASE_TAG} IS PUBLISHED on ${release_date} (UTC, published_at ${published_at}), but the Released line at this commit names ${released}." >&2
+                    echo "Re-stamping the Released line cannot fix this: the published zip carries the Released line of the commit it was built from, and an immutable release cannot be republished. If the line at this commit was edited after the release, restore the value the published zip carries; otherwise the remedy is a corrective new version whose Released line names its own publication day." >&2
+                    echo "${SUPERSEDED_RELEASE_ADVICE}" >&2
+                    exit 1
+                    ;;
+                  11) echo "The Released line ${released} or the published_at of ${RELEASE_TAG} (${published_at:-empty}) is malformed (see the error above)." >&2; exit 1 ;;
+                  *) release_date_tool_failed "${rc}" "checking the published_at of ${RELEASE_TAG} against the Released line" ;;
+                esac
               fi
               ;;
             *)
@@ -288,18 +330,19 @@ jobs:
           set -euo pipefail
           # Release date helpers. The publication-window check is used only for a
           # dated release (RELEASE_DATED=1): check_publish_window refuses to
-          # start publishing unless the UTC clock, read at the call, is still
-          # on the day RELEASE_DATE with at least 10 minutes left before UTC
-          # midnight (the publish_window op of the release-date extractor,
+          # start publishing unless the UTC clock, read at the call, is on a
+          # day that the Released line (RELEASE_DATE) admits, with at least
+          # 10 minutes left before the UTC midnight that ends the last such
+          # day (the publish_window op of the release-date extractor,
           # through the release-date client, decides that).
           release_date_tool_failed() { # exit-code what
             echo "The release-date extractor is unavailable or crashed (exit $1) while $2." >&2
             exit 1
           }
           refuse_publish_window() {
-            echo "Refusing to publish ${RELEASE_TAG}: its Released line (${RELEASE_DATE}) would not name the UTC day the release is published (see the reason above). No release was created." >&2
+            echo "Refusing to publish ${RELEASE_TAG} with its Released line (${RELEASE_DATE}) at this UTC time (see the reason above). No release was created." >&2
             echo "The tag ${RELEASE_TAG} may already be on origin at ${built_commit}: a tag push started this run," \
-              "or a dispatch pushed it before this check. To recover, first land a commit on main that re-stamps" \
+              "or a dispatch pushed it before this check. To recover now, first land a commit on main that re-stamps" \
               "the Released line of SKILL.md and of the short skill (and the renderings) for the UTC day you will publish on, then do 1 of these:" >&2
             echo "  - delete the remote tag (git push origin --delete refs/tags/${RELEASE_TAG}) and release again, either by pushing ${RELEASE_TAG} at the new commit or by dispatching this workflow from main with tag ${RELEASE_TAG};" >&2
             echo "  - or dispatch this workflow from main with tag ${RELEASE_TAG} and the force input; with no published release, force only moves the unpublished tag to the new commit." >&2
@@ -321,9 +364,10 @@ jobs:
           # retry cannot turn a failed readback green. It requires the release
           # record to be immutable (immutable exactly true), so its
           # published_at cannot be replaced later, and then, for a dated
-          # release only, requires the UTC day of its published_at to be the
-          # Released day, decided only by the confirm_published op of
-          # the release-date extractor, through the release-date client.
+          # release only, requires the UTC day of its published_at to be a
+          # day that the Released line admits, decided only by the
+          # confirm_published op of the release-date extractor, through the
+          # release-date client.
           # An undated release (RELEASE_DATED=0) has no
           # Released day, so its readback ends after the immutable check.
           # The log line it prints after the first creation of a
@@ -364,10 +408,10 @@ jobs:
             echo "$1: release ${RELEASE_TAG} published_at ${published_at:-empty}."
             python3 -I tools/skill-release-date-client.py confirm-published "${RELEASE_DATE}" "${published_at}" >/dev/null || rc=$?
             case "${rc}" in
-              0) echo "Release ${RELEASE_TAG} was published on ${RELEASE_DATE} (UTC), the day its Released line names." ;;
+              0) echo "Release ${RELEASE_TAG} was published on a UTC day that its Released line admits: Released ${RELEASE_DATE}, published_at ${published_at}." ;;
               15)
-                echo "::error::Release ${RELEASE_TAG} IS PUBLISHED on a different UTC day from its Released line: Released ${RELEASE_DATE}, published_at ${published_at} (see the days above)." >&2
-                echo "The published zip carries Released: ${RELEASE_DATE}, and an immutable release cannot be republished, so the remedy is a corrective new version whose Released line names its own publication day. The live release checksum check compares a Released date with a publication day only for the version that cleanlanguage/skills/cleanlanguage/SKILL.md names in the checkout the check runs from, so it checks the date of ${RELEASE_TAG} only while that file names that version, and it reports a mismatch whenever it compares the 2 days and finds them different (see the exit codes listed in the module docstring of that check for its other outcomes)." >&2
+                echo "::error::Release ${RELEASE_TAG} IS PUBLISHED on a UTC day that its Released line does not admit: Released ${RELEASE_DATE}, published_at ${published_at} (see the days above)." >&2
+                echo "The published zip carries Released: ${RELEASE_DATE}, and an immutable release cannot be republished, so the remedy is a corrective new version whose Released line names its own publication day. The live release checksum check compares a Released date with a publication day only for the version that cleanlanguage/skills/cleanlanguage/SKILL.md names in the checkout the check runs from, so it checks the date of ${RELEASE_TAG} only while that file names that version, and it reports a mismatch whenever it compares the 2 days and the Released line does not admit the publication day (see the exit codes listed in the module docstring of that check for its other outcomes)." >&2
                 echo "${SUPERSEDED_RELEASE_ADVICE}" >&2
                 exit 1
                 ;;
@@ -624,15 +668,17 @@ jobs:
           #
           # The recovery it prints works from the state this run read. The
           # commit this run built has no usable notes, so a re-run of this
-          # run, which builds the same commit, cannot publish. On the same
-          # UTC day it stops at this notes check again unless an earlier
-          # check stops it first. For a dated release on a later UTC day an
-          # earlier check stops it before this one: while the release is not
-          # published, the Released date check of the package step; once it
-          # is published on another day, the Released date check of the
-          # determine step; and once it is published on the Released day,
-          # the published-release branch above, since the tag no longer
-          # resolves to the commit this run built. The fix is a new commit on
+          # run, which builds the same commit, cannot publish. While the
+          # release is not published, on a UTC day that the Released line
+          # admits, it stops at this notes check again unless an earlier
+          # check stops it first, and on any other UTC day the Released
+          # date check of the determine step stops a dated release before
+          # this one. Once the release is published, an earlier check stops
+          # it on any day: published on a day that the line at this commit
+          # does not admit, the Released date check of the determine step;
+          # and published on a day that it admits, the published-release
+          # branch above, since the tag no longer resolves to the commit
+          # this run built. The fix is a new commit on
           # main, released under the same tag. When the tag is already on
           # origin (a tag push started this run, or an earlier run pushed
           # it), a dispatch from main without the force input refuses to move
@@ -640,8 +686,8 @@ jobs:
           # deletes it or moves it with the force input.
           notes_recovery() {
             if [ "${RELEASE_DATED}" = "1" ]; then
-              echo "A re-run of this run builds the same commit ${built_commit} and cannot publish. On ${RELEASE_DATE} (UTC) it stops at this notes check again unless an earlier check stops it first. On a later UTC day an earlier check stops it before this one: the Released date check, or, once the release is published on ${RELEASE_DATE}, the check of the published release. To recover, first land a commit on main that adds the high-level notes for version ${VERSION} as ${notes}." >&2
-              echo "If you will publish on a UTC day other than ${RELEASE_DATE}, re-stamp the Released line of SKILL.md and of the short skill (and the renderings) for that day in the same commit." >&2
+              echo "A re-run of this run builds the same commit ${built_commit} and cannot publish. On a UTC day that its Released line (${RELEASE_DATE}) admits it stops at this notes check again unless an earlier check stops it first. On any other UTC day, and once the release is published, an earlier check stops it before this one: the Released date check, or the check of the published release. To recover, first land a commit on main that adds the high-level notes for version ${VERSION} as ${notes}." >&2
+              echo "If you will publish on a UTC day that the Released line (${RELEASE_DATE}) does not admit, re-stamp the Released line of SKILL.md and of the short skill (and the renderings) for that day in the same commit." >&2
             else
               echo "A re-run of this run builds the same commit ${built_commit} and stops at this notes check again unless an earlier check stops it first. To recover, first land a commit on main that adds the high-level notes for version ${VERSION} as ${notes}." >&2
             fi
@@ -695,8 +741,9 @@ jobs:
           if [ "${RELEASE_DATED}" = "1" ]; then
             # The binding publication-window check, after every tag
             # operation and immediately before the create call, so the tag
-            # push cannot carry the run past UTC midnight unchecked. The
-            # 10-minute margin covers the create call and its asset uploads;
+            # push cannot carry the run unchecked past the last UTC midnight
+            # that the Released line admits. The 10-minute margin before
+            # that midnight covers the create call and its asset uploads;
             # the readback below confirms the day that GitHub recorded.
             check_publish_window
           fi

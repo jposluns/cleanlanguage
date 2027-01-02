@@ -802,7 +802,8 @@ flat_option=()
 flat_outputs=("cleanlanguage-flat-${dry_version}.zip" "cleanlanguage-flat-${dry_version}.zip.sha256")
 
 # 1. Validate, package, and verify the zip, exactly as the release does,
-#    including the release-date check the workflow runs with the UTC day.
+#    including the release-date check, which the workflow runs with the day
+#    that the Released line names and this run with the date stamped above.
 tools/release-package.sh --tag "${dry_tag}" --release-date "${dry_date}"
 # Every build writes these 7 outputs: the stable and version-named skill zips,
 # the version-named plugin zip, a .sha256 beside each, and SHA256SUMS.

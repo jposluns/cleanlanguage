@@ -188,6 +188,54 @@ USAGE_LINE = (
     " | --publish-window YYYY-MM-DD NOW | --confirm-published YYYY-MM-DD PUBLISHED_AT | --json\n"
 )
 
+# The cases of the day rule. Each row: a label, the day a Released line
+# names, an instant, and what the window check (--publish-window, the instant
+# as the clock) and the reading back (--confirm-published, the instant as
+# published_at) answer for them. "ok" is exit 0. "far" is exit 5 for a day
+# more than 1 day from the Released day. A text that starts with "only" is
+# exit 5 for the margin at the end of the last admitted day, and is the
+# start of its message. "malformed" is exit 1.
+RELEASE_DAY_CASES = (
+    ("1 day after", "2027-01-01", "2027-01-02T15:00:00Z", "ok", "ok"),
+    ("1 day before, in its last 10 minutes", "2027-01-01", "2026-12-31T23:55:00Z", "ok", "ok"),
+    ("1 day before, first second", "2027-01-01", "2026-12-31T00:00:00Z", "ok", "ok"),
+    ("2 days before, last second", "2027-01-01", "2026-12-30T23:59:59Z", "far", "far"),
+    ("1 day after, 600 seconds left", "2027-01-01", "2027-01-02T23:50:00Z", "ok", "ok"),
+    ("1 day after, 599 seconds left", "2027-01-01", "2027-01-02T23:50:01Z", "only 599 seconds remain", "ok"),
+    ("1 day after, last second", "2027-01-01", "2027-01-02T23:59:59Z", "only 1 second remains", "ok"),
+    ("2 days after, first second", "2027-01-01", "2027-01-03T00:00:00Z", "far", "far"),
+    ("the day itself, first second", "2027-01-01", "2027-01-01T00:00:00Z", "ok", "ok"),
+    ("the day itself, last second", "2027-01-01", "2027-01-01T23:59:59Z", "ok", "ok"),
+    ("month turn, 1 day after", "2026-11-30", "2026-12-01T23:59:59Z", "only 1 second remains", "ok"),
+    ("month turn, 2 days after", "2026-11-30", "2026-12-02T00:00:00Z", "far", "far"),
+    ("month turn, 1 day before", "2026-12-01", "2026-11-30T00:00:00Z", "ok", "ok"),
+    ("month turn, 2 days before", "2026-12-01", "2026-11-29T23:59:59Z", "far", "far"),
+    ("year turn, 1 day after", "2026-12-31", "2027-01-01T23:59:59Z", "only 1 second remains", "ok"),
+    ("year turn, 2 days after", "2026-12-31", "2027-01-02T00:00:00Z", "far", "far"),
+    ("leap day, 1 day before", "2028-02-29", "2028-02-28T00:00:00Z", "ok", "ok"),
+    ("leap day, 2 days before", "2028-02-29", "2028-02-27T23:59:59Z", "far", "far"),
+    ("leap day, 1 day after", "2028-02-29", "2028-03-01T23:59:59Z", "only 1 second remains", "ok"),
+    ("leap day, 2 days after", "2028-02-29", "2028-03-02T00:00:00Z", "far", "far"),
+    ("non-leap February, 1 day after", "2027-02-28", "2027-03-01T23:59:59Z", "only 1 second remains", "ok"),
+    ("non-leap February, 2 days after", "2027-02-28", "2027-03-02T00:00:00Z", "far", "far"),
+    ("a day that does not exist", "2027-02-29", "2027-02-28T12:00:00Z", "malformed", "malformed"),
+    ("year 9999, 600 seconds left", "9999-12-31", "9999-12-31T23:50:00Z", "ok", "ok"),
+    ("year 9999, 300 seconds left", "9999-12-31", "9999-12-31T23:55:00Z", "only 300 seconds remain", "ok"),
+    ("year 9999, 1 day before", "9999-12-31", "9999-12-30T23:55:00Z", "ok", "ok"),
+    ("year 9999, 1 day after", "9999-12-30", "9999-12-31T23:50:01Z", "only 599 seconds remain", "ok"),
+    ("year 1, 1 day after", "0001-01-01", "0001-01-02T23:50:00Z", "ok", "ok"),
+    ("year 1, 2 days after", "0001-01-01", "0001-01-03T00:00:00Z", "far", "far"),
+    ("year 1, 2 days before", "0001-01-03", "0001-01-01T23:59:59Z", "far", "far"),
+    ("an empty instant", "2027-01-01", "", "malformed", "malformed"),
+    ("an offset other than Z", "2027-01-01", "2027-01-01T12:00:00+00:00", "malformed", "malformed"),
+    ("a null instant", "2027-01-01", "null", "malformed", "malformed"),
+    ("an instant that does not exist", "2027-01-01", "2027-02-29T12:00:00Z", "malformed", "malformed"),
+    ("an empty day", "", "2027-01-01T12:00:00Z", "malformed", "malformed"),
+    ("a malformed day", "2027-1-1", "2027-01-01T12:00:00Z", "malformed", "malformed"),
+    ("leap year, 2 days before 1 March", "2028-03-01", "2028-02-28T23:59:59Z", "far", "far"),
+    ("3 days after, first second", "2027-01-01", "2027-01-04T00:00:00Z", "far", "far"),
+)
+
 
 def request(op: str, arg: str | None = None, **fields) -> bytes:
     """Encode a --json request, as the gate does; ``fields`` are the named
@@ -468,17 +516,21 @@ class ExtractorCliTest(unittest.TestCase):
                 )
 
     def test_publish_window(self):
-        # Same UTC day with at least 10 minutes left passes; anything else is
-        # refused with exit 5, and a malformed value is exit 1.
-        for now in ("2026-11-15T00:00:00Z", "2026-11-15T12:00:00Z", "2026-11-15T23:50:00Z"):
+        # The Released day, the day before it and the day after it pass, the
+        # last of them only with at least 10 minutes left; anything else is
+        # refused with exit 5, and a malformed value is exit 1. The 5 instants
+        # after the first 3 were refused while only the Released day passed.
+        for now in ("2026-11-15T00:00:00Z", "2026-11-15T12:00:00Z", "2026-11-15T23:50:00Z",
+                    "2026-11-15T23:50:01Z", "2026-11-15T23:59:59Z", "2026-11-15T23:59:58Z",
+                    "2026-11-16T00:00:05Z", "2026-11-14T12:00:00Z"):
             with self.subTest(now):
                 self.assertEqual(run(None, "--publish-window", "2026-11-15", now)[:2], (0, "2026-11-15\n"))
         for now, fragment in (
-            ("2026-11-15T23:50:01Z", "only 599 seconds remain"),
-            ("2026-11-15T23:59:59Z", "only 1 second remains in"),
-            ("2026-11-15T23:59:58Z", "only 2 seconds remain in"),
-            ("2026-11-16T00:00:05Z", "the UTC day is now 2026-11-16"),
-            ("2026-11-14T12:00:00Z", "the UTC day is now 2026-11-14"),
+            ("2026-11-16T23:50:01Z", "only 599 seconds remain"),
+            ("2026-11-16T23:59:59Z", "only 1 second remains in"),
+            ("2026-11-16T23:59:58Z", "only 2 seconds remain in"),
+            ("2026-11-17T00:00:05Z", "the UTC day is now 2026-11-17"),
+            ("2026-11-13T12:00:00Z", "the UTC day is now 2026-11-13"),
         ):
             with self.subTest(now):
                 code, out, err = run(None, "--publish-window", "2026-11-15", now)
@@ -490,6 +542,34 @@ class ExtractorCliTest(unittest.TestCase):
                 self.assertEqual(run(None, "--publish-window", *args)[0], 1)
         self.assertEqual(run(None, "--publish-window", "2026-11-15")[0], 2)
 
+    def test_the_whole_text_of_the_window_check_at_the_edges_of_its_days(self):
+        # All that --publish-window prints for Released 2026-11-15, whose
+        # first admitted day is 2026-11-14 and whose last is 2026-11-16: at
+        # 23:49:59, 23:50:00 and 23:59:59 of the last day, at 23:59:59 of
+        # each of the 2 days before it, which have no margin, and at 00:00:00
+        # of the first day, of a day between and of the day after the last
+        # one. Each instant is given as the NOW argument, in UTC, so the
+        # program and this test read no clock.
+        released = "2026-11-15"
+        passes = (0, released + "\n", "")
+        for now, expected in (
+            ("2026-11-16T23:49:59Z", passes),
+            ("2026-11-16T23:50:00Z", passes),
+            ("2026-11-16T23:59:59Z", (
+                5, "", "skill-release-date: refusing to start publishing: only 1 second remains in the UTC day "
+                "2026-11-16 (2026-11-16T23:59:59Z); publishing is refused within 10 minutes of the UTC midnight "
+                "that ends the last day on which a release with Released: 2026-11-15 may be published\n")),
+            ("2026-11-14T23:59:59Z", passes),
+            ("2026-11-15T23:59:59Z", passes),
+            ("2026-11-14T00:00:00Z", passes),
+            ("2026-11-15T00:00:00Z", passes),
+            ("2026-11-17T00:00:00Z", (
+                5, "", "skill-release-date: refusing to start publishing: the UTC day is now 2026-11-17 "
+                "(2026-11-17T00:00:00Z), more than 1 day from 2026-11-15, the day the Released line names\n")),
+        ):
+            with self.subTest(now):
+                self.assertEqual(run(None, "--publish-window", released, now), expected)
+
     def test_publish_window_on_the_last_representable_day(self):
         # The margin is counted without building the next date, so
         # 9999-12-31, the last day a date can name, answers like any other
@@ -499,8 +579,8 @@ class ExtractorCliTest(unittest.TestCase):
         self.assertEqual(run(None, "--publish-window", day, "9999-12-31T12:00:00Z"), (0, day + "\n", ""))
         message = (
             "refusing to start publishing: only 300 seconds remain in the UTC day 9999-12-31 "
-            "(9999-12-31T23:55:00Z); publishing is refused within 10 minutes of UTC midnight, "
-            "so the release cannot land on a later day than its Released line names"
+            "(9999-12-31T23:55:00Z); publishing is refused within 10 minutes of the UTC midnight "
+            "that ends the last day on which a release with Released: 9999-12-31 may be published"
         )
         self.assertEqual(
             run(None, "--publish-window", day, "9999-12-31T23:55:00Z"), (5, "", f"skill-release-date: {message}\n")
@@ -592,13 +672,50 @@ class ExtractorCliTest(unittest.TestCase):
         self.assertEqual(
             run(None, "--confirm-published", "2026-11-15", "2026-11-15T23:59:59Z")[:2], (0, "2026-11-15\n")
         )
-        code, out, err = run(None, "--confirm-published", "2026-11-15", "2026-11-16T00:00:02Z")
+        # The day after the Released day, refused while only that day passed,
+        # is accepted, and the mode prints the day of published_at.
+        self.assertEqual(
+            run(None, "--confirm-published", "2026-11-15", "2026-11-16T00:00:02Z"), (0, "2026-11-16\n", "")
+        )
+        code, out, err = run(None, "--confirm-published", "2026-11-15", "2026-11-17T00:00:02Z")
         self.assertEqual((code, out), (5, ""), err)
-        self.assertIn("published on 2026-11-16", err)
+        self.assertIn("published on 2026-11-17", err)
         self.assertIn("names 2026-11-15", err)
         for value in ("null", "", "2026-11-15"):
             with self.subTest(value):
                 self.assertEqual(run(None, "--confirm-published", "2026-11-15", value)[0], 1)
+
+    def test_the_day_rule_cases_in_both_modes(self):
+        # Each row of RELEASE_DAY_CASES, in the window check and in the
+        # reading back, as the CLI answers it and as --json does.
+        outcomes = {0: "value", 1: "malformed", 5: "refused"}
+        for label, released, instant, window, confirm in RELEASE_DAY_CASES:
+            for mode, option, op, key, verdict in (
+                ("window", "--publish-window", "publish_window", "now", window),
+                ("reading back", "--confirm-published", "confirm_published", "published_at", confirm),
+            ):
+                with self.subTest(label, mode=mode, released=released, instant=instant):
+                    code, out, err = run(None, option, released, instant)
+                    if verdict == "ok":
+                        printed = released if mode == "window" else instant[:10]
+                        self.assertEqual((code, out, err), (0, printed + "\n", ""))
+                    elif verdict == "malformed":
+                        self.assertEqual((code, out), (1, ""), err)
+                    else:
+                        self.assertEqual((code, out), (5, ""), err)
+                        if verdict != "far":
+                            fragment = (f"refusing to start publishing: {verdict} in the UTC day {instant[:10]}"
+                                        f" ({instant}); ")
+                        elif mode == "window":
+                            fragment = (f"the UTC day is now {instant[:10]} ({instant}), more than 1 day from "
+                                        f"{released}, the day the Released line names")
+                        else:
+                            fragment = f"but its Released line names {released}, more than 1 day away"
+                        self.assertIn(fragment, err)
+                    reply_code, reply_out, reply_err = run(
+                        request(op, expected=released, **{key: instant}), "--json", stdin=True)
+                    self.assertEqual((reply_code, reply_err), (0, ""))
+                    self.assertEqual(json.loads(reply_out)["outcome"], outcomes[code])
 
     def test_published_day(self):
         self.assertEqual(run(None, "--published-day", "2026-11-15T23:59:59Z")[:2], (0, "2026-11-15\n"))
@@ -626,6 +743,70 @@ class FunctionTest(unittest.TestCase):
     def test_publish_margin_constant(self):
         # Every control constant is pinned at its shipped value.
         self.assertEqual(srd.PUBLISH_MARGIN_SECONDS, 600)
+
+    def test_release_day_limit_constant(self):
+        # 1 UTC calendar day before or after the Released day, and no more.
+        self.assertEqual(srd.RELEASE_DAY_LIMIT, 1)
+        self.assertEqual(srd.day_limit_text(), "1 day")
+
+    def test_the_day_rule_table_is_the_table_of_the_client_test(self):
+        # RELEASE_DAY_CASES here and in tools/test-skill-release-date-client.py
+        # are 2 copies of 1 table: the same rows, in the same order. The
+        # comparison stands here, since that test may read only the files
+        # that .fleetcheck.toml lists for it.
+        path = REPO / "tools" / "test-skill-release-date-client.py"
+        other_spec = importlib.util.spec_from_file_location("srd_client_test", path)
+        other = importlib.util.module_from_spec(other_spec)
+        other_spec.loader.exec_module(other)
+        self.assertEqual(RELEASE_DAY_CASES, other.RELEASE_DAY_CASES)
+
+    def test_days_from_released_counts_calendar_days(self):
+        # The distance is signed, counts calendar days whatever the time of
+        # day, and crosses a month, a year and a leap day as any other day.
+        for released, day, distance in (
+            ("2027-01-01", "2027-01-01", 0),
+            ("2027-01-01", "2027-01-02", 1),
+            ("2027-01-01", "2026-12-31", -1),
+            ("2027-01-01", "2027-01-03", 2),
+            ("2027-01-01", "2026-12-30", -2),
+            ("2028-02-28", "2028-03-01", 2),
+            ("2027-02-28", "2027-03-01", 1),
+            ("0001-01-01", "9999-12-31", 3652058),
+        ):
+            with self.subTest(released=released, day=day):
+                self.assertEqual(srd.days_from_released(released, day), distance)
+
+    def test_the_two_day_checks_decide_through_days_from_released(self):
+        # Both checks take the distance from days_from_released and hold it
+        # to RELEASE_DAY_LIMIT, so a changed limit moves both, by the same
+        # number of days on each side, and neither compares 2 days itself.
+        def verdicts(released):
+            found = []
+            for offset in range(-4, 5):
+                day = datetime.date.fromisoformat(released) + datetime.timedelta(days=offset)
+                noon = datetime.datetime.combine(day, datetime.time(12)).strftime("%Y-%m-%dT%H:%M:%SZ")
+                now = srd.parse_instant(noon, "the current instant")
+                window = srd.publish_window_problem(released, now) is None
+                try:
+                    srd.confirm_published_verdict(released, noon)
+                    confirm = True
+                except srd.Refused:
+                    confirm = False
+                found.append((offset, window, confirm))
+            return found
+
+        self.addCleanup(setattr, srd, "RELEASE_DAY_LIMIT", srd.RELEASE_DAY_LIMIT)
+        for limit in (0, 1, 2, 3):
+            with self.subTest(limit=limit):
+                srd.RELEASE_DAY_LIMIT = limit
+                self.assertEqual(
+                    verdicts("2027-01-01"),
+                    [(offset, abs(offset) <= limit, abs(offset) <= limit) for offset in range(-4, 5)],
+                )
+        self.addCleanup(setattr, srd, "days_from_released", srd.days_from_released)
+        srd.RELEASE_DAY_LIMIT = 1
+        srd.days_from_released = lambda released, day: 0
+        self.assertEqual(verdicts("2027-01-01"), [(offset, True, True) for offset in range(-4, 5)])
 
     def test_json_ops_constant(self):
         self.assertEqual(
@@ -679,7 +860,12 @@ class FunctionTest(unittest.TestCase):
         # Counting the margin from the time of day gives the verdict
         # that counting to the next UTC midnight gives, and in each refusal
         # the same count, on sampled instants of days that have a next day.
-        # The seed is fixed, so every run checks the same instants.
+        # The seed is fixed, so every run checks the same instants. The
+        # margin stands on the day after the Released day, the last day that
+        # the line admits, so each sampled day is a Released day and the
+        # verdict is read at the same time of day on the day after it. At
+        # that time on the sampled day itself, and on the day before it where
+        # there is one, no margin stands.
         rng = random.Random(99)
         first = datetime.date(1, 1, 1).toordinal()
         last = datetime.date(9999, 12, 30).toordinal()
@@ -696,14 +882,22 @@ class FunctionTest(unittest.TestCase):
                     day + datetime.timedelta(days=1), datetime.time(0), tzinfo=datetime.timezone.utc
                 )
                 old = int((midnight - now).total_seconds())
-                problem = srd.publish_window_problem(day.isoformat(), now)
+                self.assertIsNone(srd.publish_window_problem(day.isoformat(), now), now_text)
+                if day != datetime.date(1, 1, 1):
+                    before = srd.parse_instant(
+                        (day - datetime.timedelta(days=1)).isoformat() + now_text[10:], "the current instant")
+                    self.assertIsNone(srd.publish_window_problem(day.isoformat(), before), now_text)
+                after = (day + datetime.timedelta(days=1)).isoformat()
+                after_text = after + now_text[10:]
+                problem = srd.publish_window_problem(
+                    day.isoformat(), srd.parse_instant(after_text, "the current instant"))
                 if old >= srd.PUBLISH_MARGIN_SECONDS:
-                    self.assertIsNone(problem, now_text)
+                    self.assertIsNone(problem, after_text)
                 else:
                     left = "1 second remains" if old == 1 else f"{old} seconds remain"
-                    self.assertIsNotNone(problem, now_text)
+                    self.assertIsNotNone(problem, after_text)
                     self.assertTrue(
-                        problem.startswith(f"only {left} in the UTC day {day.isoformat()} ({now_text}); "), problem
+                        problem.startswith(f"only {left} in the UTC day {after} ({after_text}); "), problem
                     )
                 checked += 1
         self.assertEqual(checked, 204 * 17)
@@ -1066,13 +1260,17 @@ class JsonModeTest(unittest.TestCase):
              ("--publish-window", "2026-11-15", "2026-11-15 12:00"),
              {"outcome": "malformed", "message": self.malformed_text(window, "2026-11-15", "2026-11-15 12:00")}),
             ("publish_window too close to midnight", "publish_window",
-             {"expected": "2026-11-15", "now": "2026-11-15T23:55:00Z"},
-             ("--publish-window", "2026-11-15", "2026-11-15T23:55:00Z"),
-             {"outcome": "refused", "message": self.refusal_text(window, "2026-11-15", "2026-11-15T23:55:00Z")}),
+             {"expected": "2026-11-15", "now": "2026-11-16T23:55:00Z"},
+             ("--publish-window", "2026-11-15", "2026-11-16T23:55:00Z"),
+             {"outcome": "refused", "message": self.refusal_text(window, "2026-11-15", "2026-11-16T23:55:00Z")}),
             ("publish_window another day", "publish_window",
+             {"expected": "2026-11-15", "now": "2026-11-17T00:00:01Z"},
+             ("--publish-window", "2026-11-15", "2026-11-17T00:00:01Z"),
+             {"outcome": "refused", "message": self.refusal_text(window, "2026-11-15", "2026-11-17T00:00:01Z")}),
+            ("publish_window the day after", "publish_window",
              {"expected": "2026-11-15", "now": "2026-11-16T00:00:01Z"},
              ("--publish-window", "2026-11-15", "2026-11-16T00:00:01Z"),
-             {"outcome": "refused", "message": self.refusal_text(window, "2026-11-15", "2026-11-16T00:00:01Z")}),
+             {"outcome": "value", "value": "2026-11-15"}),
             ("confirm_published the same day", "confirm_published",
              {"expected": "2026-11-15", "published_at": "2026-11-15T23:59:59Z"},
              ("--confirm-published", "2026-11-15", "2026-11-15T23:59:59Z"),
@@ -1082,9 +1280,13 @@ class JsonModeTest(unittest.TestCase):
              ("--confirm-published", "2026-11-15", "null"),
              {"outcome": "malformed", "message": self.malformed_text(confirm, "2026-11-15", "null")}),
             ("confirm_published another day", "confirm_published",
+             {"expected": "2026-11-15", "published_at": "2026-11-17T00:00:02Z"},
+             ("--confirm-published", "2026-11-15", "2026-11-17T00:00:02Z"),
+             {"outcome": "refused", "message": self.refusal_text(confirm, "2026-11-15", "2026-11-17T00:00:02Z")}),
+            ("confirm_published the day after", "confirm_published",
              {"expected": "2026-11-15", "published_at": "2026-11-16T00:00:02Z"},
              ("--confirm-published", "2026-11-15", "2026-11-16T00:00:02Z"),
-             {"outcome": "refused", "message": self.refusal_text(confirm, "2026-11-15", "2026-11-16T00:00:02Z")}),
+             {"outcome": "value", "value": "2026-11-16"}),
         )
         for label, op, fields, cli, outcome in rows:
             with self.subTest(label):
@@ -1102,14 +1304,20 @@ class JsonModeTest(unittest.TestCase):
                     )
         # The refusal texts, pinned once so a change to either is seen.
         self.assertEqual(
-            self.refusal_text(confirm, "2026-11-15", "2026-11-16T00:00:02Z"),
-            "the release was published on 2026-11-16 (UTC; published_at 2026-11-16T00:00:02Z), "
-            "but its Released line names 2026-11-15",
+            self.refusal_text(confirm, "2026-11-15", "2026-11-17T00:00:02Z"),
+            "the release was published on 2026-11-17 (UTC; published_at 2026-11-17T00:00:02Z), "
+            "but its Released line names 2026-11-15, more than 1 day away",
         )
-        self.assertTrue(
-            self.refusal_text(window, "2026-11-15", "2026-11-15T23:55:00Z").startswith(
-                "refusing to start publishing: only 300 seconds remain in the UTC day 2026-11-15"
-            )
+        self.assertEqual(
+            self.refusal_text(window, "2026-11-15", "2026-11-16T23:55:00Z"),
+            "refusing to start publishing: only 300 seconds remain in the UTC day 2026-11-16 "
+            "(2026-11-16T23:55:00Z); publishing is refused within 10 minutes of the UTC midnight "
+            "that ends the last day on which a release with Released: 2026-11-15 may be published",
+        )
+        self.assertEqual(
+            self.refusal_text(window, "2026-11-15", "2026-11-17T00:00:01Z"),
+            "refusing to start publishing: the UTC day is now 2026-11-17 (2026-11-17T00:00:01Z), "
+            "more than 1 day from 2026-11-15, the day the Released line names",
         )
 
     def test_refused_is_a_reply_of_the_two_day_checks_only(self):
@@ -1171,6 +1379,10 @@ class JsonModeTest(unittest.TestCase):
         # parse_date checks the date with only int() and str.split, keeping
         # the case needs a runner change or a different design.
         day = "2026-11-15"
+        # The Released day of the publish_window rows: their instants fall on
+        # the day after it, the last day it admits, inside the margin, so the
+        # extractor still formats the instant in a refusal.
+        day_before = "2026-11-14"
         now = "2026-11-15T23:55:00Z"
         published_at = "2026-11-15T12:00:00Z"
         instant_format = "%Y-%m-%dT%H:%M:%SZ"
@@ -1181,13 +1393,13 @@ class JsonModeTest(unittest.TestCase):
             ("parse_date, another day", "datetime.date.fromisoformat", "RuntimeError",
              request("parse_date", "2026-11-16"), "parse_date", ("2026-11-16",)),
             ("publish_window", "time.strftime", "RuntimeError",
-             request("publish_window", expected=day, now=now),
+             request("publish_window", expected=day_before, now=now),
              "publish_window_problem", (instant_format, now_fields)),
             ("publish_window, a ValueError", "time.strftime", "ValueError",
-             request("publish_window", expected=day, now=now),
+             request("publish_window", expected=day_before, now=now),
              "publish_window_problem", (instant_format, now_fields)),
             ("publish_window, another instant", "time.strftime", "RuntimeError",
-             request("publish_window", expected=day, now="2026-11-15T23:56:00Z"),
+             request("publish_window", expected=day_before, now="2026-11-15T23:56:00Z"),
              "publish_window_problem", (instant_format, time.struct_time((2026, 11, 15, 23, 56, 0, 6, 319, -1)))),
             ("confirm_published", "datetime.datetime.strptime", "RuntimeError",
              request("confirm_published", expected=day, published_at=published_at),
