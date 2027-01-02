@@ -379,11 +379,10 @@ class Workflow:
         return matches[0]
 
     def step_script(self, name: str) -> str:
-        """The run: script of the step ``name``."""
-        run = self.step(name).get("run")
-        if not isinstance(run, str):
+        """The run: script of the step ``name``, as YAML gives it, with nothing cut."""
+        script = self.step(name).get("run")
+        if not isinstance(script, str):
             raise AssertionError(f"step {name!r} has no run block")
-        script = run.rstrip() + "\n"
         if "${{" in script:
             raise AssertionError(f"step {name!r} uses an expression the test cannot supply")
         return script
@@ -4652,8 +4651,8 @@ class NotesTextTest(unittest.TestCase):
 # compare 2 days, so neither a search by pattern nor a list of the lines
 # that a pattern picks can show that no step does. The whole text has no
 # outside, so STEP_SCRIPT_SHA256 holds, for each step of MODELLED in order,
-# the SHA-256 of its script as step_script gives it, in UTF-8. A change of
-# a message or a comment of a step fails too, on purpose.
+# the SHA-256 of its script as YAML gives it (step_script), in UTF-8. A
+# change of a message or a comment of a step fails too, on purpose.
 # What the test does not see: a program that a step starts, which the tests
 # of that program hold; and what stands in the workflow outside the 4
 # scripts.
@@ -4958,9 +4957,20 @@ class DetermineStepTest(WorkflowStepTest):
         if problems:
             self.fail("\n".join((
                 *problems,
-                "Before a new digest is written into STEP_SCRIPT_SHA256, read the whole change and confirm that no"
-                " step compares 2 days by itself: the publish_window and confirm_published ops of the release-date"
-                " extractor are the only places that do.")))
+                "Before a new digest is written into STEP_SCRIPT_SHA256, read the whole change (git diff shows its"
+                " lines) and confirm that no step compares 2 days by itself: the publish_window and confirm_published"
+                " ops of the release-date extractor are the only places that do.")))
+
+    def test_a_script_is_held_to_its_last_byte(self):
+        # bash reads a line of U+00A0 alone as a command that does not exist,
+        # so nothing may be cut before the digest is made.
+        for name, recorded in STEP_SCRIPT_SHA256:
+            with self.subTest(step=name):
+                block = re.sub(r"(?m)^(?=.)", " " * 10, step_script(name))
+                self.assertEqual(WORKFLOW_TEXT.count(block), 1)
+                longer = WORKFLOW_TEXT.replace(block, block + " " * 10 + "\u00a0\n")
+                digest = hashlib.sha256(Workflow(longer).step_script(name).encode("utf-8")).hexdigest()
+                self.assertNotEqual(digest, recorded)
 
     def test_broken_extractor_is_unavailable_not_malformed(self):
         (self.work / "tools" / "skill-release-date.py").write_text("def broken(:\n", encoding="utf-8")
