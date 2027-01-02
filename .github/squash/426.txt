@@ -30,11 +30,13 @@ image whose compressed data holds, by chance, bytes that read as 1 of
 the forms it refuses.
 
 The notes file scripts/card/TAGS.md gives the new address, SHA-256 and
-size, and site-src/README.md names both files.
+size, and the SHA-256 and size of the card before it. site-src/README.md
+names both files. The comment in .baseline/site-card.toml, the data file
+of the card builder, now says that its copy is that of the earlier card.
 
 These runs passed on the changed files: the --check run of
 tools/build-site.py, the checks of the install page, the page metadata,
 the headers, the links, the release links, the sitemap and the baseline
 pin, tools/pages-build.sh, tools/check-pr-text.py on both texts, and the
-tests for private references, worker identifiers, QA labels and page
-metadata.
+tests for the page builder, the install page, private references, worker
+identifiers, QA labels and page metadata.

@@ -1,14 +1,14 @@
 # CleanLanguage.ai link-preview tags
 
-The files card-safe.png, compare.png, platforms.png and sizes.png in this folder are not served: they are review images of the earlier card, with the line "A skill you install once, anywhere." and the small text "Free writing rules, installed as a skill in any AI assistant or development environment."
+The files card-safe.png, compare.png, platforms.png and sizes.png in this folder are not served: they are review images of a design from before site/images/cleanlanguage-card.png, with the line "A skill you install once, anywhere." and the small text "Free writing rules, installed as a skill in any AI assistant or development environment."
 
 - og:title: CleanLanguage.ai - Precise, direct, natural AI writing
 - og:description: Free writing rules for most AI assistants.
 - og:image:alt: CleanLanguage.ai: Precise, direct, natural AI writing. A skill you install in your AI assistant.
 - Image URL: https://cleanlanguage.ai/images/cleanlanguage-card-2027-01-02.png
-- Source: site/images/cleanlanguage-card-2027-01-02.png, 1200 x 630 px, committed as delivered
+- Source: site/images/cleanlanguage-card-2027-01-02.png, 1200 x 630 px
 - cleanlanguage-card-2027-01-02.png SHA-256: 2df1b8bafd60e1cbd70ef83c0daed51b99dc109e99b5fa95227891f17911165d (179331 bytes)
-- The card before it, site/images/cleanlanguage-card.png, stays on the site for links that were shared earlier
+- The card before it, site/images/cleanlanguage-card.png, stays on the site for links that were shared earlier; its SHA-256: 7784a3b4d228c5fe3181f084ce6cb28da6b2fe05c37330dec8f4e402c932da77 (171893 bytes)
 
 ## Tag block for the page head
 

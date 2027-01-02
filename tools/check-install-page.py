@@ -451,8 +451,8 @@ What it verifies
    ``/images/cleanlanguage-card.png`` can. Every rule of
    ``site/_headers`` is read with ``reaches_page``, so a header rule under
    ``/assets/`` fails, and so does 1 under ``/images/`` other than the
-   committed rule of the card image, 1 for an exact path that the redirect reading below
-   accepts as a source included.
+   committed rule of the earlier card image, 1 for an exact path that the
+   redirect reading below accepts as a source included.
    ``site/_redirects`` is read by ``redirect_problems``, rule by rule,
    because a redirect of the install page can send the reader away from the
    page and a rewrite (status 200) can serve other content at its address,
