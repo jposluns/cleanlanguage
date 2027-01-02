@@ -116,7 +116,6 @@ They run offline: nothing reaches GitHub or any network.
 
 from __future__ import annotations
 
-import difflib
 import hashlib
 import importlib.util
 import inspect
@@ -4648,62 +4647,22 @@ class NotesTextTest(unittest.TestCase):
                 self.assertEqual(code, 2, err)
 
 
-# The lines of the step scripts that touch a day. The forms of a comparison
-# have no end, and neither have the branches times the days, so no pattern
-# and no set of rows can show that no step compares 2 days by itself. The
-# lines that touch a day are few and fixed, so DAY_LINES holds them as an
-# exact list: from the script of each step of MODELLED, in order, each line,
-# stripped, that is no comment and holds released, release_date,
-# RELEASE_DATE (not RELEASE_DATED) or published_at as a whole word, or the
-# word date, by which a step reads the clock. ONLY_PRINTS leaves out a line
-# that only prints: an echo of 1 double-quoted string with no command
-# substitution in it, after at most the label of a case branch, with nothing
-# after it but the redirection to stderr and ;;.
-# What the list does not see: a day that reaches a step under another name,
-# for example in a variable that a line outside the list sets, or from
-# another program, for example one that reads the Released line or the clock
-# by itself.
-DAY_WORD = re.compile(r"(?<!\w)(?:released|release_date|RELEASE_DATE|published_at)(?!\w)|(?<![\w-])date(?!\w)")
-ONLY_PRINTS = re.compile(r"(?!.*\$\()(?:(?:[0-9]+|\*)\) )?echo \"[^\"`]*\"(?: >&2)?(?: ;;)?")
-DAY_LINES = (
-    (VALIDATE, ()),
-    (DETERMINE, (
-        'released="$(python3 -I tools/skill-release-date-client.py extract-file cleanlanguage/skills/cleanlanguage/SKILL.md)" || rc=$?',
-        'if ! [[ "${released}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then',
-        'echo "RELEASE_DATE=" >> "${GITHUB_ENV}"',
-        'if [ -z "${released}" ]; then',
-        'release_date="$(date -u +%F)"',
-        'python3 -I tools/skill-release-date-client.py publish-window "${released}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >/dev/null || rc=$?',
-        '0) release_date="${released}" ;;',
-        '11) echo "The Released line ${released} or the clock reading is malformed (see the error above)." >&2; exit 1 ;;',
-        'if ! published_at="$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${RELEASE_TAG}" --jq .published_at)"; then',
-        'release_date="$(python3 -I tools/skill-release-date-client.py published-day "${published_at}")" || rc=$?',
-        'if ! [[ "${release_date}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then',
-        '*) release_date_tool_failed "${rc}" "reading the published_at of ${RELEASE_TAG}" ;;',
-        'if [ -n "${released}" ]; then',
-        'python3 -I tools/skill-release-date-client.py confirm-published "${released}" "${published_at}" >/dev/null || rc=$?',
-        '0) release_date="${released}" ;;',
-        '11) echo "The Released line ${released} or the published_at of ${RELEASE_TAG} (${published_at:-empty}) is malformed (see the error above)." >&2; exit 1 ;;',
-        '*) release_date_tool_failed "${rc}" "checking the published_at of ${RELEASE_TAG} against the Released line" ;;',
-        'echo "RELEASE_DATE=${release_date}" >> "${GITHUB_ENV}"',
-    )),
-    (PACKAGE, (
-        'tools/release-package.sh --tag "${RELEASE_TAG}" --release-date "${RELEASE_DATE}"',
-    )),
-    (PUBLISH, (
-        'python3 -I tools/skill-release-date-client.py publish-window "${RELEASE_DATE}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >/dev/null || rc=$?',
-        '11) echo "The expected release date ${RELEASE_DATE} or the clock reading is malformed (see the error above)." >&2; exit 1 ;;',
-        'local immutable published_at rc=0',
-        'if ! published_at="$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${RELEASE_TAG}" --jq .published_at)"; then',
-        'python3 -I tools/skill-release-date-client.py confirm-published "${RELEASE_DATE}" "${published_at}" >/dev/null || rc=$?',
-    )),
+# Whether a step compares 2 days by itself. The forms of a comparison have
+# no end, and each pattern of words leaves a line outside it that can
+# compare 2 days, so neither a search by pattern nor a list of the lines
+# that a pattern picks can show that no step does. The whole text has no
+# outside, so STEP_SCRIPT_SHA256 holds, for each step of MODELLED in order,
+# the SHA-256 of its script as step_script gives it, in UTF-8. A change of
+# a message or a comment of a step fails too, on purpose.
+# What the test does not see: a program that a step starts, which the tests
+# of that program hold; and what stands in the workflow outside the 4
+# scripts.
+STEP_SCRIPT_SHA256 = (
+    (VALIDATE, "7c2a4fbeb28933d262a367713e6429cd520a0434a91c2d7c786dad7b80a230c0"),
+    (DETERMINE, "151129e31be07fe0657c019ef8d87a4785d08c5244bdeb601562bee3e9670c57"),
+    (PACKAGE, "81369a3a3f6073d12ec7709d903626ab98d2afb1c9484f060d260b8750a3a38a"),
+    (PUBLISH, "7215c9cdac2754d9aee439a960f536ace59031b416dfb1ff08919f5dfd5bb917"),
 )
-
-
-def day_lines(script: str) -> list[str]:
-    """Each line of ``script``, stripped, that touches a day."""
-    return [line for line in (raw.strip() for raw in script.split("\n"))
-            if DAY_WORD.search(line) and not line.startswith("#") and not ONLY_PRINTS.fullmatch(line)]
 
 
 class DetermineStepTest(WorkflowStepTest):
@@ -4895,6 +4854,8 @@ class DetermineStepTest(WorkflowStepTest):
         # whole of stderr is held in each of the 3 situations that refuse:
         # before the first admitted day, in the margin of the last one and
         # after it. Each row runs for both events of NEW_RELEASE_EVENTS.
+        # The step reads no event today, and the rows for a push hold that
+        # it does not begin to.
         far = ", more than 1 day from 2026-11-15, the day the Released line names"
         margin = ("; publishing is refused within 10 minutes of the UTC midnight that ends the last day on which"
                   " a release with Released: 2026-11-15 may be published")
@@ -4985,19 +4946,21 @@ class DetermineStepTest(WorkflowStepTest):
                     self.assertEqual(code, 0, err)
                     self.assertEqual(self.env_values(), {"RELEASE_DATED": "1", "RELEASE_DATE": "2026-12-01"})
 
-    def test_the_lines_of_the_steps_that_touch_a_day_are_those_of_the_list(self):
-        # A line that touches a day and is added, changed, lost or moved to
-        # another step fails here, and the message names it.
-        listed = [f"{name}: {line}" for name, lines in DAY_LINES for line in lines]
-        found = [f"{name}: {line}" for name in MODELLED for line in day_lines(step_script(name))]
-        if found != listed:
+    def test_the_script_of_each_step_has_its_recorded_digest(self):
+        # A script that differs from the recorded one, by 1 byte or more,
+        # fails here, and the message names its step.
+        self.assertEqual(tuple(name for name, _recorded in STEP_SCRIPT_SHA256), MODELLED)
+        problems = []
+        for name, recorded in STEP_SCRIPT_SHA256:
+            digest = hashlib.sha256(step_script(name).encode("utf-8")).hexdigest()
+            if digest != recorded:
+                problems.append(f"The script of the step {name!r} has sha256 {digest}, not the recorded {recorded}.")
+        if problems:
             self.fail("\n".join((
-                "The lines of the step scripts that touch a day are not those of DAY_LINES. A line after - is in"
-                " the list alone (lost, changed or moved), a line after + in the workflow alone (added, changed"
-                " or moved):",
-                *difflib.unified_diff(listed, found, "DAY_LINES", WORKFLOW.name, n=0, lineterm=""),
-                "Before DAY_LINES is changed, check that no step compares 2 days by itself: the publish_window"
-                " and confirm_published ops of the release-date extractor are the only places that do.")))
+                *problems,
+                "Before a new digest is written into STEP_SCRIPT_SHA256, read the whole change and confirm that no"
+                " step compares 2 days by itself: the publish_window and confirm_published ops of the release-date"
+                " extractor are the only places that do.")))
 
     def test_broken_extractor_is_unavailable_not_malformed(self):
         (self.work / "tools" / "skill-release-date.py").write_text("def broken(:\n", encoding="utf-8")
@@ -5411,8 +5374,11 @@ class ChainedRunTest(WorkflowStepTest):
         # the margin of the last admitted day between the 2 window checks,
         # so the binding check alone refuses it. Each row runs for both
         # events of NEW_RELEASE_EVENTS; a push of the tag makes no tag
-        # operation in this step.
-        for (label, clock, exits, created), (event, remote_tag) in itertools.product((
+        # operation in this step. The last row runs for the 2 other events
+        # of WINDOW_EVENTS too: a forced dispatch moves the tag before the
+        # binding check, and a dispatch with the tag in place makes no tag
+        # operation.
+        rows = (
             ("from the day before onto the day", "2026-11-14T23:59:59Z 2026-11-15T00:00:01Z", [0, 0, 0], True),
             ("from the day onto the day after", "2026-11-15T23:59:59Z 2026-11-16T00:00:01Z", [0, 0, 0], True),
             ("onto the day after, between the 2 windows",
@@ -5424,11 +5390,14 @@ class ChainedRunTest(WorkflowStepTest):
             ("into the margin of the day after", "2026-11-16T23:49:59Z 2026-11-16T23:50:01Z", [0, 0, 1], False),
             ("into the margin of the day after, between the 2 windows",
              "2026-11-16T23:49:58Z 2026-11-16T23:49:59Z 2026-11-16T23:50:01Z", [0, 0, 1], False),
-        ), NEW_RELEASE_EVENTS):
-            with self.subTest(label, event=event):
+        )
+        for (label, clock, exits, created), (event, remote_tag, force) in (
+                *itertools.product(rows, WINDOW_EVENTS[:2]), *itertools.product(rows[-1:], WINDOW_EVENTS[2:])):
+            with self.subTest(label, event=event, remote_tag=remote_tag, force=force):
                 self.reset_calls()
                 self.carried = {"VERSION": "1.0.15"}
                 self.runner["GITHUB_EVENT_NAME"] = event
+                self.inputs["force"] = force
                 self.set_state(status="404", clock=clock, published_at=clock.split()[-1], local_tag=None,
                                remote_tag=remote_tag, gh_writes=None)
                 shutil.rmtree(self.state / "published", ignore_errors=True)
@@ -5443,7 +5412,8 @@ class ChainedRunTest(WorkflowStepTest):
                     self.assertIn("Refusing to publish v1.0.15 with its Released line (2026-11-15) at this UTC time",
                                   results[-1][3])
                     self.assertEqual(any(is_tag_operation(c) for c in calls),
-                                     event == "workflow_dispatch" and "between the 2 windows" in label, calls)
+                                     event == "workflow_dispatch" and remote_tag != COMMIT
+                                     and "between the 2 windows" in label, calls)
 
     def test_verifying_a_published_release_needs_no_notes_file(self):
         # A dispatch at the tag of a published release, or a re-run of its
