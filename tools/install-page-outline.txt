@@ -98,8 +98,8 @@
 . 7 span class="vh"
 . 8 " (opens in a new tab)"
 . 5 td
-. 6 a href="https://grok.com/help/customization/skills" target="_blank" rel="noopener noreferrer"
-. 7 "Grok help"
+. 6 a href="https://grok.com/news/grok-skills" target="_blank" rel="noopener noreferrer"
+. 7 "Grok's announcement of skills"
 . 7 span class="vh"
 . 8 " (opens in a new tab)"
 . 4 tr id="copilot"
