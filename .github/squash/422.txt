@@ -45,8 +45,8 @@ an instant 2 days off, or the last 10 minutes of the day after.
 - The window before the publication and the reading back admit the
   same 3 days through the same 2 modes. No line of the workflow
   compares 2 days: that is a statement on this tree, read line by
-  line, and the digests of the test below keep it true until a
-  person records a new one.
+  line. For the 4 step scripts the digests of the test below hold it
+  until a person records a new one.
 - With no Released line the step behaves as before: the clock day of
   a new release, or the publication day, goes to the packager.
 tools/test-release-skill-workflow.py, 183 tests, holds: a new release
