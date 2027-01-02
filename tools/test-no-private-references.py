@@ -192,6 +192,7 @@ EXEMPT = {
     "scripts/card/platforms.png": IMAGE,
     "scripts/card/sizes.png": IMAGE,
     "site/favicon.ico": "a binary icon whose image data holds a run of bytes that spells a form",
+    "site/images/cleanlanguage-card-2027-01-02.png": IMAGE,
     "site/images/cleanlanguage-card.png": IMAGE,
     "site/images/icons/auditthis-medal-row.png": IMAGE,
     "site/images/icons/cleanlanguage-medal-row.png": IMAGE,

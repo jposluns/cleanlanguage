@@ -11,7 +11,7 @@
   "author_url": "https://posluns.ca",
   "author_same_as": ["https://posluns.ca", "https://linkedin.com/in/jposluns"],
   "article_author": "https://linkedin.com/in/jposluns",
-  "card_image": "https://cleanlanguage.ai/images/cleanlanguage-card.png",
+  "card_image": "https://cleanlanguage.ai/images/cleanlanguage-card-2027-01-02.png",
   "card_image_alt": "CleanLanguage.ai: Precise, direct, natural AI writing. A skill you install in your AI assistant.",
   "github": "https://github.com/jposluns/cleanlanguage",
   "root_allowlist": [
@@ -30,6 +30,7 @@
     "downloads/cleanlanguage-instructions-11k.md",
     "downloads/cleanlanguage-instructions-8k.md",
     "images/cleanlanguage-card.png",
+    "images/cleanlanguage-card-2027-01-02.png",
     "favicon.ico",
     "images/icons/aiqt-medal-row.png",
     "images/icons/auditthis-medal-row.png",

@@ -5768,8 +5768,8 @@ PIN_DATE = "2000-01-02"
 COMMITTED_PREVIEW = json.loads((REPO_ROOT / "site-src/site.json").read_text(encoding="utf-8")).get("preview") is True
 VERIFY_PAGE_PINS = {
     False: {
-        "placeholder": "fa892fa3424e2b44802b7914d8e72d3ad17b8502f148d45fbedb4d3406c3f389",
-        "published": "102e21b083717fc76d595c2aac6dbb191fb5e154aa78b16ce546128cd01af7fe",
+        "placeholder": "ef2cc04e4b6d8c0a9f89785bc30212d6c1a64be2140f6591be36b929f70d11fe",
+        "published": "0b3de647fa97eb727f3a0e72f820c6ba37e76ff6505e26b0890ba4de0dd16e60",
     },
     True: {"placeholder": None, "published": None},
 }
@@ -6059,7 +6059,7 @@ LICENCE_CALLOUT = (
 # states the licence and follows the fleet model (the Home link below the bar, heading, callout, the licence section
 # with its scope sentence, the Parts section and the closing line, with no summary of what the licence permits), replace the digest in the same commit as the change,
 # and name the update in the pull request description.
-LICENCE_PAGE_SHA256S = {False: "c6210072cebd7f1da76524f709b1bb9bccd59afec9f0680d672f2ef713f7d9c1", True: None}
+LICENCE_PAGE_SHA256S = {False: "0ffb43321278fa8036994aa4874447683062a8add0999eef82d77480e6cedf59", True: None}
 LICENCE_PAGE_SHA256 = LICENCE_PAGE_SHA256S[COMMITTED_PREVIEW]
 LICENCE_ABSENT = ("CC" "0", "public " "domain", "The shared site template files", "What you may do")
 # The end of the page's scope sentence with the first word of the sentence after it, which the page source holds
@@ -6615,8 +6615,8 @@ FAVICON_FAULTS = (
     ("the favicon with its last byte changed", last_byte_changed, "hashes to"),
     ("the favicon missing", lambda root: (root / "site" / FAVICON).unlink(), "could not be read"),
     ("static_files without favicon.ico",
-     replaced("site-src/site.json", '"images/cleanlanguage-card.png",\n    "favicon.ico"',
-              '"images/cleanlanguage-card.png"'), "does not list favicon.ico"),
+     replaced("site-src/site.json", '"images/cleanlanguage-card-2027-01-02.png",\n    "favicon.ico"',
+              '"images/cleanlanguage-card-2027-01-02.png"'), "does not list favicon.ico"),
     ("the card data naming another site whose favicon SHA256SUMS lists",
      replaced(".baseline/site-card.toml", 'site = "cleanlanguage"', 'site = "aiqt"'), "hashes to"),
     ("the card data naming its site by a number", replaced(".baseline/site-card.toml", 'site = "cleanlanguage"', "site = 1"),

@@ -616,7 +616,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "7ee4eb57674dac186b955a55e48829450f46b067f04f857cc58c3b6a48d318f1"
+GATE_SHA256 = "09eda05e0dfc88a974ecb7e8895d5490c82f8faf47bc203435b6c943695d7ded"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -3525,7 +3525,7 @@ CASES = [
             + "its destination /images/cleanlanguage-card.png is not under /assets/baseline/logos/")),
     ("a Cache-Control header on the icons",
         append(HEADERS, "\n/images/icons/*\n  Cache-Control: public, max-age=604800\n"), (1, INSTALL_HEADER)),
-    ("a second header on the link card, under images",
+    ("a second header on the earlier link card, under images",
         append(HEADERS, "\n/images/cleanlanguage-card.png\n  X-Robots-Tag: noindex\n"), (1, INSTALL_HEADER)),
     ("a Content-Type header on the stylesheets",
         append(HEADERS, "\n/assets/baseline/*.css\n  Content-Type: text/plain\n"), (1, INSTALL_HEADER)),
@@ -3724,7 +3724,7 @@ CASES = [
     ("the rail's img loaded from another first segment",
         edit(PAGE, 'src="/images/icons/cleanlanguage-medal.webp" alt="A document',
              'src="/downloads/cleanlanguage-card.png" alt="A document'), (1, OUTSIDE_LOADS)),
-    ("the rail's img loaded from the link card, a file under images that is no icon",
+    ("the rail's img loaded from the earlier link card, a file under images that is no icon",
         edit(PAGE, 'src="/images/icons/cleanlanguage-medal.webp" alt="A document',
              'src="/images/cleanlanguage-card.png" alt="A document'), (1, OUTSIDE_PIN)),
     # A picture of the footer, which the outline does not hold, so that only the list of the icons refuses each.
